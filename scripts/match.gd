@@ -865,7 +865,9 @@ func _process(dt: float) -> void:
 func _update_camera(dt: float) -> void:
 	var b: Vector3 = ball.global_position
 	var focus := Vector3(clampf(b.x, -12.5, 12.5), 0, clampf(b.z * 0.35, -3.0, 3.0))
-	cam_focus = cam_focus.lerp(focus, minf(1.0, dt * 2.6))
+	# kamera menyusul dengan pegas halus, tidak menyentak saat bola ditendang
+	var k := 1.0 - exp(-dt * 2.2)
+	cam_focus = cam_focus.lerp(focus, k)
 	cam.global_position = cam_focus + Vector3(0, 12.0, 16.5)
 	cam.look_at(cam_focus + Vector3(0, 0.4, -1.2), Vector3.UP)
 

@@ -43,6 +43,26 @@ func _ready() -> void:
 	await _shot("4b-jeda")
 	m.toggle_pause()
 	await _wait(0.2)
+	# rangkaian gerak: pemain kamu berlari ke kanan, kamera di samping
+	m.set_process(false)
+	m.hud.joy = Vector2(1, 0)
+	for i in 8:
+		var h = m.human
+		m.cam.global_position = h.global_position + Vector3(0.0, 1.2, 4.2)
+		m.cam.look_at(h.global_position + Vector3(0, 0.9, 0), Vector3.UP)
+		await _shot("7-lari-%d" % i)
+		await _wait(0.09)
+	m.hud.joy = Vector2(0.25, 0)
+	await _wait(0.8)
+	for i in 4:
+		var h2 = m.human
+		m.cam.global_position = h2.global_position + Vector3(0.0, 1.2, 4.2)
+		m.cam.look_at(h2.global_position + Vector3(0, 0.9, 0), Vector3.UP)
+		await _shot("8-jalan-%d" % i)
+		await _wait(0.12)
+	m.hud.joy = Vector2.ZERO
+	m.set_process(true)
+	await _wait(0.5)
 	m.cam.global_position = m.human.global_position + Vector3(-2.5, 1.7, 4.0)
 	m.cam.look_at(m.human.global_position + Vector3(0, 1.0, 0), Vector3.UP)
 	m.set_process(false)

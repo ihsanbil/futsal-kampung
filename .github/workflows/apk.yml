@@ -2,7 +2,7 @@ name: Bangun APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, "coba-*", luwes]
   workflow_dispatch:
 
 permissions:
@@ -126,6 +126,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="uji-${{ github.run_number }}"
+          extra="--prerelease"
+          if [ "${GITHUB_REF_NAME}" != "main" ]; then tag="coba-${{ github.run_number }}"; extra="--draft"; fi
           gh release create "$tag" build/futsal-kampung.apk build/foto/*.png \
-            --prerelease --title "APK uji ${{ github.run_number }}" \
+            $extra --target "${GITHUB_SHA}" --title "APK ${tag}" \
             --notes "APK uji otomatis dari commit ${GITHUB_SHA::7}. Pasang di tablet Android."

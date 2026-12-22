@@ -97,12 +97,16 @@ func _physics_process(dt: float) -> void:
 	freeze = false
 	var pv := Vector3(p.velocity.x, 0, p.velocity.z)
 	var spd := pv.length()
-	# sentuhan kecil: bola maju-mundur sedikit mengikuti langkah
-	var reach := 0.5 + 0.12 * clampf(spd / 6.0, 0.0, 1.0) * (0.6 + 0.4 * sin(_t * 9.0))
+	# sentuhan kecil mengikuti langkah: kaki kanan menyentuh bola sekitar fase 0,48, lalu bola
+	# terdorong sedikit ke depan dan pemain menyusul
+	var ph: float = p.gait_phase
+	var d := fposmod(ph - 0.5 + 0.5, 1.0) - 0.5
+	var push := exp(-pow((d - 0.08) / 0.14, 2.0))
+	var reach := 0.42 + clampf(spd / 6.0, 0.0, 1.0) * (0.08 + 0.3 * push)
 	var target: Vector3 = p.global_position + p.facing * reach
 	var to := target - global_position
 	to.y = 0
-	var v := pv + to * 11.0
+	var v := pv + to * 9.0
 	linear_velocity = Vector3(v.x, minf(linear_velocity.y, 0.0), v.z)
 	if global_position.y > R + 0.05:
 		linear_velocity.y -= 9.8 * dt

@@ -129,9 +129,14 @@ func _input(event: InputEvent) -> void:
 			if off.length() > r:
 				_joy_center = d.position - off.normalized() * r
 				off = d.position - _joy_center
-			joy = off / r
-			if joy.length() < 0.12:
+			var raw := off / r
+			var m := raw.length()
+			# zona mati kecil lalu kurva halus: dorongan kecil untuk jalan, penuh untuk lari
+			if m < 0.1:
 				joy = Vector2.ZERO
+			else:
+				var mm := clampf((m - 0.1) / 0.85, 0.0, 1.0)
+				joy = raw / m * pow(mm, 1.35)
 	elif event is InputEventKey:
 		var ke: InputEventKey = event
 		if ke.echo:

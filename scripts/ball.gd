@@ -11,6 +11,7 @@ var shot_id := 0
 var _t := 0.0
 var curve := 0.0         # efek bola (melengkung): percepatan samping per kecepatan
 var _curve_t := 0.0
+var trick_vel := Vector3.ZERO   # kecepatan bola terakhir selama gocek
 
 func setup() -> void:
 	mass = 0.43
@@ -107,6 +108,20 @@ func _physics_process(dt: float) -> void:
 				curve = 0.0
 		return
 	var p = holder
+	if p.trick != "" and not p._tk_released:
+		# bola mengikuti lintasan gocek; kinematik supaya tidak memantul dari kaki
+		var bp: Vector3 = p.trick_ball_pos()
+		var old := global_position
+		freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+		freeze = true
+		global_position = bp
+		var mv := (bp - old) / maxf(dt, 0.001)
+		var hs := Vector3(mv.x, 0, mv.z)
+		trick_vel = mv
+		if hs.length() > 0.1:
+			var ax := hs.normalized().cross(Vector3.UP) * -1.0
+			rotate(ax.normalized(), hs.length() * dt / R)
+		return
 	if in_hands:
 		freeze = true
 		global_position = p.global_position + p.facing * 0.32 + Vector3(0, 1.05, 0)

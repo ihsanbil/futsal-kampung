@@ -139,6 +139,24 @@ func _ready() -> void:
 	m._foul(pelaku, korban, false)
 	await _wait(2.0)
 	await _shot("13j-penalti-laga")
+	# laga jalanan: kandang, gocek
+	app._main_jalanan()
+	m = app._match
+	await _wait(1.5)
+	await _shot("13k-jalanan")
+	m._start_play()
+	var h2 = m.role_of(0, 4)
+	h2.global_position = Vector3(-4, 0, 1)
+	m._give(h2)
+	m.human = h2
+	var lw = m.role_of(1, 1)
+	lw.global_position = Vector3(-1.6, 0, 1.1)
+	await _wait(0.2)
+	m.do_trick(h2, m._trik_varian("trik_roulette", -1.0, h2))
+	await _wait(0.5)
+	await _shot("13l-jalanan-gocek")
+	await _wait(1.2)
+	await _shot("13m-jalanan-sesudah")
 	# latihan
 	app._main_latihan("oper")
 	m = app._match

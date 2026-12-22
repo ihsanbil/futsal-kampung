@@ -10,7 +10,7 @@ const Logo = preload("res://scripts/logo.gd")
 const UI = preload("res://scripts/ui.gd")
 
 const PERAN := ["Kiper", "Fixo", "Ala kiri", "Ala kanan", "Pivo"]
-const LAPANGAN_NAMA := {"gang": "Lapangan gang", "gor": "GOR", "arena": "Arena nasional"}
+const LAPANGAN_NAMA := {"gang": "Lapangan gang", "gor": "GOR", "arena": "Arena nasional", "jalanan": "Lapangan jalanan"}
 
 var _bg: Node3D = null
 var _bg_venue := ""
@@ -202,6 +202,19 @@ func _scr_beranda() -> void:
 	_card(row, "latihan", "Latihan", Color("1fa34a"), Vector2(170, 130), func() -> void: show_screen("latihan"))
 	_card(row, "piala", "Tim saya", Color("8a3ad6"), Vector2(170, 130), func() -> void: show_screen("tim"))
 	_card(row, "atur", "Atur", Color("3a4a6b"), Vector2(170, 130), func() -> void: show_screen("atur"))
+	# laga jalanan: kandang, bola memantul, gocek mengisi meteran gaya
+	var jp := UI.panel(Color(0.85, 0.38, 0.05, 0.92), 18, 14)
+	var jh := HBoxContainer.new()
+	jh.add_theme_constant_override("separation", 18)
+	jp.add_child(jh)
+	var jv := VBoxContainer.new()
+	jv.add_child(UI.label("Jalanan", 30, Color.WHITE))
+	jv.add_child(UI.label("Kandang, tanpa bola keluar. Gocek isi meteran gaya,\npenuh = tembakan jurus.", 18, Color(1, 1, 1, 0.9)))
+	jh.add_child(jv)
+	var jb := UI.button("Main jalanan", Color("1b1b20"), Vector2(220, 64), 26)
+	jb.pressed.connect(_main_jalanan)
+	jh.add_child(jb)
+	col.add_child(jp)
 	# misi harian di kanan
 	var mp := _misi_panel()
 	mp.position = Vector2(vs.x - 470, 110)
@@ -553,6 +566,28 @@ func _scr_cepat() -> void:
 		var o2 := _siapkan_lawan(mine, Data.tim_laga(opp))
 		start_match({"mode": "laga", "tim": [mine, o2], "lapangan": lap[int(_cepat["lapangan"])], "hasil_cb": _hasil_cepat}))
 	v.add_child(go)
+
+func _main_jalanan(extra := {}) -> void:
+	var lawan := _daftar_lawan()
+	var mine := Data.tim_laga(Data.tim)
+	var opp := _siapkan_lawan(mine, Data.tim_laga(lawan[randi() % lawan.size()]))
+	var cfg := {"mode": "laga", "jalanan": true, "tim": [mine, opp], "lapangan": "jalanan", "hasil_cb": _hasil_jalanan}
+	cfg.merge(extra, true)
+	start_match(cfg)
+
+func _hasil_jalanan(res: Dictionary) -> Dictionary:
+	_catat_laga(res)
+	var s: Array = res["skor"]
+	var trik: Array = res.get("trik", [0, 0])
+	var koin := 10 + int(s[0]) * 5 + int(trik[0]) * 2
+	if s[0] > s[1]:
+		koin += 50
+	elif s[0] == s[1]:
+		koin += 20
+	Data.koin += koin
+	Data.simpan()
+	return {"judul": _judul(res), "baris": ["%s %d - %d %s" % [Data.tim.get("kode", ""), int(s[0]), int(s[1]), String(res.get("lawan_kode", ""))],
+		"Gocek berhasil: %d (lawan %d)" % [int(trik[0]), int(trik[1])]], "koin": koin}
 
 func _hasil_cepat(res: Dictionary) -> Dictionary:
 	_catat_laga(res)

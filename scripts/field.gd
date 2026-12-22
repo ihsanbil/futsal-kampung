@@ -64,6 +64,11 @@ static func build(root: Node3D, light_quality := 1, venue := "arena") -> void:
 			floor_m.albedo_texture = _concrete_texture()
 			floor_m.uv1_scale = Vector3(6, 3, 1)
 			outer = Color("3d3f44")
+		"jalanan":
+			floor_m = mat(Color("5a5e66"), 0.85)
+			floor_m.albedo_texture = _concrete_texture()
+			floor_m.uv1_scale = Vector3(8, 4, 1)
+			outer = Color("2b2d32")
 		"gor":
 			floor_m = mat(Color("e6dccb"), 0.6)
 			floor_m.albedo_texture = _wood_texture()
@@ -94,6 +99,8 @@ static func build(root: Node3D, light_quality := 1, venue := "arena") -> void:
 	arena.add_child(ground)
 	# garis
 	var lm := mat(Color(0.96, 0.96, 0.96), 0.5, true)
+	if venue == "jalanan":
+		lm = mat(Color("ffd23f"), 0.5, true)
 	_polyline(arena, [Vector3(-HX, 0, -HZ), Vector3(HX, 0, -HZ), Vector3(HX, 0, HZ), Vector3(-HX, 0, HZ), Vector3(-HX, 0, -HZ)], lm)
 	_segment(arena, Vector3(0, 0, -HZ), Vector3(0, 0, HZ), lm)
 	var circle := []
@@ -128,11 +135,63 @@ static func build(root: Node3D, light_quality := 1, venue := "arena") -> void:
 			dot.position = Vector3(s * (HX - dx), 0.006, 0)
 			arena.add_child(dot)
 		_goal(arena, s)
-	if venue == "gang":
+	if venue == "gang" or venue == "jalanan":
 		_kampung(arena)
+		if venue == "jalanan":
+			_cage(arena)
 	else:
 		_hall(arena, venue)
-	_lights(root, light_quality, venue)
+	_lights(root, light_quality, "gang" if venue == "jalanan" else venue)
+
+## Kandang lapangan jalanan: papan pantul warna-warni di keempat sisi (bola memantul, tidak keluar),
+## pagar kawat tinggi di sisi jauh dan belakang gawang.
+static func _cage(parent: Node) -> void:
+	var cols := [Color("ff7a1a"), Color("18b7a0"), Color("8a3ad6"), Color("f2c40f"), Color("e3344f"), Color("2f80ed")]
+	var zb := HZ + 0.55
+	var xb := HX + 1.6
+	var seg := 4.0
+	var i := 0
+	var x := -xb
+	while x < xb - 0.01:
+		var w := minf(seg, xb - x)
+		for side in [-1.0, 1.0]:
+			var h := 1.0 if side < 0 else 0.6
+			box(parent, Vector3(w - 0.04, h, 0.12), Vector3(x + w * 0.5, h * 0.5, side * zb), mat(cols[(i + (0 if side < 0 else 3)) % cols.size()], 0.7))
+		x += w
+		i += 1
+	for side in [-1.0, 1.0]:
+		var z := -HZ - 0.55
+		var k := 0
+		while z < HZ + 0.54:
+			var w := minf(seg, HZ + 0.55 - z)
+			box(parent, Vector3(0.12, 1.0, w - 0.04), Vector3(side * xb, 0.5, z + w * 0.5), mat(cols[(k + 2) % cols.size()], 0.7))
+			z += w
+			k += 1
+	# pagar kawat: tiang dan jaring tembus pandang
+	var tiang := mat(Color("2a2d33"), 0.5)
+	var net := StandardMaterial3D.new()
+	net.albedo_texture = _net_texture()
+	net.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	net.cull_mode = BaseMaterial3D.CULL_DISABLED
+	net.uv1_scale = Vector3(30, 3, 1)
+	net.albedo_color = Color(0.72, 0.75, 0.8)
+	var px := -xb
+	while px <= xb + 0.01:
+		box(parent, Vector3(0.08, 4.2, 0.08), Vector3(px, 2.1, -zb - 0.05), tiang)
+		px += 4.0
+	box(parent, Vector3(xb * 2, 3.2, 0.02), Vector3(0, 2.6, -zb - 0.05), net)
+	for side in [-1.0, 1.0]:
+		var nb := box(parent, Vector3(0.02, 3.2, zb * 2), Vector3(side * (xb + 0.04), 2.6, 0), net)
+		nb.material_override = net
+	# dinding pantul untuk bola (tak terlihat, lebih tinggi dari papan)
+	for side in [-1.0, 1.0]:
+		static_box(parent, Vector3(xb * 2 + 1.0, 5.0, 0.3), Vector3(0, 2.5, side * (zb + 0.1)))
+		static_box(parent, Vector3(0.3, 5.0, zb * 2 + 1.0), Vector3(side * (xb + 0.1), 2.5, 0))
+	# lampu sorot jalanan di sudut
+	var lamp := mat(Color(1, 0.95, 0.8), 0.2, true)
+	for sx in [-1.0, 1.0]:
+		box(parent, Vector3(0.14, 6.5, 0.14), Vector3(sx * (xb + 0.3), 3.25, -zb - 0.3), tiang)
+		box(parent, Vector3(0.9, 0.3, 0.5), Vector3(sx * (xb + 0.1), 6.5, -zb - 0.1), lamp)
 
 static func _goal(parent: Node, s: float) -> void:
 	var post_m := mat(Color(0.97, 0.97, 0.97), 0.3)

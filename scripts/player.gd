@@ -7,6 +7,7 @@ const MODELS := [preload("res://assets/pemain_0.glb"), preload("res://assets/pem
 	preload("res://assets/pemain_3.glb"), preload("res://assets/pemain_4.glb")]
 const MODEL = MODELS[0]
 const Efek = preload("res://scripts/fx.gd")
+const Trik = preload("res://scripts/trik_data.gd")
 
 const CYCLE := 0.8        # semua siklus langkah 24 bingkai pada 30 fps
 const FPS := 30.0
@@ -47,6 +48,14 @@ var _lean_z := 0.0
 var _prev_speed := 0.0
 var _turn_goal := Vector3.ZERO
 var _turn_t := 0.0
+# gocek (trik): gerak akar dan bola diambil dari data yang sama dengan animasinya
+var trick := ""
+var trick_t := 0.0
+var _tk: Dictionary = {}
+var _tk_p0 := Vector3.ZERO
+var _tk_f0 := Vector3.FORWARD
+var _tk_yaw0 := 0.0
+var _tk_released := false
 
 static var _mat_cache := {}
 static var _prepared := {}
@@ -209,7 +218,17 @@ func _build_tree() -> void:
 	bt.connect_node("ts_tendang", 0, "tendang_anim")
 	bt.connect_node("tendang", 0, "bergerak")
 	bt.connect_node("tendang", 1, "ts_tendang")
-	bt.connect_node("selebrasi", 0, "tendang")
+	var tka := AnimationNodeAnimation.new()
+	tka.animation = "diam"
+	tka.loop_mode = Animation.LOOP_NONE
+	bt.add_node("trik_anim", tka)
+	var os3 := AnimationNodeOneShot.new()
+	os3.fadein_time = 0.1
+	os3.fadeout_time = 0.16
+	bt.add_node("trik", os3)
+	bt.connect_node("trik", 0, "tendang")
+	bt.connect_node("trik", 1, "trik_anim")
+	bt.connect_node("selebrasi", 0, "trik")
 	bt.connect_node("selebrasi", 1, "selebrasi_anim")
 	bt.connect_node("output", 0, "selebrasi")
 	tree.tree_root = bt
@@ -225,6 +244,83 @@ func play_once(n: String, _from_frac := 0.0, _spd := 1.0, dur := -1.0) -> void:
 		action_t = dur if dur > 0.0 else 2.6
 	elif n == "tendang":
 		kick_anim()
+
+func has_trick(n: String) -> bool:
+	return Trik.DATA.has(n) and anim != null and anim.has_animation(n)
+
+## Mulai gocek: animasi satu kali, pinggul dan bola mengikuti lintasan yang direkam bersama animasi.
+func start_trick(n: String) -> bool:
+	if not has_trick(n) or trick != "":
+		return false
+	trick = n
+	trick_t = 0.0
+	_tk = Trik.DATA[n]
+	_tk_p0 = global_position
+	_tk_f0 = facing
+	_tk_yaw0 = rotation.y
+	_tk_released = false
+	_turn_t = 0.0
+	var bt: AnimationNodeBlendTree = tree.tree_root
+	(bt.get_node("trik_anim") as AnimationNodeAnimation).animation = n
+	tree.set("parameters/trik/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	return true
+
+func cancel_trick() -> void:
+	if trick == "":
+		return
+	trick = ""
+	_tk_released = true
+	if tree != null:
+		tree.set("parameters/trik/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
+
+func _tk_sample(key: String, t: float) -> Array:
+	var arr: Array = _tk[key]
+	var f := clampf(t * float(_tk["fps"]), 0.0, float(arr.size() - 1))
+	var i := int(floor(f))
+	var j := mini(i + 1, arr.size() - 1)
+	var u := f - i
+	var a: Array = arr[i]
+	var b: Array = arr[j]
+	return [lerpf(a[0], b[0], u), lerpf(a[1], b[1], u), lerpf(a[2], b[2], u)]
+
+## Titik dunia dari koordinat trik (depan, kiri, atas) di kerangka awal.
+func trick_point(fwd: float, left: float, up: float) -> Vector3:
+	var lv := Vector3.UP.cross(_tk_f0)
+	return Vector3(_tk_p0.x, 0, _tk_p0.z) + _tk_f0 * fwd + lv * left + Vector3(0, up, 0)
+
+func trick_ball_pos() -> Vector3:
+	var b := _tk_sample("ball", trick_t)
+	return trick_point(b[0], b[1], b[2])
+
+## Kecepatan bola saat dilepas, dalam dunia.
+func trick_exit_vel() -> Vector3:
+	var e: Array = _tk["exit"]
+	var lv := Vector3.UP.cross(_tk_f0)
+	return _tk_f0 * float(e[0]) + lv * float(e[1]) + Vector3(0, float(e[2]), 0)
+
+func trick_progress() -> float:
+	return trick_t / float(_tk.get("dur", 1.0)) if trick != "" else 0.0
+
+func _trick_step(dt: float) -> void:
+	trick_t += dt
+	var dur := float(_tk["dur"])
+	var r := _tk_sample("root", minf(trick_t, dur))
+	var np := trick_point(r[0], r[1], 0.0)
+	var v := (np - global_position) / maxf(dt, 0.001)
+	velocity = Vector3(v.x, 0, v.z)
+	global_position = np
+	rotation.y = _tk_yaw0 + r[2]
+	facing = Vector3(-sin(rotation.y), 0, -cos(rotation.y))
+	_lean_x = lerpf(_lean_x, 0.0, minf(1.0, dt * 10.0))
+	_lean_z = lerpf(_lean_z, 0.0, minf(1.0, dt * 10.0))
+	model.rotation.x = _lean_x
+	model.rotation.z = _lean_z
+	if trick_t >= dur:
+		trick = ""
+		# lanjut berlari searah gerak terakhir supaya animasi lari menyambung
+		var ev := Vector3(velocity.x, 0, velocity.z)
+		velocity = ev.limit_length(base_speed)
+		_prev_speed = velocity.length()
 
 func kick_anim(_spd := 1.5) -> void:
 	if tree == null:
@@ -269,6 +365,10 @@ func _physics_process(dt: float) -> void:
 	tackle_cool = maxf(0.0, tackle_cool - dt)
 	stun = maxf(0.0, stun - dt)
 	action_t = maxf(0.0, action_t - dt)
+	if trick != "":
+		_trick_step(dt)
+		_update_anim(dt)
+		return
 	var v := Vector3(velocity.x, 0, velocity.z)
 	var lean_x_target := 0.0
 	var lean_z_target := 0.0
@@ -327,8 +427,10 @@ func _physics_process(dt: float) -> void:
 	move_and_slide()
 	var p := global_position
 	p.y = 0
-	p.x = clampf(p.x, -21.5, 21.5)
-	p.z = clampf(p.z, -11.2, 11.2)
+	var zl := 10.25 if game != null and game.jalanan else 11.2
+	var xl := 21.3 if game != null and game.jalanan else 21.5
+	p.x = clampf(p.x, -xl, xl)
+	p.z = clampf(p.z, -zl, zl)
 	global_position = p
 	_update_anim(dt)
 

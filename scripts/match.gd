@@ -12,6 +12,7 @@ const Bola = preload("res://scripts/ball.gd")
 const Lapangan = preload("res://scripts/field.gd")
 const Wasit = preload("res://scripts/referee.gd")
 const Suara = preload("res://scripts/suara.gd")
+const TrikData = preload("res://scripts/trik_data.gd")
 const Efek = preload("res://scripts/fx.gd")
 const Hud = preload("res://scripts/hud.gd")
 const IconButton = preload("res://scripts/icon_button.gd")
@@ -81,6 +82,21 @@ var cards := {}
 var _foul_next := {}
 var _post_cool := 0.0
 var _sp_kind := ""
+# gocek dan gaya jalanan
+const GAYA_MAX := 1000
+const TRIK_NAMA := {"trik_stepover": "Step-over", "trik_elastico": "Elastico", "trik_roulette": "Roulette",
+	"trik_tarikbalik": "Tarik balik", "trik_geser": "Geser", "trik_kolong": "Kolong", "trik_angkat": "Angkat bola"}
+const TRIK_POIN := {"trik_stepover": 100, "trik_elastico": 150, "trik_roulette": 180, "trik_tarikbalik": 90,
+	"trik_geser": 110, "trik_kolong": 250, "trik_angkat": 300}
+var jalanan := false
+var gaya := [0, 0]
+var combo := [0, 0]
+var _combo_t := [-9.0, -9.0]
+var jurus := [false, false]
+var _tricking := {}
+var _sisi := 1.0
+var trik_count := [0, 0]
+var jurus_shot := false
 
 func _init(c := {}) -> void:
 	cfg = c
@@ -90,6 +106,7 @@ func _ready() -> void:
 	mode = String(cfg.get("mode", "laga"))
 	auto = bool(cfg.get("auto", auto))
 	practice = mode != "laga"
+	jalanan = mode == "laga" and bool(cfg.get("jalanan", false))
 	teams = cfg.get("tim", [])
 	if teams.size() < 2:
 		teams = [Data.tim_laga(Data.tim), Data.tim_laga(Data.lawan(1, 0, rng))]
@@ -111,7 +128,7 @@ func _ready() -> void:
 	_spawn_teams()
 	suara = Suara.new()
 	add_child(suara)
-	if mode == "laga":
+	if mode == "laga" and not jalanan:
 		wasit = Wasit.new()
 		add_child(wasit)
 		wasit.setup(self)
@@ -308,6 +325,7 @@ func drill_text() -> String:
 
 # ------------------------------------------------------------------ alur laga
 func start_kickoff(team: int) -> void:
+	_cancel_tricks()
 	state = "kickoff"
 	state_t = 0.0
 	celebrate_p = null
@@ -347,6 +365,7 @@ func _end_half() -> void:
 	_finish()
 
 func _goal(team: int) -> void:
+	_cancel_tricks()
 	score[team] += 1
 	last_scorer = team
 	state = "goal"
@@ -375,6 +394,7 @@ func _goal(team: int) -> void:
 		suara.surge(7.0, 3.5)
 
 func _setpiece(team: int, kind: String, pos: Vector3) -> void:
+	_cancel_tricks()
 	state = "setpiece"
 	state_t = 0.0
 	charge = -1.0
@@ -606,7 +626,8 @@ func _finish() -> void:
 	state_t = 0.0
 	charge = -1.0
 	var res := {"mode": mode, "skor": score.duplicate(), "pen": pen.duplicate() if pen_kicks[0] > 0 else null,
-		"stats": stats.duplicate(), "skor_latihan": drill_score}
+		"stats": stats.duplicate(), "skor_latihan": drill_score, "trik": trik_count.duplicate(),
+		"lawan_kode": String(teams[1].get("kode", ""))}
 	var info := {}
 	var cb = cfg.get("hasil_cb")
 	if cb is Callable and (cb as Callable).is_valid():
@@ -656,6 +677,12 @@ func _on_release(n: String, lama: float) -> void:
 		"terobos":
 			if ball.holder == human and not ball.in_hands and state != "adu_siap" and state != "siap_penalti":
 				do_pass(human, aim_dir(human), "lambung" if lama > 0.35 else "terobos")
+		"trik":
+			if mode == "laga" and ball.holder == human and not ball.in_hands and state == "play":
+				var st := Vector3(hud.joy.x, 0, hud.joy.y)
+				if st.length() < 0.3:
+					st = _keyboard_dir()
+				do_trick(human, trik_pilih(human, st, lama))
 
 func aim_dir(p) -> Vector3:
 	if p == human and hud != null and hud.joy.length() > 0.2:
@@ -731,7 +758,21 @@ func shoot(p, power: float, aim_z := 0.0, ai := false) -> void:
 	var ai_err := 0.065 - 0.04 * strength(p.team) if ai else 0.0
 	var err := rng.randfn(0.0, 0.025 + 0.05 * power + ai_err)
 	dir = dir.rotated(Vector3.UP, err)
-	var spd := lerpf(13.0, 27.0, power)
+	jurus_shot = false
+	if jalanan and jurus[p.team] and state == "play" and power > 0.3:
+		# tembakan jurus: sangat keras, hampir lurus, sulit ditangkap kiper
+		jurus[p.team] = false
+		gaya[p.team] = 0
+		jurus_shot = true
+		power = 1.0
+		dir = (target - from).normalized()
+		dir.y = 0
+		dir = dir.normalized().rotated(Vector3.UP, rng.randfn(0.0, 0.01))
+		Efek.confetti(self, from)
+		suara.surge(8.0, 2.5)
+		if p.team == 0:
+			hud.show_msg("TEMBAKAN JURUS", Color("ffb21a"), 1.4)
+	var spd := lerpf(13.0, 27.0, power) + (6.0 if jurus_shot else 0.0)
 	var vy := lerpf(0.8, 3.4, power) * clampf(dist / 14.0, 0.45, 1.15)
 	if state == "adu_siap" or state == "siap_penalti":
 		vy = lerpf(0.4, 2.2, power)
@@ -842,6 +883,8 @@ func try_tackle(p, ai: bool) -> void:
 		return
 	if d < 1.5:
 		var chance := (0.22 + 0.2 * strength(p.team)) if ai else 0.55
+		if c.trick != "":
+			chance *= 0.25
 		if rng.randf() < chance:
 			ball.holder = null
 			ball.kick(p.facing * 3.0 + Vector3(0, 0.2, 0), p)
@@ -960,6 +1003,10 @@ func _ai_setpiece(p) -> void:
 	do_pass(p, dir, "biasa")
 
 func _ai_carrier(p) -> void:
+	if p.trick != "":
+		return
+	if _ai_trick(p):
+		return
 	var s := attack_sign(p.team)
 	var pos: Vector3 = p.global_position
 	var goal := Vector3(HX * s, 0, 0)
@@ -1044,6 +1091,8 @@ func _keeper_save(gk, pz: float, b: Vector3, bv: Vector3) -> void:
 	var chance := clampf(1.38 - spd / 34.0 - reach_need / 2.9 + (strength(gk.team) - 0.5) * 0.2, 0.2, 0.95)
 	if mode == "tembak" or mode == "penalti" or state.begins_with("adu"):
 		chance *= 0.75
+	if jurus_shot:
+		chance *= 0.3
 	var saved := rng.randf() < chance
 	shot_eval[key] = saved
 	var side := signf(pz - gk.global_position.z)
@@ -1105,6 +1154,8 @@ func _slides() -> void:
 			var c = ball.holder
 			var behind := _from_behind(p, c)
 			p.slide_t = 0.0
+			if c.trick != "" and rng.randf() < 0.7:
+				continue
 			if rng.randf() < (0.4 if behind else 0.72):
 				if behind and rng.randf() < 0.3:
 					_foul(p, c, rng.randf() < 0.35)
@@ -1116,6 +1167,169 @@ func _slides() -> void:
 			elif rng.randf() < 0.3:
 				_foul(p, c, behind and rng.randf() < 0.5)
 				return
+
+# ------------------------------------------------------------------ gocek
+static func trik_dasar(n: String) -> String:
+	return n.trim_suffix("_ka").trim_suffix("_ki")
+
+## Pilih varian kiri/kanan yang keluar ke sisi yang diminta (kiri = +1).
+func _trik_varian(base: String, side: float, p) -> String:
+	var best := ""
+	for suf in ["_ka", "_ki"]:
+		var n := base + suf
+		if not p.has_trick(n):
+			continue
+		var e: Array = TrikData.DATA[n]["exit"]
+		if best == "" or signf(float(e[1])) == signf(side):
+			best = n
+	return best
+
+## Pilih gocek dari arah stik relatif terhadap arah hadap.
+func trik_pilih(p, stick: Vector3, tahan: float) -> String:
+	if tahan > 0.35:
+		return "trik_angkat"
+	var f: Vector3 = p.facing
+	var lv := Vector3.UP.cross(f)
+	var opp = _nearest_opp(p, 2.4)
+	if stick.length() < 0.3:
+		_sisi = -_sisi
+		var side := _sisi
+		if opp != null:
+			side = -signf((opp.global_position - p.global_position).dot(lv)) if absf((opp.global_position - p.global_position).dot(lv)) > 0.2 else _sisi
+		return _trik_varian("trik_stepover", side, p)
+	var fw := stick.normalized().dot(f)
+	var sd := stick.normalized().dot(lv)
+	if fw > 0.6:
+		if opp != null and (opp.global_position - p.global_position).normalized().dot(f) > 0.7:
+			return "trik_kolong"
+		_sisi = -_sisi
+		return _trik_varian("trik_elastico", _sisi, p)
+	if fw < -0.5:
+		return _trik_varian("trik_tarikbalik", signf(sd) if absf(sd) > 0.2 else _sisi, p)
+	if p.sprinting:
+		return _trik_varian("trik_geser", signf(sd), p)
+	return _trik_varian("trik_roulette", signf(sd), p)
+
+func _nearest_opp(p, r: float):
+	var best = null
+	var bd := r
+	for o in team_players[1 - p.team]:
+		if o.role == 0:
+			continue
+		var d := flat_dist(o.global_position, p.global_position)
+		if d < bd:
+			bd = d
+			best = o
+	return best
+
+func do_trick(p, n: String) -> bool:
+	if n == "" or ball.holder != p or ball.in_hands or p.trick != "" or p.stun > 0.0 or p.slide_t > 0.0 or state != "play":
+		return false
+	if not p.start_trick(n):
+		return false
+	pass_target = null
+	ball.last_touch = p
+	ball.last_team = p.team
+	var beaten := []
+	for o in team_players[1 - p.team]:
+		if o.role == 0:
+			continue
+		var off: Vector3 = o.global_position - p.global_position
+		off.y = 0
+		if off.length() < 3.0:
+			var front := off.normalized().dot(p.facing) > 0.2
+			var chance := 0.72 if front else 0.45
+			var b := trik_dasar(n)
+			if b == "trik_kolong" or b == "trik_angkat":
+				chance += 0.12 if front else -0.25
+			chance -= (strength(o.team) - 0.5) * 0.3
+			if rng.randf() < chance:
+				beaten.append(o)
+	_tricking[p] = {"rel": false, "beaten": beaten}
+	_trick_score(p, n, beaten.size())
+	suara.play("oper", -12.0, 1.35)
+	return true
+
+func _trick_score(p, n: String, beaten: int) -> void:
+	var t: int = p.team
+	var b := trik_dasar(n)
+	if _t - float(_combo_t[t]) < 1.6:
+		combo[t] += 1
+	else:
+		combo[t] = 1
+	_combo_t[t] = _t + float(TrikData.DATA[n]["dur"])
+	trik_count[t] += 1
+	var pts := int(float(TRIK_POIN.get(b, 100)) * (1.0 + 0.5 * (combo[t] - 1))) + 80 * beaten
+	if jalanan:
+		gaya[t] = mini(GAYA_MAX, gaya[t] + pts)
+		if gaya[t] >= GAYA_MAX and not jurus[t]:
+			jurus[t] = true
+			if t == 0:
+				hud.show_msg("JURUS SIAP", Color("ffb21a"), 1.8)
+			suara.surge(5.0, 2.0)
+	if t == 0 and not auto:
+		hud.show_trick(String(TRIK_NAMA.get(b, b)), pts, combo[t], beaten > 0)
+	if beaten > 0 and mode == "laga":
+		suara.play("uuh", -8.0 + minf(4.0, combo[t]), 1.1)
+
+func _cancel_tricks() -> void:
+	for p in players:
+		if p.trick != "":
+			p.cancel_trick()
+	_tricking.clear()
+
+func _tricks_update() -> void:
+	for p in _tricking.keys():
+		var info: Dictionary = _tricking[p]
+		if not bool(info["rel"]) and (p.trick == "" or p.trick_t >= float(p._tk["release"])):
+			info["rel"] = true
+			for o in info["beaten"]:
+				o.stun = maxf(o.stun, 0.7 + rng.randf() * 0.5)
+				o.tackle_cool = maxf(o.tackle_cool, 1.3)
+				o.move_dir = Vector3.ZERO
+			if bool(p._tk["free"]) and ball.holder == p and p.trick != "":
+				var bp: Vector3 = p.trick_ball_pos()
+				p._tk_released = true
+				ball.freeze = false
+				ball.global_position = bp
+				ball.kick(p.trick_exit_vel(), p)
+				p.kick_cool = 0.45
+		if p.trick == "":
+			if ball.holder == p:
+				ball.freeze = false
+				ball.linear_velocity = Vector3(ball.trick_vel.x, 0, ball.trick_vel.z)
+			_tricking.erase(p)
+
+## Komputer sesekali menggocek lawan yang menutup jalan di depannya.
+func _ai_trick(p) -> bool:
+	if p.trick != "" or p.role == 0:
+		return false
+	var opp = _nearest_opp(p, 2.3)
+	if opp == null:
+		return false
+	var off: Vector3 = opp.global_position - p.global_position
+	off.y = 0
+	if off.normalized().dot(p.facing) < 0.4:
+		return false
+	var rate := (0.22 if jalanan else 0.08) + 0.1 * strength(p.team)
+	if rng.randf() > rate:
+		return false
+	var lv := Vector3.UP.cross(p.facing)
+	var side := -signf(off.dot(lv)) if absf(off.dot(lv)) > 0.1 else (1.0 if rng.randf() < 0.5 else -1.0)
+	var pick := rng.randi() % 6
+	var n := ""
+	match pick:
+		0, 1:
+			n = _trik_varian("trik_stepover", side, p)
+		2:
+			n = _trik_varian("trik_elastico", side, p)
+		3:
+			n = _trik_varian("trik_roulette", side, p)
+		4:
+			n = "trik_kolong"
+		_:
+			n = _trik_varian("trik_geser", side, p)
+	return do_trick(p, n)
 
 ## Bunyi "tang" saat bola membentur tiang atau mistar.
 func _post_check(dt: float) -> void:
@@ -1146,7 +1360,7 @@ func _from_behind(p, c) -> bool:
 
 ## Pelanggaran: peluit, bola berhenti, lalu tendangan bebas (atau penalti di daerah penalti).
 func _foul(off, vic, heavy: bool) -> void:
-	if mode != "laga" or state != "play":
+	if mode != "laga" or state != "play" or jalanan:
 		return
 	var pos: Vector3 = vic.global_position
 	pos.y = 0
@@ -1163,6 +1377,7 @@ func _foul(off, vic, heavy: bool) -> void:
 	for p in players:
 		p.move_dir = Vector3.ZERO
 		p.slide_t = 0.0
+	_cancel_tricks()
 	vic.stun = 0.8
 	state = "pelanggaran"
 	state_t = 0.0
@@ -1197,6 +1412,11 @@ func _ball_rules() -> void:
 	var b: Vector3 = ball.global_position
 	if mode == "tembak" and (absf(b.x) > HX + 0.12 or absf(b.z) > HZ + 0.12 or (ball.holder != null and ball.holder.role == 0)):
 		_drill_reset()
+		return
+	if jalanan:
+		if absf(b.x) > HX + 0.12 and absf(b.x) < HX + 0.9 and ball.linear_velocity.x * signf(b.x) > 0.0:
+			if absf(b.z) < GOAL_HW - 0.06 and b.y < GOAL_H - 0.06:
+				_goal(0 if b.x > 0 else 1)
 		return
 	if absf(b.x) > HX + 0.12:
 		var side := signf(b.x)
@@ -1259,6 +1479,7 @@ func _physics_process(dt: float) -> void:
 			_human_control(dt)
 			_ai(dt)
 			_keepers(dt)
+			_tricks_update()
 			_ball_rules()
 			_post_check(dt)
 		"goal":

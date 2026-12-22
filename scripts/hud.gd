@@ -24,6 +24,11 @@ var _msg_t := 0.0
 var _card := ""
 var _card_col := Color("ffd60a")
 var _card_t := 0.0
+var _trk := ""
+var _trk_pts := 0
+var _trk_combo := 1
+var _trk_t := 0.0
+var _trk_hit := false
 var _clock := 0.0
 var _fps_t := 0.0
 var _fps := 0
@@ -33,6 +38,7 @@ const BTN := {
 	"oper": {"col": Color("1f7ae0"), "icon": "oper", "label": "OPER", "r": 60.0, "off": Vector2(330, 105)},
 	"terobos": {"col": Color("8a3ad6"), "icon": "terobos", "label": "TEROBOS", "r": 60.0, "off": Vector2(300, 285)},
 	"lari": {"col": Color("f2b705"), "icon": "lari", "label": "LARI", "r": 54.0, "off": Vector2(125, 340)},
+	"trik": {"col": Color("ff7a1a"), "icon": "lari", "label": "GOCEK", "r": 54.0, "off": Vector2(470, 210)},
 }
 
 func _ready() -> void:
@@ -78,6 +84,14 @@ func show_card(t: String, col := Color("ffd60a"), dur := 3.2) -> void:
 	_card_col = col
 	_card_t = dur
 
+## Nama gocek, poin gaya dan kombo, muncul sebentar di kanan atas.
+func show_trick(nm: String, pts: int, cmb: int, hit: bool) -> void:
+	_trk = nm
+	_trk_pts = pts
+	_trk_combo = cmb
+	_trk_hit = hit
+	_trk_t = 1.6
+
 func _process(dt: float) -> void:
 	var vs := get_viewport_rect().size
 	if size != vs:
@@ -86,6 +100,7 @@ func _process(dt: float) -> void:
 	_clock += dt
 	_msg_t = maxf(0.0, _msg_t - dt)
 	_card_t = maxf(0.0, _card_t - dt)
+	_trk_t = maxf(0.0, _trk_t - dt)
 	_fps_t += dt
 	if _fps_t > 0.5:
 		_fps_t = 0.0
@@ -264,6 +279,8 @@ func _draw() -> void:
 	# ---- tombol aksi
 	var bertahan: bool = game.human != null and game.ball.holder != game.human
 	for n in BTN:
+		if n == "trik" and game.mode != "laga":
+			continue
 		var c := btn_center(n)
 		var r := btn_radius(n)
 		var b: Dictionary = BTN[n]
@@ -276,13 +293,14 @@ func _draw() -> void:
 		draw_arc(c, r - 8 * kk, 0, TAU, 48, Color(col, 0.85), 4.0 * kk, true)
 		var label: String = b["label"]
 		if bertahan:
-			label = {"tendang": "REBUT", "oper": "GANTI", "terobos": "SLIDING", "lari": "LARI"}[n]
+			label = {"tendang": "REBUT", "oper": "GANTI", "terobos": "SLIDING", "lari": "LARI", "trik": "GOCEK"}[n]
 		var f := ThemeDB.fallback_font
 		var fs := int(r * 0.34)
 		while fs > 10 and f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > r * 1.6:
 			fs -= 1
 		draw_string_outline(f, Vector2(c.x - r, c.y + fs * 0.36), label, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, fs, int(fs * 0.2), Color(0, 0, 0, 0.5))
-		draw_string(f, Vector2(c.x - r, c.y + fs * 0.36), label, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, fs, Color.WHITE)
+		var la := 0.4 if (n == "trik" and bertahan) else 1.0
+		draw_string(f, Vector2(c.x - r, c.y + fs * 0.36), label, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, fs, Color(1, 1, 1, la))
 		if game.wants_action_hint() and (n == "oper" or n == "tendang"):
 			var pulse := 0.5 + 0.5 * sin(_clock * 6.0)
 			draw_arc(c, r + 8 * kk + pulse * 6 * kk, 0, TAU, 48, Color(1, 1, 1, 0.4 + 0.4 * pulse), 4.0, true)
@@ -320,6 +338,29 @@ func _draw() -> void:
 			draw_rect(kr, Color(0, 0, 0, 0.35 * a3), false, 2.0)
 			tx0 = 56.0 * kk
 		_text(_card, cp + Vector2(tx0, ch * 0.5 + 9 * kk), int(24 * kk), Color(1, 1, 1, a3), HORIZONTAL_ALIGNMENT_LEFT, cw - tx0 - 8 * kk)
+	# ---- gocek: nama, poin, kombo
+	if _trk_t > 0.0:
+		var a4 := clampf(_trk_t / 0.35, 0.0, 1.0)
+		var pop := 1.0 + 0.25 * clampf((_trk_t - 1.35) / 0.25, 0.0, 1.0)
+		var tx := size.x * 0.5
+		var ty := size.y * 0.27
+		var tsz := int(44 * kk * pop)
+		_text(_trk.to_upper(), Vector2(0, ty), tsz, Color(1.0, 0.72, 0.2, a4), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		var sub := "+%d" % _trk_pts
+		if _trk_combo > 1:
+			sub += "   KOMBO x%d" % _trk_combo
+		if _trk_hit:
+			sub += "   LAWAN TERKECOH"
+		_text(sub, Vector2(0, ty + 40 * kk), int(24 * kk), Color(1, 1, 1, a4), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	# ---- meteran gaya (mode jalanan): penuh = tembakan jurus
+	if game.jalanan:
+		var gw := 300.0 * kk
+		var gp := Vector2(18.0, 18.0 + 92 * kk)
+		var g := clampf(float(game.gaya[0]) / 1000.0, 0.0, 1.0)
+		draw_rect(Rect2(gp, Vector2(gw, 16 * kk)), Color(0, 0, 0, 0.55))
+		var gc := Color("ffb21a") if not game.jurus[0] else Color("ffb21a").lerp(Color.WHITE, 0.5 + 0.5 * sin(_clock * 8.0))
+		draw_rect(Rect2(gp + Vector2(2, 2), Vector2((gw - 4) * g, 12 * kk)), gc)
+		_text("JURUS SIAP: tembak!" if game.jurus[0] else "GAYA", gp + Vector2(gw + 10 * kk, 15 * kk), int(18 * kk), Color.WHITE)
 	if Settings.show_fps:
 		_text("%d fps" % _fps, Vector2(x0, y0 + h + 34 * kk), int(18 * kk), Color(1, 1, 1, 0.8))
 

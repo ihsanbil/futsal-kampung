@@ -61,12 +61,22 @@ func _physics_process(_dt: float) -> void:
 				_gagal("adu penalti tidak selesai, keadaan " + str(m.state))
 		2:
 			if m.state == "end":
-				print("TES: tanding cepat skor ", m.score, " pelanggaran ", m.fouls, " koin ", Data.koin)
-				_app._main_latihan("tembak", {"auto": true})
-				_stage = 3
+				print("TES: tanding cepat skor ", m.score, " pelanggaran ", m.fouls, " gocek ", m.trik_count, " koin ", Data.koin)
+				_app._main_jalanan({"auto": true, "babak_detik": 40.0})
+				_stage = 20
 				_frames = 0
 			elif _frames > 20000:
 				_gagal("tanding cepat tidak selesai")
+		20:
+			if m.state == "end":
+				print("TES: jalanan skor ", m.score, " gocek ", m.trik_count, " gaya ", m.gaya, " pelanggaran ", m.fouls, " koin ", Data.koin)
+				if m.trik_count[0] + m.trik_count[1] == 0:
+					_gagal("tidak ada gocek di laga jalanan")
+				_app._main_latihan("tembak", {"auto": true})
+				_stage = 3
+				_frames = 0
+			elif _frames > 30000:
+				_gagal("laga jalanan tidak selesai")
 		3:
 			if _frames % 240 == 120 and m.state != "end":
 				m._on_press("tendang")

@@ -12,6 +12,9 @@ def _skel_mh(P):
     P["ab"] = tuple(a * 0.62 if a < 0.8 else a - 0.3 for a in P["ab"])   # lengan manusia biasa lebih rapat ke badan
     return _skel0(P)
 A.skeleton = _skel_mh
+import tricks as TR
+if os.environ.get("TRIK", "1") == "1":
+    A.ANIMS = A.ANIMS + TR.anims()
 
 args = sys.argv[sys.argv.index("--") + 1:]
 SRC, OUT = args[0], args[1]
@@ -366,6 +369,7 @@ for name, fn, n, loop in A.ANIMS:
 
 tris = sum(len(p.vertices) - 2 for o in bpy.data.objects if o.type == "MESH" for p in o.data.polygons)
 json.dump({"tris": tris, "anims": {k: v[1] for k, v in actions.items()}}, open(OUT + "/info.json", "w"))
+json.dump(TR.export_paths(), open(OUT + "/trik.json", "w"))
 print("TRIS", tris)
 
 if JOB in ("all", "export"):

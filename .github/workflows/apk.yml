@@ -98,6 +98,14 @@ jobs:
           grep -E "SCRIPT ERROR|ERROR|FOTO|at: " foto.log | head -n 80
           ls -la build/foto
 
+      - name: Video gocek di layar virtual
+        continue-on-error: true
+        run: |
+          mkdir -p build/video
+          timeout 300 xvfb-run -a -s "-screen 0 1280x800x24" godot --path . --rendering-method gl_compatibility --rendering-driver opengl3 --resolution 960x540 --fixed-fps 30 --write-movie build/video/gocek.avi res://tests/video.tscn > video.log 2>&1 || true
+          grep -E "SCRIPT ERROR|ERROR|VIDEO|at: " video.log | head -n 60
+          ls -la build/video
+
       - name: Ekspor APK
         if: github.ref_name == 'main'
         env:
@@ -131,6 +139,7 @@ jobs:
           extra="--prerelease"
           files="build/futsal-kampung.apk"
           if [ "${GITHUB_REF_NAME}" != "main" ]; then tag="coba-${{ github.run_number }}"; extra="--draft"; files=""; fi
-          gh release create "$tag" $files build/foto/*.png \
+          vid=""; if [ -s build/video/gocek.avi ]; then vid="build/video/gocek.avi"; fi
+          gh release create "$tag" $files $vid build/foto/*.png \
             $extra --target "${GITHUB_SHA}" --title "APK ${tag}" \
             --notes "APK uji otomatis dari commit ${GITHUB_SHA::7}. Pasang di tablet Android."

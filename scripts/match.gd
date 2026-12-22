@@ -151,7 +151,7 @@ func _spawn_teams() -> void:
 			team_players[t].append(p)
 			var kp: Vector2 = KICKOFF_POS[r]
 			p.global_position = Vector3(kp.x * attack_sign(t), 0, kp.y)
-	if not auto:
+	if not auto or practice:
 		human = role_of(0, 4)
 
 func strength(t: int) -> float:

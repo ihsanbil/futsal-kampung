@@ -9,6 +9,7 @@ var last_team := -1
 var in_hands := false
 var shot_id := 0
 var _t := 0.0
+var _pantul_t := 0.0
 
 func setup() -> void:
 	mass = 0.43
@@ -26,6 +27,13 @@ func setup() -> void:
 	sh.radius = R
 	cs.shape = sh
 	add_child(cs)
+	add_child(bentuk())
+	contact_monitor = true
+	max_contacts_reported = 2
+	body_entered.connect(_pantul)
+
+## Wujud bola saja, dipakai juga di menu.
+static func bentuk() -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = R
@@ -37,7 +45,13 @@ func setup() -> void:
 	m.albedo_texture = _texture()
 	m.roughness = 0.45
 	mi.material_override = m
-	add_child(mi)
+	return mi
+
+func _pantul(_b: Node) -> void:
+	var v := linear_velocity.length()
+	if holder == null and v > 3.0 and _t - _pantul_t > 0.12:
+		_pantul_t = _t
+		Suara.main("pantul", clampf(v / 22.0, 0.1, 0.8), randf_range(0.9, 1.15))
 
 static func _texture() -> ImageTexture:
 	var w := 256
@@ -70,6 +84,7 @@ func place(pos: Vector3) -> void:
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
 	global_position = Vector3(pos.x, R, pos.z)
+	reset_physics_interpolation()
 
 func kick(vel: Vector3, by) -> void:
 	holder = null
@@ -91,7 +106,7 @@ func _physics_process(dt: float) -> void:
 	var p = holder
 	if in_hands:
 		freeze = true
-		global_position = p.global_position + p.facing * 0.32 + Vector3(0, 1.05, 0)
+		global_position = p.global_position + p.facing * 0.36 + Vector3(0, 1.2, 0)
 		linear_velocity = Vector3.ZERO
 		return
 	freeze = false
@@ -103,10 +118,13 @@ func _physics_process(dt: float) -> void:
 	var d := fposmod(ph - 0.5 + 0.5, 1.0) - 0.5
 	var push := exp(-pow((d - 0.08) / 0.14, 2.0))
 	var reach := 0.42 + clampf(spd / 6.0, 0.0, 1.0) * (0.08 + 0.3 * push)
-	var target: Vector3 = p.global_position + p.facing * reach
+	if p.siap:
+		reach = 0.44
+	# bola di sisi kaki kanan, bukan di tengah badan
+	var target: Vector3 = p.global_position + p.facing * reach - p.kiri() * 0.09
 	var to := target - global_position
 	to.y = 0
-	var v := pv + to * 9.0
+	var v := pv + to * (16.0 if p.siap else 10.0)
 	linear_velocity = Vector3(v.x, minf(linear_velocity.y, 0.0), v.z)
 	if global_position.y > R + 0.05:
 		linear_velocity.y -= 9.8 * dt

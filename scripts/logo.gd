@@ -21,12 +21,16 @@ static func draw_logo(ci: CanvasItem, c: Vector2, s: float, d: Dictionary) -> vo
 				var a := -PI / 2 + TAU * k / 10.0
 				var r := 0.5 if k % 2 == 0 else 0.26
 				pts.append(c + Vector2(cos(a), sin(a)) * r * s)
+	var luar := PackedVector2Array()
+	for p in pts:
+		luar.append(c + (p - c) * 1.12)
+	ci.draw_colored_polygon(luar, Color("1d1a2b"))
 	ci.draw_colored_polygon(pts, warna)
 	var inner := PackedVector2Array()
 	for p in pts:
 		inner.append(c + (p - c) * 0.8)
 	ci.draw_colored_polygon(inner, jersey)
-	var f := ThemeDB.fallback_font
+	var f: Font = preload("res://assets/font/BowlbyOne-Regular.ttf")
 	var kode := String(d.get("kode", ""))
 	var fs := int(s * (0.26 if bentuk != 2 else 0.2))
 	ci.draw_string_outline(f, c + Vector2(-s * 0.5, fs * 0.36), kode, HORIZONTAL_ALIGNMENT_CENTER, s, fs, int(fs * 0.25), Color(0, 0, 0, 0.6))

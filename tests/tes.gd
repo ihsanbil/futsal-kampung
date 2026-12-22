@@ -18,13 +18,63 @@ func _ready() -> void:
 	_app = App.new()
 	add_child(_app)
 	await get_tree().create_timer(0.3).timeout
-	for n in ["karier", "cepat", "latihan", "tim", "atur", "beranda"]:
+	for n in ["karier", "cepat", "latihan", "tim", "tim", "tim", "atur", "beranda"]:
+		if n == "tim":
+			_app._tab_tim = (_app._tab_tim + 1) % 3
 		_app.show_screen(n)
 		await get_tree().process_frame
 		print("TES: layar ", n, " anak ", _app._screen.get_child_count())
 	print("TES: koin awal ", Data.koin, " tingkat ", Data.karier["tingkat"], " fase ", Data.karier["fase"])
+	if not _tes_data():
+		return
+	# simpanan putaran lalu bisa berisi karier yang sudah tamat; selalu mulai dari piala baru
+	Data.mulai_karier(1)
 	_app._main_karier({"auto": true})
+	if _m() == null:
+		_gagal("laga karier tidak dimulai")
+		return
 	print("TES: laga karier otomatis dimulai di ", _m().cfg.get("lapangan"))
+
+## Latihan tim dan gaya lawan: aturan yang tidak terlihat dari jalannya laga.
+func _tes_data() -> bool:
+	var koin: int = Data.koin
+	var latih = Data.tim.get("latih", {}).duplicate()
+	Data.tim["latih"] = {}
+	Data.koin = 100
+	if Data.beli_latih("lari"):
+		_gagal("latihan terbeli padahal koin kurang")
+		return false
+	Data.koin = 100000
+	for i in Data.LATIH_MAKS:
+		var harga: int = Data.harga_latih("lari")
+		var awal: int = Data.koin
+		if not Data.beli_latih("lari") or awal - Data.koin != harga:
+			_gagal("harga latihan tidak terpotong benar di tingkat %d" % i)
+			return false
+	if Data.beli_latih("lari") or Data.tingkat_latih("lari") != Data.LATIH_MAKS:
+		_gagal("latihan melewati tingkat tertinggi")
+		return false
+	Data.tim["latih"] = latih
+	Data.koin = koin
+	for t in Data.karier["tim"]:
+		if String(t["id"]) != "kamu" and not Data.GAYA.has(t.get("gaya", "")):
+			_gagal("lawan karier tanpa gaya main: %s" % t["nama"])
+			return false
+	print("TES: latihan tim dan gaya lawan benar")
+	return true
+
+## Meter penuh: tembakan kuat berikutnya harus jadi tendangan geledek dan meter kembali kosong.
+var _geledek_tahap := 0
+func _tes_geledek(m) -> void:
+	if _geledek_tahap == 0 and m.state == "play" and m.ball.holder != null and m.ball.holder.team == 0 and m.ball.holder.role != 0 and not m.ball.holder.siap:
+		m.semangat[0] = 1.0
+		m.shoot(m.ball.holder, 0.9, 0.0, true)
+		_geledek_tahap = 1
+		if m.semangat[0] != 0.0:
+			_gagal("meter semangat tidak kosong setelah geledek")
+	elif _geledek_tahap == 1 and m._last_kind == "geledek":
+		_geledek_tahap = 2
+		print("TES: tendangan geledek ", m._last_kick)
 
 func _physics_process(_dt: float) -> void:
 	_frames += 1
@@ -60,7 +110,11 @@ func _physics_process(_dt: float) -> void:
 			elif _frames > 40000:
 				_gagal("adu penalti tidak selesai, keadaan " + str(m.state))
 		2:
+			_tes_geledek(m)
 			if m.state == "end":
+				if _geledek_tahap == 0:
+					_gagal("tendangan geledek tidak pernah sempat dicoba")
+					return
 				print("TES: tanding cepat skor ", m.score, " koin ", Data.koin)
 				_app._main_latihan("tembak", {"auto": true})
 				_stage = 3

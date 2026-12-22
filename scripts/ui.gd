@@ -1,64 +1,121 @@
 extends RefCounted
-## Bahan antarmuka bersama: tulisan, panel, tombol berwarna, baris koin.
+## Bahan antarmuka bersama. Gayanya spanduk lomba kampung: kain putih, tepi tinta tebal, warna cat
+## yang tegas, judul bertulis besar. Tulisan biasa memakai Plus Jakarta Sans.
 
 const Ikon = preload("res://scripts/icons.gd")
+const JUDUL := preload("res://assets/font/BowlbyOne-Regular.ttf")
+const BADAN_DASAR := preload("res://assets/font/PlusJakartaSans.ttf")
 
-static func label(t: String, size := 24, col := Color.WHITE, outline := true) -> Label:
+const TINTA := Color("1d1a2b")
+const KAIN := Color("fffaf0")
+const CABAI := Color("e3262e")
+const KUNYIT := Color("ffc21a")
+const DAUN := Color("1b9a45")
+const LANGIT := Color("1c6fc4")
+const SAMAR := Color(0.114, 0.102, 0.169, 0.66)
+const REDUP := Color("d8d0c0")
+
+static var _badan := {}
+
+static func badan(tebal := 700) -> Font:
+	if not _badan.has(tebal):
+		var f := FontVariation.new()
+		f.base_font = BADAN_DASAR
+		f.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): tebal}
+		_badan[tebal] = f
+	return _badan[tebal]
+
+## Tulisan. Warna terang otomatis diberi tepi tinta supaya terbaca di atas lapangan.
+static func label(t: String, size := 24, col := TINTA, outline := true) -> Label:
 	var l := Label.new()
 	l.text = t
+	l.add_theme_font_override("font", badan())
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
-	if outline:
-		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.55))
-		l.add_theme_constant_override("outline_size", maxi(2, int(size * 0.14)))
+	if outline and col.get_luminance() > 0.6:
+		l.add_theme_color_override("font_outline_color", TINTA)
+		l.add_theme_constant_override("outline_size", maxi(4, int(size * 0.26)))
 	return l
 
-static func style(col: Color, radius := 18, pad := 16) -> StyleBoxFlat:
+static func judul(t: String, size := 40, col := TINTA) -> Label:
+	var l := label(t, size, col)
+	l.add_theme_font_override("font", JUDUL)
+	return l
+
+static func style(col: Color, radius := 12, pad := 16, tepi := 0) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = col
 	sb.set_corner_radius_all(radius)
-	sb.content_margin_left = pad
-	sb.content_margin_right = pad
-	sb.content_margin_top = pad
-	sb.content_margin_bottom = pad
+	sb.set_content_margin_all(pad)
+	if tepi > 0:
+		sb.border_color = TINTA
+		sb.set_border_width_all(tepi)
 	return sb
 
-static func panel(col := Color(0.05, 0.08, 0.16, 0.9), radius := 18, pad := 16) -> PanelContainer:
+static func panel(col := KAIN, radius := 12, pad := 18) -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", style(col, radius, pad))
+	var sb := style(col, radius, pad, 3)
+	sb.border_width_bottom = 7
+	p.add_theme_stylebox_override("panel", sb)
 	return p
 
+static func _tombol_sb(col: Color, bawah: int, pad_atas: int) -> StyleBoxFlat:
+	var sb := style(col, 12, 10, 3)
+	sb.border_width_bottom = bawah
+	sb.content_margin_top = pad_atas
+	sb.content_margin_bottom = 10 + bawah - 3
+	return sb
+
+## Tombol cat tebal: saat ditekan badannya turun menutup tepi bawah.
 static func button(t: String, col: Color, size := Vector2(180, 64), font := 24) -> Button:
 	var b := Button.new()
 	b.text = t
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = size
+	b.add_theme_font_override("font", badan(800))
 	b.add_theme_font_size_override("font_size", font)
-	b.add_theme_color_override("font_color", Color.WHITE)
-	b.add_theme_color_override("font_pressed_color", Color.WHITE)
-	b.add_theme_color_override("font_hover_color", Color.WHITE)
-	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.45))
-	b.add_theme_stylebox_override("normal", style(col, 16, 10))
-	b.add_theme_stylebox_override("hover", style(col.lightened(0.08), 16, 10))
-	b.add_theme_stylebox_override("pressed", style(col.darkened(0.2), 16, 10))
-	b.add_theme_stylebox_override("disabled", style(Color(col, 0.4), 16, 10))
+	var isi := TINTA if col.get_luminance() > 0.55 else KAIN
+	for k in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(k, isi)
+	b.add_theme_color_override("font_disabled_color", Color(isi, 0.5))
+	b.add_theme_stylebox_override("normal", _tombol_sb(col, 8, 8))
+	b.add_theme_stylebox_override("hover", _tombol_sb(col, 8, 8))
+	var tekan := _tombol_sb(col.darkened(0.08), 3, 13)
+	tekan.expand_margin_top = -5
+	b.add_theme_stylebox_override("pressed", tekan)
+	b.add_theme_stylebox_override("hover_pressed", tekan)
+	b.add_theme_stylebox_override("disabled", _tombol_sb(col.lerp(REDUP, 0.7), 5, 9))
+	b.pressed.connect(func() -> void: Suara.main("klik", 0.5))
 	return b
+
+## Isian teks bergaya sama.
+static func isian(e: LineEdit, size := 24) -> void:
+	var sb := style(Color.WHITE, 10, 10, 3)
+	e.add_theme_stylebox_override("normal", sb)
+	var f := style(Color.WHITE, 10, 10, 3)
+	f.border_color = LANGIT
+	e.add_theme_stylebox_override("focus", f)
+	e.add_theme_color_override("font_color", TINTA)
+	e.add_theme_color_override("caret_color", CABAI)
+	e.add_theme_font_override("font", badan())
+	e.add_theme_font_size_override("font_size", size)
 
 class CoinIcon extends Control:
 	func _draw() -> void:
 		var c := size / 2.0
 		var r := minf(size.x, size.y) * 0.46
-		draw_circle(c, r, Color("f2b705"))
-		draw_circle(c, r * 0.72, Color("ffd640"))
-		draw_arc(c, r * 0.72, 0, TAU, 24, Color("b8860b"), r * 0.12, true)
+		draw_circle(c, r, TINTA)
+		draw_circle(c, r * 0.84, KUNYIT)
+		draw_circle(c, r * 0.5, Color("e39a00"))
+		draw_circle(c, r * 0.36, KUNYIT)
 
-static func coin_row(n: int, size := 28) -> HBoxContainer:
+static func coin_row(n: int, size := 28, col := TINTA) -> HBoxContainer:
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 8)
+	h.add_theme_constant_override("separation", 6)
 	var ic := CoinIcon.new()
-	ic.custom_minimum_size = Vector2(size, size)
+	ic.custom_minimum_size = Vector2(size, size) * 1.1
 	h.add_child(ic)
-	h.add_child(label(str(n), size, Color("ffe14a")))
+	h.add_child(label(str(n), size, col))
 	return h
 
 class IconDraw extends Control:
@@ -67,9 +124,56 @@ class IconDraw extends Control:
 	func _draw() -> void:
 		Ikon.draw(self, kind, size / 2.0, minf(size.x, size.y), col)
 
-static func icon(kind: String, s := 40, col := Color.WHITE) -> Control:
+static func icon(kind: String, s := 40, col := TINTA) -> Control:
 	var c := IconDraw.new()
 	c.kind = kind
 	c.col = col
 	c.custom_minimum_size = Vector2(s, s)
 	return c
+
+## Bentuk spanduk: kain yang melendut dengan empat tali di sudut.
+static func gambar_spanduk(ci: CanvasItem, r: Rect2, kain: Color, lendut := 10.0, goyang := 0.0, tali := 60.0) -> void:
+	var atas := PackedVector2Array()
+	var bawah := PackedVector2Array()
+	var n := 18
+	for i in n + 1:
+		var t := float(i) / n
+		var turun := 4.0 * t * (1.0 - t)
+		var g := sin(t * 9.0 + goyang) * 2.0
+		atas.append(Vector2(r.position.x + r.size.x * t, r.position.y + lendut * turun + g))
+		bawah.append(Vector2(r.position.x + r.size.x * t, r.end.y + lendut * 1.25 * turun + g))
+	for s in [[atas[0], Vector2(-0.35, -1.0)], [atas[n], Vector2(0.35, -1.0)]]:
+		ci.draw_line(s[0], s[0] + s[1] * tali, TINTA, 4.0, true)
+	var pts := atas.duplicate()
+	var bl := bawah.duplicate()
+	bl.reverse()
+	pts.append_array(bl)
+	var bayang := PackedVector2Array()
+	for p in pts:
+		bayang.append(p + Vector2(0, 7))
+	ci.draw_colored_polygon(bayang, Color(TINTA, 0.4))
+	ci.draw_colored_polygon(pts, kain)
+	pts.append(pts[0])
+	ci.draw_polyline(pts, TINTA, 4.0, true)
+	for p in [atas[0] + Vector2(12, 12), atas[n] + Vector2(-12, 12), bawah[0] + Vector2(12, -12), bawah[n] + Vector2(-12, -12)]:
+		ci.draw_circle(p, 4.5, TINTA)
+
+## Tulisan spanduk: tepi tebal dan bayangan jatuh.
+static func tulis_judul(ci: CanvasItem, t: String, pos: Vector2, lebar: float, ukuran: int, isi: Color, tepi := TINTA) -> void:
+	var tb := int(ukuran * 0.24)
+	ci.draw_string_outline(JUDUL, pos + Vector2(0, ukuran * 0.07), t, HORIZONTAL_ALIGNMENT_CENTER, lebar, ukuran, tb, tepi)
+	ci.draw_string_outline(JUDUL, pos, t, HORIZONTAL_ALIGNMENT_CENTER, lebar, ukuran, tb, tepi)
+	ci.draw_string(JUDUL, pos, t, HORIZONTAL_ALIGNMENT_CENTER, lebar, ukuran, isi)
+
+## Isi layar masuk bergantian dari bawah.
+static func masuk(nodes: Array, dari := Vector2(0, 34)) -> void:
+	var i := 0
+	for n in nodes:
+		var c: Control = n
+		var p := c.position
+		c.modulate.a = 0.0
+		c.position = p + dari
+		var tw := c.create_tween().set_parallel(true)
+		tw.tween_property(c, "modulate:a", 1.0, 0.18).set_delay(0.05 * i)
+		tw.tween_property(c, "position", p, 0.34).set_delay(0.05 * i).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		i += 1

@@ -18,15 +18,36 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 		"main":
 			_poly(ci, c, s, [Vector2(-0.3, -0.42), Vector2(0.45, 0.0), Vector2(-0.3, 0.42)], col)
 		"bola":
-			ci.draw_arc(c, 0.42 * s, 0.0, TAU, 40, col, 0.08 * s, true)
+			# bola sepak: bidang terang dengan bercak gelap
+			var gelap := Color("1d1a2b") if col.get_luminance() > 0.5 else Color("fffaf0")
+			ci.draw_circle(c, 0.45 * s, col)
 			var pent := []
 			for k in 5:
 				var a := -PI / 2.0 + TAU * k / 5.0
 				pent.append(Vector2(cos(a), sin(a)) * 0.17)
-			_poly(ci, c, s, pent, col)
-			for v in pent:
-				var dv: Vector2 = v
-				ci.draw_line(c + dv * s, c + dv.normalized() * 0.42 * s, col, 0.06 * s, true)
+			_poly(ci, c, s, pent, gelap)
+			for k in 5:
+				var v: Vector2 = pent[k]
+				var d := v.normalized()
+				var n := Vector2(-d.y, d.x)
+				ci.draw_line(c + v * s, c + d * 0.34 * s, gelap, 0.045 * s, true)
+				_poly(ci, c, s, [d * 0.31 , d * 0.36 + n * 0.13, d * 0.43 + n * 0.09, d * 0.445, d * 0.43 - n * 0.09, d * 0.36 - n * 0.13], gelap)
+		"sepatu":
+			_poly(ci, c, s, [Vector2(-0.42, -0.34), Vector2(-0.12, -0.34), Vector2(-0.02, -0.08), Vector2(0.3, 0.02), Vector2(0.44, 0.16), Vector2(0.44, 0.24), Vector2(-0.44, 0.24)], col)
+			for x in [-0.34, -0.12, 0.12, 0.32]:
+				ci.draw_rect(Rect2(c + Vector2(x - 0.045, 0.27) * s, Vector2(0.09, 0.09) * s), col)
+		"sapu":
+			_poly(ci, c, s, [Vector2(-0.1, -0.12), Vector2(0.12, -0.2), Vector2(0.24, 0.0), Vector2(0.42, 0.1), Vector2(0.42, 0.2), Vector2(-0.02, 0.2)], col)
+			for k in 3:
+				_line(ci, c, s, [Vector2(-0.44 + 0.06 * k, -0.08 + 0.13 * k), Vector2(-0.16 + 0.03 * k, -0.08 + 0.13 * k)], col, 0.065)
+			_line(ci, c, s, [Vector2(-0.42, 0.33), Vector2(0.42, 0.33)], col, 0.07)
+		"ganti":
+			_line(ci, c, s, [Vector2(-0.36, -0.15), Vector2(0.2, -0.15)], col, 0.11)
+			_poly(ci, c, s, [Vector2(0.12, -0.35), Vector2(0.42, -0.15), Vector2(0.12, 0.05)], col)
+			_line(ci, c, s, [Vector2(0.36, 0.19), Vector2(-0.2, 0.19)], col, 0.11)
+			_poly(ci, c, s, [Vector2(-0.12, -0.01), Vector2(-0.42, 0.19), Vector2(-0.12, 0.39)], col)
+		"baju":
+			_poly(ci, c, s, [Vector2(-0.16, -0.38), Vector2(0.16, -0.38), Vector2(0.46, -0.18), Vector2(0.34, 0.04), Vector2(0.24, -0.02), Vector2(0.24, 0.4), Vector2(-0.24, 0.4), Vector2(-0.24, -0.02), Vector2(-0.34, 0.04), Vector2(-0.46, -0.18)], col)
 		"oper":
 			_line(ci, c, s, [Vector2(-0.42, 0.0), Vector2(0.18, 0.0)], col, 0.13)
 			_poly(ci, c, s, [Vector2(0.08, -0.26), Vector2(0.46, 0.0), Vector2(0.08, 0.26)], col)

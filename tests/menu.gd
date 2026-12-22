@@ -1,0 +1,21 @@
+extends Node
+## Foto cepat layar menu saja: LAYAR="beranda,karier,cepat,latihan,tim:0,tim:1,tim:2,atur".
+const App = preload("res://scripts/main.gd")
+func _ready() -> void:
+	var dir := OS.get_environment("FOTO_DIR")
+	if OS.get_environment("KUALITAS") != "":
+		Settings.quality = int(OS.get_environment("KUALITAS"))
+	Data.koin = 420
+	Data.catat("gol", 9)
+	Data.tim["latih"] = {"lari": 2, "tembak": 1}
+	var app = App.new()
+	add_child(app)
+	for l in OS.get_environment("LAYAR").split(","):
+		var a := l.split(":")
+		if a.size() > 1:
+			app._tab_tim = int(a[1])
+		app.show_screen(a[0])
+		await get_tree().create_timer(1.3).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/menu-%s.png" % [dir, l.replace(":", "")])
+	get_tree().quit()

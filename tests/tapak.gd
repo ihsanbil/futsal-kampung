@@ -1,0 +1,52 @@
+extends Node3D
+## Selip telapak pada laju tetap: tiap arah dan laju, dengan dan tanpa bola.
+const Pemain = preload("res://scripts/player.gd")
+class Bola extends Node3D:
+	var holder = null
+	var in_hands := false
+class Laga extends Node3D:
+	var ball
+	var celebrate_p = null
+func _ready() -> void:
+	var g := Laga.new()
+	add_child(g)
+	g.ball = Bola.new()
+	g.add_child(g.ball)
+	var p = Pemain.new()
+	g.add_child(p)
+	p.setup(g, 0, 2, {}, 0)
+	var r = preload("res://tests/perekam.gd").new()
+	r.tulang = ["ball_l", "ball_r"]
+	p.lirik.get_parent().add_child(r)
+	for bawa in [false, true]:
+		for arah in ([Vector2(0, 1)] if bawa else [Vector2(0, 1), Vector2(1, 0), Vector2(0, -1), Vector2(0.7, 0.7), Vector2(0.7, -0.7)]):
+			for laju in ([1.4, 2.5, 3.5, 4.7, 6.4] if arah.y == 1.0 else [1.0, 2.2, 3.4]):
+				g.ball.holder = p if bawa else null
+				p.taruh(Vector3.ZERO, Vector3(0, 0, 1))
+				p.set_physics_process(false)
+				p.set_process(false)
+				var lama := {}
+				var s := []
+				var tinggi := []
+				for i in 150:
+					# gerak tetap tanpa percepatan
+					p.velocity = Vector3(arah.x, 0, arah.y) * laju
+					p.global_position += p.velocity / 60.0
+					p.facing = Vector3(0, 0, 1)
+					p._update_anim(1.0 / 60.0)
+					await get_tree().process_frame
+					if i < 60:
+						continue
+					var a := {}
+					for b in ["ball_l", "ball_r"]:
+						a[b] = r.pose[b].origin
+					var k := "ball_l" if a["ball_l"].y < a["ball_r"].y else "ball_r"
+					if lama.has(k) and a[k].y < 0.055 and lama[k].y < 0.055:
+						var d: Vector3 = a[k] - lama[k]
+						s.append(Vector2(d.x, d.z).length() * 60.0)
+						tinggi.append(a[k].y)
+					lama = a
+				s.sort()
+				tinggi.sort()
+				print("bawa=%s arah=%s laju=%.1f selip median %.2f p75 %.2f p90 %.2f tinggi %.3f..%.3f" % [bawa, arah, laju, s[s.size() / 2], s[int(s.size() * 0.75)], s[int(s.size() * 0.9)], tinggi[0], tinggi[-1]])
+	get_tree().quit()

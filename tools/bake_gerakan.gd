@@ -1,0 +1,596 @@
+extends SceneTree
+## Membuat assets/gerakan.res: semua gerakan pemain, ditulis sebagai pose kunci lalu dihitung ke tulang.
+## Jalankan: godot --headless --path . -s tools/bake_gerakan.gd
+##
+## Ruang model: x = kiri, y = atas, z = depan. Sudut dalam derajat, jarak dalam meter.
+## Kunci pose:
+##   px py pz   geser panggul (py turun = negatif), air = tinggi lompat (klip FK)
+##   pp pw pr   panggul: condong depan, putar ke kiri, miring ke kiri
+##   sp sw sr   punggung, ditambahkan di atas panggul
+##   hp hw hr   kepala terhadap dada (condong badan sudah diimbangi sebagian)
+##   kaki IK    L_x L_y L_z (pergelangan kaki dari titik diri), L_p (jinjit +), L_w (telapak buka keluar)
+##   kaki FK    L_h (paha maju), L_a (paha buka), L_k (lutut tekuk), L_f (jinjit)
+##   lengan     l_h (ayun depan), l_a (buka samping), l_e (siku tekuk), l_t (putar ke dalam)
+## Huruf L/l = kiri, R/r = kanan.
+
+const FPS := 30.0
+const ANK := 0.078        # tinggi pergelangan saat telapak rata di lantai
+const HIP_Y := 0.991
+const THIGH := 0.4522
+const CALF := 0.4609
+const OUT := "res://assets/gerakan.res"
+
+const DASAR := {
+	"px": 0.0, "py": -0.05, "pz": 0.0, "air": 0.0, "pp": 4.0, "pw": 0.0, "pr": 0.0,
+	"sp": 6.0, "sw": 0.0, "sr": 0.0, "hp": 0.0, "hw": 0.0, "hr": 0.0,
+	"L_x": 0.13, "L_y": 0.0, "L_z": 0.0, "L_p": 0.0, "L_w": 10.0,
+	"R_x": -0.13, "R_y": 0.0, "R_z": 0.0, "R_p": 0.0, "R_w": 10.0,
+	"L_h": 10.0, "L_a": 5.0, "L_k": 20.0, "L_f": 0.0, "R_h": 10.0, "R_a": 5.0, "R_k": 20.0, "R_f": 0.0,
+	"l_h": 8.0, "l_a": 14.0, "l_e": 25.0, "l_t": 10.0, "r_h": 8.0, "r_a": 14.0, "r_e": 25.0, "r_t": 10.0,
+}
+
+var sk: Skeleton3D
+var rest := {}      # nama tulang -> Transform3D global saat istirahat
+var idx := {}
+
+func _init() -> void:
+	var m: Node = load("res://assets/pemain.glb").instantiate()
+	sk = m.find_children("*", "Skeleton3D", true, false)[0]
+	for i in sk.get_bone_count():
+		rest[sk.get_bone_name(i)] = sk.get_bone_global_rest(i)
+		idx[sk.get_bone_name(i)] = i
+	var lib := AnimationLibrary.new()
+	for c in _klip():
+		lib.add_animation(c["nama"], _bake(c))
+	var err := ResourceSaver.save(lib, OUT, ResourceSaver.FLAG_COMPRESS)
+	print("GERAKAN: ", lib.get_animation_list().size(), " klip, simpan ", error_string(err))
+	m.free()
+	quit(0 if err == OK else 1)
+
+# ------------------------------------------------------------------ matematika tulang
+static func _rot(pitch: float, yaw: float, roll: float) -> Basis:
+	return Basis(Vector3.UP, deg_to_rad(yaw)) * Basis(Vector3.RIGHT, deg_to_rad(pitch)) * Basis(Vector3.BACK, deg_to_rad(-roll))
+
+static func _frame(d: Vector3, pole: Vector3) -> Basis:
+	var y := d.normalized()
+	var z := pole - y * y.dot(pole)
+	if z.length() < 0.001:
+		z = Vector3.UP - y * y.y
+	z = z.normalized()
+	return Basis(y.cross(z), y, z)
+
+## Basis global tulang supaya arah tulang = d dan sisi tekuk = pole.
+func _aim(bone: String, anak: String, pole0: Vector3, d: Vector3, pole: Vector3) -> Basis:
+	var a: Transform3D = rest[bone]
+	var b: Transform3D = rest[anak]
+	return _frame(d, pole) * _frame(b.origin - a.origin, pole0).inverse() * a.basis
+
+## Hitung seluruh kerangka dari satu pose. Hasil: nama tulang -> Transform3D global.
+func _kerangka(P: Dictionary, fk: bool) -> Dictionary:
+	var G := {}
+	var pel_b := _rot(P["pp"], P["pw"], P["pr"])
+	var pel_o: Vector3 = rest["pelvis"].origin + Vector3(P["px"], P["py"], P["pz"])
+	G["pelvis"] = Transform3D(pel_b * rest["pelvis"].basis, pel_o)
+	# punggung: putaran dibagi tiga ruas
+	var prev := "pelvis"
+	var prev_b := pel_b
+	var n := 0
+	for s in ["spine_01", "spine_02", "spine_03"]:
+		n += 1
+		var o: Vector3 = G[prev].origin + prev_b * (rest[s].origin - rest[prev].origin)
+		var f := [0.3, 0.62, 1.0][n - 1] as float
+		prev_b = pel_b * _rot(P["sp"] * f, P["sw"] * f, P["sr"] * f)
+		G[s] = Transform3D(prev_b * rest[s].basis, o)
+		prev = s
+	var chest := prev_b
+	var ch_o: Vector3 = G["spine_03"].origin
+	var condong: float = (P["pp"] + P["sp"]) * -0.72
+	var nb := chest * _rot((P["hp"] + condong) * 0.45, P["hw"] * 0.45, P["hr"] * 0.45)
+	var hb := chest * _rot(P["hp"] + condong, P["hw"], P["hr"])
+	var no: Vector3 = ch_o + chest * (rest["neck_01"].origin - rest["spine_03"].origin)
+	G["neck_01"] = Transform3D(nb * rest["neck_01"].basis, no)
+	G["Head"] = Transform3D(hb * rest["Head"].basis, no + nb * (rest["Head"].origin - rest["neck_01"].origin))
+	# lengan
+	for s in ["l", "r"]:
+		var sg := 1.0 if s == "l" else -1.0
+		var h: float = P[s + "_h"]
+		var a: float = P[s + "_a"]
+		# bahu ikut terangkat saat lengan naik
+		var up := clampf((maxf(absf(h), a) - 60.0) / 120.0, 0.0, 1.0)
+		var cl: String = "clavicle_" + s
+		var cb := chest * Basis(Vector3.BACK, deg_to_rad(sg * up * 26.0)) * Basis(Vector3.UP, deg_to_rad(-sg * clampf(h, -40.0, 90.0) * 0.12))
+		var co: Vector3 = ch_o + chest * (rest[cl].origin - rest["spine_03"].origin)
+		G[cl] = Transform3D(cb * rest[cl].basis, co)
+		var uo: Vector3 = co + cb * (rest["upperarm_" + s].origin - rest[cl].origin)
+		var ar := chest * Basis(Vector3.RIGHT, deg_to_rad(-h)) * Basis(Vector3.BACK, deg_to_rad(sg * a))
+		var d1 := ar * Vector3.DOWN
+		var pole := (ar * Vector3.BACK).rotated(d1.normalized(), deg_to_rad(sg * float(P[s + "_t"])))
+		var e: float = deg_to_rad(maxf(2.0, P[s + "_e"]))
+		var d2 := d1 * cos(e) + pole * sin(e)
+		var pole2 := pole * cos(e) - d1 * sin(e)
+		var ub := _aim("upperarm_" + s, "lowerarm_" + s, Vector3.BACK, d1, pole)
+		var lb := _aim("lowerarm_" + s, "hand_" + s, Vector3.BACK, d2, pole2)
+		var lo: Vector3 = uo + d1 * (rest["lowerarm_" + s].origin - rest["upperarm_" + s].origin).length()
+		var ho: Vector3 = lo + d2 * (rest["hand_" + s].origin - rest["lowerarm_" + s].origin).length()
+		G["upperarm_" + s] = Transform3D(ub, uo)
+		G["lowerarm_" + s] = Transform3D(lb, lo)
+		var hr: Transform3D = rest["hand_" + s]
+		var hd0 := Vector3(sg, 0, 0)
+		G["hand_" + s] = Transform3D(_frame(d2, pole2) * _frame(hd0, Vector3.BACK).inverse() * hr.basis, ho)
+	# kaki
+	for S in ["L", "R"]:
+		var s: String = S.to_lower()
+		var sg := 1.0 if S == "L" else -1.0
+		var hip: Vector3 = pel_o + pel_b * (rest["thigh_" + s].origin - rest["pelvis"].origin)
+		var d1: Vector3
+		var d2: Vector3
+		var pole: Vector3
+		var foot_b: Basis
+		if fk:
+			var lr := pel_b * Basis(Vector3.RIGHT, deg_to_rad(-float(P[S + "_h"]))) * Basis(Vector3.BACK, deg_to_rad(sg * float(P[S + "_a"])))
+			d1 = lr * Vector3.DOWN
+			pole = lr * Vector3.BACK
+			var k := deg_to_rad(maxf(1.0, P[S + "_k"]))
+			d2 = d1 * cos(k) - pole * sin(k)
+			var shin := lr * Basis(Vector3.RIGHT, k)
+			foot_b = shin * Basis(Vector3.UP, deg_to_rad(sg * float(P[S + "_w"]))) * Basis(Vector3.RIGHT, deg_to_rad(P[S + "_f"]))
+		else:
+			var yaw: float = sg * float(P[S + "_w"])
+			foot_b = Basis(Vector3.UP, deg_to_rad(yaw)) * Basis(Vector3.RIGHT, deg_to_rad(P[S + "_p"]))
+			# target pergelangan; saat jinjit, pergelangan naik di atas ujung kaki
+			var ank := Vector3(P[S + "_x"], ANK + float(P[S + "_y"]), P[S + "_z"])
+			var pitch: float = deg_to_rad(P[S + "_p"])
+			if pitch > 0.0:
+				ank.y += sin(pitch) * 0.075
+			var v := ank - hip
+			var L := clampf(v.length(), 0.2, (THIGH + CALF) * 0.9985)
+			var u := v.normalized()
+			var fw := (pel_b * Basis(Vector3.UP, deg_to_rad(yaw * 0.7))) * Vector3.BACK
+			pole = (fw - u * fw.dot(u)).normalized()
+			var ca := clampf((THIGH * THIGH + L * L - CALF * CALF) / (2.0 * THIGH * L), -1.0, 1.0)
+			d1 = u * ca + pole * sqrt(1.0 - ca * ca)
+			var knee := hip + d1 * THIGH
+			d2 = (hip + u * L - knee).normalized()
+		var p1 := (pole - d1 * pole.dot(d1)).normalized()
+		var p2 := (pole - d2 * pole.dot(d2)).normalized()
+		var ko := hip + d1 * THIGH
+		var ao := ko + d2 * CALF
+		G["thigh_" + s] = Transform3D(_aim("thigh_" + s, "calf_" + s, Vector3.BACK, d1, p1), hip)
+		G["calf_" + s] = Transform3D(_aim("calf_" + s, "foot_" + s, Vector3.BACK, d2, p2), ko)
+		G["foot_" + s] = Transform3D(foot_b * rest["foot_" + s].basis, ao)
+		var bo: Vector3 = ao + foot_b * (rest["ball_" + s].origin - rest["foot_" + s].origin)
+		# jari kaki menekuk saat menolak lantai
+		var tp := clampf(float(P[S + "_p"]) if not fk else 0.0, 0.0, 45.0)
+		G["ball_" + s] = Transform3D(foot_b * Basis(Vector3.RIGHT, deg_to_rad(-tp * 0.8)) * rest["ball_" + s].basis, bo)
+	if fk:
+		_tapak(G, float(P["air"]))
+	return G
+
+## Klip FK: geser badan ke atas atau bawah sampai titik terendah pas di lantai.
+func _tapak(G: Dictionary, air: float) -> void:
+	var low := 99.0
+	var tebal := {"pelvis": 0.13, "calf_l": 0.055, "calf_r": 0.055, "foot_l": 0.075, "foot_r": 0.075, "ball_l": 0.03, "ball_r": 0.03,
+		"hand_l": 0.035, "hand_r": 0.035, "lowerarm_l": 0.05, "lowerarm_r": 0.05, "upperarm_l": 0.1, "upperarm_r": 0.1, "spine_03": 0.13, "Head": 0.09}
+	for b in tebal:
+		low = minf(low, G[b].origin.y - tebal[b])
+	for b in G:
+		G[b].origin.y += air - low
+
+# ------------------------------------------------------------------ kurva
+static func _isi(p: Dictionary) -> Dictionary:
+	var d := DASAR.duplicate()
+	d.merge(p, true)
+	return d
+
+## Pose kunci [detik, {ubahan}] ; tiap kunci meneruskan kunci sebelumnya. Kurva Catmull-Rom.
+static func _kunci(keys: Array, awal := {}) -> Array:
+	var out := []
+	var cur := _isi(awal)
+	for k in keys:
+		cur = cur.duplicate()
+		cur.merge(k[1], true)
+		out.append([float(k[0]), cur])
+	return out
+
+static func _di(keys: Array, t: float) -> Dictionary:
+	if t <= keys[0][0]:
+		return keys[0][1]
+	var last := keys.size() - 1
+	if t >= keys[last][0]:
+		return keys[last][1]
+	var i := 0
+	while keys[i + 1][0] < t:
+		i += 1
+	var t0: float = keys[i][0]
+	var t1: float = keys[i + 1][0]
+	var h := t1 - t0
+	var u := (t - t0) / h
+	var out := {}
+	for k in keys[i][1]:
+		var a: float = keys[i][1][k]
+		var b: float = keys[i + 1][1][k]
+		var m0 := 0.0
+		var m1 := 0.0
+		if i > 0:
+			m0 = _tan(keys[i - 1], keys[i], keys[i + 1], k)
+		if i + 1 < last:
+			m1 = _tan(keys[i], keys[i + 1], keys[i + 2], k)
+		var u2 := u * u
+		var u3 := u2 * u
+		out[k] = (2 * u3 - 3 * u2 + 1) * a + (u3 - 2 * u2 + u) * h * m0 + (-2 * u3 + 3 * u2) * b + (u3 - u2) * h * m1
+	return out
+
+## Kemiringan monoton: tidak melewati pose kunci (tidak ada goyangan yang tidak diminta).
+static func _tan(a: Array, b: Array, c: Array, k: String) -> float:
+	var d0: float = (b[1][k] - a[1][k]) / (b[0] - a[0])
+	var d1: float = (c[1][k] - b[1][k]) / (c[0] - b[0])
+	if d0 * d1 <= 0.0:
+		return 0.0
+	return 2.0 * d0 * d1 / (d0 + d1)
+
+func _bake(c: Dictionary) -> Animation:
+	var a := Animation.new()
+	var dur: float = c["durasi"]
+	var loop: bool = c.get("ulang", false)
+	var fk: bool = c.get("fk", false)
+	var n := int(round(dur * FPS))
+	a.length = dur
+	a.loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
+	var tr := {}
+	var lastq := {}
+	for f in n + 1:
+		var t := float(f) / FPS
+		var tt := fposmod(t, dur) if loop else t
+		var P: Dictionary = c["fungsi"].call(tt / dur) if c.has("fungsi") else _di(c["kunci"], tt)
+		var G := _kerangka(P, fk)
+		for b in G:
+			var par := sk.get_bone_parent(idx[b])
+			var pn := sk.get_bone_name(par)
+			var pg: Transform3D = G[pn] if G.has(pn) else rest[pn]
+			var q: Quaternion = (pg.basis.inverse() * G[b].basis).orthonormalized().get_rotation_quaternion()
+			if lastq.has(b) and lastq[b].dot(q) < 0.0:
+				q = -q
+			lastq[b] = q
+			if not tr.has(b):
+				tr[b] = a.add_track(Animation.TYPE_ROTATION_3D)
+				a.track_set_path(tr[b], NodePath("Rig/Skeleton3D:" + b))
+			a.rotation_track_insert_key(tr[b], t, q)
+			if b == "pelvis":
+				if not tr.has("pos"):
+					tr["pos"] = a.add_track(Animation.TYPE_POSITION_3D)
+					a.track_set_path(tr["pos"], NodePath("Rig/Skeleton3D:pelvis"))
+				a.position_track_insert_key(tr["pos"], t, pg.affine_inverse() * G[b].origin)
+	return a
+
+# ------------------------------------------------------------------ gerak berulang
+static func _halus(x: float) -> float:
+	return 0.5 - 0.5 * cos(PI * clampf(x, 0.0, 1.0))
+
+static func _denyut(x: float, c: float, w: float) -> float:
+	var d := fposmod(x - c + 0.5, 1.0) - 0.5
+	return exp(-pow(d / w, 2.0))
+
+## Satu siklus langkah. Telapak diam di lantai selama tumpu, jadi jarak per siklus = L / tumpu.
+static func _langkah(t: float, o: Dictionary) -> Dictionary:
+	var P := DASAR.duplicate()
+	var L: float = o["L"]
+	var beta: float = o["tumpu"]
+	var dirx: float = o.get("dx", 0.0)      # arah langkah: 1 = ke kiri
+	var dirz: float = o.get("dz", 1.0)
+	var maju: Array = []
+	for i in 2:
+		var S: String = ["L", "R"][i]
+		var sg := 1.0 if i == 0 else -1.0
+		var u := fposmod(t + 0.5 * i, 1.0)
+		var x := 0.0
+		var y := 0.0
+		var p := 0.0
+		if u < beta:
+			var s := u / beta
+			x = L * (0.5 - s)
+			p = lerpf(float(o.get("tumit", -14.0)), 0.0, _halus(s / 0.22)) + float(o.get("tolak", 42.0)) * pow(clampf((s - 0.5) / 0.5, 0.0, 1.0), 1.6)
+		else:
+			var w := (u - beta) / (1.0 - beta)
+			x = L * (_halus(w * 1.06) - 0.5)
+			y = float(o["angkat"]) * pow(sin(PI * pow(w, 0.8)), 1.2)
+			var tk := sin(PI * minf(1.0, w * 1.55)) if w < 0.65 else 0.0
+			y += float(o.get("tendang", 0.0)) * tk
+			x -= float(o.get("tendang", 0.0)) * 0.55 * tk
+			p = float(o.get("tolak", 42.0)) * (1.0 - _halus(w * 1.7)) + float(o.get("lipat", 25.0)) * sin(PI * minf(1.0, w * 1.4)) * (1.0 if w < 0.72 else 0.0) + float(o.get("tumit", -14.0)) * _halus((w - 0.45) / 0.55)
+		P[S + "_x"] = sg * float(o.get("lebar", 0.1)) + x * dirx
+		P[S + "_z"] = x * dirz + float(o.get("geser_z", 0.0))
+		P[S + "_y"] = y
+		P[S + "_p"] = p * (1.0 if dirz >= 0.0 else 0.55)
+		P[S + "_w"] = float(o.get("buka", 6.0))
+		maju.append(x / (L * 0.5))
+	var c2 := cos(4.0 * PI * (t - beta * 0.5))
+	var c1 := cos(TAU * (t - 0.03))
+	var s1 := sin(TAU * (t - beta * 0.5) + PI * 0.5)
+	P["py"] = -float(o["rendah"]) - float(o["naik"]) * c2 * (-1.0 if o.get("jalan", false) else 1.0)
+	P["px"] = float(o.get("goyang", 0.012)) * s1
+	var putar: float = o["putar"]
+	P["pp"] = float(o["condong"]) * 0.45
+	P["pw"] = -putar * c1
+	P["pr"] = -float(o.get("pinggul", 4.0)) * s1
+	P["sp"] = float(o["condong"]) * 0.55 + 1.6 * c2
+	P["sw"] = putar * 2.1 * c1
+	P["sr"] = float(o.get("pinggul", 4.0)) * 1.1 * s1
+	P["hw"] = -putar * 0.9 * c1
+	P["hp"] = float(o.get("kepala", 0.0)) - 1.5 * c2
+	var ay: float = o["ayun"]
+	var lag := cos(TAU * (t - 0.03 - 0.035))
+	P["l_h"] = float(o.get("ayun0", 0.0)) - ay * c1
+	P["r_h"] = float(o.get("ayun0", 0.0)) + ay * c1
+	var e0: float = o["siku"]
+	var e1: float = o.get("siku_ayun", 16.0)
+	P["l_e"] = e0 - e1 * lag
+	P["r_e"] = e0 + e1 * lag
+	var ab: float = o.get("lengan", 12.0)
+	P["l_a"] = ab + 4.0 * c1
+	P["r_a"] = ab - 4.0 * c1
+	P["l_t"] = float(o.get("silang", 22.0)) - 10.0 * c1
+	P["r_t"] = float(o.get("silang", 22.0)) + 10.0 * c1
+	return P
+
+static func _jalan(t: float) -> Dictionary:
+	return _langkah(t, {"L": 0.66, "tumpu": 0.6, "angkat": 0.05, "tendang": 0.05, "rendah": 0.035, "naik": 0.014, "condong": 5.0, "putar": 6.0,
+		"ayun": 24.0, "ayun0": 2.0, "siku": 24.0, "siku_ayun": 9.0, "lengan": 9.0, "silang": 14.0, "tolak": 34.0, "lipat": 12.0, "tumit": -16.0, "jalan": true, "lebar": 0.095, "pinggul": 4.0, "goyang": 0.02})
+
+static func _lari(t: float) -> Dictionary:
+	return _langkah(t, {"L": 0.74, "tumpu": 0.29, "angkat": 0.13, "tendang": 0.24, "rendah": 0.085, "naik": 0.032, "condong": 15.0, "putar": 9.0,
+		"ayun": 40.0, "ayun0": -4.0, "siku": 82.0, "siku_ayun": 14.0, "lengan": 13.0, "silang": 26.0, "lebar": 0.075, "lipat": 34.0, "tumit": -8.0})
+
+static func _sprint(t: float) -> Dictionary:
+	return _langkah(t, {"L": 0.86, "tumpu": 0.215, "angkat": 0.2, "tendang": 0.36, "rendah": 0.1, "naik": 0.04, "condong": 24.0, "putar": 12.0,
+		"ayun": 60.0, "ayun0": -6.0, "siku": 92.0, "siku_ayun": 20.0, "lengan": 12.0, "silang": 24.0, "lebar": 0.06, "lipat": 45.0, "tumit": 4.0, "tolak": 48.0, "kepala": -4.0})
+
+static func _giring(t: float) -> Dictionary:
+	var P := _langkah(t, {"L": 0.68, "tumpu": 0.31, "angkat": 0.09, "tendang": 0.14, "rendah": 0.115, "naik": 0.022, "condong": 18.0, "putar": 7.0,
+		"ayun": 26.0, "ayun0": -2.0, "siku": 62.0, "siku_ayun": 10.0, "lengan": 32.0, "silang": 10.0, "lebar": 0.1, "kepala": 13.0, "buka": 10.0})
+	# kaki kanan mencolek bola tepat sebelum menapak (fase 0,48)
+	var w := _denyut(t, 0.47, 0.06)
+	P["R_z"] += 0.13 * w
+	P["R_y"] += 0.035 * w
+	P["R_p"] += 18.0 * w
+	return P
+
+static func _mundur(t: float) -> Dictionary:
+	return _langkah(t, {"L": 0.5, "tumpu": 0.42, "angkat": 0.07, "tendang": 0.03, "rendah": 0.13, "naik": 0.016, "condong": 17.0, "putar": 5.0, "dz": -1.0,
+		"ayun": 13.0, "ayun0": 12.0, "siku": 66.0, "siku_ayun": 8.0, "lengan": 34.0, "silang": 4.0, "lebar": 0.14, "tolak": 14.0, "lipat": 10.0, "tumit": 12.0, "buka": 12.0})
+
+static func _geser(t: float, arah: float) -> Dictionary:
+	var P := _langkah(t, {"L": 0.36, "tumpu": 0.46, "angkat": 0.07, "rendah": 0.16, "naik": 0.02, "condong": 20.0, "putar": 2.0, "dx": arah, "dz": 0.0,
+		"ayun": 5.0, "ayun0": 18.0, "siku": 58.0, "siku_ayun": 5.0, "lengan": 44.0, "silang": -6.0, "lebar": 0.24, "tolak": 14.0, "lipat": 6.0, "tumit": 6.0, "buka": 16.0, "pinggul": 3.0})
+	P["pr"] += arah * 4.0
+	return P
+
+static func _diam(t: float) -> Dictionary:
+	var a := sin(TAU * t)
+	var n := sin(TAU * t * 2.0 + 0.8)
+	var b := sin(TAU * t + 1.3)
+	return _isi({"px": 0.045 * a, "py": -0.042 - 0.012 * absf(a), "pr": 4.5 * a, "pw": 5.0 * b, "sr": -5.0 * a, "sp": 7.0 + 1.6 * n, "sw": -4.0 * b,
+		"L_x": 0.14, "L_z": 0.05, "R_x": -0.14, "R_z": -0.03, "L_w": 14.0, "R_w": 20.0,
+		"hw": 14.0 * sin(TAU * t + 2.2) + 5.0 * n, "hp": 1.0 + 2.0 * n,
+		"l_h": 4.0 + 5.0 * a, "r_h": 6.0 - 5.0 * a, "l_a": 13.0 + 1.5 * n, "r_a": 14.0 + 1.5 * n, "l_e": 24.0 + 4.0 * n, "r_e": 30.0 - 4.0 * b, "l_t": 24.0, "r_t": 26.0})
+
+## Pose jagoan di menu: satu kaki menginjak bola, tangan di pinggang.
+static func _injak(t: float) -> Dictionary:
+	var a := sin(TAU * t)
+	var n := sin(TAU * t * 2.0 + 0.6)
+	return _isi({"px": -0.075 + 0.012 * a, "py": -0.035 - 0.004 * n, "pr": -6.0 + 1.0 * a, "pw": -8.0 + 2.0 * a, "pp": -2.0, "sr": 7.0 - 1.0 * a, "sp": 2.0 + 1.5 * n, "sw": 7.0,
+		"R_x": -0.13, "R_z": -0.05, "R_w": 24.0, "L_x": 0.15 + 0.012 * a, "L_z": 0.25 + 0.02 * n, "L_y": 0.2, "L_w": 12.0, "L_p": -6.0 + 5.0 * n,
+		"hw": 10.0 * sin(TAU * t + 2.0), "hp": -3.0 + 1.5 * n, "hr": -3.0,
+		"r_h": -22.0, "r_a": 46.0 + 1.0 * n, "r_e": 98.0, "r_t": 66.0, "l_h": 8.0 + 2.0 * a, "l_a": 17.0 + 1.5 * n, "l_e": 30.0, "l_t": 24.0})
+
+## Tolak pinggang, menunggu giliran.
+static func _pinggang(t: float) -> Dictionary:
+	var a := sin(TAU * t)
+	var n := sin(TAU * t * 2.0 + 0.8)
+	return _isi({"px": 0.055 * a, "py": -0.04 - 0.012 * absf(a), "pr": 5.0 * a, "pw": 6.0, "sr": -5.0 * a, "sp": 4.0 + 1.5 * n, "sw": -4.0,
+		"L_x": 0.18, "L_z": 0.08, "R_x": -0.17, "R_z": -0.05, "L_w": 20.0, "R_w": 24.0, "hw": 16.0 * sin(TAU * t + 2.2), "hp": 1.0 + 2.0 * n,
+		"l_h": -20.0, "r_h": -22.0, "l_a": 46.0 + n, "r_a": 46.0 + n, "l_e": 98.0, "r_e": 96.0, "l_t": 66.0, "r_t": 66.0})
+
+static func _siaga(t: float) -> Dictionary:
+	# kuda-kuda bertahan: memantul kecil di ujung kaki
+	var a := sin(TAU * t)
+	var d := 0.5 - 0.5 * cos(TAU * t * 4.0)
+	return _isi({"px": 0.03 * a, "py": -0.15 + 0.022 * d, "pp": 11.0, "sp": 13.0, "pr": 3.0 * a, "sr": -3.0 * a, "pw": 4.0 * a, "sw": -3.0 * a,
+		"L_x": 0.23, "R_x": -0.23, "L_z": 0.06, "R_z": -0.05, "L_w": 16.0, "R_w": 20.0, "L_p": 8.0 + 7.0 * d, "R_p": 9.0 + 7.0 * d,
+		"l_h": 24.0 + 4.0 * a, "r_h": 24.0 - 4.0 * a, "l_a": 40.0 + 2.0 * d, "r_a": 40.0 + 2.0 * d, "l_e": 58.0 - 5.0 * d, "r_e": 58.0 - 5.0 * d, "l_t": -4.0, "r_t": -4.0})
+
+static func _kiper_siaga(t: float) -> Dictionary:
+	var P := _siaga(t)
+	P["py"] -= 0.06
+	P["L_x"] = 0.28
+	P["R_x"] = -0.28
+	for s in ["l", "r"]:
+		P[s + "_h"] += 14.0
+		P[s + "_a"] = 46.0
+		P[s + "_e"] = 72.0
+		P[s + "_t"] = -20.0
+	return P
+
+## Joget kemenangan: pinggul bergoyang, jempol naik bergantian.
+static func _joget(t: float) -> Dictionary:
+	var a := sin(TAU * t * 2.0)
+	var b := cos(TAU * t * 4.0)
+	var naik := _halus(0.5 + 0.9 * sin(TAU * t))
+	return _isi({"px": 0.085 * a, "py": -0.13 - 0.03 * b, "pr": 13.0 * a, "pw": 12.0 * sin(TAU * t * 2.0 + 0.7), "pp": -3.0, "sp": 9.0, "sr": -15.0 * a, "sw": -9.0 * a,
+		"hr": 9.0 * a, "hp": -5.0 + 4.0 * b, "L_x": 0.19, "R_x": -0.19, "L_z": 0.03, "L_p": 20.0 * maxf(0.0, -a), "R_p": 20.0 * maxf(0.0, a), "L_w": 20.0, "R_w": 20.0,
+		"l_h": lerpf(30.0, 88.0, naik) + 8.0 * b, "r_h": lerpf(88.0, 30.0, naik) + 8.0 * b, "l_a": 32.0, "r_a": 32.0,
+		"l_e": lerpf(100.0, 66.0, naik), "r_e": lerpf(66.0, 100.0, naik), "l_t": 0.0, "r_t": 0.0})
+
+static func _sorak(t: float) -> Dictionary:
+	var j := maxf(0.0, sin(TAU * t))
+	var s := maxf(0.0, -sin(TAU * t))
+	return _isi({"py": -0.02 + 0.24 * j - 0.17 * s, "pp": 2.0 + 10.0 * s, "sp": 2.0 + 8.0 * s, "hp": -12.0, "L_y": 0.2 * j, "R_y": 0.2 * j, "L_p": 45.0 * j, "R_p": 45.0 * j, "L_z": 0.02 - 0.08 * j, "R_z": -0.1 * j,
+		"l_h": 158.0 - 30.0 * s, "r_h": 158.0 - 30.0 * s, "l_a": 14.0, "r_a": 14.0, "l_e": 18.0 + 50.0 * s, "r_e": 18.0 + 50.0 * s, "l_t": 0.0, "r_t": 0.0})
+
+## Lengan terentang sambil lari (dipakai sebagai lapisan lengan).
+static func _pesawat(t: float) -> Dictionary:
+	var a := sin(TAU * t)
+	return _isi({"sr": 12.0 * a, "sp": 4.0, "l_h": 0.0, "r_h": 0.0, "l_a": 92.0 - 12.0 * a, "r_a": 92.0 + 12.0 * a, "l_e": 8.0, "r_e": 8.0, "l_t": 0.0, "r_t": 0.0, "hp": -10.0})
+
+## Kiper memeluk bola di dada (lapisan lengan).
+static func _pegang(_t: float) -> Dictionary:
+	return _isi({"l_h": 34.0, "r_h": 34.0, "l_a": 12.0, "r_a": 12.0, "l_e": 88.0, "r_e": 88.0, "l_t": 34.0, "r_t": 34.0})
+
+# ------------------------------------------------------------------ gerak sekali
+static func _k_tembak() -> Array:
+	# kena bola di 0,13 detik; kaki kanan mengayun penuh, badan memutar
+	return _kunci([
+		[0.0, {"py": -0.09, "pp": 8.0, "sp": 9.0, "pw": -22.0, "sw": -10.0, "L_x": 0.1, "L_z": 0.1, "L_p": 0.0, "R_x": -0.13, "R_z": -0.46, "R_y": 0.42, "R_p": 62.0, "l_h": 42.0, "l_a": 62.0, "l_e": 26.0, "l_t": 0.0, "r_h": -46.0, "r_a": 34.0, "r_e": 40.0, "hp": 14.0}],
+		[0.07, {"py": -0.11, "pw": -10.0, "sw": 2.0, "R_z": -0.3, "R_y": 0.22, "R_p": 58.0, "l_h": 30.0, "l_a": 78.0}],
+		[0.13, {"py": -0.1, "pp": 1.0, "sp": 11.0, "pw": 12.0, "sw": 8.0, "R_z": 0.3, "R_y": 0.05, "R_p": 42.0, "R_x": -0.1, "l_h": -6.0, "l_a": 74.0, "r_h": 4.0, "r_a": 40.0}],
+		[0.22, {"py": -0.03, "pz": 0.06, "pp": -12.0, "sp": 14.0, "pw": 34.0, "sw": -14.0, "L_p": 26.0, "R_z": 0.72, "R_y": 0.72, "R_x": 0.0, "R_p": 0.0, "l_h": -42.0, "l_a": 58.0, "l_e": 34.0, "r_h": 48.0, "r_a": 44.0, "hp": 6.0}],
+		[0.32, {"py": -0.03, "pz": 0.1, "pp": -8.0, "pw": 38.0, "R_z": 0.7, "R_y": 0.62, "R_x": 0.04, "R_p": 6.0, "L_p": 30.0}],
+		[0.5, {"py": -0.12, "pz": 0.1, "pp": 8.0, "sp": 10.0, "pw": 14.0, "sw": -4.0, "R_z": 0.42, "R_y": 0.02, "R_x": -0.08, "R_p": -6.0, "L_z": -0.02, "L_p": 34.0, "l_h": -10.0, "l_a": 30.0, "l_e": 50.0, "r_h": 20.0, "r_a": 26.0, "hp": 0.0}],
+		[0.72, {"py": -0.07, "pz": 0.05, "pp": 7.0, "pw": 2.0, "sw": 0.0, "R_z": 0.12, "R_y": 0.0, "R_x": -0.13, "R_p": 0.0, "L_z": 0.0, "L_p": 0.0, "l_h": 10.0, "l_a": 18.0, "l_e": 45.0, "r_h": 10.0, "r_a": 18.0, "r_e": 45.0}],
+	])
+
+static func _k_oper() -> Array:
+	# operan kaki bagian dalam: telapak diputar keluar, ayunan pendek. Kena bola di 0,1 detik
+	return _kunci([
+		[0.0, {"py": -0.09, "pp": 9.0, "sp": 9.0, "pw": -14.0, "L_x": 0.11, "L_z": 0.08, "R_x": -0.16, "R_z": -0.24, "R_y": 0.14, "R_p": 16.0, "R_w": 48.0, "l_h": 26.0, "l_a": 42.0, "l_e": 38.0, "r_h": -22.0, "r_a": 28.0, "r_e": 42.0, "hp": 15.0}],
+		[0.1, {"py": -0.1, "pw": 2.0, "sw": 4.0, "R_z": 0.24, "R_y": 0.045, "R_x": -0.09, "R_p": -6.0, "R_w": 74.0, "l_h": 0.0, "l_a": 46.0, "r_h": 8.0}],
+		[0.2, {"py": -0.08, "pw": 18.0, "sw": -6.0, "R_z": 0.5, "R_y": 0.2, "R_x": -0.02, "R_w": 62.0, "L_p": 12.0, "l_h": -18.0, "l_a": 36.0, "r_h": 26.0, "hp": 6.0}],
+		[0.36, {"py": -0.09, "pw": 6.0, "sw": 0.0, "R_z": 0.28, "R_y": 0.02, "R_x": -0.11, "R_w": 20.0, "R_p": -4.0, "L_p": 18.0, "l_h": 0.0, "l_a": 22.0, "r_h": 10.0, "r_a": 20.0, "hp": 0.0}],
+		[0.5, {"py": -0.07, "pw": 0.0, "R_z": 0.08, "R_y": 0.0, "R_x": -0.13, "R_w": 10.0, "R_p": 0.0, "L_z": 0.0, "L_p": 0.0, "l_h": 8.0, "l_a": 16.0}],
+	])
+
+static func _k_lambung() -> Array:
+	return _kunci([
+		[0.0, {"py": -0.1, "pp": 4.0, "sp": 4.0, "pw": -18.0, "L_x": 0.12, "L_z": 0.06, "R_x": -0.14, "R_z": -0.34, "R_y": 0.26, "R_p": 40.0, "l_h": 34.0, "l_a": 56.0, "l_e": 24.0, "r_h": -36.0, "r_a": 36.0, "hp": 14.0}],
+		[0.12, {"pp": -8.0, "sp": 6.0, "pw": 4.0, "R_z": 0.3, "R_y": 0.03, "R_p": 24.0, "l_h": 6.0, "l_a": 74.0, "r_h": -8.0}],
+		[0.24, {"py": -0.05, "pp": -18.0, "sp": 12.0, "pw": 18.0, "R_z": 0.62, "R_y": 0.52, "R_p": 10.0, "L_p": 14.0, "l_h": -20.0, "l_a": 66.0, "r_h": 30.0, "hp": -6.0}],
+		[0.42, {"py": -0.09, "pp": 4.0, "sp": 8.0, "pw": 6.0, "R_z": 0.3, "R_y": 0.03, "R_p": -4.0, "l_h": 0.0, "l_a": 30.0, "r_h": 8.0, "r_a": 24.0, "hp": 0.0}],
+		[0.58, {"py": -0.07, "pw": 0.0, "R_z": 0.08, "R_y": 0.0, "R_p": 0.0, "L_z": 0.0, "L_p": 0.0, "l_a": 16.0, "r_a": 16.0}],
+	])
+
+static func _k_rebut() -> Array:
+	# colek bola: langkah panjang, badan rendah, kaki kanan menusuk ke depan
+	return _kunci([
+		[0.0, {"py": -0.16, "pp": 14.0, "sp": 12.0, "L_z": 0.06, "L_x": 0.15, "R_z": -0.1, "R_x": -0.17, "R_y": 0.08, "l_h": 24.0, "l_a": 44.0, "r_h": 10.0, "r_a": 44.0, "l_e": 48.0, "r_e": 48.0, "hp": 14.0}],
+		[0.12, {"py": -0.29, "pz": 0.16, "pp": 9.0, "sp": 20.0, "pw": 18.0, "L_z": -0.12, "L_p": 34.0, "R_z": 0.66, "R_y": 0.05, "R_x": -0.08, "R_p": -14.0, "R_w": 22.0, "l_h": 46.0, "l_a": 58.0, "r_h": -38.0, "r_a": 52.0, "l_e": 30.0, "r_e": 34.0}],
+		[0.22, {"py": -0.31, "pz": 0.2, "R_z": 0.7, "R_y": 0.0, "R_p": 0.0, "R_x": 0.0, "pw": 26.0}],
+		[0.42, {"py": -0.17, "pz": 0.14, "pp": 13.0, "sp": 12.0, "pw": 6.0, "R_z": 0.32, "R_x": -0.13, "R_w": 10.0, "L_z": -0.06, "L_p": 28.0, "l_h": 16.0, "l_a": 34.0, "r_h": 6.0, "r_a": 34.0, "hp": 4.0}],
+		[0.58, {"py": -0.09, "pz": 0.04, "pw": 0.0, "pp": 8.0, "R_z": 0.06, "L_z": 0.0, "L_p": 0.0, "l_a": 20.0, "r_a": 20.0}],
+	])
+
+static func _k_sapu() -> Array:
+	# tekel sapu: jatuh ke pinggul kiri, kaki kanan lurus ke depan, tangan kiri menahan, lalu bangkit
+	return _kunci([
+		[0.0, {"pp": 12.0, "sp": 10.0, "L_h": 40.0, "L_k": 70.0, "R_h": 10.0, "R_k": 40.0, "l_h": -20.0, "l_a": 40.0, "l_e": 30.0, "r_h": 40.0, "r_a": 30.0, "r_e": 50.0, "hp": 8.0}],
+		[0.16, {"pp": -46.0, "pr": 16.0, "sp": 26.0, "sr": -6.0, "L_h": 34.0, "L_a": 58.0, "L_k": 116.0, "R_h": 44.0, "R_k": 14.0, "R_f": 10.0, "l_h": -46.0, "l_a": 40.0, "l_e": 16.0, "r_h": 56.0, "r_a": 66.0, "r_e": 20.0, "hp": 12.0}],
+		[0.28, {"pp": -60.0, "pr": 22.0, "sp": 34.0, "L_h": 22.0, "L_a": 74.0, "L_k": 126.0, "R_h": 34.0, "R_k": 5.0, "R_f": 4.0, "l_h": -50.0, "r_h": 62.0, "r_a": 74.0}],
+		[0.6, {"pp": -56.0, "pr": 18.0, "sp": 38.0, "R_h": 38.0, "R_k": 12.0, "r_h": 40.0, "r_a": 60.0}],
+		[0.82, {"pp": -8.0, "pr": 10.0, "sp": 34.0, "L_h": 88.0, "L_a": 14.0, "L_k": 128.0, "R_h": 74.0, "R_k": 92.0, "R_f": 0.0, "l_h": -14.0, "l_a": 30.0, "l_e": 14.0, "r_h": 40.0, "r_a": 30.0, "r_e": 40.0, "hp": 0.0}],
+		[1.02, {"pp": 20.0, "pr": 0.0, "sr": 0.0, "sp": 22.0, "L_h": 66.0, "L_a": 8.0, "L_k": 84.0, "L_f": -10.0, "R_h": 30.0, "R_k": 62.0, "l_h": 24.0, "l_a": 26.0, "l_e": 40.0, "r_h": 0.0, "r_a": 26.0}],
+		[1.2, {"pp": 6.0, "sp": 8.0, "L_h": 16.0, "L_a": 5.0, "L_k": 26.0, "L_f": 0.0, "R_h": 12.0, "R_k": 24.0, "l_h": 8.0, "l_a": 16.0, "r_h": 8.0, "r_a": 16.0}],
+	])
+
+static func _k_sandung() -> Array:
+	return _kunci([
+		[0.0, {"py": -0.1, "pp": 16.0, "sp": 14.0, "L_z": 0.2, "R_z": -0.2, "R_y": 0.12, "R_p": 40.0, "l_h": 40.0, "l_a": 50.0, "r_h": 40.0, "r_a": 50.0, "l_e": 40.0, "r_e": 40.0}],
+		[0.14, {"py": -0.24, "pz": 0.1, "pp": 34.0, "sp": 26.0, "pw": -12.0, "sr": 10.0, "R_z": 0.36, "R_y": 0.0, "R_p": 0.0, "L_z": -0.2, "L_p": 40.0, "l_h": 78.0, "l_a": 62.0, "r_h": -30.0, "r_a": 80.0, "hp": -8.0}],
+		[0.34, {"py": -0.2, "pp": 26.0, "sp": 18.0, "pw": 10.0, "sr": -8.0, "L_z": 0.28, "L_p": 0.0, "L_y": 0.0, "R_z": -0.1, "R_p": 36.0, "l_h": -10.0, "l_a": 66.0, "r_h": 54.0, "r_a": 60.0}],
+		[0.6, {"py": -0.08, "pz": 0.02, "pp": 9.0, "sp": 9.0, "pw": 0.0, "sr": 0.0, "L_z": 0.04, "R_z": 0.0, "R_p": 0.0, "l_h": 8.0, "l_a": 18.0, "r_h": 8.0, "r_a": 18.0, "hp": 0.0}],
+	])
+
+static func _k_kontrol() -> Array:
+	# menahan bola: telapak dalam ditarik mundur meredam bola
+	return _kunci([
+		[0.0, {"py": -0.09, "pp": 7.0, "sp": 10.0, "R_z": 0.2, "R_y": 0.09, "R_x": -0.1, "R_w": 56.0, "R_p": -10.0, "l_a": 40.0, "r_a": 38.0, "l_e": 36.0, "r_e": 36.0, "hp": 16.0}],
+		[0.1, {"py": -0.12, "R_z": 0.06, "R_y": 0.04, "L_z": 0.03}],
+		[0.3, {"py": -0.07, "R_z": 0.02, "R_y": 0.0, "R_x": -0.13, "R_w": 10.0, "R_p": 0.0, "l_a": 18.0, "r_a": 18.0, "hp": 2.0}],
+	])
+
+## Kiper terbang ke kiri (arah = 1) atau kanan (-1). Panggul bergeser lewat kecepatan badan.
+static func _k_terbang(arah: float) -> Array:
+	var A := "L" if arah > 0.0 else "R"      # sisi arah terbang
+	var B := "R" if arah > 0.0 else "L"
+	var a := A.to_lower()
+	var b := B.to_lower()
+	return _kunci([
+		[0.0, {"pp": 22.0, "sp": 16.0, "pr": arah * 12.0, A + "_h": 62.0, A + "_k": 92.0, A + "_a": 20.0, B + "_h": 48.0, B + "_k": 78.0, B + "_a": 16.0, "l_h": 40.0, "r_h": 40.0, "l_a": 34.0, "r_a": 34.0, "l_e": 60.0, "r_e": 60.0, "l_t": 0.0, "r_t": 0.0}],
+		[0.1, {"pp": 10.0, "sp": 8.0, "pr": arah * 44.0, "sr": arah * 10.0, A + "_h": 44.0, A + "_k": 52.0, A + "_a": 34.0, B + "_h": 8.0, B + "_k": 24.0, B + "_a": 30.0, a + "_h": 100.0, a + "_a": 70.0, a + "_e": 26.0, b + "_h": 120.0, b + "_a": 20.0, b + "_e": 40.0, "air": 0.06}],
+		[0.24, {"pp": 2.0, "sp": 0.0, "pr": arah * 80.0, "sr": arah * 14.0, A + "_h": 34.0, A + "_k": 58.0, A + "_a": 4.0, A + "_f": 30.0, B + "_h": -8.0, B + "_k": 16.0, B + "_a": 26.0, B + "_f": 34.0, a + "_h": 168.0, a + "_a": 20.0, a + "_e": 8.0, b + "_h": 164.0, b + "_a": 6.0, b + "_e": 12.0, "hr": arah * -20.0, "air": 0.42}],
+		[0.38, {"pr": arah * 90.0, "air": 0.24, A + "_h": 28.0, A + "_k": 46.0, B + "_h": 4.0, B + "_k": 30.0}],
+		[0.5, {"pr": arah * 92.0, "sr": arah * 4.0, "air": 0.0, A + "_h": 40.0, A + "_k": 62.0, B + "_h": 46.0, B + "_k": 74.0, B + "_a": 14.0, a + "_h": 150.0, a + "_e": 24.0, b + "_h": 130.0, b + "_e": 40.0}],
+		[0.78, {"pr": arah * 84.0, "sp": 14.0, A + "_h": 62.0, A + "_k": 96.0, B + "_h": 70.0, B + "_k": 92.0, a + "_h": 100.0, a + "_a": 24.0, a + "_e": 40.0, b + "_h": 80.0, b + "_e": 70.0}],
+		[1.02, {"pr": arah * 26.0, "pp": 22.0, "sp": 26.0, "sr": 0.0, "hr": 0.0, A + "_h": 84.0, A + "_k": 126.0, A + "_a": 10.0, A + "_f": 0.0, B + "_h": 78.0, B + "_k": 84.0, B + "_a": 16.0, B + "_f": 0.0, a + "_h": 30.0, a + "_a": 50.0, a + "_e": 14.0, b + "_h": 50.0, b + "_a": 24.0}],
+		[1.25, {"pr": 0.0, "pp": 14.0, "sp": 14.0, A + "_h": 30.0, A + "_k": 50.0, B + "_h": 28.0, B + "_k": 46.0, a + "_h": 24.0, a + "_a": 30.0, a + "_e": 50.0, b + "_h": 24.0, b + "_a": 30.0, b + "_e": 50.0}],
+	])
+
+static func _k_tangkap() -> Array:
+	return _kunci([
+		[0.0, {"py": -0.2, "pp": 10.0, "sp": 12.0, "L_x": 0.22, "R_x": -0.22, "L_p": 10.0, "R_p": 10.0, "l_h": 66.0, "r_h": 66.0, "l_a": 6.0, "r_a": 6.0, "l_e": 34.0, "r_e": 34.0, "l_t": 10.0, "r_t": 10.0}],
+		[0.1, {"py": -0.26, "pp": 14.0, "sp": 24.0, "l_h": 58.0, "r_h": 58.0, "l_e": 74.0, "r_e": 74.0, "l_t": 34.0, "r_t": 34.0}],
+		[0.4, {"py": -0.09, "pp": 6.0, "sp": 10.0, "L_p": 0.0, "R_p": 0.0, "l_h": 30.0, "r_h": 30.0, "l_e": 96.0, "r_e": 96.0, "l_t": 40.0, "r_t": 40.0}],
+	])
+
+static func _k_lempar() -> Array:
+	# gelindingan tangan kanan
+	return _kunci([
+		[0.0, {"py": -0.14, "pp": 12.0, "sp": 14.0, "pw": -18.0, "sw": -14.0, "L_z": 0.2, "R_z": -0.12, "r_h": -52.0, "r_a": 14.0, "r_e": 10.0, "l_h": 40.0, "l_a": 26.0, "l_e": 40.0}],
+		[0.16, {"py": -0.34, "pz": 0.1, "pp": 30.0, "sp": 30.0, "pw": 6.0, "sw": 12.0, "L_z": 0.42, "R_z": -0.3, "R_p": 46.0, "r_h": 34.0, "l_h": 0.0, "l_a": 46.0, "hp": -10.0}],
+		[0.28, {"py": -0.3, "pw": 16.0, "r_h": 92.0, "r_e": 20.0}],
+		[0.6, {"py": -0.08, "pz": 0.0, "pp": 8.0, "sp": 9.0, "pw": 0.0, "sw": 0.0, "L_z": 0.04, "R_z": 0.0, "R_p": 0.0, "r_h": 10.0, "r_a": 16.0, "r_e": 30.0, "l_h": 8.0, "l_a": 16.0, "hp": 0.0}],
+	])
+
+static func _k_tinju() -> Array:
+	# lompat dan meninju langit
+	return _kunci([
+		[0.0, {"py": -0.1, "pp": 10.0, "sp": 10.0, "l_h": 0.0, "r_h": 0.0, "l_e": 60.0, "r_e": 60.0}],
+		[0.2, {"py": -0.34, "pp": 24.0, "sp": 20.0, "l_h": -40.0, "r_h": -46.0, "l_a": 24.0, "r_a": 24.0, "l_e": 40.0, "r_e": 60.0, "hp": -6.0}],
+		[0.4, {"py": 0.36, "pp": -10.0, "sp": -6.0, "pw": 14.0, "L_y": 0.46, "L_z": 0.1, "L_p": 40.0, "R_y": 0.36, "R_z": -0.34, "R_p": 60.0, "l_h": 34.0, "l_a": 48.0, "l_e": 70.0, "r_h": 172.0, "r_a": 6.0, "r_e": 8.0, "hp": -16.0}],
+		[0.56, {"py": 0.24, "L_y": 0.32, "R_y": 0.26, "r_e": 30.0}],
+		[0.74, {"py": -0.28, "pp": 16.0, "sp": 14.0, "pw": 0.0, "L_y": 0.0, "L_z": 0.06, "L_p": 0.0, "R_y": 0.0, "R_z": -0.06, "R_p": 6.0, "r_h": 70.0, "r_a": 24.0, "r_e": 104.0, "l_h": 20.0, "hp": 0.0}],
+		[0.95, {"py": -0.12, "pp": 4.0, "sp": 6.0, "r_h": 96.0, "r_e": 100.0, "l_h": 60.0, "l_e": 96.0}],
+		[1.1, {"py": -0.18, "sp": 18.0, "r_h": 34.0, "r_e": 100.0, "l_h": 26.0, "l_e": 100.0}],
+		[1.3, {"py": -0.08, "pp": -4.0, "sp": -2.0, "l_h": 120.0, "r_h": 120.0, "l_a": 40.0, "r_a": 40.0, "l_e": 26.0, "r_e": 26.0, "hp": -14.0}],
+		[2.0, {"py": -0.09, "l_h": 128.0, "r_h": 128.0, "l_e": 18.0, "r_e": 18.0}],
+	])
+
+static func _k_kecewa() -> Array:
+	# kedua tangan memegang kepala, lalu menunduk
+	return _kunci([
+		[0.0, {}],
+		[0.3, {"py": -0.06, "pp": -6.0, "sp": -4.0, "hp": -10.0, "l_h": 128.0, "r_h": 128.0, "l_a": 70.0, "r_a": 70.0, "l_e": 128.0, "r_e": 128.0, "l_t": 30.0, "r_t": 30.0}],
+		[1.1, {"py": -0.08, "sp": 0.0, "hp": -4.0, "pw": 8.0}],
+		[1.7, {"py": -0.22, "pp": 38.0, "sp": 30.0, "hp": 30.0, "pw": 0.0, "L_x": 0.18, "R_x": -0.18, "l_h": 44.0, "r_h": 44.0, "l_a": 16.0, "r_a": 16.0, "l_e": 26.0, "r_e": 26.0, "l_t": 0.0, "r_t": 0.0}],
+		[2.6, {"py": -0.2, "sp": 26.0}],
+	])
+
+func _klip() -> Array:
+	return [
+		{"nama": "diam", "durasi": 3.2, "ulang": true, "fungsi": _diam},
+		{"nama": "injak", "durasi": 4.0, "ulang": true, "fungsi": _injak},
+		{"nama": "pinggang", "durasi": 3.6, "ulang": true, "fungsi": _pinggang},
+		{"nama": "siaga", "durasi": 1.6, "ulang": true, "fungsi": _siaga},
+		{"nama": "kiper_siaga", "durasi": 1.6, "ulang": true, "fungsi": _kiper_siaga},
+		{"nama": "jalan", "durasi": 0.8, "ulang": true, "fungsi": _jalan},
+		{"nama": "lari", "durasi": 0.8, "ulang": true, "fungsi": _lari},
+		{"nama": "sprint", "durasi": 0.8, "ulang": true, "fungsi": _sprint},
+		{"nama": "giring", "durasi": 0.8, "ulang": true, "fungsi": _giring},
+		{"nama": "mundur", "durasi": 0.8, "ulang": true, "fungsi": _mundur},
+		{"nama": "geser_ki", "durasi": 0.8, "ulang": true, "fungsi": _geser.bind(1.0)},
+		{"nama": "geser_ka", "durasi": 0.8, "ulang": true, "fungsi": _geser.bind(-1.0)},
+		{"nama": "joget", "durasi": 1.6, "ulang": true, "fungsi": _joget},
+		{"nama": "sorak", "durasi": 0.6, "ulang": true, "fungsi": _sorak},
+		{"nama": "pesawat", "durasi": 1.6, "ulang": true, "fungsi": _pesawat},
+		{"nama": "pegang", "durasi": 0.2, "ulang": true, "fungsi": _pegang},
+		{"nama": "tembak", "durasi": 0.72, "kunci": _k_tembak()},
+		{"nama": "oper", "durasi": 0.5, "kunci": _k_oper()},
+		{"nama": "lambung", "durasi": 0.58, "kunci": _k_lambung()},
+		{"nama": "rebut", "durasi": 0.58, "kunci": _k_rebut()},
+		{"nama": "sapu", "durasi": 1.2, "kunci": _k_sapu(), "fk": true},
+		{"nama": "sandung", "durasi": 0.6, "kunci": _k_sandung()},
+		{"nama": "kontrol", "durasi": 0.3, "kunci": _k_kontrol()},
+		{"nama": "terbang_ki", "durasi": 1.25, "kunci": _k_terbang(1.0), "fk": true},
+		{"nama": "terbang_ka", "durasi": 1.25, "kunci": _k_terbang(-1.0), "fk": true},
+		{"nama": "tangkap", "durasi": 0.4, "kunci": _k_tangkap()},
+		{"nama": "lempar", "durasi": 0.6, "kunci": _k_lempar()},
+		{"nama": "tinju", "durasi": 2.0, "kunci": _k_tinju()},
+		{"nama": "kecewa", "durasi": 2.6, "kunci": _k_kecewa()},
+	]

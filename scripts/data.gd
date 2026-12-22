@@ -18,6 +18,27 @@ const TINGKAT := [
 	{"nama": "Piala nasional", "lapangan": "arena", "hadiah": 2000},
 ]
 
+## Gaya main lawan: tiap lawan terasa beda dan perlu dihadapi dengan cara beda.
+const GAYA := {
+	"keras": {"nama": "Main keras", "saran": "Suka menyapu kaki. Oper sebelum mereka dekat."},
+	"oper": {"nama": "Oper cepat", "saran": "Bola jarang diam. Tutup jalur, jangan kejar bola."},
+	"jauh": {"nama": "Tembak jauh", "saran": "Menembak dari mana saja. Tekan sejak tengah lapangan."},
+	"rapat": {"nama": "Bertahan rapat", "saran": "Menumpuk di depan gawang. Pancing dengan umpan pendek."},
+}
+const MOTIF_NAMA := ["Polos", "Garis", "Selempang", "Belah dua", "Garis dada"]
+
+## Latihan tim: koin menaikkan kemampuan, 5 tingkat tiap jenis.
+const LATIH := {
+	"lari": {"nama": "Lari", "arti": "Pemain lebih cepat"},
+	"tembak": {"nama": "Tembakan", "arti": "Lebih kencang dan lurus"},
+	"rebut": {"nama": "Rebutan", "arti": "Lebih sering merebut bola"},
+	"kiper": {"nama": "Kiper", "arti": "Lebih sering menepis"},
+}
+const LATIH_MAKS := 5
+
+const NAMA_PEMAIN := ["Agus", "Budi", "Cecep", "Dedi", "Eko", "Feri", "Gilang", "Hendra", "Iwan", "Joko", "Kiki", "Lutfi", "Maman",
+	"Nanang", "Opik", "Panji", "Rudi", "Slamet", "Tono", "Ujang", "Wawan", "Yudi", "Zaki", "Asep", "Bagas", "Danu", "Ilham", "Reza", "Tegar", "Yoga"]
+
 const NAMA_LAWAN := [
 	["RT 01 Melati", "RT 02 Kenanga", "RT 04 Flamboyan", "RT 05 Cempaka", "RT 06 Anggrek", "RT 07 Dahlia", "RT 08 Teratai", "RT 09 Kamboja"],
 	["Kel. Sukamaju", "Kel. Sukajadi", "Kel. Mekarsari", "Kel. Tanjung", "Kel. Cibening", "Kel. Kebonsari", "Kel. Rawamangun", "Kel. Pasirjaya"],
@@ -64,7 +85,7 @@ func tim_awal() -> Dictionary:
 		"logo_bentuk": 0, "logo_warna": "f2b705",
 		"pemain": [{"nama": "Dimas", "nomor": 1}, {"nama": "Raka", "nomor": 4}, {"nama": "Bayu", "nomor": 7},
 			{"nama": "Fajar", "nomor": 11}, {"nama": "Bilhaq", "nomor": 10}],
-		"kekuatan": 0.5,
+		"kekuatan": 0.5, "motif": 0, "latih": {},
 	}
 
 static func _konsonan(w: String, n: int) -> String:
@@ -98,15 +119,36 @@ func lawan(tingkat: int, i: int, rng: RandomNumberGenerator) -> Dictionary:
 		j = PALETTE[(i * 3 + tingkat + 1) % PALETTE_FREE]
 	var celana := "f4f4f4" if j in ["1b1b20", "1f5fd1", "7b2fd0", "c8102e"] else "1b1b20"
 	var kiper := "f2b705" if j != "f2b705" else "1fa34a"
+	var pemain := []
+	var nomor := [1, 5, 8, 14, 9]
+	for r in 5:
+		pemain.append({"nama": NAMA_PEMAIN[(i * 7 + tingkat * 11 + r * 13) % NAMA_PEMAIN.size()], "nomor": nomor[r]})
 	return {
 		"id": "ai%d_%d" % [tingkat, i], "nama": nama, "kode": kode_dari(nama),
 		"jersey": j, "celana": celana, "kaos": j, "kiper": kiper,
 		"logo_bentuk": i % 3, "logo_warna": PALETTE[(i + 4) % PALETTE_FREE],
-		"pemain": [], "kekuatan": clampf(0.12 + 0.17 * (tingkat - 1) + rng.randf_range(-0.08, 0.12), 0.0, 1.0),
+		"pemain": pemain, "motif": (i + tingkat) % 5, "gaya": GAYA.keys()[(i + tingkat) % 4], "benih": i * 3 + tingkat, "kekuatan": clampf(0.12 + 0.17 * (tingkat - 1) + rng.randf_range(-0.08, 0.12), 0.0, 1.0),
 	}
 
 static func warna(hex) -> Color:
 	return Color(String(hex))
+
+func tingkat_latih(jenis: String) -> int:
+	return int((tim.get("latih", {}) as Dictionary).get(jenis, 0))
+
+func harga_latih(jenis: String) -> int:
+	return 120 + 130 * tingkat_latih(jenis)
+
+func beli_latih(jenis: String) -> bool:
+	var h := harga_latih(jenis)
+	if tingkat_latih(jenis) >= LATIH_MAKS or koin < h:
+		return false
+	koin -= h
+	if not tim.has("latih"):
+		tim["latih"] = {}
+	tim["latih"][jenis] = tingkat_latih(jenis) + 1
+	simpan()
+	return true
 
 # ------------------------------------------------------------------ karier
 func mulai_karier(tingkat: int) -> void:
@@ -402,6 +444,14 @@ func muat() -> void:
 			gs.append(gi)
 		karier["grup"] = gs
 		karier["tingkat"] = int(karier["tingkat"])
+		# simpanan versi lama: lawan belum punya gaya main, motif, dan nama pemain
+		for t in karier["tim"]:
+			var id := String(t.get("id", ""))
+			if id.begins_with("ai") and not t.has("gaya"):
+				var kode := id.trim_prefix("ai").split("_")
+				var baru := lawan(int(kode[0]), int(kode[1]), RandomNumberGenerator.new())
+				for k in ["pemain", "motif", "gaya", "benih"]:
+					t[k] = baru[k]
 	var j := []
 	for x in juara:
 		j.append(int(x))
@@ -413,4 +463,5 @@ func tim_laga(t: Dictionary) -> Dictionary:
 		"jersey": warna(t.get("jersey", "c8102e")), "celana": warna(t.get("celana", "f4f4f4")),
 		"kaos": warna(t.get("kaos", t.get("jersey", "c8102e"))), "gk": warna(t.get("kiper", "1fa34a")),
 		"logo_bentuk": int(t.get("logo_bentuk", 0)), "logo_warna": warna(t.get("logo_warna", "f2b705")),
+		"motif": int(t.get("motif", 0)), "gaya": String(t.get("gaya", "")), "latih": t.get("latih", {}), "benih": int(t.get("benih", 0)),
 		"pemain": t.get("pemain", []), "kekuatan": float(t.get("kekuatan", 0.5))}

@@ -44,6 +44,7 @@ static func _emit(parent: Node, pos: Vector3, amount: int, life: float, ramp: Gr
 		p.color_initial_ramp = initial
 	parent.add_child(p)
 	p.global_position = pos
+	p.reset_physics_interpolation()
 	p.emitting = true
 	parent.get_tree().create_timer(life + 0.3, false).timeout.connect(p.queue_free)
 	return p
@@ -75,3 +76,7 @@ static func confetti(parent: Node, pos: Vector3) -> void:
 		p.angle_max = 360.0
 		p.angular_velocity_min = -300.0
 		p.angular_velocity_max = 300.0
+
+## Jejak api di belakang tendangan geledek.
+static func geledek(parent: Node, pos: Vector3) -> void:
+	_emit(parent, pos, 5, 0.38, _ramp(Color(1.0, 0.85, 0.25, 0.95), Color(0.9, 0.12, 0.1, 0.0)), 0.2, 1.1, Vector3(0, 1.4, 0), 0.42, 180.0, Vector3(0, 1, 0))

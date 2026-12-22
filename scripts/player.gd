@@ -1,17 +1,36 @@
 extends CharacterBody3D
-## Satu pemain: model Quaternius dengan warna tim, gerak, stamina, animasi.
-## Gerakan dicampur di AnimationTree sesuai kecepatan (jalan, lari, sprint, giring) supaya kaki
-## menapak tanpa meluncur; percepatan, belokan dan condong badan dibuat bertahap.
+## Satu pemain: badan, seragam, gerak, stamina, dan lapisan gerakan.
+##
+## Kaki dan badan digerakkan klip di assets/gerakan.res (dibuat tools/bake_gerakan.gd):
+##  - langkah: ruang campur 2D menurut kecepatan maju dan samping terhadap arah badan, jadi pemain
+##    bisa mundur dan bergeser sambil tetap menghadap bola
+##  - aksi: dua slot bergantian supaya aksi baru melebur dari aksi sebelumnya
+##  - di atas semuanya kepala dan bahu mengikuti bola (lirik.gd)
 
 const MODEL := preload("res://assets/pemain.glb")
+const GERAKAN := preload("res://assets/gerakan.res")
+const KAIN := preload("res://shaders/kain.gdshader")
+const KULIT := preload("res://shaders/kulit.gdshader")
+const FONT := preload("res://assets/font/BowlbyOne-Regular.ttf")
 const Efek = preload("res://scripts/fx.gd")
+const Lembut = preload("res://scripts/lembut.gd")
+const Lirik = preload("res://scripts/lirik.gd")
 
 const CYCLE := 0.8        # semua siklus langkah 24 bingkai pada 30 fps
-const FPS := 30.0
-# titik campuran: [animasi, kecepatan m/s saat kaki pas di lantai, skala waktu di titik itu]
-const LOCO := [["jalan", 1.16, 0.9], ["lari", 3.89, 1.08], ["sprint", 6.6, 1.32]]
-const LOCO_BOLA := [["jalan", 1.16, 0.9], ["giring", 3.92, 1.2], ["sprint", 6.6, 1.32]]
-const LOOPS := ["diam", "jalan", "lari", "sprint", "giring"]
+# [klip, arah (samping kiri, maju), kecepatan m/s saat kaki pas di lantai pada skala waktu 1]
+const LANGKAH := [["jalan", Vector2(0, 1.38), 1.38], ["lari", Vector2(0, 3.7), 3.19], ["sprint", Vector2(0, 6.6), 5.0],
+	["mundur", Vector2(0, -2.2), 1.49], ["geser_ki", Vector2(2.2, 0), 0.98], ["geser_ka", Vector2(-2.2, 0), 0.98]]
+const LENGAN := ["clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "clavicle_r", "upperarm_r", "lowerarm_r", "hand_r"]
+
+# aksi: [klip, skala waktu, kekakuan pegas saat masuk (lembut.gd), lebur keluar, berapa detik badan terkunci]
+const AKSI := {
+	"tembak": ["tembak", 1.0, 26.0, 0.22, 0.34], "oper": ["oper", 1.0, 26.0, 0.18, 0.2], "lambung": ["lambung", 1.0, 26.0, 0.2, 0.26],
+	"rebut": ["rebut", 1.0, 22.0, 0.2, 0.0], "sapu": ["sapu", 1.0, 20.0, 0.2, 0.0], "sandung": ["sandung", 1.0, 20.0, 0.2, 0.0],
+	"kontrol": ["kontrol", 1.0, 20.0, 0.14, 0.0], "terbang_ki": ["terbang_ki", 1.0, 26.0, 0.25, 0.0], "terbang_ka": ["terbang_ka", 1.0, 26.0, 0.25, 0.0],
+	"tangkap": ["tangkap", 1.0, 24.0, 0.2, 0.3], "lempar": ["lempar", 1.0, 16.0, 0.25, 0.5],
+	"tinju": ["tinju", 1.0, 12.0, 0.35, 2.0], "kecewa": ["kecewa", 1.0, 7.0, 0.5, 2.6],
+	"joget": ["joget", 1.0, 9.0, 0.4, 3.0], "sorak": ["sorak", 1.0, 12.0, 0.3, 1.6],
+}
 
 var team := 0
 var role := 0
@@ -21,6 +40,7 @@ var game = null
 var facing := Vector3(1, 0, 0)
 var move_dir := Vector3.ZERO
 var sprinting := false
+var hadap = null          # Vector3: tetap menghadap titik ini sambil bergerak (bertahan, kiper)
 var stamina := 1.0
 var kick_cool := 0.0
 var tackle_cool := 0.0
@@ -30,45 +50,122 @@ var hold_t := 0.0
 var action_t := 0.0
 var dive_t := 0.0
 var dive_side := 0.0
+var dive_laju := 4.7
+var siap := false         # sedang mengayun kaki, bola belum lepas
+var arah_tendang := Vector3.ZERO
+var tunggu := false       # sudah di posisi, jangan bergeser untuk selisih kecil
+var arah_ai := Vector3.ZERO
+var pikir_t := 0.0        # giliran berpikir komputer, beda tiap pemain
 var base_speed := 5.3
 var sprint_speed := 7.3
 var model: Node3D
 var anim: AnimationPlayer
 var tree: AnimationTree
+var lirik = null
+var lembut = null
 var gait_phase := 0.0
+var lapis_lengan := ""     # "pesawat" atau "pegang" atau kosong
+var tegang := 0.0          # 0 santai, 1 kuda-kuda
+var _bt: AnimationNodeBlendTree
+var _slot := 0
+var _slot_t := [0.0, 0.0]
+var _idle_t := 0.0
 var _move_w := 0.0
 var _ball_w := 0.0
+var _lapis_w := 0.0
+var _tegang_w := 0.0
+var _blend := Vector2.ZERO
 var _dust_t := 0.0
 var _yaw_rate := 0.0
-var _lean_x := 0.0
-var _lean_z := 0.0
-var _prev_speed := 0.0
+var _accel := Vector3.ZERO
+var _lean := Vector2.ZERO
+var _lean_v := Vector2.ZERO
+var _nomor_l: Label3D
+var _nama_l: Label3D
 
 static var _mat_cache := {}
-static var _prepared := {}
 
-static func paint(root: Node, colors: Dictionary) -> void:
+# ------------------------------------------------------------------ penampilan
+static func _kain(warna: Color, aksen: Color, bagian: int, motif: int) -> ShaderMaterial:
+	var ck := "kain%s%s%d%d" % [warna.to_html(), aksen.to_html(), bagian, motif]
+	if not _mat_cache.has(ck):
+		var m := ShaderMaterial.new()
+		m.shader = KAIN
+		m.set_shader_parameter("warna", warna)
+		m.set_shader_parameter("aksen", aksen)
+		m.set_shader_parameter("bagian", bagian)
+		m.set_shader_parameter("motif", motif)
+		_mat_cache[ck] = m
+	return _mat_cache[ck]
+
+static func _polos(src: Material, warna: Color) -> ShaderMaterial:
+	var ck := "polos%d%s" % [src.get_instance_id(), warna.to_html()]
+	if not _mat_cache.has(ck):
+		var m := ShaderMaterial.new()
+		m.shader = KULIT
+		m.set_shader_parameter("warna", warna)
+		if src is BaseMaterial3D and (src as BaseMaterial3D).albedo_texture != null:
+			m.set_shader_parameter("gambar", (src as BaseMaterial3D).albedo_texture)
+		_mat_cache[ck] = m
+	return _mat_cache[ck]
+
+const KULIT_NADA := [Color(1.0, 0.97, 0.94), Color(0.86, 0.8, 0.76), Color(0.94, 0.89, 0.86), Color(0.76, 0.69, 0.64), Color(0.9, 0.85, 0.8)]
+const RAMBUT := [Color("1a1412"), Color("17120f"), Color("2b1a12"), Color("141414"), Color("8a4b1c")]
+const SEPATU := [Color("f4f4f4"), Color("ff7a00"), Color("22c0d6"), Color("ffd21f"), Color("e83e8c")]
+
+## Seragam, warna kulit, rambut, sepatu, kepalan tangan, dan proporsi badan.
+static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
+	var jersey: Color = w.get("Jersey", Color("c8102e"))
+	var aksen: Color = w.get("Aksen", Color("ffc21a"))
+	var motif: int = w.get("Motif", 0)
+	var gundul := benih % 5 == 3
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		var m3: MeshInstance3D = mi
-		if m3.mesh == null:
-			continue
 		for i in m3.mesh.get_surface_count():
 			var src: Material = m3.mesh.surface_get_material(i)
 			if src == null:
 				continue
-			var key: String = src.resource_name
-			if not colors.has(key):
-				continue
-			var col: Color = colors[key]
-			var ck := key + col.to_html()
-			if not _mat_cache.has(ck):
-				var dup: Material = src.duplicate()
-				if dup is BaseMaterial3D:
-					var bm: BaseMaterial3D = dup
-					bm.albedo_color = col
-					bm.albedo_texture = null
-				_mat_cache[ck] = dup
-			m3.set_surface_override_material(i, _mat_cache[ck])
+			var out: Material = null
+			match src.resource_name:
+				"Jersey":
+					out = _kain(jersey, aksen, 0, motif)
+				"Celana":
+					out = _kain(w.get("Celana", Color("f4f4f4")), aksen, 1, 0)
+				"Kaos kaki":
+					out = _kain(w.get("Kaos kaki", jersey), aksen, 2, 0)
+				"Kulit":
+					out = _polos(src, KULIT_NADA[benih % KULIT_NADA.size()])
+				"Sepatu":
+					out = _polos(src, SEPATU[(benih * 3 + 1) % SEPATU.size()])
+				"Rambut":
+					out = _polos(src, Color("5a4032") if gundul else RAMBUT[benih % RAMBUT.size()])
+				"MI_Hair_1":
+					out = _polos(src, RAMBUT[benih % RAMBUT.size()].lightened(0.25) * 2.2)
+					m3.visible = not gundul
+				"Mata":
+					out = _polos(src, Color.WHITE)
+			if out != null:
+				m3.set_surface_override_material(i, out)
+	var sk: Skeleton3D = root.find_children("*", "Skeleton3D", true, false)[0]
+	# jari setengah menggenggam; tidak pernah disentuh klip gerakan
+	var ap := find_anim(root)
+	if ap != null and ap.has_animation("kepal"):
+		var a := ap.get_animation("kepal")
+		for t in a.get_track_count():
+			var b := sk.find_bone(a.track_get_path(t).get_concatenated_subnames())
+			if b >= 0:
+				sk.set_bone_pose_rotation(b, a.track_get_key_value(t, 0))
+	# kepala, tangan, kaki sedikit lebih besar supaya terbaca dari kamera jauh
+	for it in [["Head", 1.2], ["hand_l", 1.16], ["hand_r", 1.16], ["foot_l", 1.1], ["foot_r", 1.1]]:
+		sk.set_bone_pose_scale(sk.find_bone(it[0]), Vector3.ONE * float(it[1]))
+	(root as Node3D).scale = Vector3.ONE * (0.97 + 0.015 * float((benih * 7) % 5))
+
+## Pasang gerakan pada model untuk dipakai di menu: putar satu klip berulang.
+static func pasang_gerakan(root: Node) -> AnimationPlayer:
+	var ap := find_anim(root)
+	if ap != null and not ap.has_animation_library("g"):
+		ap.add_animation_library("g", GERAKAN)
+	return ap
 
 static func find_anim(root: Node) -> AnimationPlayer:
 	var list := root.find_children("*", "AnimationPlayer", true, false)
@@ -76,45 +173,50 @@ static func find_anim(root: Node) -> AnimationPlayer:
 		return list[0] as AnimationPlayer
 	return null
 
-## Siklus berulang diekspor mulai bingkai 1 tanpa bingkai penutup; geser ke 0 dan beri panjang
-## satu bingkai lebih supaya putaran menyambung tanpa jeda.
-static func prepare_anims(ap: AnimationPlayer) -> void:
-	if ap == null:
-		return
-	for n in LOOPS:
-		if not ap.has_animation(n):
-			continue
-		var a: Animation = ap.get_animation(n)
-		if _prepared.has(a.get_instance_id()):
-			continue
-		_prepared[a.get_instance_id()] = true
-		var first := 999.0
-		var last := 0.0
-		for t in a.get_track_count():
-			var kc := a.track_get_key_count(t)
-			if kc > 0:
-				first = minf(first, a.track_get_key_time(t, 0))
-				last = maxf(last, a.track_get_key_time(t, kc - 1))
-		if first > 0.0 and first < 0.5:
-			for t in a.get_track_count():
-				for k in a.track_get_key_count(t):
-					a.track_set_key_time(t, k, a.track_get_key_time(t, k) - first)
-		else:
-			first = 0.0
-		a.length = (last - first) + 1.0 / FPS
-		a.loop_mode = Animation.LOOP_LINEAR
+static func _tulisan(sk: Skeleton3D, y: float, ukuran: float) -> Label3D:
+	var at: BoneAttachment3D = sk.get_node_or_null("Punggung")
+	if at == null:
+		at = BoneAttachment3D.new()
+		at.name = "Punggung"
+		sk.add_child(at)
+		at.bone_name = "spine_03"
+	var l := Label3D.new()
+	l.font = FONT
+	l.font_size = 64
+	l.pixel_size = ukuran / 64.0
+	l.outline_size = 10
+	l.shaded = false
+	l.double_sided = false
+	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var target := Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, deg_to_rad(-6.0)), Vector3(0, y, -0.158))
+	at.add_child(l)
+	l.transform = sk.get_bone_global_rest(sk.find_bone("spine_03")).affine_inverse() * target
+	return l
 
-func setup(g, t: int, r: int, colors: Dictionary) -> void:
+func setup(g, t: int, r: int, colors: Dictionary, benih := 0) -> void:
 	game = g
 	team = t
 	role = r
 	number = [1, 4, 7, 11, 10][r]
 	model = MODEL.instantiate()
 	add_child(model)
+	dandani(model, colors, benih)
 	model.rotation.y = PI
-	paint(model, colors)
-	anim = find_anim(model)
-	prepare_anims(anim)
+	anim = pasang_gerakan(model)
+	gait_phase = fposmod(benih * 0.37, 1.0)
+	_idle_t = benih * 0.83
+	pikir_t = 0.03 * (benih % 8)
+	var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+	_nomor_l = _tulisan(sk, 1.27, 0.2)
+	_nama_l = _tulisan(sk, 1.43, 0.052)
+	var gelap: bool = (colors.get("Jersey", Color.RED) as Color).get_luminance() < 0.55
+	for l in [_nomor_l, _nama_l]:
+		l.modulate = Color.WHITE if gelap else Color("1d1a2b")
+		l.outline_modulate = Color("1d1a2b") if gelap else Color.WHITE
+	lembut = Lembut.new()
+	sk.add_child(lembut)
+	lirik = Lirik.new()
+	sk.add_child(lirik)
 	_build_tree()
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
@@ -129,183 +231,228 @@ func setup(g, t: int, r: int, colors: Dictionary) -> void:
 		base_speed = 5.0
 		sprint_speed = 6.6
 
-static func _space(points: Array) -> AnimationNodeBlendSpace1D:
-	var bs := AnimationNodeBlendSpace1D.new()
-	bs.min_space = 0.0
-	bs.max_space = 10.0
-	bs.sync = true
-	for p in points:
-		var an := AnimationNodeAnimation.new()
-		an.animation = p[0]
-		bs.add_blend_point(an, float(p[1]))
-	return bs
+func set_nama(n: String, no: int) -> void:
+	nama = n
+	number = no
+	_nomor_l.text = str(no)
+	_nama_l.text = n.to_upper()
 
-static func _scale_for(points: Array, v: float) -> float:
-	var v0: float = points[0][1]
-	if v <= v0:
-		return maxf(0.35, float(points[0][2]) * v / v0)
-	for i in range(1, points.size()):
-		var va: float = points[i - 1][1]
-		var vb: float = points[i][1]
-		if v <= vb:
-			return lerpf(points[i - 1][2], points[i][2], (v - va) / (vb - va))
-	var last: Array = points[points.size() - 1]
-	return float(last[2]) * v / float(last[1])
+# ------------------------------------------------------------------ pohon gerakan
+static func _klip(n: String) -> AnimationNodeAnimation:
+	var an := AnimationNodeAnimation.new()
+	an.animation = "g/" + n
+	return an
 
 func _build_tree() -> void:
 	if anim == null:
 		return
 	tree = AnimationTree.new()
-	anim.get_parent().add_child(tree)
-	tree.anim_player = tree.get_path_to(anim)
-	tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
-	var bt := AnimationNodeBlendTree.new()
-	bt.add_node("gerak", _space(LOCO))
-	bt.add_node("ts_gerak", AnimationNodeTimeScale.new())
-	bt.add_node("bola", _space(LOCO_BOLA))
-	bt.add_node("ts_bola", AnimationNodeTimeScale.new())
-	var pb := AnimationNodeBlend2.new()
-	pb.sync = true
-	bt.add_node("pakai_bola", pb)
-	var idle := AnimationNodeAnimation.new()
-	idle.animation = "diam"
-	bt.add_node("diam", idle)
-	bt.add_node("bergerak", AnimationNodeBlend2.new())
-	var kick := AnimationNodeAnimation.new()
-	kick.animation = "tendang"
-	if anim.has_animation("tendang"):
-		var l := anim.get_animation("tendang").length
-		kick.use_custom_timeline = true
-		kick.start_offset = l * 0.34
-		kick.timeline_length = l * 0.36
-		kick.stretch_time_scale = false
-		kick.loop_mode = Animation.LOOP_NONE
-	bt.add_node("tendang_anim", kick)
-	bt.add_node("ts_tendang", AnimationNodeTimeScale.new())
-	var os1 := AnimationNodeOneShot.new()
-	os1.fadein_time = 0.07
-	os1.fadeout_time = 0.22
-	bt.add_node("tendang", os1)
-	var cel := AnimationNodeAnimation.new()
-	cel.animation = "selebrasi"
-	bt.add_node("selebrasi_anim", cel)
-	var os2 := AnimationNodeOneShot.new()
-	os2.fadein_time = 0.2
-	os2.fadeout_time = 0.4
-	bt.add_node("selebrasi", os2)
-	bt.connect_node("ts_gerak", 0, "gerak")
-	bt.connect_node("ts_bola", 0, "bola")
-	bt.connect_node("pakai_bola", 0, "ts_gerak")
-	bt.connect_node("pakai_bola", 1, "ts_bola")
-	bt.connect_node("bergerak", 0, "diam")
-	bt.connect_node("bergerak", 1, "pakai_bola")
-	bt.connect_node("ts_tendang", 0, "tendang_anim")
-	bt.connect_node("tendang", 0, "bergerak")
-	bt.connect_node("tendang", 1, "ts_tendang")
-	bt.connect_node("selebrasi", 0, "tendang")
-	bt.connect_node("selebrasi", 1, "selebrasi_anim")
-	bt.connect_node("output", 0, "selebrasi")
-	tree.tree_root = bt
-	tree.set("parameters/ts_tendang/scale", 1.35)
+	tree.root_node = NodePath("..")
+	model.add_child(tree)
+	tree.add_animation_library("g", GERAKAN)
+	_bt = AnimationNodeBlendTree.new()
+	var ruang := AnimationNodeBlendSpace2D.new()
+	ruang.min_space = Vector2(-8, -8)
+	ruang.max_space = Vector2(8, 8)
+	for l in LANGKAH:
+		ruang.add_blend_point(_klip(l[0]), l[1])
+	var garis := AnimationNodeBlendSpace1D.new()
+	garis.min_space = 0.0
+	garis.max_space = 8.0
+	garis.add_blend_point(_klip("jalan"), 1.2)
+	garis.add_blend_point(_klip("giring"), 3.4)
+	garis.add_blend_point(_klip("sprint"), 7.4)
+	_bt.add_node("ruang", ruang)
+	_bt.add_node("garis", garis)
+	_bt.add_node("diam", _klip("diam"))
+	_bt.add_node("siaga", _klip("kiper_siaga" if role == 0 else "siaga"))
+	for n in ["ruang", "garis", "diam", "siaga"]:
+		_bt.add_node("t_" + n, AnimationNodeTimeSeek.new())
+		_bt.connect_node("t_" + n, 0, n)
+	_bt.add_node("tegang", AnimationNodeBlend2.new())
+	_bt.connect_node("tegang", 0, "t_diam")
+	_bt.connect_node("tegang", 1, "t_siaga")
+	_bt.add_node("bola", AnimationNodeBlend2.new())
+	_bt.connect_node("bola", 0, "t_ruang")
+	_bt.connect_node("bola", 1, "t_garis")
+	_bt.add_node("bergerak", AnimationNodeBlend2.new())
+	_bt.connect_node("bergerak", 0, "tegang")
+	_bt.connect_node("bergerak", 1, "bola")
+	var lapis := AnimationNodeBlend2.new()
+	lapis.filter_enabled = true
+	for b in LENGAN:
+		lapis.set_filter_path(NodePath("Rig/Skeleton3D:" + b), true)
+	_bt.add_node("lapis_klip", _klip("pesawat"))
+	_bt.add_node("lapis", lapis)
+	_bt.connect_node("lapis", 0, "bergerak")
+	_bt.connect_node("lapis", 1, "lapis_klip")
+	var prev := "lapis"
+	for i in 2:
+		_bt.add_node("aksi_klip%d" % i, _klip("oper"))
+		_bt.add_node("aksi_ts%d" % i, AnimationNodeTimeScale.new())
+		_bt.add_node("aksi%d" % i, AnimationNodeOneShot.new())
+		_bt.connect_node("aksi_ts%d" % i, 0, "aksi_klip%d" % i)
+		_bt.connect_node("aksi%d" % i, 0, prev)
+		_bt.connect_node("aksi%d" % i, 1, "aksi_ts%d" % i)
+		prev = "aksi%d" % i
+	_bt.connect_node("output", 0, prev)
+	tree.tree_root = _bt
 	tree.active = true
 
-## Animasi sekali jalan: selebrasi atau tendangan, dipicu lewat OneShot di AnimationTree.
-func play_once(n: String, _from_frac := 0.0, _spd := 1.0, dur := -1.0) -> void:
+## Mainkan satu aksi. Mengembalikan lama badan terkunci.
+func aksi(n: String, lama := -1.0, skala := 1.0) -> void:
+	if tree == null or not AKSI.has(n):
+		return
+	var d: Array = AKSI[n]
+	_slot = 1 - _slot
+	var os: AnimationNodeOneShot = _bt.get_node("aksi%d" % _slot)
+	os.fadein_time = 0.0      # peralihan masuk ditangani lembut.gd
+	os.fadeout_time = d[3]
+	(_bt.get_node("aksi_klip%d" % _slot) as AnimationNodeAnimation).animation = "g/" + String(d[0])
+	tree.set("parameters/aksi_ts%d/scale" % _slot, float(d[1]) * skala)
+	tree.set("parameters/aksi%d/request" % _slot, AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	tree.set("parameters/aksi%d/request" % (1 - _slot), AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+	lembut.picu(float(d[2]))
+	var kunci: float = lama if lama > 0.0 else float(d[4]) / skala
+	action_t = kunci
+	# klip berulang (joget, sorak) harus dihentikan sendiri
+	_slot_t[_slot] = kunci if GERAKAN.get_animation(d[0]).loop_mode != Animation.LOOP_NONE else 0.0
+	_slot_t[1 - _slot] = 0.0
+
+func hentikan_aksi() -> void:
 	if tree == null:
 		return
-	if n == "selebrasi":
-		tree.set("parameters/selebrasi/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
-		action_t = dur if dur > 0.0 else 2.6
-	elif n == "tendang":
-		kick_anim()
+	for i in 2:
+		tree.set("parameters/aksi%d/request" % i, AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+		_slot_t[i] = 0.0
+	lembut.picu(12.0)
+	action_t = 0.0
 
-func kick_anim(_spd := 1.5) -> void:
-	if tree == null:
-		return
-	tree.set("parameters/tendang/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
-	action_t = 0.36
-
+# ------------------------------------------------------------------ arah badan
 func face_dir(d: Vector3) -> void:
 	d.y = 0
 	if d.length() > 0.01:
 		facing = d.normalized()
 		rotation.y = atan2(-facing.x, -facing.z)
+		_yaw_rate = 0.0
+
+## Pindah seketika (awal babak, latihan) tanpa jejak gerak di antara dua bingkai.
+func taruh(p: Vector3, arah := Vector3.ZERO) -> void:
+	global_position = p
+	velocity = Vector3.ZERO
+	move_dir = Vector3.ZERO
+	_accel = Vector3.ZERO
+	stun = 0.0
+	slide_t = 0.0
+	dive_t = 0.0
+	siap = false
+	hadap = null
+	if arah.length() > 0.01:
+		face_dir(arah)
+	hentikan_aksi()
+	if lembut != null:
+		lembut.mulai_ulang()
+	reset_physics_interpolation()
 
 func face_toward(p: Vector3) -> void:
-	if move_dir.length() < 0.1:
-		var d := p - global_position
-		d.y = 0
-		if d.length() > 0.2:
-			_turn_toward(d.normalized(), get_physics_process_delta_time(), 4.0)
+	hadap = p
 
 func flat_speed() -> float:
 	return Vector2(velocity.x, velocity.z).length()
 
+func kiri() -> Vector3:
+	return Vector3(facing.z, 0, -facing.x)
+
+## Putar badan dengan kecepatan putar yang naik turun halus, bukan langsung penuh.
 func _turn_toward(d: Vector3, dt: float, rate: float) -> float:
-	var target := atan2(-d.x, -d.z)
-	var diff := wrapf(target - rotation.y, -PI, PI)
-	var step := clampf(diff, -rate * dt, rate * dt)
+	var diff := wrapf(atan2(-d.x, -d.z) - rotation.y, -PI, PI)
+	var want := clampf(diff * 11.0, -rate, rate)
+	_yaw_rate = lerpf(_yaw_rate, want, 1.0 - exp(-dt * 22.0))
+	var step := _yaw_rate * dt
+	if absf(step) > absf(diff) and step * diff > 0.0:
+		step = diff
 	rotation.y += step
 	facing = Vector3(-sin(rotation.y), 0, -cos(rotation.y))
-	_yaw_rate = lerpf(_yaw_rate, step / maxf(dt, 0.001), 0.25)
 	return diff
 
+func luncur() -> void:
+	slide_t = 0.55
+	aksi("sapu")
+
+func terbang(sisi: float, jarak := 2.0) -> void:
+	dive_laju = jarak / 0.42
+	dive_t = 0.42
+	dive_side = sisi
+	stun = 1.05
+	aksi("terbang_ki" if kiri().z * sisi > 0.0 else "terbang_ka")
+
+# ------------------------------------------------------------------ gerak
 func _physics_process(dt: float) -> void:
 	kick_cool = maxf(0.0, kick_cool - dt)
 	tackle_cool = maxf(0.0, tackle_cool - dt)
 	stun = maxf(0.0, stun - dt)
 	action_t = maxf(0.0, action_t - dt)
+	for i in 2:
+		if _slot_t[i] > 0.0:
+			_slot_t[i] -= dt
+			if _slot_t[i] <= 0.0:
+				tree.set("parameters/aksi%d/request" % i, AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
 	var v := Vector3(velocity.x, 0, velocity.z)
-	var lean_x_target := 0.0
-	var lean_z_target := 0.0
+	var v0 := v
 	if slide_t > 0.0:
 		slide_t -= dt
-		v = facing * lerpf(2.0, 8.5, clampf(slide_t / 0.55, 0.0, 1.0))
-		lean_x_target = -0.9
+		v = facing * lerpf(1.2, 8.8, pow(clampf(slide_t / 0.55, 0.0, 1.0), 0.8))
 		if slide_t <= 0.0:
-			stun = 0.35
+			stun = 0.55
 	elif dive_t > 0.0:
 		dive_t -= dt
-		v = Vector3(0, 0, dive_side * 6.0)
-		lean_z_target = -dive_side * 1.2
+		v = Vector3(0, 0, dive_side * dive_laju * lerpf(0.6, 1.4, clampf(dive_t / 0.42, 0.0, 1.0)))
 	else:
 		var spd := base_speed
 		var want := move_dir.limit_length(1.0)
 		var sprint_now := sprinting and stamina > 0.05 and want.length() > 0.6
 		if sprint_now:
 			spd = sprint_speed
-			stamina = maxf(0.0, stamina - dt * 0.13)
+			stamina = maxf(0.0, stamina - dt * 0.12)
 		else:
-			stamina = minf(1.0, stamina + dt * (0.09 if want.length() < 0.3 else 0.05))
-		if game != null and game.ball.holder == self:
-			spd *= 0.86
-		if stun > 0.0 or action_t > 0.2:
-			spd *= 0.2
-		var target := want * spd
-		if want.length() > 0.12:
-			var cur := v.length()
-			var turn_rate := lerpf(13.0, 6.5, clampf(cur / sprint_speed, 0.0, 1.0))
-			var diff := _turn_toward(want.normalized(), dt, turn_rate)
-			# belok tajam saat kencang: rem dulu, baru berlari ke arah baru
-			if absf(diff) > 1.4 and cur > 3.0:
-				target *= 0.3
+			stamina = minf(1.0, stamina + dt * (0.1 if want.length() < 0.3 else 0.055))
+		var bawa: bool = game != null and game.ball.holder == self
+		if bawa:
+			spd *= 0.88
+		var kunci := 1.0
+		if stun > 0.0:
+			kunci = 0.12
+		elif siap:
+			kunci = 0.55
+		elif action_t > 0.0:
+			kunci = 0.35
+		var target := want * spd * kunci
+		var cur := v.length()
+		if siap and arah_tendang.length() > 0.1:
+			_turn_toward(arah_tendang, dt, 20.0)
+		elif hadap != null and not sprint_now and stun <= 0.0:
+			# tetap menghadap bola: mundur dan bergeser lebih lambat daripada maju
+			var d: Vector3 = hadap - global_position
+			d.y = 0
+			if d.length() > 0.15:
+				_turn_toward(d.normalized(), dt, 7.0)
+			if target.length() > 0.1:
+				target *= lerpf(0.66, 1.0, clampf(target.normalized().dot(facing) * 0.5 + 0.5, 0.0, 1.0))
+		elif want.length() > 0.12 and stun <= 0.0 and not siap:
+			var diff := _turn_toward(want.normalized(), dt, lerpf(13.0, 7.5, clampf(cur / sprint_speed, 0.0, 1.0)))
+			# belok tajam saat kencang: tancap rem dulu, baru meledak ke arah baru
+			if absf(diff) > 1.5 and cur > 3.0:
+				target *= 0.25
 			else:
-				target = facing * target.length() * 0.75 + target * 0.25
+				target = facing * target.length() * 0.7 + target * 0.3
 		else:
-			_yaw_rate = lerpf(_yaw_rate, 0.0, 0.2)
-		var acc := 12.0 if target.length() > v.length() else 16.0
-		if sprint_now:
-			acc = 9.0
-		v = v.move_toward(target, acc * dt)
-		var s_now := v.length()
-		var accel := (s_now - _prev_speed) / maxf(dt, 0.001)
-		_prev_speed = s_now
-		lean_x_target = clampf(accel * 0.012, -0.08, 0.12) + clampf(s_now / 7.3, 0.0, 1.0) * 0.05
-		lean_z_target = clampf(-_yaw_rate * s_now * 0.018, -0.22, 0.22)
-	_lean_x = lerpf(_lean_x, lean_x_target, minf(1.0, dt * 8.0))
-	_lean_z = lerpf(_lean_z, lean_z_target, minf(1.0, dt * 8.0))
-	model.rotation.x = _lean_x
-	model.rotation.z = _lean_z
+			_yaw_rate = lerpf(_yaw_rate, 0.0, 1.0 - exp(-dt * 14.0))
+		# percepatan mengikuti selisih kecepatan: awal meledak, akhir melandai
+		var maju := target.length() > cur
+		var gas := 15.0 if maju else 21.0
+		var a := ((target - v) * (6.5 if maju else 9.0)).limit_length(gas)
+		_accel = _accel.lerp(a, 1.0 - exp(-dt * 26.0))
+		v += _accel * dt
 	velocity = Vector3(v.x, 0, v.z)
 	move_and_slide()
 	var p := global_position
@@ -313,30 +460,79 @@ func _physics_process(dt: float) -> void:
 	p.x = clampf(p.x, -21.5, 21.5)
 	p.z = clampf(p.z, -11.2, 11.2)
 	global_position = p
+	hadap = null
+	_condong(dt, (v - v0) / maxf(dt, 0.001))
+
+## Pose dihitung tiap bingkai layar, bukan tiap langkah fisika, supaya mulus di fps berapa pun.
+func _process(dt: float) -> void:
 	_update_anim(dt)
+
+## Badan condong ke arah percepatan lewat pegas, jadi berhenti mendadak terasa beratnya.
+func _condong(dt: float, a: Vector3) -> void:
+	var tx := 0.0
+	var tz := 0.0
+	if slide_t <= 0.0 and dive_t <= 0.0:
+		a = a.limit_length(20.0)
+		tx = clampf(a.dot(facing) * 0.011, -0.17, 0.14)
+		tz = clampf(-a.dot(kiri()) * 0.0125, -0.2, 0.2)
+	var tujuan := Vector2(tx, tz)
+	_lean_v += ((tujuan - _lean) * 150.0 - _lean_v * 19.0) * dt
+	_lean += _lean_v * dt
+	model.rotation.x = -_lean.x
+	model.rotation.z = -_lean.y
 
 func _update_anim(dt: float) -> void:
 	if tree == null or game == null:
 		return
 	var s := flat_speed()
 	var with_ball: bool = game.ball.holder == self and not game.ball.in_hands
-	_ball_w = move_toward(_ball_w, 1.0 if with_ball else 0.0, dt * 5.0)
-	var mw := clampf((s - 0.12) / 0.7, 0.0, 1.0)
-	if game.celebrate_p == self:
-		mw = 0.0
-	_move_w = move_toward(_move_w, mw, dt * 6.0)
-	var sc_a := _scale_for(LOCO, s)
-	var sc_b := _scale_for(LOCO_BOLA, s)
-	tree.set("parameters/gerak/blend_position", s)
-	tree.set("parameters/bola/blend_position", s)
-	tree.set("parameters/ts_gerak/scale", sc_a)
-	tree.set("parameters/ts_bola/scale", sc_b)
-	tree.set("parameters/pakai_bola/blend_amount", _ball_w)
-	tree.set("parameters/bergerak/blend_amount", _move_w)
+	_ball_w = move_toward(_ball_w, 1.0 if with_ball else 0.0, dt * 6.0)
+	var vb := Vector2(velocity.dot(kiri()), velocity.dot(facing))
+	# berputar di tempat memakai langkah geser kecil, bukan meluncur
+	if s < 1.0:
+		vb.x += clampf(_yaw_rate * 0.22, -1.2, 1.2) * (1.0 - s)
+	_blend = _blend.lerp(vb, 1.0 - exp(-dt * 14.0))
+	var laju := _blend.length()
+	_move_w = move_toward(_move_w, clampf((laju - 0.15) / 0.75, 0.0, 1.0), dt * 6.0)
 	if _move_w > 0.001:
-		gait_phase = fposmod(gait_phase + dt * lerpf(sc_a, sc_b, _ball_w) / CYCLE, 1.0)
+		gait_phase = fposmod(gait_phase + dt * _irama(_blend, laju) / CYCLE, 1.0)
+	_idle_t += dt
+	_tegang_w = move_toward(_tegang_w, tegang, dt * 3.0)
+	_lapis_w = move_toward(_lapis_w, 1.0 if lapis_lengan != "" else 0.0, dt * 7.0)
+	if lapis_lengan != "":
+		(_bt.get_node("lapis_klip") as AnimationNodeAnimation).animation = "g/" + lapis_lengan
+	tree.set("parameters/ruang/blend_position", _blend)
+	tree.set("parameters/garis/blend_position", laju)
+	tree.set("parameters/t_ruang/seek_request", gait_phase * CYCLE)
+	tree.set("parameters/t_garis/seek_request", gait_phase * CYCLE)
+	tree.set("parameters/t_diam/seek_request", fposmod(_idle_t, 3.2))
+	tree.set("parameters/t_siaga/seek_request", fposmod(_idle_t, 1.6))
+	tree.set("parameters/tegang/blend_amount", _tegang_w)
+	tree.set("parameters/bola/blend_amount", _ball_w)
+	tree.set("parameters/bergerak/blend_amount", _move_w)
+	tree.set("parameters/lapis/blend_amount", _lapis_w)
+	lirik.sasaran = game.ball.global_position
+	lirik.kuat = 0.0 if (slide_t > 0.0 or dive_t > 0.0 or stun > 0.3 or lapis_lengan == "pegang" or game.celebrate_p == self) else 1.0
+	lembut.tapak = Settings.quality > 0 and slide_t <= 0.0 and dive_t <= 0.0 and stun < 0.5
 	if s > 6.0 and Settings.quality > 0:
 		_dust_t -= dt
 		if _dust_t <= 0.0:
-			_dust_t = 0.34
+			_dust_t = 0.3
 			Efek.dust(game, global_position + facing * -0.2)
+
+## Skala waktu siklus supaya telapak tidak meluncur pada kecepatan ini.
+static func _irama(v: Vector2, laju: float) -> float:
+	var alami := 0.98
+	var a := absf(v.x) / maxf(0.001, absf(v.x) + absf(v.y))
+	var maju: float
+	if v.y >= 0.0:
+		if laju <= 1.38:
+			maju = 1.38
+		elif laju <= 3.7:
+			maju = lerpf(1.38, 3.19, (laju - 1.38) / 2.32)
+		else:
+			maju = lerpf(3.19, 5.0, clampf((laju - 3.7) / 2.9, 0.0, 1.0))
+	else:
+		maju = 1.49
+	alami = lerpf(maju, 0.98, a)
+	return clampf(laju / alami, 0.45, 2.3)

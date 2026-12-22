@@ -14,6 +14,7 @@ config/icon="res://icon.png"
 
 Settings="*res://scripts/settings.gd"
 Data="*res://scripts/data.gd"
+Suara="*res://scripts/suara.gd"
 
 [display]
 
@@ -30,6 +31,7 @@ pointing/emulate_touch_from_mouse=true
 [physics]
 
 common/physics_ticks_per_second=60
+common/physics_interpolation=true
 3d/default_gravity=9.8
 
 [rendering]

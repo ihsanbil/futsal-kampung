@@ -1283,10 +1283,17 @@ func _tricks_update() -> void:
 		var info: Dictionary = _tricking[p]
 		if not bool(info["rel"]) and (p.trick == "" or p.trick_t >= float(p._tk["release"])):
 			info["rel"] = true
+			# lawan terkecoh: melangkah ke arah tipuan (lawan arah keluar bola), lalu lambat bangkit
+			var ev: Vector3 = p.trick_exit_vel()
+			ev.y = 0
+			var lv := Vector3.UP.cross(p.facing)
+			var wrong := -lv * signf(ev.dot(lv)) if absf(ev.dot(lv)) > 0.3 else -ev.normalized()
 			for o in info["beaten"]:
-				o.stun = maxf(o.stun, 0.7 + rng.randf() * 0.5)
+				o.stun = maxf(o.stun, 0.75 + rng.randf() * 0.4)
 				o.tackle_cool = maxf(o.tackle_cool, 1.3)
 				o.move_dir = Vector3.ZERO
+				o.turn_to(wrong, 0.25)
+				o.velocity = wrong * 3.2
 			if bool(p._tk["free"]) and ball.holder == p and p.trick != "":
 				var bp: Vector3 = p.trick_ball_pos()
 				p._tk_released = true
@@ -1299,6 +1306,39 @@ func _tricks_update() -> void:
 				ball.freeze = false
 				ball.linear_velocity = Vector3(ball.trick_vel.x, 0, ball.trick_vel.z)
 			_tricking.erase(p)
+
+## Jaga jarak badan: pemain tidak boleh saling menembus. Pemain yang sedang menggocek gerakannya
+## mengikuti animasi, jadi yang lain yang digeser.
+const BADAN := 0.62
+func _separate() -> void:
+	var n := players.size()
+	for i in n:
+		var a = players[i]
+		for j in range(i + 1, n):
+			var b = players[j]
+			var off: Vector3 = b.global_position - a.global_position
+			off.y = 0
+			var d := off.length()
+			if d >= BADAN:
+				continue
+			var dir := off / d if d > 0.001 else Vector3(1, 0, 0)
+			var push := BADAN - d
+			var wa := 0.5
+			if a.trick != "" and b.trick == "":
+				wa = 0.0
+			elif b.trick != "" and a.trick == "":
+				wa = 1.0
+			a.global_position -= dir * push * wa
+			b.global_position += dir * push * (1.0 - wa)
+			# hilangkan kecepatan yang saling menabrak supaya tidak terus mendorong
+			var va: Vector3 = a.velocity
+			var vb: Vector3 = b.velocity
+			var ca := va.dot(dir)
+			if ca > 0.0 and a.trick == "":
+				a.velocity = va - dir * ca
+			var cb := vb.dot(-dir)
+			if cb > 0.0 and b.trick == "":
+				b.velocity = vb + dir * cb
 
 ## Komputer sesekali menggocek lawan yang menutup jalan di depannya.
 func _ai_trick(p) -> bool:
@@ -1480,6 +1520,7 @@ func _physics_process(dt: float) -> void:
 			_ai(dt)
 			_keepers(dt)
 			_tricks_update()
+			_separate()
 			_ball_rules()
 			_post_check(dt)
 		"goal":

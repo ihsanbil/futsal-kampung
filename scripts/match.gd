@@ -11,6 +11,7 @@ const Pemain = preload("res://scripts/player.gd")
 const Bola = preload("res://scripts/ball.gd")
 const Lapangan = preload("res://scripts/field.gd")
 const Wasit = preload("res://scripts/referee.gd")
+const Suara = preload("res://scripts/suara.gd")
 const Efek = preload("res://scripts/fx.gd")
 const Hud = preload("res://scripts/hud.gd")
 const IconButton = preload("res://scripts/icon_button.gd")
@@ -73,6 +74,13 @@ var _pause_panel: Control
 var _end_panel: Control
 var _layer: CanvasLayer
 var _ended := false
+var suara
+var wasit = null
+var fouls := [0, 0]
+var cards := {}
+var _foul_next := {}
+var _post_cool := 0.0
+var _sp_kind := ""
 
 func _init(c := {}) -> void:
 	cfg = c
@@ -100,10 +108,13 @@ func _ready() -> void:
 	add_child(ball)
 	ball.setup()
 	_spawn_teams()
+	suara = Suara.new()
+	add_child(suara)
 	if mode == "laga":
-		var wasit = Wasit.new()
+		wasit = Wasit.new()
 		add_child(wasit)
 		wasit.setup(self)
+		suara.ambience(String(cfg.get("lapangan", "arena")))
 	_markers()
 	_layer = CanvasLayer.new()
 	_layer.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -313,14 +324,18 @@ func start_kickoff(team: int) -> void:
 	opp.global_position = Vector3(attack_sign(team) * 3.4, 0, 0)
 	_give(taker)
 	setpiece_taker = taker
+	if mode == "laga":
+		suara.play("peluit", -3.0)
 
 func _end_half() -> void:
 	if half == 1:
 		state = "half"
 		state_t = 0.0
+		suara.play("peluit_panjang", -2.0)
 		hud.show_msg("Babak 2", Color.WHITE, 2.6)
 		return
 	if bool(cfg.get("gugur", false)) and score[0] == score[1]:
+		suara.play("peluit_panjang", -2.0)
 		hud.show_msg("Adu penalti", Color("ffe14a"), 2.4)
 		state = "adu_jeda"
 		state_t = 0.0
@@ -351,6 +366,9 @@ func _goal(team: int) -> void:
 	Efek.confetti(self, scorer.global_position)
 	Efek.kick_flash(self, ball.global_position)
 	hud.show_msg("GOL!", teams[team]["jersey"], 2.8)
+	if mode == "laga":
+		suara.play("sorak", -1.0 if team == 0 else -5.0)
+		suara.surge(7.0, 3.5)
 
 func _setpiece(team: int, kind: String, pos: Vector3) -> void:
 	state = "setpiece"
@@ -358,7 +376,29 @@ func _setpiece(team: int, kind: String, pos: Vector3) -> void:
 	charge = -1.0
 	pass_target = null
 	ball.place(pos)
+	_sp_kind = kind
 	var taker = null
+	if kind == "penalti":
+		taker = role_of(team, 4)
+		var s := attack_sign(team)
+		taker.global_position = pos - Vector3(s * 0.62, 0, 0)
+		taker.face_dir(Vector3(s, 0, 0))
+		taker.velocity = Vector3.ZERO
+		_give(taker)
+		# semua pemain lain (kecuali kiper lawan) mundur ke belakang bola
+		for o in players:
+			if o == taker or (o.role == 0 and o.team != team):
+				continue
+			if o.role == 0:
+				continue
+			var ox: float = pos.x - s * rng.randf_range(5.5, 8.0)
+			o.global_position = Vector3(ox, 0, clampf(o.global_position.z, -8.0, 8.0))
+			o.velocity = Vector3.ZERO
+			o.move_dir = Vector3.ZERO
+		setpiece_taker = taker
+		if team == 0 and not auto:
+			human = taker
+		return
 	if kind == "gawang":
 		taker = gk_of(team)
 		var gx := -HX * attack_sign(team) + attack_sign(team) * 1.2
@@ -377,6 +417,10 @@ func _setpiece(team: int, kind: String, pos: Vector3) -> void:
 		var inward := Vector3(-signf(pos.x) * (1.0 if kind == "sudut" else 0.0), 0, -signf(pos.z))
 		if kind == "samping":
 			inward = Vector3(attack_sign(team) * 0.35, 0, -signf(pos.z)).normalized()
+		elif kind == "bebas":
+			inward = Vector3(HX * attack_sign(team), 0, 0) - pos
+			inward.y = 0
+			inward = inward.normalized()
 		taker.global_position = pos - inward.normalized() * 0.62
 		taker.face_dir(inward)
 		taker.velocity = Vector3.ZERO
@@ -385,8 +429,9 @@ func _setpiece(team: int, kind: String, pos: Vector3) -> void:
 	for o in team_players[1 - team]:
 		var off: Vector3 = o.global_position - pos
 		off.y = 0
-		if off.length() < 4.0:
-			var np := pos + (off.normalized() if off.length() > 0.1 else Vector3(0, 0, -signf(pos.z))) * 4.2
+		var jarak := 5.0 if kind == "bebas" else 4.0
+		if off.length() < jarak:
+			var np := pos + (off.normalized() if off.length() > 0.1 else Vector3(0, 0, -signf(pos.z))) * (jarak + 0.2)
 			o.global_position = Vector3(clampf(np.x, -19.5, 19.5), 0, clampf(np.z, -9.5, 9.5))
 	if team == 0 and taker.role != 0 and not auto:
 		human = taker
@@ -540,6 +585,9 @@ func _finish() -> void:
 	if _ended:
 		return
 	_ended = true
+	if mode == "laga":
+		suara.play("peluit_akhir", -1.0)
+		suara.surge(5.0, 4.0)
 	state = "end"
 	state_t = 0.0
 	charge = -1.0
@@ -683,6 +731,7 @@ func shoot(p, power: float, aim_z := 0.0, ai := false) -> void:
 		dir = (dir - perp * signf(curl) * (disp / dist)).normalized()
 	_start_play()
 	ball.kick(dir * spd + Vector3(0, vy, 0), p, curl)
+	suara.play("tendang", -4.0 + power * 4.0, rng.randf_range(0.94, 1.06))
 	_last_kick = "tembak tim%d peran%d jarak%.1f kecepatan%.1f" % [p.team, p.role, dist, spd]
 	_last_kicker = p
 	_last_kind = "tembak"
@@ -733,6 +782,7 @@ func do_pass(p, dir: Vector3, kind: String) -> void:
 	_start_play()
 	_last_kicker = p
 	_last_kind = "oper"
+	suara.play("oper", -7.0, rng.randf_range(0.92, 1.08))
 	if mate == null:
 		ball.kick(dir.normalized() * 12.0 + Vector3(0, 0.4, 0), p)
 		p.kick_anim(1.5)
@@ -787,6 +837,9 @@ func try_tackle(p, ai: bool) -> void:
 				stats["rebut"] += 1
 		else:
 			p.stun = 0.3
+			var behind := _from_behind(p, c)
+			if rng.randf() < (0.4 if behind else 0.13):
+				_foul(p, c, behind and rng.randf() < 0.4)
 
 func slide(p) -> void:
 	if p.tackle_cool > 0.0 or p.stun > 0.0:
@@ -843,7 +896,10 @@ func _ai_player(p, think: bool, chaser) -> void:
 		go_to(p, Vector3(kp.x * attack_sign(p.team), 0, kp.y), 0.6)
 		return
 	if state == "setpiece":
-		go_to(p, formation(p), 0.7)
+		if _sp_kind == "penalti":
+			p.move_dir = Vector3.ZERO
+		else:
+			go_to(p, formation(p), 0.7)
 		return
 	if ball.holder == p:
 		if think:
@@ -878,6 +934,12 @@ func _intercept(p) -> Vector3:
 	return best
 
 func _ai_setpiece(p) -> void:
+	if state == "setpiece" and _sp_kind == "penalti":
+		shoot(p, rng.randf_range(0.55, 0.85), rng.randf_range(-1.2, 1.2), true)
+		return
+	if state == "setpiece" and _sp_kind == "bebas" and flat_dist(p.global_position, Vector3(HX * attack_sign(p.team), 0, 0)) < 12.0 and rng.randf() < 0.6:
+		shoot(p, rng.randf_range(0.6, 0.9), rng.randf_range(-1.1, 1.1), true)
+		return
 	var dir := Vector3(attack_sign(p.team), 0, -signf(p.global_position.z) * 0.5).normalized()
 	if state == "kickoff":
 		dir = Vector3(-attack_sign(p.team), 0, rng.randf_range(-1.0, 1.0)).normalized()
@@ -976,6 +1038,9 @@ func _keeper_save(gk, pz: float, b: Vector3, bv: Vector3) -> void:
 		gk.dive_side = side
 	if not saved:
 		return
+	if mode == "laga":
+		suara.play("uuh", -4.0)
+		suara.surge(4.0, 2.0)
 	var s := attack_sign(gk.team)
 	if spd < 16.0 and b.y < 2.0:
 		_keeper_hold(gk)
@@ -1024,12 +1089,91 @@ func _slides() -> void:
 	for p in players:
 		if p.slide_t > 0.0 and p.team != ball.holder.team and flat_dist(p.global_position + p.facing * 0.6, b) < 1.0:
 			var c = ball.holder
-			if rng.randf() < 0.75:
+			var behind := _from_behind(p, c)
+			p.slide_t = 0.0
+			if rng.randf() < (0.4 if behind else 0.72):
+				if behind and rng.randf() < 0.5:
+					_foul(p, c, rng.randf() < 0.5)
+					return
 				ball.kick(p.facing * 7.0 + Vector3(0, 0.5, 0), p)
 				c.stun = 0.7
 				if p.team == 0:
 					stats["rebut"] += 1
-			p.slide_t = 0.0
+			elif rng.randf() < 0.55:
+				_foul(p, c, behind or rng.randf() < 0.3)
+				return
+
+## Bunyi "tang" saat bola membentur tiang atau mistar.
+func _post_check(dt: float) -> void:
+	_post_cool = maxf(0.0, _post_cool - dt)
+	if _post_cool > 0.0 or ball.holder != null:
+		return
+	var b: Vector3 = ball.global_position
+	if absf(absf(b.x) - HX) > 0.35:
+		return
+	var v: Vector3 = ball.linear_velocity
+	if v.length() < 5.0:
+		return
+	var near_post := absf(absf(b.z) - GOAL_HW) < 0.22 and b.y < GOAL_H + 0.1
+	var near_bar := absf(b.y - GOAL_H) < 0.22 and absf(b.z) < GOAL_HW + 0.1
+	if (near_post or near_bar) and v.x * signf(b.x) < 0.0:
+		_post_cool = 0.6
+		suara.play("tiang", -2.0)
+		if mode == "laga":
+			suara.play("uuh", -4.0, 1.08)
+
+## Penjegal datang dari belakang pembawa bola?
+func _from_behind(p, c) -> bool:
+	var to: Vector3 = c.global_position - p.global_position
+	to.y = 0
+	if to.length() < 0.05:
+		return false
+	return to.normalized().dot(c.facing) > 0.55
+
+## Pelanggaran: peluit, bola berhenti, lalu tendangan bebas (atau penalti di daerah penalti).
+func _foul(off, vic, heavy: bool) -> void:
+	if mode != "laga" or state != "play":
+		return
+	var pos: Vector3 = vic.global_position
+	pos.y = 0
+	pos.x = clampf(pos.x, -HX + 1.0, HX - 1.0)
+	pos.z = clampf(pos.z, -HZ + 0.6, HZ - 0.6)
+	fouls[off.team] += 1
+	var kind := "bebas"
+	if in_area(pos, off.team):
+		kind = "penalti"
+		pos = Vector3(-attack_sign(off.team) * (HX - SPOT), 0, 0)
+	ball.holder = null
+	ball.in_hands = false
+	ball.place(pos)
+	for p in players:
+		p.move_dir = Vector3.ZERO
+		p.slide_t = 0.0
+	vic.stun = 0.8
+	state = "pelanggaran"
+	state_t = 0.0
+	charge = -1.0
+	pass_target = null
+	_foul_next = {"team": vic.team, "kind": kind, "pos": pos, "tunggu": 2.8 if heavy else 1.6}
+	suara.play("peluit", 0.0)
+	suara.play("uuh", -9.0, 0.9)
+	if wasit != null:
+		wasit.whistle_at(pos)
+	var kode := String(teams[off.team].get("kode", "TIM"))
+	var nm: String = off.nama if off.nama != "" else Hud.ROLE_NAMES[off.role]
+	if heavy and cards.has(off):
+		heavy = false
+	if heavy:
+		cards[off] = 1
+		hud.show_msg("Kartu kuning", Color("ffd60a"), 2.0)
+		hud.show_card("%d  %s  (%s)" % [off.number, nm, kode], Color("ffd60a"))
+		if wasit != null:
+			wasit.show_card(Color("ffd60a"))
+	elif kind == "penalti":
+		hud.show_msg("PENALTI", Color.WHITE, 2.0)
+	else:
+		hud.show_msg("Pelanggaran", Color.WHITE, 1.6)
+		hud.show_card("Pelanggaran %s: %d  %s" % [kode, off.number, nm], Color(1, 1, 1, 0.0), 2.0)
 
 func _ball_rules() -> void:
 	_pickup()
@@ -1052,6 +1196,8 @@ func _ball_rules() -> void:
 		if ball.last_team == def_team:
 			_setpiece(1 - def_team, "sudut", Vector3(side * (HX - 0.25), 0, signf(b.z) * (HZ - 0.25)))
 		else:
+			if mode == "laga" and _last_kind == "tembak" and absf(b.z) < 4.0:
+				suara.play("uuh", -6.0, 1.05)
 			_setpiece(def_team, "gawang", Vector3(side * (HX - 1.2), 0, 0))
 	elif absf(b.z) > HZ + 0.12:
 		if mode == "oper":
@@ -1100,6 +1246,7 @@ func _physics_process(dt: float) -> void:
 			_ai(dt)
 			_keepers(dt)
 			_ball_rules()
+			_post_check(dt)
 		"goal":
 			for p in players:
 				p.move_dir = Vector3.ZERO
@@ -1109,6 +1256,11 @@ func _physics_process(dt: float) -> void:
 				else:
 					_oper_reset()
 					state = "play"
+		"pelanggaran":
+			for p in players:
+				p.move_dir = Vector3.ZERO
+			if state_t > float(_foul_next.get("tunggu", 1.5)):
+				_setpiece(int(_foul_next["team"]), String(_foul_next["kind"]), _foul_next["pos"])
 		"half":
 			for p in players:
 				p.move_dir = Vector3.ZERO

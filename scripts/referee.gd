@@ -9,6 +9,10 @@ var model: Node3D
 var anim: AnimationPlayer
 var vel := Vector3.ZERO
 var _cur := ""
+var _card: MeshInstance3D
+var _card_t := 0.0
+var _spot := Vector3.ZERO
+var _spot_t := 0.0
 
 func setup(g) -> void:
 	game = g
@@ -20,6 +24,28 @@ func setup(g) -> void:
 	Pemain.prepare_anims(anim)
 	position = Vector3(0, 0, -(Lapangan.HZ + 0.7))
 	_play("diam", 1.0)
+	_card = MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.09, 0.13, 0.012)
+	_card.mesh = bm
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color("ffd60a")
+	_card.material_override = mat
+	_card.position = Vector3(0.18, 2.12, 0.0)
+	_card.visible = false
+	add_child(_card)
+
+## Wasit mendekat ke tempat pelanggaran sebentar.
+func whistle_at(pos: Vector3) -> void:
+	_spot = pos
+	_spot_t = 2.2
+
+## Mengangkat kartu di atas kepala selama beberapa detik.
+func show_card(col: Color) -> void:
+	(_card.material_override as StandardMaterial3D).albedo_color = col
+	_card.visible = true
+	_card_t = 2.6
 
 func _play(n: String, sc: float) -> void:
 	if anim == null or not anim.has_animation(n):
@@ -33,6 +59,13 @@ func _physics_process(dt: float) -> void:
 	if game == null or game.ball == null:
 		return
 	var b: Vector3 = game.ball.global_position
+	_card_t = maxf(0.0, _card_t - dt)
+	_card.visible = _card_t > 0.0
+	if _card.visible:
+		_card.global_rotation = Vector3.ZERO
+	_spot_t = maxf(0.0, _spot_t - dt)
+	if _spot_t > 0.0:
+		b = _spot
 	var tx := clampf(b.x * 0.9, -Lapangan.HX + 3.0, Lapangan.HX - 3.0)
 	var target := Vector3(tx, 0, -(Lapangan.HZ + 0.7))
 	var d := target - position

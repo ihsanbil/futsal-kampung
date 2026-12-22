@@ -50,6 +50,9 @@ func _ready() -> void:
 	m._on_press("oper")
 	await _wait(5.0)
 	await _shot("08-gang-main")
+	m.set_process(false)
+	await _face(m, m.human, "08b-gang-wajah")
+	m.set_process(true)
 	# rangkaian lari dari samping
 	m.set_process(false)
 	m.hud.joy = Vector2(1, 0)
@@ -81,6 +84,9 @@ func _ready() -> void:
 	m._on_press("oper")
 	await _wait(4.0)
 	await _shot("12-gor-main")
+	m.set_process(false)
+	await _face(m, m.human, "12b-gor-wajah")
+	m.set_process(true)
 	m.clock = 0.1
 	m.half = 2
 	await _wait(1.5)
@@ -105,16 +111,34 @@ func _ready() -> void:
 	# wajah-wajah pemain dari dekat
 	var k := 0
 	for pl in m.team_players[0]:
-		m.cam.global_position = pl.global_position + Vector3(0.0, 1.75, 1.3)
-		m.cam.look_at(pl.global_position + Vector3(0, 1.62, 0), Vector3.UP)
-		await _wait(0.15)
-		await _shot("13f-wajah-%d" % k)
+		await _face(m, pl, "13f-wajah-%d" % k)
 		k += 1
 	m.cam.global_position = Vector3(-4, 3.0, 2)
 	m.cam.look_at(Vector3(-2, 1.0, -Lap.HZ), Vector3.UP)
 	await _wait(0.15)
 	await _shot("13g-wasit")
 	m.set_process(true)
+	# pelanggaran keras: peluit, kartu kuning, lalu tendangan bebas
+	await _wait(1.0)
+	if m.state != "play":
+		m._start_play()
+	var korban = m.role_of(0, 4)
+	var pelaku = m.role_of(1, 1)
+	korban.global_position = Vector3(6.0, 0, 3.0)
+	m._give(korban)
+	pelaku.global_position = korban.global_position - korban.facing * 0.8
+	m._foul(pelaku, korban, true)
+	await _wait(0.9)
+	await _shot("13h-kartu-kuning")
+	await _wait(2.4)
+	await _shot("13i-tendangan-bebas")
+	# pelanggaran di daerah penalti: penalti
+	m._start_play()
+	korban.global_position = Vector3(16.5, 0, 1.0)
+	m._give(korban)
+	m._foul(pelaku, korban, false)
+	await _wait(2.0)
+	await _shot("13j-penalti-laga")
 	# latihan
 	app._main_latihan("oper")
 	m = app._match
@@ -135,3 +159,16 @@ func _ready() -> void:
 	await _wait(1.0)
 	await _shot("17-beranda-lagi")
 	get_tree().quit(0)
+
+## Foto wajah dari depan: kamera diletakkan di arah hadap pemain.
+func _face(m, pl, name: String) -> void:
+	var f: Vector3 = pl.facing
+	f.y = 0
+	if f.length() < 0.1:
+		f = Vector3(0, 0, 1)
+	f = f.normalized()
+	var side := Vector3.UP.cross(f) * 0.35
+	m.cam.global_position = pl.global_position + f * 1.25 + side + Vector3(0, 1.72, 0)
+	m.cam.look_at(pl.global_position + Vector3(0, 1.62, 0), Vector3.UP)
+	await _wait(0.15)
+	await _shot(name)

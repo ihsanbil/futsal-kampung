@@ -34,7 +34,7 @@ func _physics_process(_dt: float) -> void:
 	match _stage:
 		0:
 			if m.state == "end":
-				print("TES: karier skor ", m.score, " babak ", m.half, " koin ", Data.koin, " fase ", Data.karier["fase"])
+				print("TES: karier skor ", m.score, " pelanggaran ", m.fouls, " kartu ", m.cards.size(), " babak ", m.half, " koin ", Data.koin, " fase ", Data.karier["fase"])
 				for g in m.log_goals:
 					print("TES: ", g)
 				m._lanjut()
@@ -61,7 +61,7 @@ func _physics_process(_dt: float) -> void:
 				_gagal("adu penalti tidak selesai, keadaan " + str(m.state))
 		2:
 			if m.state == "end":
-				print("TES: tanding cepat skor ", m.score, " koin ", Data.koin)
+				print("TES: tanding cepat skor ", m.score, " pelanggaran ", m.fouls, " koin ", Data.koin)
 				_app._main_latihan("tembak", {"auto": true})
 				_stage = 3
 				_frames = 0

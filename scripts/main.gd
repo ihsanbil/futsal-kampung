@@ -790,6 +790,7 @@ func _scr_atur() -> void:
 	_seg_row(v, "Bantuan bidik", ["Penuh", "Sedang", "Manual"], Settings.assist, func(i: int) -> void: Settings.assist = i)
 	_seg_row(v, "Lama babak", ["2 menit", "3 menit", "5 menit"], [2, 3, 5].find(Settings.half_minutes), func(i: int) -> void: Settings.half_minutes = [2, 3, 5][i])
 	_seg_row(v, "Grafis", ["Ringan", "Bagus"], Settings.quality, func(i: int) -> void: Settings.quality = i)
+	_seg_row(v, "Suara", ["Nyala", "Mati"], 0 if Settings.sound else 1, func(i: int) -> void: Settings.sound = i == 0)
 	_seg_row(v, "Tampilkan fps", ["Tidak", "Ya"], 1 if Settings.show_fps else 0, func(i: int) -> void: Settings.show_fps = i == 1)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 14)

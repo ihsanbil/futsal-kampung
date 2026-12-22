@@ -21,6 +21,9 @@ var _down := {}
 var _msg := ""
 var _msg_col := Color.WHITE
 var _msg_t := 0.0
+var _card := ""
+var _card_col := Color("ffd60a")
+var _card_t := 0.0
 var _clock := 0.0
 var _fps_t := 0.0
 var _fps := 0
@@ -69,6 +72,12 @@ func show_msg(t: String, col := Color.WHITE, dur := 2.2) -> void:
 	_msg_col = col
 	_msg_t = dur
 
+## Pita kartu di bawah papan skor: kotak kartu berwarna + nama pemain.
+func show_card(t: String, col := Color("ffd60a"), dur := 3.2) -> void:
+	_card = t
+	_card_col = col
+	_card_t = dur
+
 func _process(dt: float) -> void:
 	var vs := get_viewport_rect().size
 	if size != vs:
@@ -76,6 +85,7 @@ func _process(dt: float) -> void:
 		size = vs
 	_clock += dt
 	_msg_t = maxf(0.0, _msg_t - dt)
+	_card_t = maxf(0.0, _card_t - dt)
 	_fps_t += dt
 	if _fps_t > 0.5:
 		_fps_t = 0.0
@@ -297,6 +307,16 @@ func _draw() -> void:
 		var a2 := clampf(_msg_t / 0.4, 0.0, 1.0)
 		var sz := int(96 * kk)
 		_text(_msg, Vector2(0, size.y * 0.42), sz, Color(_msg_col, a2), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	if _card_t > 0.0:
+		var a3 := clampf(_card_t / 0.4, 0.0, 1.0) * clampf((3.2 - _card_t) / 0.25 + 0.2, 0.0, 1.0)
+		var cw := 420.0 * kk
+		var ch := 54.0 * kk
+		var cp := Vector2(size.x * 0.5 - cw * 0.5, size.y * 0.58)
+		draw_rect(Rect2(cp, Vector2(cw, ch)), Color(0.05, 0.06, 0.09, 0.82 * a3))
+		var kr := Rect2(cp + Vector2(14, 7) * kk, Vector2(28, 40) * kk)
+		draw_rect(kr, Color(_card_col, a3))
+		draw_rect(kr, Color(0, 0, 0, 0.35 * a3), false, 2.0)
+		_text(_card, cp + Vector2(56 * kk, ch * 0.5 + 9 * kk), int(24 * kk), Color(1, 1, 1, a3), HORIZONTAL_ALIGNMENT_LEFT, cw - 64 * kk)
 	if Settings.show_fps:
 		_text("%d fps" % _fps, Vector2(x0, y0 + h + 34 * kk), int(18 * kk), Color(1, 1, 1, 0.8))
 

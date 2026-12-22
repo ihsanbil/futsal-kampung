@@ -175,24 +175,56 @@ func _draw() -> void:
 		Ikon.draw(self, "latihan", Vector2(x0 + 30 * kk, y0 + h * 0.5), 32 * kk, Color(1, 1, 1, 0.85))
 		_text(game.drill_text(), Vector2(x0 + 56 * kk, y0 + h * 0.68), int(26 * kk), Color.WHITE)
 	else:
-		var w := 360.0 * kk
-		draw_style_box(panel, Rect2(x0, y0, w, h))
+		# papan skor gaya siaran TV: logo game, pita warna tim, skor di kotak putih, waktu di atasnya
+		var by := y0 + 30 * kk
+		var bh := 42 * kk
+		draw_circle(Vector2(x0 + 30 * kk, by + bh * 0.5), 30 * kk, Color(0.06, 0.08, 0.14, 0.92))
+		draw_arc(Vector2(x0 + 30 * kk, by + bh * 0.5), 30 * kk, 0, TAU, 40, Color("ffe14a"), 3.0 * kk, true)
+		Ikon.draw(self, "bola", Vector2(x0 + 30 * kk, by + bh * 0.5), 34 * kk, Color.WHITE)
+		var sx := x0 + 66 * kk
+		var bw := 132 * kk
+		var cw := 110 * kk
 		for t in 2:
 			var td: Dictionary = game.teams[t]
-			var bx := x0 + (32.0 if t == 0 else 328.0) * kk
-			Logo.draw_logo(self, Vector2(bx, y0 + h * 0.5), 44 * kk, td)
-			var lx := x0 + (60.0 if t == 0 else 242.0) * kk
-			_text(String(td.get("kode", "")), Vector2(lx, y0 + h * 0.66), int(22 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 58 * kk)
+			var jc: Color = td["jersey"]
+			var bx := sx if t == 0 else sx + bw + cw
+			var sl := 12 * kk
+			var pts: PackedVector2Array
+			if t == 0:
+				pts = PackedVector2Array([Vector2(bx + sl, by), Vector2(bx + bw, by), Vector2(bx + bw, by + bh), Vector2(bx, by + bh)])
+			else:
+				pts = PackedVector2Array([Vector2(bx, by), Vector2(bx + bw - sl, by), Vector2(bx + bw, by + bh), Vector2(bx, by + bh)])
+			var top := jc.lightened(0.15)
+			var bot := jc.darkened(0.25)
+			draw_polygon(pts, PackedColorArray([top, top, bot, bot]))
+			var light := jc.get_luminance() > 0.62
+			var tc := Color("101420") if light else Color.WHITE
+			var lgx := bx + (24 * kk if t == 0 else bw - 24 * kk)
+			Logo.draw_logo(self, Vector2(lgx, by + bh * 0.5), 32 * kk, td)
+			var tx := bx + (44 * kk if t == 0 else 8 * kk)
+			var f := ThemeDB.fallback_font
+			draw_string(f, Vector2(tx, by + bh * 0.72), String(td.get("kode", "")), HORIZONTAL_ALIGNMENT_CENTER, bw - 52 * kk, int(26 * kk), tc)
+		var cx := sx + bw
+		draw_rect(Rect2(cx, by - 2 * kk, cw, bh + 4 * kk), Color(0.97, 0.97, 0.98))
+		var f2 := ThemeDB.fallback_font
 		var sc := "%d - %d" % [game.score[0], game.score[1]]
-		_text(sc, Vector2(x0 + 112 * kk, y0 + h * (0.6 if game.pen_kicks[0] > 0 else 0.72)), int(34 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 136 * kk)
-		if game.pen_kicks[0] > 0:
-			_text("pen %d - %d" % [game.pen[0], game.pen[1]], Vector2(x0 + 112 * kk, y0 + h * 0.95), int(16 * kk), Color("ffe14a"), HORIZONTAL_ALIGNMENT_CENTER, 136 * kk)
-		var tbox := Rect2(x0 + w + 8, y0, 120 * kk, h)
-		draw_style_box(panel, tbox)
+		draw_string(f2, Vector2(cx, by + bh * 0.76), sc, HORIZONTAL_ALIGNMENT_CENTER, cw, int(32 * kk), Color("101420"))
+		# waktu di atas skor
+		var tw := 92 * kk
+		var trect := Rect2(cx + (cw - tw) * 0.5, y0 - 4 * kk, tw, 30 * kk)
+		var tp := StyleBoxFlat.new()
+		tp.bg_color = Color(0.06, 0.08, 0.14, 0.94)
+		tp.corner_radius_top_left = int(8 * kk)
+		tp.corner_radius_top_right = int(8 * kk)
+		draw_style_box(tp, trect)
 		var c := maxf(0.0, game.clock)
 		var txt := "%d:%02d" % [int(c) / 60, int(c) % 60]
-		draw_rect(Rect2(tbox.position.x + 10 * kk, y0 + 14 * kk, 8 * kk, h - 28 * kk), Color("f2b705") if game.half == 2 else Color(1, 1, 1, 0.5))
-		_text(txt, Vector2(tbox.position.x + 24 * kk, y0 + h * 0.7), int(28 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, tbox.size.x - 24 * kk)
+		draw_string(f2, Vector2(trect.position.x, trect.position.y + 22 * kk), txt, HORIZONTAL_ALIGNMENT_CENTER, tw - 22 * kk, int(20 * kk), Color.WHITE)
+		_text("%d" % game.half, Vector2(trect.end.x - 22 * kk, trect.position.y + 21 * kk), int(14 * kk), Color("ffe14a") if game.half == 2 else Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER, 18 * kk)
+		if game.pen_kicks[0] > 0:
+			var pr2 := Rect2(cx, by + bh + 2 * kk, cw, 24 * kk)
+			draw_rect(pr2, Color(0.06, 0.08, 0.14, 0.94))
+			draw_string(f2, Vector2(cx, pr2.position.y + 18 * kk), "pen %d - %d" % [game.pen[0], game.pen[1]], HORIZONTAL_ALIGNMENT_CENTER, cw, int(16 * kk), Color("ffe14a"))
 	# ---- tombol jeda dan peta mini
 	var pr := pause_rect()
 	draw_circle(pr.get_center(), pr.size.x * 0.5, Color(0.05, 0.08, 0.16, 0.82))
@@ -200,7 +232,8 @@ func _draw() -> void:
 	var mm := Rect2(size.x - 236.0 * kk, 18, 220.0 * kk, 110.0 * kk)
 	draw_style_box(panel, mm)
 	var inner := mm.grow(-8 * kk)
-	draw_rect(inner, Color("2b5fb4"))
+	draw_rect(inner, Color("2c8a4e"))
+	draw_rect(inner.grow(-4 * kk), Color("2b62b8"))
 	draw_rect(inner, Color(1, 1, 1, 0.7), false, 1.5)
 	draw_line(Vector2(inner.get_center().x, inner.position.y), Vector2(inner.get_center().x, inner.end.y), Color(1, 1, 1, 0.6), 1.5)
 	for p in game.players:

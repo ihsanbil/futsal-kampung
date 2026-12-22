@@ -668,8 +668,16 @@ func shoot(p, power: float, aim_z := 0.0, ai := false) -> void:
 	var vy := lerpf(0.8, 3.4, power) * clampf(dist / 14.0, 0.45, 1.15)
 	if state == "adu_siap" or state == "siap_penalti":
 		vy = lerpf(0.4, 2.2, power)
+	# tembakan ke pojok diberi efek: bola diarahkan sedikit ke luar tiang lalu melengkung masuk
+	var curl := 0.0
+	if absf(tz) > 0.55 and power > 0.25 and dist > 6.0 and state != "adu_siap" and state != "siap_penalti":
+		var perp := Vector3.UP.cross(dir)
+		var inward := Vector3(0, 0, -signf(tz))
+		curl = 0.22 * clampf((absf(tz) - 0.4) / 0.9, 0.0, 1.0) * signf(perp.dot(inward))
+		var disp := 0.5 * absf(curl) * dist * dist / spd
+		dir = (dir - perp * signf(curl) * (disp / dist)).normalized()
 	_start_play()
-	ball.kick(dir * spd + Vector3(0, vy, 0), p)
+	ball.kick(dir * spd + Vector3(0, vy, 0), p, curl)
 	_last_kick = "tembak tim%d peran%d jarak%.1f kecepatan%.1f" % [p.team, p.role, dist, spd]
 	_last_kicker = p
 	_last_kind = "tembak"
@@ -991,6 +999,7 @@ func _pickup() -> void:
 				best = p
 				bd = d
 			elif d < 0.5 and not is_gk:
+				ball.curve = 0.0
 				ball.linear_velocity = ball.linear_velocity * 0.4 + Vector3(rng.randf_range(-2.0, 2.0), 1.5, rng.randf_range(-2.0, 2.0))
 				p.kick_cool = 0.3
 	if best != null:

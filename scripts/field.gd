@@ -71,17 +71,17 @@ static func build(root: Node3D, light_quality := 1, venue := "arena") -> void:
 			floor_m.metallic_specular = 0.25
 			outer = Color("2f6b3a")
 		_:
-			floor_m = mat(Color.WHITE, 0.42)
+			floor_m = mat(Color(0.82, 0.84, 0.9), 0.38)
 			floor_m.albedo_texture = load("res://assets/arena/lantai_biru.png")
 			floor_m.uv1_scale = Vector3(5, 3, 1)
-			floor_m.metallic_specular = 0.55
+			floor_m.metallic_specular = 0.4
 			outer = Color("2c8a4e")
 	var margin := 1.0 if venue == "arena" else 2.0
 	var fl := box(arena, Vector3(HX * 2 + margin * 2, 0.1, HZ * 2 + margin * 2), Vector3(0, -0.05, 0), floor_m)
 	fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var om := mat(outer, 0.6)
 	if venue == "arena":
-		om = mat(Color.WHITE, 0.5)
+		om = mat(Color(0.85, 0.88, 0.85), 0.5)
 		om.albedo_texture = load("res://assets/arena/lantai_hijau.png")
 		om.uv1_scale = Vector3(16, 12, 1)
 		om.metallic_specular = 0.45
@@ -369,7 +369,7 @@ static func _hall(parent: Node, venue: String) -> void:
 		mc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(mc)
 		# dinding belakang tribun
-		var hb := rows * step_h + 5.0
+		var hb := (maxf(rows * step_h + 6.5, 12.0) if big else maxf(rows * step_h + 5.0, 11.5)) + 0.5
 		var wall := box(parent, Vector3(absf(along.x) * L + 0.4, hb, absf(along.z) * L + 0.4), n * (d0 + rows * step_d + 0.2) + Vector3(0, hb * 0.5, 0), mat(Color("2a2f3a") if big else Color("d8d2c4"), 0.9))
 		wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# pagar depan tribun dengan spanduk
@@ -384,7 +384,7 @@ static func _hall(parent: Node, venue: String) -> void:
 	# sudut gedung
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
-			var hb2 := rows * step_h + 5.0
+			var hb2 := (maxf(rows * step_h + 6.5, 12.0) if big else maxf(rows * step_h + 5.0, 11.5)) + 0.5
 			box(parent, Vector3(rows * step_d + 1.0, hb2, rows * step_d + 1.0), Vector3(sx * (x0 + rows * step_d * 0.5), hb2 * 0.5, sz * (z0 + rows * step_d * 0.5)), mat(Color("1d222c") if big else Color("c8c1b2"), 0.9))
 	# papan iklan LED di pinggir lapangan (merek fiktif)
 	var led := StandardMaterial3D.new()
@@ -400,7 +400,7 @@ static func _hall(parent: Node, venue: String) -> void:
 		var bx := box(parent, Vector3(0.15, 0.85, 8.0), Vector3(x, 0.43, -7.5), led)
 		box(parent, Vector3(0.15, 0.85, 8.0), Vector3(x, 0.43, 7.5), led)
 	# atap: plafon gelap, rangka baja, deretan lampu sorot
-	var roof_y := rows * step_h + 6.5 if big else rows * step_h + 5.0
+	var roof_y := maxf(rows * step_h + 6.5, 12.0) if big else maxf(rows * step_h + 5.0, 11.5)
 	var ceil := box(parent, Vector3(x0 * 2 + rows * 2, 0.3, z0 * 2 + rows * 2), Vector3(0, roof_y + 0.4, 0), mat(Color("1a1d24") if big else Color("cfd2d6"), 0.9))
 	ceil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var steel := mat(Color("5d636d"), 0.5)
@@ -467,7 +467,7 @@ static func _lights(root: Node3D, q: int, venue := "arena") -> void:
 	env.ambient_light_color = Color(0.66, 0.69, 0.76) if venue != "gang" else Color(0.85, 0.82, 0.75)
 	env.ambient_light_energy = 0.55
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.25
+	env.tonemap_exposure = 1.0 if venue != "gang" else 1.1
 	env.glow_enabled = q > 0
 	env.glow_intensity = 0.45
 	env.glow_bloom = 0.02

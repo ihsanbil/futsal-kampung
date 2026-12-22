@@ -9,6 +9,8 @@ var last_team := -1
 var in_hands := false
 var shot_id := 0
 var _t := 0.0
+var curve := 0.0         # efek bola (melengkung): percepatan samping per kecepatan
+var _curve_t := 0.0
 
 func setup() -> void:
 	mass = 0.43
@@ -64,6 +66,7 @@ static func _texture() -> ImageTexture:
 	return ImageTexture.create_from_image(im)
 
 func place(pos: Vector3) -> void:
+	curve = 0.0
 	holder = null
 	in_hands = false
 	freeze = false
@@ -71,13 +74,16 @@ func place(pos: Vector3) -> void:
 	angular_velocity = Vector3.ZERO
 	global_position = Vector3(pos.x, R, pos.z)
 
-func kick(vel: Vector3, by) -> void:
+func kick(vel: Vector3, by, curl := 0.0) -> void:
+	curve = curl
+	_curve_t = 0.0
 	holder = null
 	in_hands = false
 	freeze = false
 	linear_velocity = vel
 	var side := Vector3(vel.z, 0, -vel.x)
 	angular_velocity = side.normalized() * (vel.length() / R) * 0.5 if side.length() > 0.01 else Vector3.ZERO
+	angular_velocity.y = -curl * 60.0
 	if by != null:
 		last_touch = by
 		last_team = by.team
@@ -87,6 +93,17 @@ func kick(vel: Vector3, by) -> void:
 func _physics_process(dt: float) -> void:
 	_t += dt
 	if holder == null:
+		# efek Magnus: bola yang diputar melengkung ke samping, makin lemah saat menyentuh lantai
+		if absf(curve) > 0.001:
+			var hv := Vector3(linear_velocity.x, 0, linear_velocity.z)
+			var sp := hv.length()
+			if sp > 2.0:
+				var perp := Vector3.UP.cross(hv / sp)
+				linear_velocity += perp * curve * sp * dt
+			_curve_t += dt
+			curve *= 0.93 if global_position.y < R + 0.03 else 0.995
+			if _curve_t > 3.0:
+				curve = 0.0
 		return
 	var p = holder
 	if in_hands:
@@ -106,8 +123,11 @@ func _physics_process(dt: float) -> void:
 	var target: Vector3 = p.global_position + p.facing * reach
 	var to := target - global_position
 	to.y = 0
-	var v := pv + to * 9.0
-	linear_velocity = Vector3(v.x, minf(linear_velocity.y, 0.0), v.z)
+	var v := pv + to * 8.0
+	# sentuhan lebih halus: kecepatan bola mendekati sasaran secara bertahap, tidak langsung
+	var cur := Vector3(linear_velocity.x, 0, linear_velocity.z)
+	var nv := cur.lerp(v, 1.0 - exp(-dt * 16.0))
+	linear_velocity = Vector3(nv.x, minf(linear_velocity.y, 0.0), nv.z)
 	if global_position.y > R + 0.05:
 		linear_velocity.y -= 9.8 * dt
 	if spd > 0.2:

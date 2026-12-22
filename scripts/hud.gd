@@ -313,10 +313,13 @@ func _draw() -> void:
 		var ch := 54.0 * kk
 		var cp := Vector2(size.x * 0.5 - cw * 0.5, size.y * 0.58)
 		draw_rect(Rect2(cp, Vector2(cw, ch)), Color(0.05, 0.06, 0.09, 0.82 * a3))
-		var kr := Rect2(cp + Vector2(14, 7) * kk, Vector2(28, 40) * kk)
-		draw_rect(kr, Color(_card_col, a3))
-		draw_rect(kr, Color(0, 0, 0, 0.35 * a3), false, 2.0)
-		_text(_card, cp + Vector2(56 * kk, ch * 0.5 + 9 * kk), int(24 * kk), Color(1, 1, 1, a3), HORIZONTAL_ALIGNMENT_LEFT, cw - 64 * kk)
+		var tx0 := 18.0 * kk
+		if _card_col.a > 0.01:
+			var kr := Rect2(cp + Vector2(14, 7) * kk, Vector2(28, 40) * kk)
+			draw_rect(kr, Color(_card_col, a3))
+			draw_rect(kr, Color(0, 0, 0, 0.35 * a3), false, 2.0)
+			tx0 = 56.0 * kk
+		_text(_card, cp + Vector2(tx0, ch * 0.5 + 9 * kk), int(24 * kk), Color(1, 1, 1, a3), HORIZONTAL_ALIGNMENT_LEFT, cw - tx0 - 8 * kk)
 	if Settings.show_fps:
 		_text("%d fps" % _fps, Vector2(x0, y0 + h + 34 * kk), int(18 * kk), Color(1, 1, 1, 0.8))
 

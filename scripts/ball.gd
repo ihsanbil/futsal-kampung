@@ -73,6 +73,7 @@ func place(pos: Vector3) -> void:
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
 	global_position = Vector3(pos.x, R, pos.z)
+	reset_physics_interpolation()
 
 func kick(vel: Vector3, by, curl := 0.0) -> void:
 	curve = curl

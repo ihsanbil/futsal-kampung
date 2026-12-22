@@ -45,6 +45,8 @@ var _yaw_rate := 0.0
 var _lean_x := 0.0
 var _lean_z := 0.0
 var _prev_speed := 0.0
+var _turn_goal := Vector3.ZERO
+var _turn_t := 0.0
 
 static var _mat_cache := {}
 static var _prepared := {}
@@ -162,7 +164,8 @@ func _build_tree() -> void:
 	tree = AnimationTree.new()
 	anim.get_parent().add_child(tree)
 	tree.anim_player = tree.get_path_to(anim)
-	tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
+	# animasi dihitung tiap bingkai layar (bukan tiap langkah fisika) supaya tetap halus di layar 90/120 Hz
+	tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
 	var bt := AnimationNodeBlendTree.new()
 	bt.add_node("gerak", _space(LOCO))
 	bt.add_node("ts_gerak", AnimationNodeTimeScale.new())
@@ -235,6 +238,13 @@ func face_dir(d: Vector3) -> void:
 		facing = d.normalized()
 		rotation.y = atan2(-facing.x, -facing.z)
 
+## Berputar cepat tapi bertahap ke arah d (dipakai saat mengoper dan membidik), tidak langsung loncat.
+func turn_to(d: Vector3, dur := 0.22) -> void:
+	d.y = 0
+	if d.length() > 0.01:
+		_turn_goal = d.normalized()
+		_turn_t = dur
+
 func face_toward(p: Vector3) -> void:
 	if move_dir.length() < 0.1:
 		var d := p - global_position
@@ -286,7 +296,10 @@ func _physics_process(dt: float) -> void:
 		if stun > 0.0 or action_t > 0.2:
 			spd *= 0.2
 		var target := want * spd
-		if want.length() > 0.12:
+		if _turn_t > 0.0:
+			_turn_t -= dt
+			_turn_toward(_turn_goal, dt, 17.0)
+		elif want.length() > 0.12:
 			var cur := v.length()
 			var turn_rate := lerpf(13.0, 6.5, clampf(cur / sprint_speed, 0.0, 1.0))
 			var diff := _turn_toward(want.normalized(), dt, turn_rate)

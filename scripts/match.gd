@@ -100,6 +100,7 @@ func _ready() -> void:
 	Efek.enabled = true
 	Lapangan.build(self, Settings.quality, String(cfg.get("lapangan", "arena")))
 	cam = Camera3D.new()
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	cam.fov = 40.0
 	cam.far = 200.0
 	add_child(cam)
@@ -209,6 +210,8 @@ func _markers() -> void:
 	marker_ring = _ring(Color(1.0, 0.88, 0.29, 0.75), 0.5)
 	target_ring = _ring(Color(0.2, 0.95, 1.0, 0.9), 0.75)
 	target_ring.visible = false
+	for mk in [marker_tri, marker_ring, target_ring]:
+		mk.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 # ------------------------------------------------------------------ bantuan
 func attack_sign(t: int) -> float:
@@ -324,6 +327,7 @@ func start_kickoff(team: int) -> void:
 	opp.global_position = Vector3(attack_sign(team) * 3.4, 0, 0)
 	_give(taker)
 	setpiece_taker = taker
+	_snap_all.call_deferred()
 	if mode == "laga":
 		suara.play("peluit", -3.0)
 
@@ -377,6 +381,7 @@ func _setpiece(team: int, kind: String, pos: Vector3) -> void:
 	pass_target = null
 	ball.place(pos)
 	_sp_kind = kind
+	_snap_all.call_deferred()
 	var taker = null
 	if kind == "penalti":
 		taker = role_of(team, 4)
@@ -436,6 +441,12 @@ func _setpiece(team: int, kind: String, pos: Vector3) -> void:
 	if team == 0 and taker.role != 0 and not auto:
 		human = taker
 
+## Setelah pemain dan bola dipindah mendadak (sepak mula, bola mati), jangan dihaluskan dari posisi lama.
+func _snap_all() -> void:
+	for p in players:
+		p.reset_physics_interpolation()
+	ball.reset_physics_interpolation()
+
 func _start_play() -> void:
 	if state == "setpiece" or state == "kickoff":
 		state = "play"
@@ -473,6 +484,7 @@ func _keeper_hold(gk) -> void:
 
 # ------------------------------------------------------------------ latihan
 func _drill_reset() -> void:
+	_snap_all.call_deferred()
 	celebrate_p = null
 	charge = -1.0
 	var gk = gk_of(1)
@@ -498,6 +510,7 @@ func _drill_reset() -> void:
 	state_t = 0.0
 
 func _oper_reset() -> void:
+	_snap_all.call_deferred()
 	for p in players:
 		var kp: Vector2 = OPER_POS[p.role]
 		p.global_position = Vector3(kp.x, 0, kp.y)
@@ -551,6 +564,7 @@ func _adu_selesai() -> bool:
 	return k0 == k1 and pen[0] != pen[1]
 
 func _adu_berikut() -> void:
+	_snap_all.call_deferred()
 	if _adu_selesai():
 		_finish()
 		return
@@ -685,7 +699,7 @@ func _human_control(dt: float) -> void:
 	human.sprinting = hud.is_down("lari") or Input.is_physical_key_pressed(KEY_SHIFT)
 	if is_locked(human) or human == celebrate_p:
 		if dir.length() > 0.2 and human == setpiece_taker and state != "adu_siap" and state != "siap_penalti":
-			human.face_dir(dir)
+			human.turn_to(dir, 0.12)
 		human.move_dir = Vector3.ZERO
 	else:
 		human.move_dir = dir
@@ -805,7 +819,7 @@ func do_pass(p, dir: Vector3, kind: String) -> void:
 		vel.y = 0
 		vel = vel.normalized() * spd
 		vel.y = 0.35
-	p.face_dir(vel)
+	p.turn_to(vel)
 	ball.kick(vel, p)
 	_last_kicker = p
 	_last_kind = "oper"
@@ -838,8 +852,8 @@ func try_tackle(p, ai: bool) -> void:
 		else:
 			p.stun = 0.3
 			var behind := _from_behind(p, c)
-			if rng.randf() < (0.4 if behind else 0.13):
-				_foul(p, c, behind and rng.randf() < 0.4)
+			if rng.randf() < (0.22 if behind else 0.06):
+				_foul(p, c, behind and rng.randf() < 0.3)
 
 func slide(p) -> void:
 	if p.tackle_cool > 0.0 or p.stun > 0.0:
@@ -1092,15 +1106,15 @@ func _slides() -> void:
 			var behind := _from_behind(p, c)
 			p.slide_t = 0.0
 			if rng.randf() < (0.4 if behind else 0.72):
-				if behind and rng.randf() < 0.5:
-					_foul(p, c, rng.randf() < 0.5)
+				if behind and rng.randf() < 0.3:
+					_foul(p, c, rng.randf() < 0.35)
 					return
 				ball.kick(p.facing * 7.0 + Vector3(0, 0.5, 0), p)
 				c.stun = 0.7
 				if p.team == 0:
 					stats["rebut"] += 1
-			elif rng.randf() < 0.55:
-				_foul(p, c, behind or rng.randf() < 0.3)
+			elif rng.randf() < 0.3:
+				_foul(p, c, behind and rng.randf() < 0.5)
 				return
 
 ## Bunyi "tang" saat bola membentur tiang atau mistar.
@@ -1308,7 +1322,7 @@ func _process(dt: float) -> void:
 	_update_markers()
 
 func _update_camera(dt: float) -> void:
-	var b: Vector3 = ball.global_position
+	var b: Vector3 = ball.get_global_transform_interpolated().origin
 	var focus := Vector3(clampf(b.x, -12.5, 12.5), 0, clampf(b.z * 0.35, -3.0, 3.0))
 	if mode == "oper":
 		focus = Vector3(clampf(b.x, -6.0, 3.0), 0, clampf(b.z * 0.3, -2.0, 2.0))
@@ -1323,8 +1337,9 @@ func _update_markers() -> void:
 	marker_tri.visible = show
 	marker_ring.visible = show
 	if show:
-		marker_tri.global_position = human.global_position + Vector3(0, 2.25 + 0.07 * sin(_t * 5.0), 0)
-		marker_ring.global_position = human.global_position + Vector3(0, 0.03, 0)
+		var hp: Vector3 = human.get_global_transform_interpolated().origin
+		marker_tri.global_position = hp + Vector3(0, 2.25 + 0.07 * sin(_t * 5.0), 0)
+		marker_ring.global_position = hp + Vector3(0, 0.03, 0)
 	target_ring.visible = mode == "oper" and oper_target != null and state != "end"
 	if target_ring.visible:
 		var pulse := 1.0 + 0.12 * sin(_t * 6.0)

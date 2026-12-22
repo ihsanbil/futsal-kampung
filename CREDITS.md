@@ -1,5 +1,6 @@
 # Kredit
 
-- Model dasar pemain dan rambut: Quaternius, Universal Base Characters, lisensi CC0 (https://quaternius.com).
-- Jersey, nomor, gerakan (diam, lari, giring, tendang, selebrasi) dan efek dibuat sendiri dengan Blender.
+- Tubuh pemain: MakeHuman (base mesh hm08, target bentuk tubuh, kerangka dan bobot default), aset dirilis CC0 1.0 (https://www.makehumancommunity.org). Dibentuk dan diekspor dengan tools/mh_build.py.
+- Rambut pemain: Quaternius, Universal Base Characters, lisensi CC0 (https://quaternius.com).
+- Jersey, sepatu, nomor, tekstur kulit, gerakan (diam, lari, giring, tendang, selebrasi) dan efek dibuat sendiri dengan Blender (tools/kit_mh.py, tools/anim_lib.py).
 - Engine: Godot Engine (MIT).

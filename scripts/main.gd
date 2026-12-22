@@ -25,8 +25,22 @@ var _last_cfg := {}
 var _last_screen := "beranda"
 
 func _ready() -> void:
+	get_tree().quit_on_go_back = false
 	get_viewport().size_changed.connect(_on_resize)
 	show_screen("beranda")
+
+## Tombol kembali Android: jeda saat main, kembali ke beranda di layar lain, keluar dari beranda.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_WM_GO_BACK_REQUEST:
+		return
+	if _match != null:
+		if _match.state != "end":
+			_match.toggle_pause()
+	elif _last_screen != "beranda":
+		show_screen("beranda")
+	else:
+		Data.simpan()
+		get_tree().quit()
 
 func _process(dt: float) -> void:
 	if _toast != null and _toast_t > 0.0:
@@ -151,7 +165,7 @@ func _card(parent: Node, kind: String, caption: String, col: Color, size: Vector
 	b.caption = caption
 	b.round_shape = false
 	b.bg = col
-	b.caption_size = 24
+	b.caption_size = 22
 	b.custom_minimum_size = size * Settings.button_scale
 	b.pressed.connect(cb)
 	parent.add_child(b)
@@ -184,10 +198,10 @@ func _scr_beranda() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	col.add_child(row)
-	_card(row, "main", "Tanding cepat", Color("1f7ae0"), Vector2(150, 130), func() -> void: show_screen("cepat"))
-	_card(row, "latihan", "Latihan", Color("1fa34a"), Vector2(150, 130), func() -> void: show_screen("latihan"))
-	_card(row, "piala", "Tim saya", Color("8a3ad6"), Vector2(150, 130), func() -> void: show_screen("tim"))
-	_card(row, "atur", "Atur", Color("3a4a6b"), Vector2(150, 130), func() -> void: show_screen("atur"))
+	_card(row, "main", "Tanding cepat", Color("1f7ae0"), Vector2(170, 130), func() -> void: show_screen("cepat"))
+	_card(row, "latihan", "Latihan", Color("1fa34a"), Vector2(170, 130), func() -> void: show_screen("latihan"))
+	_card(row, "piala", "Tim saya", Color("8a3ad6"), Vector2(170, 130), func() -> void: show_screen("tim"))
+	_card(row, "atur", "Atur", Color("3a4a6b"), Vector2(170, 130), func() -> void: show_screen("atur"))
 	# misi harian di kanan
 	var mp := _misi_panel()
 	mp.position = Vector2(vs.x - 470, 110)
@@ -577,8 +591,12 @@ func _scr_latihan() -> void:
 		v.add_child(UI.label("Rekor: %d" % int(Data.rekor.get(jenis, 0)), 22, Color("ffe14a")))
 		row.add_child(p)
 	var mp := _misi_panel()
-	mp.position = Vector2(vs.x - 470, 120)
-	mp.custom_minimum_size = Vector2(440, 0)
+	if vs.x >= 1380:
+		mp.position = Vector2(vs.x - 470, 120)
+		mp.custom_minimum_size = Vector2(440, 0)
+	else:
+		mp.position = Vector2(40, 470)
+		mp.custom_minimum_size = Vector2(minf(vs.x - 80, 800), 0)
 	_screen.add_child(mp)
 
 func _main_latihan(jenis: String, extra := {}) -> void:

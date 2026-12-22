@@ -65,10 +65,10 @@ static func build(root: Node3D, light_quality := 1, venue := "arena") -> void:
 			floor_m.uv1_scale = Vector3(6, 3, 1)
 			outer = Color("3d3f44")
 		"gor":
-			floor_m = mat(Color("c98d4f"), 0.45)
+			floor_m = mat(Color("e6dccb"), 0.6)
 			floor_m.albedo_texture = _wood_texture()
 			floor_m.uv1_scale = Vector3(4, 1, 1)
-			floor_m.metallic_specular = 0.45
+			floor_m.metallic_specular = 0.25
 			outer = Color("2f6b3a")
 		_:
 			floor_m = mat(Color("1f4c9c"), 0.55)
@@ -224,7 +224,7 @@ static func _wood_texture() -> ImageTexture:
 		var tone := 0.92 + 0.08 * sin(plank * 2.3)
 		for x in 256:
 			var g := 0.03 * sin(x * 0.09 + plank * 5.0 + sin(x * 0.013) * 3.0)
-			var c := Color(0.82 * tone + g, 0.56 * tone + g * 0.7, 0.32 * tone + g * 0.4)
+			var c := Color(0.74 * tone + g, 0.56 * tone + g * 0.7, 0.4 * tone + g * 0.4)
 			if y % 8 == 0:
 				c = c.darkened(0.25)
 			im.set_pixel(x, y, c)
@@ -262,11 +262,11 @@ static func _kampung(parent: Node) -> void:
 	crowd.uv1_scale = Vector3(2, 1, 1)
 	for z in [-(HZ + 3.3), HZ + 3.3]:
 		box(parent, Vector3(30, 1.1, 0.8), Vector3(0, 0.55, z), crowd)
-	# tiang lampu jalan
+	# tiang lampu jalan, hanya di sisi jauh supaya tidak menghalangi kamera
 	var tiang := mat(Color("4a4f57"), 0.6)
 	var lamp := mat(Color(1, 0.95, 0.8), 0.2, true)
 	for x in [-14.0, 0.0, 14.0]:
-		for z in [-(HZ + 2.8), HZ + 2.8]:
+		for z in [-(HZ + 2.8)]:
 			box(parent, Vector3(0.15, 6.0, 0.15), Vector3(x, 3.0, z), tiang)
 			box(parent, Vector3(0.7, 0.18, 0.5), Vector3(x, 6.0, z - signf(z) * 0.4), lamp)
 

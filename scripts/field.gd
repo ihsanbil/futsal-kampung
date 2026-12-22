@@ -244,8 +244,9 @@ static func _kampung(parent: Node) -> void:
 	var bata := mat(Color("9a4a32"), 0.9)
 	var cat := mat(Color("e9e1cf"), 0.9)
 	for z in [-(HZ + 2.4), HZ + 2.4]:
-		box(parent, Vector3(48, 1.6, 0.3), Vector3(0, 0.8, z), bata)
-		box(parent, Vector3(48, 0.12, 0.34), Vector3(0, 1.62, z), cat)
+		var wh := 1.6 if z < 0 else 0.55   # tembok dekat kamera dibuat rendah supaya tidak menutupi lapangan
+		box(parent, Vector3(48, wh, 0.3), Vector3(0, wh * 0.5, z), bata)
+		box(parent, Vector3(48, 0.12, 0.34), Vector3(0, wh + 0.02, z), cat)
 	for x in [-(HX + 3.2), HX + 3.2]:
 		box(parent, Vector3(0.3, 1.6, 30), Vector3(x, 0.8, 0), bata)
 	var rng := RandomNumberGenerator.new()
@@ -269,7 +270,7 @@ static func _kampung(parent: Node) -> void:
 	crowd.albedo_texture = _crowd_texture()
 	crowd.roughness = 1.0
 	crowd.uv1_scale = Vector3(2, 1, 1)
-	for z in [-(HZ + 3.3), HZ + 3.3]:
+	for z in [-(HZ + 3.3)]:
 		box(parent, Vector3(30, 1.1, 0.8), Vector3(0, 0.55, z), crowd)
 	# tiang lampu jalan, hanya di sisi jauh supaya tidak menghalangi kamera
 	var tiang := mat(Color("4a4f57"), 0.6)

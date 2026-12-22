@@ -381,6 +381,14 @@ static func _hall(parent: Node, venue: String) -> void:
 		if absf(along.z) > 0.5:
 			fence.rotation.y = 0.0
 		si += 1
+	# bendera merah putih besar di dinding atas tribun seberang
+	if big:
+		var red := mat(Color("c8102e"), 0.8)
+		var white := mat(Color("f2f2f2"), 0.8)
+		var top_y := rows * step_h + 1.6
+		for fx in [-16.0, -6.0, 6.0, 16.0]:
+			box(parent, Vector3(3.6, 1.1, 0.06), Vector3(fx, top_y + 1.1, -(z0 + rows * step_d - 0.05)), red)
+			box(parent, Vector3(3.6, 1.1, 0.06), Vector3(fx, top_y, -(z0 + rows * step_d - 0.05)), white)
 	# sudut gedung
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:

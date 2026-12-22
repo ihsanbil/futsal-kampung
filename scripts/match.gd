@@ -91,7 +91,7 @@ func _ready() -> void:
 	Efek.enabled = true
 	Lapangan.build(self, Settings.quality, String(cfg.get("lapangan", "arena")))
 	cam = Camera3D.new()
-	cam.fov = 41.0
+	cam.fov = 40.0
 	cam.far = 200.0
 	add_child(cam)
 	cam.current = true
@@ -1158,8 +1158,8 @@ func _update_camera(dt: float) -> void:
 	var k := 1.0 - exp(-dt * 2.2)
 	cam_focus = cam_focus.lerp(focus, k)
 	# kamera siaran TV: dari tribun utama, ketinggian tetap, mengikuti bola ke samping
-	cam.global_position = Vector3(cam_focus.x * 0.88, 8.2, 15.8 + cam_focus.z * 0.4)
-	cam.look_at(cam_focus + Vector3(0, 0.2, -0.6), Vector3.UP)
+	cam.global_position = Vector3(cam_focus.x * 0.78 - 3.5, 10.5, 19.5 + cam_focus.z * 0.35)
+	cam.look_at(cam_focus + Vector3(0.6, 0.0, -1.6), Vector3.UP)
 
 func _update_markers() -> void:
 	var show: bool = human != null and state != "end"

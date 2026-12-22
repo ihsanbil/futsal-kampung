@@ -87,6 +87,16 @@ jobs:
           fi
           grep -q "TES: SELESAI" tes.log
 
+      - name: Foto layar di layar virtual
+        continue-on-error: true
+        env:
+          FOTO_DIR: ${{ github.workspace }}/build/foto
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-utils libgl1-mesa-dri > /dev/null
+          mkdir -p build/foto
+          timeout 180 xvfb-run -a -s "-screen 0 1280x800x24" godot --path . --rendering-method gl_compatibility --rendering-driver opengl3 --resolution 1280x800 res://tests/foto.tscn 2>&1 | tail -n 30
+          ls -la build/foto
+
       - name: Ekspor APK
         env:
           GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/android/debug.keystore
@@ -115,6 +125,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="uji-${{ github.run_number }}"
-          gh release create "$tag" build/futsal-kampung.apk \
+          gh release create "$tag" build/futsal-kampung.apk build/foto/*.png \
             --prerelease --title "APK uji ${{ github.run_number }}" \
             --notes "APK uji otomatis dari commit ${GITHUB_SHA::7}. Pasang di tablet Android."

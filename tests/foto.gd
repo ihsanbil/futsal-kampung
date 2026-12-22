@@ -1,0 +1,54 @@
+extends Node
+## Mengambil foto layar di GitHub Actions (layar virtual) supaya tampilan bisa dicek tanpa tablet.
+
+const Match = preload("res://scripts/match.gd")
+const MainMenu = preload("res://scripts/main.gd")
+
+var dir := ""
+
+func _shot(n: String) -> void:
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(dir + "/" + n + ".png")
+	print("FOTO: ", n)
+
+func _wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+
+func _ready() -> void:
+	dir = OS.get_environment("FOTO_DIR")
+	if dir == "":
+		dir = "user://foto"
+	DirAccess.make_dir_recursive_absolute(dir)
+	var menu = MainMenu.new()
+	add_child(menu)
+	await _wait(2.0)
+	await _shot("1-menu")
+	menu.queue_free()
+	await _wait(0.2)
+	var m = Match.new()
+	add_child(m)
+	await _wait(1.5)
+	await _shot("2-kickoff")
+	m._on_press("oper")
+	await _wait(5.0)
+	await _shot("3-main")
+	await _wait(6.0)
+	await _shot("4-main")
+	m.cam.global_position = m.human.global_position + Vector3(-2.5, 1.7, 4.0)
+	m.cam.look_at(m.human.global_position + Vector3(0, 1.0, 0), Vector3.UP)
+	m.set_process(false)
+	await _wait(0.3)
+	await _shot("5-dekat")
+	m.set_process(true)
+	m.queue_free()
+	await _wait(0.2)
+	var p = Match.new()
+	p.practice = true
+	add_child(p)
+	await _wait(1.5)
+	p.charge = 0.7
+	p._on_release("tendang", 0.7)
+	await _wait(0.35)
+	await _shot("6-latihan")
+	get_tree().quit(0)

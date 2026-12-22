@@ -471,7 +471,7 @@ func shoot(p, power: float, aim_z := 0.0, ai := false) -> void:
 				dir = (dir + face).normalized() if dir.dot(face) > -0.5 else dir
 			2:
 				dir = face
-	var err := rng.randfn(0.0, 0.025 + 0.05 * power + (0.03 if ai else 0.0))
+	var err := rng.randfn(0.0, 0.025 + 0.05 * power + (0.05 if ai else 0.0))
 	dir = dir.rotated(Vector3.UP, err)
 	var spd := lerpf(13.0, 27.0, power)
 	var vy := lerpf(0.8, 3.4, power) * clampf(dist / 14.0, 0.45, 1.15)
@@ -659,7 +659,7 @@ func _ai_carrier(p) -> void:
 	var dg := flat_dist(pos, goal)
 	var press := openness(pos, p.team)
 	var lane := lane_free(pos, goal, p.team)
-	if dg < 13.0 and (lane > 1.2 or dg < 7.0) and rng.randf() < 0.55:
+	if dg < 12.0 and (lane > 1.6 or dg < 6.0) and rng.randf() < 0.42:
 		var power := clampf(0.35 + dg / 22.0, 0.35, 0.95)
 		shoot(p, power, rng.randf_range(-1.2, 1.2), true)
 		return
@@ -730,7 +730,7 @@ func _keeper_save(gk, pz: float, b: Vector3, bv: Vector3) -> void:
 		return
 	var spd := bv.length()
 	var reach_need := absf(pz - gk.global_position.z)
-	var chance := clampf(1.25 - spd / 32.0 - reach_need / 2.4, 0.12, 0.93)
+	var chance := clampf(1.38 - spd / 34.0 - reach_need / 2.9, 0.22, 0.95)
 	if practice:
 		chance *= 0.8
 	var saved := rng.randf() < chance

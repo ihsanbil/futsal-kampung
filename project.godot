@@ -13,6 +13,7 @@ config/icon="res://icon.png"
 [autoload]
 
 Settings="*res://scripts/settings.gd"
+Data="*res://scripts/data.gd"
 
 [display]
 

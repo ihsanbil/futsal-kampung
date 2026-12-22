@@ -50,16 +50,33 @@ static func _polyline(parent: Node, pts: Array, m: Material) -> void:
 	for i in range(pts.size() - 1):
 		_segment(parent, pts[i], pts[i + 1], m)
 
-static func build(root: Node3D, light_quality := 1) -> void:
+## venue: "gang" lapangan semen di kampung, "gor" gedung olahraga lantai kayu, "arena" arena nasional.
+static func build(root: Node3D, light_quality := 1, venue := "arena") -> void:
 	var arena := Node3D.new()
 	arena.name = "Arena"
 	root.add_child(arena)
 	# lantai dan lantai luar
-	var floor_m := mat(Color("1f4c9c"), 0.55)
-	floor_m.metallic_specular = 0.35
+	var floor_m: StandardMaterial3D
+	var outer: Color
+	match venue:
+		"gang":
+			floor_m = mat(Color("8d9096"), 0.9)
+			floor_m.albedo_texture = _concrete_texture()
+			floor_m.uv1_scale = Vector3(6, 3, 1)
+			outer = Color("3d3f44")
+		"gor":
+			floor_m = mat(Color("c98d4f"), 0.45)
+			floor_m.albedo_texture = _wood_texture()
+			floor_m.uv1_scale = Vector3(4, 1, 1)
+			floor_m.metallic_specular = 0.45
+			outer = Color("2f6b3a")
+		_:
+			floor_m = mat(Color("1f4c9c"), 0.55)
+			floor_m.metallic_specular = 0.35
+			outer = Color("1a2d52")
 	var fl := box(arena, Vector3(HX * 2 + 4, 0.1, HZ * 2 + 4), Vector3(0, -0.05, 0), floor_m)
 	fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	box(arena, Vector3(80, 0.1, 60), Vector3(0, -0.07, 0), mat(Color("1a2d52"), 0.6))
+	box(arena, Vector3(80, 0.1, 60), Vector3(0, -0.07, 0), mat(outer, 0.8))
 	var ground := StaticBody3D.new()
 	var gcs := CollisionShape3D.new()
 	gcs.shape = WorldBoundaryShape3D.new()
@@ -102,8 +119,11 @@ static func build(root: Node3D, light_quality := 1) -> void:
 			dot.position = Vector3(s * (HX - dx), 0.006, 0)
 			arena.add_child(dot)
 		_goal(arena, s)
-	_stands(arena)
-	_lights(root, light_quality)
+	if venue == "gang":
+		_kampung(arena)
+	else:
+		_stands(arena, 6 if venue == "arena" else 3, venue)
+	_lights(root, light_quality, venue)
 
 static func _goal(parent: Node, s: float) -> void:
 	var post_m := mat(Color(0.97, 0.97, 0.97), 0.3)
@@ -177,7 +197,80 @@ static func _crowd_texture() -> ImageTexture:
 	var t := ImageTexture.create_from_image(im)
 	return t
 
-static func _stands(parent: Node) -> void:
+static func _concrete_texture() -> ImageTexture:
+	var im := Image.create(128, 128, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for y in 128:
+		for x in 128:
+			var v := 0.55 + rng.randf_range(-0.05, 0.05) + 0.04 * sin(x * 0.21) * sin(y * 0.17)
+			im.set_pixel(x, y, Color(v, v * 1.01, v * 1.04))
+	# retak halus
+	for k in 6:
+		var px := rng.randi_range(0, 127)
+		var py := rng.randi_range(0, 127)
+		for st in 40:
+			px = (px + rng.randi_range(-1, 1) + 128) % 128
+			py = (py + 1) % 128
+			im.set_pixel(px, py, Color(0.42, 0.43, 0.45))
+	return ImageTexture.create_from_image(im)
+
+static func _wood_texture() -> ImageTexture:
+	var im := Image.create(256, 64, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	for y in 64:
+		var plank := int(y / 8)
+		var tone := 0.92 + 0.08 * sin(plank * 2.3)
+		for x in 256:
+			var g := 0.03 * sin(x * 0.09 + plank * 5.0 + sin(x * 0.013) * 3.0)
+			var c := Color(0.82 * tone + g, 0.56 * tone + g * 0.7, 0.32 * tone + g * 0.4)
+			if y % 8 == 0:
+				c = c.darkened(0.25)
+			im.set_pixel(x, y, c)
+	return ImageTexture.create_from_image(im)
+
+## Lapangan semen di gang: tembok bata, rumah, warga menonton di pinggir.
+static func _kampung(parent: Node) -> void:
+	var bata := mat(Color("9a4a32"), 0.9)
+	var cat := mat(Color("e9e1cf"), 0.9)
+	for z in [-(HZ + 2.4), HZ + 2.4]:
+		box(parent, Vector3(48, 1.6, 0.3), Vector3(0, 0.8, z), bata)
+		box(parent, Vector3(48, 0.12, 0.34), Vector3(0, 1.62, z), cat)
+	for x in [-(HX + 3.2), HX + 3.2]:
+		box(parent, Vector3(0.3, 1.6, 30), Vector3(x, 0.8, 0), bata)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var dinding := [Color("f2e2b8"), Color("cfe6d1"), Color("f5c7b8"), Color("d6e2f2"), Color("f7f0e1")]
+	var atap := [Color("a63d2a"), Color("8e3324"), Color("5d6b7a")]
+	for side in [-1.0, 1.0]:
+		var x := -26.0
+		while x < 26.0:
+			var w := rng.randf_range(5.0, 7.5)
+			var h := rng.randf_range(3.0, 4.2)
+			var z: float = side * (HZ + 6.5 + rng.randf_range(0.0, 1.5))
+			var c: Color = dinding[rng.randi_range(0, dinding.size() - 1)]
+			box(parent, Vector3(w - 0.4, h, 5.0), Vector3(x + w / 2, h / 2, z), mat(c, 0.9))
+			var roof := box(parent, Vector3(w, 0.25, 5.8), Vector3(x + w / 2, h + 0.7, z), mat(atap[rng.randi_range(0, 2)], 0.8))
+			roof.rotation.x = side * 0.32
+			box(parent, Vector3(1.0, 1.9, 0.1), Vector3(x + w / 2, 0.95, z - side * 2.52), mat(Color("6b4226"), 0.8))
+			x += w
+	# warga menonton di pinggir lapangan
+	var crowd := StandardMaterial3D.new()
+	crowd.albedo_texture = _crowd_texture()
+	crowd.roughness = 1.0
+	crowd.uv1_scale = Vector3(2, 1, 1)
+	for z in [-(HZ + 3.3), HZ + 3.3]:
+		box(parent, Vector3(30, 1.1, 0.8), Vector3(0, 0.55, z), crowd)
+	# tiang lampu jalan
+	var tiang := mat(Color("4a4f57"), 0.6)
+	var lamp := mat(Color(1, 0.95, 0.8), 0.2, true)
+	for x in [-14.0, 0.0, 14.0]:
+		for z in [-(HZ + 2.8), HZ + 2.8]:
+			box(parent, Vector3(0.15, 6.0, 0.15), Vector3(x, 3.0, z), tiang)
+			box(parent, Vector3(0.7, 0.18, 0.5), Vector3(x, 6.0, z - signf(z) * 0.4), lamp)
+
+static func _stands(parent: Node, rows := 6, venue := "arena") -> void:
 	var crowd := StandardMaterial3D.new()
 	crowd.albedo_texture = _crowd_texture()
 	crowd.roughness = 1.0
@@ -192,12 +285,12 @@ static func _stands(parent: Node) -> void:
 		box(parent, Vector3(0.12, 0.9, 26), Vector3(x, 0.45, 0), board)
 	# tribun bertingkat
 	for side in [-1.0, 1.0]:
-		for row in 6:
+		for row in rows:
 			var z: float = side * (HZ + 4.0 + row * 1.6)
 			var mi := box(parent, Vector3(56, 1.0, 1.6), Vector3(0, 0.5 + row * 0.9, z), crowd)
 			mi.rotation.x = side * -0.0
 	for side in [-1.0, 1.0]:
-		for row in 4:
+		for row in maxi(2, rows - 2):
 			var x: float = side * (HX + 5.0 + row * 1.6)
 			var mi := box(parent, Vector3(1.6, 1.0, 34), Vector3(x, 0.5 + row * 0.9, 0), crowd)
 			mi.rotation.y = PI / 2 * 0.0
@@ -207,7 +300,7 @@ static func _stands(parent: Node) -> void:
 		for z in [-9.0, 9.0]:
 			box(parent, Vector3(2.4, 0.15, 0.8), Vector3(x, 14.0, z), lamp)
 
-static func _lights(root: Node3D, q: int) -> void:
+static func _lights(root: Node3D, q: int, venue := "arena") -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-62, -28, 0)
 	sun.light_energy = 1.0
@@ -223,9 +316,9 @@ static func _lights(root: Node3D, q: int) -> void:
 	root.add_child(fill)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("0b1220")
+	env.background_color = Color("0b1220") if venue != "gang" else Color("5b78a8")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.62, 0.68, 0.82)
+	env.ambient_light_color = Color(0.62, 0.68, 0.82) if venue != "gang" else Color(0.85, 0.82, 0.75)
 	env.ambient_light_energy = 0.6
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.05

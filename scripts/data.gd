@@ -1,0 +1,416 @@
+extends Node
+## Simpanan permainan di tablet: tim kamu, koin, karier, misi harian, rekor latihan.
+## Disimpan sebagai JSON di user://simpan.json.
+
+const PATH := "user://simpan.json"
+
+# warna jersey: 10 gratis, 6 dibuka dengan koin
+const PALETTE := ["c8102e", "1f5fd1", "f2b705", "1fa34a", "f4f4f4", "1b1b20", "ff7a00", "7b2fd0", "0fb5c9", "e83e8c",
+	"8e0b20", "0e1f3d", "c0c0c8", "6b4226", "00a86b", "ffd700"]
+const PALETTE_FREE := 10
+const COLOR_PRICE := 150
+
+const TINGKAT := [
+	{"nama": "Piala antar-RT", "lapangan": "gang", "hadiah": 400},
+	{"nama": "Liga kelurahan", "lapangan": "gang", "hadiah": 600},
+	{"nama": "Turnamen kecamatan", "lapangan": "gor", "hadiah": 900},
+	{"nama": "Kejuaraan kota", "lapangan": "gor", "hadiah": 1300},
+	{"nama": "Piala nasional", "lapangan": "arena", "hadiah": 2000},
+]
+
+const NAMA_LAWAN := [
+	["RT 01 Melati", "RT 02 Kenanga", "RT 04 Flamboyan", "RT 05 Cempaka", "RT 06 Anggrek", "RT 07 Dahlia", "RT 08 Teratai", "RT 09 Kamboja"],
+	["Kel. Sukamaju", "Kel. Sukajadi", "Kel. Mekarsari", "Kel. Tanjung", "Kel. Cibening", "Kel. Kebonsari", "Kel. Rawamangun", "Kel. Pasirjaya"],
+	["Kec. Ciwaru", "Kec. Lembah Hijau", "Kec. Batu Ampar", "Kec. Sungai Tiga", "Kec. Kalimas", "Kec. Pandan", "Kec. Sidomulyo", "Kec. Bukit Asri"],
+	["Kota Pelabuhan", "Kota Bunga", "Kota Seribu Sungai", "Kota Pesisir", "Kota Hujan Timur", "Kota Lembah", "Kota Gunung", "Kota Batik"],
+	["Rajawali Utara", "Banteng Timur", "Elang Barat", "Harimau Selatan", "Badak Tengah", "Merak Raya", "Kijang Pesisir", "Cendrawasih"],
+]
+
+const MISI_POOL := [
+	{"id": "gol", "teks": "Cetak %d gol di laga mana pun", "target": [3, 5], "hadiah": 80},
+	{"id": "menang", "teks": "Menangkan %d laga", "target": [1, 2], "hadiah": 120},
+	{"id": "gol_jauh", "teks": "Cetak %d gol dari luar daerah penalti", "target": [1, 2], "hadiah": 100},
+	{"id": "oper", "teks": "Selesaikan %d operan", "target": [15, 25], "hadiah": 70},
+	{"id": "rebut", "teks": "Rebut bola %d kali", "target": [4, 8], "hadiah": 70},
+	{"id": "nirbobol", "teks": "Menang tanpa kebobolan %d kali", "target": [1, 1], "hadiah": 150},
+	{"id": "latihan_tembak", "teks": "Dapat skor %d di latihan menembak", "target": [8, 12], "hadiah": 90},
+	{"id": "latihan_oper", "teks": "Dapat %d operan di latihan mengoper", "target": [8, 12], "hadiah": 90},
+	{"id": "latihan_penalti", "teks": "Cetak %d gol di latihan penalti", "target": [3, 4], "hadiah": 90},
+]
+
+var tim := {}
+var koin := 0
+var karier := {}
+var misi := {}
+var rekor := {"tembak": 0, "oper": 0, "penalti": 0}
+var warna_terbuka := []
+var tingkat_terbuka := 1
+var juara := []
+
+func _ready() -> void:
+	muat()
+	if tim.is_empty():
+		tim = tim_awal()
+	if karier.is_empty():
+		mulai_karier(tingkat_terbuka)
+	segarkan_misi()
+	simpan()
+
+# ------------------------------------------------------------------ tim
+func tim_awal() -> Dictionary:
+	return {
+		"id": "kamu", "nama": "Kampung Merah", "kode": "KMR",
+		"jersey": "c8102e", "celana": "f4f4f4", "kaos": "c8102e", "kiper": "1fa34a",
+		"logo_bentuk": 0, "logo_warna": "f2b705",
+		"pemain": [{"nama": "Dimas", "nomor": 1}, {"nama": "Raka", "nomor": 4}, {"nama": "Bayu", "nomor": 7},
+			{"nama": "Fajar", "nomor": 11}, {"nama": "Bilhaq", "nomor": 10}],
+		"kekuatan": 0.5,
+	}
+
+static func _konsonan(w: String, n: int) -> String:
+	var out := w.substr(0, 1)
+	for i in range(1, w.length()):
+		if out.length() >= n:
+			break
+		var c := w.substr(i, 1)
+		if not (c.to_lower() in ["a", "i", "u", "e", "o"]):
+			out += c
+	while out.length() < n and w.length() > out.length():
+		out += w.substr(out.length(), 1)
+	return out.to_upper()
+
+static func kode_dari(nama: String) -> String:
+	var words := []
+	for w in nama.split(" ", false):
+		if w == "RT" or w.is_valid_int() or w.ends_with(".") or w == "Kota":
+			continue
+		words.append(w)
+	if words.is_empty():
+		return nama.replace(" ", "").substr(0, 3).to_upper()
+	if words.size() == 1:
+		return _konsonan(String(words[0]), 3)
+	return _konsonan(String(words[0]), 2) + String(words[words.size() - 1]).substr(0, 1).to_upper()
+
+func lawan(tingkat: int, i: int, rng: RandomNumberGenerator) -> Dictionary:
+	var nama: String = NAMA_LAWAN[tingkat - 1][i]
+	var j: String = PALETTE[(i * 3 + tingkat) % PALETTE_FREE]
+	if j == tim.get("jersey", ""):
+		j = PALETTE[(i * 3 + tingkat + 1) % PALETTE_FREE]
+	var celana := "f4f4f4" if j in ["1b1b20", "1f5fd1", "7b2fd0", "c8102e"] else "1b1b20"
+	var kiper := "f2b705" if j != "f2b705" else "1fa34a"
+	return {
+		"id": "ai%d_%d" % [tingkat, i], "nama": nama, "kode": kode_dari(nama),
+		"jersey": j, "celana": celana, "kaos": j, "kiper": kiper,
+		"logo_bentuk": i % 3, "logo_warna": PALETTE[(i + 4) % PALETTE_FREE],
+		"pemain": [], "kekuatan": clampf(0.12 + 0.17 * (tingkat - 1) + rng.randf_range(-0.08, 0.12), 0.0, 1.0),
+	}
+
+static func warna(hex) -> Color:
+	return Color(String(hex))
+
+# ------------------------------------------------------------------ karier
+func mulai_karier(tingkat: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(Time.get_unix_time_from_system()) + tingkat
+	var tims := [{"id": "kamu"}]
+	var urut := range(8)
+	urut.shuffle()
+	for k in 7:
+		tims.append(lawan(tingkat, urut[k], rng))
+	var a := [0, 1, 2, 3]
+	var b := [4, 5, 6, 7]
+	var laga := []
+	for g in [a, b]:
+		for pair in [[0, 1], [2, 3], [0, 2], [1, 3], [0, 3], [1, 2]]:
+			laga.append({"a": g[pair[0]], "b": g[pair[1]], "fase": "grup", "ronde": 0, "skor": null, "pen": null})
+	# ronde 1, 2, 3 grup
+	for i in laga.size():
+		laga[i]["ronde"] = int((i % 6) / 2) + 1
+	karier = {"tingkat": tingkat, "tim": tims, "grup": [a, b], "laga": laga, "fase": "grup"}
+
+func tim_karier(i: int) -> Dictionary:
+	var t: Dictionary = karier["tim"][i]
+	if t.get("id", "") == "kamu":
+		return tim
+	return t
+
+func klasemen(g: int) -> Array:
+	var rows := []
+	for i in karier["grup"][g]:
+		rows.append({"i": i, "main": 0, "menang": 0, "seri": 0, "kalah": 0, "gm": 0, "gk": 0, "poin": 0})
+	for l in karier["laga"]:
+		if l["fase"] != "grup" or l["skor"] == null:
+			continue
+		for r in rows:
+			var mine := -1
+			if r["i"] == l["a"]:
+				mine = 0
+			elif r["i"] == l["b"]:
+				mine = 1
+			if mine < 0:
+				continue
+			var gf: int = l["skor"][mine]
+			var ga: int = l["skor"][1 - mine]
+			r["main"] += 1
+			r["gm"] += gf
+			r["gk"] += ga
+			if gf > ga:
+				r["menang"] += 1
+				r["poin"] += 3
+			elif gf == ga:
+				r["seri"] += 1
+				r["poin"] += 1
+			else:
+				r["kalah"] += 1
+	rows.sort_custom(func(x, y) -> bool:
+		if x["poin"] != y["poin"]:
+			return x["poin"] > y["poin"]
+		var dx: int = x["gm"] - x["gk"]
+		var dy: int = y["gm"] - y["gk"]
+		if dx != dy:
+			return dx > dy
+		return x["gm"] > y["gm"])
+	return rows
+
+## Laga kamu berikutnya, atau -1 kalau tidak ada.
+func laga_berikut() -> int:
+	for i in karier["laga"].size():
+		var l: Dictionary = karier["laga"][i]
+		if l["skor"] == null and (l["a"] == 0 or l["b"] == 0):
+			return i
+	return -1
+
+func _simulasi(l: Dictionary, rng: RandomNumberGenerator) -> void:
+	var sa: float = tim_karier(l["a"]).get("kekuatan", 0.5)
+	var sb: float = tim_karier(l["b"]).get("kekuatan", 0.5)
+	var ga := _poisson(clampf(1.9 + (sa - sb) * 2.0, 0.4, 4.0), rng)
+	var gb := _poisson(clampf(1.9 + (sb - sa) * 2.0, 0.4, 4.0), rng)
+	l["skor"] = [ga, gb]
+	if l["fase"] != "grup" and ga == gb:
+		var pa := rng.randi_range(2, 5)
+		var pb := rng.randi_range(2, 5)
+		if pa == pb:
+			pa += 1 if rng.randf() < 0.5 + (sa - sb) * 0.3 else 0
+			pb += 0 if pa > pb else 1
+		l["pen"] = [pa, pb]
+
+static func _poisson(lam: float, rng: RandomNumberGenerator) -> int:
+	var l := exp(-lam)
+	var k := 0
+	var p := 1.0
+	while true:
+		p *= rng.randf()
+		if p <= l:
+			break
+		k += 1
+	return mini(k, 9)
+
+## Sebelum laga kamu dimainkan: laga lain di ronde yang sama disimulasikan.
+func siapkan_ronde() -> void:
+	var idx := laga_berikut()
+	if idx < 0:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var l: Dictionary = karier["laga"][idx]
+	for o in karier["laga"]:
+		if o["skor"] == null and o["fase"] == l["fase"] and o["ronde"] == l["ronde"] and o["a"] != 0 and o["b"] != 0:
+			_simulasi(o, rng)
+
+func pemenang(l: Dictionary) -> int:
+	var s: Array = l["skor"]
+	if s[0] > s[1]:
+		return l["a"]
+	if s[1] > s[0]:
+		return l["b"]
+	if l["pen"] != null:
+		return l["a"] if l["pen"][0] > l["pen"][1] else l["b"]
+	return l["a"]
+
+## Catat hasil laga kamu, lalu majukan fase karier. Mengembalikan koin hadiah.
+func hasil_karier(skor_kamu: int, skor_lawan: int, pen = null) -> int:
+	var idx := laga_berikut()
+	if idx < 0:
+		return 0
+	var l: Dictionary = karier["laga"][idx]
+	if l["a"] == 0:
+		l["skor"] = [skor_kamu, skor_lawan]
+		if pen != null:
+			l["pen"] = [pen[0], pen[1]]
+	else:
+		l["skor"] = [skor_lawan, skor_kamu]
+		if pen != null:
+			l["pen"] = [pen[1], pen[0]]
+	var hadiah := 15 + skor_kamu * 10
+	if skor_kamu > skor_lawan:
+		hadiah += 100
+	elif skor_kamu == skor_lawan:
+		hadiah += 40
+	_majukan()
+	if karier["fase"] == "juara":
+		var t: int = karier["tingkat"]
+		hadiah += int(TINGKAT[t - 1]["hadiah"])
+		if not juara.has(t):
+			juara.append(t)
+		tingkat_terbuka = maxi(tingkat_terbuka, mini(5, t + 1))
+	koin += hadiah
+	simpan()
+	return hadiah
+
+func _majukan() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var fase: String = karier["fase"]
+	var sisa := false
+	for l in karier["laga"]:
+		if l["fase"] == fase and l["skor"] == null:
+			if l["a"] == 0 or l["b"] == 0:
+				sisa = true
+			else:
+				_simulasi(l, rng)
+	if sisa:
+		return
+	if fase == "grup":
+		var ka := klasemen(0)
+		var kb := klasemen(1)
+		var semi := [[ka[0]["i"], kb[1]["i"]], [kb[0]["i"], ka[1]["i"]]]
+		for s in semi:
+			karier["laga"].append({"a": s[0], "b": s[1], "fase": "semi", "ronde": 4, "skor": null, "pen": null})
+		var lolos := false
+		for s in semi:
+			if s[0] == 0 or s[1] == 0:
+				lolos = true
+		karier["fase"] = "semi"
+		if not lolos:
+			for l in karier["laga"]:
+				if l["fase"] == "semi" and l["skor"] == null:
+					_simulasi(l, rng)
+			_buat_final(rng)
+			karier["fase"] = "gugur"
+	elif fase == "semi":
+		_buat_final(rng)
+		var f: Dictionary = karier["laga"][karier["laga"].size() - 1]
+		if f["a"] == 0 or f["b"] == 0:
+			karier["fase"] = "final"
+		else:
+			_simulasi(f, rng)
+			karier["fase"] = "gugur"
+	elif fase == "final":
+		var f2: Dictionary = karier["laga"][karier["laga"].size() - 1]
+		karier["fase"] = "juara" if pemenang(f2) == 0 else "runner"
+
+func _buat_final(rng: RandomNumberGenerator) -> void:
+	var ws := []
+	for l in karier["laga"]:
+		if l["fase"] == "semi":
+			if l["skor"] == null:
+				_simulasi(l, rng)
+			ws.append(pemenang(l))
+	karier["laga"].append({"a": ws[0], "b": ws[1], "fase": "final", "ronde": 5, "skor": null, "pen": null})
+
+func karier_selesai() -> bool:
+	return karier["fase"] in ["juara", "runner", "gugur"]
+
+# ------------------------------------------------------------------ misi harian
+func _hari() -> String:
+	var d := Time.get_date_dict_from_system()
+	return "%04d-%02d-%02d" % [d["year"], d["month"], d["day"]]
+
+func segarkan_misi() -> void:
+	var hari := _hari()
+	if misi.get("tanggal", "") == hari:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(hari)
+	var pool := MISI_POOL.duplicate()
+	var daftar := []
+	for k in 3:
+		var m: Dictionary = pool.pop_at(rng.randi_range(0, pool.size() - 1))
+		var tgt: int = rng.randi_range(m["target"][0], m["target"][1])
+		daftar.append({"id": m["id"], "teks": String(m["teks"]) % tgt, "target": tgt, "progres": 0, "hadiah": m["hadiah"], "diambil": false})
+	misi = {"tanggal": hari, "daftar": daftar}
+
+## Catat kejadian untuk misi. Untuk rekor latihan, nilai dipakai sebagai skor terbaik satu sesi.
+func catat(id: String, nilai: int) -> void:
+	segarkan_misi()
+	for m in misi["daftar"]:
+		if m["id"] != id or m["diambil"]:
+			continue
+		if id.begins_with("latihan_"):
+			m["progres"] = maxi(int(m["progres"]), nilai)
+		else:
+			m["progres"] = mini(int(m["target"]), int(m["progres"]) + nilai)
+
+func ambil_misi(i: int) -> int:
+	var m: Dictionary = misi["daftar"][i]
+	if m["diambil"] or int(m["progres"]) < int(m["target"]):
+		return 0
+	m["diambil"] = true
+	koin += int(m["hadiah"])
+	simpan()
+	return int(m["hadiah"])
+
+func rekor_latihan(jenis: String, skor: int) -> int:
+	rekor[jenis] = maxi(int(rekor.get(jenis, 0)), skor)
+	var bonus := skor * 5
+	koin += bonus
+	simpan()
+	return bonus
+
+# ------------------------------------------------------------------ simpan dan muat
+func simpan() -> void:
+	var f := FileAccess.open(PATH, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify({"tim": tim, "koin": koin, "karier": karier, "misi": misi, "rekor": rekor,
+		"warna_terbuka": warna_terbuka, "tingkat_terbuka": tingkat_terbuka, "juara": juara}))
+
+func muat() -> void:
+	if not FileAccess.file_exists(PATH):
+		return
+	var f := FileAccess.open(PATH, FileAccess.READ)
+	if f == null:
+		return
+	var d = JSON.parse_string(f.get_as_text())
+	if typeof(d) != TYPE_DICTIONARY:
+		return
+	tim = d.get("tim", {})
+	koin = int(d.get("koin", 0))
+	karier = d.get("karier", {})
+	misi = d.get("misi", {})
+	rekor = d.get("rekor", rekor)
+	warna_terbuka = []
+	for x in d.get("warna_terbuka", []):
+		warna_terbuka.append(int(x))
+	tingkat_terbuka = int(d.get("tingkat_terbuka", 1))
+	juara = d.get("juara", [])
+	# JSON menyimpan angka sebagai float: kembalikan indeks ke int
+	if karier.has("laga"):
+		for l in karier["laga"]:
+			l["a"] = int(l["a"])
+			l["b"] = int(l["b"])
+			l["ronde"] = int(l["ronde"])
+			if l["skor"] != null:
+				l["skor"] = [int(l["skor"][0]), int(l["skor"][1])]
+			if l["pen"] != null:
+				l["pen"] = [int(l["pen"][0]), int(l["pen"][1])]
+		var gs := []
+		for g in karier["grup"]:
+			var gi := []
+			for x in g:
+				gi.append(int(x))
+			gs.append(gi)
+		karier["grup"] = gs
+		karier["tingkat"] = int(karier["tingkat"])
+	var j := []
+	for x in juara:
+		j.append(int(x))
+	juara = j
+
+## Data tim untuk pertandingan (warna sebagai Color, daftar pemain).
+func tim_laga(t: Dictionary) -> Dictionary:
+	return {"nama": String(t.get("nama", "Tim")), "kode": String(t.get("kode", "TIM")),
+		"jersey": warna(t.get("jersey", "c8102e")), "celana": warna(t.get("celana", "f4f4f4")),
+		"kaos": warna(t.get("kaos", t.get("jersey", "c8102e"))), "gk": warna(t.get("kiper", "1fa34a")),
+		"logo_bentuk": int(t.get("logo_bentuk", 0)), "logo_warna": warna(t.get("logo_warna", "f2b705")),
+		"pemain": t.get("pemain", []), "kekuatan": float(t.get("kekuatan", 0.5))}

@@ -16,6 +16,7 @@ const LOOPS := ["diam", "jalan", "lari", "sprint", "giring"]
 var team := 0
 var role := 0
 var number := 10
+var nama := ""
 var game = null
 var facing := Vector3(1, 0, 0)
 var move_dir := Vector3.ZERO

@@ -7,6 +7,7 @@ signal aksi_lepas(nama: String, lama: float)
 signal jeda_ditekan
 
 const Ikon = preload("res://scripts/icons.gd")
+const Logo = preload("res://scripts/logo.gd")
 const ROLE_NAMES := ["Kiper", "Fixo", "Ala kiri", "Ala kanan", "Pivo"]
 
 var game = null
@@ -168,27 +169,30 @@ func _draw() -> void:
 	var panel := StyleBoxFlat.new()
 	panel.bg_color = Color(0.05, 0.08, 0.16, 0.82)
 	panel.set_corner_radius_all(int(12 * kk))
-	var w := 360.0 * kk
-	draw_style_box(panel, Rect2(x0, y0, w, h))
-	for t in 2:
-		var tc: Color = game.teams[t]["jersey"]
-		var bx := x0 + (10.0 if t == 0 else 314.0) * kk
-		draw_rect(Rect2(bx, y0 + 10 * kk, 36 * kk, h - 20 * kk), tc)
-		Ikon.draw(self, "bola", Vector2(bx + 18 * kk, y0 + h * 0.5), 26 * kk, Color(1, 1, 1, 0.9))
-		var lx := x0 + (52.0 if t == 0 else 250.0) * kk
-		_text(String(game.teams[t]["nama"]), Vector2(lx, y0 + h * 0.66), int(22 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 58 * kk)
-	_text("%d - %d" % [game.score[0], game.score[1]], Vector2(x0 + 112 * kk, y0 + h * 0.72), int(34 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 136 * kk)
-	var tbox := Rect2(x0 + w + 8, y0, 120 * kk, h)
-	draw_style_box(panel, tbox)
-	var txt := ""
 	if game.practice:
-		txt = "%d / %d" % [game.score[0], game.shots]
-		Ikon.draw(self, "latihan", Vector2(tbox.position.x + 22 * kk, y0 + h * 0.5), 26 * kk, Color(1, 1, 1, 0.8))
+		var dw := 400.0 * kk
+		draw_style_box(panel, Rect2(x0, y0, dw, h))
+		Ikon.draw(self, "latihan", Vector2(x0 + 30 * kk, y0 + h * 0.5), 32 * kk, Color(1, 1, 1, 0.85))
+		_text(game.drill_text(), Vector2(x0 + 56 * kk, y0 + h * 0.68), int(26 * kk), Color.WHITE)
 	else:
+		var w := 360.0 * kk
+		draw_style_box(panel, Rect2(x0, y0, w, h))
+		for t in 2:
+			var td: Dictionary = game.teams[t]
+			var bx := x0 + (32.0 if t == 0 else 328.0) * kk
+			Logo.draw_logo(self, Vector2(bx, y0 + h * 0.5), 44 * kk, td)
+			var lx := x0 + (60.0 if t == 0 else 242.0) * kk
+			_text(String(td.get("kode", "")), Vector2(lx, y0 + h * 0.66), int(22 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 58 * kk)
+		var sc := "%d - %d" % [game.score[0], game.score[1]]
+		_text(sc, Vector2(x0 + 112 * kk, y0 + h * (0.6 if game.pen_kicks[0] > 0 else 0.72)), int(34 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 136 * kk)
+		if game.pen_kicks[0] > 0:
+			_text("pen %d - %d" % [game.pen[0], game.pen[1]], Vector2(x0 + 112 * kk, y0 + h * 0.95), int(16 * kk), Color("ffe14a"), HORIZONTAL_ALIGNMENT_CENTER, 136 * kk)
+		var tbox := Rect2(x0 + w + 8, y0, 120 * kk, h)
+		draw_style_box(panel, tbox)
 		var c := maxf(0.0, game.clock)
-		txt = "%d:%02d" % [int(c) / 60, int(c) % 60]
+		var txt := "%d:%02d" % [int(c) / 60, int(c) % 60]
 		draw_rect(Rect2(tbox.position.x + 10 * kk, y0 + 14 * kk, 8 * kk, h - 28 * kk), Color("f2b705") if game.half == 2 else Color(1, 1, 1, 0.5))
-	_text(txt, Vector2(tbox.position.x + 24 * kk, y0 + h * 0.7), int(28 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, tbox.size.x - 24 * kk)
+		_text(txt, Vector2(tbox.position.x + 24 * kk, y0 + h * 0.7), int(28 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, tbox.size.x - 24 * kk)
 	# ---- tombol jeda dan peta mini
 	var pr := pause_rect()
 	draw_circle(pr.get_center(), pr.size.x * 0.5, Color(0.05, 0.08, 0.16, 0.82))
@@ -202,6 +206,8 @@ func _draw() -> void:
 	for p in game.players:
 		var mp := _map(inner, p.global_position)
 		var pc: Color = game.teams[p.team]["jersey"] if p.role != 0 else game.teams[p.team]["gk"]
+		if p == game.oper_target:
+			draw_circle(mp, 9.0 * kk, Color(0.2, 0.95, 1.0, 0.8))
 		draw_circle(mp, 5.0 * kk if p != game.human else 7.0 * kk, pc)
 		if p == game.human:
 			draw_arc(mp, 8.0 * kk, 0, TAU, 16, Color("ffe14a"), 2.0)
@@ -242,7 +248,8 @@ func _draw() -> void:
 	if game.human != null:
 		var sw := 260.0 * kk
 		var sp := Vector2(size.x * 0.5 - sw * 0.5, size.y - 46.0 * kk)
-		_text("%d  %s" % [game.human.number, ROLE_NAMES[game.human.role]], sp + Vector2(0, -8 * kk), int(20 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, sw)
+		var nm: String = game.human.nama if game.human.nama != "" else ROLE_NAMES[game.human.role]
+		_text("%d  %s" % [game.human.number, nm], sp + Vector2(0, -8 * kk), int(20 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, sw)
 		draw_rect(Rect2(sp, Vector2(sw, 12 * kk)), Color(0, 0, 0, 0.55))
 		draw_rect(Rect2(sp + Vector2(2, 2), Vector2((sw - 4) * game.human.stamina, 8 * kk)), Color("34c759").lerp(Color("ff9f0a"), 1.0 - game.human.stamina))
 	# ---- pesan besar

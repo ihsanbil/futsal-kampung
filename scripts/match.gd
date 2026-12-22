@@ -1,6 +1,9 @@
 extends Node3D
-## Satu pertandingan futsal 5 lawan 5 (atau mode latihan menembak).
-## Tim 0 (merah, dikendalikan kamu) menyerang ke kanan (+x), tim 1 (biru, komputer) ke kiri.
+## Satu pertandingan atau satu sesi latihan.
+## mode "laga": 5 lawan 5 (karier atau tanding cepat), adu penalti bila laga gugur berakhir seri.
+## mode "tembak": 10 tembakan ke gawang, pojok bernilai 2. mode "penalti": 5 penalti.
+## mode "oper": 60 detik mengoper ke rekan yang bercahaya.
+## Tim 0 (kamu) menyerang ke kanan (+x), tim 1 ke kiri.
 
 signal keluar(tujuan: String)
 
@@ -10,24 +13,24 @@ const Lapangan = preload("res://scripts/field.gd")
 const Efek = preload("res://scripts/fx.gd")
 const Hud = preload("res://scripts/hud.gd")
 const IconButton = preload("res://scripts/icon_button.gd")
+const UI = preload("res://scripts/ui.gd")
 
 const HX := 20.0
 const HZ := 10.0
 const GOAL_HW := 1.5
 const GOAL_H := 2.0
-const HALF_TIME := 300.0
+const SPOT := 6.0
 
-# posisi dasar tiap peran dalam bingkai tim (x maju ke gawang lawan), [bertahan, menyerang]
 const DEF_POS := [Vector2(-19.0, 0.0), Vector2(-13.5, 0.0), Vector2(-9.0, -5.0), Vector2(-9.0, 5.0), Vector2(-4.0, 0.0)]
 const ATT_POS := [Vector2(-19.0, 0.0), Vector2(-5.0, 0.0), Vector2(3.0, -6.5), Vector2(3.0, 6.5), Vector2(11.0, 0.0)]
 const KICKOFF_POS := [Vector2(-19.0, 0.0), Vector2(-11.0, 0.0), Vector2(-5.5, -5.5), Vector2(-5.5, 5.5), Vector2(-0.7, 0.0)]
+const OPER_POS := [Vector2(-19.0, 0.0), Vector2(-9.0, 0.0), Vector2(-2.0, -6.0), Vector2(-2.0, 6.0), Vector2(5.0, 0.0)]
 
+var cfg := {}
+var mode := "laga"
+var auto := false
 var practice := false
-var auto := false            # tes otomatis: kedua tim dikendalikan komputer
-var teams := [
-	{"nama": "MRH", "jersey": Color("c8102e"), "celana": Color("f4f4f4"), "kaos": Color("c8102e"), "gk": Color("1fa34a")},
-	{"nama": "BRU", "jersey": Color("1f5fd1"), "celana": Color("10213f"), "kaos": Color("1f5fd1"), "gk": Color("f2b705")},
-]
+var teams := []
 var players := []
 var team_players := [[], []]
 var ball
@@ -36,32 +39,57 @@ var cam: Camera3D
 var cam_focus := Vector3.ZERO
 var human = null
 var score := [0, 0]
+var pen := [0, 0]
+var pen_kicks := [0, 0]
 var shots := 0
-var clock := HALF_TIME
+var drill_score := 0
+var clock := 180.0
+var half_time := 180.0
 var half := 1
 var state := "kickoff"
 var state_t := 0.0
 var setpiece_taker = null
 var pass_target = null
+var oper_target = null
 var celebrate_p = null
 var last_scorer := 0
 var charge := -1.0
 var marker_tri: MeshInstance3D
 var marker_ring: MeshInstance3D
+var target_ring: MeshInstance3D
 var rng := RandomNumberGenerator.new()
 var ai_t := 0.0
 var shot_eval := {}
+var stats := {"gol": 0, "gol_jauh": 0, "oper": 0, "rebut": 0}
+var log_goals := []
+var _last_kick := ""
+var _last_kicker = null
+var _last_kind := ""
+var _shot_far := false
+var _kick_team := 0
 var _t := 0.0
 var _pause_panel: Control
 var _end_panel: Control
 var _layer: CanvasLayer
-var log_goals := []
-var _last_kick := ""
+var _ended := false
+
+func _init(c := {}) -> void:
+	cfg = c
 
 func _ready() -> void:
 	rng.randomize()
+	mode = String(cfg.get("mode", "laga"))
+	auto = bool(cfg.get("auto", auto))
+	practice = mode != "laga"
+	teams = cfg.get("tim", [])
+	if teams.size() < 2:
+		teams = [Data.tim_laga(Data.tim), Data.tim_laga(Data.lawan(1, 0, rng))]
+	half_time = float(cfg.get("babak_detik", Settings.half_minutes * 60.0))
+	clock = half_time
+	if mode == "oper":
+		clock = 60.0
 	Efek.enabled = true
-	Lapangan.build(self, Settings.quality)
+	Lapangan.build(self, Settings.quality, String(cfg.get("lapangan", "arena")))
 	cam = Camera3D.new()
 	cam.fov = 37.0
 	cam.far = 200.0
@@ -81,33 +109,71 @@ func _ready() -> void:
 	hud.aksi_tekan.connect(_on_press)
 	hud.aksi_lepas.connect(_on_release)
 	hud.jeda_ditekan.connect(toggle_pause)
-	if practice:
-		_practice_reset()
-	else:
-		start_kickoff(0)
-	cam_focus = Vector3.ZERO
+	match mode:
+		"tembak":
+			_drill_reset()
+		"penalti":
+			_drill_reset()
+		"oper":
+			_oper_reset()
+			state = "play"
+		_:
+			start_kickoff(0)
 	_update_camera(1.0)
 
 # ------------------------------------------------------------------ penyiapan
+func _roles_for(t: int) -> Array:
+	match mode:
+		"tembak", "penalti":
+			return [4] if t == 0 else [0]
+		"oper":
+			return [1, 2, 3, 4] if t == 0 else []
+	return [0, 1, 2, 3, 4]
+
 func _spawn_teams() -> void:
 	for t in 2:
-		for r in 5:
-			if practice and not ((t == 0 and r == 4) or (t == 1 and r == 0)):
-				continue
+		var c: Dictionary = teams[t]
+		var k: float = c.get("kekuatan", 0.5)
+		for r in _roles_for(t):
 			var p = Pemain.new()
 			add_child(p)
-			var c: Dictionary = teams[t]
 			var jersey: Color = c["gk"] if r == 0 else c["jersey"]
 			var socks: Color = c["gk"] if r == 0 else c["kaos"]
 			p.setup(self, t, r, {"Jersey": jersey, "Kaos kaki": socks, "Celana": c["celana"]})
+			var roster: Array = c.get("pemain", [])
+			if r < roster.size():
+				p.number = int(roster[r].get("nomor", p.number))
+				p.nama = String(roster[r].get("nama", ""))
 			if t == 1:
-				p.base_speed *= 0.97
+				p.base_speed *= 0.93 + 0.1 * k
+				p.sprint_speed *= 0.93 + 0.1 * k
 			players.append(p)
 			team_players[t].append(p)
 			var kp: Vector2 = KICKOFF_POS[r]
 			p.global_position = Vector3(kp.x * attack_sign(t), 0, kp.y)
 	if not auto:
 		human = role_of(0, 4)
+
+func strength(t: int) -> float:
+	return float(teams[t].get("kekuatan", 0.5))
+
+func _ring(col: Color, r: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = r
+	tm.outer_radius = r + 0.12
+	tm.rings = 32
+	tm.ring_segments = 4
+	mi.mesh = tm
+	var rm := StandardMaterial3D.new()
+	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rm.albedo_color = col
+	mi.material_override = rm
+	mi.scale = Vector3(1, 0.05, 1)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	return mi
 
 func _markers() -> void:
 	var m := StandardMaterial3D.new()
@@ -124,20 +190,9 @@ func _markers() -> void:
 	marker_tri.material_override = m
 	marker_tri.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(marker_tri)
-	marker_ring = MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.5
-	tm.outer_radius = 0.62
-	tm.rings = 32
-	tm.ring_segments = 4
-	marker_ring.mesh = tm
-	var rm := m.duplicate()
-	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	rm.albedo_color = Color(1.0, 0.88, 0.29, 0.75)
-	marker_ring.material_override = rm
-	marker_ring.scale = Vector3(1, 0.05, 1)
-	marker_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(marker_ring)
+	marker_ring = _ring(Color(1.0, 0.88, 0.29, 0.75), 0.5)
+	target_ring = _ring(Color(0.2, 0.95, 1.0, 0.9), 0.75)
+	target_ring.visible = false
 
 # ------------------------------------------------------------------ bantuan
 func attack_sign(t: int) -> float:
@@ -163,7 +218,7 @@ func in_area(p: Vector3, t: int) -> bool:
 	return absf(p.x - gx) < 6.2 and absf(p.z) < 7.6
 
 func is_locked(p) -> bool:
-	return (state == "setpiece" or state == "kickoff") and p == setpiece_taker
+	return (state == "setpiece" or state == "kickoff" or state == "adu_siap" or state == "siap_penalti") and p == setpiece_taker
 
 func wants_action_hint() -> bool:
 	return human != null and is_locked(human) and state_t > 0.6
@@ -221,7 +276,18 @@ func go_to(p, target: Vector3, urgency := 1.0, sprint := false) -> void:
 	p.move_dir = to / d * clampf(d / 1.6, 0.25, 1.0) * urgency
 	p.sprinting = sprint and d > 2.5
 
-# ------------------------------------------------------------------ alur pertandingan
+## Teks untuk papan skor saat latihan.
+func drill_text() -> String:
+	match mode:
+		"tembak":
+			return "Tembakan %d/10   Skor %d" % [mini(shots, 10), drill_score]
+		"penalti":
+			return "Penalti %d/5   Gol %d" % [mini(shots, 5), drill_score]
+		"oper":
+			return "%d detik   Operan %d" % [int(ceil(maxf(0.0, clock))), drill_score]
+	return ""
+
+# ------------------------------------------------------------------ alur laga
 func start_kickoff(team: int) -> void:
 	state = "kickoff"
 	state_t = 0.0
@@ -248,28 +314,17 @@ func _end_half() -> void:
 		state = "half"
 		state_t = 0.0
 		hud.show_msg("Babak 2", Color.WHITE, 2.6)
-	else:
-		state = "end"
+		return
+	if bool(cfg.get("gugur", false)) and score[0] == score[1]:
+		hud.show_msg("Adu penalti", Color("ffe14a"), 2.4)
+		state = "adu_jeda"
 		state_t = 0.0
-		var col: Color = Color.WHITE
-		if score[0] != score[1]:
-			col = teams[0 if score[0] > score[1] else 1]["jersey"]
-		hud.show_msg("Selesai", col, 99.0)
-		var winner = null
-		if score[0] > score[1]:
-			for p in team_players[0]:
-				if p.role == 4:
-					winner = p
-		if winner != null:
-			celebrate_p = winner
-			winner.play_once("selebrasi")
-			Efek.confetti(self, winner.global_position)
-		_show_end_panel()
+		return
+	_finish()
 
 func _goal(team: int) -> void:
 	score[team] += 1
 	last_scorer = team
-	log_goals.append("gol tim%d: %s, kiper %s" % [team, _last_kick, str(shot_eval.get(ball.shot_id, "tidak sempat"))])
 	state = "goal"
 	state_t = 0.0
 	charge = -1.0
@@ -278,6 +333,11 @@ func _goal(team: int) -> void:
 		scorer = role_of(team, 4)
 	if scorer == null:
 		scorer = team_players[team][0]
+	if team == 0:
+		stats["gol"] += 1
+		if _shot_far and _last_kind == "tembak" and _last_kicker != null and _last_kicker.team == 0:
+			stats["gol_jauh"] += 1
+	log_goals.append("gol tim%d: %s, kiper %s" % [team, _last_kick, str(shot_eval.get(ball.shot_id, "tidak sempat"))])
 	celebrate_p = scorer
 	scorer.move_dir = Vector3.ZERO
 	scorer.velocity = Vector3.ZERO
@@ -332,29 +392,20 @@ func _start_play() -> void:
 		state_t = 0.0
 		setpiece_taker = null
 
-func _practice_reset() -> void:
-	state = "setpiece"
-	state_t = 0.0
-	celebrate_p = null
-	var z := rng.randf_range(-5.0, 5.0)
-	var pos := Vector3(rng.randf_range(4.0, 9.0), 0, z)
-	ball.place(pos)
-	human.global_position = pos - Vector3(0.62, 0, 0)
-	human.face_dir(Vector3(1, 0, 0))
-	human.velocity = Vector3.ZERO
-	_give(human)
-	setpiece_taker = null
-	state = "play"
-	var gk = gk_of(1)
-	gk.global_position = Vector3(HX - 0.8, 0, 0)
-
 func _give(p) -> void:
+	if _last_kicker != null and _last_kind == "oper" and _last_kicker != p and _last_kicker.team == p.team and p.team == 0:
+		stats["oper"] += 1
+		if mode == "oper" and p == oper_target:
+			drill_score += 1
+			Efek.kick_flash(self, p.global_position + Vector3(0, 1.0, 0))
+			_pick_oper_target(p)
+	_last_kicker = null
 	ball.holder = p
 	ball.in_hands = false
 	ball.last_touch = p
 	ball.last_team = p.team
 	pass_target = null
-	if p.team == 0 and p.role != 0 and not auto and not practice:
+	if p.team == 0 and p.role != 0 and not auto and mode != "tembak" and mode != "penalti":
 		if human != p and human != null:
 			human.move_dir = Vector3.ZERO
 			human.sprinting = false
@@ -368,12 +419,146 @@ func _keeper_hold(gk) -> void:
 	gk.hold_t = 0.0
 	gk.move_dir = Vector3.ZERO
 	pass_target = null
+	_last_kicker = null
+
+# ------------------------------------------------------------------ latihan
+func _drill_reset() -> void:
+	celebrate_p = null
+	charge = -1.0
+	var gk = gk_of(1)
+	gk.global_position = Vector3(HX - 0.7, 0, 0)
+	gk.velocity = Vector3.ZERO
+	gk.face_dir(Vector3(-1, 0, 0))
+	var pos: Vector3
+	if mode == "penalti":
+		pos = Vector3(HX - SPOT, 0, 0)
+	else:
+		pos = Vector3(rng.randf_range(8.0, 12.0), 0, rng.randf_range(-6.0, 6.0))
+	ball.place(pos)
+	human.global_position = pos - Vector3(0.62, 0, 0)
+	human.face_dir(Vector3(1, 0, 0))
+	human.velocity = Vector3.ZERO
+	_give(human)
+	if mode == "penalti":
+		state = "siap_penalti"
+		setpiece_taker = human
+	else:
+		state = "play"
+		setpiece_taker = null
+	state_t = 0.0
+
+func _oper_reset() -> void:
+	for p in players:
+		var kp: Vector2 = OPER_POS[p.role]
+		p.global_position = Vector3(kp.x, 0, kp.y)
+		p.velocity = Vector3.ZERO
+		p.move_dir = Vector3.ZERO
+	var h = role_of(0, 4)
+	ball.place(h.global_position + Vector3(0.62, 0, 0))
+	h.face_dir(Vector3(1, 0, 0))
+	_give(h)
+	if oper_target == null or oper_target == h:
+		_pick_oper_target(h)
+
+func _pick_oper_target(holder) -> void:
+	var opts := []
+	for p in team_players[0]:
+		if p != holder and p != oper_target:
+			opts.append(p)
+	if opts.size() > 0:
+		oper_target = opts[rng.randi_range(0, opts.size() - 1)]
+
+## Hasil satu tendangan di latihan atau adu penalti.
+func _kick_result(gol: bool, nilai := 1) -> void:
+	if mode == "tembak" or mode == "penalti":
+		if gol:
+			drill_score += nilai
+			hud.show_msg("GOL!" if nilai == 1 else "GOL +2", Color("ffe14a"), 1.2)
+			Efek.confetti(self, Vector3(HX - 2.0, 0, 0))
+		else:
+			hud.show_msg("Meleset", Color(1, 1, 1, 0.9), 1.0)
+		state = "reset"
+		state_t = 0.0
+		return
+	# adu penalti di laga
+	if gol:
+		pen[_kick_team] += 1
+	hud.show_msg(("GOL!" if gol else "Gagal") + "   %d - %d" % [pen[0], pen[1]], teams[_kick_team]["jersey"] if gol else Color.WHITE, 1.6)
+	state = "adu_hasil"
+	state_t = 0.0
+
+func _adu_selesai() -> bool:
+	var k0: int = pen_kicks[0]
+	var k1: int = pen_kicks[1]
+	if k0 <= 5 and k1 <= 5:
+		var left0 := 5 - k0
+		var left1 := 5 - k1
+		if pen[0] > pen[1] + left1 or pen[1] > pen[0] + left0:
+			return true
+		if k0 == 5 and k1 == 5:
+			return pen[0] != pen[1]
+		return false
+	return k0 == k1 and pen[0] != pen[1]
+
+func _adu_berikut() -> void:
+	if _adu_selesai():
+		_finish()
+		return
+	var t := 0 if pen_kicks[0] <= pen_kicks[1] else 1
+	_kick_team = t
+	pen_kicks[t] += 1
+	var s := attack_sign(t)
+	var spot := Vector3(s * (HX - SPOT), 0, 0)
+	for p in players:
+		p.velocity = Vector3.ZERO
+		p.move_dir = Vector3.ZERO
+		if p.role == 0:
+			continue
+		p.global_position = Vector3(rng.randf_range(-3.0, 3.0), 0, -7.5 + (p.role - 1) * 0.9 + p.team * 4.5)
+		p.face_dir(Vector3(s, 0, 0))
+	var order := [4, 3, 2, 1]
+	var kicker = role_of(t, order[(pen_kicks[t] - 1) % 4])
+	ball.place(spot)
+	kicker.global_position = spot - Vector3(s * 0.62, 0, 0)
+	kicker.face_dir(Vector3(s, 0, 0))
+	_give(kicker)
+	setpiece_taker = kicker
+	var gk = gk_of(1 - t)
+	gk.global_position = Vector3(s * (HX - 0.7), 0, 0)
+	gk.face_dir(Vector3(-s, 0, 0))
+	if t == 0 and not auto:
+		human = kicker
+	state = "adu_siap"
+	state_t = 0.0
+
+func _finish() -> void:
+	if _ended:
+		return
+	_ended = true
+	state = "end"
+	state_t = 0.0
+	charge = -1.0
+	var res := {"mode": mode, "skor": score.duplicate(), "pen": pen.duplicate() if pen_kicks[0] > 0 else null,
+		"stats": stats.duplicate(), "skor_latihan": drill_score}
+	var info := {}
+	var cb = cfg.get("hasil_cb")
+	if cb is Callable and (cb as Callable).is_valid():
+		info = (cb as Callable).call(res)
+	if mode == "laga":
+		var menang: bool = score[0] > score[1] or (res["pen"] != null and pen[0] > pen[1])
+		if menang and human != null:
+			var w = role_of(0, 4)
+			if w != null:
+				celebrate_p = w
+				w.play_once("selebrasi")
+				Efek.confetti(self, w.global_position)
+	_show_end_panel(info)
 
 # ------------------------------------------------------------------ input kamu
 func _on_press(n: String) -> void:
 	if human == null or get_tree().paused:
 		return
-	if not (state == "play" or state == "setpiece" or state == "kickoff"):
+	if not (state in ["play", "setpiece", "kickoff", "adu_siap", "siap_penalti"]):
 		return
 	var has: bool = ball.holder == human and not ball.in_hands
 	match n:
@@ -383,12 +568,14 @@ func _on_press(n: String) -> void:
 			elif not is_locked(human):
 				try_tackle(human, false)
 		"oper":
+			if state == "adu_siap" or state == "siap_penalti":
+				return
 			if has:
 				do_pass(human, aim_dir(human), "biasa")
-			elif not practice:
+			elif mode == "laga" or mode == "oper":
 				switch_player()
 		"terobos":
-			if not has and not is_locked(human) and state == "play":
+			if not has and not is_locked(human) and state == "play" and mode == "laga":
 				slide(human)
 
 func _on_release(n: String, lama: float) -> void:
@@ -400,7 +587,7 @@ func _on_release(n: String, lama: float) -> void:
 				shoot(human, charge)
 			charge = -1.0
 		"terobos":
-			if ball.holder == human and not ball.in_hands:
+			if ball.holder == human and not ball.in_hands and state != "adu_siap" and state != "siap_penalti":
 				do_pass(human, aim_dir(human), "lambung" if lama > 0.35 else "terobos")
 
 func aim_dir(p) -> Vector3:
@@ -444,7 +631,7 @@ func _human_control(dt: float) -> void:
 		dir = _keyboard_dir()
 	human.sprinting = hud.is_down("lari") or Input.is_physical_key_pressed(KEY_SHIFT)
 	if is_locked(human) or human == celebrate_p:
-		if dir.length() > 0.2 and human == setpiece_taker:
+		if dir.length() > 0.2 and human == setpiece_taker and state != "adu_siap" and state != "siap_penalti":
 			human.face_dir(dir)
 		human.move_dir = Vector3.ZERO
 	else:
@@ -474,19 +661,32 @@ func shoot(p, power: float, aim_z := 0.0, ai := false) -> void:
 				dir = (dir + face).normalized() if dir.dot(face) > -0.5 else dir
 			2:
 				dir = face
-	var err := rng.randfn(0.0, 0.025 + 0.05 * power + (0.05 if ai else 0.0))
+	var ai_err := 0.065 - 0.04 * strength(p.team) if ai else 0.0
+	var err := rng.randfn(0.0, 0.025 + 0.05 * power + ai_err)
 	dir = dir.rotated(Vector3.UP, err)
 	var spd := lerpf(13.0, 27.0, power)
 	var vy := lerpf(0.8, 3.4, power) * clampf(dist / 14.0, 0.45, 1.15)
+	if state == "adu_siap" or state == "siap_penalti":
+		vy = lerpf(0.4, 2.2, power)
 	_start_play()
 	ball.kick(dir * spd + Vector3(0, vy, 0), p)
 	_last_kick = "tembak tim%d peran%d jarak%.1f kecepatan%.1f" % [p.team, p.role, dist, spd]
+	_last_kicker = p
+	_last_kind = "tembak"
+	_shot_far = not in_area(from, 1 - p.team)
 	p.kick_anim(1.6)
 	Efek.kick_flash(self, from)
 	shot_eval.clear()
 	pass_target = null
-	if practice:
+	if mode == "tembak" or mode == "penalti":
 		shots += 1
+		state = "tendangan"
+		state_t = 0.0
+		setpiece_taker = null
+	elif state == "adu_siap":
+		state = "adu_tendang"
+		state_t = 0.0
+		setpiece_taker = null
 
 func best_mate(p, dir: Vector3):
 	var best = null
@@ -518,6 +718,8 @@ func do_pass(p, dir: Vector3, kind: String) -> void:
 		ball.global_position = from
 	var mate = best_mate(p, dir)
 	_start_play()
+	_last_kicker = p
+	_last_kind = "oper"
 	if mate == null:
 		ball.kick(dir.normalized() * 12.0 + Vector3(0, 0.4, 0), p)
 		p.kick_anim(1.5)
@@ -542,6 +744,8 @@ func do_pass(p, dir: Vector3, kind: String) -> void:
 		vel.y = 0.35
 	p.face_dir(vel)
 	ball.kick(vel, p)
+	_last_kicker = p
+	_last_kind = "oper"
 	_last_kick = "oper %s tim%d" % [kind, p.team]
 	p.kick_anim(1.5)
 	pass_target = mate
@@ -560,12 +764,14 @@ func try_tackle(p, ai: bool) -> void:
 	if c.team == p.team or ball.in_hands:
 		return
 	if d < 1.5:
-		var chance := 0.3 if ai else 0.55
+		var chance := (0.22 + 0.2 * strength(p.team)) if ai else 0.55
 		if rng.randf() < chance:
 			ball.holder = null
 			ball.kick(p.facing * 3.0 + Vector3(0, 0.2, 0), p)
 			p.kick_cool = 0.0
 			c.stun = 0.6
+			if p.team == 0:
+				stats["rebut"] += 1
 		else:
 			p.stun = 0.3
 
@@ -588,6 +794,13 @@ func _ai(dt: float) -> void:
 		if p == celebrate_p:
 			p.move_dir = Vector3.ZERO
 			continue
+		if mode == "oper":
+			p.move_dir = Vector3.ZERO
+			if pass_target == p and ball.holder == null:
+				go_to(p, _intercept(p), 0.8)
+			else:
+				p.face_toward(ball.global_position)
+			continue
 		_ai_player(p, think, chasers[p.team])
 
 func _chaser(t: int):
@@ -609,7 +822,7 @@ func _chaser(t: int):
 func _ai_player(p, think: bool, chaser) -> void:
 	if is_locked(p):
 		p.move_dir = Vector3.ZERO
-		if state_t > 1.1 and think:
+		if state_t > 1.1 and think and state != "adu_siap":
 			_ai_setpiece(p)
 		return
 	if state == "kickoff":
@@ -697,6 +910,8 @@ func _keepers(dt: float) -> void:
 		if ball.holder == gk:
 			gk.move_dir = Vector3.ZERO
 			gk.hold_t += dt
+			if practice or state.begins_with("adu"):
+				continue
 			if gk.hold_t > (1.6 if state == "setpiece" else 1.1):
 				var m = best_mate(gk, Vector3(s, 0, 0))
 				var dir := Vector3(s, 0, 0)
@@ -706,6 +921,8 @@ func _keepers(dt: float) -> void:
 			continue
 		var depth := clampf((20.0 - absf(b.x - gx)) / 20.0, 0.0, 1.0)
 		var home := Vector3(gx + s * (0.6 + depth * 1.4), 0, clampf(b.z * 0.28, -1.1, 1.1))
+		if state == "adu_siap" or state == "siap_penalti":
+			home = Vector3(gx + s * 0.4, 0, 0)
 		var threat := false
 		var toward := -bv.x * s
 		if ball.holder == null and toward > 4.0 and absf(bv.x) > 0.1:
@@ -718,9 +935,9 @@ func _keepers(dt: float) -> void:
 					home = Vector3(gx + s * 0.5, 0, clampf(pz, -1.4, 1.4))
 					if flat_dist(gk.global_position, b) < 2.0:
 						_keeper_save(gk, pz, b, bv)
-		if not threat and ball.holder == null and bv.length() < 7.0 and in_area(b, t) and flat_dist(gk.global_position, b) < 4.5:
+		if not threat and ball.holder == null and bv.length() < 7.0 and in_area(b, t) and flat_dist(gk.global_position, b) < 4.5 and not state.begins_with("adu"):
 			home = b
-		if not threat and ball.holder != null and ball.holder.team != t and in_area(b, t) and flat_dist(gk.global_position, b) < 3.0:
+		if not threat and ball.holder != null and ball.holder.team != t and in_area(b, t) and flat_dist(gk.global_position, b) < 3.0 and state == "play":
 			home = b
 			if flat_dist(gk.global_position, b) < 1.4 and rng.randf() < 0.04:
 				ball.holder.stun = 0.4
@@ -735,9 +952,9 @@ func _keeper_save(gk, pz: float, b: Vector3, bv: Vector3) -> void:
 		return
 	var spd := bv.length()
 	var reach_need := absf(pz - gk.global_position.z)
-	var chance := clampf(1.38 - spd / 34.0 - reach_need / 2.9, 0.22, 0.95)
-	if practice:
-		chance *= 0.8
+	var chance := clampf(1.38 - spd / 34.0 - reach_need / 2.9 + (strength(gk.team) - 0.5) * 0.2, 0.2, 0.95)
+	if mode == "tembak" or mode == "penalti" or state.begins_with("adu"):
+		chance *= 0.75
 	var saved := rng.randf() < chance
 	shot_eval[key] = saved
 	var side := signf(pz - gk.global_position.z)
@@ -753,60 +970,69 @@ func _keeper_save(gk, pz: float, b: Vector3, bv: Vector3) -> void:
 		ball.kick(Vector3(s * rng.randf_range(3.0, 6.0), rng.randf_range(1.5, 3.5), (side if side != 0.0 else 1.0) * rng.randf_range(3.0, 7.0)), gk)
 	Efek.kick_flash(self, b)
 
-func _ball_rules() -> void:
+func _pickup() -> void:
 	var b: Vector3 = ball.global_position
-	if ball.holder == null and not ball.in_hands:
-		var best = null
-		var bd := 9.0
-		for p in players:
-			if p.kick_cool > 0.0 or p.stun > 0.0 or p == celebrate_p:
-				continue
-			var d := flat_dist(p.global_position + p.facing * 0.25, b)
-			var is_gk: bool = p.role == 0 and in_area(b, p.team)
-			var reach := 1.05 if is_gk else 0.8
-			var hmax := 2.1 if is_gk else 0.75
-			if p.slide_t > 0.0:
-				reach = 1.2
-			if d < reach and b.y < hmax and d < bd:
-				var rel: float = (ball.linear_velocity - p.velocity).length()
-				if rel < (15.0 if is_gk else 12.5):
-					best = p
-					bd = d
-				elif d < 0.5 and not is_gk:
-					ball.linear_velocity = ball.linear_velocity * 0.4 + Vector3(rng.randf_range(-2.0, 2.0), 1.5, rng.randf_range(-2.0, 2.0))
-					p.kick_cool = 0.3
-		if best != null:
-			if best.role == 0 and in_area(b, best.team):
-				_keeper_hold(best)
-			elif best.slide_t > 0.0:
-				ball.kick(best.facing * 7.0 + Vector3(0, 0.5, 0), best)
-			else:
-				_give(best)
-	elif ball.holder != null and not ball.in_hands:
-		for p in players:
-			if p.slide_t > 0.0 and p.team != ball.holder.team and flat_dist(p.global_position + p.facing * 0.6, b) < 1.0:
-				var c = ball.holder
-				if rng.randf() < 0.75:
-					ball.kick(p.facing * 7.0 + Vector3(0, 0.5, 0), p)
-					c.stun = 0.7
-				p.slide_t = 0.0
+	if ball.holder != null or ball.in_hands:
+		return
+	var best = null
+	var bd := 9.0
+	for p in players:
+		if p.kick_cool > 0.0 or p.stun > 0.0 or p == celebrate_p:
+			continue
+		var d := flat_dist(p.global_position + p.facing * 0.25, b)
+		var is_gk: bool = p.role == 0 and in_area(b, p.team)
+		var reach := 1.05 if is_gk else 0.8
+		var hmax := 2.1 if is_gk else 0.75
+		if p.slide_t > 0.0:
+			reach = 1.2
+		if d < reach and b.y < hmax and d < bd:
+			var rel: float = (ball.linear_velocity - p.velocity).length()
+			if rel < (15.0 if is_gk else 12.5):
+				best = p
+				bd = d
+			elif d < 0.5 and not is_gk:
+				ball.linear_velocity = ball.linear_velocity * 0.4 + Vector3(rng.randf_range(-2.0, 2.0), 1.5, rng.randf_range(-2.0, 2.0))
+				p.kick_cool = 0.3
+	if best != null:
+		if best.role == 0 and in_area(b, best.team):
+			_keeper_hold(best)
+		elif best.slide_t > 0.0:
+			ball.kick(best.facing * 7.0 + Vector3(0, 0.5, 0), best)
+			if best.team == 0:
+				stats["rebut"] += 1
+		else:
+			_give(best)
+
+func _slides() -> void:
+	if ball.holder == null or ball.in_hands:
+		return
+	var b: Vector3 = ball.global_position
+	for p in players:
+		if p.slide_t > 0.0 and p.team != ball.holder.team and flat_dist(p.global_position + p.facing * 0.6, b) < 1.0:
+			var c = ball.holder
+			if rng.randf() < 0.75:
+				ball.kick(p.facing * 7.0 + Vector3(0, 0.5, 0), p)
+				c.stun = 0.7
+				if p.team == 0:
+					stats["rebut"] += 1
+			p.slide_t = 0.0
+
+func _ball_rules() -> void:
+	_pickup()
+	_slides()
 	if state != "play":
+		return
+	var b: Vector3 = ball.global_position
+	if mode == "tembak" and (absf(b.x) > HX + 0.12 or absf(b.z) > HZ + 0.12 or (ball.holder != null and ball.holder.role == 0)):
+		_drill_reset()
 		return
 	if absf(b.x) > HX + 0.12:
 		var side := signf(b.x)
 		if absf(b.z) < GOAL_HW - 0.06 and b.y < GOAL_H - 0.06:
-			if practice:
-				score[0] += 1 if side > 0 else 0
-				hud.show_msg("GOL!", teams[0]["jersey"], 1.4)
-				Efek.confetti(self, Vector3(HX - 2.0, 0, 0))
-				state = "reset"
-				state_t = 0.0
-				return
 			_goal(0 if side > 0 else 1)
 			return
-		if practice:
-			state = "reset"
-			state_t = 0.0
+		if mode == "oper":
+			_oper_reset()
 			return
 		var def_team := 0 if side < 0 else 1
 		if ball.last_team == def_team:
@@ -814,12 +1040,29 @@ func _ball_rules() -> void:
 		else:
 			_setpiece(def_team, "gawang", Vector3(side * (HX - 1.2), 0, 0))
 	elif absf(b.z) > HZ + 0.12:
-		if practice:
-			state = "reset"
-			state_t = 0.0
+		if mode == "oper":
+			_oper_reset()
 			return
 		var t: int = 1 - ball.last_team if ball.last_team >= 0 else 0
 		_setpiece(t, "samping", Vector3(clampf(b.x, -HX + 0.6, HX - 0.6), 0, signf(b.z) * (HZ - 0.1)))
+
+## Menunggu hasil satu tendangan (latihan menembak, penalti, adu penalti).
+func _watch_kick() -> void:
+	var b: Vector3 = ball.global_position
+	var s := attack_sign(_kick_team) if state == "adu_tendang" else 1.0
+	if b.x * s > HX + 0.12:
+		if absf(b.z) < GOAL_HW - 0.06 and b.y < GOAL_H - 0.06:
+			var corner := absf(b.z) > 0.85 or b.y > 1.25
+			_kick_result(true, 2 if (corner and mode == "tembak") else 1)
+		else:
+			_kick_result(false)
+		return
+	var gk = gk_of(1 - _kick_team) if state == "adu_tendang" else gk_of(1)
+	if ball.holder == gk or absf(b.z) > HZ + 0.2 or b.x * s < -2.0 or state_t > 3.2:
+		_kick_result(false)
+		return
+	if state_t > 0.8 and ball.linear_velocity.length() < 1.0:
+		_kick_result(false)
 
 # ------------------------------------------------------------------ putaran utama
 func _physics_process(dt: float) -> void:
@@ -827,11 +1070,17 @@ func _physics_process(dt: float) -> void:
 	state_t += dt
 	match state:
 		"play", "setpiece", "kickoff":
-			if not practice and state != "kickoff":
+			if mode == "laga" and state != "kickoff":
 				clock -= dt
 				if clock <= 0.0:
 					clock = 0.0
 					_end_half()
+					return
+			if mode == "oper":
+				clock -= dt
+				if clock <= 0.0:
+					clock = 0.0
+					_finish()
 					return
 			_human_control(dt)
 			_ai(dt)
@@ -841,22 +1090,52 @@ func _physics_process(dt: float) -> void:
 			for p in players:
 				p.move_dir = Vector3.ZERO
 			if state_t > 3.3:
-				start_kickoff(1 - last_scorer)
+				if mode == "laga":
+					start_kickoff(1 - last_scorer)
+				else:
+					_oper_reset()
+					state = "play"
 		"half":
 			for p in players:
 				p.move_dir = Vector3.ZERO
 			if state_t > 3.0:
 				half = 2
-				clock = HALF_TIME
+				clock = half_time
 				start_kickoff(1)
-		"reset":
+		"siap_penalti", "adu_siap":
 			_human_control(dt)
 			_keepers(dt)
+			for p in players:
+				if p != human and p.role != 0:
+					p.move_dir = Vector3.ZERO
+			if state == "adu_siap" and (_kick_team == 1 or auto) and state_t > 1.3:
+				shoot(setpiece_taker, rng.randf_range(0.55, 0.9), rng.randf_range(-1.25, 1.25), true)
+			elif state == "siap_penalti" and auto and state_t > 1.0:
+				shoot(human, 0.7, rng.randf_range(-1.2, 1.2), true)
+		"tendangan", "adu_tendang":
+			_human_control(dt)
+			_keepers(dt)
+			_watch_kick()
+		"reset":
+			_keepers(dt)
 			if state_t > 1.3:
-				_practice_reset()
+				var max_shots := 10 if mode == "tembak" else 5
+				if shots >= max_shots:
+					_finish()
+				else:
+					_drill_reset()
+		"adu_jeda":
+			if state_t > 2.4:
+				_adu_berikut()
+		"adu_hasil":
+			if state_t > 1.7:
+				_adu_berikut()
 		"end":
 			for p in players:
-				p.move_dir = Vector3.ZERO
+				if p != celebrate_p:
+					p.move_dir = Vector3.ZERO
+	if auto and state == "play" and mode == "tembak" and ball.holder == human and state_t > 0.8:
+		shoot(human, 0.7, 0.0, true)
 
 func _process(dt: float) -> void:
 	_update_camera(dt)
@@ -865,7 +1144,8 @@ func _process(dt: float) -> void:
 func _update_camera(dt: float) -> void:
 	var b: Vector3 = ball.global_position
 	var focus := Vector3(clampf(b.x, -12.5, 12.5), 0, clampf(b.z * 0.35, -3.0, 3.0))
-	# kamera menyusul dengan pegas halus, tidak menyentak saat bola ditendang
+	if mode == "oper":
+		focus = Vector3(clampf(b.x, -6.0, 3.0), 0, clampf(b.z * 0.3, -2.0, 2.0))
 	var k := 1.0 - exp(-dt * 2.2)
 	cam_focus = cam_focus.lerp(focus, k)
 	cam.global_position = cam_focus + Vector3(0, 12.0, 16.5)
@@ -878,6 +1158,11 @@ func _update_markers() -> void:
 	if show:
 		marker_tri.global_position = human.global_position + Vector3(0, 2.25 + 0.07 * sin(_t * 5.0), 0)
 		marker_ring.global_position = human.global_position + Vector3(0, 0.03, 0)
+	target_ring.visible = mode == "oper" and oper_target != null and state != "end"
+	if target_ring.visible:
+		var pulse := 1.0 + 0.12 * sin(_t * 6.0)
+		target_ring.global_position = oper_target.global_position + Vector3(0, 0.04, 0)
+		target_ring.scale = Vector3(pulse, 0.05, pulse)
 
 # ------------------------------------------------------------------ jeda dan selesai
 func toggle_pause() -> void:
@@ -886,26 +1171,50 @@ func toggle_pause() -> void:
 	var p := not get_tree().paused
 	get_tree().paused = p
 	if p:
-		_pause_panel = _panel([["main", Color("1fa34a"), toggle_pause], ["ulang", Color("1f7ae0"), _restart], ["rumah", Color("c8102e"), _quit]])
+		_pause_panel = _panel("Jeda", [], [["main", Color("1fa34a"), toggle_pause], ["ulang", Color("1f7ae0"), _restart], ["rumah", Color("c8102e"), _quit]])
 	elif _pause_panel != null:
 		_pause_panel.queue_free()
 		_pause_panel = null
 
-func _show_end_panel() -> void:
-	_end_panel = _panel([["ulang", Color("1f7ae0"), _restart], ["rumah", Color("c8102e"), _quit]])
+func _show_end_panel(info: Dictionary) -> void:
+	var title := String(info.get("judul", "Selesai"))
+	var lines: Array = info.get("baris", [])
+	var buttons := []
+	if bool(cfg.get("karier", false)):
+		buttons.append(["main", Color("1fa34a"), _lanjut])
+	else:
+		buttons.append(["ulang", Color("1f7ae0"), _restart])
+		buttons.append(["rumah", Color("c8102e"), _quit])
+	_end_panel = _panel(title, lines, buttons, int(info.get("koin", 0)))
 
-func _panel(items: Array) -> Control:
+func _panel(title: String, lines: Array, items: Array, coins := 0) -> Control:
 	var vs := get_viewport().get_visible_rect().size
 	var root := Control.new()
 	root.size = vs
 	root.process_mode = Node.PROCESS_MODE_ALWAYS
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.45)
+	dim.color = Color(0, 0, 0, 0.5)
 	dim.size = vs
 	root.add_child(dim)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 18)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	root.add_child(box)
+	var t := UI.label(title, 64, Color.WHITE)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(t)
+	for l in lines:
+		var ll := UI.label(String(l), 28, Color(1, 1, 1, 0.9))
+		ll.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(ll)
+	if coins > 0:
+		var c := UI.coin_row(coins, 34)
+		c.alignment = BoxContainer.ALIGNMENT_CENTER
+		box.add_child(c)
 	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 40)
-	root.add_child(row)
+	box.add_child(row)
 	for it in items:
 		var b = IconButton.new()
 		b.kind = it[0]
@@ -914,12 +1223,17 @@ func _panel(items: Array) -> Control:
 		b.pressed.connect(it[2])
 		row.add_child(b)
 	_layer.add_child(root)
-	row.position = (vs - row.get_combined_minimum_size()) * 0.5 + Vector2(0, 60)
+	box.size = Vector2(vs.x, 0)
+	box.position = Vector2(0, (vs.y - box.get_combined_minimum_size().y) * 0.5)
 	return root
 
 func _restart() -> void:
 	get_tree().paused = false
-	keluar.emit("ulang" if not practice else "ulang_latihan")
+	keluar.emit("ulang")
+
+func _lanjut() -> void:
+	get_tree().paused = false
+	keluar.emit("lanjut")
 
 func _quit() -> void:
 	get_tree().paused = false

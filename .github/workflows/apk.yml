@@ -99,6 +99,7 @@ jobs:
           ls -la build/foto
 
       - name: Ekspor APK
+        if: github.ref_name == 'main'
         env:
           GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/android/debug.keystore
           GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
@@ -110,6 +111,7 @@ jobs:
           test -s build/futsal-kampung.apk
 
       - uses: actions/upload-artifact@v4
+        if: github.ref_name == 'main'
         with:
           name: futsal-kampung-apk
           path: build/futsal-kampung.apk
@@ -127,7 +129,8 @@ jobs:
         run: |
           tag="uji-${{ github.run_number }}"
           extra="--prerelease"
-          if [ "${GITHUB_REF_NAME}" != "main" ]; then tag="coba-${{ github.run_number }}"; extra="--draft"; fi
-          gh release create "$tag" build/futsal-kampung.apk build/foto/*.png \
+          files="build/futsal-kampung.apk"
+          if [ "${GITHUB_REF_NAME}" != "main" ]; then tag="coba-${{ github.run_number }}"; extra="--draft"; files=""; fi
+          gh release create "$tag" $files build/foto/*.png \
             $extra --target "${GITHUB_SHA}" --title "APK ${tag}" \
             --notes "APK uji otomatis dari commit ${GITHUB_SHA::7}. Pasang di tablet Android."

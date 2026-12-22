@@ -84,6 +84,24 @@ func _ready() -> void:
 	m.half = 2
 	await _wait(1.5)
 	await _shot("13-akhir-cepat")
+	# arena nasional
+	app.start_match({"mode": "laga", "lapangan": "arena", "hasil_cb": app._hasil_cepat})
+	m = app._match
+	await _wait(1.5)
+	await _shot("13b-arena-kickoff")
+	m._on_press("oper")
+	await _wait(4.0)
+	await _shot("13c-arena-main")
+	m.set_process(false)
+	m.cam.global_position = Vector3(-6, 2.2, 6)
+	m.cam.look_at(Vector3(4, 2.5, -14), Vector3.UP)
+	await _wait(0.2)
+	await _shot("13d-arena-tribun")
+	m.cam.global_position = m.human.global_position + Vector3(-2.2, 1.6, 3.6)
+	m.cam.look_at(m.human.global_position + Vector3(0, 1.0, 0), Vector3.UP)
+	await _wait(0.2)
+	await _shot("13e-arena-dekat")
+	m.set_process(true)
 	# latihan
 	app._main_latihan("oper")
 	m = app._match

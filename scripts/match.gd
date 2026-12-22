@@ -1176,7 +1176,7 @@ static func trik_dasar(n: String) -> String:
 func _trik_varian(base: String, side: float, p) -> String:
 	var best := ""
 	for suf in ["_ka", "_ki"]:
-		var n := base + suf
+		var n: String = base + String(suf)
 		if not p.has_trick(n):
 			continue
 		var e: Array = TrikData.DATA[n]["exit"]

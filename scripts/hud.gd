@@ -26,10 +26,10 @@ var _fps_t := 0.0
 var _fps := 0
 
 const BTN := {
-	"tendang": {"col": Color("d81e3c"), "icon": "bola", "r": 82.0, "off": Vector2(150, 150)},
-	"oper": {"col": Color("1f7ae0"), "icon": "oper", "r": 60.0, "off": Vector2(330, 105)},
-	"terobos": {"col": Color("8a3ad6"), "icon": "terobos", "r": 60.0, "off": Vector2(300, 285)},
-	"lari": {"col": Color("f2b705"), "icon": "lari", "r": 54.0, "off": Vector2(125, 340)},
+	"tendang": {"col": Color("d81e3c"), "icon": "bola", "label": "TENDANG", "r": 82.0, "off": Vector2(150, 150)},
+	"oper": {"col": Color("1f7ae0"), "icon": "oper", "label": "OPER", "r": 60.0, "off": Vector2(330, 105)},
+	"terobos": {"col": Color("8a3ad6"), "icon": "terobos", "label": "TEROBOS", "r": 60.0, "off": Vector2(300, 285)},
+	"lari": {"col": Color("f2b705"), "icon": "lari", "label": "LARI", "r": 54.0, "off": Vector2(125, 340)},
 }
 
 func _ready() -> void:
@@ -258,14 +258,21 @@ func _draw() -> void:
 		var r := btn_radius(n)
 		var b: Dictionary = BTN[n]
 		var col: Color = b["col"]
-		var a := 0.95 if is_down(n) else 0.78
-		draw_circle(c + Vector2(0, 4), r, Color(0, 0, 0, 0.25))
-		draw_circle(c, r * (0.94 if is_down(n) else 1.0), Color(col, a))
-		draw_arc(c, r - 2, 0, TAU, 48, Color(1, 1, 1, 0.5), 3.0, true)
-		var icon: String = b["icon"]
+		var down := is_down(n)
+		# tombol gaya acuan: lingkaran kaca gelap, cincin warna tipis, tulisan jelas
+		draw_circle(c + Vector2(0, 3), r, Color(0, 0, 0, 0.22))
+		draw_circle(c, r * (0.95 if down else 1.0), Color(0.1, 0.13, 0.18, 0.72 if down else 0.5))
+		draw_arc(c, r - 2, 0, TAU, 48, Color(1, 1, 1, 0.8), 3.0, true)
+		draw_arc(c, r - 8 * kk, 0, TAU, 48, Color(col, 0.85), 4.0 * kk, true)
+		var label: String = b["label"]
 		if bertahan:
-			icon = {"tendang": "kaki", "oper": "ganti", "terobos": "sapu", "lari": "lari"}[n]
-		_action_icon(icon, c, r * 1.15)
+			label = {"tendang": "REBUT", "oper": "GANTI", "terobos": "SLIDING", "lari": "LARI"}[n]
+		var f := ThemeDB.fallback_font
+		var fs := int(r * 0.34)
+		while fs > 10 and f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > r * 1.6:
+			fs -= 1
+		draw_string_outline(f, Vector2(c.x - r, c.y + fs * 0.36), label, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, fs, int(fs * 0.2), Color(0, 0, 0, 0.5))
+		draw_string(f, Vector2(c.x - r, c.y + fs * 0.36), label, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, fs, Color.WHITE)
 		if game.wants_action_hint() and (n == "oper" or n == "tendang"):
 			var pulse := 0.5 + 0.5 * sin(_clock * 6.0)
 			draw_arc(c, r + 8 * kk + pulse * 6 * kk, 0, TAU, 48, Color(1, 1, 1, 0.4 + 0.4 * pulse), 4.0, true)

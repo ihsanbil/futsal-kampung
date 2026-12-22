@@ -10,6 +10,7 @@ var m = null
 var _cam: Camera3D
 var _follow := true
 var _cpos := Vector3.ZERO
+var _lawan = null
 
 func _wait(s: float) -> void:
 	await get_tree().create_timer(s).timeout
@@ -30,6 +31,7 @@ func _ready() -> void:
 	m.set_process(false)
 	var h = m.role_of(0, 4)
 	var d = m.role_of(1, 1)
+	_lawan = d
 	# satu lawan satu: pemain lain disembunyikan sekali di awal (tidak dipindah-pindah lagi)
 	for p in m.players:
 		if p != h and p != d:
@@ -60,8 +62,10 @@ func _ready() -> void:
 				to.y = 0
 			m.hud.joy = Vector2(to.x, to.z).normalized() * 0.65
 			await _wait(0.05)
+		if m.state != "play":
+			m._start_play()
 		if m.ball.holder != h:
-			continue
+			m._give(h)
 		var n: String = u[0]
 		if n != "trik_kolong" and n != "trik_angkat":
 			n = m._trik_varian(n, float(u[1]), h)
@@ -90,6 +94,7 @@ func _ready() -> void:
 	m.human = null
 	_follow = false
 	_cam.current = false
+	_lawan = null
 	m.start_kickoff(0)
 	m.cam.current = true
 	m.set_process(true)
@@ -97,6 +102,11 @@ func _ready() -> void:
 	get_tree().quit(0)
 
 func _process(dt: float) -> void:
+	# lawan menekan dan ikut terkecoh, tapi tidak merebut bola selama rekaman gocek
+	if _lawan != null:
+		_lawan.tackle_cool = maxf(_lawan.tackle_cool, 0.5)
+		_lawan.kick_cool = maxf(_lawan.kick_cool, 0.2)
+		_lawan.slide_t = 0.0
 	if m == null or _cam == null or not _follow or m.human == null:
 		return
 	var hp: Vector3 = m.human.get_global_transform_interpolated().origin

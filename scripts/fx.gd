@@ -12,6 +12,12 @@ static func _material() -> StandardMaterial3D:
 		_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_mat.vertex_color_use_as_albedo = true
 		_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		var im := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+		for y in 32:
+			for x in 32:
+				var d := Vector2(x - 15.5, y - 15.5).length() / 15.5
+				im.set_pixel(x, y, Color(1, 1, 1, clampf(1.0 - d, 0.0, 1.0) ** 1.5))
+		_mat.albedo_texture = ImageTexture.create_from_image(im)
 	return _mat
 
 static func _emit(parent: Node, pos: Vector3, amount: int, life: float, ramp: Gradient, vmin: float, vmax: float, grav: Vector3, size: float, spread: float, dir: Vector3, initial: Gradient = null) -> CPUParticles3D:

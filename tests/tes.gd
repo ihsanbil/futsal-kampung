@@ -24,8 +24,10 @@ func _physics_process(_dt: float) -> void:
 	_frames += 1
 	if _m == null:
 		return
-	if _stage == 0 and _frames > 2400:
+	if _stage == 0 and _frames > 7200:
 		print("TES: skor ", _m.score, " waktu ", snappedf(_m.clock, 0.1), " keadaan ", _m.state, " babak ", _m.half)
+		for g in _m.log_goals:
+			print("TES: ", g)
 		_m.queue_free()
 		_m = Match.new()
 		_m.practice = true

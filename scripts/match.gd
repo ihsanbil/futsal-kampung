@@ -55,6 +55,8 @@ var _t := 0.0
 var _pause_panel: Control
 var _end_panel: Control
 var _layer: CanvasLayer
+var log_goals := []
+var _last_kick := ""
 
 func _ready() -> void:
 	rng.randomize()
@@ -267,6 +269,7 @@ func _end_half() -> void:
 func _goal(team: int) -> void:
 	score[team] += 1
 	last_scorer = team
+	log_goals.append("gol tim%d: %s, kiper %s" % [team, _last_kick, str(shot_eval.get(ball.shot_id, "tidak sempat"))])
 	state = "goal"
 	state_t = 0.0
 	charge = -1.0
@@ -477,6 +480,7 @@ func shoot(p, power: float, aim_z := 0.0, ai := false) -> void:
 	var vy := lerpf(0.8, 3.4, power) * clampf(dist / 14.0, 0.45, 1.15)
 	_start_play()
 	ball.kick(dir * spd + Vector3(0, vy, 0), p)
+	_last_kick = "tembak tim%d peran%d jarak%.1f kecepatan%.1f" % [p.team, p.role, dist, spd]
 	p.kick_anim(1.6)
 	Efek.kick_flash(self, from)
 	shot_eval.clear()
@@ -538,6 +542,7 @@ func do_pass(p, dir: Vector3, kind: String) -> void:
 		vel.y = 0.35
 	p.face_dir(vel)
 	ball.kick(vel, p)
+	_last_kick = "oper %s tim%d" % [kind, p.team]
 	p.kick_anim(1.5)
 	pass_target = mate
 

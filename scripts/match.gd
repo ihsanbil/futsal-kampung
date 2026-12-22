@@ -673,7 +673,7 @@ func shoot(p, power: float, aim_z := 0.0, ai := false) -> void:
 	if absf(tz) > 0.55 and power > 0.25 and dist > 6.0 and state != "adu_siap" and state != "siap_penalti":
 		var perp := Vector3.UP.cross(dir)
 		var inward := Vector3(0, 0, -signf(tz))
-		curl = 0.22 * clampf((absf(tz) - 0.4) / 0.9, 0.0, 1.0) * signf(perp.dot(inward))
+		curl = (0.1 if ai else 0.22) * clampf((absf(tz) - 0.4) / 0.9, 0.0, 1.0) * signf(perp.dot(inward))
 		var disp := 0.5 * absf(curl) * dist * dist / spd
 		dir = (dir - perp * signf(curl) * (disp / dist)).normalized()
 	_start_play()

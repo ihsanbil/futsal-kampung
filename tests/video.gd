@@ -87,7 +87,7 @@ func _park(h, d) -> void:
 				p.reset_physics_interpolation()
 
 func _process(dt: float) -> void:
-	if m == null or not _follow or m.human == null:
+	if m == null or _cam == null or not _follow or m.human == null:
 		return
 	var hp: Vector3 = m.human.get_global_transform_interpolated().origin
 	var want := hp + Vector3(-2.4, 2.0, 5.0)

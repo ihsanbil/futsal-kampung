@@ -1304,14 +1304,14 @@ func _tricks_update() -> void:
 func _ai_trick(p) -> bool:
 	if p.trick != "" or p.role == 0:
 		return false
-	var opp = _nearest_opp(p, 2.3)
+	var opp = _nearest_opp(p, 3.0)
 	if opp == null:
 		return false
 	var off: Vector3 = opp.global_position - p.global_position
 	off.y = 0
-	if off.normalized().dot(p.facing) < 0.4:
+	if off.normalized().dot(p.facing) < 0.2:
 		return false
-	var rate := (0.22 if jalanan else 0.08) + 0.1 * strength(p.team)
+	var rate := (0.4 if jalanan else 0.14) + 0.1 * strength(p.team)
 	if rng.randf() > rate:
 		return false
 	var lv := Vector3.UP.cross(p.facing)

@@ -1,0 +1,120 @@
+name: Bangun APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_TAG: "4.5.1-stable"
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Simpan Godot di cache
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_TAG }}
+
+      - name: Pasang Godot dan template ekspor
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          mkdir -p ~/godot
+          cd ~/godot
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_TAG}"
+          curl -fsSL -o godot.zip "${base}/Godot_v${GODOT_TAG}_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip
+          mv Godot_v${GODOT_TAG}_linux.x86_64 godot
+          curl -fsSL -o templates.tpz "${base}/Godot_v${GODOT_TAG}_export_templates.tpz"
+          ver="${GODOT_TAG/-/.}"
+          mkdir -p ~/.local/share/godot/export_templates/${ver}
+          unzip -q templates.tpz -d tpl && rm templates.tpz
+          mv tpl/templates/* ~/.local/share/godot/export_templates/${ver}/
+          rm -rf tpl
+
+      - name: Atur Android SDK untuk Godot
+        run: |
+          set -e
+          echo "$HOME/godot" >> $GITHUB_PATH
+          mkdir -p ~/.config/godot
+          for v in 4 4.3 4.4 4.5 4.6 4.7 4.8; do
+            cat > ~/.config/godot/editor_settings-${v}.tres <<EOT
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_SDK_ROOT}"
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          export/android/debug_keystore = "${GITHUB_WORKSPACE}/android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOT
+            sed -i 's/^          //' ~/.config/godot/editor_settings-${v}.tres
+          done
+          ls "${ANDROID_SDK_ROOT}/build-tools"
+
+      - name: Impor aset
+        run: |
+          godot --headless --path . --import 2>&1 | tee import.log || true
+          godot --headless --path . --editor --quit 2>&1 | tail -n 20 || true
+
+      - name: Tes pertandingan tanpa layar
+        run: |
+          set -o pipefail
+          timeout 300 godot --headless --path . res://tests/tes.tscn 2>&1 | tee tes.log
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|Invalid get|Invalid set|Cannot call|Nonexistent function" tes.log; then
+            echo "Ada kesalahan skrip"; exit 1
+          fi
+          grep -q "TES: SELESAI" tes.log
+
+      - name: Ekspor APK
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/android/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-debug "Android" build/futsal-kampung.apk 2>&1 | tee export.log
+          ls -la build
+          test -s build/futsal-kampung.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: futsal-kampung-apk
+          path: build/futsal-kampung.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log
+          path: "*.log"
+
+      - name: Terbitkan APK uji di Releases
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="uji-${{ github.run_number }}"
+          gh release create "$tag" build/futsal-kampung.apk \
+            --prerelease --title "APK uji ${{ github.run_number }}" \
+            --notes "APK uji otomatis dari commit ${GITHUB_SHA::7}. Pasang di tablet Android."

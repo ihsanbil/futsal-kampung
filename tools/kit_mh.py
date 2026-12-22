@@ -45,7 +45,7 @@ M_K = mat("Kaos kaki", TEAM["socks"], 0.7, 0.2); M_H = mat("Sepatu", TEAM["shoes
 M_N = mat("Nomor", TEAM["num"], 0.5); M_R = mat("Rambut", "#15100c", 0.8)
 me = body.data
 _bm = bmesh.new(); _bm.from_mesh(me)
-for co, no in [((0, 0, z), (0, 0, 1)) for z in (1.02, 0.765, 0.43, 0.105, 1.50, 1.52, 1.54, 1.785)] + [((x, 0, 0), (1, 0, 0)) for x in (0.335, -0.335)]:
+for co, no in [((0, 0, z), (0, 0, 1)) for z in (1.02, 0.765, 0.43, 0.105, 1.50, 1.52, 1.54, 1.785, 1.745, 1.67, 1.63)] + [((x, 0, 0), (1, 0, 0)) for x in (0.335, -0.335)]:
     bmesh.ops.bisect_plane(_bm, geom=_bm.verts[:] + _bm.edges[:] + _bm.faces[:], plane_co=co, plane_no=no)
 _bm.to_mesh(me); _bm.free()
 for m in (M_J, M_S, M_K, M_H, M_N, M_R): me.materials.append(m)
@@ -67,7 +67,7 @@ for poly in me.polygons:
     if armish:
         r = "J" if bn.startswith("upperarm") and along(c, bn) < 0.42 else None
     elif bn in ("Head", "neck_01") or (c.z > 1.46 and math.hypot(c.x, c.y + 0.01) < 0.09):
-        if bn == "Head" and HAIR and c.z > 1.785 and c.y > -0.075:
+        if bn == "Head" and ((HAIR and c.z > 1.785 and c.y > -0.075) or (not HAIR and (c.z > 1.785 or (c.z > 1.745 and c.y > -0.06) or (c.z > 1.67 and c.y > 0.02) or (c.z > 1.63 and c.y > 0.045 and abs(c.x) < 0.07)))):
             r = "R"
         elif c.z < 1.50 + 0.04 * max(0.0, min(1.0, (c.y + 0.03) / 0.08)) and math.hypot(c.x, c.y + 0.01) > 0.035:
             r = "J"
@@ -159,9 +159,9 @@ for poly in me.polygons:
 print("REGIONS", {k: sum(1 for r in region.values() if r == k) for k in "JSKHR"})
 # real Quaternius hair (static mesh in rest space) -> skinned to Head
 HAIR = os.environ.get("HAIR", "/mnt/project-files/futsal-kampung/quaternius/ubc-standard/Hair_SimpleParted.gltf")
-if HAIR:
+for _hair in [h for h in HAIR.split(",") if h]:
     before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=HAIR)
+    bpy.ops.import_scene.gltf(filepath=_hair)
     for o in set(bpy.data.objects) - before:
         if o.type != "MESH":
             continue
@@ -174,7 +174,7 @@ if HAIR:
         g = o.vertex_groups.new(name="Head"); g.add(list(range(len(o.data.vertices))), 1.0, "REPLACE")
         md = o.modifiers.new("rig", "ARMATURE"); md.object = rig
         o.parent = rig; o.matrix_parent_inverse = rig.matrix_world.inverted()
-        o.name = "Rambut_" + os.path.basename(HAIR).split(".")[0]
+        o.name = "Rambut_" + os.path.basename(_hair).split(".")[0]
     for o in list(bpy.data.objects):
         if o.type == "EMPTY": bpy.data.objects.remove(o)
 # dark hair + eyebrows: point every hair base-colour node at a pre-tinted dark copy

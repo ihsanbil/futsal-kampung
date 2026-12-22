@@ -3,7 +3,9 @@ extends CharacterBody3D
 ## Gerakan dicampur di AnimationTree sesuai kecepatan (jalan, lari, sprint, giring) supaya kaki
 ## menapak tanpa meluncur; percepatan, belokan dan condong badan dibuat bertahap.
 
-const MODEL := preload("res://assets/pemain.glb")
+const MODELS := [preload("res://assets/pemain_0.glb"), preload("res://assets/pemain_1.glb"), preload("res://assets/pemain_2.glb"),
+	preload("res://assets/pemain_3.glb"), preload("res://assets/pemain_4.glb")]
+const MODEL = MODELS[0]
 const Efek = preload("res://scripts/fx.gd")
 
 const CYCLE := 0.8        # semua siklus langkah 24 bingkai pada 30 fps
@@ -104,12 +106,14 @@ static func prepare_anims(ap: AnimationPlayer) -> void:
 		a.length = (last - first) + 1.0 / FPS
 		a.loop_mode = Animation.LOOP_LINEAR
 
-func setup(g, t: int, r: int, colors: Dictionary) -> void:
+## variant: pilihan wajah, rambut dan warna kulit (0..4); -1 dipilih dari tim dan peran.
+func setup(g, t: int, r: int, colors: Dictionary, variant := -1) -> void:
 	game = g
 	team = t
 	role = r
 	number = [1, 4, 7, 11, 10][r]
-	model = MODEL.instantiate()
+	var vi := variant if variant >= 0 else (r * 2 + t * 3) % MODELS.size()
+	model = (MODELS[vi] as PackedScene).instantiate()
 	add_child(model)
 	model.rotation.y = PI
 	paint(model, colors)

@@ -239,6 +239,7 @@ eL = sum((c for c in ev if c.x > 0), Vector()) / max(1, sum(1 for c in ev if c.x
 eR = sum((c for c in ev if c.x < 0), Vector()) / max(1, sum(1 for c in ev if c.x < 0))
 eye_r = max((c - eL).length for c in ev if c.x > 0)
 front_y = min(v.co.y for v in me.vertices if v.co.z > eL.z - 0.12)
+JANGGUT = float(os.environ.get("JANGGUT", "0"))
 def paint_val(c):
     out = {}
     if c.y > eL.y + 0.03 or c.z < eL.z - 0.13:
@@ -256,11 +257,17 @@ def paint_val(c):
             out["kelopak"] = max(out.get("kelopak", 0.0), 0.5 * (1 - abs(v - 0.88) / 0.27))
     mid = (eL + eR) / 2
     mz = mid.z - 0.085
+    if JANGGUT > 0 and c.y < mid.y + 0.035:
+        # janggut tipis: rahang, dagu dan atas bibir
+        dz = c.z - mz
+        jaw = (-0.075 < dz < 0.03 and abs(c.x) < 0.07 and not (abs(c.x) < 0.03 and abs(dz) < 0.012)) or (0.009 < dz < 0.022 and abs(c.x) < 0.028)
+        if jaw:
+            out["janggut"] = JANGGUT * min(1.0, (0.075 - abs(c.x)) / 0.02)
     q = (c.x / 0.026) ** 2 + ((c.z - mz) / 0.011) ** 2
     if q < 1 and c.y < mid.y:
         out["bibir"] = min(1.0, (1 - q) * 1.8)
     return out
-TINT = {"alis": np.array(srgb("#24180f"), np.float32), "kelopak": base * 0.8, "bibir": np.array([0.6, 0.34, 0.31], np.float32) * (base / base.max())}
+TINT = {"janggut": np.array(srgb("#2a211c"), np.float32), "alis": np.array(srgb("#24180f"), np.float32), "kelopak": base * 0.8, "bibir": np.array([0.6, 0.34, 0.31], np.float32) * (base / base.max())}
 PV = [paint_val(v.co) for v in me.vertices]
 uvl = me.uv_layers[0].data
 def raster(tri_uv, vals, col, amax):
@@ -290,7 +297,7 @@ for poly in me.polygons:
         for k2 in range(1, len(vs) - 1):
             tri = (0, k2, k2 + 1)
             raster([tuple(uvl[lis[t]].uv) for t in tri], [PV[vs[t]].get(key, 0.0) for t in tri], TINT[key],
-                   {"alis": 0.85, "kelopak": 0.5, "bibir": 0.55}[key])
+                   {"alis": 0.85, "kelopak": 0.5, "bibir": 0.55, "janggut": 1.0}[key])
 print("TINT", tinted)
 # soften
 from PIL import Image, ImageFilter

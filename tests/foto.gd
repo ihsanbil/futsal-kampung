@@ -2,6 +2,7 @@ extends Node
 ## Mengambil foto layar di GitHub Actions (layar virtual) supaya tampilan bisa dicek tanpa tablet.
 
 const App = preload("res://scripts/main.gd")
+const Lap = preload("res://scripts/field.gd")
 
 var dir := ""
 var app = null
@@ -101,6 +102,18 @@ func _ready() -> void:
 	m.cam.look_at(m.human.global_position + Vector3(0, 1.0, 0), Vector3.UP)
 	await _wait(0.2)
 	await _shot("13e-arena-dekat")
+	# wajah-wajah pemain dari dekat
+	var k := 0
+	for pl in m.team_players[0]:
+		m.cam.global_position = pl.global_position + Vector3(0.0, 1.75, 1.3)
+		m.cam.look_at(pl.global_position + Vector3(0, 1.62, 0), Vector3.UP)
+		await _wait(0.15)
+		await _shot("13f-wajah-%d" % k)
+		k += 1
+	m.cam.global_position = Vector3(-4, 3.0, 2)
+	m.cam.look_at(Vector3(-2, 1.0, -Lap.HZ), Vector3.UP)
+	await _wait(0.15)
+	await _shot("13g-wasit")
 	m.set_process(true)
 	# latihan
 	app._main_latihan("oper")

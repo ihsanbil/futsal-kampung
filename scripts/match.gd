@@ -10,6 +10,7 @@ signal keluar(tujuan: String)
 const Pemain = preload("res://scripts/player.gd")
 const Bola = preload("res://scripts/ball.gd")
 const Lapangan = preload("res://scripts/field.gd")
+const Wasit = preload("res://scripts/referee.gd")
 const Efek = preload("res://scripts/fx.gd")
 const Hud = preload("res://scripts/hud.gd")
 const IconButton = preload("res://scripts/icon_button.gd")
@@ -99,6 +100,10 @@ func _ready() -> void:
 	add_child(ball)
 	ball.setup()
 	_spawn_teams()
+	if mode == "laga":
+		var wasit = Wasit.new()
+		add_child(wasit)
+		wasit.setup(self)
 	_markers()
 	_layer = CanvasLayer.new()
 	_layer.process_mode = Node.PROCESS_MODE_ALWAYS

@@ -55,8 +55,8 @@ static func build(root: Node3D, light_quality := 1) -> void:
 	arena.name = "Arena"
 	root.add_child(arena)
 	# lantai dan lantai luar
-	var floor_m := mat(Color("2b5fb4"), 0.35)
-	floor_m.metallic_specular = 0.6
+	var floor_m := mat(Color("1f4c9c"), 0.55)
+	floor_m.metallic_specular = 0.35
 	var fl := box(arena, Vector3(HX * 2 + 4, 0.1, HZ * 2 + 4), Vector3(0, -0.05, 0), floor_m)
 	fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	box(arena, Vector3(80, 0.1, 60), Vector3(0, -0.07, 0), mat(Color("1a2d52"), 0.6))
@@ -210,7 +210,7 @@ static func _stands(parent: Node) -> void:
 static func _lights(root: Node3D, q: int) -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-62, -28, 0)
-	sun.light_energy = 1.25
+	sun.light_energy = 1.0
 	sun.shadow_enabled = q > 0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 45.0
@@ -226,7 +226,7 @@ static func _lights(root: Node3D, q: int) -> void:
 	env.background_color = Color("0b1220")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.62, 0.68, 0.82)
-	env.ambient_light_energy = 0.75
+	env.ambient_light_energy = 0.6
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.05
 	var we := WorldEnvironment.new()

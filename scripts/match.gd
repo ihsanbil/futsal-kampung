@@ -61,7 +61,7 @@ func _ready() -> void:
 	Efek.enabled = true
 	Lapangan.build(self, Settings.quality)
 	cam = Camera3D.new()
-	cam.fov = 40.0
+	cam.fov = 37.0
 	cam.far = 200.0
 	add_child(cam)
 	cam.current = true
@@ -888,15 +888,15 @@ func _show_end_panel() -> void:
 	_end_panel = _panel([["ulang", Color("1f7ae0"), _restart], ["rumah", Color("c8102e"), _quit]])
 
 func _panel(items: Array) -> Control:
+	var vs := get_viewport().get_visible_rect().size
 	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.size = vs
 	root.process_mode = Node.PROCESS_MODE_ALWAYS
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.45)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.size = vs
 	root.add_child(dim)
 	var row := HBoxContainer.new()
-	row.set_anchors_preset(Control.PRESET_CENTER)
 	row.add_theme_constant_override("separation", 40)
 	root.add_child(row)
 	for it in items:
@@ -907,7 +907,7 @@ func _panel(items: Array) -> Control:
 		b.pressed.connect(it[2])
 		row.add_child(b)
 	_layer.add_child(root)
-	row.position = (get_viewport().get_visible_rect().size - row.get_combined_minimum_size()) * 0.5 + Vector2(0, 60)
+	row.position = (vs - row.get_combined_minimum_size()) * 0.5 + Vector2(0, 60)
 	return root
 
 func _restart() -> void:

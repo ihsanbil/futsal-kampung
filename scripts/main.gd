@@ -48,7 +48,7 @@ func show_menu() -> void:
 	var layer := CanvasLayer.new()
 	root.add_child(layer)
 	var ui := Control.new()
-	ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui.size = get_viewport().get_visible_rect().size
 	layer.add_child(ui)
 	var title := Label.new()
 	title.text = "FUTSAL KAMPUNG"
@@ -110,7 +110,7 @@ func _open_settings() -> void:
 	_menu.add_child(layer)
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.55)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.size = get_viewport().get_visible_rect().size
 	layer.add_child(dim)
 	_settings_panel = dim
 	var panel := PanelContainer.new()
@@ -122,7 +122,6 @@ func _open_settings() -> void:
 	sb.content_margin_top = 24
 	sb.content_margin_bottom = 24
 	panel.add_theme_stylebox_override("panel", sb)
-	panel.set_anchors_preset(Control.PRESET_CENTER)
 	dim.add_child(panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 18)

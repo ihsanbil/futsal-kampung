@@ -69,6 +69,10 @@ func show_msg(t: String, col := Color.WHITE, dur := 2.2) -> void:
 	_msg_t = dur
 
 func _process(dt: float) -> void:
+	var vs := get_viewport_rect().size
+	if size != vs:
+		position = Vector2.ZERO
+		size = vs
 	_clock += dt
 	_msg_t = maxf(0.0, _msg_t - dt)
 	_fps_t += dt
@@ -159,15 +163,16 @@ func _draw() -> void:
 	var panel := StyleBoxFlat.new()
 	panel.bg_color = Color(0.05, 0.08, 0.16, 0.82)
 	panel.set_corner_radius_all(int(12 * kk))
-	var w := 330.0 * kk
+	var w := 360.0 * kk
 	draw_style_box(panel, Rect2(x0, y0, w, h))
 	for t in 2:
 		var tc: Color = game.teams[t]["jersey"]
-		var bx := x0 + (10.0 + t * 200.0) * kk
+		var bx := x0 + (10.0 if t == 0 else 314.0) * kk
 		draw_rect(Rect2(bx, y0 + 10 * kk, 36 * kk, h - 20 * kk), tc)
 		Ikon.draw(self, "bola", Vector2(bx + 18 * kk, y0 + h * 0.5), 26 * kk, Color(1, 1, 1, 0.9))
-		_text(String(game.teams[t]["nama"]), Vector2(bx + (44 if t == 0 else -64) * kk, y0 + h * 0.66), int(22 * kk), Color.WHITE)
-	_text("%d - %d" % [game.score[0], game.score[1]], Vector2(x0 + 110 * kk, y0 + h * 0.72), int(34 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 110 * kk)
+		var lx := x0 + (52.0 if t == 0 else 250.0) * kk
+		_text(String(game.teams[t]["nama"]), Vector2(lx, y0 + h * 0.66), int(22 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 58 * kk)
+	_text("%d - %d" % [game.score[0], game.score[1]], Vector2(x0 + 112 * kk, y0 + h * 0.72), int(34 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 136 * kk)
 	var tbox := Rect2(x0 + w + 8, y0, 120 * kk, h)
 	draw_style_box(panel, tbox)
 	var txt := ""

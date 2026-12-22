@@ -9,7 +9,7 @@ extends SceneTree
 ##   sp sw sr   punggung, ditambahkan di atas panggul
 ##   hp hw hr   kepala terhadap dada (condong badan sudah diimbangi sebagian)
 ##   kaki IK    L_x L_y L_z (pergelangan kaki dari titik diri), L_p (jinjit +), L_w (telapak buka keluar)
-##   kaki FK    L_h (paha maju), L_a (paha buka), L_k (lutut tekuk), L_f (jinjit)
+##   kaki FK    L_h (paha maju), L_a (paha buka), L_k (lutut tekuk), L_f (jinjit), L_t (paha berputar keluar)
 ##   lengan     l_h (ayun depan), l_a (buka samping), l_e (siku tekuk), l_t (putar ke dalam)
 ## Huruf L/l = kiri, R/r = kanan.
 
@@ -25,7 +25,7 @@ const DASAR := {
 	"sp": 6.0, "sw": 0.0, "sr": 0.0, "hp": 0.0, "hw": 0.0, "hr": 0.0,
 	"L_x": 0.13, "L_y": 0.0, "L_z": 0.0, "L_p": 0.0, "L_w": 10.0,
 	"R_x": -0.13, "R_y": 0.0, "R_z": 0.0, "R_p": 0.0, "R_w": 10.0,
-	"L_h": 10.0, "L_a": 5.0, "L_k": 20.0, "L_f": 0.0, "R_h": 10.0, "R_a": 5.0, "R_k": 20.0, "R_f": 0.0,
+	"L_h": 10.0, "L_a": 5.0, "L_k": 20.0, "L_f": 0.0, "L_t": 0.0, "R_h": 10.0, "R_a": 5.0, "R_k": 20.0, "R_f": 0.0, "R_t": 0.0,
 	"l_h": 8.0, "l_a": 14.0, "l_e": 25.0, "l_t": 10.0, "r_h": 8.0, "r_a": 14.0, "r_e": 25.0, "r_t": 10.0,
 }
 
@@ -127,7 +127,7 @@ func _kerangka(P: Dictionary, fk: bool) -> Dictionary:
 		var pole: Vector3
 		var foot_b: Basis
 		if fk:
-			var lr := pel_b * Basis(Vector3.RIGHT, deg_to_rad(-float(P[S + "_h"]))) * Basis(Vector3.BACK, deg_to_rad(sg * float(P[S + "_a"])))
+			var lr := pel_b * Basis(Vector3.RIGHT, deg_to_rad(-float(P[S + "_h"]))) * Basis(Vector3.BACK, deg_to_rad(sg * float(P[S + "_a"]))) * Basis(Vector3.UP, deg_to_rad(sg * float(P[S + "_t"])))
 			d1 = lr * Vector3.DOWN
 			pole = lr * Vector3.BACK
 			var k := deg_to_rad(maxf(1.0, P[S + "_k"]))
@@ -152,7 +152,9 @@ func _kerangka(P: Dictionary, fk: bool) -> Dictionary:
 			var knee := hip + d1 * THIGH
 			d2 = (hip + u * L - knee).normalized()
 		var p1 := (pole - d1 * pole.dot(d1)).normalized()
-		var p2 := (pole - d2 * pole.dot(d2)).normalized()
+		# sisi depan betis ikut berputar bersama lutut; diproyeksikan dari paha, ia terbalik begitu
+		# lutut menekuk lewat 90 derajat
+		var p2 := (p1 * d1.dot(d2) - d1 * p1.dot(d2)).normalized()
 		var ko := hip + d1 * THIGH
 		var ao := ko + d2 * CALF
 		G["thigh_" + s] = Transform3D(_aim("thigh_" + s, "calf_" + s, Vector3.BACK, d1, p1), hip)
@@ -481,11 +483,11 @@ static func _k_sapu() -> Array:
 	# tekel sapu: jatuh ke pinggul kiri, kaki kanan lurus ke depan, tangan kiri menahan, lalu bangkit
 	return _kunci([
 		[0.0, {"pp": 12.0, "sp": 10.0, "L_h": 40.0, "L_k": 70.0, "R_h": 10.0, "R_k": 40.0, "l_h": -20.0, "l_a": 40.0, "l_e": 30.0, "r_h": 40.0, "r_a": 30.0, "r_e": 50.0, "hp": 8.0}],
-		[0.16, {"pp": -46.0, "pr": 16.0, "sp": 26.0, "sr": -6.0, "L_h": 34.0, "L_a": 58.0, "L_k": 116.0, "R_h": 44.0, "R_k": 14.0, "R_f": 10.0, "l_h": -46.0, "l_a": 40.0, "l_e": 16.0, "r_h": 56.0, "r_a": 66.0, "r_e": 20.0, "hp": 12.0}],
-		[0.28, {"pp": -60.0, "pr": 22.0, "sp": 34.0, "L_h": 22.0, "L_a": 74.0, "L_k": 126.0, "R_h": 34.0, "R_k": 5.0, "R_f": 4.0, "l_h": -50.0, "r_h": 62.0, "r_a": 74.0}],
-		[0.6, {"pp": -56.0, "pr": 18.0, "sp": 38.0, "R_h": 38.0, "R_k": 12.0, "r_h": 40.0, "r_a": 60.0}],
-		[0.82, {"pp": -8.0, "pr": 10.0, "sp": 34.0, "L_h": 88.0, "L_a": 14.0, "L_k": 128.0, "R_h": 74.0, "R_k": 92.0, "R_f": 0.0, "l_h": -14.0, "l_a": 30.0, "l_e": 14.0, "r_h": 40.0, "r_a": 30.0, "r_e": 40.0, "hp": 0.0}],
-		[1.02, {"pp": 20.0, "pr": 0.0, "sr": 0.0, "sp": 22.0, "L_h": 66.0, "L_a": 8.0, "L_k": 84.0, "L_f": -10.0, "R_h": 30.0, "R_k": 62.0, "l_h": 24.0, "l_a": 26.0, "l_e": 40.0, "r_h": 0.0, "r_a": 26.0}],
+		[0.16, {"pp": -46.0, "pr": 16.0, "sp": 26.0, "sr": -6.0, "L_h": 30.0, "L_a": 30.0, "L_k": 112.0, "L_t": 60.0, "L_f": 40.0, "R_h": 40.0, "R_k": 14.0, "R_f": 10.0, "l_h": -46.0, "l_a": 40.0, "l_e": 16.0, "r_h": 56.0, "r_a": 66.0, "r_e": 20.0, "hp": 12.0}],
+		[0.28, {"pp": -60.0, "pr": 22.0, "sp": 34.0, "L_h": 28.0, "L_a": 34.0, "L_k": 122.0, "L_t": 86.0, "R_h": 27.0, "R_k": 5.0, "R_f": 4.0, "l_h": -50.0, "r_h": 62.0, "r_a": 74.0}],
+		[0.6, {"pp": -56.0, "pr": 18.0, "sp": 38.0, "R_h": 30.0, "R_k": 10.0, "r_h": 40.0, "r_a": 60.0}],
+		[0.82, {"pp": -8.0, "pr": 10.0, "sp": 34.0, "L_h": 88.0, "L_a": 14.0, "L_k": 128.0, "L_t": 10.0, "L_f": 0.0, "R_h": 74.0, "R_k": 92.0, "R_f": 0.0, "l_h": -14.0, "l_a": 30.0, "l_e": 14.0, "r_h": 40.0, "r_a": 30.0, "r_e": 40.0, "hp": 0.0}],
+		[1.02, {"pp": 20.0, "pr": 0.0, "sr": 0.0, "sp": 22.0, "L_h": 66.0, "L_a": 8.0, "L_k": 84.0, "L_t": 0.0, "L_f": -10.0, "R_h": 30.0, "R_k": 62.0, "l_h": 24.0, "l_a": 26.0, "l_e": 40.0, "r_h": 0.0, "r_a": 26.0}],
 		[1.2, {"pp": 6.0, "sp": 8.0, "L_h": 16.0, "L_a": 5.0, "L_k": 26.0, "L_f": 0.0, "R_h": 12.0, "R_k": 24.0, "l_h": 8.0, "l_a": 16.0, "r_h": 8.0, "r_a": 16.0}],
 	])
 

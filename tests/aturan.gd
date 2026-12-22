@@ -1,0 +1,113 @@
+extends Node
+## Tes aturan laga dengan susunan pemain yang sudah pasti: rebutan, sapuan, pelanggaran, geledek, kiper.
+## Jalankan: godot --headless --fixed-fps 60 --path . res://tests/aturan.tscn
+const Match = preload("res://scripts/match.gd")
+var m
+var _gagal := 0
+
+func _cek(benar: bool, ket: String) -> void:
+	print("ATURAN: ", "benar  " if benar else "GAGAL  ", ket)
+	if not benar:
+		_gagal += 1
+
+func _tunggu(d: float) -> void:
+	for i in int(d * 60.0):
+		await get_tree().physics_frame
+
+## Laga baru yang sudah berjalan, semua pemain dipinggirkan supaya tidak ikut campur.
+func _baru() -> void:
+	if m != null:
+		m.queue_free()
+		await _tunggu(0.05)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	m = Match.new({"mode": "laga", "lapangan": "gang", "tim": [Data.tim_laga(Data.tim_awal()), Data.tim_laga(Data.lawan(2, 2, rng))]})
+	add_child(m)
+	m.set_process(false)
+	m._on_press("oper")
+	await _tunggu(1.2)
+	m._antre.clear()
+	m.ball.holder = null
+	m.state = "play"
+	for p in m.players:
+		p.stun = 0.0
+		p.tackle_cool = 0.0
+		if p.role != 0:
+			p.taruh(Vector3(-15.0 + p.role * 1.5, 0, 8.5 if p.team == 0 else -8.5), Vector3(1, 0, 0))
+
+func _bola_ke(p, pos: Vector3, hadap: Vector3) -> void:
+	p.taruh(pos, hadap)
+	m.ball.place(pos + hadap * 0.5)
+	m._give(p)
+
+## Penggiring lawan menghadap kiri; perebut dari sudut tertentu. Mengembalikan pemegang bola sesudahnya.
+func _rebut(jarak: Vector3, hadap: Vector3) -> Dictionary:
+	await _baru()
+	var c = m.role_of(1, 4)
+	var a = m.role_of(0, 4)
+	_bola_ke(c, Vector3.ZERO, Vector3(-1, 0, 0))
+	a.taruh(jarak, hadap)
+	m.human = a
+	var nilai: String = m.nilai_rebut(a)
+	m.try_tackle(a, false)
+	await _tunggu(0.3)
+	return {"nilai": nilai, "lepas": m.ball.holder != c, "langgar": m.langgar[0]}
+
+func _sapu(asal: Vector3, hadap: Vector3, tempat := Vector3.ZERO, sudah := 0) -> void:
+	await _baru()
+	var c = m.role_of(1, 4)
+	var a = m.role_of(0, 4)
+	m.langgar[0] = sudah
+	_bola_ke(c, tempat, Vector3(-1, 0, 0))
+	a.taruh(tempat + asal, hadap)
+	m.human = a
+	m.slide(a)
+	await _tunggu(0.35)
+
+func _ready() -> void:
+	seed(5)
+	var r: Dictionary = await _rebut(Vector3(-1.3, 0, 0.1), Vector3(1, 0, 0))
+	_cek(r["nilai"] in ["bersih", "colek"] and r["lepas"], "rebut dari depan berhasil (%s)" % r["nilai"])
+	r = await _rebut(Vector3(0.45, 0, 0), Vector3(-1, 0, 0))
+	_cek(r["nilai"] == "tertutup" and not r["lepas"], "rebut dari belakang tertutup badan (%s)" % r["nilai"])
+	r = await _rebut(Vector3(-4.0, 0, 0), Vector3(1, 0, 0))
+	_cek(r["nilai"] == "jauh" and not r["lepas"] and r["langgar"] == 0, "rebut dari jauh meleset tanpa pelanggaran")
+
+	await _sapu(Vector3(-2.0, 0, 0), Vector3(1, 0, 0))
+	_cek(m.langgar[0] == 0 and m.ball.holder != m.role_of(1, 4), "sapu dari depan kena bola dan bersih")
+	await _sapu(Vector3(1.6, 0, 0), Vector3(-1, 0, 0))
+	_cek(m.langgar[0] == 1 and m._jenis_mati == "bebas", "sapu dari belakang: pelanggaran, tendangan bebas")
+	await _sapu(Vector3(1.6, 0, 0), Vector3(-1, 0, 0), Vector3.ZERO, m.BATAS_LANGGAR)
+	_cek(m._jenis_mati == "sepuluh", "pelanggaran keempat: titik 10 meter")
+	await _sapu(Vector3(1.6, 0, 0), Vector3(-1, 0, 0), Vector3(-17.0, 0, 0))
+	_cek(m._jenis_mati == "penalti", "pelanggaran di kotak sendiri: penalti")
+	await _tunggu(9.0)
+	_cek(m.shots > 0 or m.state != "setpiece", "komputer menendang penaltinya (keadaan %s)" % m.state)
+
+	await _baru()
+	var a = m.role_of(0, 4)
+	m.human = a
+	_bola_ke(a, Vector3(8, 0, 0), Vector3(1, 0, 0))
+	m.semangat[0] = 1.0
+	_cek(m.geledek_siap(0), "geledek siap saat meter penuh")
+	m.shoot(a, 0.7)
+	await _tunggu(1.0)
+	_cek(m._last_kind == "geledek" or m.geledek_pakai[0], "tembakan dengan meter penuh jadi geledek")
+	m.semangat[0] = 1.0
+	_cek(not m.geledek_siap(0), "geledek hanya sekali tiap laga")
+
+	# tenaga penuh melambung di atas mistar, tenaga sedang ke tengah ditangkap kiper
+	for u in [[1.0, false, "tenaga penuh melambung"], [0.5, false, "tembakan pelan ke tengah ditahan kiper"]]:
+		await _baru()
+		a = m.role_of(0, 4)
+		m.human = a
+		_bola_ke(a, Vector3(9.5, 0, 0), Vector3(1, 0, 0))
+		await _tunggu(0.4)
+		m.hud.joy = Vector2(1, 0)
+		m.shoot(a, u[0])
+		await _tunggu(1.6)
+		_cek((m.score[0] > 0) == u[1], u[2] + " (%s)" % str(m.shot_eval.values()))
+
+	m.queue_free()
+	print("ATURAN: SELESAI" if _gagal == 0 else "ATURAN: %d GAGAL" % _gagal)
+	get_tree().quit(0 if _gagal == 0 else 1)

@@ -51,6 +51,8 @@ var action_t := 0.0
 var dive_t := 0.0
 var dive_side := 0.0
 var dive_laju := 4.7
+var rebut_t := 0.0        # kaki sedang menjulur merebut bola
+var kebal_t := 0.0        # baru menguasai bola, belum bisa direbut
 var siap := false         # sedang mengayun kaki, bola belum lepas
 var arah_tendang := Vector3.ZERO
 var tunggu := false       # sudah di posisi, jangan bergeser untuk selisih kecil
@@ -346,6 +348,7 @@ func taruh(p: Vector3, arah := Vector3.ZERO) -> void:
 	slide_t = 0.0
 	dive_t = 0.0
 	siap = false
+	rebut_t = 0.0
 	hadap = null
 	if arah.length() > 0.01:
 		face_dir(arah)
@@ -403,7 +406,7 @@ func _physics_process(dt: float) -> void:
 		slide_t -= dt
 		v = facing * lerpf(1.2, 8.8, pow(clampf(slide_t / 0.55, 0.0, 1.0), 0.8))
 		if slide_t <= 0.0:
-			stun = 0.55
+			stun = 0.75
 	elif dive_t > 0.0:
 		dive_t -= dt
 		v = Vector3(0, 0, dive_side * dive_laju * lerpf(0.6, 1.4, clampf(dive_t / 0.42, 0.0, 1.0)))
@@ -481,12 +484,9 @@ func _condong(dt: float, a: Vector3) -> void:
 	model.rotation.x = -_lean.x
 	model.rotation.z = -_lean.y
 
-func _update_anim(dt: float) -> void:
-	if tree == null or game == null:
-		return
+## Fase langkah kaki. Bola saat digiring ikut fase ini, jadi dipisah dari pose agar bisa diuji tanpa gambar.
+func maju_fase(dt: float) -> float:
 	var s := flat_speed()
-	var with_ball: bool = game.ball.holder == self and not game.ball.in_hands
-	_ball_w = move_toward(_ball_w, 1.0 if with_ball else 0.0, dt * 6.0)
 	var vb := Vector2(velocity.dot(kiri()), velocity.dot(facing))
 	# berputar di tempat memakai langkah geser kecil, bukan meluncur
 	if s < 1.0:
@@ -496,6 +496,15 @@ func _update_anim(dt: float) -> void:
 	_move_w = move_toward(_move_w, clampf((laju - 0.15) / 0.75, 0.0, 1.0), dt * 6.0)
 	if _move_w > 0.001:
 		gait_phase = fposmod(gait_phase + dt * _irama(_blend, laju) / CYCLE, 1.0)
+	return laju
+
+func _update_anim(dt: float) -> void:
+	if tree == null or game == null:
+		return
+	var s := flat_speed()
+	var with_ball: bool = game.ball.holder == self and not game.ball.in_hands
+	_ball_w = move_toward(_ball_w, 1.0 if with_ball else 0.0, dt * 6.0)
+	var laju := maju_fase(dt)
 	_idle_t += dt
 	_tegang_w = move_toward(_tegang_w, tegang, dt * 3.0)
 	_lapis_w = move_toward(_lapis_w, 1.0 if lapis_lengan != "" else 0.0, dt * 7.0)

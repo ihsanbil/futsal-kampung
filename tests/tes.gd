@@ -13,7 +13,9 @@ func _m():
 	return _app._match
 
 func _ready() -> void:
+	# besar langkah fisika ikut dikalikan time_scale; tick dinaikkan supaya tetap 1/60 detik
 	Engine.time_scale = 3.0
+	Engine.physics_ticks_per_second = 180
 	Settings.half_minutes = 2
 	_app = App.new()
 	add_child(_app)

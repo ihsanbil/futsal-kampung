@@ -127,7 +127,7 @@ func lawan(tingkat: int, i: int, rng: RandomNumberGenerator) -> Dictionary:
 		"id": "ai%d_%d" % [tingkat, i], "nama": nama, "kode": kode_dari(nama),
 		"jersey": j, "celana": celana, "kaos": j, "kiper": kiper,
 		"logo_bentuk": i % 3, "logo_warna": PALETTE[(i + 4) % PALETTE_FREE],
-		"pemain": pemain, "motif": (i + tingkat) % 5, "gaya": GAYA.keys()[(i + tingkat) % 4], "benih": i * 3 + tingkat, "kekuatan": clampf(0.12 + 0.17 * (tingkat - 1) + rng.randf_range(-0.08, 0.12), 0.0, 1.0),
+		"pemain": pemain, "motif": (i + tingkat) % 5, "gaya": GAYA.keys()[(i + tingkat) % 4], "benih": i * 3 + tingkat, "kekuatan": clampf(0.07 + 0.145 * (tingkat - 1) + rng.randf_range(-0.05, 0.09), 0.0, 1.0),
 	}
 
 static func warna(hex) -> Color:

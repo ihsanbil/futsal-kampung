@@ -78,8 +78,8 @@ func show_msg(t: String, col := Color.WHITE, dur := 2.2) -> void:
 	_msg_t = dur
 
 ## Spanduk gol turun dari atas layar.
-func gol(tim: Dictionary, nama: String, no: int, geledek: bool) -> void:
-	_gol = {"tim": tim, "nama": nama, "no": no, "geledek": geledek}
+func gol(tim: Dictionary, nama: String, no: int, geledek: bool, cara := "") -> void:
+	_gol = {"tim": tim, "nama": nama, "no": no, "geledek": geledek, "cara": cara}
 	_gol_t = 0.0
 
 ## Terpal bergaris menutup layar; isi ditata ulang di baliknya, lalu terpal dibuka lagi.
@@ -243,6 +243,12 @@ func _papan_skor(kk: float) -> void:
 	_kotak(Rect2(x + w + 6, y, 92 * kk, h), UI.TINTA)
 	_text("%d:%02d" % [int(c) / 60, int(c) % 60], Vector2(x + w + 6, y + h * 0.52), int(22 * kk), UI.KAIN, HORIZONTAL_ALIGNMENT_CENTER, 92 * kk, false)
 	_text("Babak %d" % game.half, Vector2(x + w + 6, y + h * 0.86), int(12 * kk), UI.KUNYIT, HORIZONTAL_ALIGNMENT_CENTER, 92 * kk, false)
+	# pelanggaran babak ini: tiga titik; yang keempat berbuah tendangan 10 meter
+	for t in 2:
+		for i in game.BATAS_LANGGAR:
+			var titik := Vector2(x + (20.0 + i * 17.0 if t == 0 else w / kk - 20.0 - i * 17.0) * kk, y + h + 12.0 * kk)
+			draw_circle(titik, 7.5 * kk, UI.TINTA)
+			draw_circle(titik, 5.2 * kk, UI.CABAI if game.langgar[t] > i else Color(UI.KAIN, 0.7))
 	if game.pen_kicks[0] > 0:
 		_kotak(Rect2(x + 96 * kk, y + h - 2, 120 * kk, 30 * kk), UI.KUNYIT)
 		_text("Penalti %d-%d" % [game.pen[0], game.pen[1]], Vector2(x + 96 * kk, y + h + 19 * kk), int(15 * kk), UI.TINTA, HORIZONTAL_ALIGNMENT_CENTER, 120 * kk, false)
@@ -279,27 +285,46 @@ func _stik(kk: float) -> void:
 
 func _tombol(kk: float) -> void:
 	var bertahan: bool = game.human != null and game.ball.holder != game.human
-	var siap: bool = game.semangat[0] >= 1.0
+	var siap: bool = game.geledek_siap(0)
+	var rebut: String = game.nilai_rebut(game.human) if bertahan else ""
+	var penalti: bool = game.sedang_penalti()
+	var lawan = game.ball.holder
+	var rawan: bool = bertahan and lawan != null and lawan.team == 1 and not game.ball.in_hands and \
+		game.flat_dist(game.human.global_position, lawan.global_position) < 3.0 and game.dari_belakang(game.human, lawan)
 	for n in BTN:
 		var c := btn_center(n)
 		var r := btn_radius(n)
 		var b: Dictionary = BTN[n]
 		var tekan := is_down(n)
 		var col: Color = b["col"]
+		var fg: Color = UI.TINTA if n == "lari" else UI.KAIN
 		var icon: String = BERTAHAN[n][0] if bertahan else b["icon"]
 		var teks: String = BERTAHAN[n][1] if bertahan else b["teks"]
-		if n == "tendang" and siap:
+		if bertahan and (n == "tendang" or n == "terobos"):
+			# tombol memberi tahu kapan rebutan akan berhasil, jadi gagal selalu ada sebabnya
+			if n == "tendang" and rebut in ["bersih", "colek"]:
+				col = UI.KUNYIT if rebut == "bersih" else Color("f07a1a")
+				fg = UI.TINTA if rebut == "bersih" else UI.KAIN
+				draw_circle(c, r + (9.0 + 4.0 * sin(_clock * 16.0)) * kk, Color(UI.KAIN, 0.85))
+			elif n == "tendang" and rebut == "tertutup":
+				teks = "TERTUTUP"
+			elif n == "terobos" and rawan:
+				teks = "RAWAN"
+				col = Color("8a8f8c")
+		var mati: bool = penalti and n != "tendang"
+		if mati:
+			col = Color("6d716f")
+			fg = Color(UI.KAIN, 0.5)
+		if n == "tendang" and siap and not bertahan:
 			col = UI.CABAI.lerp(Color("ff8a00"), 0.5 + 0.5 * sin(_clock * 9.0))
-			if not bertahan:
-				teks = "GELEDEK"
+			teks = "GELEDEK"
 		var turun := Vector2(0, 5 * kk) if tekan else Vector2.ZERO
 		draw_circle(c + Vector2(0, 6 * kk), r, Color(UI.TINTA, 0.75))
 		draw_circle(c + turun, r, Color(UI.TINTA, 0.9))
 		draw_circle(c + turun, r - 3.0 * kk, Color(col, 0.98 if tekan else 0.86))
-		var fg := UI.TINTA if n == "lari" else UI.KAIN
 		Ikon.draw(self, icon, c + turun + Vector2(0, -r * 0.16), r * 0.82, fg)
 		_text(teks, c + turun + Vector2(-r, r * 0.62), int(r * (0.25 if teks.length() > 6 else 0.29)), fg, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, false)
-		if game.wants_action_hint() and (n == "oper" or n == "tendang"):
+		if game.wants_action_hint() and not mati and (n == "oper" or n == "tendang"):
 			var pulse := 0.5 + 0.5 * sin(_clock * 6.0)
 			draw_arc(c, r + 8 * kk + pulse * 6 * kk, 0, TAU, 48, Color(UI.KAIN, 0.5 + 0.4 * pulse), 4.0, true)
 	# semangat warga mengelilingi tombol tembak
@@ -308,12 +333,30 @@ func _tombol(kk: float) -> void:
 	if game.mode == "laga":
 		draw_arc(ct, rt, 0, TAU, 56, Color(UI.TINTA, 0.55), 11.0 * kk, true)
 		if game.semangat[0] > 0.01:
-			draw_arc(ct, rt, -PI / 2, -PI / 2 + TAU * game.semangat[0], 56, UI.KUNYIT, 7.0 * kk, true)
+			# sesudah geledek terpakai, sorakan tetap menambah napas pemain
+			draw_arc(ct, rt, -PI / 2, -PI / 2 + TAU * game.semangat[0], 56, UI.KUNYIT if not game.geledek_pakai[0] else Color("3ecf6e"), 7.0 * kk, true)
 	if game.charge >= 0.0 and game.human != null:
+		_bidikan(kk)
 		var hp: Vector2 = game.screen_pos(game.human.global_position + Vector3(0, 2.5, 0))
 		var br := Rect2(hp + Vector2(-46, -10) * kk, Vector2(92, 16) * kk)
 		_kotak(br, UI.TINTA, 6, 0)
 		draw_rect(Rect2(br.position + Vector2(3, 3) * kk, Vector2(86 * game.charge, 10) * kk), UI.KUNYIT.lerp(UI.CABAI, game.charge))
+		# lewat garis ini bola melambung di atas mistar
+		draw_rect(Rect2(br.position + Vector2(3 + 86 * 0.93, 1) * kk, Vector2(2.5, 14) * kk), UI.KAIN)
+
+## Titik jatuh tembakan di mulut gawang: kiri kanan mengikuti stik, tinggi mengikuti tenaga.
+func _bidikan(kk: float) -> void:
+	var t: Vector3 = game.titik_bidik()
+	if game.cam.is_position_behind(t):
+		return
+	var p: Vector2 = game.screen_pos(t)
+	if not get_viewport_rect().has_point(p):
+		return
+	var masuk: bool = t.y < game.GOAL_H - 0.1
+	var col: Color = UI.KUNYIT if masuk else UI.CABAI
+	draw_arc(p, 15.0 * kk, 0, TAU, 32, UI.TINTA, 8.0 * kk, true)
+	draw_arc(p, 15.0 * kk, 0, TAU, 32, col, 4.0 * kk, true)
+	draw_circle(p, 4.0 * kk, col)
 
 func _pemain(kk: float) -> void:
 	if game.human == null:
@@ -338,7 +381,7 @@ func _pesan(kk: float) -> void:
 		var tim: Dictionary = _gol["tim"]
 		UI.gambar_spanduk(self, r, UI.KAIN, 12.0 * kk, _clock * 3.0, 200.0 * kk)
 		UI.tulis_judul(self, "GOL!" if not _gol["geledek"] else "GOL GELEDEK!", Vector2(r.position.x, y + (112.0 if not _gol["geledek"] else 98.0) * kk), w, int((96 if not _gol["geledek"] else 58) * kk), UI.KUNYIT if (tim["jersey"] as Color).get_luminance() > 0.6 else tim["jersey"])
-		_text("%d  %s   ·   %s" % [_gol["no"], _gol["nama"], tim["nama"]], Vector2(r.position.x, y + 158 * kk), int(25 * kk), UI.TINTA, HORIZONTAL_ALIGNMENT_CENTER, w, false)
+		_text("%d  %s   ·   %s" % [_gol["no"], _gol["nama"], String(_gol["cara"]).capitalize() if _gol["cara"] != "" and not _gol["geledek"] else tim["nama"]], Vector2(r.position.x, y + 158 * kk), int(25 * kk), UI.TINTA, HORIZONTAL_ALIGNMENT_CENTER, w, false)
 	elif _msg_t > 0.0:
 		var a := clampf(_msg_t / 0.3, 0.0, 1.0)
 		var sz := int((58 if _msg.length() > 9 else 84) * kk)

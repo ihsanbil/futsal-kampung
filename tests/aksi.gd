@@ -76,7 +76,7 @@ func _ready() -> void:
 	m._slides()
 	_cek(a.aksi_nama == "jatuh" and a.stun > 1.0, "sapuan: lawan %s" % a.aksi_nama)
 	# semua selebrasi berjalan, lalu kickoff bersih
-	for g in ["lutut", "samba", "bola", "ejek", "pukul", "salto_gol"]:
+	for g in ["lutut", "samba", "bola", "ejek", "pukul", "salto_gol", "bangga", "lambai"]:
 		a = await _baru()
 		m.ball.last_touch = a
 		m._goal(0)

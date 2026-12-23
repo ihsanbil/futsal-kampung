@@ -161,6 +161,7 @@ func _ready() -> void:
 	if teams.size() > 0:
 		Lapangan.warna_rumah = teams[0]["jersey"]
 	Lapangan.build(self, Settings.quality, String(cfg.get("lapangan", "arena")))
+	lancar.pasang.call_deferred()
 	cam = Camera3D.new()
 	cam.fov = 37.0
 	cam.far = 420.0
@@ -619,7 +620,7 @@ func _goal(team: int) -> void:
 	semangat[team] = minf(1.0, semangat[team] + 0.14)
 	semangat[1 - team] = minf(1.0, semangat[1 - team] + 0.12)
 	_efek_gol(team, ball.global_position, ball.linear_velocity)
-	var jenis := ["salto_gol", "lutut", "lutut", "samba", "bola", "ejek"]
+	var jenis := ["salto_gol", "lutut", "lutut", "samba", "bola", "ejek", "bangga", "lambai"]
 	if scorer.global_position.z < 1.0:
 		jenis.append_array(["pukul", "pukul"])
 	_gaya_rayakan = jenis[rng.randi_range(0, jenis.size() - 1)]
@@ -754,7 +755,7 @@ func _langkah_rayakan(p, hadap: Vector3) -> void:
 				p.mulai_juggling()
 			_:
 				p.aksi(gaya)
-		_rayakan_akhir = {"lutut": 1.5, "bola": 2.4, "salto_gol": 1.1, "ejek": 2.0, "pukul": 1.0, "samba": 2.0}.get(gaya, 1.5)
+		_rayakan_akhir = {"lutut": 1.5, "bola": 2.4, "salto_gol": 1.1, "ejek": 2.0, "pukul": 1.0, "samba": 2.0, "bangga": 1.4, "lambai": 1.9}.get(gaya, 1.5)
 		if gaya == "pukul":
 			for t in [0.32, 0.62]:
 				get_tree().create_timer(t, false).timeout.connect(func() -> void: _efek("papan", p.global_position + p.facing * 0.7 + Vector3(0, 0.95, 0)))
@@ -2167,6 +2168,7 @@ func _process(dt: float) -> void:
 	Lapangan.langkah_jaring(dt)
 	Suara.sorak_latar((0.3 + 0.7 * _riuh) if mode == "laga" else 0.12)
 	_update_camera(dt)
+	_cek_tampak()
 	_update_markers()
 	if _garis == null:
 		_garis = Jejak.new()
@@ -2174,6 +2176,17 @@ func _process(dt: float) -> void:
 		add_child(_garis)
 	_garis.langkah(dt)
 	lancar.langkah(dt / maxf(0.05, Engine.time_scale))
+
+## Pemain di luar layar tidak perlu dihaluskan tiap bingkai.
+func _cek_tampak() -> void:
+	var ke := cam.global_transform.affine_inverse()
+	var vs := get_viewport().get_visible_rect().size
+	var ty := tan(deg_to_rad(cam.fov * 0.5))
+	var tx := ty * vs.x / maxf(vs.y, 1.0)
+	for p in players:
+		var q: Vector3 = ke * (p.global_position + Vector3(0, 0.9, 0))
+		p.jauh = -q.z * cam.fov / 40.0
+		p.tampak = q.z < 1.5 and absf(q.x) < -q.z * tx + 2.4 and absf(q.y) < -q.z * ty + 2.4
 
 func _pos(n: Node3D) -> Vector3:
 	return n.get_global_transform_interpolated().origin if n.is_inside_tree() else n.position
@@ -2466,7 +2479,8 @@ func _atur_kamera() -> void:
 
 func _exit_tree() -> void:
 	Mabar.siaran = false
-	get_viewport().scaling_3d_scale = 1.0
+	get_viewport().scaling_3d_scale = Lancar.batas()
+	Settings.save_settings()
 	Engine.time_scale = 1.0 if not auto else Engine.time_scale
 	Suara.sorak_latar(0.0)
 

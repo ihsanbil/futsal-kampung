@@ -27,6 +27,8 @@ Memeriksa laganya:
 | `godot --headless --fixed-fps 60 --path . res://tests/tes.tscn` | Semua layar, karier, adu penalti, latihan |
 | `godot --headless --fixed-fps 60 --path . res://tests/gaya.tscn` | 29 gocekan, juggling, salto, dan sudut leher semua gerakan |
 | `godot --headless --fixed-fps 60 --path . res://tests/aksi.tscn` | Operan gaya, adu bahu, potong operan, dan selebrasi |
+| `godot --headless --path . res://tests/lancar.tscn` | Pengatur kelancaran, dengan meniru HP lemah |
+| `godot --headless --path . res://tests/tangan.tscn` | Jari tidak meloncat atau menekuk berlebihan |
 | `godot --headless --fixed-fps 60 --path . res://tests/aturan.tscn` | Rebut, sapu, pelanggaran, gocek, geledek, kiper |
 | `ROBOT=wajar TINGKAT=3 LAGA=4 godot --headless --fixed-fps 60 --path . res://tests/ukur_laga.tscn` | Statistik laga; robot: wajar, gocek, curang, serbu, sapu, diam, kosong untuk komputer lawan komputer |
 | `MODE=penalti godot --headless --fixed-fps 60 --path . res://tests/ukur_tembak.tscn` | Berapa tembakan masuk per arah dan tenaga |

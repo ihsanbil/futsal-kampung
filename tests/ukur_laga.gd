@@ -4,6 +4,7 @@ extends Node
 ## ROBOT=kosong (komputer lawan komputer) atau cara main pengganti jari kamu:
 ##   sapu (selalu menyapu), serbu (lari lurus lalu tembak), wajar (membidik dan mengoper), diam (tidak menyentuh layar).
 ## BABAK=0,5,29 mengukur babak mode Tantangan itu, LAGA kali masing-masing, dan mencetak bintangnya. JURUS=lem,palu LATIH=0..5
+## LEVEL=0 mudah, 1 normal, 2 sulit.
 ## Jalankan: LAGA=4 godot --headless --fixed-fps 60 --path . res://tests/ukur_laga.tscn
 const Jenjang = preload("res://scripts/jenjang.gd")
 const App = preload("res://scripts/main.gd")
@@ -45,6 +46,9 @@ func _mulai() -> void:
 		app.free()
 		cfg["babak"] = babak
 		cfg["babak_detik"] = float(Jenjang.BABAK[babak]["detik"])
+	Settings.level = int(_env("LEVEL", "1"))
+	if daftar.is_empty():
+		cfg["tim"][1]["kekuatan"] = Settings.kuat_lawan(cfg["tim"][1]["kekuatan"])
 	cfg["tim"][0]["jurus"] = Array(OS.get_environment("JURUS").split(",", false))
 	m = Match.new(cfg)
 	add_child(m)

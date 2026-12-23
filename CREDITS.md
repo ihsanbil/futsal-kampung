@@ -11,6 +11,8 @@
 - Suara dibuat sendiri dengan sintesis (tools/bikin_suara.py).
 - Huruf judul: Bowlby One, Vernon Adams, SIL Open Font License 1.1 (assets/font/OFL-BowlbyOne.txt).
 - Huruf isi: Plus Jakarta Sans, Tokotype, SIL Open Font License 1.1 (assets/font/OFL-PlusJakartaSans.txt).
+- Gerak jari tangan: Handcraft, Copyright (c) 2026 Kevin Ngo, lisensi MIT (assets/LISENSI-Handcraft.txt, https://github.com/kevintngo/handcraft).
+  Dipindahkan ke kerangka pemain dengan tools/bake_tangan.gd.
 - Engine: Godot Engine (MIT).
 
 ## Gerak pemain (`assets/gerakan.res`, `tools/rekaman.json`)

@@ -29,7 +29,7 @@ uniform sampler2D halus_a : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D halus_n : filter_linear_mipmap, repeat_enable;
 uniform sampler2D retak : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D retak_n : filter_linear_mipmap, repeat_enable;
-uniform sampler2D peta : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D peta : filter_linear_mipmap, repeat_disable;
 uniform sampler2D langit : source_color, filter_linear_mipmap, repeat_enable;
 
 varying vec2 p;
@@ -113,11 +113,13 @@ void fragment() {
 	c = mix(c, vec3(0.085, 0.105, 0.03) * (0.5 + 2.6 * h1.g), lm * 0.85);
 	kasar = mix(kasar, 0.97, lm);
 	// tanah dan rumput tipis di luar semen, debunya terbawa masuk
-	vec3 tn = warna_tanah * h1 * h2 * 5.2 * (0.72 + 0.55 * noda);
-	float rumput = smoothstep(0.50, 0.66, rt.b * 0.5 + rt.a * 0.5) * smoothstep(0.3, 2.4, tepi);
-	tn = mix(tn, vec3(0.115, 0.13, 0.035) * (0.4 + 3.0 * h1.g), rumput * 0.8);
-	c = mix(c, tn, max(tanah, debu * 0.35));
-	kasar = mix(kasar, 0.96, max(tanah, debu * 0.5));
+	if (max(tanah, debu) > 0.001) {
+		vec3 tn = warna_tanah * h1 * h2 * 5.2 * (0.72 + 0.55 * noda);
+		float rumput = smoothstep(0.50, 0.66, rt.b * 0.5 + rt.a * 0.5) * smoothstep(0.3, 2.4, tepi);
+		tn = mix(tn, vec3(0.115, 0.13, 0.035) * (0.4 + 3.0 * h1.g), rumput * 0.8);
+		c = mix(c, tn, max(tanah, debu * 0.35));
+		kasar = mix(kasar, 0.96, max(tanah, debu * 0.5));
+	}
 
 	// air: peta menyimpan tinggi cekungan; muka air naik turun lewat 'genangan'
 	float muka = 1.0 - genangan;
@@ -131,7 +133,8 @@ void fragment() {
 	vec2 nx = (n1.rg - 0.5) * 2.0 * kuat_normal * (1.0 - 0.6 * cat) * (1.0 - 0.45 * tb);
 	nx += (texture(retak_n, p / 11.0).rg - 0.5) * 2.0 * kuat_retak * (1.0 - tb) * (1.0 - tanah);
 	nx = (nx + lereng * 1.6) * (1.0 - basah);
-	vec2 rk2 = vec2(sin(p.x * 23.0 + TIME * 2.1) + sin(p.y * 31.0 - TIME * 1.7), cos(p.y * 27.0 + TIME * 1.9) + cos(p.x * 19.0 + TIME * 1.3)) * 0.006 * riak;
+	vec2 rk2 = vec2(0.0);
+	if (basah > 0.003) rk2 = vec2(sin(p.x * 23.0 + TIME * 2.1) + sin(p.y * 31.0 - TIME * 1.7), cos(p.y * 27.0 + TIME * 1.9) + cos(p.x * 19.0 + TIME * 1.3)) * 0.006 * riak;
 	vec3 nd = normalize(vec3(nx.x + rk2.x * basah, 1.0, nx.y + rk2.y * basah));
 	NORMAL = normalize((VIEW_MATRIX * vec4(nd, 0.0)).xyz);
 

@@ -14,6 +14,7 @@ const Efek = preload("res://scripts/fx.gd")
 const Lembut = preload("res://scripts/lembut.gd")
 const Rupa = preload("res://scripts/rupa.gd")
 const Lirik = preload("res://scripts/lirik.gd")
+const Tangan = preload("res://scripts/tangan.gd")
 
 const CYCLE := 0.8        # semua siklus langkah 24 bingkai pada 30 fps
 # [klip, arah (samping kiri, maju), kecepatan m/s saat kaki pas di lantai pada skala waktu 1]
@@ -53,7 +54,7 @@ const AKSI := {
 	"bahu_ki": ["bahu_ki", 1.0, 24.0, 0.18, 0.0], "bahu_ka": ["bahu_ka", 1.0, 24.0, 0.18, 0.0], "blok": ["blok", 1.0, 24.0, 0.2, 0.0],
 	"intersep": ["intersep", 1.0, 22.0, 0.25, 1.2], "jatuh": ["jatuh", 1.0, 18.0, 0.25, 1.2],
 	"lutut": ["lutut", 1.0, 14.0, 0.35, 2.5], "ejek": ["ejek", 1.0, 12.0, 0.3, 2.6], "pukul": ["pukul", 1.0, 14.0, 0.35, 2.2], "samba": ["samba", 1.0, 11.0, 0.35, 3.0],
-	"joget": ["joget", 1.0, 9.0, 0.4, 3.0], "sorak": ["sorak", 1.0, 12.0, 0.3, 1.6],
+	"joget": ["joget", 1.0, 9.0, 0.4, 3.0], "bangga": ["bangga", 1.0, 12.0, 0.35, 2.6], "lambai": ["lambai", 1.0, 12.0, 0.35, 2.8], "sorak": ["sorak", 1.0, 12.0, 0.3, 1.6],
 }
 
 var team := 0
@@ -114,6 +115,11 @@ var anim: AnimationPlayer
 var tree: AnimationTree
 var lirik = null
 var lembut = null
+var tangan = null
+var tampak := true         # terlihat kamera, diisi match.gd
+var jauh := 10.0           # jarak dari kamera
+var _tunda := 0.0
+var _setelan := {}         # nilai pohon gerakan terakhir, supaya yang tidak berubah tidak dikirim ulang
 var _rupa = null
 var gait_phase := 0.0
 var lapis_lengan := ""     # "pesawat" atau "pegang" atau kosong
@@ -215,6 +221,7 @@ func setup(g, t: int, r: int, colors: Dictionary, benih_ := 0) -> void:
 	sk.add_child(lembut)
 	lirik = Lirik.new()
 	sk.add_child(lirik)
+	tangan = Tangan.new(sk, benih)
 	_build_tree()
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
@@ -294,6 +301,7 @@ func _build_tree() -> void:
 		prev = "aksi%d" % i
 	_bt.connect_node("output", 0, prev)
 	tree.tree_root = _bt
+	tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	tree.active = true
 
 ## Mainkan satu aksi. Mengembalikan lama badan terkunci.
@@ -313,6 +321,7 @@ func aksi(n: String, lama := -1.0, skala := 1.0) -> void:
 	tree.set("parameters/aksi%d/request" % _slot, AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 	tree.set("parameters/aksi%d/request" % (1 - _slot), AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
 	lembut.picu(float(d[2]))
+	tangan.mulai(n, float(d[1]) * skala)
 	var kunci: float = lama if lama > 0.0 else float(d[4]) / skala
 	action_t = kunci
 	aksi_nama = n
@@ -338,6 +347,7 @@ func hentikan_aksi() -> void:
 		tree.set("parameters/aksi%d/request" % i, AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
 		_slot_t[i] = 0.0
 	lembut.picu(12.0)
+	tangan.selesai()
 	action_t = 0.0
 
 # ------------------------------------------------------------------ arah badan
@@ -726,6 +736,38 @@ func _physics_process(dt: float) -> void:
 ## Pose dihitung tiap bingkai layar, bukan tiap langkah fisika, supaya mulus di fps berapa pun.
 func _process(dt: float) -> void:
 	_update_anim(dt)
+	if tree == null or game == null:
+		return
+	# di luar layar: pose diperbarui seperlunya, tanpa penghalus
+	_tunda += dt
+	if tampak != lembut.active:
+		lembut.mulai_ulang()
+		lembut.active = tampak
+		lirik.active = tampak
+	if tampak or _tunda > 0.1:
+		tree.advance(_tunda)
+		_tunda = 0.0
+	if tampak:
+		var t := _sikap_tangan()
+		tangan.langkah(dt, t[0], t[1], jauh > 16.0)
+
+## Sikap jari saat tidak ada aksi khusus.
+func _sikap_tangan() -> Array:
+	if lapis_lengan == "pegang":
+		return ["peluk", "peluk"]
+	if lapis_lengan == "pesawat":
+		return ["rapat", "rapat"]
+	if slide_t > 0.0 or stun > 0.5:
+		return ["buka", "buka"]
+	if role == 0 and tegang > 0.45:
+		return ["siap", "siap"]
+	var s := flat_speed()
+	return ["genggam", "genggam"] if s > 2.4 or tegang > 0.5 else ["santai", "santai"]
+
+func _setel(n: StringName, v: Variant) -> void:
+	if _setelan.get(n) != v:
+		_setelan[n] = v
+		tree.set(n, v)
 
 ## Badan condong ke arah percepatan lewat pegas, jadi berhenti mendadak terasa beratnya.
 func _condong(dt: float, a: Vector3) -> void:
@@ -768,16 +810,16 @@ func _update_anim(dt: float) -> void:
 	_lapis_w = move_toward(_lapis_w, 1.0 if lapis_lengan != "" else 0.0, dt * 7.0)
 	if lapis_lengan != "":
 		(_bt.get_node("lapis_klip") as AnimationNodeAnimation).animation = "g/" + lapis_lengan
-	tree.set("parameters/ruang/blend_position", _blend)
-	tree.set("parameters/garis/blend_position", laju)
+	_setel(&"parameters/ruang/blend_position", _blend)
+	_setel(&"parameters/garis/blend_position", laju)
 	tree.set("parameters/t_ruang/seek_request", gait_phase * CYCLE)
 	tree.set("parameters/t_garis/seek_request", gait_phase * CYCLE)
 	tree.set("parameters/t_diam/seek_request", fposmod(_idle_t, GERAKAN.get_animation("diam").length))
 	tree.set("parameters/t_siaga/seek_request", fposmod(_idle_t, 1.6))
-	tree.set("parameters/tegang/blend_amount", _tegang_w)
-	tree.set("parameters/bola/blend_amount", _ball_w)
-	tree.set("parameters/bergerak/blend_amount", _move_w)
-	tree.set("parameters/lapis/blend_amount", _lapis_w)
+	_setel(&"parameters/tegang/blend_amount", _tegang_w)
+	_setel(&"parameters/bola/blend_amount", _ball_w)
+	_setel(&"parameters/bergerak/blend_amount", _move_w)
+	_setel(&"parameters/lapis/blend_amount", _lapis_w)
 	_rupa.ekspresi = _raut(s)
 	lirik.sasaran = game.ball.global_position
 	lirik.kuat = 0.0 if (action_salto > 0.0 or _buta_t > 0.0 or slide_t > 0.0 or dive_t > 0.0 or stun > 0.3 or lapis_lengan == "pegang" or game.celebrate_p == self) else 1.0

@@ -42,6 +42,11 @@ func _ready() -> void:
 		cam.size = N * gap
 		cam.position = Vector3((N - 1) * gap * 0.5, 1.75, 12)
 		cam.look_at(Vector3((N - 1) * gap * 0.5, 1.66, 0))
+	if OS.get_environment("SISI") == "atas":      # badan atas dan tangan
+		cam.size = N * 1.1
+		gap = 1.1
+		cam.position = Vector3((N - 1) * gap * 0.5, 1.7, 12)
+		cam.look_at(Vector3((N - 1) * gap * 0.5, 1.5, 0))
 	var ms := []
 	var bola := []         # bola pada jalurnya, untuk klip yang punya LINTAS
 	for i in N:
@@ -65,6 +70,10 @@ func _ready() -> void:
 			ms[i].play("g/" + n)
 			ms[i].seek(a.length * i / float(N if a.loop_mode else N - 1), true)
 			ms[i].pause()
+			var tg := preload("res://scripts/tangan.gd").new(ms[i].get_parent().find_children("*", "Skeleton3D", true, false)[0])
+			tg.mulai(n)
+			for f in int(a.length * 60.0 * i / float(N - 1)) + 1:
+				tg.langkah(1.0 / 60.0, "santai", "santai")
 			bola[i].visible = Pemain.LINTAS.has(n) or a.has_meta("bola")
 			if a.has_meta("bola"):
 				bola[i].position = preload("res://scripts/gaya.gd").titik(a.get_meta("bola"), a.length * i / float(N - 1))

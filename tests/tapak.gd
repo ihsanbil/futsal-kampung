@@ -34,7 +34,7 @@ func _ready() -> void:
 					p.velocity = Vector3(arah.x, 0, arah.y) * laju
 					p.global_position += p.velocity / 60.0
 					p.facing = Vector3(0, 0, 1)
-					p._update_anim(1.0 / 60.0)
+					p._process(1.0 / 60.0)
 					await get_tree().process_frame
 					if i < 60:
 						continue

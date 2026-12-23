@@ -14,6 +14,7 @@ const KULIT := preload("res://shaders/kulit.gdshader")
 const FONT := preload("res://assets/font/BowlbyOne-Regular.ttf")
 const Efek = preload("res://scripts/fx.gd")
 const Lembut = preload("res://scripts/lembut.gd")
+const LIPATAN := preload("res://assets/bahan/kain.png")
 const Lirik = preload("res://scripts/lirik.gd")
 
 const CYCLE := 0.8        # semua siklus langkah 24 bingkai pada 30 fps
@@ -111,15 +112,17 @@ static func _kain(warna: Color, aksen: Color, bagian: int, motif: int) -> Shader
 		m.set_shader_parameter("aksen", aksen)
 		m.set_shader_parameter("bagian", bagian)
 		m.set_shader_parameter("motif", motif)
+		m.set_shader_parameter("kain", LIPATAN)
 		_mat_cache[ck] = m
 	return _mat_cache[ck]
 
-static func _polos(src: Material, warna: Color) -> ShaderMaterial:
+static func _polos(src: Material, warna: Color, jenis := 0.0) -> ShaderMaterial:
 	var ck := "polos%d%s" % [src.get_instance_id(), warna.to_html()]
 	if not _mat_cache.has(ck):
 		var m := ShaderMaterial.new()
 		m.shader = KULIT
 		m.set_shader_parameter("warna", warna)
+		m.set_shader_parameter("jenis", jenis)
 		if src is BaseMaterial3D and (src as BaseMaterial3D).albedo_texture != null:
 			m.set_shader_parameter("gambar", (src as BaseMaterial3D).albedo_texture)
 		_mat_cache[ck] = m
@@ -152,14 +155,14 @@ static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
 				"Kulit":
 					out = _polos(src, KULIT_NADA[benih % KULIT_NADA.size()])
 				"Sepatu":
-					out = _polos(src, SEPATU[(benih * 3 + 1) % SEPATU.size()])
+					out = _polos(src, SEPATU[(benih * 3 + 1) % SEPATU.size()], 2.0)
 				"Rambut":
-					out = _polos(src, Color("5a4032") if gundul else RAMBUT[benih % RAMBUT.size()])
+					out = _polos(src, Color("5a4032") if gundul else RAMBUT[benih % RAMBUT.size()], 1.0)
 				"MI_Hair_1":
-					out = _polos(src, RAMBUT[benih % RAMBUT.size()].lightened(0.25) * 2.2)
+					out = _polos(src, RAMBUT[benih % RAMBUT.size()].lightened(0.25) * 2.2, 1.0)
 					m3.visible = not gundul
 				"Mata":
-					out = _polos(src, Color.WHITE)
+					out = _polos(src, Color.WHITE, 2.0)
 			if out != null:
 				m3.set_surface_override_material(i, out)
 	var sk: Skeleton3D = root.find_children("*", "Skeleton3D", true, false)[0]
@@ -171,8 +174,8 @@ static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
 			var b := sk.find_bone(a.track_get_path(t).get_concatenated_subnames())
 			if b >= 0:
 				sk.set_bone_pose_rotation(b, a.track_get_key_value(t, 0))
-	# kepala, tangan, kaki sedikit lebih besar supaya terbaca dari kamera jauh
-	for it in [["Head", 1.2], ["hand_l", 1.16], ["hand_r", 1.16], ["foot_l", 1.1], ["foot_r", 1.1]]:
+	# kepala sedikit lebih besar supaya terbaca dari kamera jauh
+	for it in [["Head", 1.06]]:
 		sk.set_bone_pose_scale(sk.find_bone(it[0]), Vector3.ONE * float(it[1]))
 	(root as Node3D).scale = Vector3.ONE * (0.97 + 0.015 * float((benih * 7) % 5))
 

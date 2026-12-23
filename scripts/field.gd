@@ -786,7 +786,7 @@ static func _lights(root: Node3D, q: int, venue := "arena") -> void:
 	var c := {}
 	match venue:
 		"gang":   # sore menjelang magrib
-			c = {"arah": Vector3(-30, -52, 0), "w": Color("ffcf9c"), "e": 2.3, "isi": Color("9fb4e6"), "ie": 0.25, "amb": Color("b9b2d0"), "ae": 0.6,
+			c = {"arah": Vector3(-30, -52, 0), "w": Color("ffd9b0"), "e": 2.1, "isi": Color("9fb4e6"), "ie": 0.25, "amb": Color("aab0d0"), "ae": 0.42,
 				"atas": Color("4b62a8"), "bawah": Color("ffb27a")}
 		"gor":
 			c = {"arah": Vector3(-66, -24, 0), "w": Color("fff1d6"), "e": 1.0, "isi": Color("bcdcff"), "ie": 0.35, "amb": Color("c5c2c8"), "ae": 0.6,
@@ -833,6 +833,9 @@ static func _lights(root: Node3D, q: int, venue := "arena") -> void:
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY if q > 0 and venue == "gang" else Environment.REFLECTION_SOURCE_DISABLED
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_white = 5.0
+	env.adjustment_enabled = q > 0
+	env.adjustment_contrast = 1.07
+	env.adjustment_saturation = 0.94
 	if venue == "gang":
 		# udara sore: yang jauh sedikit berkabut hangat
 		env.fog_enabled = true

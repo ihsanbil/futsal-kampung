@@ -36,7 +36,10 @@ void vertex() {
 	} else if (UV.y < 0.8) {
 		warna = vec3(0.011, 0.008, 0.007);
 	} else {
-		warna = mix(COLOR.brg, vec3(0.35, 0.32, 0.3), 0.55) * rona;
+		// kerudung: hitam, krem, biru tua, marun, dusty pink, hijau lumut
+		int k = int(fract(acak * 31.0) * 6.0);
+		const vec3 kerudung[6] = vec3[](vec3(0.012, 0.012, 0.015), vec3(0.48, 0.40, 0.29), vec3(0.025, 0.04, 0.11), vec3(0.14, 0.018, 0.03), vec3(0.42, 0.21, 0.20), vec3(0.09, 0.11, 0.05));
+		warna = kerudung[k] * rona;
 	}
 	// bayangan antar badan: makin ke kaki makin gelap
 	warna *= mix(0.4, 1.0, smoothstep(0.55, 1.45, diam.y));

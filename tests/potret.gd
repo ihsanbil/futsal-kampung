@@ -10,11 +10,11 @@ func _ready() -> void:
 	var m = Match.new({"mode": "laga", "auto": true, "lapangan": v if v != "" else "gang", "tim": [Data.tim_laga(Data.tim), Data.tim_laga(Data.lawan(2, 1, rng))]})
 	add_child(m)
 	m.rng.seed = 11
-	for i in 200:
+	for i in 130:
 		await get_tree().physics_frame
 		if i == 0:
 			get_viewport().disable_3d = true
-		if i == 190:
+		if i == 126:
 			get_viewport().disable_3d = false
 	for k in OS.get_environment("KAM").split(","):
 		m.set_process(k == "main")

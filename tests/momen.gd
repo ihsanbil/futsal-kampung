@@ -146,6 +146,21 @@ func _ready() -> void:
 					if i == 1:
 						m.hud.joy = Vector2(1, 0) if n != "tarik" else Vector2(-1, 0)
 					await _foto("%s-%d" % [n, i])
+			"gol-lutut", "gol-pukul", "gol-bola", "gol-ejek":
+				m._last_kicker = aku
+				m._last_kind = "tembak"
+				aku.taruh(Vector3(14, 0, -3), Vector3(1, 0, 0))
+				m.ball.place(Vector3(20.5, 0, 0.5))
+				m.ball.last_touch = aku
+				m._goal(0)
+				m._gaya_rayakan = n.trim_prefix("gol-")
+				get_viewport().disable_3d = true
+				for i in 500:
+					await get_tree().physics_frame
+					if m._rayakan_t > 0.0 and m.state_t - m._rayakan_t > (0.3 if n == "gol-pukul" else 0.75):
+						break
+				get_viewport().disable_3d = false
+				await _tunggu(0.05)
 			"gol":
 				m._last_kicker = aku
 				m._last_kind = "tembak"

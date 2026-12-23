@@ -713,7 +713,7 @@ func _rayakan() -> void:
 		var t: Vector3 = tuju if p == c else c.global_position + Vector3([0.0, -2.1, -1.15, 1.15, 2.1][p.role], 0, 0.35 if p.role in [1, 4] else -0.35)
 		var d: Vector3 = t - p.global_position
 		d.y = 0
-		var sampai: bool = d.length() < (0.7 if p == c else 0.9) or state_t > ((2.7 if _gaya_rayakan == "pukul" else 1.7) if p == c else 2.3) or (p == c and _rayakan_t >= 0.0)
+		var sampai: bool = d.length() < (0.7 if p == c else 0.9) or state_t > ((3.4 if _gaya_rayakan == "pukul" else 1.7) if p == c else 2.3) or (p == c and _rayakan_t >= 0.0)
 		if not sampai:
 			p.move_dir = d.normalized()
 			p.sprinting = p != c or _gaya_rayakan == "pukul"
@@ -738,12 +738,12 @@ var _rayakan_akhir := 0.0
 func _langkah_rayakan(p, hadap: Vector3) -> void:
 	if _rayakan_t < 0.0:
 		# menghadap dulu, baru bergerak
-		if p.facing.dot((hadap - p.global_position).normalized()) < 0.85 and state_t < 2.9:
+		if p.facing.dot((hadap - p.global_position).normalized()) < 0.85 and state_t < (3.8 if _gaya_rayakan == "pukul" else 2.9):
 			return
 		_rayakan_t = state_t
 		var gaya := _gaya_rayakan
 		if gaya == "pukul" and p.global_position.z > -(HZ + 1.0):
-			gaya = "lutut"
+			gaya = "salto_gol"
 		match gaya:
 			"lutut":
 				p.luncur_lutut()
@@ -2098,7 +2098,7 @@ func _physics_process(dt: float) -> void:
 			_ball_rules()
 		"goal":
 			_rayakan()
-			if state_t > (5.2 if _gaya_rayakan == "pukul" else 4.4) and not _tirai:
+			if state_t > (5.8 if _gaya_rayakan == "pukul" else 4.4) and not _tirai:
 				if mode == "laga":
 					_buka_tirai(start_kickoff.bind(1 - last_scorer))
 				else:

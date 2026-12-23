@@ -47,7 +47,11 @@ const BTN := {
 }
 const BERTAHAN := {"tendang": ["sepatu", "REBUT"], "oper": ["ganti", "GANTI"], "terobos": ["sapu", "SAPU"], "lari": ["lari", "LARI"]}
 
+const BULAT := preload("res://assets/bulat.png")      # tools/bikin_bulat.py
+const CINCIN := [0.02, 0.03, 0.045, 0.065, 0.095, 0.14, 0.2, 0.3]
+
 func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -396,6 +400,19 @@ func _text(t: String, pos: Vector2, sz: int, col: Color, align := HORIZONTAL_ALI
 		_ci.draw_string_outline(f, pos, t, align, w, sz, int(sz * 0.3), Color(UI.TINTA, 0.85 * col.a))
 	_ci.draw_string(f, pos, t, align, w, sz, col)
 
+## Lingkaran dan cincin dari satu gambar: puluhan buah terkirim ke kartu grafis dalam sekali gambar.
+func _bulat(c: Vector2, r: float, col: Color, petak := 0) -> void:
+	var s := r * 256.0 / 248.0
+	_ci.draw_texture_rect_region(BULAT, Rect2(c.x - s, c.y - s, s * 2.0, s * 2.0), Rect2((petak % 3) * 256, (petak / 3) * 256, 256, 256), col)
+
+func _cincin(c: Vector2, r: float, col: Color, tebal: float) -> void:
+	var luar := r + tebal * 0.5
+	var pas := 0
+	for i in CINCIN.size():
+		if absf(log(tebal / luar / CINCIN[i])) < absf(log(tebal / luar / CINCIN[pas])):
+			pas = i
+	_bulat(c, luar, col, pas + 1)
+
 func _kotak(r: Rect2, col: Color, radius := 8.0, tepi := 3) -> void:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = col
@@ -502,7 +519,7 @@ func _draw() -> void:
 		_bingkai_ulangan(kk)
 	_pesan(kk)
 	if Settings.show_fps:
-		_text("%d fps   skrip %.0f   fisika %.0f   gpu %.0f ms   gambar %d%%" % [_fps, game.lancar.skrip, game.lancar.fisika, game.lancar.gpu, roundi(game.lancar.skala * 100)], Vector2(18, 124 * kk), int(16 * kk), Color(1, 1, 1, 0.8))
+		_text("%d fps   skrip %.0f   fisika %.0f   gpu %.0f ms   gambar %d%%   %s %s" % [_fps, game.lancar.skrip, game.lancar.fisika, game.lancar.gpu, roundi(game.lancar.skala * 100), "Vulkan" if Jaga.vulkan else "OpenGL", RenderingServer.get_video_adapter_name()], Vector2(18, 124 * kk), int(16 * kk), Color(1, 1, 1, 0.8))
 	_gambar_tirai()
 
 ## Penalti lawan: stik memilih ke mana kiper terbang. Pilihan yang sedang ditahan diberi warna.
@@ -626,7 +643,7 @@ func _syarat(kk: float, pos: Vector2) -> void:
 		var m := Jenjang.maju(s, game.score, game.stats, b["skor"])
 		var beres: bool = m[0] >= m[1]
 		var c := pos + Vector2(12 * kk, (12 + i * 25) * kk)
-		_ci.draw_circle(c, 12.5 * kk, Color(UI.TINTA, 0.75))
+		_bulat(c, 12.5 * kk, Color(UI.TINTA, 0.75))
 		Ikon.draw(_ci, "bintang", c, 20 * kk, UI.KUNYIT if beres else Color(UI.KAIN, 0.45))
 		var t := Jenjang.teks(s)
 		if m[1] > 1:
@@ -643,7 +660,7 @@ func _peta(kk: float) -> void:
 	var kc := kr.get_center()
 	_ci.draw_style_box(UI.style(Color.WHITE, int(4 * kk), 0), Rect2(kc + Vector2(-14, -4) * kk, Vector2(19, 14) * kk))
 	for q in [Vector2(-9, -9), Vector2(1, -9)]:
-		_ci.draw_circle(kc + q * kk, 4.6 * kk, Color.WHITE)
+		_bulat(kc + q * kk, 4.6 * kk, Color.WHITE)
 	_ci.draw_colored_polygon(PackedVector2Array([kc + Vector2(6, 1) * kk, kc + Vector2(14, -4) * kk, kc + Vector2(14, 10) * kk, kc + Vector2(6, 5) * kk]), Color.WHITE)
 	if game.practice and game.mode != "oper":
 		return
@@ -654,7 +671,7 @@ func _peta(kk: float) -> void:
 	_ci.draw_rect(inner, gr, false, 1.5)
 	var tg := inner.get_center()
 	_ci.draw_line(Vector2(tg.x, inner.position.y), Vector2(tg.x, inner.end.y), gr, 1.5)
-	_ci.draw_arc(tg, inner.size.y * 0.15, 0, TAU, 28, gr, 1.5, true)
+	_cincin(tg, inner.size.y * 0.15, gr, 1.5)
 	for s in [-1.0, 1.0]:
 		var ux := inner.position.x if s < 0.0 else inner.end.x
 		_ci.draw_arc(Vector2(ux, tg.y), inner.size.y * 0.34, -PI / 2 if s < 0.0 else PI / 2, PI / 2 if s < 0.0 else PI * 1.5, 24, gr, 1.5, true)
@@ -662,32 +679,32 @@ func _peta(kk: float) -> void:
 		var mp := _map(inner, p.global_position)
 		var pc: Color = game.teams[p.team]["jersey"] if p.role != 0 else game.teams[p.team]["gk"]
 		if p == game.oper_target:
-			_ci.draw_circle(mp, 9.0 * kk, Color(0.2, 0.95, 1.0, 0.8))
-		_ci.draw_circle(mp, 6.4 * kk if p == game.human else 4.8 * kk, UI.KUNYIT if p == game.human else Color(1, 1, 1, 0.85), true, -1.0, true)
-		_ci.draw_circle(mp, 3.7 * kk, pc, true, -1.0, true)
-	_ci.draw_circle(_map(inner, game.ball.global_position), 3.0 * kk, Color.WHITE)
+			_bulat(mp, 9.0 * kk, Color(0.2, 0.95, 1.0, 0.8))
+		_bulat(mp, 6.4 * kk if p == game.human else 4.8 * kk, UI.KUNYIT if p == game.human else Color(1, 1, 1, 0.85))
+		_bulat(mp, 3.7 * kk, pc)
+	_bulat(_map(inner, game.ball.global_position), 3.0 * kk, Color.WHITE)
 
 func _stik(kk: float) -> void:
 	var jc := _joy_center if joy_active else joy_home()
 	var jr := 92.0 * kk
-	_ci.draw_circle(jc, jr, Color(0.10, 0.14, 0.20, 0.30), true, -1.0, true)
-	_ci.draw_arc(jc, jr, 0, TAU, 64, Color(1, 1, 1, 0.55 if joy_active else 0.38), 2.5, true)
+	_bulat(jc, jr, Color(0.10, 0.14, 0.20, 0.30))
+	_cincin(jc, jr, Color(1, 1, 1, 0.55 if joy_active else 0.38), 2.5)
 	for i in 4:
 		var d := Vector2.RIGHT.rotated(i * PI / 2)
 		var o := jc + d * jr * 0.82
 		var n := d.orthogonal()
 		_ci.draw_colored_polygon(PackedVector2Array([o + d * 8 * kk, o + n * 9 * kk - d * 5 * kk, o - n * 9 * kk - d * 5 * kk]), Color(1, 1, 1, 0.5))
 	var kp := jc + joy * jr * 0.72
-	_ci.draw_circle(kp, 40.0 * kk, Color(1, 1, 1, 0.55 if joy_active else 0.36), true, -1.0, true)
-	_ci.draw_circle(kp + Vector2(0, -3 * kk), 33.0 * kk, Color(1, 1, 1, 0.20), true, -1.0, true)
-	_ci.draw_arc(kp, 40.0 * kk, 0, TAU, 48, Color(1, 1, 1, 0.7), 2.0, true)
+	_bulat(kp, 40.0 * kk, Color(1, 1, 1, 0.55 if joy_active else 0.36))
+	_bulat(kp + Vector2(0, -3 * kk), 33.0 * kk, Color(1, 1, 1, 0.20))
+	_cincin(kp, 40.0 * kk, Color(1, 1, 1, 0.7), 2.0)
 
 ## Tombol kaca: dasar gelap kebiruan, kilau di atas, tepi terang; warna tombol hanya tipis di dalamnya.
 func _kaca_bulat(o: Vector2, r: float, kk: float, col: Color, isi: float, mati := false) -> void:
-	_ci.draw_circle(o, r, Color(0.16, 0.24, 0.34, 0.50).lerp(Color(col, 0.92), isi), true, -1.0, true)
-	_ci.draw_circle(o - Vector2(0, r * 0.10), r * 0.84, Color(1, 1, 1, 0.10 if not mati else 0.03), true, -1.0, true)
-	_ci.draw_arc(o, r - 1.5 * kk, 0, TAU, 64, Color(1, 1, 1, 0.62 if not mati else 0.25), 2.6 * kk, true)
-	_ci.draw_arc(o, r - 6.0 * kk, 0, TAU, 64, Color(1, 1, 1, 0.16), 1.5 * kk, true)
+	_bulat(o, r, Color(0.16, 0.24, 0.34, 0.50).lerp(Color(col, 0.92), isi))
+	_bulat(o - Vector2(0, r * 0.10), r * 0.84, Color(1, 1, 1, 0.10 if not mati else 0.03))
+	_cincin(o, r - 1.5 * kk, Color(1, 1, 1, 0.62 if not mati else 0.25), 2.6 * kk)
+	_cincin(o, r - 6.0 * kk, Color(1, 1, 1, 0.16), 1.5 * kk)
 
 func _tombol(kk: float) -> void:
 	var bertahan: bool = game.human != null and game.ball.holder != game.human
@@ -714,7 +731,7 @@ func _tombol(kk: float) -> void:
 			if n == "tendang" and rebut in ["bersih", "colek"]:
 				col = UI.KUNYIT if rebut == "bersih" else Color("f07a1a")
 				nyala = 0.85
-				_ci.draw_arc(c, r + (9.0 + 4.0 * sin(_clock * 16.0)) * kk, 0, TAU, 56, Color(1, 1, 1, 0.9), 5.0 * kk, true)
+				_cincin(c, r + (9.0 + 4.0 * sin(_clock * 16.0)) * kk, Color(1, 1, 1, 0.9), 5.0 * kk)
 			elif n == "tendang" and rebut == "tertutup":
 				teks = "TERTUTUP"
 			elif n == "terobos" and rawan:
@@ -747,12 +764,12 @@ func _tombol(kk: float) -> void:
 			Pad.lambang(_ci, PAD[n][0], c + Vector2(-0.72, -0.72) * r, r * 0.36)
 		if game.wants_action_hint() and not mati and (n == "oper" or n == "tendang"):
 			var pulse := 0.5 + 0.5 * sin(_clock * 6.0)
-			_ci.draw_arc(c, r + 8 * kk + pulse * 6 * kk, 0, TAU, 48, Color(UI.KAIN, 0.5 + 0.4 * pulse), 4.0, true)
+			_cincin(c, r + 8 * kk + pulse * 6 * kk, Color(UI.KAIN, 0.5 + 0.4 * pulse), 4.0)
 	# semangat warga mengelilingi tombol tembak
 	var ct := btn_center("tendang")
 	var rt := btn_radius("tendang") + 11 * kk
 	if game.mode == "laga":
-		_ci.draw_arc(ct, rt, 0, TAU, 64, Color(0.08, 0.12, 0.18, 0.5), 8.0 * kk, true)
+		_cincin(ct, rt, Color(0.08, 0.12, 0.18, 0.5), 8.0 * kk)
 		if game.semangat[game.timku] > 0.01:
 			# sesudah geledek terpakai, sorakan tetap menambah napas pemain
 			_ci.draw_arc(ct, rt, -PI / 2, -PI / 2 + TAU * game.semangat[game.timku], 64, Color("ffb21a") if not game.geledek_pakai[game.timku] else Color("3ecf6e"), 5.0 * kk, true)
@@ -792,9 +809,9 @@ func _bidikan(kk: float) -> void:
 		return
 	var masuk: bool = t.y < game.GOAL_H - 0.1
 	var col: Color = UI.KUNYIT if masuk else UI.CABAI
-	_ci.draw_arc(p, 15.0 * kk, 0, TAU, 32, UI.TINTA, 8.0 * kk, true)
-	_ci.draw_arc(p, 15.0 * kk, 0, TAU, 32, col, 4.0 * kk, true)
-	_ci.draw_circle(p, 4.0 * kk, col)
+	_cincin(p, 15.0 * kk, UI.TINTA, 8.0 * kk)
+	_cincin(p, 15.0 * kk, col, 4.0 * kk)
+	_bulat(p, 4.0 * kk, col)
 
 func _pemain(kk: float) -> void:
 	if game.human == null:
@@ -865,7 +882,7 @@ func _gambar_tirai() -> void:
 			continue
 		var col := UI.CABAI if i % 2 == 0 else UI.KAIN
 		_ci.draw_rect(Rect2(i * w, 0, w + 1.0, y1), col)
-		_ci.draw_circle(Vector2((i + 0.5) * w, y1), w * 0.5, col)
+		_bulat(Vector2((i + 0.5) * w, y1), w * 0.5, col)
 
 func _map(r: Rect2, p: Vector3) -> Vector2:
 	return Vector2(r.position.x + (p.x + 20.0) / 40.0 * r.size.x, r.position.y + (p.z + 10.0) / 20.0 * r.size.y)

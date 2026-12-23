@@ -1,5 +1,7 @@
 Unduh file APK di bawah, lalu pasang di HP atau tablet Android (7.0 ke atas, RAM 4 GB ke atas). Bisa langsung menimpa versi lama.
 
+- Rambut pemain tidak lagi melar jadi garis hitam di mode ringan
+- Laga lebih ringan digambar, terutama di HP yang tadinya tersendat
 - Lebih ringan, dan jalan di HP yang grafisnya lemah
 - Bisa dipasang di HP 32-bit
 - Kalau game sempat menutup sendiri, grafisnya otomatis diringankan saat dibuka lagi

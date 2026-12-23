@@ -5,7 +5,7 @@ render_mode cull_disabled, diffuse_lambert_wrap, specular_schlick_ggx, alpha_to_
 
 uniform sampler2D helai : source_color, filter_linear_mipmap;
 uniform vec3 warna : source_color = vec3(0.05, 0.04, 0.035);
-instance uniform vec4 ayun = vec4(0.0);      // ujung rambut tertinggal dari kepala (ruang kepala)
+uniform vec4 ayun = vec4(0.0);      // ujung rambut tertinggal dari kepala (ruang kepala)
 
 void vertex() {
 	float ujung = smoothstep(0.05, 0.22, length(VERTEX - vec3(0.0, 1.68, 0.02)));

@@ -1,0 +1,50 @@
+extends Node3D
+## Pemain versi kamera laga: semua badan dan perlengkapan ikut, dan tidak ada data per benda yang meluap di OpenGL.
+const Player = preload("res://scripts/player.gd")
+const Rupa = preload("res://scripts/rupa.gd")
+const MODEL := preload("res://assets/pemain.glb")
+var salah := 0
+
+func _cek(ok: bool, teks: String) -> void:
+	if not ok:
+		salah += 1
+		print("GAGAL ", teks)
+
+func _ready() -> void:
+	for map in ["res://shaders", "res://scripts"]:
+		for f in DirAccess.get_files_at(map):
+			if f.get_extension() in ["gd", "gdshader", "gdshaderinc"]:
+				var isi := FileAccess.get_file_as_string(map + "/" + f)
+				_cek(not isi.contains("instance uniform ") and not isi.contains("set_instance_shader"), f + ": instance uniform hanya cukup untuk 16 benda di OpenGL")
+	var root := MODEL.instantiate()
+	add_child(root)
+	var n := 0
+	var paling := 0
+	var titik := []
+	for badan in 3:
+		for kaki in 4:
+			for alat in [0, 1]:
+				var t := {"kaki": kaki, "badan": badan, "bandana": alat, "gelang": alat, "lutut": alat, "handuk": alat, "sarung": alat}
+				Player.dandani(root, {"Tampil": t, "Motif": 5}, n)
+				var r = root.get_node("Rupa")
+				r._ganti(true)
+				var ada := 0
+				var nama := "badan %d kaki %d alat %d" % [badan, kaki, alat]
+				for i in r._bagian.size():
+					_cek(r._bagian[i].layers == 0, nama + ": potongan dekat masih tergambar")
+					if r._bagian[i].visible and r._nama_bagian[i] != "Rinci":
+						var pt: Dictionary = Rupa.POTONG.get_meta("potong")
+						_cek(pt.has(r._nama_bagian[i]), nama + ": tidak ada " + r._nama_bagian[i])
+						ada += pt.get(r._nama_bagian[i], []).size()
+				paling = maxi(paling, ada)
+				_cek(ada <= 16, nama + ": bahan lebih dari 16")
+				titik.append(r._jauh.mesh.surface_get_array_len(0))
+				# versi dekat menghitung sekitar 28.000 titik per bingkai
+				_cek(r._jauh.mesh.get_surface_count() == 1 and titik[-1] < 9000, nama + ": terlalu berat, %d titik" % titik[-1])
+				r._ganti(false)
+				_cek(not r._jauh.visible and r._bagian[0].layers == 1, nama + ": tidak kembali ke versi dekat")
+				n += 1
+	_cek(root.find_children("Jauh*", "MeshInstance3D", true, false).size() == 1, "versi jauh menumpuk")
+	print("JAUH: %d dandanan, paling banyak %d bahan, %d sampai %d titik" % [n, paling, titik.min(), titik.max()])
+	print("JAUH: SELESAI" if salah == 0 else "JAUH: GAGAL %d" % salah)
+	get_tree().quit(0 if salah == 0 else 1)

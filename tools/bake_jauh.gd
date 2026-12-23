@@ -1,0 +1,112 @@
+extends Node
+## Menyiapkan potongan badan versi kamera laga: titiknya sedikit dan bentuk wajahnya sudah menyatu.
+## Jalankan setiap pemain.glb atau perlengkapan.glb berubah:
+##   xvfb-run godot --path . --rendering-method gl_compatibility res://tools/bake_jauh.tscn
+## (tanpa --headless: bentuk wajah hanya bisa dibaca lewat penggambar sungguhan)
+## Hasilnya assets/jauh.res: nama potongan -> daftar [nama bahan, larik permukaan]. rupa.gd menggabungkannya jadi satu
+## permukaan per pemain, jadi satu pemain cukup sekali dihitung dan sekali digambar.
+
+const Rupa = preload("res://scripts/rupa.gd")
+const OUT := "res://assets/jauh.res"
+# segitiga paling sedikit; badan dan sepatu sepersepuluh, perlengkapan sepertiga
+const PALING := {"Kepala": 1000, "Mata": 60}
+
+func _ready() -> void:
+	var hasil := {}
+	var total := 0
+	for f in ["res://assets/pemain.glb", "res://assets/perlengkapan.glb"]:
+		var n: Node = load(f).instantiate()
+		for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+			var nama := String(mi.name)
+			if nama == "Rinci" or mi.mesh.get_surface_count() == 0:
+				continue
+			if nama == "Kepala":
+				for i in Rupa.WAJAH.size():
+					hasil["Kepala%d" % i] = _potong(mi.mesh, nama, Rupa.WAJAH[i])
+				hasil["KepalaGempal"] = _potong(mi.mesh, nama, Rupa.WAJAH_GEMPAL)
+			else:
+				hasil[nama] = _potong(mi.mesh, nama, [])
+		n.free()
+	for k in hasil:
+		var s := ""
+		for p in hasil[k]:
+			total += (p[1][Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+			s += " %s %d titik %d segitiga" % [p[0], p[1][Mesh.ARRAY_VERTEX].size(), p[1][Mesh.ARRAY_INDEX].size() / 3]
+		print(k, ":", s)
+	var r := Resource.new()
+	r.set_meta("potong", hasil)
+	print("simpan: ", error_string(ResourceSaver.save(r, OUT, ResourceSaver.FLAG_COMPRESS)), ", ", total, " titik")
+	get_tree().quit()
+
+func _potong(mesh: ArrayMesh, nama: String, wajah: Array) -> Array:
+	var out := []
+	for i in mesh.get_surface_count():
+		var a := mesh.surface_get_arrays(i)
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var tuju: int = PALING.get(nama, idx.size() / (30 if nama.begins_with("Badan") or nama.begins_with("Sepatu") else 9))      # lapisan tipis tetap rapat supaya kulit tidak menembus
+		if mesh.surface_get_material(i).resource_name == "Celana":
+			tuju = idx.size() / 6      # paha di bawahnya mudah menembus
+		var im := ImporterMesh.new()
+		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a)
+		im.generate_lods(60.0, 0.0, [])
+		for l in im.get_surface_lod_count(0):
+			var li := im.get_surface_lod_indices(0, l)
+			if li.size() / 3 >= tuju:
+				idx = li
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var nm: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		if not wajah.is_empty():
+			assert(mesh.blend_shape_mode == Mesh.BLEND_SHAPE_MODE_NORMALIZED)
+			var b := mesh.surface_get_blend_shape_arrays(i)
+			var v0 := v.duplicate()
+			var n0 := nm.duplicate()
+			for w in range(0, wajah.size(), 2):
+				var k := -1
+				for j in mesh.get_blend_shape_count():
+					if mesh.get_blend_shape_name(j) == wajah[w]:
+						k = j
+				for t in v.size():
+					v[t] += (b[k][Mesh.ARRAY_VERTEX][t] - v0[t]) * float(wajah[w + 1])
+					nm[t] += (b[k][Mesh.ARRAY_NORMAL][t] - n0[t]) * float(wajah[w + 1])
+		# hanya titik yang masih dipakai
+		var peta := {}
+		var asal := PackedInt32Array()
+		var ix := PackedInt32Array()
+		for t in idx:
+			if not peta.has(t):
+				peta[t] = asal.size()
+				asal.append(t)
+			ix.append(peta[t])
+		var o := []
+		o.resize(Mesh.ARRAY_MAX)
+		var ov := PackedVector3Array()
+		var on := PackedVector3Array()
+		var ot := PackedFloat32Array()
+		var u := PackedVector2Array()
+		var u2 := PackedVector2Array()
+		var c := PackedColorArray()
+		var bn := PackedInt32Array()
+		var bw := PackedFloat32Array()
+		var per: int = a[Mesh.ARRAY_BONES].size() / v.size()
+		assert(per == 4)
+		for t in asal:
+			ov.append(v[t])
+			on.append(nm[t].normalized())
+			for q in 4:
+				ot.append(a[Mesh.ARRAY_TANGENT][t * 4 + q])
+				bn.append(a[Mesh.ARRAY_BONES][t * 4 + q])
+				bw.append(a[Mesh.ARRAY_WEIGHTS][t * 4 + q])
+			u.append(a[Mesh.ARRAY_TEX_UV][t])
+			u2.append(a[Mesh.ARRAY_TEX_UV2][t] if a[Mesh.ARRAY_TEX_UV2] != null else Vector2.ZERO)
+			c.append(a[Mesh.ARRAY_COLOR][t] if a[Mesh.ARRAY_COLOR] != null else Color.WHITE)
+		o[Mesh.ARRAY_VERTEX] = ov
+		o[Mesh.ARRAY_NORMAL] = on
+		o[Mesh.ARRAY_TANGENT] = ot
+		o[Mesh.ARRAY_TEX_UV] = u
+		o[Mesh.ARRAY_TEX_UV2] = u2
+		o[Mesh.ARRAY_COLOR] = c
+		o[Mesh.ARRAY_BONES] = bn
+		o[Mesh.ARRAY_WEIGHTS] = bw
+		o[Mesh.ARRAY_INDEX] = ix
+		out.append([mesh.surface_get_material(i).resource_name, o])
+	return out

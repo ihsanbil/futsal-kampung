@@ -6,6 +6,8 @@ const KAIN := preload("res://shaders/kain.gdshader")
 const KULIT := preload("res://shaders/kulit.gdshader")
 const HELAI := preload("res://shaders/rambut.gdshader")
 const POLOS := preload("res://shaders/polos.gdshader")
+const JAUH := preload("res://shaders/jauh.gdshader")
+const POTONG := preload("res://assets/jauh.res")      # tools/bake_jauh.gd
 const RAMBUT_3D := preload("res://assets/rambut.glb")
 const ALAT_3D := preload("res://assets/perlengkapan.glb")
 const T_ANYAM := preload("res://assets/bahan/kain.png")
@@ -26,6 +28,7 @@ const WARNA_RAMBUT := [Color("17120f"), Color("14110f"), Color("1d1511"), Color(
 const WARNA_SEPATU := [Color("f4f4f4"), Color("ff7a00"), Color("22c0d6"), Color("ffd21f"), Color("e83e8c")]
 # benih -> [bentuk wajah, kadarnya] ; yang pertama wajah bawaan
 const WAJAH := [[], ["wajah1", 0.8], ["wajah2", 0.9], ["wajah3", 0.9], ["wajah4", 0.9], ["wajah1", 0.45, "wajah4", 0.6], ["wajah2", 0.6, "wajah3", 0.5]]
+const WAJAH_GEMPAL := ["wajah5", 0.9]
 const RAMBUT_PILIHAN := ["", "short02", "short03", "short04", "short01", "afro01"]      # urutan di layar Tim
 const UKURAN := ["", "_gempal", "_ramping"]
 ## Dandanan yang bisa dipilih tiap pemain. kaki: 0 sepatu, 1 sepatu kaus kaki pendek, 2 nyeker, 3 sandal jepit.
@@ -47,6 +50,7 @@ const EKSPRESI := {
 
 static var _mat := {}
 static var _alat := {}           # nama bentuk -> Mesh dari perlengkapan.glb
+static var _jaring_jauh := {}    # susunan potongan -> ArrayMesh, dipakai ulang di laga berikutnya
 static var _badan_asal: Mesh
 static var _kaus_asal: Mesh
 
@@ -55,7 +59,6 @@ var _muka: MeshInstance3D
 var _rinci: MeshInstance3D
 var _model: Node3D
 var _kain: MeshInstance3D
-var _lain: Array = []            # kaus kaki dan perlengkapan
 var _rambut: MeshInstance3D
 var _ix := {}
 var _kini := {}
@@ -63,7 +66,13 @@ var _kedip_t := 2.0
 var _p0 := Vector3.INF
 var _v := Vector3.ZERO        # kecepatan kain, menyusul kecepatan badan
 var _t := 0.0
-var _dekat := true
+var _bagian: Array[MeshInstance3D] = []      # potongan versi dekat
+var _nama_bagian: Array[String] = []         # padanannya di POTONG
+var _jauh: MeshInstance3D = null             # versi kamera laga, dibuat saat pertama kali diperlukan
+var _dari_jauh := false
+var _goyang: Array[ShaderMaterial] = []      # bahan jersey milik pemain ini sendiri, untuk ayunan kain
+var _goyang_rambut: ShaderMaterial = null
+var _ayun := Vector4.ZERO
 
 static func _bahan(kunci: String, sh: Shader, isi: Dictionary) -> ShaderMaterial:
 	if not _mat.has(kunci):
@@ -80,6 +89,9 @@ static func kain(warna: Color, aksen: Color, bagian: int, motif: int) -> ShaderM
 
 static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
 	benih = absi(benih)
+	var lama: Node = root.find_child("Jauh", true, false)
+	if lama != null:
+		lama.free()
 	var jersey: Color = w.get("Jersey", Color("c8102e"))
 	var aksen: Color = w.get("Aksen", Color("ffc21a"))
 	var nada: float = NADA[benih % NADA.size()]
@@ -194,7 +206,7 @@ static func _pasang_alat(root: Node, t: Dictionary) -> void:
 	for n: String in pakai:
 		var m := MeshInstance3D.new()
 		m.name = "Alat" + n
-		m.set_meta("alat", true)
+		m.set_meta("alat", n)
 		m.mesh = _alat[n]
 		m.skin = badan.skin
 		m.skeleton = badan.skeleton
@@ -227,13 +239,40 @@ func _siapkan(root: Node, benih: int, badan := 0) -> void:
 	_muka = root.find_child("Kepala", true, false)
 	_rinci = root.find_child("Rinci", true, false)
 	_kain = root.find_child("Badan", true, false)
-	_lain = [root.find_child("Kaus", true, false)]
+	var u: String = UKURAN[clampi(badan, 0, 2)]
+	var w := (benih * 5) % WAJAH.size()
+	_jauh = null
+	_dari_jauh = false
+	_bagian.clear()
+	_nama_bagian.clear()
 	for c in _kain.get_parent().get_children():
+		if not c is MeshInstance3D:
+			continue
+		c.layers = 1
+		_bagian.append(c)
+		var n := String(c.name)
 		if c.has_meta("alat"):
-			_lain.append(c)
-	_dekat = true
+			n = c.get_meta("alat")
+		elif n == "Kepala":
+			n = "KepalaGempal" if badan == 1 else "Kepala%d" % w
+		elif n in ["Badan", "Kaus"]:
+			n += u
+		_nama_bagian.append(n)
+	# ayunan kain dan rambut berbeda tiap pemain, jadi bahannya tidak dipakai bersama. Bukan "instance uniform": OpenGL hanya
+	# menyediakannya untuk 16 benda, sisanya membaca memori acak dan rambut melar ke mana-mana.
+	_goyang.clear()
+	for i in _kain.mesh.get_surface_count():
+		var asal := _kain.get_surface_override_material(i) as ShaderMaterial
+		if asal != null and asal.shader == KAIN:
+			var sendiri: ShaderMaterial = asal.duplicate()
+			_kain.set_surface_override_material(i, sendiri)
+			_goyang.append(sendiri)
 	var at := root.find_child("Rambut", true, false)
 	_rambut = at.get_child(0) if at != null and at.get_child_count() > 0 else null
+	_goyang_rambut = null
+	if _rambut != null:
+		_goyang_rambut = _rambut.get_surface_override_material(0).duplicate()
+		_rambut.set_surface_override_material(0, _goyang_rambut)
 	_kedip_t = 0.5 + fmod(benih * 0.73, 3.0)
 	_t = benih * 1.37
 	_kini = {}
@@ -241,7 +280,7 @@ func _siapkan(root: Node, benih: int, badan := 0) -> void:
 	for i in _muka.get_blend_shape_count():
 		_ix[String(_muka.mesh.get_blend_shape_name(i))] = i
 		_muka.set_blend_shape_value(i, 0.0)
-	var wj: Array = WAJAH[(benih * 5) % WAJAH.size()] if badan != 1 else ["wajah5", 0.9]
+	var wj: Array = WAJAH[w] if badan != 1 else WAJAH_GEMPAL
 	for i in range(0, wj.size(), 2):
 		_setel(wj[i], wj[i + 1])
 
@@ -256,11 +295,10 @@ func _process(dt: float) -> void:
 	_t += dt
 	var cam := get_viewport().get_camera_3d()
 	var d := cam.global_position.distance_to(_model.global_position) * cam.fov / 40.0 if cam != null else 0.0
-	if (d < 9.0) != _dekat:
-		_dekat = d < 9.0
-		for m in [_muka, _kain] + _lain:
-			m.set_instance_shader_parameter("dekat", 1.0 if _dekat else 0.0)
-	if d < 20.0:       # lebih jauh dari itu wajah hanya beberapa piksel
+	var batas := 14.0 if Settings.quality > 0 else 10.0
+	if (d > batas + (0.0 if _dari_jauh else 1.0)) != _dari_jauh:
+		_ganti(not _dari_jauh)
+	if not _dari_jauh:       # lebih jauh dari itu wajah hanya beberapa piksel
 		_wajah(dt)
 	_kibar(dt)
 
@@ -294,6 +332,125 @@ func _kibar(dt: float) -> void:
 	tarik = _model.global_basis.orthonormalized().inverse() * tarik
 	tarik.y *= 0.4
 	tarik = tarik.limit_length(0.05)
-	if _rambut != null:
-		_rambut.set_instance_shader_parameter("ayun", Vector4(tarik.x * 0.35, tarik.y * 0.2, tarik.z * 0.35, clampf(v.length() / 7.0, 0.0, 1.0)))
-	_kain.set_instance_shader_parameter("ayun", Vector4(tarik.x, tarik.y, tarik.z, clampf(v.length() / 6.0, 0.0, 1.0)))
+	var a := Vector4(tarik.x, tarik.y, tarik.z, clampf(v.length() / 6.0, 0.0, 1.0))
+	if a.distance_squared_to(_ayun) < (4e-6 if _dari_jauh else 1e-8) or (_dari_jauh and Settings.quality == 0):
+		return
+	_ayun = a
+	if _dari_jauh:
+		_jauh.material_override.set_shader_parameter("ayun", a)
+		return
+	for m in _goyang:
+		m.set_shader_parameter("ayun", a)
+	if _goyang_rambut != null:
+		_goyang_rambut.set_shader_parameter("ayun", Vector4(a.x * 0.35, a.y * 0.2, a.z * 0.35, a.w * 0.86))
+
+## Kamera menjauh: semua potongan diganti satu permukaan. Kamera mendekat: kembali ke versi penuh dengan ekspresi.
+func _ganti(jauh: bool) -> void:
+	if jauh and _jauh == null:
+		_jauh = _gabung()
+	_dari_jauh = jauh
+	_ayun = Vector4.INF
+	if _jauh != null:
+		_jauh.visible = jauh
+	for m in _bagian:
+		m.layers = 0 if jauh else 1      # bukan visible: kaus kaki dan sepatu memakainya untuk dandanan
+
+func _gabung() -> MeshInstance3D:
+	var kunci := ""
+	var potong := []
+	var bahan := []
+	for i in _bagian.size():
+		if not _bagian[i].visible or not POTONG.get_meta("potong").has(_nama_bagian[i]):
+			continue
+		kunci += _nama_bagian[i] + " "
+		var isi: Array = POTONG.get_meta("potong")[_nama_bagian[i]]
+		for s in isi.size():
+			potong.append(isi[s][1])
+			bahan.append(_bagian[i].get_surface_override_material(s))
+	if not _jaring_jauh.has(kunci):
+		if _jaring_jauh.size() > 30:
+			_jaring_jauh.clear()
+		_jaring_jauh[kunci] = _jahit(potong)
+	var warna := PackedColorArray()
+	var aksen := PackedColorArray()
+	var ciri := PackedVector4Array()
+	for b: ShaderMaterial in bahan:
+		var w := Color.WHITE
+		var a := Color.WHITE
+		var c := Vector4.ZERO
+		if b.shader == KAIN:
+			w = b.get_shader_parameter("warna")
+			a = b.get_shader_parameter("aksen")
+			c = Vector4(1, b.get_shader_parameter("bagian"), b.get_shader_parameter("motif"), 0)
+		elif b.shader == KULIT:
+			w = b.get_shader_parameter("rona")
+			c = Vector4(0, 0, 0, b.get_shader_parameter("nada"))
+		elif int(b.get_shader_parameter("jenis")) == 2:
+			w = b.get_shader_parameter("warna")
+			c = Vector4(2, 0, 0, 0)
+		else:
+			c = Vector4(3, 0, 0, 0)
+		warna.append(w)
+		aksen.append(a)
+		ciri.append(c)
+	assert(bahan.size() <= 16)
+	warna.resize(16)
+	aksen.resize(16)
+	ciri.resize(16)
+	var mat := ShaderMaterial.new()
+	mat.shader = JAUH
+	for it in [["lipatan", T_LIPAT], ["kulit_a", T_KULIT_A], ["kulit_b", T_KULIT_B], ["sepatu", T_SEPATU], ["mata", T_MATA], ["warna", warna], ["aksen", aksen], ["bahan", ciri]]:
+		mat.set_shader_parameter(it[0], it[1])
+	var m := MeshInstance3D.new()
+	m.name = "Jauh"
+	m.mesh = _jaring_jauh[kunci]
+	m.skin = _kain.skin
+	m.skeleton = _kain.skeleton
+	m.material_override = mat
+	_kain.get_parent().add_child(m)
+	return m
+
+static func _jahit(potong: Array) -> ArrayMesh:
+	var o := []
+	o.resize(Mesh.ARRAY_MAX)
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var t := PackedFloat32Array()
+	var u := PackedVector2Array()
+	var u2 := PackedVector2Array()
+	var c := PackedColorArray()
+	var b := PackedInt32Array()
+	var w := PackedFloat32Array()
+	var nomor := PackedFloat32Array()
+	var ix := PackedInt32Array()
+	for i in potong.size():
+		var p: Array = potong[i]
+		var awal := v.size()
+		v.append_array(p[Mesh.ARRAY_VERTEX])
+		n.append_array(p[Mesh.ARRAY_NORMAL])
+		t.append_array(p[Mesh.ARRAY_TANGENT])
+		u.append_array(p[Mesh.ARRAY_TEX_UV])
+		u2.append_array(p[Mesh.ARRAY_TEX_UV2])
+		c.append_array(p[Mesh.ARRAY_COLOR])
+		b.append_array(p[Mesh.ARRAY_BONES])
+		w.append_array(p[Mesh.ARRAY_WEIGHTS])
+		var f := PackedFloat32Array()
+		f.resize(v.size() - awal)
+		f.fill(i)
+		nomor.append_array(f)
+		for k: int in p[Mesh.ARRAY_INDEX]:
+			ix.append(awal + k)
+	o[Mesh.ARRAY_VERTEX] = v
+	o[Mesh.ARRAY_NORMAL] = n
+	o[Mesh.ARRAY_TANGENT] = t
+	o[Mesh.ARRAY_TEX_UV] = u
+	o[Mesh.ARRAY_TEX_UV2] = u2
+	o[Mesh.ARRAY_COLOR] = c
+	o[Mesh.ARRAY_BONES] = b
+	o[Mesh.ARRAY_WEIGHTS] = w
+	o[Mesh.ARRAY_CUSTOM0] = nomor
+	o[Mesh.ARRAY_INDEX] = ix
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o, [], {}, Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	return m
+

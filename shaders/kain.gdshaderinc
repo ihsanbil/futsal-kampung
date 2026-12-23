@@ -1,0 +1,61 @@
+// Warna dasar kain menurut bagian badan dan motifnya; dasar dan hias sudah linear. diam: letak titik saat berdiri diam,
+// pola: COLOR.a. Dipakai kain.gdshader (dekat) dan jauh.gdshader (kamera laga), jadi seragamnya selalu sama.
+vec3 warna_kain(vec3 dasar, vec3 hias, int bagian, int motif, vec3 diam, float pola) {
+	vec3 c = mix(vec3(dot(dasar, vec3(0.3, 0.6, 0.1))), dasar, 0.9) * 0.88 + 0.012;     // kain tidak pernah semurni cat layar
+	float ax = abs(diam.x);
+	if (bagian == 0) {
+		float badan = 1.0 - step(0.215, ax);
+		if (motif == 1) {
+			c = mix(c, hias, step(0.5, fract(diam.x * 11.0 + 0.25)) * badan);
+		} else if (motif == 2) {
+			float s = diam.y - 1.24 - diam.x * 1.15 * sign(diam.z + 0.01);
+			c = mix(c, hias, step(abs(s), 0.055) * badan);
+		} else if (motif == 3) {
+			c = mix(c, hias, step(0.0, diam.x));
+		} else if (motif == 5) {
+			// hias = dasar kaus dalam; tepi rompi berpelipit gelap
+			float leher = length(vec2(diam.x * 0.95, (diam.y - 1.50) * 0.62));
+			float batas = max(ax - 0.150 - 0.02 * smoothstep(1.25, 1.05, diam.y), 0.092 - leher);
+			vec3 r = c;
+			c = mix(hias * 0.9, vec3(0.03), smoothstep(0.012, 0.006, abs(batas)));
+			c = mix(c, r, step(batas, -0.006));
+			c *= 1.0 - 0.35 * smoothstep(0.05, 0.0, batas) * step(0.006, batas);
+		} else if (motif == 4) {
+			c = mix(c, hias, step(abs(diam.y - 1.27), 0.045) * badan);
+		}
+		if (motif != 5) {
+			c = mix(c, hias, max(step(0.352, ax), step(0.6, pola)));      // ujung lengan dan kerah
+		}
+		c *= 1.0 - 0.22 * smoothstep(0.06, 0.0, abs(pola - 0.58));
+	} else if (bagian == 1) {
+		c = mix(c, hias, step(0.12, ax) * step(abs(diam.z + 0.005), 0.016));
+		c *= 1.0 - 0.18 * step(diam.y, 0.652) * step(0.647, diam.y);     // jahitan kelim
+	} else if (bagian == 2) {
+		c = mix(c, hias, step(0.405, diam.y));
+	} else if (motif == 1) {
+		// penyangga lutut: cincin di tempurung, dan pita di tepi atas dan bawah
+		c = mix(c, hias, smoothstep(0.62, 0.56, pola));
+		c = mix(c, vec3(0.62, 0.60, 0.56), step(0.561, diam.y) + step(diam.y, 0.439));
+	} else if (motif == 2) {
+		// telapak karet pucat, tali pergelangan gelap, garis jari
+		c = mix(c, hias, step(0.45, pola));
+		c = mix(c, vec3(0.03), step(ax, 0.765) * step(0.735, ax));
+		c *= 1.0 - 0.45 * step(0.80, ax) * smoothstep(0.35, 0.5, abs(fract(ax * 30.0) - 0.5)) * step(pola, 0.45);
+	} else if (motif == 3) {
+		c *= 0.86 + 0.14 * smoothstep(0.0, 0.25, fract((diam.y * 1.0 + diam.z * 0.35 + diam.x * 0.2) * 55.0));      // lilitan
+	} else if (motif == 4) {
+		vec2 q = vec2(atan(diam.x, diam.z - 0.02) * 3.2, diam.y * 34.0);
+		q.x += 0.5 * step(1.0, mod(floor(q.y), 2.0));
+		vec2 r = fract(q) - 0.5;
+		float bunga = length(r) + 0.09 * cos(atan(r.y, r.x) * 4.0);
+		c = mix(c, hias, smoothstep(0.30, 0.26, bunga) * smoothstep(0.12, 0.16, bunga) * 0.8);
+	} else {
+		c = mix(c, hias, step(0.5, pola));
+	}
+	return c;
+}
+
+// rompi latihan: selapis kain longgar di luar kaus, menggantung lebar di bawah
+float selapis_rompi(float x, float pola) {
+	return (1.0 - smoothstep(0.165, 0.185, abs(x))) * (1.0 - step(0.5, pola));
+}

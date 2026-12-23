@@ -1,0 +1,87 @@
+shader_type spatial;
+// Satu pemain satu permukaan, untuk kamera laga: kulit, seragam, sepatu, dan mata digambar sekaligus (lihat rupa.gd _gabung).
+// CUSTOM0.x = nomor bahan. Rumus warnanya sama dengan kain, kulit, dan polos; yang tidak terlihat dari jauh ditinggalkan.
+render_mode cull_disabled;
+#include "res://shaders/warna.gdshaderinc"
+#include "res://shaders/kain.gdshaderinc"
+
+uniform sampler2D lipatan : hint_normal, filter_linear_mipmap;
+uniform sampler2D kulit_a : source_color, filter_linear_mipmap;
+uniform sampler2D kulit_b : source_color, filter_linear_mipmap;
+uniform sampler2D sepatu : source_color, filter_linear_mipmap;
+uniform sampler2D mata : source_color, filter_linear_mipmap;
+uniform vec4 warna[16] : source_color;      // kulit: rona
+uniform vec4 aksen[16] : source_color;
+uniform vec4 bahan[16];                     // jenis (0 kulit, 1 kain, 2 sepatu, 3 mata), bagian, motif, nada kulit
+uniform vec4 ayun = vec4(0.0);
+
+varying vec3 diam;
+varying flat float nomor;
+varying flat vec4 ciri;
+varying float tipis;
+
+void vertex() {
+	nomor = CUSTOM0.x;
+	ciri = bahan[int(nomor + 0.5)];
+	diam = vec3(UV2.x, UV2.y, (COLOR.r - 0.5) * 0.4);
+	tipis = COLOR.g;
+	if (ciri.x > 0.5 && ciri.x < 1.5) {
+		float bebas = COLOR.b * COLOR.b;
+		if (ciri.z > 4.5 && ciri.y < 0.5) {
+			float rompi = selapis_rompi(diam.x, COLOR.a);
+			VERTEX += NORMAL * rompi * (0.010 + 0.022 * bebas);
+			bebas *= 1.0 + 1.1 * rompi;
+		}
+		VERTEX += ayun.xyz * bebas;
+	}
+}
+
+void fragment() {
+	int i = int(nomor + 0.5);
+	int jenis = int(ciri.x + 0.5);
+	vec3 w = lurus4(warna[i]).rgb;
+	vec3 c;
+	SPECULAR = 0.3;
+	AO_LIGHT_AFFECT = 0.3;
+	if (jenis == 1) {
+		int bagian = int(ciri.y + 0.5);
+		c = warna_kain(w, lurus4(aksen[i]).rgb, bagian, int(ciri.z + 0.5), diam, COLOR.a);
+		if (bagian < 2) {
+			vec3 n = texture(lipatan, UV).rgb;
+			NORMAL_MAP = n;
+			NORMAL_MAP_DEPTH = bagian == 0 ? 1.7 : 1.3;
+			c *= clamp(1.0 - 1.1 * length(n.xy - 0.5), 0.7, 1.0);
+		} else if (bagian == 2) {
+			c *= 0.94;
+		}
+		if (!FRONT_FACING) {
+			c *= 0.4;
+		}
+		AO = COLOR.g;
+		ROUGHNESS = 0.72;
+	} else if (jenis == 0) {
+		c = mix(lurus4(texture(kulit_a, UV)).rgb, lurus4(texture(kulit_b, UV)).rgb, ciri.w) * w;
+		c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.92);
+		AO = COLOR.r;
+		ROUGHNESS = mix(0.62, 0.36, clamp(COLOR.b * 0.8 + 0.175, 0.0, 1.0));
+		SPECULAR = 0.42;
+		float tepi = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+		EMISSION = c * tepi * COLOR.r * vec3(0.30, 0.34, 0.40);
+	} else if (jenis == 2) {
+		c = lurus4(texture(sepatu, UV)).rgb;
+		float t = dot(c, vec3(0.3, 0.6, 0.1));
+		c = mix(vec3(t) * 1.1, w * clamp(t * 1.75, 0.0, 1.15), smoothstep(0.12, 0.3, t));
+		AO = COLOR.r;
+		ROUGHNESS = 0.42;
+		SPECULAR = 0.45;
+	} else {
+		c = lurus4(texture(mata, UV)).rgb * 0.72;
+		ROUGHNESS = 0.2;
+	}
+	ALBEDO = balik(c);
+	EMISSION = balik(EMISSION);
+}
+
+#define KULIT (ciri.x < 0.5)
+#define TIPIS tipis
+#include "res://shaders/cahaya.gdshaderinc"

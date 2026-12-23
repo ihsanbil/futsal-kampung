@@ -37,7 +37,7 @@ const FONT := preload("res://assets/font/BowlbyOne-Regular.ttf")
 static var _jaring_mat := [null, null]
 static var _jaring_umur := 9.0
 static var _cahaya_warga := Color.WHITE
-static var _warga_mat: ShaderMaterial = null
+static var _warga_mat: Array[ShaderMaterial] = []      # berdiri, duduk
 static var _daun: Tukang = null
 static var _pelepah: Tukang = null
 static var _bising: ImageTexture = null
@@ -239,8 +239,8 @@ static func kedip(root: Node3D) -> void:
 		tw.tween_callback(l.remove_meta.bind("kedip"))
 
 static func set_riuh(n: float) -> void:
-	if _warga_mat != null:
-		_warga_mat.set_shader_parameter("riuh", n)
+	for wm in _warga_mat:
+		wm.set_shader_parameter("riuh", n)
 
 # ------------------------------------------------------------------ bangun
 static func build(root: Node3D, light_quality := 1, venue := "arena") -> void:
@@ -493,12 +493,16 @@ const BAJU := [Color("8f2b2c"), Color("c9a24a"), Color("35597f"), Color("3f6b4a"
 ## tempat: daftar [posisi, arah hadap y]. Kursi yang kosong diacak supaya tidak seperti cetakan.
 ## rompi: petugas lapangan, semua memakai warna itu.
 static func _warga(parent: Node, tempat: Array, q: int, benih := 5, duduk := false, rompi := []) -> void:
-	if _warga_mat == null:
-		_warga_mat = ShaderMaterial.new()
-		_warga_mat.shader = PENONTON
-		_warga_mat.set_shader_parameter("orang", ORANG)
-		_warga_mat.set_shader_parameter("topeng", TOPENG)
-	_warga_mat.set_shader_parameter("cahaya", _cahaya_warga)
+	if _warga_mat.is_empty():
+		for i in 2:
+			var wm := ShaderMaterial.new()
+			wm.shader = PENONTON
+			wm.set_shader_parameter("orang", ORANG)
+			wm.set_shader_parameter("topeng", TOPENG)
+			wm.set_shader_parameter("duduk", float(i))
+			_warga_mat.append(wm)
+	for wm in _warga_mat:
+		wm.set_shader_parameter("cahaya", _cahaya_warga)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = benih
 	var isi := []
@@ -529,8 +533,7 @@ static func _warga(parent: Node, tempat: Array, q: int, benih := 5, duduk := fal
 		mm.set_instance_custom_data(i, Color(rng.randf(), 0.0 if not rompi.is_empty() else rng.randf(), rng.randf_range(0.7, 1.0), rng.randf()))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	mi.material_override = _warga_mat
-	mi.set_instance_shader_parameter("duduk", 1.0 if duduk else 0.0)
+	mi.material_override = _warga_mat[int(duduk)]
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 

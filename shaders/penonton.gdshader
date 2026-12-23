@@ -8,7 +8,7 @@ uniform sampler2D orang : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D topeng : filter_linear_mipmap, repeat_disable;
 uniform float riuh = 0.0;     // 0 tenang, 1 berdiri semua dan angkat tangan
 uniform vec3 cahaya : source_color = vec3(1.0);
-instance uniform float duduk = 1.0;
+uniform float duduk = 1.0;
 varying flat vec3 baju;
 varying flat float terang;
 

@@ -31,6 +31,11 @@ func _ready() -> void:
 	for it in [["Adreno (TM) 740", 8.0, true], ["Adreno (TM) 619", 6.0, false], ["Adreno (TM) 610", 4.0, false], ["Adreno (TM) 506", 4.0, false], ["Mali-G57 MC2", 6.0, false], ["Mali-G52 MC2", 4.0, false], ["Mali-G76", 8.0, false],
 			["Mali-G610 MC4", 8.0, true], ["Mali-T830", 3.0, false], ["PowerVR Rogue GE8320", 4.0, false], ["Samsung Xclipse 920", 8.0, true], ["Mali-G610", 2.8, false], ["", 8.0, false]]:
 		_cek(Jaga2.kuat(it[0], it[1]) == it[2], "%s %.0f GB: %s" % [it[0], it[1], "Vulkan" if it[2] else "OpenGL"])
+	for it in [["Adreno (TM) 610", 4.0, 0], ["PowerVR Rogue GE8320", 4.0, 0], ["Mali-G52 MC2", 4.0, 0], ["", 4.0, 0], ["Mali-G57 MC2", 4.0, 1], ["Adreno (TM) 619", 4.0, 1], ["Adreno (TM) 740", 8.0, 1]]:
+		_bersih()
+		DirAccess.remove_absolute(Settings.PATH)
+		_buka(it[0], it[1], false)
+		_cek(Settings.quality == it[2], "pertama kali di %s %.0f GB: %s" % [it[0], it[1], "Bagus" if it[2] else "Ringan"])
 	_bersih()
 	var a := []
 	for i in 3:

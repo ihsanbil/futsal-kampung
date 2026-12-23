@@ -33,14 +33,22 @@ func _exit_tree() -> void:
 static func kuat(kartu: String, ram_gb: float) -> bool:
 	if ram_gb > 0.0 and ram_gb < 3.4:
 		return false
+	var k := _kelas(kartu)
+	return k[1] >= 640 if k[0] == "adreno" else k[1] >= 310
+
+## Kartu grafis kelas bawah (Helio G80, Snapdragon 680, dan di bawahnya) atau RAM kecil: laga pertama langsung Ringan.
+static func lemah(kartu: String, ram_gb: float) -> bool:
+	if ram_gb > 0.0 and ram_gb < 3.4:
+		return true
+	var k := _kelas(kartu)
+	return k[1] < 612 if k[0] == "adreno" else k[1] < 57
+
+static func _kelas(kartu: String) -> Array:
 	var n := kartu.to_lower()
 	if n.contains("immortalis") or n.contains("xclipse"):
-		return true
+		return ["mali-g", 999]
 	var r := RegEx.create_from_string("(adreno|mali-g)\\D*(\\d+)").search(n)
-	if r == null:
-		return false
-	var no := r.get_string(2).to_int()
-	return no >= 640 if r.get_string(1) == "adreno" else no >= 310
+	return [r.get_string(1), r.get_string(2).to_int()] if r != null else ["", 0]
 
 func mulai(kartu: String, ram_gb: float) -> void:
 	var versi := String(ProjectSettings.get_setting("application/config/version", ""))
@@ -57,8 +65,9 @@ func mulai(kartu: String, ram_gb: float) -> void:
 		else:
 			Settings.hemat = 3
 			Settings.save_settings()
-	elif not ada and ram_gb > 0.0 and ram_gb < 3.4 and not FileAccess.file_exists(Settings.PATH):
-		Settings.quality = 0      # RAM kecil: mulai dari yang ringan
+	elif not ada and lemah(kartu, ram_gb) and not FileAccess.file_exists(Settings.PATH):
+		Settings.quality = 0
+		Settings.hemat = 1
 	_boleh = kuat(kartu, ram_gb) and not gagal
 	c.set_value("jaga", "gagal", versi if gagal else "")
 	c.set_value("jaga", "vulkan", vulkan)

@@ -26,14 +26,14 @@ Dibuat oleh **Bilhaqtech**. TikTok, Instagram, YouTube: **Bilhaqtv**
 
 | | Minimal | Disarankan |
 | --- | --- | --- |
-| Android | 7.0, 64-bit (arm64) | 11 ke atas |
+| Android | 7.0, 32-bit atau 64-bit | 11 ke atas, 64-bit |
 | Grafis | OpenGL ES 3.0 | Vulkan |
-| RAM | 3 GB | 4 GB ke atas |
+| RAM | 4 GB | 6 GB ke atas |
 | Prosesor, contoh | Snapdragon 665, Helio G80 | Snapdragon 720G, Helio G99 ke atas |
 | Ruang kosong | 250 MB | 500 MB |
 | Setelan grafis | Ringan | Bagus |
 
-Android, 64-bit, dan OpenGL ES 3.0 adalah syarat pasti. RAM dan prosesor masih perkiraan, belum diuji di banyak HP.
+Android 7.0 dan OpenGL ES 3.0 adalah syarat pasti. RAM dan prosesor masih perkiraan, belum diuji di banyak HP.
 Kalau berat, game mengecilkan resolusi gambarnya sendiri.
 
 ## Cara main

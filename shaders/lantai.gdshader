@@ -3,6 +3,9 @@ shader_type spatial;
 render_mode specular_schlick_ggx;
 
 uniform sampler2D bising : filter_linear_mipmap, repeat_enable;
+uniform sampler2DArray warna_bahan : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray rupa_bahan : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float kasar = 1.0;            // seberapa terasa butir semennya
 uniform vec3 dalam : source_color;
 uniform vec3 luar : source_color;
 uniform vec3 daerah : source_color;
@@ -60,7 +63,15 @@ void fragment() {
 	c = mix(c, dasar * (0.85 + 0.3 * n3), kupas);
 	// gelap di pinggir supaya mata tertarik ke tengah
 	c *= 1.0 - 0.22 * smoothstep(9.0, 26.0, length(p * vec2(0.62, 1.0)));
+	// butir semen, bekas gesekan sepatu, dan debu; dua ukuran supaya ulangannya tidak kelihatan
+	vec3 t1 = texture(warna_bahan, vec3(p / 3.7, 1.0)).rgb;
+	vec3 t2 = texture(warna_bahan, vec3(p.yx / 9.1 + 0.3, 1.0)).rgb;
+	vec3 r1 = texture(rupa_bahan, vec3(p / 3.7, 1.0)).rgb;
+	c *= mix(vec3(1.0), t1 * t2 * 21.8, kasar * 0.8);
+	c = mix(c, vec3(0.30, 0.22, 0.15), kasar * 0.30 * smoothstep(0.42, 0.75, n2 * 0.6 + n1 * 0.4) * (1.0 - 0.6 * di));
+	vec2 mr = (r1.rg - 0.5) * 2.0 * kasar * (0.7 + 0.9 * kupas);
+	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(mr.x, 1.0, mr.y)), 0.0)).xyz);
 	ALBEDO = c;
-	ROUGHNESS = mix(0.95, kilap, 1.0 - kupas);
+	ROUGHNESS = clamp(mix(0.95, kilap, 1.0 - kupas) + (r1.b - 0.8) * 0.6 * kasar, 0.2, 1.0);
 	SPECULAR = kayu ? 0.45 : 0.25;
 }

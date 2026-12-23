@@ -18,8 +18,10 @@ const Lirik = preload("res://scripts/lirik.gd")
 
 const CYCLE := 0.8        # semua siklus langkah 24 bingkai pada 30 fps
 # [klip, arah (samping kiri, maju), kecepatan m/s saat kaki pas di lantai pada skala waktu 1]
-const LANGKAH := [["jalan", Vector2(0, 1.38), 1.38], ["lari", Vector2(0, 3.7), 3.19], ["sprint", Vector2(0, 6.6), 5.0],
-	["mundur", Vector2(0, -2.2), 1.49], ["geser_ki", Vector2(2.2, 0), 0.98], ["geser_ka", Vector2(-2.2, 0), 0.98]]
+# (angka ketiga dicetak tools/bake_gerakan.gd dari rekaman gerak orang asli)
+const LANGKAH := [["jalan", Vector2(0, 1.4), 1.56], ["joging", Vector2(0, 3.0), 2.97], ["lari", Vector2(0, 5.1), 4.44], ["sprint", Vector2(0, 7.1), 4.96],
+	["mundur", Vector2(0, -2.2), 1.25], ["geser_ki", Vector2(2.4, 0), 1.70], ["geser_ka", Vector2(-2.4, 0), 1.70]]
+const GIRING := [["jalan", 1.2, 1.56], ["giring", 3.4, 2.97], ["lari", 5.2, 4.44], ["sprint", 7.4, 4.96]]
 const LAMA_GOCEK := {"geser": 0.38, "gunting": 0.48, "tarik": 0.46}
 const LENGAN := ["clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "clavicle_r", "upperarm_r", "lowerarm_r", "hand_r"]
 
@@ -29,6 +31,7 @@ const AKSI := {
 	"rebut": ["rebut", 1.0, 22.0, 0.2, 0.0], "sapu": ["sapu", 1.0, 20.0, 0.2, 0.0], "sandung": ["sandung", 1.0, 20.0, 0.2, 0.0],
 	"gocek_ki": ["gocek_ki", 1.0, 24.0, 0.14, 0.0], "gocek_ka": ["gocek_ka", 1.0, 24.0, 0.14, 0.0],
 	"gunting_ki": ["gunting_ki", 1.0, 22.0, 0.14, 0.0], "gunting_ka": ["gunting_ka", 1.0, 22.0, 0.14, 0.0], "tarik": ["tarik", 1.0, 22.0, 0.16, 0.0],
+	"rem_ki": ["rem_ki", 1.0, 20.0, 0.22, 0.0], "rem_ka": ["rem_ka", 1.0, 20.0, 0.22, 0.0],
 	"kontrol": ["kontrol", 1.0, 20.0, 0.14, 0.0], "terbang_ki": ["terbang_ki", 1.0, 26.0, 0.25, 0.0], "terbang_ka": ["terbang_ka", 1.0, 26.0, 0.25, 0.0],
 	"tangkap": ["tangkap", 1.0, 24.0, 0.2, 0.3], "lempar": ["lempar", 1.0, 16.0, 0.25, 0.5],
 	"tinju": ["tinju", 1.0, 12.0, 0.35, 2.0], "kecewa": ["kecewa", 1.0, 7.0, 0.5, 2.6],
@@ -58,6 +61,7 @@ var rebut_t := 0.0        # kaki sedang menjulur merebut bola
 var kebal_t := 0.0        # baru menguasai bola, belum bisa direbut
 var gocek_t := 0.0        # sedang mengocek: gerak badan dan bola ditentukan gocekannya
 var gocek_cool := 0.0
+var _rem_t := 0.0         # pose mengerem sedang tampil
 var ledak_t := 0.0        # sesaat sesudah gocekan: melesat
 var gocek_jenis := ""
 var gocek_maju := Vector3.ZERO
@@ -271,9 +275,8 @@ func _build_tree() -> void:
 	var garis := AnimationNodeBlendSpace1D.new()
 	garis.min_space = 0.0
 	garis.max_space = 8.0
-	garis.add_blend_point(_klip("jalan"), 1.2)
-	garis.add_blend_point(_klip("giring"), 3.4)
-	garis.add_blend_point(_klip("sprint"), 7.4)
+	for l in GIRING:
+		garis.add_blend_point(_klip(l[0]), l[1])
 	_bt.add_node("ruang", ruang)
 	_bt.add_node("garis", garis)
 	_bt.add_node("diam", _klip("diam"))
@@ -315,6 +318,7 @@ func _build_tree() -> void:
 func aksi(n: String, lama := -1.0, skala := 1.0) -> void:
 	if tree == null or not AKSI.has(n):
 		return
+	_rem_t = 0.0
 	var d: Array = AKSI[n]
 	_slot = 1 - _slot
 	var os: AnimationNodeOneShot = _bt.get_node("aksi%d" % _slot)
@@ -330,6 +334,13 @@ func aksi(n: String, lama := -1.0, skala := 1.0) -> void:
 	# klip berulang (joget, sorak) harus dihentikan sendiri
 	_slot_t[_slot] = kunci if GERAKAN.get_animation(d[0]).loop_mode != Animation.LOOP_NONE else 0.0
 	_slot_t[1 - _slot] = 0.0
+
+## Mengerem dari lari: badan condong ke belakang, kaki yang sedang di depan menahan.
+func _rem(cur: float) -> void:
+	if cur < 4.0 or _rem_t > 0.0 or stun > 0.0 or siap or action_t > 0.0 or rebut_t > 0.0 or velocity.normalized().dot(facing) < 0.6:
+		return
+	aksi("rem_ka" if absf(gait_phase - 0.5) < 0.25 else "rem_ki")
+	_rem_t = 0.62
 
 func hentikan_aksi() -> void:
 	if tree == null:
@@ -515,10 +526,17 @@ func _physics_process(dt: float) -> void:
 				target = facing * target.length() * 0.7 + target * 0.3
 		else:
 			_yaw_rate = lerpf(_yaw_rate, 0.0, 1.0 - exp(-dt * 14.0))
+			if want.length() < 0.12:
+				_rem(cur)
+		_rem_t = maxf(0.0, _rem_t - dt)
+		# niat berlari lagi: lepaskan pose mengerem begitu badan sudah pelan
+		if _rem_t > 0.05 and action_t <= 0.0 and target.length() > 1.0:
+			_rem_t = 0.0
+			hentikan_aksi()
 		# percepatan mengikuti selisih kecepatan: awal meledak, akhir melandai
 		var maju := target.length() > cur
-		var gas := (15.0 if ledak_t <= 0.0 else 24.0) if maju else 21.0
-		var a := ((target - v) * (6.5 if maju else 9.0)).limit_length(gas)
+		var gas := (15.0 if ledak_t <= 0.0 else 24.0) if maju else 16.0
+		var a := ((target - v) * (6.5 if maju else 7.5)).limit_length(gas)
 		_accel = _accel.lerp(a, 1.0 - exp(-dt * 26.0))
 		v += _accel * dt
 	velocity = Vector3(v.x, 0, v.z)
@@ -579,7 +597,7 @@ func _update_anim(dt: float) -> void:
 	tree.set("parameters/garis/blend_position", laju)
 	tree.set("parameters/t_ruang/seek_request", gait_phase * CYCLE)
 	tree.set("parameters/t_garis/seek_request", gait_phase * CYCLE)
-	tree.set("parameters/t_diam/seek_request", fposmod(_idle_t, 3.2))
+	tree.set("parameters/t_diam/seek_request", fposmod(_idle_t, GERAKAN.get_animation("diam").length))
 	tree.set("parameters/t_siaga/seek_request", fposmod(_idle_t, 1.6))
 	tree.set("parameters/tegang/blend_amount", _tegang_w)
 	tree.set("parameters/bola/blend_amount", _ball_w)
@@ -596,17 +614,14 @@ func _update_anim(dt: float) -> void:
 
 ## Skala waktu siklus supaya telapak tidak meluncur pada kecepatan ini.
 static func _irama(v: Vector2, laju: float) -> float:
-	var alami := 0.98
 	var a := absf(v.x) / maxf(0.001, absf(v.x) + absf(v.y))
-	var maju: float
+	var maju: float = LANGKAH[4][2]
 	if v.y >= 0.0:
-		if laju <= 1.38:
-			maju = 1.38
-		elif laju <= 3.7:
-			maju = lerpf(1.38, 3.19, (laju - 1.38) / 2.32)
-		else:
-			maju = lerpf(3.19, 5.0, clampf((laju - 3.7) / 2.9, 0.0, 1.0))
-	else:
-		maju = 1.49
-	alami = lerpf(maju, 0.98, a)
-	return clampf(laju / alami, 0.45, 2.3)
+		maju = LANGKAH[3][2]
+		for i in 3:
+			var p0: float = LANGKAH[i][1].y
+			var p1: float = LANGKAH[i + 1][1].y
+			if laju <= p1:
+				maju = lerpf(LANGKAH[i][2], LANGKAH[i + 1][2], clampf((laju - p0) / (p1 - p0), 0.0, 1.0))
+				break
+	return clampf(laju / lerpf(maju, LANGKAH[5][2], a), 0.45, 2.3)

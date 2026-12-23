@@ -10,16 +10,29 @@ const GOAL_H := 2.0
 const GOAL_DEPTH := 1.0
 const LANTAI := preload("res://shaders/lantai.gdshader")
 const PENONTON := preload("res://shaders/penonton.gdshader")
+const BANGUNAN := preload("res://shaders/bangunan.gdshader")
+const DAUN := preload("res://shaders/daun.gdshader")
+const WARNA_BAHAN := preload("res://assets/bahan/warna.png")
+const RUPA_BAHAN := preload("res://assets/bahan/rupa.png")
+const G_DAUN := preload("res://assets/bahan/daun.png")
+const G_PELEPAH := preload("res://assets/bahan/pelepah.png")
+const LANGIT_SORE := preload("res://assets/bahan/langit_sore.jpg")
+const WARGA := preload("res://assets/warga.glb")
+
+## Nomor lapis tekstur bahan (tools/bikin_bahan.py).
+enum { PLESTER, SEMEN, GENTENG, KAYU, SENG, KAIN, TANAH, BESI }
 const FONT := preload("res://assets/font/BowlbyOne-Regular.ttf")
 
 static var _warga_mat: ShaderMaterial = null
-static var _warga_mesh: ArrayMesh = null
+static var _warga_mesh := []
+static var _daun: Tukang = null
+static var _pelepah: Tukang = null
 static var _bising: ImageTexture = null
 
 ## Pengumpul bentuk: kotak, atap, tabung, segitiga, semuanya jadi satu mesh.
 class Tukang:
 	var st := SurfaceTool.new()
-	var terang := 1.0
+	var bahan := 0
 
 	func _init() -> void:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -29,14 +42,16 @@ class Tukang:
 		var k := w2 if w2.a > 0.0 else w1
 		for it in [[a, w1], [b, w1], [c, k], [a, w1], [c, k], [d, k]]:
 			st.set_normal(n)
-			st.set_color(it[1])
+			st.set_uv(Vector2(bahan, 0))
+			st.set_color((it[1] as Color).srgb_to_linear())
 			st.add_vertex(it[0])
 
 	func tiga(a: Vector3, b: Vector3, c: Vector3, w: Color) -> void:
 		var n := (c - a).cross(b - a).normalized()
 		for v in [a, b, c]:
 			st.set_normal(n)
-			st.set_color(w)
+			st.set_uv(Vector2(bahan, 0))
+			st.set_color(w.srgb_to_linear())
 			st.add_vertex(v)
 
 	## Kotak dengan kaki sedikit lebih gelap, seperti bayangan di pangkal tembok.
@@ -53,11 +68,28 @@ class Tukang:
 		segi(v[3], v[0], v[4], v[7], g, w)
 		segi(v[4], v[5], v[6], v[7], w)
 
+	## Kotak dengan bahan tertentu; bahan sebelumnya dikembalikan.
+	func benda(b: int, uk: Vector3, pos: Vector3, w: Color, putar := Basis.IDENTITY, kaki := 0.72) -> void:
+		var lama := bahan
+		bahan = b
+		kotak(uk, pos, w, putar, kaki)
+		bahan = lama
+
+	## Selembar gambar tembus (daun): arah permukaan ditentukan sendiri supaya rimbun terlihat membulat.
+	func lembar(a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Array, uv: Array, w: Color) -> void:
+		for i in [0, 1, 2, 0, 2, 3]:
+			st.set_normal(n[i])
+			st.set_uv(uv[i])
+			st.set_color(w)
+			st.add_vertex([a, b, c, d][i])
+
 	## Atap pelana, bubungan sejajar sumbu x, genteng bergaris.
 	func atap(pos: Vector3, lebar: float, dalam: float, tinggi: float, w: Color) -> void:
 		var hx := lebar * 0.5
 		var hz := dalam * 0.5
 		var baris := 7
+		var lama := bahan
+		bahan = 2
 		for s in [-1.0, 1.0]:
 			for i in baris:
 				var a := float(i) / baris
@@ -71,6 +103,7 @@ class Tukang:
 					segi(pos + p0, pos + p1, pos + p2, pos + p3, c1, w)
 				else:
 					segi(pos + p1, pos + p0, pos + p3, pos + p2, c1, w)
+		bahan = 0
 		for s in [-1.0, 1.0]:
 			var a := pos + Vector3(s * (hx - 0.3), 0, -hz * 0.85)
 			var b := pos + Vector3(s * (hx - 0.3), 0, hz * 0.85)
@@ -79,6 +112,7 @@ class Tukang:
 				tiga(b, a, c, Color("d9c7a3"))
 			else:
 				tiga(a, b, c, Color("d9c7a3"))
+		bahan = lama
 
 	func tabung(a: Vector3, b: Vector3, r0: float, r1: float, w: Color, n := 7) -> void:
 		var d := (b - a).normalized()
@@ -115,15 +149,18 @@ class Tukang:
 	func jadi(parent: Node, menyala := false) -> MeshInstance3D:
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
-		var m := StandardMaterial3D.new()
-		m.vertex_color_use_as_albedo = true
-		m.vertex_color_is_srgb = true
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.roughness = 0.9
-		m.metallic_specular = 0.15
 		if menyala:
+			var m := StandardMaterial3D.new()
+			m.vertex_color_use_as_albedo = true
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mi.material_override = m
+			mi.material_override = m
+		else:
+			var m := ShaderMaterial.new()
+			m.shader = BANGUNAN
+			m.set_shader_parameter("warna_bahan", WARNA_BAHAN)
+			m.set_shader_parameter("rupa_bahan", RUPA_BAHAN)
+			mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(mi)
 		return mi
@@ -222,10 +259,13 @@ static func _lantai(parent: Node, venue: String) -> void:
 	var m := ShaderMaterial.new()
 	m.shader = LANTAI
 	m.set_shader_parameter("bising", _tekstur_bising())
+	m.set_shader_parameter("warna_bahan", WARNA_BAHAN)
+	m.set_shader_parameter("rupa_bahan", RUPA_BAHAN)
+	m.set_shader_parameter("kasar", 1.0 if venue == "gang" else 0.12)
 	var w := {}
 	match venue:
 		"gang":
-			w = {"dalam": Color("2c8a63"), "luar": Color("a5613f"), "daerah": Color("c48a3c"), "garis": Color("f6f1e4"), "lingkar": Color("b98d4c"), "dasar": Color("6f8f7c"), "aus": 0.6, "kilap": 0.9}
+			w = {"dalam": Color("2f7257"), "luar": Color("8c5a44"), "daerah": Color("a97a45"), "garis": Color("e9e4d6"), "lingkar": Color("a37f4e"), "dasar": Color("8d8a80"), "aus": 0.6, "kilap": 0.9}
 		"gor":
 			w = {"dalam": Color("b98147"), "luar": Color("1f6f6a"), "daerah": Color("b96f38"), "garis": Color("ffffff"), "lingkar": Color("c07b40"), "dasar": Color("b98147"), "aus": 0.0, "kayu": true, "kilap": 0.38}
 		_:
@@ -301,39 +341,17 @@ static func _net_texture() -> ImageTexture:
 	return ImageTexture.create_from_image(im)
 
 # ------------------------------------------------------------------ warga
-static func _bentuk_warga() -> ArrayMesh:
-	if _warga_mesh != null:
-		return _warga_mesh
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# prisma segi enam pipih dari cincin [y, lebar, tebal]
-	var ruas := func(cincin: Array, ox: float, bagian: float, lengan: float) -> void:
-		var n := 6
-		for j in cincin.size() - 1:
-			for i in n:
-				var v := []
-				for it in [[j, i], [j, i + 1], [j + 1, i + 1], [j + 1, i]]:
-					var c: Array = cincin[it[0]]
-					var a: float = TAU * float(it[1]) / n + PI / 6.0
-					v.append([Vector3(ox + cos(a) * c[1], c[0], sin(a) * c[2]), Vector3(cos(a), 0.25, sin(a)).normalized()])
-				for k in [0, 1, 2, 0, 2, 3]:
-					st.set_normal(v[k][1])
-					st.set_uv(Vector2(lengan, bagian))
-					st.add_vertex(v[k][0])
-	ruas.call([[0.0, 0.09, 0.1], [0.72, 0.13, 0.12]], 0.1, 2.0, 0.0)
-	ruas.call([[0.0, 0.09, 0.1], [0.72, 0.13, 0.12]], -0.1, 2.0, 0.0)
-	ruas.call([[0.66, 0.23, 0.15], [1.1, 0.25, 0.15], [1.34, 0.25, 0.13], [1.4, 0.08, 0.08]], 0.0, 0.0, 0.0)
-	for s in [-1.0, 1.0]:
-		ruas.call([[1.32, 0.075, 0.075], [1.05, 0.065, 0.065]], s * 0.31, 0.0, 1.0)
-		ruas.call([[1.05, 0.05, 0.05], [0.72, 0.045, 0.045], [0.68, 0.01, 0.01]], s * 0.32, 1.0, 1.0)
-	ruas.call([[1.38, 0.06, 0.06], [1.45, 0.11, 0.12], [1.58, 0.14, 0.15], [1.66, 0.13, 0.14]], 0.0, 1.0, 0.0)
-	ruas.call([[1.6, 0.15, 0.16], [1.7, 0.13, 0.14], [1.75, 0.02, 0.02]], 0.0, 3.0, 0.0)
-	_warga_mesh = st.commit()
-	return _warga_mesh
+static func _bentuk_warga(i: int) -> Mesh:
+	if _warga_mesh.is_empty():
+		var a := WARGA.instantiate()
+		for n in ["Laki", "Perempuan"]:
+			_warga_mesh.append((a.find_child(n, true, false) as MeshInstance3D).mesh)
+		a.free()
+	return _warga_mesh[i]
 
 ## Warna jersey tuan rumah: hampir separuh warga datang memakai warna tim kamu.
 static var warna_rumah := Color("c8102e")
-const BAJU := [Color("e3262e"), Color("ffc21a"), Color("1c7ed6"), Color("1fa84a"), Color("fffaf0"), Color("e8590c"), Color("ae3ec9"), Color("12b886"), Color("495057"), Color("f783ac")]
+const BAJU := [Color("8f2b2c"), Color("c9a24a"), Color("35597f"), Color("3f6b4a"), Color("d9d3c6"), Color("9c5a34"), Color("6b4a72"), Color("4b8078"), Color("3b3f45"), Color("b98a8f"), Color("20242c"), Color("a9a59b")]
 
 ## tempat: daftar [posisi, arah hadap y]. Kursi yang kosong diacak supaya tidak seperti cetakan.
 static func _warga(parent: Node, tempat: Array, q: int, benih := 5) -> void:
@@ -346,28 +364,34 @@ static func _warga(parent: Node, tempat: Array, q: int, benih := 5) -> void:
 	for t in tempat:
 		if rng.randf() < (0.86 if q > 0 else 0.5):
 			dipakai.append(t)
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.use_custom_data = true
-	mm.mesh = _bentuk_warga()
-	mm.instance_count = dipakai.size()
-	for i in dipakai.size():
-		var s := rng.randf_range(0.86, 1.06) * (0.68 if rng.randf() < 0.14 else 1.0)
-		var b := Basis(Vector3.UP, float(dipakai[i][1]) + rng.randf_range(-0.35, 0.35)).scaled(Vector3(s, s, s))
-		var p: Vector3 = dipakai[i][0] + Vector3(rng.randf_range(-0.14, 0.14), 0, rng.randf_range(-0.1, 0.1))
-		mm.set_instance_transform(i, Transform3D(b, p))
-		var baju: Color = BAJU[rng.randi_range(0, BAJU.size() - 1)]
-		baju = baju.lerp(Color("6f6a70"), 0.3)
-		if rng.randf() < 0.36:
-			baju = warna_rumah.lerp(Color("6f6a70"), rng.randf_range(0.05, 0.25))
-		mm.set_instance_color(i, baju.srgb_to_linear())
-		mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), rng.randf()))
-	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = mm
-	mi.material_override = _warga_mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(mi)
+	# dua bentuk badan: laki-laki dan perempuan berkerudung
+	var bagi := [[], []]
+	for t in dipakai:
+		bagi[1 if rng.randf() < 0.36 else 0].append(t)
+	for g in 2:
+		var isi: Array = bagi[g]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		mm.mesh = _bentuk_warga(g)
+		mm.instance_count = isi.size()
+		for i in isi.size():
+			var s := rng.randf_range(0.88, 1.0) * (0.68 if rng.randf() < 0.14 else 1.0) * (0.94 if g == 1 else 1.0)
+			var gemuk := rng.randf_range(0.94, 1.18)
+			var b := Basis(Vector3.UP, float(isi[i][1]) + rng.randf_range(-0.4, 0.4)).scaled_local(Vector3(s * gemuk, s, s * gemuk))
+			var p: Vector3 = isi[i][0] + Vector3(rng.randf_range(-0.14, 0.14), 0, rng.randf_range(-0.1, 0.1))
+			mm.set_instance_transform(i, Transform3D(b, p))
+			var baju: Color = BAJU[rng.randi_range(0, BAJU.size() - 1)]
+			if rng.randf() < 0.36:
+				baju = warna_rumah.lerp(Color("6f6a70"), rng.randf_range(0.1, 0.35))
+			mm.set_instance_color(i, baju.srgb_to_linear())
+			mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), rng.randf()))
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = _warga_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(mi)
 
 static func _barisan(x0: float, x1: float, y: float, z: float, jarak := 0.72) -> Array:
 	var out := []
@@ -386,32 +410,35 @@ static func _barisan_sisi(z0: float, z1: float, y: float, x: float, jarak := 0.7
 	return out
 
 # ------------------------------------------------------------------ gang di kampung
-const UMBUL := [Color("e3262e"), Color("fffaf0"), Color("ffc21a"), Color("1fa84a"), Color("1c7ed6"), Color("e8590c")]
+const UMBUL := [Color("c8323a"), Color("f2ecdf"), Color("e0ac34"), Color("3c8a53"), Color("3a74a8"), Color("c96a35")]
 
 static func _umbul(tk: Tukang, a: Vector3, b: Vector3, turun: float, n := 26, merah_putih := false) -> void:
+	var lama := tk.bahan
+	tk.bahan = KAIN
 	var pts := tk.tali(a, b, turun, Color("3a3348"), 0.012, n)
 	for i in n:
 		var p: Vector3 = pts[i]
 		var q: Vector3 = pts[i + 1]
 		var w: Color = UMBUL[i % 2] if merah_putih else UMBUL[i % UMBUL.size()]
 		tk.tiga(p, q, (p + q) * 0.5 + Vector3(0, -0.48, 0.05), w)
+	tk.bahan = lama
 
 static func _rumah(tk: Tukang, x: float, z: float, w: float, h: float, dalam: float, hadap: float, tembok: Color, genteng: Color, kusen: Color) -> void:
 	tk.kotak(Vector3(w, h, dalam), Vector3(x, h * 0.5, z), tembok)
 	tk.kotak(Vector3(w + 0.04, 0.5, dalam + 0.04), Vector3(x, 0.25, z), tembok.darkened(0.45))
 	tk.atap(Vector3(x, h - 0.08, z), w + 0.9, dalam + 1.3, 1.5, genteng)
 	var f := z + hadap * (dalam * 0.5 + 0.03)
-	tk.kotak(Vector3(1.0, 2.05, 0.08), Vector3(x - w * 0.12, 1.02, f), kusen)
-	tk.kotak(Vector3(0.78, 1.85, 0.12), Vector3(x - w * 0.12, 0.95, f), kusen.darkened(0.35))
+	tk.benda(KAYU, Vector3(1.0, 2.05, 0.08), Vector3(x - w * 0.12, 1.02, f), kusen)
+	tk.benda(KAYU, Vector3(0.78, 1.85, 0.12), Vector3(x - w * 0.12, 0.95, f), kusen.darkened(0.35))
 	for dx in [-0.36, 0.24]:
-		tk.kotak(Vector3(1.15, 1.05, 0.08), Vector3(x + w * dx, 1.55, f), kusen)
-		tk.kotak(Vector3(0.42, 0.85, 0.12), Vector3(x + w * dx - 0.26, 1.55, f), Color("ffd98a"))
-		tk.kotak(Vector3(0.42, 0.85, 0.12), Vector3(x + w * dx + 0.26, 1.55, f), Color("ffc766"))
+		tk.benda(KAYU, Vector3(1.15, 1.05, 0.08), Vector3(x + w * dx, 1.55, f), kusen)
+		tk.benda(BESI, Vector3(0.42, 0.85, 0.12), Vector3(x + w * dx - 0.26, 1.55, f), Color("3a4650") if fposmod(x, 2.0) < 1.2 else Color("e8c98a"))
+		tk.benda(BESI, Vector3(0.42, 0.85, 0.12), Vector3(x + w * dx + 0.26, 1.55, f), Color("333e48") if fposmod(x, 2.0) < 1.2 else Color("dcb878"))
 	# teras: atap seng kecil dan dua tiang
 	var seng := Color("7f8fa0")
-	tk.kotak(Vector3(w * 0.9, 0.06, 1.3), Vector3(x, 2.5, f + hadap * 0.55), seng, Basis(Vector3.RIGHT, hadap * 0.2))
+	tk.benda(SENG, Vector3(w * 0.9, 0.06, 1.3), Vector3(x, 2.5, f + hadap * 0.55), seng, Basis(Vector3.RIGHT, hadap * 0.2))
 	for s in [-1.0, 1.0]:
-		tk.kotak(Vector3(0.1, 2.4, 0.1), Vector3(x + s * w * 0.42, 1.2, f + hadap * 1.05), Color("e9e1cf"))
+		tk.benda(KAYU, Vector3(0.1, 2.4, 0.1), Vector3(x + s * w * 0.42, 1.2, f + hadap * 1.05), Color("e9e1cf"))
 
 static func _kelapa(tk: Tukang, p: Vector3, tinggi: float, condong: float) -> void:
 	var prev := p
@@ -420,77 +447,116 @@ static func _kelapa(tk: Tukang, p: Vector3, tinggi: float, condong: float) -> vo
 		var q := p + Vector3(condong * t * t, tinggi * t, 0)
 		tk.tabung(prev, q, 0.17 - 0.012 * i, 0.16 - 0.012 * i, Color("8a7355"), 6)
 		prev = q
-	for i in 9:
-		var a := TAU * i / 9.0 + condong
+	for i in 15:
+		var a := TAU * i / 15.0 + condong + 0.3 * sin(i * 2.4)
+		var naik := 0.75 + 0.75 * sin(i * 1.9)
 		var d := Vector3(cos(a), 0, sin(a))
 		var sisi := Vector3(-d.z, 0, d.x)
 		var p0 := prev
-		for j in 4:
-			var t1 := float(j + 1) / 4.0
-			var p1 := prev + d * 2.6 * t1 + Vector3(0, 0.75 * t1 - 2.3 * t1 * t1, 0)
-			var l0 := 0.34 * sin(PI * (0.12 + 0.8 * float(j) / 4.0))
-			var l1 := 0.34 * sin(PI * (0.12 + 0.8 * t1))
-			var w := Color("3f8f3a") if i % 2 == 0 else Color("2f7a36")
-			tk.segi(p0 - sisi * l0 + Vector3(0, -0.12, 0), p0, p1, p1 - sisi * l1 + Vector3(0, -0.12, 0), w.darkened(0.15))
-			tk.segi(p0, p0 + sisi * l0 + Vector3(0, -0.12, 0), p1 + sisi * l1 + Vector3(0, -0.12, 0), p1, w)
+		for j in 5:
+			var t1 := float(j + 1) / 5.0
+			var p1 := prev + d * 3.0 * t1 + Vector3(0, naik * t1 - 2.2 * t1 * t1, 0)
+			var w := Color(0.85, 0.9, 0.8, t1) if i % 2 == 0 else Color(0.65, 0.72, 0.62, t1)
+			var u0 := float(j) / 5.0
+			var u1 := float(j + 1) / 5.0
+			var jt := Vector3(0, -0.34, 0)
+			for k in [-1.0, 1.0]:
+				var nn: Vector3 = (Vector3.UP + sisi * k * 0.7).normalized()
+				_pelepah.lembar(p0, p0 + sisi * k * 0.62 + jt, p1 + sisi * k * 0.62 + jt, p1, [nn, nn, nn, nn],
+					[Vector2(u0, 0.5), Vector2(u0, 0.5 + 0.5 * k), Vector2(u1, 0.5 + 0.5 * k), Vector2(u1, 0.5)], w)
 			p0 = p1
 	for i in 4:
 		tk.bola(prev + Vector3(cos(i * 1.6) * 0.2, -0.25, sin(i * 1.6) * 0.2), Vector3.ONE * 0.16, Color("7a9a3a"), 5, 4)
 
 static func _pohon(tk: Tukang, p: Vector3, r: float) -> void:
-	tk.tabung(p, p + Vector3(0.1, 2.6, 0), 0.24, 0.16, Color("6b4f3a"), 6)
-	for it in [[0.0, 3.6, 0.0, 1.0], [0.9, 3.2, 0.3, 0.72], [-0.9, 3.3, -0.2, 0.78], [0.2, 4.4, -0.2, 0.66]]:
-		tk.bola(p + Vector3(it[0], it[1], it[2]) * r, Vector3(1.3, 1.0, 1.2) * r * float(it[3]), Color("4d9a45"), 8, 6)
+	tk.bahan = TANAH
+	tk.tabung(p, p + Vector3(0.1, 2.4, 0) * r, 0.24 * r, 0.17 * r, Color("6e5a48"), 8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(p.x * 31.0 + p.z * 7.0)
+	var pusat := p + Vector3(0.1, 4.0, 0) * r
+	for i in 5:
+		var a := TAU * i / 5.0
+		tk.tabung(p + Vector3(0.1, 2.3, 0) * r, pusat + Vector3(cos(a) * 1.1, 0.1 * i - 0.3, sin(a) * 1.0) * r, 0.1 * r, 0.03 * r, Color("6e5a48"), 5)
+	tk.bahan = PLESTER
+	for i in 110:
+		var arah := Vector3(rng.randfn(), rng.randfn() * 0.8 + 0.15, rng.randfn()).normalized()
+		var jauh := rng.randf_range(0.55, 1.0)
+		var c := pusat + arah * Vector3(1.95, 1.45, 1.8) * r * jauh
+		var b := Basis(Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized(), rng.randf() * TAU)
+		var h := rng.randf_range(0.5, 0.8) * r
+		# bagian dalam dan bawah lebih gelap
+		var g := clampf(0.42 + 0.42 * jauh + 0.3 * arah.y, 0.3, 1.1)
+		var n := []
+		var v := []
+		for q in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var o: Vector3 = b * Vector3(q.x, q.y, 0) * h
+			v.append(c + o)
+			n.append((arah * 1.4 * r + o * 0.8 + Vector3(0, 0.3, 0)).normalized())
+		_daun.lembar(v[0], v[1], v[2], v[3], n, [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)], Color(g, g, g * 0.95, 1.0))
+
+static func _jadi_daun(parent: Node, tk: Tukang, gambar: Texture2D) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = tk.st.commit()
+	var m := ShaderMaterial.new()
+	m.shader = DAUN
+	m.set_shader_parameter("gambar", gambar)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
 
 static func _motor(tk: Tukang, p: Vector3, w: Color) -> void:
 	for dx in [-0.6, 0.6]:
 		tk.tabung(p + Vector3(dx, 0.29, -0.05), p + Vector3(dx, 0.29, 0.05), 0.29, 0.29, Color("1d1a2b"), 12)
-	tk.kotak(Vector3(0.8, 0.26, 0.24), p + Vector3(0.05, 0.55, 0), w)
-	tk.kotak(Vector3(0.72, 0.1, 0.26), p + Vector3(-0.22, 0.76, 0), Color("26222f"))
-	tk.kotak(Vector3(0.12, 0.62, 0.24), p + Vector3(0.52, 0.66, 0), w.lightened(0.1), Basis(Vector3.BACK, 0.3))
-	tk.kotak(Vector3(0.06, 0.06, 0.62), p + Vector3(0.44, 1.0, 0), Color("26222f"))
+	tk.benda(BESI, Vector3(0.8, 0.26, 0.24), p + Vector3(0.05, 0.55, 0), w)
+	tk.benda(BESI, Vector3(0.72, 0.1, 0.26), p + Vector3(-0.22, 0.76, 0), Color("26222f"))
+	tk.benda(BESI, Vector3(0.12, 0.62, 0.24), p + Vector3(0.52, 0.66, 0), w.lightened(0.1), Basis(Vector3.BACK, 0.3))
+	tk.benda(BESI, Vector3(0.06, 0.06, 0.62), p + Vector3(0.44, 1.0, 0), Color("26222f"))
 
 static func _warung(tk: Tukang, nyala: Tukang, x: float, z: float) -> void:
-	tk.kotak(Vector3(4.2, 2.5, 2.2), Vector3(x, 1.25, z), Color("1c7ed6"))
+	tk.benda(KAYU, Vector3(4.2, 2.5, 2.2), Vector3(x, 1.25, z), Color("1c7ed6"))
 	nyala.kotak(Vector3(3.6, 1.15, 0.1), Vector3(x, 1.62, z + 1.08), Color("ffd98a"), Basis.IDENTITY, 0.9)
-	tk.kotak(Vector3(3.9, 0.12, 0.7), Vector3(x, 1.0, z + 1.3), Color("b5763f"))
+	tk.benda(KAYU, Vector3(3.9, 0.12, 0.7), Vector3(x, 1.0, z + 1.3), Color("b5763f"))
 	var isi := [Color("e3262e"), Color("ffc21a"), Color("1fa84a"), Color("e8590c"), Color("ae3ec9"), Color("fffaf0")]
 	for i in 15:
-		tk.kotak(Vector3(0.15, 0.42 + 0.1 * (i % 3), 0.05), Vector3(x - 1.65 + i * 0.235, 1.9 - 0.05 * (i % 3), z + 1.18), isi[i % 6])
+		tk.benda(BESI, Vector3(0.15, 0.42 + 0.1 * (i % 3), 0.05), Vector3(x - 1.65 + i * 0.235, 1.9 - 0.05 * (i % 3), z + 1.18), isi[i % 6])
 	for i in 7:
 		tk.tabung(Vector3(x - 1.5 + i * 0.5, 1.06, z + 1.3), Vector3(x - 1.5 + i * 0.5, 1.36, z + 1.3), 0.11, 0.11, isi[(i * 2 + 1) % 6], 7)
 	# terpal bergaris
+	tk.bahan = KAIN
 	for i in 9:
 		var x0 := x - 2.4 + i * 4.8 / 9.0
 		var x1 := x0 + 4.8 / 9.0
 		var w := Color("e3262e") if i % 2 == 0 else Color("fffaf0")
 		tk.segi(Vector3(x0, 2.1, z + 2.5), Vector3(x1, 2.1, z + 2.5), Vector3(x1, 2.75, z + 0.9), Vector3(x0, 2.75, z + 0.9), w)
 		tk.tiga(Vector3(x0, 2.1, z + 2.5), Vector3((x0 + x1) * 0.5, 1.82, z + 2.5), Vector3(x1, 2.1, z + 2.5), w)
+	tk.bahan = PLESTER
 	for s in [-1.0, 1.0]:
-		tk.kotak(Vector3(0.07, 2.1, 0.07), Vector3(x + s * 2.3, 1.05, z + 2.45), Color("8a7355"))
-	tk.kotak(Vector3(3.0, 0.08, 0.35), Vector3(x, 0.48, z + 2.1), Color("8a5a34"))
+		tk.benda(KAYU, Vector3(0.07, 2.1, 0.07), Vector3(x + s * 2.3, 1.05, z + 2.45), Color("8a7355"))
+	tk.benda(KAYU, Vector3(3.0, 0.08, 0.35), Vector3(x, 0.48, z + 2.1), Color("8a5a34"))
 	for s in [-1.2, 1.2]:
-		tk.kotak(Vector3(0.08, 0.46, 0.3), Vector3(x + s, 0.23, z + 2.1), Color("6b4226"))
+		tk.benda(KAYU, Vector3(0.08, 0.46, 0.3), Vector3(x + s, 0.23, z + 2.1), Color("6b4226"))
 
 static func _kampung(parent: Node, q: int) -> void:
 	var tk := Tukang.new()
 	var nyala := Tukang.new()
+	_daun = Tukang.new()
+	_pelepah = Tukang.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 21
 	var zt := HZ + 2.2
 	var xt := HX + 3.4
 	# tembok rendah keliling, dicat bidang warna oleh warga
-	var cat := [Color("1c7ed6"), Color("ffc21a"), Color("e3262e"), Color("fffaf0"), Color("1fa84a")]
+	var cat := [Color("2f6ea3"), Color("d9a634"), Color("b83a34"), Color("e6dfcf"), Color("3d8a56")]
 	for s in [-1.0, 1.0]:
 		for i in 12:
 			var w: Color = cat[(i * 2 + (1 if s > 0 else 0)) % 5]
 			tk.kotak(Vector3(4.0, 1.05, 0.22), Vector3(-22.0 + i * 4.0, 0.52, s * zt), w)
-		tk.kotak(Vector3(48.2, 0.12, 0.34), Vector3(0, 1.1, s * zt), Color("fffaf0"))
+		tk.benda(SEMEN, Vector3(48.2, 0.12, 0.34), Vector3(0, 1.1, s * zt), Color("fffaf0"))
 		for i in 6:
 			var z := -10.3 + i * 4.12
 			if absf(z) > 1.0:
 				tk.kotak(Vector3(0.22, 1.05, 4.12), Vector3(s * xt, 0.52, z), cat[(i * 3 + 1) % 5])
-		tk.kotak(Vector3(0.34, 0.12, 24.6), Vector3(s * xt, 1.1, 0), Color("fffaf0"))
+		tk.benda(SEMEN, Vector3(0.34, 0.12, 24.6), Vector3(s * xt, 1.1, 0), Color("fffaf0"))
 		# jaring penahan bola di belakang gawang
 		for z in [-6.0, -2.0, 2.0, 6.0]:
 			tk.tabung(Vector3(s * (xt + 0.2), 0, z), Vector3(s * (xt + 0.2), 4.6, z), 0.05, 0.05, Color("5a5468"), 5)
@@ -529,7 +595,7 @@ static func _kampung(parent: Node, q: int) -> void:
 			var z := -9.0 + k * 9.0
 			var h := rng.randf_range(3.2, 4.6)
 			tk.kotak(Vector3(5.0, h, 7.6), Vector3(s * (HX + 9.0), h * 0.5, z), tembok[(k * 2 + (1 if s > 0 else 0)) % 6])
-			tk.kotak(Vector3(5.8, 0.18, 8.4), Vector3(s * (HX + 9.0), h + 0.2, z), genteng[k], Basis(Vector3.BACK, s * 0.16))
+			tk.benda(SENG, Vector3(5.8, 0.18, 8.4), Vector3(s * (HX + 9.0), h + 0.2, z), genteng[k], Basis(Vector3.BACK, s * 0.16))
 			nyala.kotak(Vector3(0.1, 0.95, 1.1), Vector3(s * (HX + 6.46), 1.7, z + 1.6), Color("ffd98a"), Basis.IDENTITY, 1.0)
 			tk.kotak(Vector3(0.1, 2.0, 1.0), Vector3(s * (HX + 6.46), 1.0, z - 1.4), kusen[k])
 	_warung(tk, nyala, 7.0, -(HZ + 6.6))
@@ -537,7 +603,7 @@ static func _kampung(parent: Node, q: int) -> void:
 	# spanduk lomba di atas penonton
 	for it in [[-9.5, "PIALA ANTAR-RT", Color("fffaf0"), Color("e3262e")], [17.0, "ES DOGER PAK KARTO", Color("ffc21a"), Color("1d1a2b")]]:
 		var wd := 8.4
-		tk.kotak(Vector3(wd, 1.15, 0.04), Vector3(it[0], 3.35, -(HZ + 4.6)), it[2], Basis.IDENTITY, 0.94)
+		tk.benda(KAIN, Vector3(wd, 1.15, 0.04), Vector3(it[0], 3.35, -(HZ + 4.6)), it[2], Basis.IDENTITY, 0.94)
 		for k in [-1.0, 1.0]:
 			tk.tabung(Vector3(it[0] + k * wd * 0.5, 0, -(HZ + 4.6)), Vector3(it[0] + k * wd * 0.5, 4.1, -(HZ + 4.6)), 0.05, 0.04, Color("c9a468"), 5)
 		tulis(parent, it[1], Vector3(it[0], 3.33, -(HZ + 4.55)), 0.62, it[3])
@@ -549,7 +615,7 @@ static func _kampung(parent: Node, q: int) -> void:
 	for x in [-21.0, -7.0, 8.0, 21.0]:
 		var p := Vector3(x, 0, -(HZ + 4.0))
 		tk.tabung(p, p + Vector3(0, 7.0, 0), 0.12, 0.08, Color("8b8794"), 7)
-		tk.kotak(Vector3(1.5, 0.1, 0.1), p + Vector3(0, 6.6, 0), Color("5a5468"))
+		tk.benda(KAYU, Vector3(1.5, 0.1, 0.1), p + Vector3(0, 6.6, 0), Color("5a5468"))
 		pucuk.append(p)
 	for i in 3:
 		var a: Vector3 = pucuk[i]
@@ -565,8 +631,8 @@ static func _kampung(parent: Node, q: int) -> void:
 		_umbul(tk, Vector3(s * (HX + 4.4), 5.4, -13.5), Vector3(s * (HX + 4.4), 5.0, 9.0), 1.1, 30)
 	# tiang bendera
 	tk.tabung(Vector3(-2.0, 0, -(HZ + 3.4)), Vector3(-2.0, 5.8, -(HZ + 3.4)), 0.05, 0.035, Color("f4f4f4"), 6)
-	tk.kotak(Vector3(1.35, 0.45, 0.02), Vector3(-1.3, 5.5, -(HZ + 3.4)), Color("e3262e"), Basis.IDENTITY, 0.95)
-	tk.kotak(Vector3(1.35, 0.45, 0.02), Vector3(-1.3, 5.05, -(HZ + 3.4)), Color("fffaf0"), Basis.IDENTITY, 0.95)
+	tk.benda(KAIN, Vector3(1.35, 0.45, 0.02), Vector3(-1.3, 5.5, -(HZ + 3.4)), Color("e3262e"), Basis.IDENTITY, 0.95)
+	tk.benda(KAIN, Vector3(1.35, 0.45, 0.02), Vector3(-1.3, 5.05, -(HZ + 3.4)), Color("fffaf0"), Basis.IDENTITY, 0.95)
 	# pohon, motor, jemuran
 	for it in [[-28.0, -15.5, 8.2, 1.0], [-16.5, -23.5, 9.4, -0.8], [24.5, -23.0, 9.8, 1.2], [29.0, -14.0, 7.6, -1.0], [-31.0, 6.0, 8.6, 0.9], [31.0, 8.0, 9.0, -0.6]]:
 		_kelapa(tk, Vector3(it[0], 0, it[1]), it[2], it[3])
@@ -577,16 +643,18 @@ static func _kampung(parent: Node, q: int) -> void:
 	var j0 := Vector3(-13.0, 2.3, -(HZ + 6.9))
 	var pj := tk.tali(j0, j0 + Vector3(6.0, 0, 0), 0.25, Color("d7d2c6"), 0.012, 10)
 	for i in range(1, 10):
-		tk.kotak(Vector3(0.46, 0.55 + 0.15 * (i % 3), 0.03), pj[i] + Vector3(0, -0.34 - 0.07 * (i % 3), 0), UMBUL[(i * 5 + 1) % 6], Basis.IDENTITY, 0.85)
+		tk.benda(KAIN, Vector3(0.46, 0.55 + 0.15 * (i % 3), 0.03), pj[i] + Vector3(0, -0.34 - 0.07 * (i % 3), 0), UMBUL[(i * 5 + 1) % 6], Basis.IDENTITY, 0.85)
 	# bangku panjang dan warga
 	var orang := []
 	orang.append_array(_barisan(-21.0, 21.0, 0.0, -(HZ + 2.85), 0.66))
 	orang.append_array(_barisan(-20.6, 20.6, 0.42, -(HZ + 3.6), 0.74))
-	tk.kotak(Vector3(42.5, 0.42, 0.7), Vector3(0, 0.21, -(HZ + 3.6)), Color("9a6a3e"))
+	tk.benda(KAYU, Vector3(42.5, 0.42, 0.7), Vector3(0, 0.21, -(HZ + 3.6)), Color("9a6a3e"))
 	orang.append_array(_barisan(-21.0, 21.0, 0.0, HZ + 2.9, 0.8))
 	for s in [-1.0, 1.0]:
 		orang.append_array(_barisan_sisi(-11.5, -2.4, 0.0, s * (xt + 0.75), 0.75))
 		orang.append_array(_barisan_sisi(2.4, 11.5, 0.0, s * (xt + 0.75), 0.75))
+	_jadi_daun(parent, _daun, G_DAUN)
+	_jadi_daun(parent, _pelepah, G_PELEPAH)
 	_warga(parent, orang, q)
 	tk.jadi(parent)
 	nyala.jadi(parent, true)
@@ -718,7 +786,7 @@ static func _lights(root: Node3D, q: int, venue := "arena") -> void:
 	var c := {}
 	match venue:
 		"gang":   # sore menjelang magrib
-			c = {"arah": Vector3(-36, -52, 0), "w": Color("ffd2a1"), "e": 1.5, "isi": Color("a9b6ff"), "ie": 0.4, "amb": Color("b9b2d0"), "ae": 0.6,
+			c = {"arah": Vector3(-30, -52, 0), "w": Color("ffcf9c"), "e": 2.3, "isi": Color("9fb4e6"), "ie": 0.25, "amb": Color("b9b2d0"), "ae": 0.6,
 				"atas": Color("4b62a8"), "bawah": Color("ffb27a")}
 		"gor":
 			c = {"arah": Vector3(-66, -24, 0), "w": Color("fff1d6"), "e": 1.0, "isi": Color("bcdcff"), "ie": 0.35, "amb": Color("c5c2c8"), "ae": 0.6,
@@ -733,8 +801,8 @@ static func _lights(root: Node3D, q: int, venue := "arena") -> void:
 	sun.shadow_enabled = q > 0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 42.0
-	sun.shadow_blur = 1.2
-	sun.shadow_opacity = 0.85
+	sun.shadow_blur = 1.3
+	sun.shadow_opacity = 0.94
 	root.add_child(sun)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-30, 140, 0)
@@ -751,14 +819,26 @@ static func _lights(root: Node3D, q: int, venue := "arena") -> void:
 	sm.sky_curve = 0.22
 	sm.sun_angle_max = 1.0
 	sky.sky_material = sm
-	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
+	if venue == "gang":
+		var pm := PanoramaSkyMaterial.new()
+		pm.panorama = LANGIT_SORE
+		sky.sky_material = pm
 	env.sky = sky
 	env.background_mode = Environment.BG_SKY
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY if q > 0 and venue == "gang" else Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_sky_contribution = 0.75
 	env.ambient_light_color = c["amb"]
 	env.ambient_light_energy = c["ae"]
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY if q > 0 and venue == "gang" else Environment.REFLECTION_SOURCE_DISABLED
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_white = 5.0
+	if venue == "gang":
+		# udara sore: yang jauh sedikit berkabut hangat
+		env.fog_enabled = true
+		env.fog_light_color = Color("e2b891")
+		env.fog_density = 0.0035
+		env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
 	root.add_child(we)

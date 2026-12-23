@@ -29,6 +29,22 @@ const DASAR := {
 	"l_h": 8.0, "l_a": 14.0, "l_e": 25.0, "l_t": 10.0, "r_h": 8.0, "r_a": 14.0, "r_e": 25.0, "r_t": 10.0,
 }
 
+## Klip yang memakai rekaman orang asli. rendah: panggul diturunkan (kuda-kuda futsal), tunduk: kepala menunduk ke bola,
+## panjang: langkah dibentangkan karena pemain futsal berlari lebih kencang daripada orang yang direkam.
+const REKAM := {
+	"diam": {"dari": "diam", "rata": 1.0, "buka": 4.0},
+	"jalan": {"dari": "jalan", "buka": 4.0},
+	"joging": {"dari": "joging", "buka": 4.0, "rendah": 0.02},
+	"lari": {"dari": "cepat", "buka": 3.0, "rendah": 0.03, "panjang": 1.18},
+	"sprint": {"dari": "sprint", "buka": 3.0, "rendah": 0.03, "panjang": 1.25},
+	"giring": {"dari": "giring", "rendah": 0.05, "tunduk": 14.0, "buka": 9.0, "panjang": 1.12},
+	"rem_ka": {"dari": "rem", "rata": 0.9},
+	"rem_ki": {"dari": "rem_ki", "rata": 0.9},
+	"mundur": {"dari": "mundur", "rendah": 0.05, "buka": 10.0},
+	"geser_ki": {"dari": "geser_ki"},
+	"geser_ka": {"dari": "geser_ka"},
+}
+
 var sk: Skeleton3D
 var rest := {}      # nama tulang -> Transform3D global saat istirahat
 var idx := {}
@@ -39,8 +55,22 @@ func _init() -> void:
 	for i in sk.get_bone_count():
 		rest[sk.get_bone_name(i)] = sk.get_bone_global_rest(i)
 		idx[sk.get_bone_name(i)] = i
+	var rekaman: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/rekaman.json"))
 	var lib := AnimationLibrary.new()
-	for c in _klip():
+	for c in _klip() + [{"nama": "joging", "ulang": true}, {"nama": "rem_ka"}, {"nama": "rem_ki"}]:
+		if REKAM.has(c["nama"]):
+			c = REKAM[c["nama"]].merged({"nama": c["nama"], "ulang": c.get("ulang", false)})
+			var isi: Array = rekaman[c["dari"]]["bingkai"]
+			c["rekam"] = isi
+			c["durasi"] = (isi.size() - 1) / FPS
+			# ujung kaki terendah tepat menyentuh lantai
+			var dasar := 9.0
+			for b in isi:
+				var g := _kerangka_rekam(b, c)
+				dasar = minf(dasar, minf(g["ball_l"].origin.y, g["ball_r"].origin.y))
+			c["lantai"] = dasar - rest["ball_l"].origin.y
+			if c["ulang"] and c["durasi"] < 1.0:
+				_laju_tapak(c)
 		lib.add_animation(c["nama"], _bake(c))
 	var err := ResourceSaver.save(lib, OUT, ResourceSaver.FLAG_COMPRESS)
 	print("GERAKAN: ", lib.get_animation_list().size(), " klip, simpan ", error_string(err))
@@ -178,6 +208,108 @@ func _tapak(G: Dictionary, air: float) -> void:
 	for b in G:
 		G[b].origin.y += air - low
 
+# ------------------------------------------------------------------ rekaman orang asli
+## Satu bingkai dari tools/rekaman.json (tools/ambil_rekaman.py) ke kerangka pemain.
+func _q(a: Array) -> Basis:
+	return Basis(Quaternion(a[0], a[1], a[2], a[3]).normalized())
+
+static func _v(a: Array) -> Vector3:
+	return Vector3(a[0], a[1], a[2])
+
+func _kerangka_rekam(b: Dictionary, c: Dictionary) -> Dictionary:
+	var G := {}
+	var pel := _q(b["R_root"])
+	var pinggul: Vector3 = (rest["thigh_l"].origin + rest["thigh_r"].origin) * 0.5 - rest["pelvis"].origin
+	var o := Vector3(b["xz"][0], b["y"][0] - float(c.get("rendah", 0.0)) - float(c.get("lantai", 0.0)), b["xz"][1]) - pel * pinggul
+	G["pelvis"] = Transform3D(pel * rest["pelvis"].basis, o)
+	var prev := "pelvis"
+	var pb := pel
+	for it in [["spine_01", "R_lowerback"], ["spine_02", "R_upperback"], ["spine_03", "R_thorax"], ["neck_01", "R_lowerneck"], ["Head", "R_head"]]:
+		var n: String = it[0]
+		o = G[prev].origin + pb * (rest[n].origin - rest[prev].origin)
+		pb = _q(b[it[1]])
+		if n == "Head" or n == "neck_01":
+			pb = pb * Basis(Vector3.RIGHT, deg_to_rad(float(c.get("tunduk", 0.0)) * (1.0 if n == "Head" else 0.5)))
+		G[n] = Transform3D(pb * rest[n].basis, o)
+		prev = n
+	var dada := _q(b["R_thorax"])
+	for s in ["l", "r"]:
+		var sg := 1.0 if s == "l" else -1.0
+		var cl: String = "clavicle_" + s
+		var cb := _q(b["R_" + s + "clavicle"])
+		G[cl] = Transform3D(cb * rest[cl].basis, G["spine_03"].origin + dada * (rest[cl].origin - rest["spine_03"].origin))
+		var d1 := _v(b[s + "d1"]).normalized()
+		var d2 := _v(b[s + "d2"]).normalized()
+		var pol := _v(b[s + "pol"])
+		var buka: float = c.get("buka", 0.0)
+		if buka > 0.0:      # lengan sedikit dibuka: dada pemain lebih lebar daripada orang yang direkam
+			var bb := dada * Basis(Vector3.BACK, deg_to_rad(sg * buka)) * dada.inverse()
+			d1 = bb * d1
+			d2 = bb * d2
+			pol = bb * pol
+		pol = (pol - d1 * pol.dot(d1)).normalized()
+		var pol2 := (pol * d1.dot(d2) - d1 * pol.dot(d2)).normalized()
+		var uo: Vector3 = G[cl].origin + cb * (rest["upperarm_" + s].origin - rest[cl].origin)
+		var lo: Vector3 = uo + d1 * (rest["lowerarm_" + s].origin - rest["upperarm_" + s].origin).length()
+		var ho: Vector3 = lo + d2 * (rest["hand_" + s].origin - rest["lowerarm_" + s].origin).length()
+		G["upperarm_" + s] = Transform3D(_aim("upperarm_" + s, "lowerarm_" + s, Vector3.BACK, d1, pol), uo)
+		G["lowerarm_" + s] = Transform3D(_aim("lowerarm_" + s, "hand_" + s, Vector3.BACK, d2, pol2), lo)
+		G["hand_" + s] = Transform3D(_frame(d2, pol2) * _frame(Vector3(sg, 0, 0), Vector3.BACK).inverse() * rest["hand_" + s].basis, ho)
+		# kaki: pergelangan tepat di tempat rekaman, lutut ke arah rekaman
+		var hip: Vector3 = G["pelvis"].origin + pel * (rest["thigh_" + s].origin - rest["pelvis"].origin)
+		var ank := _v(b[s + "ank"])
+		ank += Vector3(b["xz"][0], 0.0, b["xz"][1])
+		ank.x *= float(c.get("lebar", 1.0))
+		ank.z *= float(c.get("panjang", 1.0))
+		ank.y = maxf(ank.y - float(c.get("lantai", 0.0)), ANK - 0.012)
+		var v := ank - hip
+		var L := clampf(v.length(), 0.2, (THIGH + CALF) * 0.9985)
+		var u := v.normalized()
+		var lut := _v(b[s + "lutut"])
+		lut = (lut - u * lut.dot(u)).normalized()
+		var ca := clampf((THIGH * THIGH + L * L - CALF * CALF) / (2.0 * THIGH * L), -1.0, 1.0)
+		var k1 := u * ca + lut * sqrt(1.0 - ca * ca)
+		var ko := hip + k1 * THIGH
+		var k2 := (hip + u * L - ko).normalized()
+		var p1 := (lut - k1 * lut.dot(k1)).normalized()
+		var p2 := (p1 * k1.dot(k2) - k1 * p1.dot(k2)).normalized()
+		var fb := _q(b["R_" + s + "foot"])
+		if c.has("rata"):      # telapak yang di lantai benar-benar datar
+			var z := fb * Vector3.BACK
+			var datar := Vector3(z.x, 0, z.z).normalized()
+			var w := (1.0 - smoothstep(ANK, ANK + 0.05, ank.y)) * float(c["rata"])
+			fb = Basis(Quaternion.IDENTITY.slerp(Quaternion(z.normalized(), datar), w)) * fb
+		var jinjit := rad_to_deg(asin(clampf(-(fb * Vector3.BACK).y, -1.0, 1.0)))
+		var ao := hip + u * L
+		G["thigh_" + s] = Transform3D(_aim("thigh_" + s, "calf_" + s, Vector3.BACK, k1, p1), hip)
+		G["calf_" + s] = Transform3D(_aim("calf_" + s, "foot_" + s, Vector3.BACK, k2, p2), ko)
+		G["foot_" + s] = Transform3D(fb * rest["foot_" + s].basis, ao)
+		var bo: Vector3 = ao + fb * (rest["ball_" + s].origin - rest["foot_" + s].origin)
+		# jari menekuk hanya selama masih menekan lantai
+		var tekan := 1.0 - smoothstep(0.035, 0.09, bo.y)
+		G["ball_" + s] = Transform3D(fb * Basis(Vector3.RIGHT, deg_to_rad(-clampf(jinjit, 0.0, 50.0) * 0.85 * tekan)) * rest["ball_" + s].basis, bo)
+	return G
+
+## Laju telapak saat menapak, arah dan besarnya: angka untuk LANGKAH di player.gd supaya kaki tidak meluncur.
+func _laju_tapak(c: Dictionary) -> void:
+	var g := []
+	for b in c["rekam"]:
+		g.append(_kerangka_rekam(b, c))
+	var v := []
+	for s in ["ball_l", "ball_r"]:
+		for i in g.size() - 1:
+			var a: Vector3 = g[i][s].origin
+			var z: Vector3 = g[i + 1][s].origin
+			if maxf(a.y, z.y) < rest[s].origin.y + 0.02:
+				v.append((z - a) * FPS)
+	var r := Vector3.ZERO
+	for x in v:
+		r += x / maxf(1.0, v.size())
+	var e := 0.0
+	for x in v:
+		e += Vector2(x.x - r.x, x.z - r.z).length() / v.size()
+	print("  %-9s laju pas kaki: maju %.2f, kiri %.2f (goyang %.2f, %d bingkai menapak)" % [c["nama"], -r.z, -r.x, e, v.size()])
+
 # ------------------------------------------------------------------ kurva
 static func _isi(p: Dictionary) -> Dictionary:
 	var d := DASAR.duplicate()
@@ -243,8 +375,12 @@ func _bake(c: Dictionary) -> Animation:
 	for f in n + 1:
 		var t := float(f) / FPS
 		var tt := fposmod(t, dur) if loop else t
-		var P: Dictionary = c["fungsi"].call(tt / dur) if c.has("fungsi") else _di(c["kunci"], tt)
-		var G := _kerangka(P, fk)
+		var G := {}
+		if c.has("rekam"):
+			G = _kerangka_rekam(c["rekam"][(f % n) if loop else f], c)
+		else:
+			var P: Dictionary = c["fungsi"].call(tt / dur) if c.has("fungsi") else _di(c["kunci"], tt)
+			G = _kerangka(P, fk)
 		for b in G:
 			var par := sk.get_bone_parent(idx[b])
 			var pn := sk.get_bone_name(par)

@@ -1,0 +1,41 @@
+extends Node
+## Foto diam satu laga dari beberapa kamera, untuk menilai tampilan.
+## KELUAR=folder LAPANGAN=gang KAM=main,dekat,tribun,rumah godot --path . res://tests/potret.tscn
+const Match = preload("res://scripts/match.gd")
+func _ready() -> void:
+	seed(7)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var v := OS.get_environment("LAPANGAN")
+	var m = Match.new({"mode": "laga", "auto": true, "lapangan": v if v != "" else "gang", "tim": [Data.tim_laga(Data.tim), Data.tim_laga(Data.lawan(2, 1, rng))]})
+	add_child(m)
+	m.rng.seed = 11
+	for i in 200:
+		await get_tree().physics_frame
+		if i == 0:
+			get_viewport().disable_3d = true
+		if i == 190:
+			get_viewport().disable_3d = false
+	for k in OS.get_environment("KAM").split(","):
+		m.set_process(k == "main")
+		m.hud.visible = k == "main"
+		var c: Vector3 = m.ball.global_position
+		match k:
+			"dekat":
+				var p = m.role_of(0, 4)
+				m.cam.fov = 32
+				m.cam.global_position = p.global_position + p.facing * 3.2 + Vector3(0.9, 1.5, 0.6)
+				m.cam.look_at(p.global_position + Vector3(0, 1.0, 0))
+			"tribun":
+				m.cam.fov = 38
+				m.cam.global_position = Vector3(4, 1.9, -4)
+				m.cam.look_at(Vector3(7, 1.4, -14))
+			"rumah":
+				m.cam.fov = 55
+				m.cam.global_position = Vector3(-8, 3.0, 6)
+				m.cam.look_at(Vector3(-2, 2.6, -14))
+		for i in 3:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(OS.get_environment("KELUAR") + "/" + OS.get_environment("NAMA") + k + ".png")
+	get_tree().quit()

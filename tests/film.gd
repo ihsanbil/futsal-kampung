@@ -1,7 +1,10 @@
 extends Node
 ## Rekam laga ke video: godot --write-movie keluar.avi --fixed-fps 60 --path . res://tests/film.tscn
-## KAMERA=dekat|kiper|main, DETIK=10, LAPANGAN=gang
+## KAMERA=dekat|kiper|main|ikut (menempel satu pemain), rute (satu pemain lari-rem-balik-geser), POLOS=1 tanpa latar supaya cepat, DETIK=10, LAPANGAN=gang
 const Match = preload("res://scripts/match.gd")
+const RUTE := [[0.8, Vector3.ZERO, false, false], [2.4, Vector3(1, 0, 0), true, false], [3.6, Vector3.ZERO, false, false],
+	[4.8, Vector3(1, 0, 0), false, false], [6.2, Vector3(-1, 0, 0), true, false], [7.0, Vector3(0, 0, 1), true, false], [7.8, Vector3(1, 0, 0), true, false],
+	[9.0, Vector3(1, 0, 0), false, true], [10.2, Vector3(-1, 0, 0), false, true], [11.4, Vector3(0, 0, -1), false, true], [99, Vector3.ZERO, false, false]]
 func _ready() -> void:
 	var kam := OS.get_environment("KAMERA")
 	var lama := float(OS.get_environment("DETIK"))
@@ -13,6 +16,8 @@ func _ready() -> void:
 	add_child(m)
 	m.rng.seed = 11
 	m.hud.visible = kam == "main"
+	if OS.get_environment("POLOS") != "":
+		_polos(m)
 	var fokus := Vector3.ZERO
 	var t := 0.0
 	while t < lama:
@@ -30,8 +35,62 @@ func _ready() -> void:
 			m.cam.fov = 40
 			m.cam.look_at(Vector3(18.8, 0.8, 0))
 			continue
+		if kam == "rute":
+			m.set_physics_process(false)
+			var r = m.team_players[0][3]
+			for q in m.players:
+				q.move_dir = Vector3.ZERO
+				if q != r:
+					q.visible = false
+					q.global_position = Vector3(20, 0, -10)
+			if t < 0.1:
+				r.taruh(Vector3(-6, 0, 0), Vector3(1, 0, 0))
+				m.ball.global_position = Vector3(18, 0.11, -9)
+			# [sampai detik, arah, lari kencang, hadap titik]
+			for x in RUTE:
+				if t < x[0]:
+					r.move_dir = x[1]
+					r.sprinting = x[2]
+					r.hadap = r.global_position + Vector3(0, 0, 5) if x[3] else null
+					break
+			c = r.global_position
+			fokus = fokus.lerp(Vector3(c.x, 0, c.z), 1.0 - exp(-dt * 9.0))
+			m.cam.global_position = fokus + Vector3(0, 1.15, 5.2)
+			m.cam.fov = 34
+			m.cam.look_at(fokus + Vector3(0, 0.9, 0))
+			continue
+		if kam == "ikut":
+			var p = m.ball.holder if m.ball.holder != null else m.ball.last_touch
+			if p == null or p.role == 0:
+				p = m.team_players[0][3]
+			c = p.global_position
+			fokus = fokus.lerp(Vector3(c.x, 0, c.z), 1.0 - exp(-dt * 7.0))
+			m.cam.global_position = fokus + Vector3(0, 1.25, 4.6)
+			m.cam.fov = 36
+			m.cam.look_at(fokus + Vector3(0, 0.9, 0))
+			continue
 		fokus = fokus.lerp(Vector3(c.x, 0, c.z), 1.0 - exp(-dt * 4.0))
 		m.cam.global_position = fokus + Vector3(0, 2.3, 6.2)
 		m.cam.fov = 42
 		m.cam.look_at(fokus + Vector3(0, 0.85, 0))
 	get_tree().quit()
+
+func _polos(m: Node) -> void:
+	for n in m.find_children("*", "GeometryInstance3D", true, false):
+		var q: Node = n
+		var orang := false
+		while q != null and q != m:
+			if q is CharacterBody3D or q is RigidBody3D:
+				orang = true
+			q = q.get_parent()
+		if not orang:
+			n.visible = false
+	var f := MeshInstance3D.new()
+	f.mesh = PlaneMesh.new()
+	f.mesh.size = Vector2(60, 40)
+	f.mesh.subdivide_width = 0
+	var sm := ShaderMaterial.new()
+	sm.shader = Shader.new()
+	sm.shader.code = "shader_type spatial; varying vec3 w; void vertex(){w=VERTEX;} void fragment(){vec2 g=step(vec2(0.97),fract(w.xz)); ALBEDO=mix(vec3(0.10,0.22,0.17),vec3(0.3),max(g.x,g.y)); ROUGHNESS=0.9;}"
+	f.material_override = sm
+	m.add_child(f)

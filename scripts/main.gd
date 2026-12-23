@@ -408,7 +408,7 @@ func _kartu_profil() -> void:
 var _misi_buka := false
 func _scr_beranda() -> void:
 	var vs := _vs()
-	_redupkan(0.22, 0.0)
+	_redupkan(0.8, 0.0)
 	var lg := LogoGame.new()
 	lg.size = Vector2(470, 190)
 	_taruh(lg, Vector2(36, 10))

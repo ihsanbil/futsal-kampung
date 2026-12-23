@@ -1,0 +1,41 @@
+# Pengembangan
+
+Dibuat dengan Godot 4.5.1. Buka `project.godot` lalu jalankan.
+
+## Cara kerja gerakan
+
+1. `tools/bake_gerakan.gd` membuat semua klip dari pose IK dan menyimpannya di `assets/gerakan.res`.
+   Ubah pose di sana, lalu jalankan `godot --headless --path . -s tools/bake_gerakan.gd`.
+2. `scripts/player.gd` mencampur klip langkah menurut kecepatan terhadap arah badan, jadi pemain bisa
+   mundur dan bergeser sambil menghadap bola.
+3. `scripts/lembut.gd` meneruskan momentum badan saat klip berganti dan mengunci telapak di lantai.
+4. `scripts/lirik.gd` membuat kepala dan bahu mengikuti bola.
+
+Memeriksa hasilnya:
+
+| Perintah | Isi |
+| --- | --- |
+| `godot --headless --fixed-fps 60 --path . res://tests/mulus.tscn` | Angka sentakan pose dan selip telapak selama laga |
+| `godot --headless --fixed-fps 60 --path . res://tests/tapak.tscn` | Selip telapak pada laju tetap |
+| `KLIP=lari,tembak SISI=samping FOTO_DIR=/folder godot --path . res://tests/klip.tscn` | Deret pose tiap klip |
+| `KAMERA=dekat DETIK=10 godot --write-movie a.avi --fixed-fps 60 --path . res://tests/film.tscn` | Video laga |
+
+Memeriksa laganya:
+
+| Perintah | Isi |
+| --- | --- |
+| `godot --headless --fixed-fps 60 --path . res://tests/tes.tscn` | Semua layar, karier, adu penalti, latihan |
+| `godot --headless --fixed-fps 60 --path . res://tests/gaya.tscn` | 29 gocekan, juggling, salto, dan sudut leher semua gerakan |
+| `godot --headless --fixed-fps 60 --path . res://tests/aksi.tscn` | Operan gaya, adu bahu, potong operan, dan selebrasi |
+| `godot --headless --fixed-fps 60 --path . res://tests/aturan.tscn` | Rebut, sapu, pelanggaran, gocek, geledek, kiper |
+| `ROBOT=wajar TINGKAT=3 LAGA=4 godot --headless --fixed-fps 60 --path . res://tests/ukur_laga.tscn` | Statistik laga; robot: wajar, gocek, curang, serbu, sapu, diam, kosong untuk komputer lawan komputer |
+| `MODE=penalti godot --headless --fixed-fps 60 --path . res://tests/ukur_tembak.tscn` | Berapa tembakan masuk per arah dan tenaga |
+| `MOMEN=bebas,penalti,gocek FOTO_DIR=/folder godot --path . res://tests/momen.tscn` | Foto momen tertentu |
+
+Suara dibuat oleh `tools/bikin_suara.py`. Model pemain dirapikan dan wajahnya dilukis oleh `tools/poles_glb.py`.
+
+## Membangun APK
+
+Setiap push ke `main` menjalankan GitHub Actions: Godot dipasang, tes pertandingan tanpa layar dijalankan,
+lalu APK uji dibuat dan diterbitkan di Releases. Kunci `android/debug.keystore` hanya untuk APK uji;
+rilis Play Store nanti memakai kunci rahasia terpisah.

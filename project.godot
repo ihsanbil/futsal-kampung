@@ -6,7 +6,7 @@ config_version=5
 
 config/name="Futsal Kampung"
 config/description="Game futsal 3D 5 lawan 5 untuk Android. Dibuat oleh Bilhaqtech."
-config/version="0.7.0"
+config/version="0.7.1"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.4", "Mobile")
 config/icon="res://icon.png"

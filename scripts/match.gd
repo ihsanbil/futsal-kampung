@@ -23,6 +23,7 @@ const Jenjang = preload("res://scripts/jenjang.gd")
 const Lancar = preload("res://scripts/lancar.gd")
 const Kamera = preload("res://scripts/kamera.gd")
 const PanelKamera = preload("res://scripts/panel_kamera.gd")
+const TataTombol = preload("res://scripts/tata_tombol.gd")
 const Tamu = preload("res://scripts/tamu.gd")
 const Ulangan = preload("res://scripts/ulangan.gd")
 const Komentar = preload("res://scripts/komentar.gd")
@@ -137,6 +138,7 @@ var _jarak_tembak := 0.0
 var _oper_akhir := {}
 var ulangan = null             # tayangan ulang gol
 var komentar = null
+var _lapis_atur: CanvasLayer = null      # papan kamera atau tombol di atas laga yang dijeda
 var rapor := Rapor.new()       # nilai tiap pemain
 var catatan := {}              # angka per tim untuk tests/ukur_laga.gd dan papan akhir
 
@@ -2414,9 +2416,12 @@ func _update_markers() -> void:
 func toggle_pause() -> void:
 	if state == "end":
 		return
+	if _lapis_atur != null:      # tombol kembali HP menutup papan pengaturan dulu
+		_tutup_atur()
+		return
 	if jar != "":      # laga bersama tidak bisa dihentikan sepihak
 		if _pause_panel == null:
-			_pause_panel = _panel("MABAR", ["Laga tetap berjalan"], [["main", "Lanjut", UI.DAUN, toggle_pause], ["kamera", "Kamera", UI.LANGIT, _atur_kamera], ["rumah", "Keluar", UI.CABAI, _quit]])
+			_pause_panel = _panel("MABAR", ["Laga tetap berjalan"], [["main", "Lanjut", UI.DAUN, toggle_pause], ["kamera", "Kamera", UI.LANGIT, _atur_kamera], ["atur", "Tombol", UI.LANGIT, _atur_tombol], ["rumah", "Keluar", UI.CABAI, _quit]])
 		else:
 			_pause_panel.queue_free()
 			_pause_panel = null
@@ -2424,7 +2429,7 @@ func toggle_pause() -> void:
 	var p := not get_tree().paused
 	get_tree().paused = p
 	if p:
-		_pause_panel = _panel("JEDA", [], [["main", "Lanjut", UI.DAUN, toggle_pause], ["kamera", "Kamera", UI.LANGIT, _atur_kamera], ["ulang", "Ulang", UI.KUNYIT, _restart], ["rumah", "Keluar", UI.CABAI, _quit]])
+		_pause_panel = _panel("JEDA", [], [["main", "Lanjut", UI.DAUN, toggle_pause], ["kamera", "Kamera", UI.LANGIT, _atur_kamera], ["atur", "Tombol", UI.LANGIT, _atur_tombol], ["ulang", "Ulang", UI.KUNYIT, _restart], ["rumah", "Keluar", UI.CABAI, _quit]])
 	elif _pause_panel != null:
 		_pause_panel.queue_free()
 		_pause_panel = null
@@ -2644,22 +2649,40 @@ func _baris_xp(x: Dictionary, w: float) -> Control:
 func _atur_kamera() -> void:
 	if _pause_panel == null:
 		return
-	_pause_panel.visible = false
-	var lapis := CanvasLayer.new()
-	lapis.layer = 20
-	lapis.process_mode = Node.PROCESS_MODE_ALWAYS
-	add_child(lapis)
+	_buka_atur()
 	var p := PanelKamera.new()
-	lapis.add_child(p)
+	_lapis_atur.add_child(p)
 	p.position = Vector2(24, 100)
 	p.berubah.connect(func() -> void:
 		if get_tree().paused:
 			_serong = Kamera.serong(attack_sign(timku))
 			_update_camera(3.0))
-	p.selesai.connect(func() -> void:
-		lapis.queue_free()
-		if _pause_panel != null:
-			_pause_panel.visible = true)
+	p.selesai.connect(_tutup_atur)
+
+## Menggeser dan mengubah ukuran tombol langsung di atas laga ini.
+func _atur_tombol() -> void:
+	if _pause_panel == null:
+		return
+	_buka_atur()
+	hud.menata = true
+	var t := TataTombol.new()
+	_lapis_atur.add_child(t)
+	t.selesai.connect(_tutup_atur)
+
+func _buka_atur() -> void:
+	_pause_panel.visible = false
+	_lapis_atur = CanvasLayer.new()
+	_lapis_atur.layer = 20
+	_lapis_atur.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_lapis_atur)
+
+func _tutup_atur() -> void:
+	if _lapis_atur != null:
+		_lapis_atur.queue_free()
+	_lapis_atur = null
+	hud.menata = false
+	if _pause_panel != null:
+		_pause_panel.visible = true
 
 func _exit_tree() -> void:
 	Mabar.siaran = false

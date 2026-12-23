@@ -14,6 +14,7 @@ const Lancar = preload("res://scripts/lancar.gd")
 const Tangan = preload("res://scripts/tangan.gd")
 const Selebrasi = preload("res://scripts/selebrasi.gd")
 const PanelKamera = preload("res://scripts/panel_kamera.gd")
+const TataTombol = preload("res://scripts/tata_tombol.gd")
 const Gaya = preload("res://scripts/gaya.gd")
 const LogoGame = preload("res://scripts/logo_game.gd")
 const IconButton = preload("res://scripts/icon_button.gd")
@@ -63,18 +64,24 @@ func _ready() -> void:
 
 ## Tombol kembali Android: jeda saat main, kembali ke beranda di layar lain, keluar dari beranda.
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		Data.simpan()      # pindah aplikasi sesudah mengetik nama: jangan sampai hilang
 	if what != NOTIFICATION_WM_GO_BACK_REQUEST:
 		return
 	if _match != null:
 		if _match.state != "end":
 			_match.toggle_pause()
 	elif _last_screen != "beranda":
-		show_screen("beranda")
+		show_screen("atur" if _last_screen in ["kamera", "tombol"] else "beranda")
 	else:
 		Data.simpan()
 		get_tree().quit()
 
 func _process(dt: float) -> void:
+	if _match == null and _layer != null:
+		_naikkan_kolom()
+		if _tunda_segar and not _mengetik():
+			_segarkan()
 	if _toast != null and _toast_t > 0.0:
 		_toast_t -= dt
 		_toast.modulate.a = clampf(_toast_t / 0.4, 0.0, 1.0)
@@ -94,9 +101,31 @@ func _process(dt: float) -> void:
 func _vs() -> Vector2:
 	return get_viewport().get_visible_rect().size
 
+## Keyboard HP mengubah ukuran layar. Menata ulang layar saat itu akan membuang kolom yang sedang diketik,
+## jadi ditunda sampai selesai mengetik.
+var _tunda_segar := false
+func _mengetik() -> bool:
+	var f := get_viewport().gui_get_focus_owner()
+	return f is LineEdit and (f as LineEdit).is_editing()
+
 func _on_resize() -> void:
-	if _screen != null and _match == null and not (_last_screen == "tim" and _tab_tim == 1):
+	_segarkan()
+
+func _segarkan() -> void:
+	if _screen == null or _match != null:
+		return
+	_tunda_segar = _mengetik()
+	if not _tunda_segar:
 		show_screen(_last_screen)
+
+## Kolom yang tertutup keyboard dinaikkan supaya tulisannya terlihat.
+func _naikkan_kolom() -> void:
+	var naik := 0.0
+	if _mengetik() and DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		var tinggi := DisplayServer.virtual_keyboard_get_height() * _vs().y / maxf(1.0, get_window().size.y)
+		if tinggi > 0.0:
+			naik = maxf(0.0, get_viewport().gui_get_focus_owner().get_global_rect().end.y + 14.0 - (_vs().y - tinggi))
+	_layer.offset.y = -naik
 
 # ------------------------------------------------------------------ latar 3D
 ## Tempat kamera menu per layar: [posisi, titik lihat]. Pemain berdiri di (0, 0, 0).
@@ -239,6 +268,8 @@ func show_screen(n: String) -> void:
 			_scr_mabar()
 		"kamera":
 			_scr_kamera()
+		"tombol":
+			_scr_tombol()
 		"latihan":
 			_scr_latihan()
 		"tim":
@@ -989,8 +1020,8 @@ func _hasil_cepat(res: Dictionary) -> Dictionary:
 
 # ------------------------------------------------------------------ main bareng teman
 func _segar_mabar() -> void:
-	if _match == null and _last_screen == "mabar":
-		show_screen("mabar")
+	if _last_screen == "mabar":
+		_segarkan()
 
 func _mabar_putus(sebab: String) -> void:
 	if _match != null and _match.jar != "":
@@ -1235,13 +1266,15 @@ func _tab_seragam() -> Control:
 	var refresh := func() -> void:
 		logo.data = Data.tim_laga(Data.tim)
 		logo.queue_redraw()
+	var semula: Array = [Data.tim.get("nama", ""), Data.tim.get("kode", "")]      # dipakai lagi kalau kolomnya dikosongkan
 	nama.text_changed.connect(func(t: String) -> void:
-		Data.tim["nama"] = t
-		Data.tim["kode"] = Data.kode_dari(t)
+		var kosong := t.strip_edges() == ""
+		Data.tim["nama"] = semula[0] if kosong else t.strip_edges()
+		Data.tim["kode"] = semula[1] if kosong else Data.kode_dari(t)
 		kode.text = Data.tim["kode"]
 		refresh.call())
 	kode.text_changed.connect(func(t: String) -> void:
-		Data.tim["kode"] = t.to_upper()
+		Data.tim["kode"] = semula[1] if t.strip_edges() == "" else t.strip_edges().to_upper()
 		refresh.call())
 	var bentuk := _baris(8)
 	bentuk.add_child(_judul_baris("Bentuk logo"))
@@ -1350,7 +1383,8 @@ func _tab_pemain() -> Control:
 	var h := _baris(10)
 	h.add_child(_judul_baris("Nama"))
 	var ne := _isian(String(orang.get("nama", "")), 14, 230)
-	ne.text_changed.connect(func(x: String) -> void: orang["nama"] = x)
+	var semula := String(orang.get("nama", ""))
+	ne.text_changed.connect(func(x: String) -> void: orang["nama"] = semula if x.strip_edges() == "" else x.strip_edges())
 	h.add_child(ne)
 	var no := UI.judul(str(int(orang.get("nomor", _orang + 1))), 28)
 	no.custom_minimum_size = Vector2(64, 0)
@@ -1664,26 +1698,29 @@ func _scr_atur() -> void:
 		Settings.hemat = 0
 		_bg_venue = "")
 	_seg_row(v, "Nama pemain", ["Mati", "Aktif", "Timku", "Semua"], Settings.nama_pemain, func(i: int) -> void: Settings.nama_pemain = i)
-	var hk := _baris(8)
-	var lk := UI.label("Kamera", 21)
-	lk.custom_minimum_size = Vector2(170, 0)
-	hk.add_child(lk)
-	var bk := UI.button("%s, atur sendiri" % Kamera.NAMA[Settings.kamera], Color.WHITE, Vector2(364, 48), 18)
-	bk.pressed.connect(show_screen.bind("kamera"))
-	hk.add_child(bk)
-	v.add_child(hk)
+	for it in [["Kamera", "%s, atur sendiri" % Kamera.NAMA[Settings.kamera], "kamera"], ["Tombol main", "Geser dan atur ukuran", "tombol"]]:
+		var hk := _baris(8)
+		var lk := UI.label(it[0], 21)
+		lk.custom_minimum_size = Vector2(170, 0)
+		hk.add_child(lk)
+		var bk := UI.button(it[1], Color.WHITE, Vector2(364, 48), 18)
+		bk.pressed.connect(show_screen.bind(it[2]))
+		hk.add_child(bk)
+		v.add_child(hk)
 	_seg_row(v, "Tampilkan fps", ["Tidak", "Ya"], 1 if Settings.show_fps else 0, func(i: int) -> void: Settings.show_fps = i == 1)
-	var pilihan := [0.8, 1.0, 1.2, 1.4]
-	var kini := 1
-	for i in pilihan.size():
-		if absf(pilihan[i] - Settings.button_scale) < 0.11:
-			kini = i
-	_seg_row(v, "Tombol main", ["Kecil", "Sedang", "Besar", "Raksasa"], kini, func(i: int) -> void: Settings.button_scale = pilihan[i])
 	var kaki := _baris(28)
 	kaki.add_child(UI.label("%s  Bilhaqtech" % ProjectSettings.get_setting("application/config/version", ""), 17, Color(UI.TINTA, 0.7)))
 	kaki.add_child(_sosmed(26, Color(UI.TINTA, 0.8), false))
 	v.add_child(kaki)
 	_taruh(panel, Vector2(44, 88))
+
+## Menata tombol dengan latar lapangan dilihat dari kamera laga.
+func _scr_tombol() -> void:
+	_arahkan_kamera("kamera")
+	var t := TataTombol.new()
+	t.set_meta("diam", true)
+	t.selesai.connect(show_screen.bind("atur"))
+	_screen.add_child(t)
 
 func _scr_kamera() -> void:
 	_top_bar("Kamera")

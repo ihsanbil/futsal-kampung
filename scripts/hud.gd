@@ -18,6 +18,7 @@ var game = null
 var joy := Vector2.ZERO
 var joy_active := false
 var _joy_touch := -1
+var menata := false        # tombol sedang ditata pemain di atas laga ini
 var _joy_center := Vector2.ZERO
 var _btn_touch := {}      # index sentuhan -> nama tombol
 var _btn_start := {}      # nama tombol -> waktu mulai
@@ -65,13 +66,18 @@ func sorot(t: String, p, col: Color) -> void:
 	_sorot.append({"t": t, "p": p, "col": col, "u": 0.0})
 
 func btn_center(n: String) -> Vector2:
+	if Settings.letak.has(n):
+		return Settings.letak[n] * size
 	var b: Dictionary = BTN[n]
 	var off: Vector2 = b["off"]
 	return Vector2(size.x, size.y) - off * k()
 
 func btn_radius(n: String) -> float:
 	var b: Dictionary = BTN[n]
-	return float(b["r"]) * k()
+	return float(b["r"]) * k() * besar(n)
+
+func besar(n: String) -> float:
+	return Settings.besar.get(n, 1.0)
 
 func pause_rect() -> Rect2:
 	var s := 58.0 * k()
@@ -81,7 +87,27 @@ func kamera_rect() -> Rect2:
 	var s := 50.0 * k()
 	return Rect2(Vector2(size.x - 18.0 * k() - s, 16.0 + 108.0 * k()), Vector2(s, s))
 
+## Tombol yang paling dekat dengan jari; kosong kalau tidak ada yang kena.
+func tombol_di(pos: Vector2) -> String:
+	var pilih := ""
+	var dekat := 1.25
+	for n in BTN:
+		var d := pos.distance_to(btn_center(n)) / btn_radius(n)
+		if d < dekat and (n != "gocek" or ada_gocek()):
+			dekat = d
+			pilih = n
+	return pilih
+
+## Stik mengikuti jempol di separuh layar tempat stiknya ditaruh.
+func daerah_stik(pos: Vector2) -> bool:
+	var h := joy_home()
+	if pos.distance_to(h) < 92.0 * k() * besar("stik"):
+		return true
+	return pos.y > size.y * 0.3 and (pos.x < size.x * 0.48 if h.x < size.x * 0.5 else pos.x > size.x * 0.52)
+
 func joy_home() -> Vector2:
+	if Settings.letak.has("stik"):
+		return Settings.letak["stik"] * size
 	return Vector2(172.0 * k(), size.y - 168.0 * k())
 
 func is_down(n: String) -> bool:
@@ -189,6 +215,8 @@ func _release_idx(idx: int) -> void:
 	aksi_lepas.emit(n, lama)
 
 func _input(event: InputEvent) -> void:
+	if menata and not event.is_released():
+		return
 	if event is InputEventScreenTouch:
 		var e: InputEventScreenTouch = event
 		if e.pressed:
@@ -210,16 +238,14 @@ func _input(event: InputEvent) -> void:
 				Settings.save_settings()
 				get_viewport().set_input_as_handled()
 				return
-			for n in BTN:
-				if n == "gocek" and not ada_gocek():
-					continue
-				if e.position.distance_to(btn_center(n)) < btn_radius(n) * 1.25:
-					if n == "gocek":
-						_mulai_gocek(e.index, e.position)
-						return
-					_press(n, e.index)
-					return
-			if e.position.x < size.x * 0.48 and e.position.y > size.y * 0.3 and _joy_touch == -1:
+			var n := tombol_di(e.position)
+			if n == "gocek":
+				_mulai_gocek(e.index, e.position)
+				return
+			if n != "":
+				_press(n, e.index)
+				return
+			if _joy_touch == -1 and daerah_stik(e.position):
 				_joy_touch = e.index
 				_joy_center = e.position
 				joy_active = true
@@ -236,7 +262,7 @@ func _input(event: InputEvent) -> void:
 		if d.index == _gocek_idx:
 			_geser_gocek(d.position - _gocek_awal)
 		if d.index == _joy_touch:
-			var r := 100.0 * k()
+			var r := 100.0 * k() * besar("stik")
 			var off := d.position - _joy_center
 			if off.length() > r:
 				_joy_center = d.position - off.normalized() * r
@@ -328,7 +354,7 @@ func _lapis(isi: Callable) -> Control:
 	return l
 
 func _main() -> bool:
-	return not game.state in ["goal", "end", "ulang"]
+	return not game.state in ["goal", "end", "ulang"] and not menata
 
 func _perbarui_lapis(dt: float) -> void:
 	if game == null:
@@ -340,7 +366,7 @@ func _perbarui_lapis(dt: float) -> void:
 				_peta(kk))
 		_stik_l = _lapis(func(kk: float) -> void:
 			if _main():
-				_stik(kk))
+				_stik(kk * besar("stik")))
 		_tombol_l = _lapis(func(kk: float) -> void:
 			if _main():
 				_tombol(kk)
@@ -561,6 +587,13 @@ func _stik(kk: float) -> void:
 	_ci.draw_circle(kp + Vector2(0, -3 * kk), 33.0 * kk, Color(1, 1, 1, 0.20), true, -1.0, true)
 	_ci.draw_arc(kp, 40.0 * kk, 0, TAU, 48, Color(1, 1, 1, 0.7), 2.0, true)
 
+## Tombol kaca: dasar gelap kebiruan, kilau di atas, tepi terang; warna tombol hanya tipis di dalamnya.
+func _kaca_bulat(o: Vector2, r: float, kk: float, col: Color, isi: float, mati := false) -> void:
+	_ci.draw_circle(o, r, Color(0.16, 0.24, 0.34, 0.50).lerp(Color(col, 0.92), isi), true, -1.0, true)
+	_ci.draw_circle(o - Vector2(0, r * 0.10), r * 0.84, Color(1, 1, 1, 0.10 if not mati else 0.03), true, -1.0, true)
+	_ci.draw_arc(o, r - 1.5 * kk, 0, TAU, 64, Color(1, 1, 1, 0.62 if not mati else 0.25), 2.6 * kk, true)
+	_ci.draw_arc(o, r - 6.0 * kk, 0, TAU, 64, Color(1, 1, 1, 0.16), 1.5 * kk, true)
+
 func _tombol(kk: float) -> void:
 	var bertahan: bool = game.human != null and game.ball.holder != game.human
 	var siap: bool = game.geledek_siap(game.timku)
@@ -613,13 +646,8 @@ func _tombol(kk: float) -> void:
 			teks = "GELEDEK"
 			nyala = 0.85
 		var turun := Vector2(0, 5 * kk) if tekan else Vector2.ZERO
-		# kaca: dasar gelap kebiruan, kilau di atas, tepi terang; warna tombol hanya tipis di dalamnya
-		var o := c + turun * 0.4
-		_ci.draw_circle(o, r, Color(0.16, 0.24, 0.34, 0.50).lerp(Color(col, 0.92), maxf(nyala, 0.75 if tekan and not mati else 0.14)), true, -1.0, true)
-		_ci.draw_circle(o - Vector2(0, r * 0.10), r * 0.84, Color(1, 1, 1, 0.10 if not mati else 0.03), true, -1.0, true)
-		_ci.draw_arc(o, r - 1.5 * kk, 0, TAU, 64, Color(1, 1, 1, 0.62 if not mati else 0.25), 2.6 * kk, true)
-		_ci.draw_arc(o, r - 6.0 * kk, 0, TAU, 64, Color(1, 1, 1, 0.16), 1.5 * kk, true)
-		_tengah(teks, o, int(r * (0.31 if teks.length() > 6 else 0.36)), fg)
+		_kaca_bulat(c + turun * 0.4, r, kk, col, maxf(nyala, 0.75 if tekan and not mati else 0.14), mati)
+		_tengah(teks, c + turun * 0.4, int(r * (0.31 if teks.length() > 6 else 0.36)), fg)
 		if game.wants_action_hint() and not mati and (n == "oper" or n == "tendang"):
 			var pulse := 0.5 + 0.5 * sin(_clock * 6.0)
 			_ci.draw_arc(c, r + 8 * kk + pulse * 6 * kk, 0, TAU, 48, Color(UI.KAIN, 0.5 + 0.4 * pulse), 4.0, true)

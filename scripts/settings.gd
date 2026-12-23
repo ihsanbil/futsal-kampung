@@ -4,7 +4,9 @@ extends Node
 const PATH := "user://pengaturan.cfg"
 
 var assist := 0          # 0 penuh, 1 sedang, 2 manual
-var button_scale := 1.0  # 0.8 sampai 1.4
+var button_scale := 1.0  # 0.7 sampai 1.6
+var letak := {}          # letak tombol pilihan pemain: nama -> Vector2 bagian layar; kosong = letak bawaan
+var besar := {}          # ukuran tombol satu per satu, dikali button_scale
 var quality := 1         # 0 ringan, 1 bagus
 var skala_3d := 1.0      # resolusi gambar 3D, diatur sendiri oleh lancar.gd
 var hemat := 0            # hiasan yang dimatikan supaya lancar, diatur sendiri oleh lancar.gd
@@ -29,7 +31,15 @@ func load_settings() -> void:
 	if c.load(PATH) != OK:
 		return
 	assist = int(c.get_value("main", "assist", 0))
-	button_scale = float(c.get_value("main", "button_scale", 1.0))
+	button_scale = clampf(float(c.get_value("main", "button_scale", 1.0)), 0.7, 1.6)
+	letak = {}
+	besar = {}
+	for n in c.get_section_keys("tombol") if c.has_section("tombol") else []:
+		var v = c.get_value("tombol", n)
+		if v is Vector3:
+			besar[n] = clampf(v.z, 0.6, 1.8)
+			if v.x >= 0.0:
+				letak[n] = Vector2(clampf(v.x, 0.0, 1.0), clampf(v.y, 0.0, 1.0))
 	quality = int(c.get_value("main", "quality", 1))
 	skala_3d = float(c.get_value("main", "skala_petak", 1.0))
 	hemat = clampi(int(c.get_value("main", "hemat", 0)), 0, 3)
@@ -54,6 +64,9 @@ func save_settings() -> void:
 	var c := ConfigFile.new()
 	c.set_value("main", "assist", assist)
 	c.set_value("main", "button_scale", button_scale)
+	for n in letak.keys() + besar.keys():
+		var p: Vector2 = letak.get(n, Vector2(-1, -1))
+		c.set_value("tombol", n, Vector3(p.x, p.y, besar.get(n, 1.0)))
 	c.set_value("main", "quality", quality)
 	c.set_value("main", "skala_petak", skala_3d)
 	c.set_value("main", "hemat", hemat)

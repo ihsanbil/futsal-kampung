@@ -22,6 +22,8 @@ func _ready() -> void:
 		if a.size() > 1:
 			app._tab_tim = int(a[1])
 		app.show_screen(a[0])
+		if a[0] == "tombol" and a.size() > 1:      # contoh satu tombol dipilih
+			app._screen.find_children("*", "Control", true, false).filter(func(c: Node) -> bool: return c.get_script() == app.TataTombol)[0].pilih = "oper"
 		if a.size() > 2:
 			app._peragakan(a[2])      # contoh selebrasi, dipotret di tengah geraknya
 		await get_tree().create_timer(1.3).timeout

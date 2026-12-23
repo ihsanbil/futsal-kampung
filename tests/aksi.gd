@@ -35,7 +35,7 @@ func _ready() -> void:
 	var adu := 0
 	a = await _baru()
 	var l = m.role_of(1, 4)
-	for k in 60:
+	for k in 300:      # menang rebutan itu undian sekitar 1 dari 9, jadi perlu banyak percobaan
 		m._bahu_t = 0.0
 		a.taruh(Vector3(-6, 0, 0), Vector3(1, 0, 0))
 		l.taruh(Vector3(-6, 0, 0.8), Vector3(1, 0, 0))
@@ -47,7 +47,7 @@ func _ready() -> void:
 		m._adu_bahu()
 		adu += int(l.aksi_nama.begins_with("bahu"))
 		menang += int(m.ball.holder == null)
-	_cek(adu == 60 and menang > 3 and menang < 30, "adu bahu: %d kali, bola lepas %d" % [adu, menang])
+	_cek(adu == 300 and menang > 15 and menang < 150, "adu bahu: %d kali, bola lepas %d" % [adu, menang])
 	# melompat memotong operan
 	a = await _baru()
 	b = m.role_of(0, 2)

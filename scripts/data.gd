@@ -26,7 +26,7 @@ const GAYA := {
 	"jauh": {"nama": "Tembak jauh", "saran": "Menembak dari mana saja. Tekan sejak tengah lapangan."},
 	"rapat": {"nama": "Bertahan rapat", "saran": "Menumpuk di depan gawang. Pancing dengan umpan pendek."},
 }
-const MOTIF_NAMA := ["Polos", "Garis", "Selempang", "Belah dua", "Garis dada"]
+const MOTIF_NAMA := ["Polos", "Garis", "Selempang", "Belah dua", "Garis dada", "Rompi"]
 
 ## Latihan tim: koin menaikkan kemampuan, 5 tingkat tiap jenis.
 const LATIH := {
@@ -133,7 +133,7 @@ func lawan(tingkat: int, i: int, rng: RandomNumberGenerator) -> Dictionary:
 		"id": "ai%d_%d" % [tingkat, i], "nama": nama, "kode": kode_dari(nama),
 		"jersey": j, "celana": celana, "kaos": j, "kiper": kiper,
 		"logo_bentuk": i % 3, "logo_warna": PALETTE[(i + 4) % PALETTE_FREE],
-		"pemain": pemain, "motif": (i + tingkat) % 5, "gaya": GAYA.keys()[(i + tingkat) % 4], "benih": i * 3 + tingkat, "kekuatan": clampf(0.07 + 0.145 * (tingkat - 1) + rng.randf_range(-0.05, 0.09), 0.0, 1.0),
+		"pemain": pemain, "motif": 5 if tingkat == 1 and i % 2 == 0 else (i + tingkat) % 5, "gaya": GAYA.keys()[(i + tingkat) % 4], "benih": i * 3 + tingkat, "kekuatan": clampf(0.07 + 0.145 * (tingkat - 1) + rng.randf_range(-0.05, 0.09), 0.0, 1.0),
 	}
 
 static func warna(hex) -> Color:

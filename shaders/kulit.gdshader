@@ -10,7 +10,7 @@ uniform sampler2D pori : hint_normal, filter_linear_mipmap;
 uniform float nada = 0.4;        // 0 terang, 1 gelap
 uniform vec3 rona : source_color = vec3(1.0);
 uniform float keringat = 0.35;
-instance uniform float dekat = 1.0;      // 0 dari kamera laga: pori tidak terlihat, jadi tidak dihitung
+instance uniform float dekat : instance_index(4) = 1.0;      // 0 dari kamera laga: pori tidak terlihat, jadi tidak dihitung
 
 varying float tipis;
 

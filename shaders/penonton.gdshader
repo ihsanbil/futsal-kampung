@@ -1,51 +1,47 @@
 shader_type spatial;
-// Warga menonton: satu tubuh kecil digandakan lewat MultiMesh (tools/bikin_warga.py).
-// COLOR = warna baju, INSTANCE_CUSTOM.r = gelap kulit, .a = fase. UV.x = bobot lengan, UV.y = bagian badan.
-render_mode diffuse_lambert_wrap, specular_disabled;
+// Penonton: satu orang satu lembar gambar (tools/foto_warga.gd) yang selalu menghadap kamera, jadi ribuan orang tetap ringan.
+// COLOR = warna baju, INSTANCE_CUSTOM: r siapa, g sikap, b terang, a fase. duduk: arena; berdiri: pinggir lapangan kampung.
+render_mode unshaded, cull_disabled, shadows_disabled;
 
-uniform float riuh = 0.0;     // 0 tenang, 1 lompat dan angkat tangan
-varying vec3 warna;
+uniform sampler2D orang : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D topeng : filter_linear_mipmap, repeat_disable;
+uniform float riuh = 0.0;     // 0 tenang, 1 berdiri semua dan angkat tangan
+uniform vec3 cahaya : source_color = vec3(1.0);
+instance uniform float duduk = 1.0;
+varying flat vec3 baju;
+varying flat float terang;
 
 void vertex() {
-	float acak = INSTANCE_CUSTOM.a;
-	float fase = acak * 6.283;
-	float s = clamp(riuh * (0.5 + 1.0 * fract(acak * 7.3)), 0.0, 1.0);
-	float irama = sin(TIME * (6.5 + 2.5 * fract(acak * 3.1)) + fase);
-	vec3 diam = VERTEX;
-	if (UV.x > 0.01) {
-		// tiap orang punya sikap tenang sendiri: bersedekap, tangan di depan, atau tergantung
-		float sikap = fract(acak * 5.7);
-		float a = -(s * (2.5 + 0.35 * irama) + (1.0 - s) * (sikap > 0.55 ? 0.75 * sikap : 0.05) + 0.05 * sin(TIME * 1.3 + fase)) * UV.x;
-		vec2 o = VERTEX.yz - vec2(1.46, 0.0);
-		VERTEX.y = 1.46 + o.x * cos(a) - o.y * sin(a);
-		VERTEX.z = o.x * sin(a) + o.y * cos(a);
-		NORMAL = normalize(vec3(NORMAL.x, NORMAL.y * cos(a) - NORMAL.z * sin(a), NORMAL.y * sin(a) + NORMAL.z * cos(a)));
+	float fase = INSTANCE_CUSTOM.a;
+	float s = clamp(riuh * (0.55 + 0.9 * INSTANCE_CUSTOM.g) + 0.10 * sin(TIME * 0.35 + fase * 40.0), 0.0, 1.0);
+	float baris = duduk > 0.5 ? (fase > 0.5 ? 1.0 : 0.0) : 2.0;
+	if (s > 0.62) {
+		baris = 3.0;
+	} else if (s > 0.42) {
+		baris = 2.0;
 	}
-	// badan mengikuti irama: lutut menekuk, bahu bergoyang, kepala menoleh
-	VERTEX.y += max(0.0, irama) * 0.24 * s;
-	float atas = smoothstep(0.7, 1.7, diam.y);
-	VERTEX.x += (sin(TIME * 1.1 + fase) * 0.05 + (fract(acak * 11.0) - 0.5) * 0.14) * atas;
-	VERTEX.z += (fract(acak * 17.0) - 0.4) * 0.12 * atas;
-	float rona = 0.8 + 0.4 * fract(acak * 23.0);
-	if (UV.y < 0.2) {
-		warna = COLOR.rgb;
-	} else if (UV.y < 0.4) {
-		warna = mix(vec3(0.46, 0.235, 0.13), vec3(0.2, 0.09, 0.045), INSTANCE_CUSTOM.r);
-	} else if (UV.y < 0.6) {
-		warna = mix(vec3(0.014, 0.018, 0.035), vec3(0.09, 0.07, 0.05), INSTANCE_CUSTOM.g * INSTANCE_CUSTOM.g);
-	} else if (UV.y < 0.8) {
-		warna = vec3(0.011, 0.008, 0.007);
-	} else {
-		// kerudung: hitam, krem, biru tua, marun, dusty pink, hijau lumut
-		int k = int(fract(acak * 31.0) * 6.0);
-		const vec3 kerudung[6] = vec3[](vec3(0.012, 0.012, 0.015), vec3(0.48, 0.40, 0.29), vec3(0.025, 0.04, 0.11), vec3(0.14, 0.018, 0.03), vec3(0.42, 0.21, 0.20), vec3(0.09, 0.11, 0.05));
-		warna = kerudung[k] * rona;
-	}
-	// bayangan antar badan: makin ke kaki makin gelap
-	warna *= mix(0.4, 1.0, smoothstep(0.55, 1.45, diam.y));
+	float irama = sin(TIME * (6.0 + 3.0 * fract(fase * 7.1)) + fase * 6.283);
+	vec3 pos = MODEL_MATRIX[3].xyz;
+	float besar = length(MODEL_MATRIX[1].xyz);
+	vec3 ke = INV_VIEW_MATRIX[3].xyz - pos;
+	vec3 kanan = normalize(vec3(ke.z, 0.0, -ke.x));
+	float goyang = sin(TIME * 1.1 + fase * 20.0) * 0.03 + irama * 0.05 * s;
+	vec3 w = pos + (kanan * (VERTEX.x + goyang * VERTEX.y) + vec3(0.0, VERTEX.y + max(0.0, irama) * 0.2 * s * step(2.5, baris), 0.0)) * besar;
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(w, 1.0);
+	float balik = fract(fase * 13.0) > 0.5 ? 1.0 - UV.x : UV.x;
+	UV = vec2((floor(INSTANCE_CUSTOM.r * 15.99) + mix(0.02, 0.98, balik)) / 16.0, (baris + mix(0.01, 0.99, UV.y)) / 4.0);
+	baju = COLOR.rgb;
+	terang = INSTANCE_CUSTOM.b * mix(0.62, 1.0, smoothstep(0.1, 0.9, VERTEX.y));
 }
 
 void fragment() {
-	ALBEDO = warna;
-	ROUGHNESS = 0.75;
+	vec4 t = texture(orang, UV);
+	// makin kecil gambarnya makin tipis tepinya, jadi ambangnya ikut turun supaya orang jauh tidak bolong
+	vec2 px = fwidth(UV * vec2(2048.0, 1024.0));
+	if (t.a < mix(0.5, 0.22, clamp((max(px.x, px.y) - 1.0) / 3.0, 0.0, 1.0))) {
+		discard;
+	}
+	vec3 c = t.rgb / max(t.a, 0.3);
+	c = mix(c, c * baju * 1.25, clamp(texture(topeng, UV).r / max(t.a, 0.3), 0.0, 1.0));
+	ALBEDO = c * terang * cahaya;
 }

@@ -72,6 +72,10 @@ func pause_rect() -> Rect2:
 	var s := 58.0 * k()
 	return Rect2(Vector2(size.x - 206.0 * k() - s - 16.0, 16), Vector2(s, s))
 
+func kamera_rect() -> Rect2:
+	var s := 50.0 * k()
+	return Rect2(Vector2(size.x - 18.0 * k() - s, 16.0 + 108.0 * k()), Vector2(s, s))
+
 func joy_home() -> Vector2:
 	return Vector2(172.0 * k(), size.y - 168.0 * k())
 
@@ -155,6 +159,11 @@ func _input(event: InputEvent) -> void:
 				return
 			if get_tree().paused:
 				return
+			if kamera_rect().grow(8).has_point(e.position):
+				Settings.kamera = 1 - Settings.kamera
+				Settings.save_settings()
+				get_viewport().set_input_as_handled()
+				return
 			for n in BTN:
 				if n == "gocek" and not ada_gocek():
 					continue
@@ -217,6 +226,26 @@ func _kotak(r: Rect2, col: Color, radius := 8.0, tepi := 3) -> void:
 	sb.set_border_width_all(tepi)
 	draw_style_box(sb, r)
 
+## Bidang miring seperti papan skor siaran televisi.
+func _miring(x: float, y: float, w: float, h: float, m: float, col: Color, bawah := Color(0, 0, 0, 0)) -> void:
+	var c2 := bawah if bawah.a > 0.0 else col
+	draw_polygon(PackedVector2Array([Vector2(x + m, y), Vector2(x + w + m, y), Vector2(x + w, y + h), Vector2(x, y + h)]), PackedColorArray([col, col, c2, c2]))
+
+## Bidang kaca gelap tembus pandang dengan tepi terang tipis.
+func _kaca(r: Rect2, radius: float, col := Color(0.10, 0.14, 0.20, 0.55)) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = col
+	sb.set_corner_radius_all(int(radius))
+	sb.border_color = Color(1, 1, 1, 0.38)
+	sb.set_border_width_all(2)
+	sb.anti_aliasing_size = 1.2
+	draw_style_box(sb, r)
+
+func _tengah(t: String, c: Vector2, sz: int, col: Color, berat := 800) -> void:
+	var f := UI.badan(berat)
+	var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+	draw_string(f, c + Vector2(-w * 0.5, sz * 0.36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, col)
+
 func _draw() -> void:
 	if game == null:
 		return
@@ -225,6 +254,7 @@ func _draw() -> void:
 		_papan_skor(kk)
 		_peta(kk)
 	if game.state != "goal" and game.state != "end":
+		_nama_kepala(kk)
 		_gambar_sorot(kk)
 		_stik(kk)
 		_tombol(kk)
@@ -251,6 +281,44 @@ func _petunjuk_kiper(kk: float) -> void:
 		draw_colored_polygon(PackedVector2Array([c + Vector2(s * q, 0), c + Vector2(-s * q * 0.7, -q), c + Vector2(-s * q * 0.7, q)]), UI.CABAI if ke == s else UI.TINTA)
 	_text("Tahan stik: arah kiper terbang", Vector2(r.position.x + 62.0 * kk, r.position.y + h * 0.63), int(20 * kk), UI.TINTA, HORIZONTAL_ALIGNMENT_CENTER, w - 124.0 * kk, false)
 
+## Nama melayang di atas kepala, seperti siaran. Pemain yang dikendalikan paling besar dan punya garis tenaga;
+## nama lain dilewati bila akan menimpa nama yang sudah tergambar.
+func _nama_kepala(kk: float) -> void:
+	if Settings.nama_pemain == 0:
+		return
+	var urut := []
+	for p in game.players:
+		var aktif: bool = p == game.human
+		if aktif or Settings.nama_pemain == 3 or (Settings.nama_pemain == 2 and p.team == 0):
+			var pos: Vector3 = p.get_global_transform_interpolated().origin
+			if not game.cam.is_position_behind(pos):
+				urut.append([-1.0 if aktif else game.cam.global_position.distance_to(pos), p, pos])
+	urut.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var huruf := UI.badan(800)
+	var terpakai := []
+	for it in urut:
+		var p = it[1]
+		var aktif: bool = it[0] < 0.0
+		var sz := int((18.0 if aktif else 13.0) * kk)
+		var t := "%d  %s" % [p.number, p.nama]
+		var w := huruf.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+		var c: Vector2 = game.screen_pos(it[2] + Vector3(0, 2.62 if aktif else 2.02, 0))
+		var r := Rect2(c.x - w * 0.5 - 4.0 * kk, c.y - sz, w + 8.0 * kk, sz * 1.25)
+		var timpa := false
+		for q in terpakai:
+			timpa = timpa or (q as Rect2).intersects(r)
+		if timpa:
+			continue
+		terpakai.append(r)
+		var a := 1.0 if aktif else 0.86
+		draw_string_outline(huruf, c - Vector2(w * 0.5, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, int(5 * kk), Color(0.04, 0.06, 0.10, 0.75 * a))
+		draw_string(huruf, c - Vector2(w * 0.5, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(1, 1, 1, a) if p.team == 0 else Color(1.0, 0.86, 0.62, a))
+		if aktif:
+			var g := 52.0 * kk
+			var b := Rect2(c.x - g * 0.5, c.y + 5.0 * kk, g, 4.0 * kk)
+			draw_rect(b.grow(1.0 * kk), Color(0.04, 0.06, 0.10, 0.65))
+			draw_rect(Rect2(b.position, Vector2(g * p.stamina, b.size.y)), Color("4be36a") if p.stamina > 0.35 else Color("ff5a3c"))
+
 func _gambar_sorot(kk: float) -> void:
 	for s in _sorot:
 		var u: float = s["u"] / 0.9
@@ -269,34 +337,47 @@ func _papan_skor(kk: float) -> void:
 		Ikon.draw(self, "latihan", Vector2(x + 28 * kk, y + h * 0.5), 32 * kk, UI.CABAI)
 		_text(game.drill_text(), Vector2(x + 54 * kk, y + h * 0.66), int(22 * kk), UI.TINTA, HORIZONTAL_ALIGNMENT_LEFT, -1, false)
 		return
-	# [warna tim][KODE][skor][KODE][warna tim][waktu]
-	var w := 312.0 * kk
-	_kotak(Rect2(x, y, w, h), UI.KAIN)
+	# [lambang permainan][KODE][skor][KODE], waktu di atasnya
+	var lw := 74.0 * kk
+	_lambang(Vector2(x + lw * 0.5, y + 38.0 * kk), 37.0 * kk)
+	x += lw + 6.0 * kk
+	y += 24.0 * kk
+	h = 40.0 * kk
+	var w := 330.0 * kk
+	var m := 14.0 * kk
+	var c := maxf(0.0, game.clock)
+	_miring(x + 108 * kk, y - 24 * kk, 118 * kk, 24 * kk, m * 0.6, Color(0.09, 0.14, 0.22, 0.92))
+	_tengah("%d:%02d" % [int(c) / 60, int(c) % 60], Vector2(x + 146 * kk, y - 12 * kk), int(19 * kk), Color.WHITE)
+	_tengah("Babak %d" % game.half if not game.cfg.has("babak") else "Tantangan", Vector2(x + 199 * kk, y - 12 * kk), int(11 * kk), Color(0.78, 0.86, 0.96), 700)
+	_miring(x - 7 * kk, y, w + 14 * kk, h, m, Color(0.95, 0.97, 1.0))
 	for t in 2:
 		var td: Dictionary = game.teams[t]
-		var pita := Rect2(x + (3.0 if t == 0 else w - 3.0 - 14.0 * kk), y + 3, 14.0 * kk, h - 6)
-		draw_rect(pita, td["jersey"])
-		Logo.draw_logo(self, Vector2(x + (38.0 if t == 0 else 274.0) * kk, y + h * 0.5), 34 * kk, td)
-		_text(String(td.get("kode", "")), Vector2(x + (56.0 if t == 0 else 200.0) * kk, y + h * 0.65), int(20 * kk), UI.TINTA, HORIZONTAL_ALIGNMENT_CENTER, 56 * kk, false)
+		var jw: Color = td["jersey"]
+		var bx: float = x + (0.0 if t == 0 else 214.0 * kk)
+		_miring(bx, y, 116 * kk, h, m, jw.lightened(0.08), jw.darkened(0.22))
+		var terang := jw.get_luminance() > 0.55
+		_tengah(String(td.get("kode", "")), Vector2(bx + 65 * kk, y + h * 0.5), int(25 * kk), Color("14202f") if terang else Color.WHITE)
 	var besar := 1.0 + 0.35 * sin(PI * clampf(_skor_t / 0.6, 0.0, 1.0))
-	draw_rect(Rect2(x + 112 * kk, y, 88 * kk, h), UI.TINTA)
-	var fs := int(28 * kk * besar)
-	draw_string(UI.JUDUL, Vector2(x + 102 * kk, y + h * 0.5 + fs * 0.36), "%d-%d" % [game.score[0], game.score[1]], HORIZONTAL_ALIGNMENT_CENTER, 108 * kk, fs, UI.KUNYIT)
-	var c := maxf(0.0, game.clock)
-	_kotak(Rect2(x + w + 6, y, 92 * kk, h), UI.TINTA)
-	_text("%d:%02d" % [int(c) / 60, int(c) % 60], Vector2(x + w + 6, y + h * 0.52), int(22 * kk), UI.KAIN, HORIZONTAL_ALIGNMENT_CENTER, 92 * kk, false)
-	_text("Babak %d" % game.half if not game.cfg.has("babak") else "Tantangan", Vector2(x + w + 6, y + h * 0.86), int(12 * kk), UI.KUNYIT, HORIZONTAL_ALIGNMENT_CENTER, 92 * kk, false)
+	_tengah("%d - %d" % [game.score[0], game.score[1]], Vector2(x + 172 * kk, y + h * 0.5), int(27 * kk * besar), Color("14202f"))
 	# pelanggaran babak ini: tiga titik; yang keempat berbuah tendangan 10 meter
 	for t in 2:
 		for i in game.BATAS_LANGGAR:
-			var titik := Vector2(x + (20.0 + i * 17.0 if t == 0 else w / kk - 20.0 - i * 17.0) * kk, y + h + 12.0 * kk)
-			draw_circle(titik, 7.5 * kk, UI.TINTA)
-			draw_circle(titik, 5.2 * kk, UI.CABAI if game.langgar[t] > i else Color(UI.KAIN, 0.7))
+			var bx: float = x + (8.0 + i * 24.0 if t == 0 else 314.0 - i * 24.0) * kk
+			_miring(bx, y + h + 5.0 * kk, 19.0 * kk, 5.0 * kk, 2.0 * kk, Color("ff5a3c") if game.langgar[t] > i else Color(1, 1, 1, 0.42))
 	if game.cfg.has("babak"):
-		_syarat(kk, Vector2(x, y + h + 26.0 * kk))
+		_syarat(kk, Vector2(24.0, y + h + 26.0 * kk))
 	if game.pen_kicks[0] > 0:
-		_kotak(Rect2(x + 96 * kk, y + h - 2, 120 * kk, 30 * kk), UI.KUNYIT)
-		_text("Penalti %d-%d" % [game.pen[0], game.pen[1]], Vector2(x + 96 * kk, y + h + 19 * kk), int(15 * kk), UI.TINTA, HORIZONTAL_ALIGNMENT_CENTER, 120 * kk, false)
+		_miring(x + 106 * kk, y + h, 118 * kk, 26 * kk, 8 * kk, UI.KUNYIT)
+		_tengah("Penalti %d-%d" % [game.pen[0], game.pen[1]], Vector2(x + 169 * kk, y + h + 13 * kk), int(14 * kk), Color("14202f"))
+
+## Lambang permainan di pojok, seperti lambang siaran.
+func _lambang(c: Vector2, r: float) -> void:
+	for it in [[1.0, Color(0.95, 0.97, 1.0)], [0.9, Color("12305f")]]:
+		var q: float = r * it[0]
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -q), c + Vector2(q * 0.95, -q * 0.72), c + Vector2(q * 0.86, q * 0.35), c + Vector2(0, q), c + Vector2(-q * 0.86, q * 0.35), c + Vector2(-q * 0.95, -q * 0.72)]), it[1])
+	_miring(c.x - r * 0.86, c.y + r * 0.06, r * 1.62, r * 0.36, r * 0.1, Color("d3202f"))
+	_tengah("FUTSAL", c + Vector2(0, -r * 0.24), int(r * 0.42), Color.WHITE)
+	_tengah("KAMPUNG", c + Vector2(0, r * 0.235), int(r * 0.31), Color.WHITE)
 
 ## Tiga syarat bintang babak tantangan dengan kemajuannya.
 func _syarat(kk: float, pos: Vector2) -> void:
@@ -316,33 +397,52 @@ func _syarat(kk: float, pos: Vector2) -> void:
 
 func _peta(kk: float) -> void:
 	var pr := pause_rect()
-	draw_circle(pr.get_center() + Vector2(0, 5), pr.size.x * 0.48, UI.TINTA)
-	draw_circle(pr.get_center(), pr.size.x * 0.48, UI.TINTA)
-	draw_circle(pr.get_center(), pr.size.x * 0.48 - 3, UI.KAIN)
-	Ikon.draw(self, "jeda", pr.get_center(), pr.size.x * 0.5, UI.TINTA)
+	_kaca(pr, 10 * kk)
+	for s in [-1.0, 1.0]:
+		draw_rect(Rect2(pr.get_center() + Vector2(s * 7.5 * kk - 3.5 * kk, -11 * kk), Vector2(7, 22) * kk), Color.WHITE)
+	var kr := kamera_rect()
+	_kaca(kr, 10 * kk)
+	var kc := kr.get_center()
+	draw_style_box(UI.style(Color.WHITE, int(4 * kk), 0), Rect2(kc + Vector2(-14, -4) * kk, Vector2(19, 14) * kk))
+	for q in [Vector2(-9, -9), Vector2(1, -9)]:
+		draw_circle(kc + q * kk, 4.6 * kk, Color.WHITE)
+	draw_colored_polygon(PackedVector2Array([kc + Vector2(6, 1) * kk, kc + Vector2(14, -4) * kk, kc + Vector2(14, 10) * kk, kc + Vector2(6, 5) * kk]), Color.WHITE)
 	if game.practice and game.mode != "oper":
 		return
 	var mm := Rect2(size.x - 206.0 * kk, 16, 188.0 * kk, 96.0 * kk)
-	_kotak(mm, Color(UI.TINTA, 0.62), 8, 0)
-	var inner := mm.grow(-7 * kk)
-	draw_rect(inner, Color(UI.KAIN, 0.55), false, 1.5)
-	draw_line(Vector2(inner.get_center().x, inner.position.y), Vector2(inner.get_center().x, inner.end.y), Color(UI.KAIN, 0.45), 1.5)
+	_kaca(mm, 6 * kk, Color(0.10, 0.14, 0.20, 0.5))
+	var inner := mm.grow(-6 * kk)
+	var gr := Color(1, 1, 1, 0.6)
+	draw_rect(inner, gr, false, 1.5)
+	var tg := inner.get_center()
+	draw_line(Vector2(tg.x, inner.position.y), Vector2(tg.x, inner.end.y), gr, 1.5)
+	draw_arc(tg, inner.size.y * 0.15, 0, TAU, 28, gr, 1.5, true)
+	for s in [-1.0, 1.0]:
+		var ux := inner.position.x if s < 0.0 else inner.end.x
+		draw_arc(Vector2(ux, tg.y), inner.size.y * 0.34, -PI / 2 if s < 0.0 else PI / 2, PI / 2 if s < 0.0 else PI * 1.5, 24, gr, 1.5, true)
 	for p in game.players:
 		var mp := _map(inner, p.global_position)
 		var pc: Color = game.teams[p.team]["jersey"] if p.role != 0 else game.teams[p.team]["gk"]
 		if p == game.oper_target:
 			draw_circle(mp, 9.0 * kk, Color(0.2, 0.95, 1.0, 0.8))
-		draw_circle(mp, 6.6 * kk if p == game.human else 5.6 * kk, UI.KUNYIT if p == game.human else Color(UI.KAIN, 0.9))
-		draw_circle(mp, 4.4 * kk, pc)
+		draw_circle(mp, 6.4 * kk if p == game.human else 4.8 * kk, UI.KUNYIT if p == game.human else Color(1, 1, 1, 0.85), true, -1.0, true)
+		draw_circle(mp, 3.7 * kk, pc, true, -1.0, true)
 	draw_circle(_map(inner, game.ball.global_position), 3.0 * kk, Color.WHITE)
 
 func _stik(kk: float) -> void:
 	var jc := _joy_center if joy_active else joy_home()
 	var jr := 92.0 * kk
-	draw_circle(jc, jr, Color(UI.TINTA, 0.2))
-	draw_arc(jc, jr, 0, TAU, 48, Color(UI.KAIN, 0.6 if joy_active else 0.38), 3.0, true)
-	draw_circle(jc + joy * jr * 0.72, 40.0 * kk, Color(UI.TINTA, 0.35))
-	draw_circle(jc + joy * jr * 0.72, 37.0 * kk, Color(UI.KAIN, 0.9 if joy_active else 0.5))
+	draw_circle(jc, jr, Color(0.10, 0.14, 0.20, 0.30), true, -1.0, true)
+	draw_arc(jc, jr, 0, TAU, 64, Color(1, 1, 1, 0.55 if joy_active else 0.38), 2.5, true)
+	for i in 4:
+		var d := Vector2.RIGHT.rotated(i * PI / 2)
+		var o := jc + d * jr * 0.82
+		var n := d.orthogonal()
+		draw_colored_polygon(PackedVector2Array([o + d * 8 * kk, o + n * 9 * kk - d * 5 * kk, o - n * 9 * kk - d * 5 * kk]), Color(1, 1, 1, 0.5))
+	var kp := jc + joy * jr * 0.72
+	draw_circle(kp, 40.0 * kk, Color(1, 1, 1, 0.55 if joy_active else 0.36), true, -1.0, true)
+	draw_circle(kp + Vector2(0, -3 * kk), 33.0 * kk, Color(1, 1, 1, 0.20), true, -1.0, true)
+	draw_arc(kp, 40.0 * kk, 0, TAU, 48, Color(1, 1, 1, 0.7), 2.0, true)
 
 func _tombol(kk: float) -> void:
 	var bertahan: bool = game.human != null and game.ball.holder != game.human
@@ -361,15 +461,15 @@ func _tombol(kk: float) -> void:
 		var b: Dictionary = BTN[n]
 		var tekan := is_down(n)
 		var col: Color = b["col"]
-		var fg: Color = UI.TINTA if n == "lari" else UI.KAIN
-		var icon: String = BERTAHAN[n][0] if bertahan and BERTAHAN.has(n) else b["icon"]
+		var fg := Color.WHITE
+		var nyala := 0.0      # seberapa tombol berwarna; biasanya kaca bening
 		var teks: String = BERTAHAN[n][1] if bertahan and BERTAHAN.has(n) else b["teks"]
 		if bertahan and (n == "tendang" or n == "terobos"):
 			# tombol memberi tahu kapan rebutan akan berhasil, jadi gagal selalu ada sebabnya
 			if n == "tendang" and rebut in ["bersih", "colek"]:
 				col = UI.KUNYIT if rebut == "bersih" else Color("f07a1a")
-				fg = UI.TINTA if rebut == "bersih" else UI.KAIN
-				draw_circle(c, r + (9.0 + 4.0 * sin(_clock * 16.0)) * kk, Color(UI.KAIN, 0.85))
+				nyala = 0.85
+				draw_arc(c, r + (9.0 + 4.0 * sin(_clock * 16.0)) * kk, 0, TAU, 56, Color(1, 1, 1, 0.9), 5.0 * kk, true)
 			elif n == "tendang" and rebut == "tertutup":
 				teks = "TERTUTUP"
 			elif n == "terobos" and rawan:
@@ -380,16 +480,19 @@ func _tombol(kk: float) -> void:
 			mati = true
 		if mati:
 			col = Color("6d716f")
-			fg = Color(UI.KAIN, 0.5)
+			fg = Color(1, 1, 1, 0.4)
 		if n == "tendang" and siap and not bertahan:
 			col = UI.CABAI.lerp(Color("ff8a00"), 0.5 + 0.5 * sin(_clock * 9.0))
 			teks = "GELEDEK"
+			nyala = 0.85
 		var turun := Vector2(0, 5 * kk) if tekan else Vector2.ZERO
-		draw_circle(c + Vector2(0, 6 * kk), r, Color(UI.TINTA, 0.75))
-		draw_circle(c + turun, r, Color(UI.TINTA, 0.9))
-		draw_circle(c + turun, r - 3.0 * kk, Color(col, 0.98 if tekan else 0.86))
-		Ikon.draw(self, icon, c + turun + Vector2(0, -r * 0.16), r * 0.82, fg)
-		_text(teks, c + turun + Vector2(-r, r * 0.62), int(r * (0.25 if teks.length() > 6 else 0.29)), fg, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, false)
+		# kaca: dasar gelap kebiruan, kilau di atas, tepi terang; warna tombol hanya tipis di dalamnya
+		var o := c + turun * 0.4
+		draw_circle(o, r, Color(0.16, 0.24, 0.34, 0.50).lerp(Color(col, 0.92), maxf(nyala, 0.75 if tekan and not mati else 0.14)), true, -1.0, true)
+		draw_circle(o - Vector2(0, r * 0.10), r * 0.84, Color(1, 1, 1, 0.10 if not mati else 0.03), true, -1.0, true)
+		draw_arc(o, r - 1.5 * kk, 0, TAU, 64, Color(1, 1, 1, 0.62 if not mati else 0.25), 2.6 * kk, true)
+		draw_arc(o, r - 6.0 * kk, 0, TAU, 64, Color(1, 1, 1, 0.16), 1.5 * kk, true)
+		_tengah(teks, o, int(r * (0.31 if teks.length() > 6 else 0.36)), fg)
 		if game.wants_action_hint() and not mati and (n == "oper" or n == "tendang"):
 			var pulse := 0.5 + 0.5 * sin(_clock * 6.0)
 			draw_arc(c, r + 8 * kk + pulse * 6 * kk, 0, TAU, 48, Color(UI.KAIN, 0.5 + 0.4 * pulse), 4.0, true)
@@ -397,10 +500,10 @@ func _tombol(kk: float) -> void:
 	var ct := btn_center("tendang")
 	var rt := btn_radius("tendang") + 11 * kk
 	if game.mode == "laga":
-		draw_arc(ct, rt, 0, TAU, 56, Color(UI.TINTA, 0.55), 11.0 * kk, true)
+		draw_arc(ct, rt, 0, TAU, 64, Color(0.08, 0.12, 0.18, 0.5), 8.0 * kk, true)
 		if game.semangat[0] > 0.01:
 			# sesudah geledek terpakai, sorakan tetap menambah napas pemain
-			draw_arc(ct, rt, -PI / 2, -PI / 2 + TAU * game.semangat[0], 56, UI.KUNYIT if not game.geledek_pakai[0] else Color("3ecf6e"), 7.0 * kk, true)
+			draw_arc(ct, rt, -PI / 2, -PI / 2 + TAU * game.semangat[0], 64, Color("ffb21a") if not game.geledek_pakai[0] else Color("3ecf6e"), 5.0 * kk, true)
 	if game.charge >= 0.0 and game.human != null:
 		_bidikan(kk)
 		var hp: Vector2 = game.screen_pos(game.human.global_position + Vector3(0, 2.5, 0))
@@ -427,12 +530,14 @@ func _bidikan(kk: float) -> void:
 func _pemain(kk: float) -> void:
 	if game.human == null:
 		return
-	var sw := 190.0 * kk
-	var sp := Vector2(size.x * 0.5 - sw * 0.5, size.y - 30.0 * kk)
+	var sw := 214.0 * kk
+	var sp := Rect2(size.x * 0.5 - sw * 0.5, size.y - 58.0 * kk, sw, 42.0 * kk)
 	var nm: String = game.human.nama if game.human.nama != "" else ROLE_NAMES[game.human.role]
-	_text("%d  %s" % [game.human.number, nm], sp + Vector2(0, -9 * kk), int(19 * kk), UI.KAIN, HORIZONTAL_ALIGNMENT_CENTER, sw)
-	_kotak(Rect2(sp, Vector2(sw, 13 * kk)), UI.TINTA, 6, 0)
-	draw_rect(Rect2(sp + Vector2(3, 3) * kk, Vector2((sw - 6 * kk) * game.human.stamina, 7 * kk)), Color("3ecf6e").lerp(Color("ff8a00"), 1.0 - game.human.stamina))
+	_kaca(sp, 5 * kk, Color(0.09, 0.14, 0.22, 0.78))
+	_tengah("%d  %s" % [game.human.number, nm.to_upper()], sp.get_center() - Vector2(0, 5 * kk), int(17 * kk), Color.WHITE)
+	var bar := Rect2(sp.position + Vector2(8, 32) * kk, Vector2(sw - 16 * kk, 4 * kk))
+	draw_rect(bar, Color(1, 1, 1, 0.2))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * game.human.stamina, bar.size.y)), Color("ff5a3c").lerp(Color("ffc02e"), clampf(game.human.stamina * 2.0, 0.0, 1.0)))
 
 func _pesan(kk: float) -> void:
 	if _gol_t >= 0.0:

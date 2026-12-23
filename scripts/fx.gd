@@ -4,6 +4,7 @@ extends RefCounted
 
 static var _mat: StandardMaterial3D = null
 static var enabled := true
+static var warna_debu := Color(0.9, 0.92, 0.96)
 
 static func _material() -> StandardMaterial3D:
 	if _mat == null:
@@ -56,11 +57,11 @@ static func _ramp(a: Color, b: Color) -> Gradient:
 	return g
 
 static func dust(parent: Node, pos: Vector3) -> void:
-	_emit(parent, pos + Vector3(0, 0.06, 0), 6, 0.55, _ramp(Color(0.9, 0.92, 0.96, 0.55), Color(0.9, 0.92, 0.96, 0.0)), 0.3, 0.9, Vector3(0, 0.4, 0), 0.22, 70.0, Vector3(0, 1, 0))
+	_emit(parent, pos + Vector3(0, 0.06, 0), 6, 0.55, _ramp(Color(warna_debu, 0.5), Color(warna_debu, 0.0)), 0.3, 0.9, Vector3(0, 0.4, 0), 0.22, 70.0, Vector3(0, 1, 0))
 
 static func kick_flash(parent: Node, pos: Vector3) -> void:
 	_emit(parent, pos, 14, 0.3, _ramp(Color(1, 0.96, 0.7, 1.0), Color(1, 0.9, 0.5, 0.0)), 2.5, 6.0, Vector3.ZERO, 0.12, 180.0, Vector3(0, 1, 0))
-	_emit(parent, pos + Vector3(0, -0.08, 0), 8, 0.5, _ramp(Color(0.9, 0.92, 0.96, 0.6), Color(0.9, 0.92, 0.96, 0.0)), 0.4, 1.2, Vector3(0, 0.3, 0), 0.25, 80.0, Vector3(0, 1, 0))
+	_emit(parent, pos + Vector3(0, -0.08, 0), 8, 0.5, _ramp(Color(warna_debu, 0.6), Color(warna_debu, 0.0)), 0.4, 1.2, Vector3(0, 0.3, 0), 0.25, 80.0, Vector3(0, 1, 0))
 
 static func confetti(parent: Node, pos: Vector3) -> void:
 	var cols := Gradient.new()

@@ -91,6 +91,7 @@ var guncang := 0.0
 var _cam_pos := Vector3.ZERO
 var _cam_liat := Vector3.ZERO
 var _cam_fov := 36.0
+var _serong := 0.0
 var lancar = null
 var _riuh := 0.0
 var _hafal := [[], []]        # gocekan sejenis yang baru dipakai tiap tim
@@ -146,7 +147,7 @@ func _ready() -> void:
 	Lapangan.build(self, Settings.quality, String(cfg.get("lapangan", "arena")))
 	cam = Camera3D.new()
 	cam.fov = 37.0
-	cam.far = 200.0
+	cam.far = 420.0
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(cam)
 	cam.current = true
@@ -253,7 +254,7 @@ func _ring(col: Color, r: float) -> MeshInstance3D:
 func _markers() -> void:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = Color("ffe14a")
+	m.albedo_color = Color("4be36a")
 	marker_tri = MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.2
@@ -266,7 +267,7 @@ func _markers() -> void:
 	marker_tri.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	marker_tri.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(marker_tri)
-	marker_ring = _ring(Color(1.0, 0.88, 0.29, 0.75), 0.5)
+	marker_ring = _ring(Color(0.29, 0.89, 0.42, 0.8), 0.5)
 	target_ring = _ring(Color(0.2, 0.95, 1.0, 0.9), 0.75)
 	target_ring.visible = false
 
@@ -465,6 +466,7 @@ func _goal(team: int) -> void:
 	Suara.main("sorak", 1.0 if team == 0 else 0.55)
 	Suara.main("peluit", 0.5)
 	Efek.kick_flash(self, ball.global_position)
+	Lapangan.kena_jaring(ball.global_position, ball.linear_velocity)
 	Efek.confetti(self, Vector3(HX * attack_sign(team) * 0.8, 0, 0))
 	var jenis := ["joget", "tinju", "joget"]
 	_gaya_rayakan = jenis[rng.randi_range(0, 2)]
@@ -1605,6 +1607,7 @@ func _buka_tirai(cb: Callable) -> void:
 func _process(dt: float) -> void:
 	_riuh = move_toward(_riuh, clampf(maxf(semangat[0], semangat[1]) * 0.35, 0.0, 0.35), dt * 0.35)
 	Lapangan.set_riuh(_riuh)
+	Lapangan.langkah_jaring(dt)
 	Suara.sorak_latar((0.3 + 0.7 * _riuh) if mode == "laga" else 0.12)
 	_update_camera(dt)
 	_update_markers()
@@ -1665,8 +1668,18 @@ func _update_camera(dt: float) -> void:
 		_intip = lerpf(_intip, intip, 1.0 - exp(-dt * 1.8))
 		f.x = minf(f.x + _intip, 17.0)
 		cam_focus = cam_focus.lerp(f, 1.0 - exp(-dt * 3.2))
-		pos = cam_focus + Vector3(0, lerpf(9.6, 8.2, rapat), lerpf(14.6, 12.8, rapat))
-		liat = cam_focus + Vector3(0, 0.6, -1.9)
+		# kamera siaran: rendah dan serong ke arah serangan, jadi gawang lawan, tribun, dan atap ikut terlihat
+		var serong: float = 0.0 if mode == "oper" or Settings.kamera == 1 else 0.42 * attack_sign(0)
+		_serong = lerpf(_serong, serong, 1.0 - exp(-dt * 1.2))
+		var jauh := lerpf(17.6, 15.6, rapat)
+		var tinggi := lerpf(7.6, 6.9, rapat)
+		if Settings.kamera == 1:
+			jauh = lerpf(14.6, 12.8, rapat)
+			tinggi = lerpf(9.6, 8.2, rapat)
+		var ke := Vector3(sin(_serong), 0, -cos(_serong))
+		pos = cam_focus - ke * jauh + Vector3(0, tinggi, 0)
+		liat = cam_focus + ke * 1.9 + Vector3(0, 0.6 if Settings.kamera == 1 else 2.7, 0)
+		fov = 36.0 if Settings.kamera == 1 else 38.0
 		laju = 9.0
 		if mode == "oper":
 			pos += Vector3(0, 1.6, 2.2)
@@ -1678,6 +1691,8 @@ func _update_camera(dt: float) -> void:
 	var g := guncang * guncang * 0.16
 	cam.global_position = _cam_pos + Vector3(sin(_t * 71.0), sin(_t * 83.0 + 1.0), 0.0) * g
 	cam.fov = _cam_fov
+	for n in get_tree().get_nodes_in_group("sisi_dekat"):
+		n.visible = cam.global_position.z < HZ - 1.0
 	if cam.global_position.distance_to(_cam_liat) > 0.1:
 		cam.look_at(_cam_liat, Vector3.UP)
 
@@ -1688,7 +1703,7 @@ func _update_markers() -> void:
 	if show:
 		var hp := _pos(human)
 		marker_tri.global_position = hp + Vector3(0, 2.25 + 0.07 * sin(_t * 5.0), 0)
-		marker_ring.global_position = hp + Vector3(0, 0.03, 0)
+		marker_ring.global_position = hp + Vector3(0, 0.05, 0)
 	target_ring.visible = mode == "oper" and oper_target != null and state != "end"
 	if target_ring.visible:
 		var pulse := 1.0 + 0.12 * sin(_t * 6.0)

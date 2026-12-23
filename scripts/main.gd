@@ -346,7 +346,10 @@ func _scr_beranda() -> void:
 	oleh.add_theme_color_override("font_outline_color", UI.TINTA)
 	oleh.add_theme_constant_override("outline_size", 6)
 	_screen.add_child(oleh)
-	oleh.position = Vector2(vs.x * 0.5 + 40, vs.y - 44)
+	oleh.position = Vector2(48, vs.y - 34)
+	var sos := _sosmed(26, UI.KAIN, true)
+	_screen.add_child(sos)
+	sos.position = Vector2(212, vs.y - 37)
 	# laga berikutnya: satu ketukan dari main
 	var t: int = int(Data.karier.get("tingkat", 1))
 	var kartu := UI.panel(UI.KAIN, 12, 20)
@@ -376,7 +379,7 @@ func _scr_beranda() -> void:
 		var tuju: String = it[3]
 		var c := _card(row, it[0], it[1], it[2], Vector2(116, 104), func() -> void: show_screen(tuju))
 		c.caption_size = 18
-	_taruh(row, Vector2(44, vs.y - 128))
+	_taruh(row, Vector2(44, vs.y - 144))
 	var at := _tombol_ikon("atur", UI.KAIN, 56, func() -> void: show_screen("atur"))
 	at.size = Vector2(56, 56)
 	_taruh(at, Vector2(vs.x - 80, 84))
@@ -1232,6 +1235,7 @@ func _scr_atur() -> void:
 	_seg_row(v, "Grafis", ["Ringan", "Bagus"], Settings.quality, func(i: int) -> void:
 		Settings.quality = i
 		_bg_venue = "")
+	_seg_row(v, "Nama pemain", ["Mati", "Aktif", "Timku", "Semua"], Settings.nama_pemain, func(i: int) -> void: Settings.nama_pemain = i)
 	_seg_row(v, "Tampilkan fps", ["Tidak", "Ya"], 1 if Settings.show_fps else 0, func(i: int) -> void: Settings.show_fps = i == 1)
 	var pilihan := [0.8, 1.0, 1.2, 1.4]
 	var kini := 1
@@ -1240,7 +1244,24 @@ func _scr_atur() -> void:
 			kini = i
 	_seg_row(v, "Tombol main", ["Kecil", "Sedang", "Besar", "Raksasa"], kini, func(i: int) -> void: Settings.button_scale = pilihan[i])
 	v.add_child(UI.label("Futsal Kampung %s   |   Dibuat oleh Bilhaqtech" % ProjectSettings.get_setting("application/config/version", ""), 17, Color(UI.TINTA, 0.7)))
+	v.add_child(_sosmed(26, Color(UI.TINTA, 0.8), false))
 	_taruh(panel, Vector2(44, 100))
+
+## Ikon TikTok, Instagram, YouTube dan nama akunnya.
+func _sosmed(tinggi: float, warna: Color, garis: bool) -> HBoxContainer:
+	var h := _baris(8)
+	var g := TextureRect.new()
+	g.texture = preload("res://assets/ikon_sosmed.png")
+	g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	g.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	g.custom_minimum_size = Vector2(tinggi * 3.0, tinggi)
+	h.add_child(g)
+	var l := UI.label("Bilhaqtv", 17, warna)
+	if garis:
+		l.add_theme_color_override("font_outline_color", UI.TINTA)
+		l.add_theme_constant_override("outline_size", 6)
+	h.add_child(l)
+	return h
 
 func _seg_row(parent: Node, title: String, options: Array, current: int, on_pick: Callable) -> void:
 	var h := _baris(8)

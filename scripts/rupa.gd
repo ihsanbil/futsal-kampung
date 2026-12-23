@@ -19,7 +19,7 @@ const T_BULU := preload("res://assets/pemain/bulu.png")
 const T_RAMBUT := {"short01": preload("res://assets/pemain/rambut_short01.png"), "short02": preload("res://assets/pemain/rambut_short02.png"),
 	"short04": preload("res://assets/pemain/rambut_short04.png"), "afro01": preload("res://assets/pemain/rambut_afro01.png")}
 
-const NADA := [0.5, 0.68, 0.58, 0.8, 0.44, 0.74, 0.62]          # sawo matang muda sampai gelap
+const NADA := [0.58, 0.68, 0.62, 0.8, 0.54, 0.74, 0.66]          # sawo matang muda sampai gelap
 const GAYA_RAMBUT := ["short04", "short02", "short01", "", "short02", "afro01", "short04"]      # kosong: cepak
 const WARNA_RAMBUT := [Color("17120f"), Color("14110f"), Color("1d1511"), Color("120f0e"), Color("3d2110")]
 const WARNA_SEPATU := [Color("f4f4f4"), Color("ff7a00"), Color("22c0d6"), Color("ffd21f"), Color("e83e8c")]
@@ -44,6 +44,7 @@ var _muka: MeshInstance3D
 var _rinci: MeshInstance3D
 var _model: Node3D
 var _kain: MeshInstance3D
+var _rambut: MeshInstance3D
 var _ix := {}
 var _kini := {}
 var _kedip_t := 2.0
@@ -140,6 +141,8 @@ func _siapkan(root: Node, benih: int) -> void:
 	_muka = root.find_child("Kepala", true, false)
 	_rinci = root.find_child("Rinci", true, false)
 	_kain = root.find_child("Badan", true, false)
+	var at := root.find_child("Rambut", true, false)
+	_rambut = at.get_child(0) if at != null and at.get_child_count() > 0 else null
 	_kedip_t = 0.5 + fmod(benih * 0.73, 3.0)
 	_t = benih * 1.37
 	_kini = {}
@@ -200,4 +203,6 @@ func _kibar(dt: float) -> void:
 	tarik = _model.global_basis.orthonormalized().inverse() * tarik
 	tarik.y *= 0.4
 	tarik = tarik.limit_length(0.05)
+	if _rambut != null:
+		_rambut.set_instance_shader_parameter("ayun", Vector4(tarik.x * 0.35, tarik.y * 0.2, tarik.z * 0.35, clampf(v.length() / 7.0, 0.0, 1.0)))
 	_kain.set_instance_shader_parameter("ayun", Vector4(tarik.x, tarik.y, tarik.z, clampf(v.length() / 6.0, 0.0, 1.0)))

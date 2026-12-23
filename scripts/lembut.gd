@@ -5,6 +5,10 @@ extends SkeletonModifier3D
 ##    diluruhkan dengan pegas redam kritis. Badan meneruskan geraknya, tidak meloncat ke pose baru.
 ## 2. Telapak: kaki yang menapak dikunci di titik lantainya (IK dua ruas) sampai terangkat lagi,
 ##    jadi belok, mengerem, dan bergeser tidak terlihat meluncur.
+## 3. Tanah: telapak naik turun mengikuti tinggi semen (medan.gd), pergelangan ikut miring, dan panggul turun
+##    mengikuti kaki yang lebih rendah supaya lutut tidak terkunci.
+
+const Medan = preload("res://scripts/medan.gd")
 
 const TULANG := ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head", "clavicle_l", "upperarm_l", "lowerarm_l", "hand_l",
 	"clavicle_r", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r"]
@@ -22,6 +26,7 @@ var _pos_v := Vector3.ZERO
 var _pos_sisa := Vector3.ZERO
 var _pos_sisa_v := Vector3.ZERO
 var _w := 16.0
+var _panggul := 0.0
 var _picu := false
 var _aktif := false
 var _siap := false
@@ -116,7 +121,21 @@ func _momentum(sk: Skeleton3D, dt: float) -> void:
 func _telapak(sk: Skeleton3D, dt: float) -> void:
 	var G := sk.get_global_transform_interpolated()
 	var Gi := G.affine_inverse()
-	for k in _kaki:
+	var tanah := []
+	var turun := 0.0
+	if tapak and Medan.aktif:
+		for k in _kaki:
+			var u: Vector3 = G * sk.get_bone_global_pose(k[3]).origin
+			var berat := 1.0 - smoothstep(0.07, 0.24, u.y)
+			var h := Medan.tinggi(u.x, u.z)
+			tanah.append([h * berat, Medan.normal(u.x, u.z), berat])
+			turun = minf(turun, h * berat)
+		_panggul = lerpf(_panggul, turun, 1.0 - exp(-dt * 14.0))
+		var pg := sk.get_bone_global_pose(_id[0])
+		pg.origin += Gi.basis * Vector3(0, _panggul, 0)
+		sk.set_bone_global_pose(_id[0], pg)
+	for i in _kaki.size():
+		var k: Array = _kaki[i]
 		var ujung := G * sk.get_bone_global_pose(k[3]).origin
 		var laju := 99.0
 		if k[7] != null:
@@ -143,6 +162,15 @@ func _telapak(sk: Skeleton3D, dt: float) -> void:
 			k[8] = (k[8] - g * w) * l
 			k[6] = (k[6] + g) * l
 		var geser: Vector3 = k[6]
+		if not tanah.is_empty():
+			geser.y += tanah[i][0] - _panggul
+			var berat: float = tanah[i][2]
+			if berat > 0.01:
+				# pergelangan memutar telapak sejajar tanah
+				var n: Vector3 = (Gi.basis * (tanah[i][1] as Vector3)).normalized()
+				var fp := sk.get_bone_global_pose(k[2])
+				fp.basis = Basis(Quaternion.IDENTITY.slerp(Quaternion(Vector3.UP, n), berat)) * fp.basis
+				sk.set_bone_global_pose(k[2], fp)
 		if geser.length_squared() < 0.000004:
 			continue
 		_ik(sk, k, Gi.basis * geser)

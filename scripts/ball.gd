@@ -2,6 +2,7 @@ extends RigidBody3D
 ## Bola futsal: memantul, menggelinding, menempel di kaki saat digiring, dipegang kiper.
 
 const R := 0.11
+const Medan = preload("res://scripts/medan.gd")
 
 var holder = null        # pemain yang menguasai bola
 var last_touch = null
@@ -10,6 +11,9 @@ var in_hands := false
 var shot_id := 0
 var _t := 0.0
 var _pantul_t := 0.0
+var _arah_sentuh := Vector3.ZERO      # arah dorongan sentuhan terakhir
+var _tau := 0.0                       # bagian siklus sejak sentuhan terakhir
+var _gelinding := 0.0
 
 func setup() -> void:
 	mass = 0.43
@@ -102,6 +106,8 @@ func kick(vel: Vector3, by) -> void:
 func _physics_process(dt: float) -> void:
 	_t += dt
 	if holder == null:
+		_arah_sentuh = Vector3.ZERO
+		_semen_kasar(dt)
 		return
 	var p = holder
 	if in_hands:
@@ -112,23 +118,45 @@ func _physics_process(dt: float) -> void:
 	freeze = false
 	var pv := Vector3(p.velocity.x, 0, p.velocity.z)
 	var spd := pv.length()
-	# sentuhan kecil mengikuti langkah: kaki kanan menyentuh bola sekitar fase 0,48, lalu bola
-	# terdorong sedikit ke depan dan pemain menyusul
-	var ph: float = p.gait_phase
-	var d := fposmod(ph - 0.5 + 0.5, 1.0) - 0.5
-	var push := exp(-pow((d - 0.08) / 0.14, 2.0))
-	var reach := 0.42 + clampf(spd / 6.0, 0.0, 1.0) * (0.08 + 0.3 * push)
+	# Dribel sentuhan demi sentuhan. Kaki kanan menyentuh bola pada fase 0,48; bola terdorong lebih cepat dari pemain,
+	# melambat oleh gesekan, lalu tersusul tepat di sentuhan berikutnya. Jaraknya parabola: 4 x puncak x tau x (1 - tau).
+	# Arah dorongan dikunci saat disentuh, jadi bola tidak ikut berputar seperti ditempel di badan.
+	var tau := fposmod(p.gait_phase - 0.48, 1.0)
+	var sentuh := tau < _tau - 0.5 or _arah_sentuh == Vector3.ZERO or _arah_sentuh.dot(p.facing) < 0.80
+	if sentuh:
+		_arah_sentuh = p.facing
+		if spd > 1.5 and global_position.y < R + 0.03:
+			linear_velocity.y = randf_range(0.25, 0.4) + spd * (0.055 if Medan.aktif else 0.025)
+	elif spd < 1.0:
+		_arah_sentuh = _arah_sentuh.slerp(p.facing, 1.0 - exp(-dt * 12.0)).normalized()
+	_tau = tau
+	var puncak := clampf((spd - 0.8) / 6.0, 0.0, 1.0) * 0.36
+	var reach := 0.42 + 4.0 * puncak * tau * (1.0 - tau)
 	if p.siap:
 		reach = 0.44
 	# bola di sisi kaki kanan, bukan di tengah badan
-	var target: Vector3 = p.global_position + p.facing * reach - p.kiri() * 0.09
+	var target: Vector3 = p.global_position + (p.facing if p.siap else _arah_sentuh) * reach - p.kiri() * 0.09
 	if p.gocek_t > 0.0 and not p.siap:
 		target = p.bola_gocek()
 	var to := target - global_position
 	to.y = 0
-	var v := pv + to * (16.0 if p.siap else (20.0 if p.gocek_t > 0.0 else 10.0))
-	linear_velocity = Vector3(v.x, minf(linear_velocity.y, 0.0), v.z)
+	var v := pv + to * (16.0 if p.siap else (20.0 if p.gocek_t > 0.0 else 14.0))
+	linear_velocity = Vector3(v.x, minf(linear_velocity.y, 0.8), v.z)
 	if global_position.y > R + 0.05:
 		linear_velocity.y -= 9.8 * dt
 	if spd > 0.2:
 		angular_velocity = Vector3(pv.z, 0, -pv.x) / R
+
+## Bola yang menggelinding di semen tua melompat kecil dan sedikit berbelok saat mengenai retakan.
+func _semen_kasar(dt: float) -> void:
+	if not Medan.aktif or freeze or global_position.y > R + 0.02:
+		return
+	var v := Vector2(linear_velocity.x, linear_velocity.z)
+	var laju := v.length()
+	_gelinding -= laju * dt
+	if laju > 2.0 and _gelinding <= 0.0:
+		_gelinding = randf_range(0.5, 1.6)
+		linear_velocity.y = randf_range(0.12, 0.30) + laju * 0.022
+		v = v.rotated(randfn(0.0, 0.012))
+		linear_velocity.x = v.x
+		linear_velocity.z = v.y

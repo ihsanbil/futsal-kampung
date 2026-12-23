@@ -10,13 +10,21 @@ uniform vec3 aksen : source_color = vec3(1.0, 0.8, 0.2);
 uniform int bagian = 0;   // 0 jersey, 1 celana, 2 kaus kaki
 uniform int motif = 0;    // 0 polos, 1 garis tegak, 2 selempang, 3 belah dua, 4 garis dada
 instance uniform vec4 ayun = vec4(0.0);     // xyz kain tertinggal dari badan (ruang model), w deras angin
-instance uniform float dekat = 1.0;         // 0 dari kamera laga: anyaman tidak terlihat, jadi tidak dihitung
+instance uniform float dekat : instance_index(4) = 1.0;         // 0 dari kamera laga: anyaman tidak terlihat, jadi tidak dihitung
 
 varying vec3 diam;
+varying float rompi;
 
 void vertex() {
 	diam = vec3(UV2.x, UV2.y, (COLOR.r - 0.5) * 0.4);
 	float bebas = COLOR.b * COLOR.b;
+	rompi = 0.0;
+	if (motif == 5 && bagian == 0) {
+		// rompi latihan: selapis kain longgar di luar kaus, menggantung lebar di bawah
+		rompi = (1.0 - smoothstep(0.165, 0.185, abs(diam.x))) * (1.0 - step(0.5, COLOR.a));
+		VERTEX += NORMAL * rompi * (0.010 + 0.022 * bebas);
+		bebas *= 1.0 + 1.1 * rompi;
+	}
 	VERTEX += ayun.xyz * bebas;
 	VERTEX += NORMAL * bebas * ayun.w * 0.012 * sin(TIME * 23.0 + diam.y * 34.0 + diam.x * 21.0 + diam.z * 17.0);
 }
@@ -33,10 +41,20 @@ void fragment() {
 			c = mix(c, aksen, step(abs(s), 0.055) * badan);
 		} else if (motif == 3) {
 			c = mix(c, aksen, step(0.0, diam.x));
+		} else if (motif == 5) {
+			// aksen = warna kaus dalam; tepi rompi berpelipit gelap
+			float leher = length(vec2(diam.x * 0.95, (diam.y - 1.50) * 0.62));
+			float batas = max(ax - 0.150 - 0.02 * smoothstep(1.25, 1.05, diam.y), 0.092 - leher);
+			vec3 r = c;
+			c = mix(aksen * 0.9, vec3(0.03), smoothstep(0.012, 0.006, abs(batas)));
+			c = mix(c, r, step(batas, -0.006));
+			c *= 1.0 - 0.35 * smoothstep(0.05, 0.0, batas) * step(0.006, batas);
 		} else if (motif == 4) {
 			c = mix(c, aksen, step(abs(diam.y - 1.27), 0.045) * badan);
 		}
-		c = mix(c, aksen, max(step(0.352, ax), step(0.6, COLOR.a)));      // ujung lengan dan kerah
+		if (motif != 5) {
+			c = mix(c, aksen, max(step(0.352, ax), step(0.6, COLOR.a)));      // ujung lengan dan kerah
+		}
 		c *= 1.0 - 0.22 * smoothstep(0.06, 0.0, abs(COLOR.a - 0.58));
 	} else if (bagian == 1) {
 		c = mix(c, aksen, step(0.12, ax) * step(abs(diam.z + 0.005), 0.016));

@@ -98,7 +98,7 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-utils libgl1-mesa-dri > /dev/null
           mkdir -p build/foto
-          timeout 240 xvfb-run -a -s "-screen 0 1280x800x24" godot --path . --rendering-method gl_compatibility --rendering-driver opengl3 --resolution 1280x800 res://tests/foto.tscn > foto.log 2>&1 || true
+          timeout 120 xvfb-run -a -s "-screen 0 1280x800x24" godot --path . --rendering-method gl_compatibility --rendering-driver opengl3 --resolution 1280x800 res://tests/foto.tscn > foto.log 2>&1 || true
           grep -E "SCRIPT ERROR|ERROR|FOTO|at: " foto.log | head -n 80
           ls -la build/foto
 
@@ -130,9 +130,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          shopt -s nullglob        # foto boleh kosong, APK tetap terbit
+          foto=(build/foto/*.png)
           tag="uji-${{ github.run_number }}"
           extra="--prerelease"
           if [ "${GITHUB_REF_NAME}" != "main" ]; then tag="coba-${{ github.run_number }}"; extra="--draft"; fi
-          gh release create "$tag" build/futsal-kampung.apk build/foto/*.png \
+          gh release create "$tag" build/futsal-kampung.apk "${foto[@]}" \
             $extra --target "${GITHUB_SHA}" --title "APK ${tag}" \
             --notes "APK uji otomatis dari commit ${GITHUB_SHA::7}. Pasang di tablet Android."

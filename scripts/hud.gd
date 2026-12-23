@@ -57,6 +57,8 @@ func ada_gocek() -> bool:
 
 ## Tulisan kecil yang melayang di atas seorang pemain.
 func sorot(t: String, p, col: Color) -> void:
+	if Mabar.siaran:
+		Mabar.kabar("sorot", [t, game.players.find(p), col])
 	_sorot.append({"t": t, "p": p, "col": col, "u": 0.0})
 
 func btn_center(n: String) -> Vector2:
@@ -88,6 +90,8 @@ func held(n: String) -> float:
 	return _clock - float(_btn_start.get(n, _clock))
 
 func show_msg(t: String, col := Color.WHITE, dur := 2.2) -> void:
+	if Mabar.siaran:
+		Mabar.kabar("pesan", [t, col, dur])
 	_msg = t
 	_msg_col = col
 	_msg_t = dur
@@ -99,6 +103,8 @@ func gol(tim: Dictionary, nama: String, no: int, geledek: bool, cara := "") -> v
 
 ## Terpal bergaris menutup layar; isi ditata ulang di baliknya, lalu terpal dibuka lagi.
 func tirai(cb: Callable) -> void:
+	if Mabar.siaran:
+		Mabar.kabar("tirai", [])
 	_tirai_cb = cb
 	_tirai_t = 0.0
 
@@ -289,7 +295,7 @@ func _nama_kepala(kk: float) -> void:
 	var urut := []
 	for p in game.players:
 		var aktif: bool = p == game.human
-		if aktif or Settings.nama_pemain == 3 or (Settings.nama_pemain == 2 and p.team == 0):
+		if aktif or Settings.nama_pemain == 3 or (Settings.nama_pemain == 2 and p.team == game.timku):
 			var pos: Vector3 = p.get_global_transform_interpolated().origin
 			if not game.cam.is_position_behind(pos):
 				urut.append([-1.0 if aktif else game.cam.global_position.distance_to(pos), p, pos])
@@ -312,7 +318,7 @@ func _nama_kepala(kk: float) -> void:
 		terpakai.append(r)
 		var a := 1.0 if aktif else 0.86
 		draw_string_outline(huruf, c - Vector2(w * 0.5, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, int(5 * kk), Color(0.04, 0.06, 0.10, 0.75 * a))
-		draw_string(huruf, c - Vector2(w * 0.5, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(1, 1, 1, a) if p.team == 0 else Color(1.0, 0.86, 0.62, a))
+		draw_string(huruf, c - Vector2(w * 0.5, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(1, 1, 1, a) if p.team == game.timku else Color(1.0, 0.86, 0.62, a))
 		if aktif:
 			var g := 52.0 * kk
 			var b := Rect2(c.x - g * 0.5, c.y + 5.0 * kk, g, 4.0 * kk)
@@ -446,12 +452,12 @@ func _stik(kk: float) -> void:
 
 func _tombol(kk: float) -> void:
 	var bertahan: bool = game.human != null and game.ball.holder != game.human
-	var siap: bool = game.geledek_siap(0)
+	var siap: bool = game.geledek_siap(game.timku)
 	var rebut: String = game.nilai_rebut(game.human) if bertahan else ""
 	var penalti: bool = game.sedang_penalti()
 	var kiperku: bool = game.kiperku_dijajal()
 	var lawan = game.ball.holder
-	var rawan: bool = bertahan and lawan != null and lawan.team == 1 and not game.ball.in_hands and \
+	var rawan: bool = bertahan and lawan != null and lawan.team != game.timku and not game.ball.in_hands and \
 		game.flat_dist(game.human.global_position, lawan.global_position) < 3.0 and game.dari_belakang(game.human, lawan)
 	for n in BTN:
 		if n == "gocek" and not ada_gocek():
@@ -501,9 +507,9 @@ func _tombol(kk: float) -> void:
 	var rt := btn_radius("tendang") + 11 * kk
 	if game.mode == "laga":
 		draw_arc(ct, rt, 0, TAU, 64, Color(0.08, 0.12, 0.18, 0.5), 8.0 * kk, true)
-		if game.semangat[0] > 0.01:
+		if game.semangat[game.timku] > 0.01:
 			# sesudah geledek terpakai, sorakan tetap menambah napas pemain
-			draw_arc(ct, rt, -PI / 2, -PI / 2 + TAU * game.semangat[0], 64, Color("ffb21a") if not game.geledek_pakai[0] else Color("3ecf6e"), 5.0 * kk, true)
+			draw_arc(ct, rt, -PI / 2, -PI / 2 + TAU * game.semangat[game.timku], 64, Color("ffb21a") if not game.geledek_pakai[game.timku] else Color("3ecf6e"), 5.0 * kk, true)
 	if game.charge >= 0.0 and game.human != null:
 		_bidikan(kk)
 		var hp: Vector2 = game.screen_pos(game.human.global_position + Vector3(0, 2.5, 0))

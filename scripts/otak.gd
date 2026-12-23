@@ -67,7 +67,7 @@ func _bagi_tugas(t: int) -> void:
 	var bebas := []
 	var penekan = penekan_bola(t)
 	for p in m.team_players[t]:
-		if p.role != 0 and p != penekan and p != m.human:
+		if p.role != 0 and p != penekan and not m.dikendali(p):
 			bebas.append(p)
 	var rapat: bool = m.gaya(t) == "rapat"
 	# penutup: di belakang penekan, di garis bola ke gawang
@@ -139,7 +139,7 @@ func penekan_bola(t: int):
 			# yang sudah tertinggal di belakang bola kurang berguna
 			if m.flat_dist(p.global_position, g) > m.flat_dist(b, g) + 1.0:
 				w += 0.35
-		if p == m.human:
+		if m.dikendali(p):
 			w -= 0.45
 		if w < bw:
 			bw = w

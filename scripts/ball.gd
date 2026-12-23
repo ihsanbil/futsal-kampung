@@ -4,6 +4,8 @@ extends RigidBody3D
 const R := 0.11
 const Medan = preload("res://scripts/medan.gd")
 
+var boneka := false      # tablet tamu: posisinya datang dari tuan rumah
+var laju := Vector3.ZERO  # kecepatan kiriman saat boneka
 var holder = null        # pemain yang menguasai bola
 var last_touch = null
 var last_team := -1
@@ -103,7 +105,13 @@ func kick(vel: Vector3, by) -> void:
 		by.kick_cool = 0.35
 	shot_id += 1
 
+## Kecepatan yang terlihat, dari fisika atau dari kiriman tuan rumah.
+func kecepatan() -> Vector3:
+	return laju if boneka else linear_velocity
+
 func _physics_process(dt: float) -> void:
+	if boneka:
+		return
 	_t += dt
 	if holder == null:
 		_arah_sentuh = Vector3.ZERO

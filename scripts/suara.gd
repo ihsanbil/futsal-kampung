@@ -31,6 +31,8 @@ func _ready() -> void:
 	add_child(_latar)
 
 func main(n: String, keras := 1.0, nada := 1.0) -> void:
+	if Mabar.siaran and n != "klik":
+		Mabar.kabar("suara", [n, keras, nada])
 	if not Settings.suara or not _klip.has(n):
 		return
 	var p := _pemutar[_i]

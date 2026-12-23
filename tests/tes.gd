@@ -20,7 +20,7 @@ func _ready() -> void:
 	_app = App.new()
 	add_child(_app)
 	await get_tree().create_timer(0.3).timeout
-	for n in ["karier", "cepat", "latihan", "tantangan", "tim", "tim", "tim", "tim", "atur", "beranda"]:
+	for n in ["karier", "cepat", "mabar", "latihan", "tantangan", "tim", "tim", "tim", "tim", "atur", "beranda"]:
 		if n == "tim":
 			_app._tab_tim = (_app._tab_tim + 1) % 4
 		_app.show_screen(n)

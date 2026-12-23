@@ -13,7 +13,7 @@ const Logo = preload("res://scripts/logo.gd")
 const UI = preload("res://scripts/ui.gd")
 
 const PERAN := ["Kiper", "Fixo", "Ala kiri", "Ala kanan", "Pivo"]
-const LAPANGAN_NAMA := {"gang": "Lapangan gang", "gor": "GOR", "arena": "Arena nasional"}
+const LAPANGAN_NAMA := {"gang": "Gang sore", "gang_malam": "Gang malam", "gor": "GOR", "arena": "Arena nasional"}
 
 var _bg: Node3D = null
 var _bg_venue := ""
@@ -25,6 +25,8 @@ var _toast_t := 0.0
 var _toast: Label = null
 var _cepat := {"lawan": 0, "lapangan": 0}
 var _last_cfg := {}
+var _mabar := {"langkah": "", "jenis": 0, "lapangan": 0, "alamat": ""}
+var _mabar_cfg := {}
 var _tab_tim := 0
 var _bagian := "jersey"
 var _teman := []
@@ -39,6 +41,11 @@ var _last_screen := "beranda"
 func _ready() -> void:
 	get_tree().quit_on_go_back = false
 	get_viewport().size_changed.connect(_on_resize)
+	Mabar.ruang_berubah.connect(_segar_mabar)
+	Mabar.tersambung.connect(_segar_mabar)
+	Mabar.putus.connect(_mabar_putus)
+	Mabar.mulai.connect(_mabar_tamu)
+	Mabar.tamu_siap.connect(_mabar_tuan)
 	show_screen("beranda")
 
 ## Tombol kembali Android: jeda saat main, kembali ke beranda di layar lain, keluar dari beranda.
@@ -77,6 +84,7 @@ func _on_resize() -> void:
 const KAMERA := {
 	"beranda": [Vector3(-0.35, 1.35, 5.0), Vector3(-0.42, 1.02, 0)],
 	"tim": [Vector3(-0.75, 1.25, 4.3), Vector3(-0.98, 0.98, 0)],
+	"mabar": [Vector3(-0.75, 1.25, 4.3), Vector3(-0.98, 0.98, 0)],
 	"cepat": [Vector3(-0.75, 1.25, 4.3), Vector3(-0.98, 0.98, 0)],
 	"karier": [Vector3(4.5, 5.2, 9.5), Vector3(0, 0.6, -3.0)],
 	"latihan": [Vector3(-5.0, 2.6, 7.0), Vector3(-1.0, 0.8, -3.0)],
@@ -170,6 +178,10 @@ func toast(t: String) -> void:
 
 func show_screen(n: String) -> void:
 	get_tree().paused = false
+	if n != "mabar":
+		_mabar["langkah"] = ""
+		if Mabar.peran != "" or Mabar.ruang.size() > 0:
+			Mabar.tutup()
 	Data.simpan()
 	if _match != null:
 		_match.queue_free()
@@ -190,6 +202,8 @@ func show_screen(n: String) -> void:
 			_scr_tantangan()
 		"cepat":
 			_scr_cepat()
+		"mabar":
+			_scr_mabar()
 		"latihan":
 			_scr_latihan()
 		"tim":
@@ -374,7 +388,7 @@ func _scr_beranda() -> void:
 	v.add_child(main)
 	_taruh(kartu, Vector2(44, 206))
 	var row := _baris(12)
-	for it in [["piala", "Karier", UI.KUNYIT, "karier"], ["bintang", "Tantangan", UI.CABAI, "tantangan"], ["main", "Cepat", UI.LANGIT, "cepat"],
+	for it in [["piala", "Karier", UI.KUNYIT, "karier"], ["bintang", "Tantangan", UI.CABAI, "tantangan"], ["main", "Cepat", UI.LANGIT, "cepat"], ["mabar", "Mabar", Color("ff7a1a"), "mabar"],
 			["latihan", "Latihan", UI.DAUN, "latihan"], ["baju", "Tim", UI.KAIN, "tim"]]:
 		var tuju: String = it[3]
 		var c := _card(row, it[0], it[1], it[2], Vector2(116, 104), func() -> void: show_screen(tuju))
@@ -831,12 +845,7 @@ func _daftar_lawan() -> Array:
 	return out
 
 func _daftar_lapangan() -> Array:
-	var out := ["gang"]
-	if Data.tingkat_terbuka >= 3:
-		out.append("gor")
-	if Data.tingkat_terbuka >= 5:
-		out.append("arena")
-	return out
+	return ["gang", "gang_malam", "gor", "arena"]
 
 func _scr_cepat() -> void:
 	var lawan := _daftar_lawan()
@@ -875,17 +884,13 @@ func _scr_cepat() -> void:
 	v.add_child(pilih)
 	v.add_child(_paragraf(String(Data.GAYA[opp["gaya"]]["saran"]), 19, UI.TINTA, 590))
 	var lrow := _baris(12)
-	for i in 3:
-		var kunci: String = ["gang", "gor", "arena"][i]
-		var b := UI.button(LAPANGAN_NAMA[kunci], UI.KUNYIT if i == int(_cepat["lapangan"]) else Color.WHITE, Vector2(188, 60), 19)
-		b.disabled = i >= lap.size()
+	for i in lap.size():
+		var b := UI.button(LAPANGAN_NAMA[lap[i]], UI.KUNYIT if i == int(_cepat["lapangan"]) else Color.WHITE, Vector2(146, 60), 17)
 		b.pressed.connect(func() -> void:
 			_cepat["lapangan"] = i
 			show_screen("cepat"))
 		lrow.add_child(b)
 	v.add_child(lrow)
-	if lap.size() < 3:
-		v.add_child(UI.label("Menangkan karier untuk membuka lapangan lain.", 17, Color(UI.TINTA, 0.7)))
 	var go := UI.button("MAIN", UI.CABAI, Vector2(0, 76), 32)
 	go.add_theme_font_override("font", UI.JUDUL)
 	go.pressed.connect(func() -> void:
@@ -906,6 +911,143 @@ func _hasil_cepat(res: Dictionary) -> Dictionary:
 	Data.koin += koin
 	Data.simpan()
 	return {"judul": _judul(res), "baris": ["%s %d - %d %s" % [Data.tim.get("kode", ""), int(s[0]), int(s[1]), _lawan_kode()]], "koin": koin, "xp": xp}
+
+# ------------------------------------------------------------------ main bareng teman
+func _segar_mabar() -> void:
+	if _match == null and _last_screen == "mabar":
+		show_screen("mabar")
+
+func _mabar_putus(sebab: String) -> void:
+	if _match != null and _match.jar != "":
+		if not _match._ended:
+			show_screen("beranda")
+	elif _last_screen == "mabar":
+		if Mabar.peran == "":
+			_mabar["langkah"] = ""
+		show_screen("mabar")
+	else:
+		return
+	if _toast != null:
+		toast(sebab)
+
+func _scr_mabar() -> void:
+	_redupkan(0.5, 0.0)
+	_top_bar("Main bareng")
+	var p := UI.panel(UI.KAIN, 12, 22)
+	p.custom_minimum_size = Vector2(660, 0)
+	var v := _kolom(14)
+	p.add_child(v)
+	var langkah: String = _mabar["langkah"]
+	if langkah == "":
+		v.add_child(_paragraf("Dua tablet atau HP di WiFi yang sama. Tidak ada WiFi? Nyalakan hotspot di salah satu HP.", 19, UI.TINTA, 610))
+		var r := _baris(14)
+		_card(r, "rumah", "Buat ruang", UI.CABAI, Vector2(298, 150), func() -> void:
+			if Mabar.buat():
+				_mabar["langkah"] = "tuan"
+				show_screen("mabar")
+			else:
+				toast("Ruang tidak bisa dibuat. Tutup permainan lain lalu coba lagi.")).caption_size = 26
+		_card(r, "mabar", "Gabung teman", UI.LANGIT, Vector2(298, 150), func() -> void:
+			Mabar.cari()
+			_mabar["langkah"] = "cari"
+			show_screen("mabar")).caption_size = 26
+		v.add_child(r)
+	elif langkah == "tuan":
+		var teman: bool = Mabar.ada_teman()
+		_seg_row(v, "Cara main", ["Saling lawan", "Satu tim"], _mabar["jenis"], func(i: int) -> void: _mabar["jenis"] = i)
+		var lap := _daftar_lapangan()
+		_seg_row(v, "Lapangan", lap.map(func(k: String) -> String: return LAPANGAN_NAMA[k]), _mabar["lapangan"], func(i: int) -> void: _mabar["lapangan"] = i)
+		if teman:
+			v.add_child(UI.label("%s sudah masuk" % Mabar.teman_tim["nama"], 26, UI.DAUN))
+		else:
+			v.add_child(UI.label("Menunggu temanmu bergabung...", 24, UI.CABAI))
+			var al := Mabar.alamat()
+			v.add_child(UI.label("Alamat tablet ini: %s" % (al[0] if al.size() > 0 else "belum tersambung WiFi"), 19, Color(UI.TINTA, 0.75)))
+		var go := UI.button("MAIN", UI.CABAI, Vector2(0, 76), 32)
+		go.add_theme_font_override("font", UI.JUDUL)
+		go.disabled = not teman
+		go.pressed.connect(_mulai_mabar)
+		v.add_child(go)
+	elif langkah == "cari":
+		if Mabar.ruang.is_empty():
+			v.add_child(UI.label("Mencari ruang di sekitar...", 24, UI.CABAI))
+			v.add_child(_paragraf("Minta temanmu menekan Buat ruang. Kalau tidak muncul juga, ketik alamat yang tampil di tabletnya.", 19, UI.TINTA, 610))
+		for a: String in Mabar.ruang:
+			var r: Dictionary = Mabar.ruang[a]
+			var b := UI.button("%s   %s" % [r["nama"], a], UI.KUNYIT, Vector2(0, 66), 22)
+			b.disabled = not r["cocok"]
+			b.pressed.connect(_gabung_mabar.bind(a))
+			v.add_child(b)
+		var h := _baris(10)
+		var al2 := Mabar.alamat()
+		var isi := _isian(_mabar["alamat"] if _mabar["alamat"] != "" else (al2[0].substr(0, al2[0].rfind(".") + 1) if al2.size() > 0 else "192.168."), 15, 300)
+		isi.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER_DECIMAL
+		isi.text_changed.connect(func(t: String) -> void: _mabar["alamat"] = t)
+		h.add_child(isi)
+		var m := UI.button("Masuk", UI.LANGIT, Vector2(150, 50), 20)
+		m.pressed.connect(func() -> void: _gabung_mabar(isi.text.strip_edges()))
+		h.add_child(m)
+		v.add_child(h)
+	else:
+		if Mabar.ada_teman():
+			v.add_child(UI.label("Sudah masuk", 28, UI.DAUN))
+			v.add_child(UI.label("Menunggu tuan rumah menekan MAIN...", 22))
+		else:
+			v.add_child(UI.label("Menyambung...", 28, UI.CABAI))
+	_taruh(p, Vector2(44, 116))
+
+func _gabung_mabar(a: String) -> void:
+	if Mabar.gabung(a):
+		_mabar["langkah"] = "tamu"
+		show_screen("mabar")
+	else:
+		toast("Alamat itu tidak benar")
+
+## Tuan rumah menekan MAIN: kirim isi laga, lalu mulai begitu tablet teman selesai memuat.
+func _mulai_mabar() -> void:
+	if not Mabar.ada_teman():
+		show_screen("mabar")
+		toast("Temanmu sudah keluar")
+		return
+	var mine: Dictionary = Data.tim_laga(Data.tim)
+	var lain: Dictionary
+	var lawan_teman: bool = _mabar["jenis"] == 0
+	if lawan_teman:
+		# adu dua orang: latihan dan jurus tidak dihitung, jadi kekuatan kedua tim sama
+		mine = Mabar.rapikan(mine)
+		lain = _siapkan_lawan(mine, Mabar.teman_tim.duplicate(true))
+	else:
+		var semua := _daftar_lawan()
+		lain = _siapkan_lawan(mine, Data.tim_laga(semua[randi() % semua.size()]))
+	_mabar_cfg = {"mode": "laga", "tim": [mine, lain], "lapangan": _daftar_lapangan()[_mabar["lapangan"]], "babak_detik": Settings.half_minutes * 60.0, "tim_tamu": 1 if lawan_teman else 0}
+	Mabar.mulai_laga(_mabar_cfg)
+	toast("Menunggu tablet temanmu memuat lapangan...")
+
+func _mabar_tuan() -> void:
+	if _mabar_cfg.is_empty():
+		return
+	var c := _mabar_cfg.duplicate()
+	_mabar_cfg = {}
+	c["jaringan"] = "tuan"
+	c["hasil_cb"] = _hasil_mabar
+	start_match(c)
+
+func _mabar_tamu(cfg: Dictionary) -> void:
+	var tim = cfg.get("tim")
+	if not tim is Array or tim.size() != 2 or not tim[0] is Dictionary or not tim[1] is Dictionary:
+		return
+	var lap := str(cfg.get("lapangan"))
+	start_match({"mode": "laga", "jaringan": "tamu", "tim": [Mabar.rapikan(tim[0]), Mabar.rapikan(tim[1])], "lapangan": lap if lap in _daftar_lapangan() else "gang",
+		"babak_detik": clampf(float(cfg.get("babak_detik", 180.0)), 30.0, 600.0), "tim_tamu": clampi(int(cfg.get("tim_tamu", 1)), 0, 1), "hasil_cb": _hasil_mabar})
+
+func _hasil_mabar(res: Dictionary) -> Dictionary:
+	var s: Array = res["skor"]
+	var a: int = s[res["timku"]]
+	var b: int = s[1 - int(res["timku"])]
+	var koin := 20 + (30 if a > b else (15 if a == b else 0))
+	Data.koin += koin
+	Data.simpan()
+	return {"judul": "Menang!" if a > b else ("Kalah" if a < b else "Seri"), "baris": ["%s %d - %d %s" % [_last_cfg["tim"][0]["kode"], s[0], s[1], _last_cfg["tim"][1]["kode"]]], "koin": koin}
 
 # ------------------------------------------------------------------ latihan
 func _scr_latihan() -> void:
@@ -1303,6 +1445,11 @@ func _on_keluar(tujuan: String) -> void:
 	match tujuan:
 		"ulang":
 			var c := _last_cfg
+			if c.get("jaringan", "") == "tuan":
+				# laga ulang bersama: tablet teman ikut memuat dari awal
+				show_screen("mabar")
+				_mulai_mabar()
+				return
 			if _match != null:
 				_match.queue_free()
 				_match = null

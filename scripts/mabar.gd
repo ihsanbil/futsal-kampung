@@ -1,0 +1,265 @@
+extends Node
+## Main bareng dua tablet lewat WiFi atau hotspot yang sama, tanpa internet dan tanpa server.
+## Tuan rumah menghitung seluruh laga. Tamu mengirim stik dan tombol, lalu menerima potret keadaan (tamu.gd).
+
+signal ruang_berubah            # daftar ruang yang ditemukan, atau isi ruang sendiri
+signal tersambung               # tamu diterima tuan rumah
+signal putus(sebab: String)
+signal mulai(cfg: Dictionary)   # tamu: tuan rumah memulai laga
+signal tamu_siap                # tuan rumah: laga di tablet tamu sudah termuat
+signal tombol(n: String, turun: bool, lama: float)
+signal potret(isi: PackedByteArray)
+signal kabar_masuk(t: float, jenis: String, isi: Array)
+
+const VERSI := 1
+const PORT := 24814             # laga
+const PORT_CARI := 24815        # pencarian ruang
+const SAPAAN := "FUTSAL-KAMPUNG-CARI"
+const JAWAB := "FUTSAL-KAMPUNG-RUANG"
+
+var peran := ""                 # "", "tuan", "tamu"
+var teman_tim := {}             # tuan rumah: tim milik tamu
+var ruang := {}                 # tamu: alamat -> {nama, t}
+var siaran := false             # tuan rumah: suara, pesan, dan aksi laga ikut dikirim
+var jam := 0.0                  # waktu laga tuan rumah, dicap di setiap kabar
+var stik_tamu := Vector3.ZERO
+var lari_tamu := false
+var _teman := 0                 # id jaringan lawan bicara
+var _cari: PacketPeerUDP = null
+var _t := 0.0
+var _antre_cari := []
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	multiplayer.peer_connected.connect(_masuk)
+	multiplayer.peer_disconnected.connect(_keluar)
+	multiplayer.connected_to_server.connect(func() -> void:
+		_teman = 1
+		_longgar(1)
+		_salam.rpc_id(1, VERSI, Data.tim_laga(Data.tim)))
+	multiplayer.connection_failed.connect(func() -> void: _selesai("Tidak bisa masuk ke ruang itu"))
+	multiplayer.server_disconnected.connect(func() -> void: _selesai("Tuan rumah keluar"))
+
+func ada_teman() -> bool:
+	return _teman != 0 and (peran == "tamu" or not teman_tim.is_empty())
+
+# ------------------------------------------------------------------ ruang
+func buat() -> bool:
+	tutup()
+	var e := ENetMultiplayerPeer.new()
+	if e.create_server(PORT, 1) != OK:
+		return false
+	multiplayer.multiplayer_peer = e
+	peran = "tuan"
+	_cari = PacketPeerUDP.new()
+	_cari.bind(PORT_CARI)
+	return true
+
+func cari() -> void:
+	tutup()
+	_cari = PacketPeerUDP.new()
+	_cari.set_broadcast_enabled(true)
+	_cari.bind(0)
+	_t = 99.0
+
+func gabung(alamat: String) -> bool:
+	_tutup_cari()
+	_lepas()
+	var e := ENetMultiplayerPeer.new()
+	if not alamat.is_valid_ip_address() or e.create_client(alamat, PORT) != OK:
+		return false
+	multiplayer.multiplayer_peer = e
+	peran = "tamu"
+	return true
+
+func tutup() -> void:
+	_tutup_cari()
+	_lepas()
+	ruang.clear()
+
+func _lepas() -> void:
+	siaran = false
+	_teman = 0
+	teman_tim = {}
+	stik_tamu = Vector3.ZERO
+	lari_tamu = false
+	peran = ""
+	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+		multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+
+func _tutup_cari() -> void:
+	_antre_cari.clear()
+	if _cari != null:
+		_cari.close()
+		_cari = null
+
+func _selesai(sebab: String) -> void:
+	if peran == "":
+		return
+	_lepas.call_deferred()
+	peran = ""
+	putus.emit(sebab)
+
+func _masuk(id: int) -> void:
+	if peran == "tuan":
+		_teman = id
+		_longgar(id)
+
+func _keluar(id: int) -> void:
+	if peran == "tuan" and id == _teman:
+		_teman = 0
+		teman_tim = {}
+		siaran = false
+		putus.emit("Temanmu keluar")
+		ruang_berubah.emit()
+
+## Memuat lapangan bisa beberapa detik; sambungan tidak boleh dianggap putus selama itu.
+func _longgar(id: int) -> void:
+	var p: ENetPacketPeer = (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id)
+	if p != null:
+		p.set_timeout(0, 20000, 45000)
+
+## Alamat WiFi atau hotspot tablet ini. Jaringan seluler dilewati.
+func alamat() -> PackedStringArray:
+	var out := PackedStringArray()
+	for a in IP.get_local_interfaces():
+		var n := String(a["name"]).to_lower()
+		if n.begins_with("rmnet") or n.begins_with("ccmni") or n.begins_with("tun") or n.begins_with("dummy") or n.begins_with("docker"):
+			continue
+		for ip: String in a["addresses"]:
+			if ip.begins_with("192.168.") or ip.begins_with("10.") or (ip.begins_with("172.") and int(ip.get_slice(".", 1)) in range(16, 32)):
+				out.append(ip)
+	return out
+
+func _process(dt: float) -> void:
+	if _cari == null:
+		return
+	if peran == "tuan":
+		while _cari.get_available_packet_count() > 0:
+			var isi := _cari.get_packet().get_string_from_utf8()
+			if isi == SAPAAN and _teman == 0:
+				_cari.set_dest_address(_cari.get_packet_ip(), _cari.get_packet_port())
+				_cari.put_packet(("%s|%d|%s" % [JAWAB, VERSI, String(Data.tim.get("nama", "Tim")).replace("|", " ")]).to_utf8_buffer())
+		return
+	_t += dt
+	if _t > 2.5:
+		# Banyak HP membuang pesan siaran, jadi setiap alamat di jaringan juga disapa satu per satu.
+		_t = 0.0
+		_antre_cari = ["255.255.255.255", "127.0.0.1"]
+		for ip in alamat():
+			var awal := ip.substr(0, ip.rfind(".") + 1)
+			for i in range(1, 255):
+				_antre_cari.append(awal + str(i))
+	for i in mini(12, _antre_cari.size()):
+		if _cari.set_dest_address(_antre_cari.pop_front(), PORT_CARI) == OK:
+			_cari.put_packet(SAPAAN.to_utf8_buffer())
+	var ubah := false
+	var kini := Time.get_ticks_msec()
+	while _cari.get_available_packet_count() > 0:
+		var b := _cari.get_packet().get_string_from_utf8().split("|")
+		var dari := _cari.get_packet_ip()
+		if b.size() == 3 and b[0] == JAWAB:
+			ubah = ubah or not ruang.has(dari)
+			ruang[dari] = {"nama": b[2].left(20), "cocok": int(b[1]) == VERSI, "t": kini}
+	for a in ruang.keys():
+		if kini - int(ruang[a]["t"]) > 8000:
+			ruang.erase(a)
+			ubah = true
+	if ubah:
+		ruang_berubah.emit()
+
+# ------------------------------------------------------------------ tamu ke tuan rumah
+@rpc("any_peer", "call_remote", "reliable")
+func _salam(versi: int, tim: Dictionary) -> void:
+	if peran != "tuan" or multiplayer.get_remote_sender_id() != _teman:
+		return
+	if versi != VERSI:
+		_tolak.rpc_id(_teman)
+		return
+	teman_tim = rapikan(tim)
+	_terima.rpc_id(_teman)
+	ruang_berubah.emit()
+
+@rpc("any_peer", "call_remote", "reliable")
+func _lapor_siap() -> void:
+	if peran == "tuan" and multiplayer.get_remote_sender_id() == _teman:
+		tamu_siap.emit()
+
+@rpc("any_peer", "call_remote", "reliable")
+func _tombol(n: String, turun: bool, lama: float) -> void:
+	if peran == "tuan" and multiplayer.get_remote_sender_id() == _teman and n in ["tendang", "oper", "terobos", "gocek", "lari"]:
+		tombol.emit(n, turun, clampf(lama, 0.0, 5.0))
+
+@rpc("any_peer", "call_remote", "unreliable_ordered", 1)
+func _stik(arah: Vector2, lari: bool) -> void:
+	if peran == "tuan" and multiplayer.get_remote_sender_id() == _teman and arah.is_finite():
+		arah = arah.limit_length(1.0)
+		stik_tamu = Vector3(arah.x, 0, arah.y)
+		lari_tamu = lari
+
+func lapor_siap() -> void:
+	if peran == "tamu":
+		_lapor_siap.rpc_id(1)
+
+func kirim_tombol(n: String, turun: bool, lama := 0.0) -> void:
+	if ada_teman():
+		_tombol.rpc_id(1, n, turun, lama)
+
+func kirim_stik(arah: Vector3, lari: bool) -> void:
+	if ada_teman():
+		_stik.rpc_id(1, Vector2(arah.x, arah.z), lari)
+
+# ------------------------------------------------------------------ tuan rumah ke tamu
+@rpc("authority", "call_remote", "reliable")
+func _terima() -> void:
+	tersambung.emit()
+
+@rpc("authority", "call_remote", "reliable")
+func _tolak() -> void:
+	_selesai("Versi permainan berbeda. Pasang versi yang sama di kedua tablet.")
+
+@rpc("authority", "call_remote", "reliable")
+func _mulai(cfg: Dictionary) -> void:
+	mulai.emit(cfg)
+
+@rpc("authority", "call_remote", "unreliable_ordered", 2)
+func _potret(isi: PackedByteArray) -> void:
+	potret.emit(isi)
+
+@rpc("authority", "call_remote", "reliable", 3)
+func _kabar(t: float, jenis: String, isi: Array) -> void:
+	kabar_masuk.emit(t, jenis, isi)
+
+func mulai_laga(cfg: Dictionary) -> void:
+	if ada_teman():
+		_mulai.rpc_id(_teman, cfg)
+
+func kirim_potret(isi: PackedByteArray) -> void:
+	if ada_teman():
+		_potret.rpc_id(_teman, isi)
+
+func kabar(jenis: String, isi: Array) -> void:
+	if siaran and ada_teman():
+		_kabar.rpc_id(_teman, jam, jenis, isi)
+
+# ------------------------------------------------------------------ kiriman luar tidak dipercaya begitu saja
+static func rapikan(t: Dictionary) -> Dictionary:
+	var out := {"nama": _teks(t.get("nama"), "Tim teman", 20), "kode": _teks(t.get("kode"), "TMN", 4), "gaya": "", "latih": {}, "jurus": [],
+		"logo_bentuk": _angka(t.get("logo_bentuk"), 0, 9), "motif": _angka(t.get("motif"), 0, 5), "benih": _angka(t.get("benih"), 0, 9999), "kekuatan": 0.7, "pemain": []}
+	for k in ["jersey", "celana", "kaos", "gk", "logo_warna"]:
+		var c = t.get(k)
+		out[k] = Color(c, 1.0) if c is Color else Color("1f5fd1")
+	var daftar = t.get("pemain")
+	for i in 5:
+		var p = daftar[i] if daftar is Array and i < daftar.size() else {}
+		if not p is Dictionary:
+			p = {}
+		out["pemain"].append({"nama": _teks(p.get("nama"), "Pemain %d" % (i + 1), 14), "nomor": _angka(p.get("nomor", i + 1), 1, 99)})
+	return out
+
+static func _teks(v, cadangan: String, maks: int) -> String:
+	return (v as String).strip_edges().left(maks) if v is String and (v as String).strip_edges() != "" else cadangan
+
+static func _angka(v, a: int, b: int) -> int:
+	return clampi(int(v), a, b) if v is int or v is float else a

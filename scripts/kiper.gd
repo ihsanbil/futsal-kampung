@@ -188,8 +188,9 @@ func _terbang(gk, k: Dictionary, perlu: float, waktu: float) -> void:
 func _tebak_penalti(gk, t: int, k: Dictionary, perlu: float, waktu: float) -> void:
 	k["terbang"] = true
 	var sisi := 0.0
-	if t == 0 and not m.auto and m.hud != null:
-		var st: Vector3 = m.arah_stik()
+	var pegang = m.stik_kiper(t)      # null: tidak ada orang yang memegang tim ini
+	if pegang != null:
+		var st: Vector3 = pegang
 		if absf(st.z) > 0.25:
 			sisi = signf(st.z)
 	else:

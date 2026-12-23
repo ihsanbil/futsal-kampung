@@ -38,6 +38,7 @@ const AKSI := {
 }
 
 var team := 0
+var boneka := false        # tablet tamu: gerak datang dari tuan rumah, lihat ikut()
 var role := 0
 var number := 10
 var nama := ""
@@ -260,6 +261,8 @@ func _build_tree() -> void:
 func aksi(n: String, lama := -1.0, skala := 1.0) -> void:
 	if tree == null or not AKSI.has(n):
 		return
+	if Mabar.siaran and game != null:
+		Mabar.kabar("aksi", [game.players.find(self), n, lama, skala])
 	_rem_t = 0.0
 	var d: Array = AKSI[n]
 	_slot = 1 - _slot
@@ -287,6 +290,8 @@ func _rem(cur: float) -> void:
 func hentikan_aksi() -> void:
 	if tree == null:
 		return
+	if Mabar.siaran and game != null:
+		Mabar.kabar("henti", [game.players.find(self)])
 	for i in 2:
 		tree.set("parameters/aksi%d/request" % i, AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
 		_slot_t[i] = 0.0
@@ -396,7 +401,26 @@ func terbang(sisi: float, jarak := 2.0) -> void:
 	aksi("terbang_ki" if kiri().z * sisi > 0.0 else "terbang_ka")
 
 # ------------------------------------------------------------------ gerak
+## Tablet tamu: pakai posisi, kecepatan, dan arah kiriman; pose, telapak, dan condong badan tetap dihitung di sini.
+func ikut(pos: Vector3, v: Vector3, yaw: float, dt: float) -> void:
+	if global_position.distance_to(pos) > 1.2:
+		taruh(pos, Vector3(-sin(yaw), 0, -cos(yaw)))
+	_yaw_rate = lerpf(_yaw_rate, wrapf(yaw - rotation.y, -PI, PI) / maxf(dt, 0.001), 0.4)
+	rotation.y = yaw
+	facing = Vector3(-sin(yaw), 0, -cos(yaw))
+	global_position = pos
+	var a := (v - velocity) / maxf(dt, 0.001)
+	velocity = v
+	_condong(dt, a)
+
 func _physics_process(dt: float) -> void:
+	if boneka:
+		for i in 2:
+			if _slot_t[i] > 0.0:
+				_slot_t[i] -= dt
+				if _slot_t[i] <= 0.0:
+					tree.set("parameters/aksi%d/request" % i, AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
+		return
 	kick_cool = maxf(0.0, kick_cool - dt)
 	tackle_cool = maxf(0.0, tackle_cool - dt)
 	stun = maxf(0.0, stun - dt)

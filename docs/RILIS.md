@@ -1,5 +1,7 @@
 Unduh file APK di bawah, lalu pasang di HP atau tablet Android (7.0 ke atas, 64-bit). Bisa langsung menimpa versi lama.
 
+- Lebih ringan, dan jalan di HP yang grafisnya lemah
+- Kalau game sempat menutup sendiri, grafisnya otomatis diringankan saat dibuka lagi
 - Bisa main pakai stik Bluetooth atau USB
 - Letak dan ukuran tombol bisa diatur sendiri
 - Nama tim sekarang bisa diganti

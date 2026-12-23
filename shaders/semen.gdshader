@@ -4,6 +4,7 @@ shader_type spatial;
 // Semua lapis digambar per piksel dari posisi dunia, jadi garis tetap tajam dan tidak perlu UV.
 // Tekstur dari tools/bikin_retak.py. Parameter bisa diubah langsung di Inspector saat permainan jalan.
 render_mode specular_schlick_ggx, diffuse_burley;
+#include "res://shaders/warna.gdshaderinc"
 
 group_uniforms permukaan;
 uniform vec3 warna_semen : source_color = vec3(0.735, 0.715, 0.675);
@@ -71,8 +72,8 @@ void fragment() {
 	pt *= luar_peta.x * luar_peta.y;
 	vec4 rt = texture(retak, p / 11.0);
 	// semen halus dibaca dua kali dengan ukuran dan arah berbeda supaya ulangannya tidak terlihat
-	vec3 h1 = texture(halus_a, p / 2.6).rgb;
-	vec3 h2 = texture(halus_a, p.yx / 6.7 + 0.37).rgb;
+	vec3 h1 = lurus4(texture(halus_a, p / 2.6)).rgb;
+	vec3 h2 = lurus4(texture(halus_a, p.yx / 6.7 + 0.37)).rgb;
 	vec4 n1 = texture(halus_n, p / 2.6);
 	vec3 semen = mix(vec3(1.0), h1 * h2 * 4.67, 0.6);                               // abu 0.5 (sRGB) menjadi pengali 1 tiap lapis
 	float noda = rt.b;
@@ -82,12 +83,12 @@ void fragment() {
 	float tanah = smoothstep(-0.03, 0.05, tepi);
 	float debu = smoothstep(-1.6, 0.1, tepi) * smoothstep(0.35, 0.75, rt.b * 0.6 + rt.a * 0.5);
 
-	vec3 c = warna_semen * semen * (0.86 + 0.28 * noda);
+	vec3 c = lurus(warna_semen) * semen * (0.86 + 0.28 * noda);
 	float kasar = n1.b;
 	float rongga = n1.a;
 	// tambalan: adukan lebih baru, lebih halus dan dingin, dengan sambungan gelap di tepinya
 	float tb = pt.a;
-	c = mix(c, warna_tambalan * mix(vec3(1.0), semen, 0.55), tb);
+	c = mix(c, lurus(warna_tambalan) * mix(vec3(1.0), semen, 0.55), tb);
 	c *= 1.0 - 0.45 * smoothstep(0.10, 0.4, tb) * smoothstep(0.72, 0.42, tb);
 	kasar -= 0.10 * tb;
 	// kelupasan memperlihatkan kerikil di bawah kulit semen
@@ -99,7 +100,7 @@ void fragment() {
 	float cat = garis_lapangan(di);
 	float sisa = smoothstep(cat_aus - 0.10, cat_aus + 0.14, rt.a * 0.62 + (1.0 - rongga) * 0.10 + (1.0 - h1.g) * 0.30);
 	cat *= sisa * (1.0 - kl * 0.9) * (1.0 - tb * 0.75);
-	c = mix(c, warna_cat * (0.80 + 0.45 * h1.g / 0.214 * 0.4), cat * 0.93);
+	c = mix(c, lurus(warna_cat) * (0.80 + 0.45 * h1.g / 0.214 * 0.4), cat * 0.93);
 	kasar = mix(kasar, 0.62, cat * 0.7);
 	// retakan
 	float rk = clamp(pow(rt.r, 0.6) * 1.35 * kuat_retak * (1.0 - tb * 0.8), 0.0, 1.0) * (1.0 - tanah);
@@ -114,7 +115,7 @@ void fragment() {
 	kasar = mix(kasar, 0.97, lm);
 	// tanah dan rumput tipis di luar semen, debunya terbawa masuk
 	if (max(tanah, debu) > 0.001) {
-		vec3 tn = warna_tanah * h1 * h2 * 5.2 * (0.72 + 0.55 * noda);
+		vec3 tn = lurus(warna_tanah) * h1 * h2 * 5.2 * (0.72 + 0.55 * noda);
 		float rumput = smoothstep(0.50, 0.66, rt.b * 0.5 + rt.a * 0.5) * smoothstep(0.3, 2.4, tepi);
 		tn = mix(tn, vec3(0.115, 0.13, 0.035) * (0.4 + 3.0 * h1.g), rumput * 0.8);
 		c = mix(c, tn, max(tanah, debu * 0.35));
@@ -148,10 +149,12 @@ void fragment() {
 		vec3 v = normalize(vec3(p.x, 0.0, p.y) - CAMERA_POSITION_WORLD);
 		vec3 r = reflect(v, nd);
 		vec2 uvl = vec2(atan(r.x, -r.z) / TAU + 0.5, acos(clamp(r.y, -1.0, 1.0)) / PI);
-		vec3 lg = textureLod(langit, uvl, 1.5).rgb * terang_langit;
+		vec3 lg = lurus4(textureLod(langit, uvl, 1.5)).rgb * terang_langit;
 		float atap = 0.20 + 0.05 * sin(uvl.x * 61.0) + 0.035 * sin(uvl.x * 143.0 + 1.0) + 0.02 * step(0.5, fract(uvl.x * 17.0));
-		lg = mix(siluet, lg, smoothstep(atap - 0.02, atap + 0.02, r.y));
+		lg = mix(lurus(siluet), lg, smoothstep(atap - 0.02, atap + 0.02, r.y));
 		float fres = 0.03 + 0.97 * pow(1.0 - clamp(dot(-v, nd), 0.0, 1.0), 4.0);
 		EMISSION = lg * mix(0.12, 1.0, fres) * basah;
 	}
+	ALBEDO = balik(ALBEDO);
+	EMISSION = balik(EMISSION);
 }

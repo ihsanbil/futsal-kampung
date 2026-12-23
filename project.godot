@@ -6,14 +6,16 @@ config_version=5
 
 config/name="Futsal Kampung"
 config/description="Game futsal 3D 5 lawan 5 untuk Android. Dibuat oleh Bilhaqtech."
-config/version="0.9.2"
+config/version="0.9.3"
 run/main_scene="res://scenes/main.tscn"
+config/project_settings_override="user://grafis.cfg"
 config/features=PackedStringArray("4.4", "Mobile")
 config/icon="res://icon.png"
 
 [autoload]
 
 Settings="*res://scripts/settings.gd"
+Jaga="*res://scripts/jaga.gd"
 Data="*res://scripts/data.gd"
 Suara="*res://scripts/suara.gd"
 Mabar="*res://scripts/mabar.gd"
@@ -40,7 +42,7 @@ common/physics_interpolation=true
 [rendering]
 
 renderer/rendering_method="mobile"
-renderer/rendering_method.mobile="mobile"
+renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=1
 lights_and_shadows/directional_shadow/size=2048

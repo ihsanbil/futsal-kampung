@@ -2,6 +2,7 @@ shader_type spatial;
 // Penonton: satu orang satu lembar gambar (tools/foto_warga.gd) yang selalu menghadap kamera, jadi ribuan orang tetap ringan.
 // COLOR = warna baju, INSTANCE_CUSTOM: r siapa, g sikap, b terang, a fase. duduk: arena; berdiri: pinggir lapangan kampung.
 render_mode unshaded, cull_disabled, shadows_disabled;
+#include "res://shaders/warna.gdshaderinc"
 
 uniform sampler2D orang : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D topeng : filter_linear_mipmap, repeat_disable;
@@ -28,14 +29,14 @@ void vertex() {
 	float goyang = sin(TIME * 1.1 + fase * 20.0) * 0.03 + irama * 0.05 * s;
 	vec3 w = pos + (kanan * (VERTEX.x + goyang * VERTEX.y) + vec3(0.0, VERTEX.y + max(0.0, irama) * 0.2 * s * step(2.5, baris), 0.0)) * besar;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(w, 1.0);
-	float balik = fract(fase * 13.0) > 0.5 ? 1.0 - UV.x : UV.x;
-	UV = vec2((floor(INSTANCE_CUSTOM.r * 15.99) + mix(0.02, 0.98, balik)) / 16.0, (baris + mix(0.01, 0.99, UV.y)) / 4.0);
+	float hadap = fract(fase * 13.0) > 0.5 ? 1.0 - UV.x : UV.x;
+	UV = vec2((floor(INSTANCE_CUSTOM.r * 15.99) + mix(0.02, 0.98, hadap)) / 16.0, (baris + mix(0.01, 0.99, UV.y)) / 4.0);
 	baju = COLOR.rgb;
 	terang = INSTANCE_CUSTOM.b * mix(0.62, 1.0, smoothstep(0.1, 0.9, VERTEX.y));
 }
 
 void fragment() {
-	vec4 t = texture(orang, UV);
+	vec4 t = lurus4(texture(orang, UV));
 	// makin kecil gambarnya makin tipis tepinya, jadi ambangnya ikut turun supaya orang jauh tidak bolong
 	vec2 px = fwidth(UV * vec2(2048.0, 1024.0));
 	if (t.a < mix(0.5, 0.22, clamp((max(px.x, px.y) - 1.0) / 3.0, 0.0, 1.0))) {
@@ -43,5 +44,6 @@ void fragment() {
 	}
 	vec3 c = t.rgb / max(t.a, 0.3);
 	c = mix(c, c * baju * 1.25, clamp(texture(topeng, UV).r / max(t.a, 0.3), 0.0, 1.0));
-	ALBEDO = c * terang * cahaya;
+	ALBEDO = c * terang * lurus(cahaya);
+	ALBEDO = balik(ALBEDO);
 }

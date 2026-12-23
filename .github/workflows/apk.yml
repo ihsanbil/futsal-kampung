@@ -86,8 +86,9 @@ jobs:
           timeout 120 godot --headless --fixed-fps 60 --path . res://tests/ulangan.tscn 2>&1 | tee ulangan.log
           timeout 120 godot --headless --fixed-fps 60 --path . res://tests/komentar.tscn 2>&1 | tee komentar.log
           timeout 120 godot --headless --fixed-fps 60 --path . res://tests/atur.tscn 2>&1 | tee atur.log
+          timeout 60 godot --headless --fixed-fps 60 --path . res://tests/jaga.tscn 2>&1 | tee jaga.log
           BAGIAN=0 timeout 120 godot --headless --fixed-fps 60 --path . res://tests/macet.tscn 2>&1 | tee macet.log
-          if grep -E "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|Invalid get|Invalid set|Cannot call|Nonexistent function" tes.log aturan.log ulangan.log komentar.log atur.log macet.log; then
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|Invalid get|Invalid set|Cannot call|Nonexistent function" tes.log aturan.log ulangan.log komentar.log atur.log jaga.log macet.log; then
             echo "Ada kesalahan skrip"; exit 1
           fi
           grep -q "TES: SELESAI" tes.log

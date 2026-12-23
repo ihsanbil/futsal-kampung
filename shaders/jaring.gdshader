@@ -2,6 +2,7 @@ shader_type spatial;
 // Jaring gawang dan kawat harmonika. Benangnya dihitung dari UV (meter), jadi tetap halus dari jauh dan tidak berkedip.
 // COLOR.r = seberapa bebas titik itu bergerak (0 di tiang). Pusat dan umur benturan diisi field.gd saat bola masuk.
 render_mode cull_disabled, diffuse_lambert, specular_disabled, shadows_disabled;
+#include "res://shaders/warna.gdshaderinc"
 
 uniform vec3 warna : source_color = vec3(0.9);
 uniform float mata = 0.12;           // lebar satu mata jaring, meter
@@ -35,6 +36,7 @@ void fragment() {
 		vec2 l2 = (UV - vec2(2.3, 1.35)) * vec2(1.5, 1.0);
 		a *= smoothstep(0.02, 0.05, min(length(l1), length(l2)) - 0.10 * robek - 0.03 * sin(atan(l1.y, l1.x) * 5.0));
 	}
-	ALBEDO = warna;
+	ALBEDO = lurus(warna);
 	ALPHA = a;
+	ALBEDO = balik(ALBEDO);
 }

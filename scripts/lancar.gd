@@ -25,7 +25,8 @@ var gpu := 0.0
 ## Resolusi 3D teratas untuk layar ini; tinggi = sisi pendek layar dalam piksel.
 static func batas(tinggi := 0.0) -> float:
 	var layar := tinggi if tinggi > 0.0 else float(mini(DisplayServer.window_get_size().x, DisplayServer.window_get_size().y))
-	return clampf((PETAK if Settings.quality > 0 else 720.0) / maxf(layar, 1.0), 0.4, 1.0)
+	var padat := PETAK if Settings.quality > 0 and RenderingServer.get_current_rendering_method() != "gl_compatibility" else 720.0      # HP yang memakai OpenGL biasanya yang lemah
+	return clampf(padat / maxf(layar, 1.0), 0.4, 1.0)
 
 func _init(vp: Viewport, tinggi := 0.0) -> void:
 	_vp = vp

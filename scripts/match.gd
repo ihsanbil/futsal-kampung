@@ -20,6 +20,7 @@ const UI = preload("res://scripts/ui.gd")
 const Otak = preload("res://scripts/otak.gd")
 const Kiper = preload("res://scripts/kiper.gd")
 const Jenjang = preload("res://scripts/jenjang.gd")
+const Bayang = preload("res://scripts/bayang.gd")
 const Lancar = preload("res://scripts/lancar.gd")
 const Kamera = preload("res://scripts/kamera.gd")
 const PanelKamera = preload("res://scripts/panel_kamera.gd")
@@ -183,6 +184,10 @@ func _ready() -> void:
 	add_child(ball)
 	ball.setup()
 	_spawn_teams()
+	if Bayang.perlu():
+		var by := Bayang.new()
+		add_child(by)
+		by.siapkan(players.map(func(p) -> Node3D: return p.model), ball, String(cfg.get("lapangan", "arena")))
 	_siapkan_mabar()
 	if mode == "laga" and (not auto or cfg.has("ulangan")):
 		ulangan = Ulangan.new(self)

@@ -1,6 +1,7 @@
 shader_type spatial;
 // Daun pohon dan pelepah: lembar bergambar yang dilubangi, bergoyang kena angin, tembus cahaya dari belakang.
 render_mode cull_disabled, depth_draw_opaque, diffuse_lambert_wrap, specular_disabled;
+#include "res://shaders/warna.gdshaderinc"
 
 uniform sampler2D gambar : source_color, filter_linear_mipmap;
 uniform float goyang = 0.05;
@@ -13,11 +14,12 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 g = texture(gambar, UV);
+	vec4 g = lurus4(texture(gambar, UV));
 	ALPHA = g.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.42;
 	ALBEDO = g.rgb * COLOR.rgb;
 	ROUGHNESS = 0.7;
 	BACKLIGHT = g.rgb * COLOR.rgb * 0.45;
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
+	ALBEDO = balik(ALBEDO);
 }

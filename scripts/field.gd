@@ -19,6 +19,7 @@ const G_PELEPAH := preload("res://assets/bahan/pelepah.png")
 const SEMEN_LAPANGAN := preload("res://shaders/semen.gdshader")
 const JARING := preload("res://shaders/jaring.gdshader")
 const Medan = preload("res://scripts/medan.gd")
+const Bayang = preload("res://scripts/bayang.gd")
 const Efek = preload("res://scripts/fx.gd")
 const T_SEMEN := {"halus_a": preload("res://assets/semen/halus_a.jpg"), "halus_n": preload("res://assets/semen/halus_n.png"),
 	"retak": preload("res://assets/semen/retak.png"), "retak_n": preload("res://assets/semen/retak_n.png"), "peta": preload("res://assets/semen/peta.png")}
@@ -1304,7 +1305,7 @@ static func _tiang_sorot(parent: Node, tk: Tukang, nyala: Tukang, q: int) -> voi
 			s.spot_angle = 58.0
 			s.spot_attenuation = 0.75
 			s.spot_angle_attenuation = 0.7
-			s.shadow_enabled = q > 0 and z < 0.0     # dua bayangan bersilang sudah cukup terbaca
+			s.shadow_enabled = z < 0.0 and not Bayang.perlu()     # dua bayangan bersilang sudah cukup terbaca
 			s.shadow_blur = 0.8
 			s.shadow_opacity = 0.85
 			s.position = atas + Vector3(0, 0.2, 0)
@@ -1373,7 +1374,7 @@ static func _lights(root: Node3D, q: int, venue := "arena", malam := false) -> v
 	sun.light_energy = c["e"]
 	if venue != "gang":
 		sun.add_to_group("lampu_sorot")
-	sun.shadow_enabled = q > 0 and not malam
+	sun.shadow_enabled = not malam and not Bayang.perlu()
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 42.0
 	sun.shadow_blur = 1.3

@@ -1,0 +1,78 @@
+extends Node
+## Menjaga supaya game tidak terus menutup sendiri di HP yang grafisnya rewel.
+##
+## Bawaannya OpenGL, yang jalan di semua HP. HP yang dikenal kuat dipindah ke Vulkan (lebih ringan) lewat GRAFIS, berkas
+## yang dibaca Godot sebelum game mulai. Berkas itu dihapus begitu Vulkan jalan dan baru ditulis lagi saat game ditinggal
+## dengan wajar. Jadi kalau game mati mendadak, bukaan berikutnya pasti OpenGL lagi.
+
+const GRAFIS := "user://grafis.cfg"      # sama dengan application/config/project_settings_override
+const CATATAN := "user://jaga.cfg"
+
+var aktif := OS.has_feature("android")
+var vulkan := RenderingServer.get_current_rendering_method() != "gl_compatibility"
+var pesan := ""            # ditampilkan sekali di beranda
+var _boleh := false        # HP ini boleh memakai Vulkan
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	if aktif:
+		mulai(RenderingServer.get_video_adapter_name(), float(OS.get_memory_info().get("physical", 0)) / 1e9)
+
+func _notification(what: int) -> void:
+	if aktif and what == NOTIFICATION_APPLICATION_PAUSED:
+		_tandai(false)
+	elif aktif and what == NOTIFICATION_APPLICATION_RESUMED:
+		_tandai(true)
+
+func _exit_tree() -> void:
+	if aktif:
+		_tandai(false)
+
+## Kartu grafis baru yang Vulkan-nya bisa dipercaya. Sengaja sempit: kalau Vulkan mati sebelum skrip ini jalan, GRAFIS
+## tidak sempat dihapus dan game akan terus gagal dibuka. Yang tidak dikenal tetap memakai OpenGL.
+static func kuat(kartu: String, ram_gb: float) -> bool:
+	if ram_gb > 0.0 and ram_gb < 3.4:
+		return false
+	var n := kartu.to_lower()
+	if n.contains("immortalis") or n.contains("xclipse"):
+		return true
+	var r := RegEx.create_from_string("(adreno|mali-g)\\D*(\\d+)").search(n)
+	if r == null:
+		return false
+	var no := r.get_string(2).to_int()
+	return no >= 640 if r.get_string(1) == "adreno" else no >= 310
+
+func mulai(kartu: String, ram_gb: float) -> void:
+	var versi := String(ProjectSettings.get_setting("application/config/version", ""))
+	var c := ConfigFile.new()
+	var ada := c.load(CATATAN) == OK
+	var gagal: bool = c.get_value("jaga", "gagal", "") == versi      # versi baru boleh mencoba lagi
+	if ada and c.get_value("jaga", "jalan", false):
+		pesan = "Grafis diringankan supaya tidak menutup sendiri"
+		if c.get_value("jaga", "vulkan", false):
+			gagal = true
+		elif Settings.quality > 0:
+			Settings.quality = 0
+			Settings.save_settings()
+		else:
+			Settings.hemat = 3
+			Settings.save_settings()
+	elif not ada and ram_gb > 0.0 and ram_gb < 3.4 and not FileAccess.file_exists(Settings.PATH):
+		Settings.quality = 0      # RAM kecil: mulai dari yang ringan
+	_boleh = kuat(kartu, ram_gb) and not gagal
+	c.set_value("jaga", "gagal", versi if gagal else "")
+	c.set_value("jaga", "vulkan", vulkan)
+	c.save(CATATAN)
+	_tandai(true)
+
+func _tandai(jalan: bool) -> void:
+	var c := ConfigFile.new()
+	c.load(CATATAN)
+	c.set_value("jaga", "jalan", jalan)
+	c.save(CATATAN)
+	if not jalan and _boleh:
+		var g := ConfigFile.new()
+		g.set_value("rendering", "renderer/rendering_method.mobile", "mobile")
+		g.save(GRAFIS)
+	elif FileAccess.file_exists(GRAFIS):
+		DirAccess.remove_absolute(GRAFIS)

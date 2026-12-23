@@ -7,6 +7,7 @@ const Match = preload("res://scripts/match.gd")
 const Pemain = preload("res://scripts/player.gd")
 const Bola = preload("res://scripts/ball.gd")
 const Lapangan = preload("res://scripts/field.gd")
+const Bayang = preload("res://scripts/bayang.gd")
 const Spanduk = preload("res://scripts/spanduk.gd")
 const Potret = preload("res://scripts/potret.gd")
 const Kamera = preload("res://scripts/kamera.gd")
@@ -64,6 +65,8 @@ func _ready() -> void:
 		if _match != null or _last_screen != "beranda":      # B di beranda tidak menutup game
 			_mundur())
 	show_screen("beranda")
+	if Jaga.pesan != "":
+		toast(Jaga.pesan)
 
 ## Tombol kembali Android: jeda saat main, kembali ke beranda di layar lain, keluar dari beranda.
 func _notification(what: int) -> void:
@@ -190,6 +193,10 @@ func _ensure_bg() -> void:
 		ap.seek(d[3], true)
 		_teman.append(m)
 		_jari.append(Tangan.new(m.find_children("*", "Skeleton3D", true, false)[0], 2 + _teman.size()))
+	if Bayang.perlu():
+		var by := Bayang.new()
+		_bg.add_child(by)
+		by.siapkan([_bg_model] + _teman, _bg_bola, venue)
 	_paint_bg()
 
 func _transform_kamera(n: String) -> Transform3D:

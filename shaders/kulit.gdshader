@@ -3,6 +3,7 @@ shader_type spatial;
 // (merah di batas bayangan, tembus di telinga, hidung, dan jari), berminyak di dahi dan hidung, pantulan langit di tepi.
 // Warna titik: r bayangan sudut, g tipisnya daging, b minyak.
 render_mode specular_schlick_ggx;
+#include "res://shaders/warna.gdshaderinc"
 
 uniform sampler2D terang : source_color, filter_linear_mipmap;
 uniform sampler2D gelap : source_color, filter_linear_mipmap;
@@ -19,7 +20,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = mix(texture(terang, UV).rgb, texture(gelap, UV).rgb, nada) * rona;
+	vec3 c = mix(lurus4(texture(terang, UV)).rgb, lurus4(texture(gelap, UV)).rgb, nada) * lurus(rona);
 	float t = dot(c, vec3(0.3, 0.6, 0.1));
 	c = mix(vec3(t), c, 0.92);
 	ALBEDO = c;
@@ -35,6 +36,8 @@ void fragment() {
 	// tepi menangkap cahaya langit, memisahkan badan dari latar
 	float tepi = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	EMISSION = c * tepi * COLOR.r * vec3(0.30, 0.34, 0.40);
+	ALBEDO = balik(ALBEDO);
+	EMISSION = balik(EMISSION);
 }
 
 void light() {

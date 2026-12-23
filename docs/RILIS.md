@@ -1,5 +1,8 @@
 Unduh file APK di bawah, lalu pasang di HP atau tablet Android (7.0 ke atas, 64-bit). Bisa langsung menimpa versi lama.
 
+- Bisa main pakai stik Bluetooth atau USB
+- Letak dan ukuran tombol bisa diatur sendiri
+- Nama tim sekarang bisa diganti
 - Komentator berbahasa Indonesia, 38 kalimat. Bisa dimatikan di Atur
 - Tayangan ulang gol dengan gerak lambat. Ketuk layar untuk melewati, atau matikan di Atur
 - Pilih selebrasi tiap pemain di Tim saya

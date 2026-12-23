@@ -39,6 +39,21 @@ func _ready() -> void:
 				m._intip = 4.6
 				m._on_press("tendang")
 				await _tunggu(0.55)
+			"stik", "stik-ps", "jeda":
+				aku.taruh(Vector3(2.0, 0, 1.0), Vector3(1, 0, 0))
+				m.ball.place(Vector3(2.5, 0, 1.0))
+				m._give(aku)
+				m.human = aku
+				Pad._nyala(0)
+				Pad.ps = n == "stik-ps"
+				if n == "jeda":
+					m.toggle_pause()
+				m._update_camera(100.0)
+				get_viewport().disable_3d = true
+				for i in 45:
+					await get_tree().process_frame
+				get_viewport().disable_3d = false
+				await get_tree().process_frame
 			"rebut", "rawan":
 				lawan.taruh(Vector3(-2, 0, 0), Vector3(-1, 0, 0))
 				m.ball.place(Vector3(-2.5, 0, 0))

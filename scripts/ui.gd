@@ -85,6 +85,7 @@ static func button(t: String, col: Color, size := Vector2(180, 64), font := 24) 
 	var b := Button.new()
 	b.text = t
 	b.focus_mode = Control.FOCUS_NONE
+	b.add_to_group("pilihan")
 	b.custom_minimum_size = size
 	b.add_theme_font_override("font", badan(800))
 	b.add_theme_font_size_override("font_size", font)
@@ -113,6 +114,7 @@ static func isian(e: LineEdit, size := 24) -> void:
 	e.add_theme_color_override("caret_color", NYALA)
 	e.add_theme_font_override("font", badan())
 	e.add_theme_font_size_override("font_size", size)
+	e.add_to_group("pilihan")
 
 class CoinIcon extends Control:
 	func _draw() -> void:

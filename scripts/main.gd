@@ -60,14 +60,19 @@ func _ready() -> void:
 	Mabar.putus.connect(_mabar_putus)
 	Mabar.mulai.connect(_mabar_tamu)
 	Mabar.tamu_siap.connect(_mabar_tuan)
+	Pad.kembali.connect(func() -> void:
+		if _match != null or _last_screen != "beranda":      # B di beranda tidak menutup game
+			_mundur())
 	show_screen("beranda")
 
 ## Tombol kembali Android: jeda saat main, kembali ke beranda di layar lain, keluar dari beranda.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED:
 		Data.simpan()      # pindah aplikasi sesudah mengetik nama: jangan sampai hilang
-	if what != NOTIFICATION_WM_GO_BACK_REQUEST:
-		return
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_mundur()
+
+func _mundur() -> void:
 	if _match != null:
 		if _match.state != "end":
 			_match.toggle_pause()
@@ -392,6 +397,7 @@ func _lawan_karier() -> Dictionary:
 func _baris_menu(judul: String, utama: bool, cb: Callable) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
+	b.add_to_group("pilihan")
 	b.text = judul
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.custom_minimum_size = Vector2(300 if utama else 270, 74 if utama else 50)
@@ -1648,6 +1654,7 @@ func _swatches(key: String) -> HBoxContainer:
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(54, 50)
 		b.focus_mode = Control.FOCUS_NONE
+		b.add_to_group("pilihan")
 		var pilih: bool = String(Data.tim.get(key, "")) == hex
 		var sb := UI.style(Color(hex), 8, 0, 5 if pilih else 2)
 		if locked:

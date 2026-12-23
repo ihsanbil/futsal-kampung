@@ -13,6 +13,7 @@ var caption_size := 18
 func _ready() -> void:
 	flat = true
 	focus_mode = Control.FOCUS_NONE
+	add_to_group("pilihan")
 	text = ""
 	button_down.connect(queue_redraw)
 	button_up.connect(queue_redraw)

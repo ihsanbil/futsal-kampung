@@ -45,6 +45,95 @@ func _sentuh(h: Node, pos: Vector2, tekan: bool) -> void:
 	e.pressed = tekan
 	h._input(e)
 
+func _pencet(b: int, tekan := true) -> void:
+	var e := InputEventJoypadButton.new()
+	e.button_index = b as JoyButton
+	e.pressed = tekan
+	get_viewport().push_input(e)
+	await _bingkai(2)
+
+func _dorong(sumbu: int, nilai: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.axis = sumbu as JoyAxis
+	e.axis_value = nilai
+	get_viewport().push_input(e)
+	await _bingkai(2)
+
+func _pad_menu(app: Node) -> void:
+	app.show_screen("beranda")
+	await _bingkai(3)
+	_cek(not Pad.aktif and get_viewport().gui_get_focus_owner() == null, "tanpa stik, menu seperti biasa")
+	await _pencet(JOY_BUTTON_DPAD_DOWN)
+	await _pencet(JOY_BUTTON_DPAD_DOWN, false)
+	_cek(Pad.aktif and get_viewport().gui_get_focus_owner() != null, "stik ditekan, pilihan menu muncul")
+	app.show_screen("atur")
+	await _bingkai(3)
+	var kena := {}
+	for i in 40:      # semua tombol di layar Atur bisa dicapai dengan tombol arah
+		kena[get_viewport().gui_get_focus_owner()] = true
+		var a: int = [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN][int(i >= 12)] if i % 4 != 3 else [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT][int(i / 4) % 2]
+		await _pencet(a)
+		await _pencet(a, false)
+	_cek(kena.size() >= 10, "tombol arah menjelajah menu: %d pilihan" % kena.size())
+	Settings.level = 1
+	app.show_screen("atur")
+	await _bingkai(3)
+	for b in Pad.menu():
+		if b is Button and b.text == "Sulit":
+			b.grab_focus()
+	await _bingkai(1)
+	await _pencet(JOY_BUTTON_A)
+	await _pencet(JOY_BUTTON_A, false)
+	await _bingkai(2)
+	var f = get_viewport().gui_get_focus_owner()
+	_cek(Settings.level == 2 and f is Button and f.text == "Sulit", "A memilih, dan pilihannya tidak lompat")
+	Settings.level = 1
+	Settings.save_settings()
+	await _pencet(JOY_BUTTON_B)
+	_cek(app._last_screen == "beranda", "B kembali")
+	await _pencet(JOY_BUTTON_B)
+	_cek(app._last_screen == "beranda", "B di beranda tidak menutup game")
+	Pad._mati()
+
+func _pad(m: Node) -> void:
+	var h = m.hud
+	m.state = "play"
+	m.setpiece_taker = null
+	m.ball.place(m.human.global_position)
+	m._give(m.human)
+	var tekan := []
+	h.aksi_tekan.connect(func(n: String) -> void: tekan.append(n))
+	await _dorong(JOY_AXIS_LEFT_X, 0.1)
+	_cek(not Pad.aktif and h.joy == Vector2.ZERO, "stik goyang sedikit diabaikan")
+	await _dorong(JOY_AXIS_LEFT_X, 1.0)
+	_cek(Pad.aktif and h.joy.x > 0.95 and h.btn_radius("oper") < 60.0, "stik kiri menggerakkan pemain, tombol layar mengecil")
+	await _pencet(JOY_BUTTON_RIGHT_SHOULDER)
+	_cek(h.is_down("lari"), "RB lari")
+	await _pencet(JOY_BUTTON_RIGHT_SHOULDER, false)
+	_cek(not h.is_down("lari"), "RB dilepas")
+	m._give(m.human)
+	await _dorong(JOY_AXIS_RIGHT_Y, -1.0)
+	await _dorong(JOY_AXIS_RIGHT_Y, -0.9)
+	_cek(tekan.count("gocek_atas") == 1, "stik kanan gocek sekali: %s" % [tekan])
+	await _dorong(JOY_AXIS_RIGHT_Y, 0.0)
+	await _pencet(JOY_BUTTON_START)
+	_cek(get_tree().paused and h.joy == Vector2.ZERO, "Start menjeda")
+	tekan.clear()
+	await _pencet(JOY_BUTTON_X)
+	await _pencet(JOY_BUTTON_X, false)
+	_cek(tekan.is_empty() and get_viewport().gui_get_focus_owner() != null, "saat jeda stik memilih menu, tidak menendang")
+	await _pencet(JOY_BUTTON_START)
+	await _bingkai(2)
+	_cek(not get_tree().paused and h.joy.x > 0.95, "lanjut main, arah stik masih terbaca")
+	await _pencet(JOY_BUTTON_X)
+	_cek("tendang" in tekan and h.is_down("tendang"), "X menendang")
+	var s := InputEventScreenTouch.new()
+	s.position = Vector2(640, 300)
+	s.pressed = true
+	Pad._input(s)
+	await _bingkai(2)
+	_cek(not Pad.aktif and h.joy == Vector2.ZERO and not h.is_down("tendang"), "layar disentuh, tombol layar kembali")
+
 func _tombol(app: Node) -> void:
 	app.show_screen("tombol")
 	await _bingkai(3)
@@ -94,6 +183,7 @@ func _tombol(app: Node) -> void:
 	_sentuh(h, Vector2(vs.x * 0.55, vs.y - 110), true)
 	_cek(h.joy_active, "di laga, stik ada di tempat barunya")
 	_sentuh(h, Vector2(vs.x * 0.55, vs.y - 110), false)
+	await _pad(m)
 	m.toggle_pause()
 	m._atur_tombol()
 	_cek(h.menata and not m._pause_panel.visible, "buka dari jeda")
@@ -128,6 +218,7 @@ func _ready() -> void:
 		_cek(jadi == "Garuda Muda" and is_instance_valid(e) and e.has_focus(), "mengetik %s: \"%s\"" % [tab[1], jadi])
 		get_window().size = asli
 		await _bingkai(3)
+	await _pad_menu(app)
 	await _tombol(app)
 	print("ATUR: SELESAI, salah %d" % salah)
 	get_tree().quit(1 if salah > 0 else 0)

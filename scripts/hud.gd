@@ -65,7 +65,100 @@ func sorot(t: String, p, col: Color) -> void:
 		Mabar.kabar("sorot", [t, game.players.find(p), col])
 	_sorot.append({"t": t, "p": p, "col": col, "u": 0.0})
 
+## Selama stik sungguhan dipakai, tombol layar mengecil jadi petunjuk: susunannya mengikuti tombol di stik.
+const PAD := {"terobos": ["Y", Vector2(152, 226)], "tendang": ["X", Vector2(236, 142)], "oper": ["A", Vector2(152, 58)],
+	"lari": ["RB", Vector2(56, 232)], "gocek": ["LB", Vector2(262, 244)]}
+const PAD_TOMBOL := {JOY_BUTTON_A: "oper", JOY_BUTTON_B: "tendang", JOY_BUTTON_X: "tendang", JOY_BUTTON_Y: "terobos",
+	JOY_BUTTON_LEFT_SHOULDER: "gocek", JOY_BUTTON_RIGHT_SHOULDER: "lari", JOY_BUTTON_LEFT_STICK: "lari"}
+var _sumbu := {}           # sumbu stik -> nilainya
+var _arah_pad := {}        # tombol arah yang sedang ditekan
+var _kanan_siap := true
+var _pad_lalu := false
+
+func pakai_pad() -> bool:
+	return Pad.aktif
+
+func _bebas() -> bool:
+	return not get_tree().paused and not menata and Pad.menu().is_empty()
+
+func _pad(e: InputEvent) -> void:
+	if e is InputEventJoypadMotion:
+		_sumbu[e.axis] = e.axis_value
+		if e.axis in [JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y]:
+			# stik kanan: gocek ke empat arah, sekali tiap dorongan
+			var r := Vector2(_sumbu.get(JOY_AXIS_RIGHT_X, 0.0), _sumbu.get(JOY_AXIS_RIGHT_Y, 0.0))
+			if r.length() < 0.35:
+				_kanan_siap = true
+			elif r.length() > 0.7 and _kanan_siap:
+				_kanan_siap = false
+				if _bebas() and ada_gocek():
+					aksi_tekan.emit(("gocek_kanan" if r.x > 0.0 else "gocek_kiri") if absf(r.x) > absf(r.y) else ("gocek_bawah" if r.y > 0.0 else "gocek_atas"))
+		elif e.axis == JOY_AXIS_TRIGGER_RIGHT:
+			if e.axis_value > 0.5 and not _btn_touch.has(2099) and _bebas():
+				_press("lari", 2099)
+			elif e.axis_value < 0.3:
+				_release_idx(2099)
+		return
+	var b: InputEventJoypadButton = e
+	var idx := 2000 + int(b.button_index)
+	if b.button_index in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+		_arah_pad[b.button_index] = b.pressed
+	elif not b.pressed:
+		_lepas_gocek(idx)
+		_release_idx(idx)
+	elif b.button_index == JOY_BUTTON_START:
+		jeda_ditekan.emit()
+		get_viewport().set_input_as_handled()
+	elif not _bebas():
+		return
+	elif game != null and game.state == "ulang":
+		game.lewati_ulangan()
+	elif b.button_index == JOY_BUTTON_BACK:
+		_ganti_kamera()
+	elif PAD_TOMBOL.has(b.button_index):
+		var n: String = PAD_TOMBOL[b.button_index]
+		if n != "gocek":
+			_press(n, idx)
+		elif ada_gocek():
+			_mulai_gocek(idx, Vector2.ZERO)
+
+## Arah lari dari stik kiri atau tombol arah, dibaca tiap bingkai supaya tetap benar sesudah jeda.
+func _joy_pad() -> void:
+	if Pad.aktif != _pad_lalu:
+		_pad_lalu = Pad.aktif
+		if Pad.aktif:
+			_msg = "Stik tersambung"
+			_msg_col = Color.WHITE
+			_msg_t = 1.4
+		else:      # layar disentuh atau stiknya putus: lepas semua yang masih tertekan
+			_sumbu.clear()
+			_arah_pad.clear()
+			if not joy_active:
+				joy = Vector2.ZERO
+			for idx in _btn_touch.keys():
+				if idx >= 2000:
+					_release_idx(idx)
+			if _gocek_idx >= 2000:
+				_gocek_idx = -1
+	if not Pad.aktif or joy_active:
+		return
+	var v := Vector2(float(_arah_pad.get(JOY_BUTTON_DPAD_RIGHT, false)) - float(_arah_pad.get(JOY_BUTTON_DPAD_LEFT, false)),
+		float(_arah_pad.get(JOY_BUTTON_DPAD_DOWN, false)) - float(_arah_pad.get(JOY_BUTTON_DPAD_UP, false))).normalized()
+	if v == Vector2.ZERO:
+		v = Vector2(_sumbu.get(JOY_AXIS_LEFT_X, 0.0), _sumbu.get(JOY_AXIS_LEFT_Y, 0.0))
+	var m := v.length()
+	joy = v / m * pow(clampf((m - 0.18) / 0.74, 0.0, 1.0), 1.2) if m > 0.18 and _bebas() else Vector2.ZERO
+
+func _ganti_kamera() -> void:
+	Settings.kamera = (Settings.kamera + 1) % Kamera.NAMA.size()
+	_msg = "Kamera %s" % Kamera.NAMA[Settings.kamera]
+	_msg_col = Color.WHITE
+	_msg_t = 1.0
+	Settings.save_settings()
+
 func btn_center(n: String) -> Vector2:
+	if pakai_pad():
+		return size - PAD[n][1] * clampf(size.y / 720.0, 0.75, 1.6)
 	if Settings.letak.has(n):
 		return Settings.letak[n] * size
 	var b: Dictionary = BTN[n]
@@ -73,6 +166,8 @@ func btn_center(n: String) -> Vector2:
 	return Vector2(size.x, size.y) - off * k()
 
 func btn_radius(n: String) -> float:
+	if pakai_pad():
+		return 46.0 * clampf(size.y / 720.0, 0.75, 1.6)
 	var b: Dictionary = BTN[n]
 	return float(b["r"]) * k() * besar(n)
 
@@ -143,6 +238,7 @@ func _process(dt: float) -> void:
 		position = Vector2.ZERO
 		size = vs
 	_clock += dt
+	_joy_pad()
 	for s in _sorot:
 		s["u"] += dt
 	_sorot = _sorot.filter(func(s) -> bool: return s["u"] < 0.9 and is_instance_valid(s["p"]))
@@ -215,6 +311,9 @@ func _release_idx(idx: int) -> void:
 	aksi_lepas.emit(n, lama)
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		_pad(event)
+		return
 	if menata and not event.is_released():
 		return
 	if event is InputEventScreenTouch:
@@ -231,11 +330,7 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				return
 			if kamera_rect().grow(8).has_point(e.position):
-				Settings.kamera = (Settings.kamera + 1) % Kamera.NAMA.size()
-				_msg = "Kamera %s" % Kamera.NAMA[Settings.kamera]
-				_msg_col = Color.WHITE
-				_msg_t = 1.0
-				Settings.save_settings()
+				_ganti_kamera()
 				get_viewport().set_input_as_handled()
 				return
 			var n := tombol_di(e.position)
@@ -365,7 +460,7 @@ func _perbarui_lapis(dt: float) -> void:
 				_papan_skor(kk)
 				_peta(kk))
 		_stik_l = _lapis(func(kk: float) -> void:
-			if _main():
+			if _main() and not Pad.aktif:
 				_stik(kk * besar("stik")))
 		_tombol_l = _lapis(func(kk: float) -> void:
 			if _main():
@@ -381,7 +476,7 @@ func _perbarui_lapis(dt: float) -> void:
 		_tanda_papan = papan
 		_papan_t = 0.0
 		_papan_l.queue_redraw()
-	var stik := [_main(), size, Settings.button_scale, joy, joy_active, _joy_center]
+	var stik := [_main(), Pad.aktif, size, Settings.button_scale, joy, joy_active, _joy_center]
 	if stik != _tanda_stik:
 		_tanda_stik = stik
 		_stik_l.queue_redraw()
@@ -648,6 +743,8 @@ func _tombol(kk: float) -> void:
 		var turun := Vector2(0, 5 * kk) if tekan else Vector2.ZERO
 		_kaca_bulat(c + turun * 0.4, r, kk, col, maxf(nyala, 0.75 if tekan and not mati else 0.14), mati)
 		_tengah(teks, c + turun * 0.4, int(r * (0.31 if teks.length() > 6 else 0.36)), fg)
+		if pakai_pad():
+			Pad.lambang(_ci, PAD[n][0], c + Vector2(-0.72, -0.72) * r, r * 0.36)
 		if game.wants_action_hint() and not mati and (n == "oper" or n == "tendang"):
 			var pulse := 0.5 + 0.5 * sin(_clock * 6.0)
 			_ci.draw_arc(c, r + 8 * kk + pulse * 6 * kk, 0, TAU, 48, Color(UI.KAIN, 0.5 + 0.4 * pulse), 4.0, true)

@@ -15,6 +15,7 @@ Dibuat oleh **Bilhaqtech**. TikTok, Instagram, YouTube: **Bilhaqtv**
 - 4 lapangan: gang sore, gang malam, GOR, dan arena
 - 29 gocekan, juggling, dan tendangan salto
 - Komentator berbahasa Indonesia
+- Tombol layar bisa ditata sendiri, atau main pakai stik Bluetooth dan USB
 - Tayangan ulang gol, 8 selebrasi, dan nilai tiap pemain
 - Seragam, wajah pemain, dan jurus bisa diatur sendiri
 - Kamera, nama pemain, dan ukuran tombol bisa diatur

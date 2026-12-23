@@ -42,6 +42,9 @@ func _ready() -> void:
 func _input(_e: InputEvent) -> void:
 	pass
 
+func pakai_pad() -> bool:
+	return false      # yang ditata tombol layarnya
+
 func _process(_dt: float) -> void:
 	var vs := get_viewport_rect().size
 	if size != vs:

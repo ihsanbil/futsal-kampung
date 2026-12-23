@@ -30,6 +30,7 @@ const DASAR := {
 }
 
 ## Klip yang memakai rekaman orang asli. rendah: panggul diturunkan (kuda-kuda futsal), tunduk: kepala menunduk ke bola,
+## tegak: badan yang terlalu membungkuk ditegakkan sekian derajat,
 ## panjang: langkah dibentangkan karena pemain futsal berlari lebih kencang daripada orang yang direkam.
 const REKAM := {
 	"diam": {"dari": "diam", "rata": 1.0, "buka": 4.0},
@@ -41,8 +42,8 @@ const REKAM := {
 	"rem_ka": {"dari": "rem", "rata": 0.9},
 	"rem_ki": {"dari": "rem_ki", "rata": 0.9},
 	"mundur": {"dari": "mundur", "rendah": 0.05, "buka": 10.0},
-	"geser_ki": {"dari": "geser_ki"},
-	"geser_ka": {"dari": "geser_ka"},
+	"geser_ki": {"dari": "geser_ki", "tegak": 24.0},
+	"geser_ka": {"dari": "geser_ka", "tegak": 24.0},
 }
 
 var sk: Skeleton3D
@@ -216,6 +217,18 @@ func _q(a: Array) -> Basis:
 static func _v(a: Array) -> Vector3:
 	return Vector3(a[0], a[1], a[2])
 
+var _rata := {}
+func _rata_kepala(c: Dictionary) -> Basis:
+	var k: String = c["nama"]
+	if not _rata.has(k):
+		var a := Quaternion(0, 0, 0, 0)
+		var q0 := _q(c["rekam"][0]["R_head"]).get_rotation_quaternion()
+		for b in c["rekam"]:
+			var q := _q(b["R_head"]).get_rotation_quaternion()
+			a += q if q.dot(q0) >= 0.0 else -q
+		_rata[k] = Basis(a.normalized())
+	return _rata[k]
+
 func _kerangka_rekam(b: Dictionary, c: Dictionary) -> Dictionary:
 	var G := {}
 	var pel := _q(b["R_root"])
@@ -224,15 +237,23 @@ func _kerangka_rekam(b: Dictionary, c: Dictionary) -> Dictionary:
 	G["pelvis"] = Transform3D(pel * rest["pelvis"].basis, o)
 	var prev := "pelvis"
 	var pb := pel
-	for it in [["spine_01", "R_lowerback"], ["spine_02", "R_upperback"], ["spine_03", "R_thorax"], ["neck_01", "R_lowerneck"], ["Head", "R_head"]]:
+	# Leher rekaman punya simpangan tetap bawaan alat rekam (leher miring ke satu sisi, kepala ke sisi lain, berbentuk S).
+	# Yang dipakai hanya goyangannya terhadap rata-rata klip; arah pandang rata-rata lurus ke depan, leher di antara dada dan kepala.
+	var goyang := _q(b["R_head"]) * _rata_kepala(c).inverse()
+	var kepala := Basis(Quaternion.IDENTITY.slerp(goyang.get_rotation_quaternion(), 0.7)) * Basis(Vector3.RIGHT, deg_to_rad(4.0 + float(c.get("tunduk", 0.0))))
+	var tegak := deg_to_rad(float(c.get("tegak", 0.0)))
+	for it in [["spine_01", "R_lowerback", 0.4], ["spine_02", "R_upperback", 0.7], ["spine_03", "R_thorax", 1.0], ["neck_01", "", 0.0], ["Head", "", 0.0]]:
 		var n: String = it[0]
 		o = G[prev].origin + pb * (rest[n].origin - rest[prev].origin)
-		pb = _q(b[it[1]])
-		if n == "Head" or n == "neck_01":
-			pb = pb * Basis(Vector3.RIGHT, deg_to_rad(float(c.get("tunduk", 0.0)) * (1.0 if n == "Head" else 0.5)))
+		if n == "Head":
+			pb = kepala
+		elif n == "neck_01":
+			pb = Basis(pb.get_rotation_quaternion().slerp(kepala.get_rotation_quaternion(), 0.5))
+		else:
+			pb = Basis(Vector3.RIGHT, -tegak * float(it[2])) * _q(b[it[1]])
 		G[n] = Transform3D(pb * rest[n].basis, o)
 		prev = n
-	var dada := _q(b["R_thorax"])
+	var dada := Basis(Vector3.RIGHT, -tegak) * _q(b["R_thorax"])
 	for s in ["l", "r"]:
 		var sg := 1.0 if s == "l" else -1.0
 		var cl: String = "clavicle_" + s

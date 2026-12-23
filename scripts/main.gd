@@ -342,6 +342,11 @@ func _scr_beranda() -> void:
 	sp.tali = 70.0
 	sp.baris = [["FUTSAL", 44, UI.KUNYIT, UI.TINTA], ["KAMPUNG", 58, UI.CABAI, UI.TINTA]]
 	_taruh(sp, Vector2(44, 34))
+	var oleh := UI.label("Buatan Bilhaqtech", 17, UI.KAIN)
+	oleh.add_theme_color_override("font_outline_color", UI.TINTA)
+	oleh.add_theme_constant_override("outline_size", 6)
+	_screen.add_child(oleh)
+	oleh.position = Vector2(vs.x * 0.5 + 40, vs.y - 44)
 	# laga berikutnya: satu ketukan dari main
 	var t: int = int(Data.karier.get("tingkat", 1))
 	var kartu := UI.panel(UI.KAIN, 12, 20)
@@ -1234,7 +1239,8 @@ func _scr_atur() -> void:
 		if absf(pilihan[i] - Settings.button_scale) < 0.11:
 			kini = i
 	_seg_row(v, "Tombol main", ["Kecil", "Sedang", "Besar", "Raksasa"], kini, func(i: int) -> void: Settings.button_scale = pilihan[i])
-	_taruh(panel, Vector2(44, 116))
+	v.add_child(UI.label("Futsal Kampung %s   |   Dibuat oleh Bilhaqtech" % ProjectSettings.get_setting("application/config/version", ""), 17, Color(UI.TINTA, 0.7)))
+	_taruh(panel, Vector2(44, 100))
 
 func _seg_row(parent: Node, title: String, options: Array, current: int, on_pick: Callable) -> void:
 	var h := _baris(8)

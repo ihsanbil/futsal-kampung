@@ -1,0 +1,203 @@
+extends Node
+## Rupa pemain: kulit, wajah, rambut, seragam, sepatu, lalu hidupnya: kedip, ekspresi, dan kain yang tertinggal
+## dari badan. Dipakai di laga dan di menu; satu simpul per model, dipasang oleh dandani().
+
+const KAIN := preload("res://shaders/kain.gdshader")
+const KULIT := preload("res://shaders/kulit.gdshader")
+const HELAI := preload("res://shaders/rambut.gdshader")
+const POLOS := preload("res://shaders/polos.gdshader")
+const RAMBUT_3D := preload("res://assets/rambut.glb")
+const T_ANYAM := preload("res://assets/bahan/kain.png")
+const T_LIPAT := preload("res://assets/pemain/kain_n.png")
+const T_KULIT_A := preload("res://assets/pemain/kulit_a.jpg")
+const T_KULIT_B := preload("res://assets/pemain/kulit_b.jpg")
+const T_PORI := preload("res://assets/pemain/kulit_n.png")
+const T_MATA := preload("res://assets/pemain/mata.jpg")
+const T_GIGI := preload("res://assets/pemain/gigi.jpg")
+const T_SEPATU := preload("res://assets/pemain/sepatu.jpg")
+const T_BULU := preload("res://assets/pemain/bulu.png")
+const T_RAMBUT := {"short01": preload("res://assets/pemain/rambut_short01.png"), "short02": preload("res://assets/pemain/rambut_short02.png"),
+	"short04": preload("res://assets/pemain/rambut_short04.png"), "afro01": preload("res://assets/pemain/rambut_afro01.png")}
+
+const NADA := [0.5, 0.68, 0.58, 0.8, 0.44, 0.74, 0.62]          # sawo matang muda sampai gelap
+const GAYA_RAMBUT := ["short04", "short02", "short01", "", "short02", "afro01", "short04"]      # kosong: cepak
+const WARNA_RAMBUT := [Color("17120f"), Color("14110f"), Color("1d1511"), Color("120f0e"), Color("3d2110")]
+const WARNA_SEPATU := [Color("f4f4f4"), Color("ff7a00"), Color("22c0d6"), Color("ffd21f"), Color("e83e8c")]
+# benih -> [bentuk wajah, kadarnya] ; yang pertama wajah bawaan
+const WAJAH := [[], ["wajah1", 0.8], ["wajah2", 0.9], ["wajah3", 0.9], ["wajah4", 0.9], ["wajah1", 0.45, "wajah4", 0.6], ["wajah2", 0.6, "wajah3", 0.5]]
+
+## Ekspresi: kadar tiap gerak wajah.
+const EKSPRESI := {
+	"biasa": {},
+	"fokus": {"garang": 0.35, "mulut": 0.06},
+	"ngos": {"mulut": 0.3, "garang": 0.15},
+	"garang": {"garang": 1.0, "mulut": 0.12},
+	"senang": {"senyum": 1.0, "mulut": 0.25},
+	"teriak": {"senyum": 0.55, "mulut": 0.95, "garang": 0.25},
+	"kaget": {"kaget": 1.0, "mulut": 0.4},
+}
+
+static var _mat := {}
+
+var ekspresi := "biasa"
+var _muka: MeshInstance3D
+var _rinci: MeshInstance3D
+var _model: Node3D
+var _kain: MeshInstance3D
+var _ix := {}
+var _kini := {}
+var _kedip_t := 2.0
+var _p0 := Vector3.INF
+var _v := Vector3.ZERO        # kecepatan kain, menyusul kecepatan badan
+var _t := 0.0
+var _dekat := true
+
+static func _bahan(kunci: String, sh: Shader, isi: Dictionary) -> ShaderMaterial:
+	if not _mat.has(kunci):
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		for k in isi:
+			m.set_shader_parameter(k, isi[k])
+		_mat[kunci] = m
+	return _mat[kunci]
+
+static func kain(warna: Color, aksen: Color, bagian: int, motif: int) -> ShaderMaterial:
+	return _bahan("kain%s%s%d%d" % [warna.to_html(), aksen.to_html(), bagian, motif], KAIN,
+		{"warna": warna, "aksen": aksen, "bagian": bagian, "motif": motif, "kain": T_ANYAM, "lipatan": T_LIPAT})
+
+static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
+	benih = absi(benih)
+	var jersey: Color = w.get("Jersey", Color("c8102e"))
+	var aksen: Color = w.get("Aksen", Color("ffc21a"))
+	var nada: float = NADA[benih % NADA.size()]
+	var gaya: String = GAYA_RAMBUT[(benih * 3) % GAYA_RAMBUT.size()]
+	var sepatu: Color = WARNA_SEPATU[(benih * 3 + 1) % WARNA_SEPATU.size()]
+	var warna_rambut: Color = WARNA_RAMBUT[(benih * 2) % WARNA_RAMBUT.size()]
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var m3: MeshInstance3D = mi
+		if m3.mesh == null or m3.get_parent() is BoneAttachment3D:
+			continue
+		for i in m3.mesh.get_surface_count():
+			var src: Material = m3.mesh.surface_get_material(i)
+			var out: Material = null
+			match (src.resource_name if src != null else ""):
+				"Jersey":
+					out = kain(jersey, aksen, 0, w.get("Motif", 0))
+				"Celana":
+					out = kain(w.get("Celana", Color("f4f4f4")), aksen, 1, 0)
+				"Kaos kaki":
+					out = kain(w.get("Kaos kaki", jersey), aksen, 2, 0)
+				"Kulit":
+					out = _bahan("kulit%.2f" % nada, KULIT, {"terang": T_KULIT_A, "gelap": T_KULIT_B, "pori": T_PORI, "nada": nada, "rona": Color(1.0, 0.94, 0.86)})
+				"Sepatu":
+					out = _bahan("sepatu" + sepatu.to_html(), POLOS, {"gambar": T_SEPATU, "warna": sepatu, "jenis": 2})
+				"Mata":
+					out = _bahan("mata", POLOS, {"gambar": T_MATA, "jenis": 0})
+				"Gigi":
+					out = _bahan("gigi", POLOS, {"gambar": T_GIGI, "jenis": 1})
+				"Bulu":
+					out = _bahan("bulu", HELAI, {"helai": T_BULU, "warna": Color("0d0b0a")})
+			if out != null:
+				m3.set_surface_override_material(i, out)
+		if m3.name == "Rinci":
+			# bulu mata dan gigi hanya terlihat dari dekat
+			m3.visibility_range_end = 9.0
+			m3.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif m3.name == "Mata":
+			m3.visibility_range_end = 30.0
+			m3.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var sk: Skeleton3D = root.find_children("*", "Skeleton3D", true, false)[0]
+	_pasang_rambut(sk, gaya, warna_rambut)
+	var r: Node = root.get_node_or_null("Rupa")
+	if r == null:
+		r = new()
+		r.name = "Rupa"
+		root.add_child(r)
+	r._siapkan(root, benih)
+
+static func _pasang_rambut(sk: Skeleton3D, gaya: String, warna: Color) -> void:
+	var at: BoneAttachment3D = sk.get_node_or_null("Rambut")
+	if at == null:
+		at = BoneAttachment3D.new()
+		at.name = "Rambut"
+		sk.add_child(at)
+		at.bone_name = "Head"
+	for c in at.get_children():
+		c.free()
+	if gaya == "":
+		return
+	var sumber := RAMBUT_3D.instantiate()
+	var asal := sumber.find_child(gaya, true, false) as MeshInstance3D
+	var m := MeshInstance3D.new()
+	m.mesh = asal.mesh
+	sumber.free()
+	m.transform = sk.get_bone_global_rest(sk.find_bone("Head")).affine_inverse()
+	m.set_surface_override_material(0, _bahan("rambut" + gaya + warna.to_html(), HELAI, {"helai": T_RAMBUT[gaya], "warna": warna}))
+	at.add_child(m)
+
+func _siapkan(root: Node, benih: int) -> void:
+	_model = root as Node3D
+	_muka = root.find_child("Kepala", true, false)
+	_rinci = root.find_child("Rinci", true, false)
+	_kain = root.find_child("Badan", true, false)
+	_kedip_t = 0.5 + fmod(benih * 0.73, 3.0)
+	_t = benih * 1.37
+	_kini = {}
+	_ix = {}
+	for i in _muka.get_blend_shape_count():
+		_ix[String(_muka.mesh.get_blend_shape_name(i))] = i
+		_muka.set_blend_shape_value(i, 0.0)
+	var wj: Array = WAJAH[(benih * 5) % WAJAH.size()]
+	for i in range(0, wj.size(), 2):
+		_setel(wj[i], wj[i + 1])
+
+func _setel(n: String, v: float) -> void:
+	_muka.set_blend_shape_value(_ix[n], v)
+	if _rinci != null:
+		_rinci.set_blend_shape_value(_ix[n], v)
+
+func _process(dt: float) -> void:
+	if _model == null or dt <= 0.0 or not _model.is_visible_in_tree():
+		return
+	_t += dt
+	var cam := get_viewport().get_camera_3d()
+	var d := cam.global_position.distance_to(_model.global_position) * cam.fov / 40.0 if cam != null else 0.0
+	if (d < 9.0) != _dekat:
+		_dekat = d < 9.0
+		for m in [_muka, _kain]:
+			m.set_instance_shader_parameter("dekat", 1.0 if _dekat else 0.0)
+	if d < 20.0:       # lebih jauh dari itu wajah hanya beberapa piksel
+		_wajah(dt)
+	_kibar(dt)
+
+func _wajah(dt: float) -> void:
+	_kedip_t -= dt
+	if _kedip_t < -0.16:
+		_kedip_t = randf_range(1.6, 4.8) if randf() > 0.15 else 0.12
+	var kedip := clampf(1.25 - absf(_kedip_t + 0.08) / 0.065, 0.0, 1.0) if _kedip_t < 0.0 else 0.0
+	var tuju: Dictionary = EKSPRESI[ekspresi]
+	for n: String in ["mulut", "senyum", "garang", "kaget"]:
+		var v: float = tuju.get(n, 0.0)
+		if n == "mulut" and ekspresi == "ngos":
+			v *= 0.65 + 0.35 * sin(_t * 9.0)       # terengah
+		v = lerpf(_kini.get(n, 0.0), v, 1.0 - exp(-dt * 9.0))
+		if absf(v - _kini.get(n, -1.0)) > 0.002:
+			_kini[n] = v
+			_setel(n, v)
+	if kedip != _kini.get("kedip", -1.0):
+		_kini["kedip"] = kedip
+		_setel("kedip", kedip)
+
+## Ujung kain menyusul badan lewat pegas: tertarik ke belakang saat berlari, terlempar ke depan saat berhenti.
+func _kibar(dt: float) -> void:
+	var p := _model.global_position
+	if not _p0.is_finite() or p.distance_squared_to(_p0) > 4.0:
+		_p0 = p
+	var v := ((p - _p0) / dt).limit_length(9.0)
+	_p0 = p
+	_v = _v.lerp(v, 1.0 - exp(-dt * 7.0))
+	var tarik := -(v - _v) * 0.010 - v * 0.0042
+	tarik = _model.global_basis.orthonormalized().inverse() * tarik
+	tarik.y *= 0.4
+	tarik = tarik.limit_length(0.05)
+	_kain.set_instance_shader_parameter("ayun", Vector4(tarik.x, tarik.y, tarik.z, clampf(v.length() / 6.0, 0.0, 1.0)))

@@ -7,6 +7,7 @@ class Bola extends Node3D:
 class Laga extends Node3D:
 	var ball
 	var celebrate_p = null
+	var state := "play"
 func _ready() -> void:
 	var g := Laga.new()
 	add_child(g)

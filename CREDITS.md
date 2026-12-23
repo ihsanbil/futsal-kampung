@@ -1,8 +1,12 @@
 # Kredit
 
+**Futsal Kampung dibuat oleh Bilhaqtech.**
+
 - Tubuh pemain: MakeHuman (base mesh hm08, target bentuk tubuh, kerangka dan bobot default), aset dirilis CC0 1.0 (https://www.makehumancommunity.org). Dibentuk dan diekspor dengan tools/mh_build.py.
-- Rambut pemain: Quaternius, Universal Base Characters, lisensi CC0 (https://quaternius.com).
-- Jersey, sepatu, tekstur kulit, dan efek dibuat sendiri (tools/kit_mh.py, tools/poles_glb.py).
+- Foto kulit, rambut, alis, bulu mata, mata, gigi, kaos, celana, dan sepatu: MakeHuman, CC0 1.0, lewat paket npm ara3d-data
+  (Data Collection AB, Joel Palmius, Jonas Hauquier). Dirakit jadi pemain futsal dengan tools/bikin_pemain.py.
+- Ekspresi wajah dan target bentuk badan: MakeHuman/MPFB, CC0 1.0, lewat paket pip anny (NAVER, Apache 2.0).
+- Motif jersey dan efek dibuat sendiri.
 - Gerakan pemain: sebagian dari rekaman gerak CMU (lihat bawah), sisanya dibuat sendiri (tools/bake_gerakan.gd).
 - Suara dibuat sendiri dengan sintesis (tools/bikin_suara.py).
 - Huruf judul: Bowlby One, Vernon Adams, SIL Open Font License 1.1 (assets/font/OFL-BowlbyOne.txt).

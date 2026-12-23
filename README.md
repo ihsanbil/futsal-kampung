@@ -2,6 +2,8 @@
 
 Game futsal 3D 5 lawan 5 untuk Android, dibuat dengan Godot 4.
 
+**Pembuat: Bilhaqtech**
+
 **Dari gang ke arena nasional.** Kamu memegang tim kampung, mulai dari Piala antar-RT di gang belakang
 rumah sampai Piala nasional di arena. Warga yang menonton ikut menentukan: makin bagus mainmu, makin
 ramai mereka, dan dukungan penuh membuka tendangan geledek.
@@ -14,6 +16,8 @@ ramai mereka, dan dukungan penuh membuka tendangan geledek.
   menyerbu akan kecele; lawan yang sabar tidak.
 - **Lawan punya gaya main.** Main keras, oper cepat, tembak jauh, atau bertahan rapat. Layar karier
   memberi tahu gayanya dan cara menghadapinya.
+- **Naik level.** Setiap laga memberi XP. Level membuka gelar dan sembilan jurus; petaknya hanya sampai tiga, jadi harus memilih.
+- **Tantangan.** Tiga puluh babak dengan tiga bintang masing-masing, dan jagoan di tiap babak kelima.
 - **Latih tim.** Koin dari laga dan misi dipakai menaikkan lari, tembakan, rebutan, dan kiper.
 - **Seragam sendiri.** Warna, lima motif jersey, logo, nama, dan nomor punggung.
 - Tiga lapangan: gang kampung saat sore, GOR berlantai kayu, arena nasional.

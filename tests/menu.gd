@@ -15,13 +15,18 @@ func _ready() -> void:
 	Data.tim["latih"] = {"lari": 2, "tembak": 1}
 	var app = App.new()
 	add_child(app)
-	get_viewport().disable_3d = OS.get_environment("DATAR") != ""      # tanpa latar 3D: jauh lebih cepat
+	var datar := OS.get_environment("DATAR") != ""      # tanpa latar 3D: jauh lebih cepat
+	get_viewport().disable_3d = true
 	for l in OS.get_environment("LAYAR").split(","):
 		var a := l.split(":")
 		if a.size() > 1:
 			app._tab_tim = int(a[1])
 		app.show_screen(a[0])
 		await get_tree().create_timer(1.3).timeout
+		get_viewport().disable_3d = datar
+		for i in 2:
+			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/menu-%s.png" % [dir, l.replace(":", "")])
+		get_viewport().disable_3d = true
 	get_tree().quit()

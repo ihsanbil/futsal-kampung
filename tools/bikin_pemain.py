@@ -1,0 +1,349 @@
+"""Bangun assets/pemain.glb dan teksturnya dari bahan MakeHuman (CC0), tanpa Blender.
+Pakai: python3 tools/bikin_pemain.py ARA3D/assets ANNY/data assets/pemain.glb
+  ARA3D  isi paket npm ara3d-data (tubuh dasar, baju, sepatu, rambut, foto kulit)
+  ANNY   isi paket pip anny (target bentuk badan dan ekspresi wajah MPFB)
+Kerangka diambil dari GLB yang sudah ada, jadi semua gerakan di gerakan.res tetap pas."""
+import sys, os, gzip, json, struct, functools
+import numpy as np
+from scipy.spatial import cKDTree
+ARA, ANNY, GLB = sys.argv[1].rstrip("/") + "/", sys.argv[2].rstrip("/") + "/", sys.argv[3]
+TINGGI = 1.8225
+N = lambda a: a / np.maximum(np.linalg.norm(a, axis=-1, keepdims=True), 1e-12)
+
+# ------------------------------------------------------------------ baca
+def pak(f):
+    b = gzip.decompress(open(ARA + f, "rb").read()); n = struct.unpack("<I", b[4:8])[0]; j = json.loads(b[8:8 + n]); o = 8 + n
+    t = {"Uint32Array": "<u4", "Float32Array": "<f4", "Uint16Array": "<u2", "Int16Array": "<i2", "Uint8Array": "u1", "Int32Array": "<i4"}
+    return j["meta"], {a["name"]: np.frombuffer(b, t[a["type"]], a["length"], o + a["offset"]) for a in j["arrays"]}
+meta, dasar = pak("base.pack")
+P0 = dasar["positions"].reshape(-1, 3).astype(float); UV0 = dasar["uvs"].reshape(-1, 2).astype(float)
+FV = dasar["faceVerts"].reshape(-1, 4).astype(int); FU = dasar["faceUVs"].reshape(-1, 4).astype(int); DAERAH = dasar["regions"]
+
+@functools.lru_cache(None)
+def target(n, akar="mpfb2/targets/"):
+    p = ANNY + akar + n + ".target"
+    teks = (gzip.open(p + ".gz", "rt") if os.path.exists(p + ".gz") else open(p)).read()
+    E = np.zeros_like(P0)
+    for l in teks.split("\n"):
+        if l.strip() and l[0] != "#":
+            q = l.split(); E[int(q[0])] = [float(x) for x in q[1:4]]
+    return E
+muka = lambda *n: sum(target(x, "faceunits01/targets/faceunits/") for x in n)
+
+# ------------------------------------------------------------------ bentuk badan: sama dengan model sebelumnya
+def tiga(v): return {"min": (.5 - v) * 2, "average": v * 2} if v < .5 else {"average": (1 - v) * 2, "max": (v - .5) * 2}
+V = P0.copy(); MD = "macrodetails/"
+for m_, a in tiga(.68).items():
+    for w_, c in tiga(.45).items():
+        V += a * c * target(MD + "universal-male-young-%smuscle-%sweight" % (m_, w_))
+V += .16 * target(MD + "height/male-young-averagemuscle-averageweight-maxheight") + target(MD + "proportions/male-young-averagemuscle-averageweight-idealproportions")
+RAS = {r: target(MD + r + "-male-young") for r in ("asian", "caucasian", "african")}
+V += .6 * RAS["asian"] + .25 * RAS["caucasian"] + .15 * RAS["african"]
+
+# ------------------------------------------------------------------ kerangka lama
+raw = open(GLB, "rb").read(); n = struct.unpack("<I", raw[12:16])[0]; G = json.loads(raw[20:20 + n]); OFF = 28 + n
+def akses(i):
+    a = G["accessors"][i]; v = G["bufferViews"][a["bufferView"]]; t = {5126: "<f4", 5123: "<u2", 5125: "<u4", 5121: "u1"}[a["componentType"]]
+    c = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}[a["type"]]
+    return np.frombuffer(raw, t, a["count"] * c, OFF + v.get("byteOffset", 0) + a.get("byteOffset", 0)).reshape(-1, c)
+SK = G["skins"][0]; TULANG = [G["nodes"][i]["name"] for i in SK["joints"]]; IX = {n: i for i, n in enumerate(TULANG)}
+IBM = akses(SK["inverseBindMatrices"]).copy()
+REST = {n: np.linalg.inv(IBM[i].reshape(4, 4).T)[:3, 3] for n, i in IX.items()}
+
+def nama_q(n):
+    s = "_l" if n.endswith(".L") else ("_r" if n.endswith(".R") else ""); b = n[:-2] if s else n
+    tetap = {"root": "pelvis", "pelvis": "pelvis", "spine05": "pelvis", "spine04": "spine_01", "spine03": "spine_02", "spine02": "spine_03", "spine01": "spine_03", "breast": "spine_03"}
+    if b in tetap: return tetap[b]
+    for a, c in (("neck", "neck_01"), ("clavicle", "clavicle"), ("shoulder01", "clavicle"), ("upperarm", "upperarm"), ("lowerarm", "lowerarm"), ("wrist", "hand"), ("metacarpal", "hand"),
+                 ("upperleg", "thigh"), ("lowerleg", "calf"), ("foot", "foot"), ("toe", "ball")):
+        if b.startswith(a): return c + ("" if a == "neck" else s)
+    if b.startswith("finger"):
+        k, j = b[6:].split("-"); return "%s_%02d%s" % ({"1": "thumb", "2": "index", "3": "middle", "4": "ring", "5": "pinky"}[k], int(j), s)
+    return "Head"
+W = np.zeros((len(P0), len(TULANG))); peta = np.array([IX[nama_q(x["name"])] for x in meta["bones"]])
+np.add.at(W, (np.repeat(np.arange(len(P0)), np.diff(dasar["wOff"])), peta[dasar["wBone"]]), dasar["wVal"]); W /= np.maximum(W.sum(1, keepdims=True), 1e-9)
+
+# ------------------------------------------------------------------ dari sikap asli ke sikap T
+sendi = lambda n: V[meta["joints"][n]].mean(0)
+def putar(a, b):
+    a, b = N(a), N(b); v = np.cross(a, b); c = a @ b; K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]]); return np.eye(3) + K + K @ K / (1 + c)
+M = {n: (np.eye(3), np.zeros(3)) for n in TULANG}
+def rantai(daftar, anak):
+    R, t = np.eye(3), np.zeros(3)
+    for (tul, h, e, arah) in daftar:
+        h2, e2 = R @ h + t, R @ e + t; Q = putar(e2 - h2, np.array(arah, float)); R, t = Q @ R, Q @ (t - h2) + h2; M[tul] = (R, t)
+    for a in anak: M[a] = (R, t)
+for S, s, x in ((".L", "_l", 1), (".R", "_r", -1)):
+    rantai([("upperarm" + s, sendi("upperarm01%s____head" % S), sendi("lowerarm01%s____head" % S), (x, -.02, -.03)),
+            ("lowerarm" + s, sendi("lowerarm01%s____head" % S), sendi("wrist%s____head" % S), (x, 0, .02)),
+            ("hand" + s, sendi("wrist%s____head" % S), sendi("wrist%s____tail" % S), (x, -.02, .03))], [n for n in TULANG if n.endswith(s) and n.split("_")[0] in ("index", "middle", "ring", "pinky", "thumb")])
+    rantai([("thigh" + s, sendi("upperleg01%s____head" % S), sendi("lowerleg01%s____head" % S), (.02 * x, -1, 0)),
+            ("calf" + s, sendi("lowerleg01%s____head" % S), sendi("foot%s____head" % S), (0, -1, -.035))], [n for n in TULANG if n.endswith(s) and n.split("_")[0] in ("foot", "ball")])
+def sikap(X, w):
+    R = np.array([M[n][0] for n in TULANG]); t = np.array([M[n][1] for n in TULANG]); return np.einsum("vb,bij,vj->vi", w, R, X) + w @ t
+nB = 13380; VT = sikap(V, W); lo, hi = VT[:nB, 1].min(), VT[:nB, 1].max(); K = TINGGI / (hi - lo)
+geser = lambda X: (X - [0, lo, 0]) * K
+B = geser(VT)
+print("cek sendi (mm):", {n: round(1000 * float(np.linalg.norm(geser(sikap(sendi(j)[None], np.eye(len(TULANG))[[IX[n]]]))[0] - REST[n])), 1) for n, j in
+      (("Head", "head____head"), ("lowerarm_l", "lowerarm01.L____head"), ("hand_l", "wrist.L____head"), ("calf_r", "lowerleg01.R____head"), ("foot_r", "foot.R____head"))})
+
+# ------------------------------------------------------------------ ekspresi (geseran titik kepala, satuan meter)
+MORF = {"kedip": muka("eyeBlinkLeft", "eyeBlinkRight"), "mulut": muka("jawOpen"),
+        "senyum": muka("mouthSmileLeft", "mouthSmileRight") + .6 * muka("cheekSquintLeft", "cheekSquintRight") + .35 * muka("mouthUpperUpLeft", "mouthUpperUpRight", "mouthLowerDownLeft", "mouthLowerDownRight"),
+        "garang": muka("browDownLeft", "browDownRight") + .5 * muka("noseSneerLeft", "noseSneerRight", "eyeSquintLeft", "eyeSquintRight") + .4 * muka("mouthStretchLeft", "mouthStretchRight"),
+        "kaget": muka("browInnerUp", "browOuterUpLeft", "browOuterUpRight", "eyeWideLeft", "eyeWideRight")}
+# muka berbeda tiap pemain: hanya hidung, pipi, mulut, rahang; mata dan tempurung tetap supaya bola mata dan rambut pas
+eL, eR = (B[13380:].min(0) * 0 + geser(sendi("eye.L____head")), geser(sendi("eye.R____head")))
+dm = np.minimum(np.linalg.norm(B - eL, axis=1), np.linalg.norm(B - eR, axis=1)); hl = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+topeng = hl(.019, .034, dm) * (1 - hl(eL[1] - .002, eL[1] + .02, B[:, 1])) * hl(eL[2] - .085, eL[2] - .05, B[:, 2]) * hl(eL[1] - .165, eL[1] - .13, B[:, 1])
+rata = .6 * RAS["asian"] + .25 * RAS["caucasian"] + .15 * RAS["african"]
+def wajah(D): D = D - D[[i for i in range(nB) if dm[i] < .03]].mean(0); return D * topeng[:, None]
+MORF["wajah1"] = wajah(1.3 * (RAS["african"] - rata))
+MORF["wajah2"] = wajah(1.2 * (RAS["asian"] - rata) + .7 * target("head/head-round"))
+MORF["wajah3"] = wajah(.8 * (RAS["caucasian"] - rata) + .8 * target("head/head-rectangular") + .6 * target("chin/chin-width-incr"))
+MORF["wajah4"] = wajah(target("nose/nose-scale-horiz-incr") * .7 + target("mouth/mouth-scale-horiz-incr") * .5 + target("head/head-triangular") * .7)
+MORF = {k: v * K for k, v in MORF.items()}
+
+# ------------------------------------------------------------------ pakaian dan tempelan: tiap titik mengikuti tiga titik badan
+def tempel(f, X=None, w=True):
+    m_, a = pak("proxies/%s.pack" % f); r = a["refs"].reshape(-1, 3).astype(int); q = a["weights"].reshape(-1, 3).astype(float); o = a["offsets"].reshape(-1, 3).astype(float)
+    sk = np.array([abs(V[i, k] - V[j, k]) / d for k, (i, j, d) in enumerate(m_["scale"])])
+    return dict(X=np.einsum("vk,vkj->vj", q, V[r]) + o * sk, W=N1(np.einsum("vk,vkb->vb", q, W[r])), F=a["faceVerts"].reshape(-1, 4).astype(int), U=a["faceUVs"].reshape(-1, 4).astype(int), uv=a["uvs"].reshape(-1, 2).astype(float), r=r, q=q)
+N1 = lambda w: np.maximum(w, 0) / np.maximum(np.maximum(w, 0).sum(1, keepdims=True), 1e-9)
+def pasang(d): d["X"] = geser(sikap(d["X"], d["W"])); return d
+def segitiga(F): return np.concatenate([F[:, [0, 1, 2]], F[:, [0, 2, 3]]])
+def bersih(T): return T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])]
+def normal(X, T):
+    n_ = np.cross(X[T[:, 1]] - X[T[:, 0]], X[T[:, 2]] - X[T[:, 0]]); o = np.zeros_like(X)
+    for k in range(3): np.add.at(o, T[:, k], n_)
+    return N(o)
+def pulau(F, n):
+    p = np.arange(n)
+    def cari(i):
+        while p[i] != i: p[i] = p[p[i]]; i = p[i]
+        return i
+    for f in F:
+        for k in f[1:]: p[cari(k)] = cari(f[0])
+    return np.array([cari(i) for i in range(n)])
+def potong(d, pilih):   # sisakan muka tertentu
+    d = dict(d); d["F"], d["U"] = d["F"][pilih], d["U"][pilih]; return d
+def iris(d, nilai):
+    """Potong rapi di nilai==0 (simpan yang positif): segitiga yang melintasi garis dibelah."""
+    T, U = d["T"], d["TU"]; X, Wt, uv, S_ = list(d["X"]), list(d["W"]), list(d["uv"]), list(nilai); T2, U2, tv, tu = [], [], {}, {}
+    def tengah(i, j, a, b):
+        k = (min(i, j), max(i, j)); t = S_[i] / (S_[i] - S_[j])
+        if k not in tv: tv[k] = len(X); X.append(X[i] + (X[j] - X[i]) * t); Wt.append(Wt[i] + (Wt[j] - Wt[i]) * t); S_.append(0.0)
+        k2 = (min(a, b), max(a, b))
+        if k2 not in tu: tu[k2] = len(uv); uv.append(uv[a] + (uv[b] - uv[a]) * t)
+        return tv[k], tu[k2]
+    for t, u in zip(T, U):
+        p, q = [], []
+        for k in range(3):
+            i, j, a, b = t[k], t[(k + 1) % 3], u[k], u[(k + 1) % 3]
+            if S_[i] >= 0: p.append(i); q.append(a)
+            if (S_[i] > 0 > S_[j]) or (S_[i] < 0 < S_[j]): x, y = tengah(i, j, a, b); p.append(x); q.append(y)
+        for k in range(1, len(p) - 1): T2.append((p[0], p[k], p[k + 1])); U2.append((q[0], q[k], q[k + 1]))
+    return dict(d, X=np.array(X), W=np.array(Wt), uv=np.array(uv), T=np.array(T2), TU=np.array(U2))
+def tri(d): d["T"] = segitiga(d["F"]); d["TU"] = segitiga(d["U"]); ok = (d["T"][:, 0] != d["T"][:, 1]) & (d["T"][:, 1] != d["T"][:, 2]) & (d["T"][:, 0] != d["T"][:, 2]); d["T"], d["TU"] = d["T"][ok], d["TU"][ok]; return d
+
+baju = pasang(tempel("outfit_male_casualsuit06")); pl = pulau(baju["F"], len(baju["X"])); bagian = {}
+for r_ in np.unique(pl[baju["F"][:, 0]]):
+    y = baju["X"][pl == r_]; print("pulau baju", len(y), y.min(0).round(3), y.max(0).round(3))
+    bagian[r_] = "atas" if y[:, 1].max() > 1.3 else "bawah"
+muka_atas = np.array([bagian[pl[f[0]]] == "atas" for f in baju["F"]])
+jersey, celana = tri(potong(baju, muka_atas)), tri(potong(baju, ~muka_atas))
+badan = dict(X=B, W=W, uv=UV0, F=FV, U=FU); normB = normal(B, segitiga(FV[:]))
+
+
+# ------------------------------------------------------------------ pola futsal
+def longgar(d, f): d["X"] = d["X"] + normal(d["X"], d["T"]) * f(d["X"])[:, None]; return d
+celana = iris(celana, celana["X"][:, 1] - .635)
+def lebar(X):     # celana futsal melebar ke bawah, tapi tidak menembus paha sebelah
+    Y = X.copy(); s = np.sign(X[:, 0]); r = X - np.c_[s * .098, X[:, 1], np.full(len(X), .002)]; t = 1 - hl(.62, .98, X[:, 1])
+    luar = np.where(r[:, 0] * s > 0, .32, .06); Y[:, 0] += r[:, 0] * luar * t; Y[:, 2] += r[:, 2] * .26 * t; return Y
+celana["X"] = lebar(celana["X"])
+jersey = longgar(jersey, lambda X: .004 + .010 * (1 - hl(1.0, 1.32, X[:, 1])) * (np.abs(X[:, 0]) < .24) + .006 * hl(.26, .36, np.abs(X[:, 0])))
+kaki = tri(potong(badan, (np.abs(B[FV][:, :, 0]) < .3).all(1) & (B[FV][:, :, 1] < .5).all(1)))
+kaus = iris(dict(kaki, X=B + normB * .0035), .445 - B[:, 1])
+kaus = iris(kaus, kaus["X"][:, 1] - .05)
+sepatu = pasang(tempel("shoes_shoes05")); pl = pulau(sepatu["F"], len(sepatu["X"]))
+for r_ in np.unique(pl[sepatu["F"][:, 0]]): print("pulau sepatu", (pl == r_).sum(), sepatu["X"][pl == r_].min(0).round(3), sepatu["X"][pl == r_].max(0).round(3))
+rajut = np.array([sepatu["X"][pl == pl[f_[0]]][:, 1].max() > .15 for f_ in sepatu["F"]]); sepatu = tri(potong(sepatu, ~rajut)); y = sepatu["X"][:, 1]; y0 = y.min(); print("sepatu dasar", y0.round(4), "atas", y.max().round(3))
+sepatu["X"][:, 1] = np.where(y < .1, .002 + (y - y0) * (.1 - .002) / (.1 - y0), y)
+kepala = iris(tri(potong(badan, (B[FV][:, :, 1] > 1.30).all(1) & (np.abs(B[FV][:, :, 0]) < .22).all(1))), B[:, 1] - 1.40)
+lengan = iris(tri(potong(badan, (np.abs(B[FV][:, :, 0]) > .2).all(1) & (B[FV][:, :, 1] > 1.2).all(1))), np.abs(B[:, 0]) - .27)
+paha = iris(tri(potong(badan, (np.abs(B[FV][:, :, 0]) < .3).all(1) & (B[FV][:, :, 1] < .9).all(1))), .76 - B[:, 1])
+paha = iris(paha, paha["X"][:, 1] - .42)
+paha["X"] = paha["X"] - normal(paha["X"], paha["T"]) * (.016 * hl(.60, .67, paha["X"][:, 1]))[:, None]      # di balik celana dikecilkan supaya tidak menembus
+def ringan(d, sisa):
+    """Kurangi segitiga; tiap sudut baru mengambil uv dan bobot dari titik lama terdekat di pulau uv yang sama."""
+    import fast_simplification as fs
+    pakai = np.unique(d["T"]); ke = np.full(len(d["X"]), -1); ke[pakai] = np.arange(len(pakai)); X, T = d["X"][pakai], ke[d["T"]]
+    X2, T2 = fs.simplify(X.astype("f"), T.astype("i4"), 1 - sisa); X2 = X2.astype(float)
+    pu = pulau(d["TU"], len(d["uv"])); pt = pu[d["TU"][:, 0]]; dekat = cKDTree(d["X"][d["T"]].mean(1)).query(X2[T2].mean(1))[1]; pl2 = pt[dekat]
+    TU2 = np.zeros_like(T2, dtype=int)
+    for p_ in np.unique(pl2):
+        q = pt == p_; tv, tu = d["T"][q].ravel(), d["TU"][q].ravel(); m_ = pl2 == p_; TU2[m_] = tu[cKDTree(d["X"][tv]).query(X2[T2[m_]].reshape(-1, 3))[1]].reshape(-1, 3)
+    return dict(d, X=X2, W=d["W"][pakai][cKDTree(X).query(X2)[1]], T=T2.astype(int), TU=TU2)
+lengan = ringan(lengan, .42)
+mata = tri(pasang(tempel("eyes_low-poly"))); bulu = tri(pasang(tempel("eyelashes_eyelashes01"))); gigi = tri(pasang(tempel("teeth_teeth_base"))); alis = tri(pasang(tempel("eyebrows_eyebrow008")))
+RAMBUT = {k: tri(pasang(tempel("hair_" + k))) for k in ("short01", "short02", "short04", "afro01")}
+
+# ------------------------------------------------------------------ satukan titik per (posisi, uv) lalu hitung normal, bayangan sudut, dan tipisnya daging
+def jadi(d, morf=None, halus=None):
+    X, T, U = d["X"], d["T"], d["TU"]; nr = normal(X, T) if halus is None else halus
+    kunci, inv = np.unique(np.c_[T.ravel(), U.ravel()], axis=0, return_inverse=True); inv = inv.reshape(-1)
+    o = dict(P=X[kunci[:, 0]], N=nr[kunci[:, 0]], UV=np.c_[d["uv"][kunci[:, 1], 0], 1 - d["uv"][kunci[:, 1], 1]], W=d["W"][kunci[:, 0]], T=inv.reshape(-1, 3), asal=kunci[:, 0])
+    if morf is not None:
+        o["M"] = {}
+        for n_, D in morf.items(): o["M"][n_] = (D[kunci[:, 0]], normal(X + D, T)[kunci[:, 0]] - nr[kunci[:, 0]])
+    return o
+import trimesh
+def jarak(P, D):   # jarak sampai sinar membentur sesuatu
+    L = np.full(len(P), np.inf); titik, ir, _ = ADEGAN.ray.intersects_location(P, D, multiple_hits=False); np.minimum.at(L, ir, np.linalg.norm(titik - P[ir], axis=1)); return L
+def sudut(P, Nr, n=40, jauh=.22):
+    rng = np.random.default_rng(1); a = rng.normal(size=(n, 3)); a = N(a); o = np.zeros(len(P))
+    for k in range(n):
+        D = N(Nr * 1.02 + a[k]); L = jarak(P + Nr * .0015, D); o += np.clip(L / jauh, 0, 1) ** .5
+    return o / n
+def tipis(P, Nr): L = jarak(P - Nr * .0008, -Nr); return np.clip(1 - (L - .003) / .016, 0, 1)
+def kepala_penuh(D):  # geseran untuk titik hasil irisan ikut nol di leher bawah
+    return np.r_[D, np.zeros((len(kepala["X"]) - len(D), 3))]
+MK = {k: kepala_penuh(v) for k, v in MORF.items()}
+nk = normal(kepala["X"], kepala["T"]); nk[:len(normB)] = np.where((B[:, 1] > 1.42)[:, None], normB, nk[:len(normB)])
+hasil = {"kepala": jadi(kepala, MK), "lengan": jadi(lengan), "paha": jadi(paha), "Jersey": jadi(jersey), "Celana": jadi(celana), "Kaos kaki": jadi(kaus), "Sepatu": jadi(sepatu), "Mata": jadi(mata),
+         "Bulu": jadi(bulu, {k: np.einsum("vk,vkj->vj", bulu["q"], v[bulu["r"]]) for k, v in MORF.items()}), "Gigi": jadi(gigi, {k: np.einsum("vk,vkj->vj", gigi["q"], v[gigi["r"]]) for k, v in MORF.items()})}
+tk = hasil["kepala"]["T"]; print({k: (len(v["P"]), len(v["T"])) for k, v in hasil.items()}, {k: len(v["T"]) for k, v in RAMBUT.items()})
+semua, off = [], 0
+for k in ("kepala", "lengan", "paha", "Jersey", "Celana", "Kaos kaki", "Sepatu"): semua.append(trimesh.Trimesh(hasil[k]["P"], hasil[k]["T"], process=False))
+ADEGAN = trimesh.util.concatenate(semua)
+for k, o in hasil.items():
+    P, Nr = o["P"], o["N"]; ao = sudut(P, Nr) if k not in ("Bulu", "Gigi", "Mata") else np.ones(len(P)); C = np.ones((len(P), 4))
+    if k in ("kepala", "lengan", "paha"):
+        tp = tipis(P, Nr); tepi_ = (P[:, 1] < 1.44) if k == "kepala" else np.zeros(len(P), bool); tp[tepi_] = 0
+        if k != "kepala": tp *= np.abs(P[:, 0]) > .72 if k == "lengan" else 0
+        minyak = np.exp(-(P[:, 0] / .022) ** 2) * hl(1.60, 1.66, P[:, 1]) * hl(.06, .10, P[:, 2]) + .6 * np.exp(-((np.abs(P[:, 0]) - .042) / .015) ** 2 - ((P[:, 1] - eL[1] + .03) / .018) ** 2) * (P[:, 2] > .05) if k == "kepala" else np.zeros(len(P))
+        C[:, 0], C[:, 1], C[:, 2] = ao, tp, np.clip(minyak, 0, 1)
+    elif k in ("Jersey", "Celana", "Kaos kaki"):
+        C[:, 0] = np.clip(P[:, 2] * 2.5 + .5, 0, 1); C[:, 1] = ao; y = P[:, 1]
+        C[:, 2] = {"Jersey": np.maximum(1 - hl(.95, 1.28, y), .8 * hl(.24, .38, np.abs(P[:, 0]))), "Celana": 1 - hl(.63, .92, y), "Kaos kaki": 0 * y}[k]
+        if k == "Jersey":      # jarak dari tepi leher, untuk kerah
+            e_ = np.sort(np.concatenate([jersey["T"][:, [0, 1]], jersey["T"][:, [1, 2]], jersey["T"][:, [2, 0]]]), 1); e_, n_ = np.unique(e_, axis=0, return_counts=True); q_ = jersey["X"][np.unique(e_[n_ == 1])]; q_ = q_[(q_[:, 1] > 1.4) & (np.abs(q_[:, 0]) < .16)]
+            C[:, 3] = 1 - np.clip(cKDTree(q_).query(P)[0] / .05, 0, 1); print("tepi leher", len(q_), q_.min(0).round(3), q_.max(0).round(3), "punggung z", P[(np.abs(P[:, 0]) < .1) & (np.abs(P[:, 1] - 1.3) < .05), 2].min().round(3))
+    else: C[:, 0] = ao
+    o["C"] = C
+
+# ------------------------------------------------------------------ tulis GLB
+class Tulis:
+    def __init__(s): s.b = bytearray(); s.acc, s.bv, s.mesh, s.mat, s.nm = [], [], [], [], {}
+    def a(s, x, jenis, minmax=False, norm=False):
+        x = np.ascontiguousarray(x); s.b += b"\0" * (-len(s.b) % 4); s.bv.append({"buffer": 0, "byteOffset": len(s.b), "byteLength": x.nbytes}); s.b += x.tobytes()
+        d = {"bufferView": len(s.bv) - 1, "componentType": {"f": 5126, "H": 5123, "I": 5125, "B": 5121}[x.dtype.char], "count": len(x), "type": jenis}
+        if minmax: d["min"], d["max"] = x.min(0).tolist(), x.max(0).tolist()
+        if norm: d["normalized"] = True
+        s.acc.append(d); return len(s.acc) - 1
+    def material(s, n):
+        if n not in s.nm: s.nm[n] = len(s.mat); s.mat.append({"name": n, "pbrMetallicRoughness": {"metallicFactor": 0}})
+        return s.nm[n]
+    def prim(s, o, mat, kulit=True):
+        A = {"POSITION": s.a(o["P"].astype("f"), "VEC3", True), "NORMAL": s.a(N(o["N"]).astype("f"), "VEC3"), "TEXCOORD_0": s.a(o["UV"].astype("f"), "VEC2")}
+        if mat in ("Jersey", "Celana", "Kaos kaki"): A["TEXCOORD_1"] = s.a(o["P"][:, :2].astype("f"), "VEC2")
+        if "C" in o: A["COLOR_0"] = s.a((np.clip(o["C"], 0, 1) * 255 + .5).astype("B"), "VEC4", norm=True)
+        if kulit:
+            i4 = np.argsort(-o["W"], 1)[:, :4]; w4 = np.take_along_axis(o["W"], i4, 1); w4 /= w4.sum(1, keepdims=True); i4[w4 == 0] = 0
+            A["JOINTS_0"] = s.a(i4.astype("H"), "VEC4"); A["WEIGHTS_0"] = s.a(w4.astype("f"), "VEC4")
+        p = {"attributes": A, "indices": s.a(o["T"].ravel().astype("H" if len(o["P"]) < 65535 else "I"), "SCALAR"), "material": s.material(mat)}
+        if "M" in o: p["targets"] = [{"POSITION": s.a(a.astype("f"), "VEC3", True), "NORMAL": s.a(b_.astype("f"), "VEC3")} for a, b_ in o["M"].values()]
+        return p
+    def simpan(s, path, nodes, scene, skins=None, anim=None):
+        s.b += b"\0" * (-len(s.b) % 4)
+        j = {"asset": {"version": "2.0", "generator": "bikin_pemain.py"}, "scene": 0, "scenes": [{"name": "Scene", "nodes": scene}], "nodes": nodes, "meshes": s.mesh, "materials": s.mat, "accessors": s.acc, "bufferViews": s.bv, "buffers": [{"byteLength": len(s.b)}]}
+        if skins: j["skins"] = skins
+        if anim: j["animations"] = anim
+        t = json.dumps(j, separators=(",", ":")).encode(); t += b" " * (-len(t) % 4)
+        open(path, "wb").write(struct.pack("<4sII", b"glTF", 2, 28 + len(t) + len(s.b)) + struct.pack("<I4s", len(t), b"JSON") + t + struct.pack("<I4s", len(s.b), b"BIN\0") + bytes(s.b))
+        print(path, len(s.b) // 1024, "KB")
+def gabung(a, b_):
+    o = {k: np.concatenate([a[k], b_[k]]) for k in ("P", "N", "UV", "W", "C")}; o["T"] = np.concatenate([a["T"], b_["T"] + len(a["P"])]); return o
+G2 = Tulis(); nodes = [dict(n_) for n_ in G["nodes"]]
+lama = [i for i, n_ in enumerate(nodes) if "mesh" in n_]; rig = next(i for i, n_ in enumerate(nodes) if n_["name"] == "Rig")
+buang = set(lama); ganti = {}; baru = []
+for i, n_ in enumerate(nodes):
+    if i not in buang: ganti[i] = len(baru); baru.append(n_)
+for n_ in baru:
+    if "children" in n_: n_["children"] = [ganti[c] for c in n_["children"] if c in ganti]
+def simpul(nama, prims, morf=None):
+    m_ = {"name": nama, "primitives": prims}
+    if morf: m_["extras"] = {"targetNames": morf}; m_["weights"] = [0.0] * len(morf)
+    G2.mesh.append(m_); baru.append({"name": nama, "mesh": len(G2.mesh) - 1, "skin": 0}); baru[ganti[rig]]["children"].append(len(baru) - 1)
+simpul("Kepala", [G2.prim(hasil["kepala"], "Kulit")], list(MORF))
+simpul("Badan", [G2.prim(gabung(hasil["lengan"], hasil["paha"]), "Kulit")] + [G2.prim(hasil[k], k) for k in ("Jersey", "Celana", "Kaos kaki", "Sepatu")])
+simpul("Mata", [G2.prim(hasil["Mata"], "Mata")])
+simpul("Rinci", [G2.prim(hasil["Bulu"], "Bulu"), G2.prim(hasil["Gigi"], "Gigi")], list(MORF))
+skin = {"name": SK.get("name", "Rig"), "joints": [ganti[i] for i in SK["joints"]], "inverseBindMatrices": G2.a(IBM.astype("f"), "MAT4")}
+anim = []       # klip yang tersimpan di GLB (kepalan tangan) ikut dibawa
+for an in G.get("animations", []):
+    sm = [{"input": G2.a(akses(x["input"]).ravel().copy(), "SCALAR"), "output": G2.a(akses(x["output"]).copy(), G["accessors"][x["output"]]["type"]), "interpolation": x.get("interpolation", "LINEAR")} for x in an["samplers"]]
+    for x in sm: t_ = np.frombuffer(bytes(G2.b), "<f4", G2.acc[x["input"]]["count"], G2.bv[G2.acc[x["input"]]["bufferView"]]["byteOffset"]); G2.acc[x["input"]].update(min=[float(t_.min())], max=[float(t_.max())])
+    anim.append({"name": an["name"], "samplers": sm, "channels": [{"sampler": c["sampler"], "target": {"node": ganti[c["target"]["node"]], "path": c["target"]["path"]}} for c in an["channels"] if c["target"]["node"] in ganti]})
+print("klip:", [x["name"] for x in anim])
+G2.simpan(GLB, baru, [ganti[i] for i in G["scenes"][0]["nodes"]], [skin], anim)
+R2 = Tulis(); rn = []
+for k, d in RAMBUT.items():
+    o = jadi(d); R2.mesh.append({"name": k, "primitives": [R2.prim(o, "Rambut", False)]}); rn.append({"name": k, "mesh": len(R2.mesh) - 1})
+R2.simpan(os.path.join(os.path.dirname(GLB), "rambut.glb"), rn, list(range(len(rn))))
+
+# ------------------------------------------------------------------ tekstur
+from PIL import Image, ImageFilter
+from scipy import ndimage as nd
+T_ = os.path.join(os.path.dirname(GLB), "pemain") + "/"; os.makedirs(T_, exist_ok=True); L_ = 2048
+def gambar(f, mode="RGB", l=None):
+    i = Image.open(ARA + "textures/" + f).convert(mode); return i if l is None else i.resize((l, l), Image.LANCZOS)
+def raster(o, nilai, l=L_):   # lukis nilai titik ke peta UV
+    out = np.zeros((l, l, nilai.shape[1]), "f"); ada = np.zeros((l, l), bool); uv = o["UV"] * l - .5
+    for t in o["T"]:
+        a, b_, c = uv[t]; x0, y0 = np.floor(np.minimum(np.minimum(a, b_), c)).astype(int); x1, y1 = np.ceil(np.maximum(np.maximum(a, b_), c)).astype(int)
+        x0, y0 = max(x0, 0), max(y0, 0); x1, y1 = min(x1, l - 1), min(y1, l - 1)
+        if x1 < x0 or y1 < y0: continue
+        yy, xx = np.mgrid[y0:y1 + 1, x0:x1 + 1]; det = (b_[1] - c[1]) * (a[0] - c[0]) + (c[0] - b_[0]) * (a[1] - c[1])
+        if abs(det) < 1e-12: continue
+        l1 = ((b_[1] - c[1]) * (xx - c[0]) + (c[0] - b_[0]) * (yy - c[1])) / det; l2 = ((c[1] - a[1]) * (xx - c[0]) + (a[0] - c[0]) * (yy - c[1])) / det; l3 = 1 - l1 - l2
+        m_ = (l1 > -.01) & (l2 > -.01) & (l3 > -.01); out[yy[m_], xx[m_]] = l1[m_][:, None] * nilai[t[0]] + l2[m_][:, None] * nilai[t[1]] + l3[m_][:, None] * nilai[t[2]]; ada[yy[m_], xx[m_]] = True
+    return out, ada
+ada = np.zeros((L_, L_), bool); pos = np.zeros((L_, L_, 3), "f")
+for k in ("kepala", "lengan", "paha"):
+    r_, a_ = raster(hasil[k], hasil[k]["P"]); pos[a_] = r_[a_]; ada |= a_
+# alis: helai alis diproyeksikan dari depan ke kulit
+ga = np.asarray(gambar(pak("proxies/eyebrows_eyebrow008.pack")[0]["material"]["diffuse"], "RGBA"), "f") / 255; ja = jadi(alis); lapis = np.zeros((L_, L_, 4), "f")
+ys, xs = np.nonzero(ada & (pos[..., 2] > .06) & (np.abs(pos[..., 1] - eL[1] - .02) < .03)); Q = pos[ys, xs]
+for t in ja["T"]:
+    a, b_, c = ja["P"][t][:, :2]; det = (b_[1] - c[1]) * (a[0] - c[0]) + (c[0] - b_[0]) * (a[1] - c[1])
+    if abs(det) < 1e-12: continue
+    l1 = ((b_[1] - c[1]) * (Q[:, 0] - c[0]) + (c[0] - b_[0]) * (Q[:, 1] - c[1])) / det; l2 = ((c[1] - a[1]) * (Q[:, 0] - c[0]) + (a[0] - c[0]) * (Q[:, 1] - c[1])) / det; l3 = 1 - l1 - l2
+    m_ = (l1 > -.001) & (l2 > -.001) & (l3 > -.001)
+    if not m_.any(): continue
+    u = l1[m_][:, None] * ja["UV"][t[0]] + l2[m_][:, None] * ja["UV"][t[1]] + l3[m_][:, None] * ja["UV"][t[2]]; H_, W_ = ga.shape[:2]
+    g_ = ga[np.clip((u[:, 1] * H_).astype(int), 0, H_ - 1), np.clip((u[:, 0] * W_).astype(int), 0, W_ - 1)]; lama_ = lapis[ys[m_], xs[m_]]; lapis[ys[m_], xs[m_]] = np.where((g_[:, 3] > lama_[:, 3])[:, None], g_, lama_)
+aa = nd.gaussian_filter(lapis[..., 3], .7)[..., None]; print("alis texel", int((aa > .3).sum()))
+pakai = nd.binary_dilation(ada, iterations=10)
+for f, n_ in (("skin_young_asian_male.jpg", "kulit_a"), ("skin_young_african_male.jpg", "kulit_b")):
+    c = np.asarray(gambar(f), "f") / 255; rt = np.median(c[ada], 0)
+    if n_ == "kulit_a":     # kulit kepala: cukuran rapat berwarna hitam, bukan cokelat
+        b_ = np.asarray(gambar("skin_young_african_male.jpg"), "f") / 255; ix = nd.distance_transform_edt(~ada, return_distances=False, return_indices=True); lb = (b_ @ np.array([.3, .6, .1], "f"))[ix[0], ix[1]]; ps = pos[ix[0], ix[1]]     # isi celah antarpulau supaya tidak ada garis sambungan
+        kl = nd.gaussian_filter(np.clip((np.median(lb[ada]) * .8 - nd.gaussian_filter(lb, 9)) / .05, 0, 1) * (ps[..., 1] > eL[1] - .02) * (ps[..., 2] < eL[2] - .012 + .5 * np.maximum(ps[..., 1] - eL[1] - .035, 0)), 9)
+        serat = c.mean(-1, keepdims=True) / nd.gaussian_filter(c.mean(-1), 6)[..., None]; c = c * (1 - .8 * kl[..., None]) + .8 * kl[..., None] * np.array([.115, .095, .085]) * serat ** 2
+    c = c * (1 - aa * .85) + np.array([.07, .05, .04]) * aa * .85; c = np.where(pakai[..., None], c, rt)
+    Image.fromarray((c * 255).astype("u1")).save(T_ + n_ + ".jpg", quality=93, subsampling=0); print(n_, rt.round(3))
+    if n_ == "kulit_a": lum = c @ np.array([.3, .6, .1], "f")
+# relief: pori dan kerutan dari terang-gelap foto, ditambah pori halus acak
+rng = np.random.default_rng(4); pori = nd.gaussian_filter(rng.normal(size=(L_, L_)), .9, mode="wrap"); pori = -np.clip(pori / pori.std() - .6, 0, 2.5)
+h = (nd.gaussian_filter(lum, .8) - nd.gaussian_filter(lum, 9)) * 26 + pori * .22; h = nd.gaussian_filter(h, .5) * nd.gaussian_filter(pakai.astype("f"), 3)
+gx, gy = nd.sobel(h, 1) / 8, nd.sobel(h, 0) / 8; nn = N(np.dstack([-gx, gy, np.ones_like(h)])); Image.fromarray(((nn * .5 + .5) * 255 + .5).astype("u1")).save(T_ + "kulit_n.png")
+gambar("outfit_male_casualsuit06_normal.jpg").save(T_ + "kain_n.png")
+gambar("outfit_shoes05.jpg").save(T_ + "sepatu.jpg", quality=93); gambar("eyes_brown.png", "RGB", 512).save(T_ + "mata.jpg", quality=95)
+gambar("eyelashes_eyelashes01.png", "RGBA", 512).save(T_ + "bulu.png"); gambar("teeth_teeth_base.png", "RGB", 512).save(T_ + "gigi.jpg", quality=92)
+for k in RAMBUT:     # warna rambut diatur di permainan; yang disimpan helai terang-gelapnya
+    g_ = np.asarray(gambar("hair_%s.png" % k, "RGBA", 1024), "f") / 255; l_ = g_[..., :3].mean(-1); m_ = g_[..., 3] > .5; a_, b_ = np.percentile(l_[m_], [2, 98]); l_ = np.clip((l_ - a_) / (b_ - a_), 0, 1) * .85 + .15
+    d_, ix = nd.distance_transform_edt(~m_, return_indices=True); l_ = l_[ix[0], ix[1]]
+    Image.fromarray((np.dstack([l_, l_, l_, g_[..., 3]]) * 255).astype("u1")).save(T_ + "rambut_%s.png" % k)
+print({f: os.path.getsize(T_ + f) // 1024 for f in sorted(os.listdir(T_)) if not f.endswith(".import")})

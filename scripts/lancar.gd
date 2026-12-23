@@ -18,6 +18,8 @@ func _init(vp: Viewport) -> void:
 	_vp = vp
 	skala = clampf(Settings.skala_3d, TERKECIL, 1.0)
 	_vp.scaling_3d_scale = skala
+	# pemain di kejauhan memakai jaring yang lebih sederhana
+	_vp.mesh_lod_threshold = 2.0 if Settings.quality > 0 else 4.0
 	RenderingServer.viewport_set_measure_render_time(_vp.get_viewport_rid(), Settings.show_fps)
 
 func langkah(dt_nyata: float) -> void:

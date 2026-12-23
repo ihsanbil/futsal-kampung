@@ -9,12 +9,10 @@ extends CharacterBody3D
 
 const MODEL := preload("res://assets/pemain.glb")
 const GERAKAN := preload("res://assets/gerakan.res")
-const KAIN := preload("res://shaders/kain.gdshader")
-const KULIT := preload("res://shaders/kulit.gdshader")
 const FONT := preload("res://assets/font/BowlbyOne-Regular.ttf")
 const Efek = preload("res://scripts/fx.gd")
 const Lembut = preload("res://scripts/lembut.gd")
-const LIPATAN := preload("res://assets/bahan/kain.png")
+const Rupa = preload("res://scripts/rupa.gd")
 const Lirik = preload("res://scripts/lirik.gd")
 
 const CYCLE := 0.8        # semua siklus langkah 24 bingkai pada 30 fps
@@ -80,6 +78,7 @@ var anim: AnimationPlayer
 var tree: AnimationTree
 var lirik = null
 var lembut = null
+var _rupa = null
 var gait_phase := 0.0
 var lapis_lengan := ""     # "pesawat" atau "pegang" atau kosong
 var tegang := 0.0          # 0 santai, 1 kuda-kuda
@@ -100,71 +99,10 @@ var _lean_v := Vector2.ZERO
 var _nomor_l: Label3D
 var _nama_l: Label3D
 
-static var _mat_cache := {}
-
 # ------------------------------------------------------------------ penampilan
-static func _kain(warna: Color, aksen: Color, bagian: int, motif: int) -> ShaderMaterial:
-	var ck := "kain%s%s%d%d" % [warna.to_html(), aksen.to_html(), bagian, motif]
-	if not _mat_cache.has(ck):
-		var m := ShaderMaterial.new()
-		m.shader = KAIN
-		m.set_shader_parameter("warna", warna)
-		m.set_shader_parameter("aksen", aksen)
-		m.set_shader_parameter("bagian", bagian)
-		m.set_shader_parameter("motif", motif)
-		m.set_shader_parameter("kain", LIPATAN)
-		_mat_cache[ck] = m
-	return _mat_cache[ck]
-
-static func _polos(src: Material, warna: Color, jenis := 0.0) -> ShaderMaterial:
-	var ck := "polos%d%s" % [src.get_instance_id(), warna.to_html()]
-	if not _mat_cache.has(ck):
-		var m := ShaderMaterial.new()
-		m.shader = KULIT
-		m.set_shader_parameter("warna", warna)
-		m.set_shader_parameter("jenis", jenis)
-		if src is BaseMaterial3D and (src as BaseMaterial3D).albedo_texture != null:
-			m.set_shader_parameter("gambar", (src as BaseMaterial3D).albedo_texture)
-		_mat_cache[ck] = m
-	return _mat_cache[ck]
-
-const KULIT_NADA := [Color(1.0, 0.97, 0.94), Color(0.86, 0.8, 0.76), Color(0.94, 0.89, 0.86), Color(0.76, 0.69, 0.64), Color(0.9, 0.85, 0.8)]
-const RAMBUT := [Color("1a1412"), Color("17120f"), Color("2b1a12"), Color("141414"), Color("8a4b1c")]
-const SEPATU := [Color("f4f4f4"), Color("ff7a00"), Color("22c0d6"), Color("ffd21f"), Color("e83e8c")]
-
 ## Seragam, warna kulit, rambut, sepatu, kepalan tangan, dan proporsi badan.
 static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
-	var jersey: Color = w.get("Jersey", Color("c8102e"))
-	var aksen: Color = w.get("Aksen", Color("ffc21a"))
-	var motif: int = w.get("Motif", 0)
-	var gundul := benih % 5 == 3
-	for mi in root.find_children("*", "MeshInstance3D", true, false):
-		var m3: MeshInstance3D = mi
-		for i in m3.mesh.get_surface_count():
-			var src: Material = m3.mesh.surface_get_material(i)
-			if src == null:
-				continue
-			var out: Material = null
-			match src.resource_name:
-				"Jersey":
-					out = _kain(jersey, aksen, 0, motif)
-				"Celana":
-					out = _kain(w.get("Celana", Color("f4f4f4")), aksen, 1, 0)
-				"Kaos kaki":
-					out = _kain(w.get("Kaos kaki", jersey), aksen, 2, 0)
-				"Kulit":
-					out = _polos(src, KULIT_NADA[benih % KULIT_NADA.size()])
-				"Sepatu":
-					out = _polos(src, SEPATU[(benih * 3 + 1) % SEPATU.size()], 2.0)
-				"Rambut":
-					out = _polos(src, Color("5a4032") if gundul else RAMBUT[benih % RAMBUT.size()], 1.0)
-				"MI_Hair_1":
-					out = _polos(src, RAMBUT[benih % RAMBUT.size()].lightened(0.25) * 2.2, 1.0)
-					m3.visible = not gundul
-				"Mata":
-					out = _polos(src, Color.WHITE, 2.0)
-			if out != null:
-				m3.set_surface_override_material(i, out)
+	Rupa.dandani(root, w, benih)
 	var sk: Skeleton3D = root.find_children("*", "Skeleton3D", true, false)[0]
 	# jari setengah menggenggam; tidak pernah disentuh klip gerakan
 	var ap := find_anim(root)
@@ -207,7 +145,7 @@ static func _tulisan(sk: Skeleton3D, y: float, ukuran: float) -> Label3D:
 	l.shaded = false
 	l.double_sided = false
 	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	var target := Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, deg_to_rad(-6.0)), Vector3(0, y, -0.158))
+	var target := Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, deg_to_rad(-6.0)), Vector3(0, y, -0.126 if y < 1.35 else -0.112))
 	at.add_child(l)
 	l.transform = sk.get_bone_global_rest(sk.find_bone("spine_03")).affine_inverse() * target
 	return l
@@ -220,6 +158,7 @@ func setup(g, t: int, r: int, colors: Dictionary, benih := 0) -> void:
 	model = MODEL.instantiate()
 	add_child(model)
 	dandani(model, colors, benih)
+	_rupa = model.get_node("Rupa")
 	model.rotation.y = PI
 	anim = pasang_gerakan(model)
 	gait_phase = fposmod(benih * 0.37, 1.0)
@@ -608,6 +547,7 @@ func _update_anim(dt: float) -> void:
 	tree.set("parameters/bola/blend_amount", _ball_w)
 	tree.set("parameters/bergerak/blend_amount", _move_w)
 	tree.set("parameters/lapis/blend_amount", _lapis_w)
+	_rupa.ekspresi = _raut(s)
 	lirik.sasaran = game.ball.global_position
 	lirik.kuat = 0.0 if (slide_t > 0.0 or dive_t > 0.0 or stun > 0.3 or lapis_lengan == "pegang" or game.celebrate_p == self) else 1.0
 	lembut.tapak = Settings.quality > 0 and slide_t <= 0.0 and dive_t <= 0.0 and stun < 0.5
@@ -616,6 +556,20 @@ func _update_anim(dt: float) -> void:
 		if _dust_t <= 0.0:
 			_dust_t = 0.3
 			Efek.dust(game, global_position + facing * -0.2)
+
+## Raut muka menurut apa yang sedang dialami.
+func _raut(s: float) -> String:
+	if game.celebrate_p == self:
+		return "teriak"
+	if game.state == "goal":
+		return "senang" if game.celebrate_p != null and game.celebrate_p.team == team else "kaget"
+	if stun > 0.3:
+		return "kaget"
+	if siap or slide_t > 0.0 or dive_t > 0.0 or rebut_t > 0.0:
+		return "garang"
+	if stamina < 0.4:
+		return "ngos"
+	return "fokus" if s > 4.0 or tegang > 0.5 else "biasa"
 
 ## Skala waktu siklus supaya telapak tidak meluncur pada kecepatan ini.
 static func _irama(v: Vector2, laju: float) -> float:

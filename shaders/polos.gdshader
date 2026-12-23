@@ -1,0 +1,30 @@
+shader_type spatial;
+// Mata, gigi, dan sepatu bertekstur. Bagian putih sepatu diwarnai; bagian gelap (sol, jaring) tetap gelap.
+render_mode specular_schlick_ggx;
+
+uniform sampler2D gambar : source_color, filter_linear_mipmap;
+uniform vec3 warna : source_color = vec3(1.0);
+uniform int jenis = 0;          // 0 mata, 1 gigi, 2 sepatu
+
+void fragment() {
+	vec3 c = texture(gambar, UV).rgb;
+	if (jenis == 0) {
+		ALBEDO = c * 0.72;
+		ROUGHNESS = 0.06;
+		SPECULAR = 0.7;
+		// setitik pantulan langit supaya mata terlihat hidup walau di tempat teduh
+		vec3 r = reflect(-VIEW, NORMAL);
+		vec3 atas = normalize((VIEW_MATRIX * vec4(0.35, 0.75, 0.55, 0.0)).xyz);
+		EMISSION = vec3(0.9) * smoothstep(0.965, 0.985, dot(r, atas));
+	} else if (jenis == 1) {
+		ALBEDO = c * 0.8;
+		ROUGHNESS = 0.25;
+	} else {
+		float t = dot(c, vec3(0.3, 0.6, 0.1));
+		ALBEDO = mix(vec3(t) * 1.1, warna * clamp(t * 1.75, 0.0, 1.15), smoothstep(0.12, 0.3, t));
+		ROUGHNESS = 0.42;
+		SPECULAR = 0.45;
+		AO = COLOR.r;
+		AO_LIGHT_AFFECT = 0.4;
+	}
+}

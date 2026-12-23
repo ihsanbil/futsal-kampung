@@ -4,7 +4,7 @@ extends Control
 const UI = preload("res://scripts/ui.gd")
 
 var baris := []        # [teks, ukuran, warna, tepi atau null]
-var kain := UI.KAIN
+var kain := Color("1c2738")
 var tali := 60.0
 var _t := 0.0
 

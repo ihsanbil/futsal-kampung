@@ -58,7 +58,7 @@ func _init() -> void:
 		idx[sk.get_bone_name(i)] = i
 	var rekaman: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/rekaman.json"))
 	var lib := AnimationLibrary.new()
-	for c in _klip() + [{"nama": "joging", "ulang": true}, {"nama": "rem_ka"}, {"nama": "rem_ki"}]:
+	for c in _klip() + _klip_gaya() + [{"nama": "joging", "ulang": true}, {"nama": "rem_ka"}, {"nama": "rem_ki"}]:
 		if REKAM.has(c["nama"]):
 			c = REKAM[c["nama"]].merged({"nama": c["nama"], "ulang": c.get("ulang", false)})
 			var isi: Array = rekaman[c["dari"]]["bingkai"]
@@ -73,6 +73,12 @@ func _init() -> void:
 			if c["ulang"] and c["durasi"] < 1.0:
 				_laju_tapak(c)
 		lib.add_animation(c["nama"], _bake(c))
+	# titik kena bola, untuk LINTAS di player.gd
+	for u in [["angkat", 0.36], ["juggling", 0.0], ["juggling", 0.6], ["juggling", 1.2], ["juggling", 1.95], ["salto", 0.625], ["pelangi", 0.27], ["pelangi", 0.4]]:
+		for c in _klip():
+			if c["nama"] == u[0]:
+				var g := _kerangka(_di(c["kunci"], u[1]), c.get("fk", false))
+				print("KENA %s %.2f: ujung kanan %.2v, ujung kiri %.2v, lutut kanan %.2v, panggul %.2v, kepala %.2v" % [u[0], u[1], g["ball_r"].origin, g["ball_l"].origin, g["calf_r"].origin, g["pelvis"].origin, g["Head"].origin])
 	var err := ResourceSaver.save(lib, OUT, ResourceSaver.FLAG_COMPRESS)
 	print("GERAKAN: ", lib.get_animation_list().size(), " klip, simpan ", error_string(err))
 	m.free()
@@ -116,6 +122,8 @@ func _kerangka(P: Dictionary, fk: bool) -> Dictionary:
 	var chest := prev_b
 	var ch_o: Vector3 = G["spine_03"].origin
 	var condong: float = (P["pp"] + P["sp"]) * -0.72
+	if P["pp"] < -110.0:       # berputar penuh di udara: imbangan kepala mengikuti putaran, bukan menumpuk
+		condong = -41.0 * sin(deg_to_rad(P["pp"] + P["sp"]))
 	var nb := chest * _rot((P["hp"] + condong) * 0.45, P["hw"] * 0.45, P["hr"] * 0.45)
 	var hb := chest * _rot(P["hp"] + condong, P["hw"], P["hr"])
 	var no: Vector3 = ch_o + chest * (rest["neck_01"].origin - rest["spine_03"].origin)
@@ -390,6 +398,8 @@ func _bake(c: Dictionary) -> Animation:
 	var fk: bool = c.get("fk", false)
 	var n := int(round(dur * FPS))
 	a.length = dur
+	if c.has("bola"):
+		a.set_meta("bola", c["bola"])
 	a.loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
 	var tr := {}
 	var lastq := {}
@@ -689,6 +699,111 @@ static func _k_gocek_tarik() -> Array:
 		[0.52, {"py": -0.09, "pp": 9.0, "sp": 8.0, "pw": 0.0, "R_z": 0.08, "R_y": 0.0, "R_p": 0.0, "L_z": 0.0, "L_y": 0.0, "L_p": 0.0, "l_h": 8.0, "l_a": 20.0, "r_h": 6.0, "r_a": 20.0, "l_e": 30.0, "r_e": 30.0, "hp": 4.0}],
 	])
 
+## Elastico: bola dicolek punggung kaki ke luar lalu disambar balik ke dalam oleh kaki yang sama.
+static func _k_elastico(ke_kiri: bool) -> Array:
+	var a := [
+		[0.0, {"py": -0.13, "pp": 11.0, "sp": 9.0, "px": 0.02, "L_x": 0.14, "L_z": -0.02, "R_x": -0.12, "R_z": 0.24, "R_y": 0.07, "R_w": 0.0, "l_h": 14.0, "l_a": 56.0, "l_e": 42.0, "r_h": 4.0, "r_a": 60.0, "r_e": 36.0, "hp": 14.0}],
+		[0.13, {"py": -0.2, "px": -0.06, "pw": -14.0, "pr": -9.0, "sr": -7.0, "hr": 5.0, "R_x": -0.38, "R_z": 0.34, "R_y": 0.1, "R_w": -14.0, "R_p": 14.0, "l_a": 72.0, "l_h": 26.0, "r_a": 66.0}],
+		[0.24, {"py": -0.22, "px": 0.0, "pw": 12.0, "pr": 3.0, "sr": 4.0, "R_x": -0.12, "R_z": 0.36, "R_y": 0.09, "R_w": 58.0, "R_p": -4.0, "L_p": 18.0, "r_h": 30.0}],
+		[0.34, {"py": -0.17, "px": 0.09, "pw": 18.0, "pr": 10.0, "hr": 0.0, "L_x": 0.36, "L_z": 0.2, "L_y": 0.07, "L_p": 0.0, "R_x": 0.06, "R_z": 0.2, "R_y": 0.05, "R_w": 34.0, "r_h": 40.0, "l_h": -20.0, "l_a": 46.0}],
+		[0.5, {"py": -0.09, "px": 0.0, "pp": 9.0, "sp": 8.0, "pw": 0.0, "pr": 0.0, "sr": 0.0, "L_x": 0.13, "L_z": 0.0, "L_y": 0.0, "R_x": -0.13, "R_z": 0.1, "R_y": 0.02, "R_p": 0.0, "R_w": 10.0, "l_h": 8.0, "l_a": 20.0, "r_h": 4.0, "r_a": 20.0, "l_e": 32.0, "r_e": 32.0, "hp": 4.0}],
+	]
+	return _kunci(a if ke_kiri else _cermin(a))
+
+## Roulette: injak bola, tarik, badan berputar penuh, kaki satunya menarik bola lagi. Putaran badan dikerjakan player.gd.
+static func _k_putar(ke_kiri: bool) -> Array:
+	var a := [
+		[0.0, {"py": -0.12, "pp": 8.0, "sp": 8.0, "L_x": 0.13, "L_z": -0.04, "R_x": -0.08, "R_z": 0.28, "R_y": 0.17, "l_h": 24.0, "l_a": 58.0, "r_h": -10.0, "r_a": 62.0, "l_e": 36.0, "r_e": 36.0, "hp": 16.0}],
+		[0.13, {"py": -0.16, "pp": 5.0, "R_z": 0.16, "R_y": 0.18, "L_p": 24.0, "sw": 16.0, "l_h": -24.0, "l_a": 76.0, "r_h": 40.0, "r_a": 60.0}],
+		[0.26, {"py": -0.17, "pr": 6.0, "R_x": -0.14, "R_z": -0.06, "R_y": 0.0, "R_p": 18.0, "L_x": 0.1, "L_z": -0.1, "L_y": 0.18, "L_p": 0.0, "hw": 26.0, "l_h": -34.0, "r_h": 46.0}],
+		[0.4, {"py": -0.16, "pr": -4.0, "L_x": 0.08, "L_z": 0.02, "L_y": 0.18, "R_p": 28.0, "hw": 34.0, "l_a": 70.0}],
+		[0.54, {"py": -0.13, "pr": 0.0, "sw": 6.0, "L_x": 0.12, "L_z": 0.2, "L_y": 0.03, "R_z": -0.16, "R_y": 0.07, "R_p": 32.0, "hw": 8.0, "l_h": -8.0, "l_a": 46.0, "r_h": 24.0, "r_a": 42.0}],
+		[0.68, {"py": -0.09, "pp": 9.0, "sw": 0.0, "L_x": 0.13, "L_z": 0.0, "L_y": 0.0, "R_x": -0.13, "R_z": 0.08, "R_y": 0.0, "R_p": 0.0, "hw": 0.0, "l_h": 8.0, "l_a": 20.0, "r_h": 6.0, "r_a": 20.0, "l_e": 30.0, "r_e": 30.0, "hp": 2.0}],
+	]
+	return _kunci(a if ke_kiri else _cermin(a))
+
+## Pelangi: bola digulung ke tumit lalu dicungkil melewati kepala sendiri.
+static func _k_pelangi() -> Array:
+	return _kunci([
+		[0.0, {"py": -0.11, "pp": 10.0, "sp": 8.0, "L_x": 0.12, "L_z": 0.1, "R_x": -0.06, "R_z": 0.3, "R_y": 0.16, "l_h": 10.0, "l_a": 44.0, "r_h": 6.0, "r_a": 46.0, "l_e": 40.0, "r_e": 40.0, "hp": 14.0}],
+		[0.14, {"py": -0.16, "pp": 15.0, "sp": 12.0, "R_z": 0.0, "R_y": 0.1, "R_x": -0.05, "R_p": 24.0, "L_x": 0.07, "L_z": 0.12, "l_a": 62.0, "r_a": 62.0}],
+		[0.27, {"py": -0.12, "pp": 22.0, "sp": 14.0, "R_x": -0.1, "R_z": -0.1, "R_y": 0.12, "R_p": 30.0, "L_x": 0.07, "L_z": -0.06, "L_y": 0.12, "L_p": 26.0, "l_h": -26.0, "r_h": -26.0, "l_a": 70.0, "r_a": 70.0}],
+		[0.4, {"py": -0.07, "pp": 26.0, "sp": 6.0, "R_z": 0.12, "R_y": 0.0, "R_p": 0.0, "L_x": 0.09, "L_z": -0.42, "L_y": 0.5, "L_p": 74.0, "l_h": 30.0, "r_h": -40.0, "l_a": 66.0, "hp": -16.0}],
+		[0.56, {"py": -0.09, "pp": 14.0, "R_z": -0.08, "R_p": 24.0, "L_z": 0.1, "L_y": 0.2, "L_p": 10.0, "l_h": -10.0, "l_a": 40.0, "r_h": 26.0, "r_a": 36.0, "hp": -22.0}],
+		[0.7, {"py": -0.09, "pp": 10.0, "sp": 8.0, "R_x": -0.13, "R_z": -0.1, "R_p": 20.0, "L_x": 0.13, "L_z": 0.22, "L_y": 0.0, "L_p": 0.0, "l_h": -14.0, "l_a": 24.0, "r_h": 18.0, "r_a": 24.0, "hp": -16.0}],
+	])
+
+const KENA_KANAN := {"py": -0.06, "px": 0.05, "pp": 0.0, "sp": 12.0, "pw": 6.0, "sr": 0.0, "pr": 0.0, "L_x": 0.11, "L_y": 0.0, "L_z": -0.02, "L_p": 0.0, "L_w": 14.0, "R_x": -0.09, "R_y": 0.3, "R_z": 0.32, "R_p": -4.0, "R_w": 4.0,
+	"l_h": 30.0, "l_a": 58.0, "l_e": 42.0, "r_h": -14.0, "r_a": 50.0, "r_e": 46.0, "l_t": 0.0, "r_t": 0.0, "hp": 14.0}
+
+## Mengangkat bola: diinjak, ditarik, lalu dicungkil ujung kaki sampai setinggi kaki untuk sentuhan pertama.
+static func _k_angkat() -> Array:
+	return _kunci([
+		[0.0, {"py": -0.09, "px": 0.03, "pp": 8.0, "sp": 10.0, "R_x": -0.09, "R_z": 0.3, "R_y": 0.17, "l_h": 14.0, "l_a": 40.0, "r_h": 0.0, "r_a": 40.0, "l_e": 42.0, "r_e": 42.0, "hp": 18.0}],
+		[0.15, {"py": -0.13, "R_z": 0.06, "R_y": 0.17, "R_p": 8.0, "l_a": 52.0, "r_a": 50.0}],
+		[0.24, {"R_z": 0.04, "R_y": 0.0, "R_p": -6.0}],
+		[0.36, {"py": -0.07, "pp": 2.0, "R_z": 0.3, "R_y": 0.2, "R_p": -14.0, "l_h": 28.0, "r_h": -14.0}],
+		[0.54, {"py": -0.1, "R_z": 0.06, "R_y": 0.02, "R_p": 0.0}],
+		[0.7, {"py": -0.09, "px": 0.05, "R_z": 0.12, "R_y": 0.12}],
+		[0.85, KENA_KANAN],
+	])
+
+## Juggling berulang: kaki kanan (0), kaki kiri (0,6), paha kanan (1,2), kepala (1,95), kembali ke kaki kanan (2,7).
+static func _k_juggling() -> Array:
+	var kiri: Dictionary = _cermin([[0.0, KENA_KANAN]])[0][1]
+	var turun := {"R_x": -0.13, "R_y": 0.0, "R_z": 0.0, "R_p": 0.0, "R_w": 10.0, "L_x": 0.13, "L_y": 0.0, "L_z": 0.0, "L_p": 0.0, "L_w": 10.0}
+	return _kunci([
+		[0.0, KENA_KANAN],
+		[0.1, {"R_y": 0.24, "R_z": 0.3}],
+		[0.26, turun.merged({"py": -0.1, "px": 0.0, "pw": 0.0, "l_h": 8.0, "r_h": 6.0})],
+		[0.44, {"py": -0.09, "px": -0.05, "L_y": 0.12, "L_z": 0.12}],
+		[0.6, kiri],
+		[0.7, {"L_y": 0.24, "L_z": 0.3}],
+		[0.86, turun.merged({"py": -0.1, "px": 0.0, "pw": 0.0, "l_h": 6.0, "r_h": 8.0})],
+		[1.04, {"py": -0.08, "px": 0.05, "R_y": 0.24, "R_z": 0.14, "R_p": 16.0}],
+		[1.2, {"py": -0.05, "pp": -7.0, "sp": 12.0, "R_x": -0.1, "R_y": 0.44, "R_z": 0.36, "R_p": 24.0, "l_h": 34.0, "l_a": 62.0, "r_h": -22.0, "r_a": 54.0, "hp": 12.0}],
+		[1.34, {"R_y": 0.34, "R_z": 0.3}],
+		[1.52, turun.merged({"py": -0.1, "px": 0.0, "pp": 4.0, "l_h": 10.0, "r_h": 10.0, "l_a": 50.0, "r_a": 50.0, "hp": -8.0})],
+		[1.74, {"py": -0.2, "pp": 6.0, "sp": 8.0, "R_x": -0.15, "L_x": 0.15, "l_h": -14.0, "r_h": -14.0, "l_a": 46.0, "r_a": 46.0, "hp": -24.0}],
+		[1.95, {"py": 0.0, "pp": 2.0, "sp": 0.0, "L_p": 24.0, "R_p": 24.0, "l_h": 24.0, "r_h": 24.0, "l_a": 60.0, "r_a": 60.0, "hp": -14.0}],
+		[2.16, {"py": -0.12, "pp": 4.0, "sp": 8.0, "L_p": 0.0, "R_p": 0.0, "l_h": 8.0, "r_h": 8.0, "hp": 0.0}],
+		[2.5, {"py": -0.09, "px": 0.05, "L_x": 0.11, "R_y": 0.1, "R_z": 0.1, "hp": 12.0}],
+		[2.7, KENA_KANAN],
+	])
+
+## Tendangan salto: membelakangi gawang, melompat mundur, kaki kanan menyabit bola di atas kepala (kena bola di 0,66 detik, sesudah pegas peralihan).
+static func _k_salto() -> Array:
+	return _kunci([
+		[0.0, {"pp": 6.0, "sp": 8.0, "L_h": 14.0, "L_k": 28.0, "R_h": 14.0, "R_k": 28.0, "l_h": 10.0, "l_a": 44.0, "r_h": 10.0, "r_a": 44.0, "hp": -10.0}],
+		[0.22, {"pp": 16.0, "sp": 12.0, "L_h": 58.0, "L_k": 88.0, "L_f": -26.0, "R_h": 50.0, "R_k": 84.0, "R_f": -26.0, "l_h": -40.0, "r_h": -40.0, "l_a": 36.0, "r_a": 36.0, "hp": -34.0}],
+		[0.38, {"pp": -26.0, "sp": -8.0, "L_h": 92.0, "L_k": 82.0, "L_f": 10.0, "R_h": -6.0, "R_k": 14.0, "R_f": 44.0, "l_h": 70.0, "r_h": 40.0, "l_a": 60.0, "r_a": 60.0, "air": 0.06, "hp": -10.0}],
+		[0.5, {"pp": -78.0, "sp": 4.0, "L_h": 112.0, "L_k": 34.0, "R_h": 38.0, "R_k": 88.0, "R_f": 40.0, "l_h": -10.0, "r_h": -20.0, "l_a": 78.0, "r_a": 78.0, "l_e": 18.0, "r_e": 18.0, "air": 0.62}],
+		[0.625, {"pp": -104.0, "sp": 12.0, "L_h": 42.0, "L_k": 44.0, "R_h": 112.0, "R_k": 6.0, "R_f": 30.0, "l_h": -44.0, "r_h": -50.0, "l_a": 70.0, "r_a": 70.0, "air": 0.78, "hp": -4.0}],
+		[0.76, {"pp": -106.0, "sp": 22.0, "L_h": 34.0, "L_k": 60.0, "R_h": 128.0, "R_k": 22.0, "air": 0.5, "hp": 0.0}],
+		[0.98, {"pp": -92.0, "sp": 26.0, "L_h": 48.0, "L_k": 70.0, "L_f": 10.0, "R_h": 74.0, "R_k": 40.0, "l_h": -30.0, "r_h": -30.0, "l_a": 58.0, "r_a": 58.0, "l_e": 30.0, "r_e": 30.0, "air": 0.0, "hp": 2.0}],
+		[1.2, {"pp": -84.0, "sp": 30.0, "L_h": 56.0, "L_k": 96.0, "R_h": 50.0, "R_k": 60.0, "l_h": -36.0, "r_h": -36.0}],
+		[1.45, {"pp": -34.0, "sp": 38.0, "pr": 10.0, "L_h": 88.0, "L_a": 12.0, "L_k": 124.0, "L_f": 0.0, "R_h": 80.0, "R_k": 98.0, "R_f": 0.0, "l_h": -30.0, "l_a": 34.0, "l_e": 14.0, "r_h": 30.0, "r_a": 34.0, "hp": 0.0}],
+		[1.66, {"pp": 20.0, "sp": 22.0, "pr": 0.0, "L_h": 70.0, "L_a": 8.0, "L_k": 90.0, "L_f": -16.0, "R_h": 34.0, "R_k": 66.0, "l_h": 24.0, "l_a": 26.0, "l_e": 40.0, "r_h": 0.0, "r_a": 26.0, "r_e": 40.0}],
+		[1.9, {"pp": 6.0, "sp": 8.0, "L_h": 16.0, "L_a": 5.0, "L_k": 26.0, "L_f": 0.0, "R_h": 12.0, "R_k": 24.0, "l_h": 8.0, "l_a": 16.0, "r_h": 8.0, "r_a": 16.0}],
+	])
+
+## Salto ke belakang untuk merayakan gol, mendarat lalu merentangkan tangan.
+static func _k_salto_gol() -> Array:
+	var dua := func(h: float, k: float, f: float) -> Dictionary: return {"L_h": h, "R_h": h, "L_k": k, "R_k": k, "L_f": f, "R_f": f}
+	var tangan := func(h: float, a: float, e: float) -> Dictionary: return {"l_h": h, "r_h": h, "l_a": a, "r_a": a, "l_e": e, "r_e": e}
+	return _kunci([
+		[0.0, {"pp": 5.0, "sp": 6.0}.merged(dua.call(14.0, 26.0, -8.0)).merged(tangan.call(50.0, 20.0, 20.0))],
+		[0.24, {"pp": 24.0, "sp": 16.0, "hp": -10.0}.merged(dua.call(74.0, 102.0, -30.0)).merged(tangan.call(-52.0, 16.0, 10.0))],
+		[0.4, {"pp": -14.0, "sp": -10.0, "air": 0.04, "hp": -12.0}.merged(dua.call(-4.0, 6.0, 46.0)).merged(tangan.call(168.0, 12.0, 8.0))],
+		[0.54, {"pp": -96.0, "sp": 14.0, "air": 0.72, "hp": 0.0}.merged(dua.call(82.0, 104.0, 30.0)).merged(tangan.call(96.0, 14.0, 40.0))],
+		[0.68, {"pp": -204.0, "sp": 30.0, "air": 0.9, "hp": 14.0}.merged(dua.call(112.0, 128.0, 30.0)).merged(tangan.call(72.0, 14.0, 66.0))],
+		[0.82, {"pp": -300.0, "sp": 14.0, "air": 0.5, "hp": 0.0}.merged(dua.call(66.0, 70.0, 10.0)).merged(tangan.call(60.0, 44.0, 40.0))],
+		[0.94, {"pp": -346.0, "sp": 12.0, "air": 0.0}.merged(dua.call(38.0, 46.0, -8.0)).merged(tangan.call(40.0, 62.0, 24.0))],
+		[1.06, {"pp": -336.0, "sp": 18.0}.merged(dua.call(72.0, 98.0, -32.0)).merged(tangan.call(20.0, 58.0, 20.0))],
+		[1.36, {"pp": -364.0, "sp": -6.0, "hp": -10.0, "L_a": 10.0, "R_a": 10.0}.merged(dua.call(4.0, 8.0, 0.0)).merged(tangan.call(26.0, 118.0, 12.0))],
+		[1.9, {"pp": -365.0, "sp": -8.0}],
+	])
+
 static func _k_sapu() -> Array:
 	# tekel sapu: jatuh ke pinggul kiri, kaki kanan lurus ke depan, tangan kiri menahan, lalu bangkit
 	return _kunci([
@@ -774,6 +889,231 @@ static func _k_kecewa() -> Array:
 		[2.6, {"py": -0.2, "sp": 26.0}],
 	])
 
+# ------------------------------------------------------------------ gocekan (gaya.gd)
+# Kunci: [detik, pose, bola]. bola = [kiri, tinggi, maju, lengkung], ditulis bersama pose kaki supaya selalu bertemu.
+# Semua ditulis untuk keluar ke kiri; versi kanan dicerminkan.
+const AWAL := {"py": -0.13, "pp": 10.0, "sp": 9.0, "L_x": 0.14, "R_x": -0.13, "l_h": 14.0, "l_a": 52.0, "l_e": 42.0, "r_h": 4.0, "r_a": 54.0, "r_e": 40.0, "hp": 13.0}
+const USAI := {"py": -0.09, "px": 0.0, "pz": 0.0, "pp": 9.0, "sp": 8.0, "pw": 0.0, "pr": 0.0, "sw": 0.0, "sr": 0.0, "hw": 0.0, "hr": 0.0, "hp": 4.0,
+	"L_x": 0.13, "L_y": 0.0, "L_z": 0.0, "L_p": 0.0, "L_w": 10.0, "R_x": -0.13, "R_y": 0.02, "R_z": 0.1, "R_p": 0.0, "R_w": 10.0,
+	"l_h": 8.0, "l_a": 20.0, "l_e": 32.0, "l_t": 10.0, "r_h": 4.0, "r_a": 20.0, "r_e": 32.0, "r_t": 10.0}
+const LARI1 := {"py": -0.1, "pp": 13.0, "sp": 8.0, "L_x": 0.12, "L_z": 0.32, "L_y": 0.03, "L_p": -6.0, "R_x": -0.12, "R_z": -0.3, "R_y": 0.12, "R_p": 40.0, "l_h": -26.0, "l_a": 24.0, "l_e": 70.0, "r_h": 34.0, "r_a": 24.0, "r_e": 70.0}
+const LARI2 := {"py": -0.1, "pp": 13.0, "sp": 8.0, "R_x": -0.12, "R_z": 0.32, "R_y": 0.03, "R_p": -6.0, "L_x": 0.12, "L_z": -0.3, "L_y": 0.12, "L_p": 40.0, "r_h": -26.0, "r_a": 24.0, "r_e": 70.0, "l_h": 34.0, "l_a": 24.0, "l_e": 70.0}
+const LANTAI := 0.105
+
+static func _g_gaya() -> Dictionary:
+	var ganda := [
+		[0.0, AWAL, [0.0, LANTAI, 0.42]],
+		[0.1, {"R_x": 0.06, "R_z": 0.46, "R_y": 0.27, "pw": 12.0, "l_h": 30.0}],
+		[0.2, {"R_x": -0.36, "R_z": 0.38, "R_y": 0.14, "R_w": 24.0, "py": -0.19, "px": -0.06, "pr": -10.0, "pw": -10.0, "hr": 5.0, "r_a": 66.0}, [0.0, LANTAI, 0.44]],
+		[0.3, {"R_x": -0.32, "R_z": 0.12, "R_y": 0.0, "R_w": 20.0}],
+		[0.4, {"L_x": -0.05, "L_z": 0.48, "L_y": 0.27, "pw": -14.0, "pr": 0.0, "px": -0.03, "hr": 0.0, "r_h": 30.0, "l_h": -6.0}],
+		[0.5, {"L_x": 0.36, "L_z": 0.4, "L_y": 0.14, "L_w": 24.0, "px": 0.05, "pr": 10.0, "pw": 10.0, "hr": -5.0, "l_a": 66.0}, [0.0, LANTAI, 0.44]],
+		[0.6, {"L_x": 0.32, "L_z": 0.16, "L_y": 0.0, "L_w": 20.0}]]
+	var angkat := [
+		[0.0, {"py": -0.1, "pp": 9.0, "sp": 10.0, "R_x": -0.09, "R_z": 0.28, "R_y": 0.17, "l_h": 14.0, "l_a": 46.0, "r_h": 0.0, "r_a": 46.0, "l_e": 42.0, "r_e": 42.0, "hp": 16.0}, [-0.09, LANTAI, 0.42]],
+		[0.13, {"py": -0.14, "R_z": 0.05, "R_y": 0.17, "R_p": 8.0}, [-0.08, LANTAI, 0.2]],
+		[0.21, {"R_z": 0.04, "R_y": 0.0, "R_p": -6.0}, [-0.09, 0.12, 0.27]]]
+	var pinggang := {"l_h": -20.0, "r_h": -22.0, "l_a": 46.0, "r_a": 46.0, "l_e": 98.0, "r_e": 96.0, "l_t": 66.0, "r_t": 66.0}
+	var tunduk := {"py": -0.2, "pp": 50.0, "sp": 30.0, "hp": -10.0, "L_x": 0.18, "R_x": -0.18, "R_z": 0.0, "R_y": 0.0, "R_p": 0.0, "l_h": 12.0, "r_h": 12.0, "l_a": 84.0, "r_a": 84.0, "l_e": 8.0, "r_e": 8.0}
+	return {
+		"stepover": ganda + [
+			[0.68, {"R_x": -0.1, "R_z": 0.24, "R_y": 0.05, "R_w": 50.0, "pr": 4.0}, [0.02, LANTAI, 0.42]],
+			[0.8, USAI, [0.16, LANTAI, 0.46]]],
+		"fenomeno": ganda.map(func(k: Array) -> Array: return [k[0] * 0.85] + k.slice(1)) + [
+			[0.6, {"R_x": -0.14, "R_z": 0.24, "R_y": 0.05, "R_w": 56.0, "px": -0.05, "pr": -6.0, "py": -0.2}, [0.0, LANTAI, 0.42]],
+			[0.72, {"R_x": 0.02, "R_z": 0.34, "R_y": 0.08, "px": 0.1, "pr": 13.0, "pw": 18.0, "L_x": 0.3, "L_z": -0.12, "L_p": 34.0, "r_h": 44.0, "l_h": -30.0}, [0.2, LANTAI, 0.62]],
+			[0.84, LARI1.merged({"px": 0.03, "pr": 5.0, "pw": 0.0}), [0.18, LANTAI, 0.66]],
+			[0.96, USAI, [0.08, LANTAI, 0.5]]],
+		"feint": [
+			[0.0, AWAL, [0.0, LANTAI, 0.4]],
+			[0.14, {"px": -0.1, "py": -0.2, "pr": -13.0, "sr": -12.0, "hr": 8.0, "R_x": -0.42, "R_z": 0.16, "R_w": 26.0, "L_p": 16.0, "l_a": 70.0, "r_h": -16.0}, [0.0, LANTAI, 0.4]],
+			[0.26, {"px": -0.11, "py": -0.23}, [0.02, LANTAI, 0.4]],
+			[0.38, {"px": 0.07, "pr": 8.0, "sr": 4.0, "hr": 0.0, "L_x": 0.02, "L_z": 0.22, "L_y": 0.05, "L_p": 0.0, "L_w": -12.0, "R_x": -0.2, "R_p": 30.0, "R_z": 0.0, "r_h": 34.0, "l_h": -18.0}, [0.15, LANTAI, 0.36]],
+			[0.52, USAI, [0.16, LANTAI, 0.46]]],
+		"hocus": [
+			[0.0, AWAL, [-0.08, LANTAI, 0.36]],
+			[0.13, {"R_x": -0.22, "R_z": 0.28, "R_y": 0.07, "R_w": 30.0, "px": 0.05, "pw": -10.0}, [-0.09, LANTAI, 0.34]],
+			[0.26, {"R_x": -0.1, "R_z": -0.12, "R_y": 0.08, "R_w": 54.0, "L_x": 0.13, "L_z": 0.16, "pw": 22.0, "py": -0.2, "l_a": 70.0, "r_h": 34.0}, [0.02, LANTAI, -0.08]],
+			[0.37, {"R_x": 0.16, "R_z": -0.2, "R_y": 0.06, "px": 0.0}, [0.32, LANTAI, -0.06]],
+			[0.5, {"L_x": 0.42, "L_z": 0.04, "L_y": 0.06, "L_w": 50.0, "R_x": -0.1, "R_z": -0.12, "R_p": 26.0, "pw": 4.0, "px": -0.02}, [0.32, LANTAI, 0.14]],
+			[0.66, USAI, [0.12, LANTAI, 0.46]]],
+		"mcgeady": [
+			[0.0, AWAL.merged({"R_x": -0.05, "R_z": 0.28, "R_y": 0.17}, true), [-0.05, LANTAI, 0.36]],
+			[0.14, {"R_z": 0.18, "L_p": 20.0, "sw": -14.0, "l_a": 76.0, "l_h": 40.0, "r_h": -24.0, "r_a": 70.0}, [-0.02, LANTAI, 0.27]],
+			[0.3, {"R_x": -0.24, "R_z": 0.08, "R_y": 0.07, "R_w": -10.0, "pr": -6.0, "hw": -30.0}, [0.05, LANTAI, 0.22]],
+			[0.46, {"R_x": -0.16, "R_z": -0.04, "R_y": 0.0, "R_p": 20.0, "L_p": 0.0, "L_x": 0.12, "L_z": 0.12, "L_y": 0.1, "hw": -34.0, "pr": 0.0}, [0.14, LANTAI, 0.26]],
+			[0.6, {"L_z": 0.22, "L_y": 0.02, "R_z": -0.16, "R_y": 0.07, "R_p": 32.0, "hw": -8.0, "sw": 0.0}, [0.14, LANTAI, 0.38]],
+			[0.74, USAI, [0.08, LANTAI, 0.46]]],
+		"berba": [
+			[0.0, AWAL, [-0.08, LANTAI, 0.4]],
+			[0.14, {"R_x": -0.02, "R_z": 0.26, "R_y": 0.05, "R_w": -16.0, "pw": -16.0, "l_h": 34.0}, [-0.12, LANTAI, 0.42]],
+			[0.3, {"R_x": -0.16, "R_z": -0.04, "R_w": 10.0, "R_y": 0.0, "L_p": 24.0, "sw": 18.0, "hw": 24.0, "l_a": 74.0, "r_a": 72.0, "py": -0.18}, [-0.6, LANTAI, 0.7]],
+			[0.48, {"L_x": 0.12, "L_z": 0.2, "L_y": 0.06, "L_p": 0.0, "R_z": -0.2, "R_p": 32.0, "hw": 34.0}, [-0.85, LANTAI, 0.95]],
+			[0.66, LARI2.merged({"sw": 0.0, "hw": 6.0, "pw": 0.0}), [-0.5, LANTAI, 0.95]],
+			[0.86, USAI, [-0.05, LANTAI, 0.5]]],
+		"chop": [
+			[0.0, AWAL.merged({"L_z": 0.12, "R_z": -0.16, "R_p": 30.0}, true), [0.0, LANTAI, 0.42]],
+			[0.13, {"py": -0.03, "L_y": 0.1, "R_y": 0.18, "R_z": -0.1, "pw": -20.0, "l_h": 46.0, "l_a": 68.0, "r_h": -30.0}, [0.0, LANTAI, 0.4]],
+			[0.24, {"py": -0.1, "R_x": 0.0, "R_z": 0.2, "R_y": 0.07, "R_w": 62.0, "R_p": 0.0, "L_x": 0.18, "L_z": 0.3, "L_y": 0.14, "pw": 24.0, "sw": 10.0}, [0.12, LANTAI, 0.24]],
+			[0.36, {"py": -0.2, "R_x": 0.16, "R_z": 0.02, "L_y": 0.0, "L_z": 0.16, "pr": 9.0, "l_h": -10.0, "r_h": 30.0}, [0.4, LANTAI, 0.06]],
+			[0.5, USAI, [0.45, LANTAI, 0.02]]],
+		"toe": [
+			[0.0, AWAL, [0.0, LANTAI, 0.42]],
+			[0.09, {"R_x": -0.14, "R_z": 0.3, "R_y": 0.12, "R_p": 40.0, "pw": -12.0}, [0.0, LANTAI, 0.42]],
+			[0.17, {"R_x": -0.12, "R_z": 0.34, "R_y": 0.04, "R_p": 44.0, "R_w": 40.0, "py": -0.21, "L_p": 14.0, "l_a": 70.0}, [0.0, LANTAI, 0.38]],
+			[0.28, {"R_x": 0.08, "R_z": 0.18, "R_p": 20.0, "pw": 22.0, "px": 0.05, "pr": 9.0, "L_x": 0.24, "r_h": 34.0}, [0.32, LANTAI, 0.18]],
+			[0.42, USAI, [0.45, LANTAI, 0.03]]],
+		"palsu_tembak": [
+			[0.0, AWAL, [0.0, LANTAI, 0.42]],
+			[0.13, {"R_z": -0.46, "R_y": 0.42, "R_p": 62.0, "pw": -24.0, "L_z": 0.08, "l_h": 44.0, "l_a": 68.0, "r_h": -46.0, "hp": 6.0}],
+			[0.24, {"R_z": -0.34, "R_y": 0.32, "pw": -14.0}, [0.0, LANTAI, 0.42]],
+			[0.33, {"R_x": -0.1, "R_z": 0.24, "R_y": 0.1, "R_p": 0.0, "R_w": 50.0, "pw": 8.0, "l_h": 6.0, "r_h": 6.0}],
+			[0.42, {"R_x": -0.14, "R_z": 0.32, "R_y": 0.05, "R_w": 64.0, "pw": 14.0, "py": -0.2}, [0.0, LANTAI, 0.4]],
+			[0.51, {"R_x": 0.08, "R_z": 0.26, "px": 0.07, "pr": 8.0, "L_x": 0.3, "L_z": 0.06, "L_y": 0.05, "r_h": 34.0}, [0.24, LANTAI, 0.36]],
+			[0.64, USAI, [0.18, LANTAI, 0.44]]],
+		"palsu_oper": [
+			[0.0, AWAL, [0.04, LANTAI, 0.4]],
+			[0.1, {"L_x": 0.16, "L_z": -0.24, "L_y": 0.14, "L_w": 48.0, "L_p": 16.0, "pw": 14.0, "hw": -30.0, "r_h": 26.0}],
+			[0.2, {"L_x": 0.04, "L_z": 0.34, "L_y": 0.27, "L_w": 62.0, "L_p": 0.0, "pw": -12.0}, [0.04, LANTAI, 0.4]],
+			[0.29, {"L_x": -0.11, "L_z": 0.3, "L_y": 0.05, "L_w": -8.0, "px": -0.05, "hw": -10.0}, [0.04, LANTAI, 0.4]],
+			[0.38, {"L_x": 0.12, "L_z": 0.3, "px": 0.06, "pr": 8.0, "R_p": 30.0, "R_z": -0.06, "hw": 0.0, "l_h": -16.0, "r_h": 30.0}, [0.27, LANTAI, 0.4]],
+			[0.52, USAI, [0.18, LANTAI, 0.46]]],
+		"gulir": [
+			[0.0, AWAL.merged({"R_x": -0.14, "R_z": 0.22, "R_y": 0.14}, true), [-0.12, LANTAI, 0.34]],
+			[0.11, {"R_x": -0.13, "R_z": 0.27, "R_y": 0.17}, [-0.12, LANTAI, 0.34]],
+			[0.29, {"R_x": 0.18, "px": 0.08, "pr": 7.0, "L_x": 0.32, "L_z": -0.02, "L_p": 12.0, "l_a": 72.0, "r_h": 26.0}, [0.2, LANTAI, 0.34]],
+			[0.38, {"R_x": 0.06, "R_z": 0.14, "R_y": 0.05, "L_x": 0.36, "L_z": 0.16, "L_p": 0.0}, [0.22, LANTAI, 0.38]],
+			[0.5, USAI, [0.12, LANTAI, 0.46]]],
+		"tumit": [
+			[0.0, AWAL, [0.0, LANTAI, 0.3]],
+			[0.13, {"R_x": -0.05, "R_z": 0.42, "R_y": 0.05, "L_z": -0.08, "L_p": 18.0, "py": -0.17}, [0.0, LANTAI, 0.24]],
+			[0.24, {"R_x": -0.03, "R_z": 0.26, "R_p": -8.0, "pw": -10.0}, [0.02, LANTAI, 0.06]],
+			[0.34, {"R_z": 0.16, "R_y": 0.0, "R_x": -0.13, "L_x": 0.07, "L_z": -0.28, "L_y": 0.06, "L_p": 10.0}, [0.06, LANTAI, -0.06]],
+			[0.45, {"L_z": 0.24, "L_y": 0.1, "L_p": 6.0, "R_z": -0.1, "R_p": 28.0, "pw": 14.0, "pp": 14.0, "r_h": 36.0, "l_h": -26.0}, [0.06, LANTAI, 0.5]],
+			[0.62, USAI, [0.0, LANTAI, 0.62]]],
+		"panna": [
+			[0.0, AWAL, [0.0, LANTAI, 0.4]],
+			[0.12, {"R_x": -0.1, "R_z": 0.28, "R_y": 0.04, "R_w": 64.0, "pw": 8.0, "l_h": 26.0}, [0.0, LANTAI, 0.44]],
+			[0.24, {"R_x": 0.0, "R_z": 0.42, "R_y": 0.1, "px": 0.06, "pr": 8.0}, [-0.16, LANTAI, 1.0]],
+			[0.4, LARI1.merged({"px": 0.08, "pr": 10.0, "pw": 0.0, "R_w": 10.0}), [-0.5, LANTAI, 1.5]],
+			[0.6, LARI2.merged({"px": 0.0, "pr": 0.0}), [-0.45, LANTAI, 1.2]],
+			[0.82, USAI, [0.0, LANTAI, 0.52]]],
+		"palsu_pelangi": [
+			[0.0, AWAL.merged({"L_z": 0.1, "R_x": -0.06, "R_z": 0.3, "R_y": 0.16}, true), [-0.06, LANTAI, 0.4]],
+			[0.14, {"py": -0.16, "pp": 15.0, "R_z": 0.0, "R_y": 0.1, "R_x": -0.05, "R_p": 24.0, "L_x": 0.07}, [0.0, LANTAI, 0.06]],
+			[0.27, {"pp": 20.0, "R_x": -0.1, "R_z": -0.1, "L_z": -0.06, "L_y": 0.12, "L_p": 26.0, "l_h": -26.0, "r_h": -26.0, "l_a": 70.0, "r_a": 70.0}, [0.05, 0.2, -0.14]],
+			[0.39, {"py": -0.07, "pp": 22.0, "R_z": 0.1, "R_y": 0.0, "R_p": 0.0, "L_x": 0.16, "L_z": -0.4, "L_y": 0.46, "L_p": 70.0, "hp": -20.0, "l_h": 40.0}, [0.04, LANTAI, -0.2, 0.05]],
+			[0.54, {"py": -0.2, "pp": 10.0, "L_x": 0.2, "L_z": 0.02, "L_y": 0.0, "L_p": 0.0, "R_x": -0.02, "R_z": -0.24, "R_y": 0.05, "R_w": 56.0, "pw": 22.0, "hp": 10.0}, [0.1, LANTAI, -0.16]],
+			[0.66, {"R_x": 0.18, "R_z": -0.06, "px": 0.06, "pr": 8.0, "L_x": 0.34, "L_z": 0.16}, [0.34, LANTAI, 0.12]],
+			[0.82, USAI, [0.16, LANTAI, 0.46]]],
+		"sombrero": angkat + [
+			[0.32, {"py": -0.07, "pp": 0.0, "R_z": 0.32, "R_y": 0.3, "R_p": -16.0, "l_h": 34.0, "r_h": -20.0, "hp": -6.0}, [-0.1, 0.47, 0.46]],
+			[0.46, {"py": -0.12, "pp": 10.0, "R_z": 0.24, "R_y": 0.06, "R_p": 0.0, "L_z": -0.12, "L_p": 26.0, "hp": -24.0}],
+			[0.62, LARI1.merged({"hp": -30.0})], [0.84, LARI2.merged({"hp": -20.0})],
+			[1.1, USAI, [0.0, 0.13, 0.52, 1.75]]],
+		"raja": [
+			[0.0, AWAL.merged({"R_x": -0.08, "R_z": 0.27, "R_y": 0.17}, true), [-0.07, LANTAI, 0.36]],
+			[0.14, {"R_z": 0.02, "R_y": 0.17, "L_z": 0.1, "py": -0.17}, [-0.08, LANTAI, 0.1]],
+			[0.26, {"R_x": -0.1, "R_z": -0.34, "R_y": 0.05, "R_p": 24.0, "R_w": 30.0, "pw": 16.0, "l_a": 72.0}, [-0.02, LANTAI, -0.14]],
+			[0.38, {"R_x": 0.08, "R_z": -0.22, "R_y": 0.34, "R_p": 40.0, "pw": 26.0, "pp": 16.0, "hw": 26.0, "l_h": -30.0, "r_h": 40.0}, [0.16, 0.5, -0.06]],
+			[0.54, LARI1.merged({"pw": 6.0, "hp": -24.0, "hw": 0.0, "R_w": 10.0})], [0.78, LARI2.merged({"pw": 0.0, "hp": -26.0})],
+			[1.12, USAI, [0.0, 0.13, 0.52, 1.7]]],
+		"tembok": [
+			[0.0, AWAL.merged({"R_x": -0.14, "R_z": -0.16, "R_y": 0.12, "R_w": 50.0, "R_p": 14.0}, true), [0.0, LANTAI, 0.4]],
+			[0.13, {"R_x": -0.06, "R_z": 0.28, "R_y": 0.05, "R_w": 66.0, "R_p": 0.0, "pw": 14.0}, [0.04, LANTAI, 0.42]],
+			[0.26, {"R_x": 0.08, "R_z": 0.42, "R_y": 0.16, "pw": 26.0, "hw": 20.0}],
+			[0.44, LARI1.merged({"pw": 0.0, "hw": 24.0, "R_w": 10.0})], [0.68, LARI2.merged({"hw": 24.0})],
+			[0.95, USAI, [0.0, LANTAI, 0.5]]],
+		"injak_bola": [
+			[0.0, AWAL, [0.0, LANTAI, 0.26]],
+			[0.24, {"R_x": -0.04, "R_z": 0.2, "R_y": 0.19, "py": -0.1, "pp": 12.0, "L_p": 20.0}, [0.0, LANTAI, 0.24]],
+			[0.48, {"py": 0.13, "pz": 0.2, "pp": 2.0, "sp": 4.0, "L_x": 0.07, "L_z": 0.17, "L_y": 0.2, "L_p": 0.0, "L_w": 24.0, "R_x": -0.07, "R_z": 0.17, "R_y": 0.2, "R_w": 24.0, "hp": 0.0, "l_a": 84.0, "r_a": 80.0}, [0.0, LANTAI, 0.24]],
+			[0.72, pinggang.merged({"py": 0.15, "hw": 26.0, "hp": -8.0})],
+			[1.1, {"hw": -26.0}, [0.0, LANTAI, 0.24]],
+			[1.32, {"py": -0.06, "pz": 0.04, "hw": 0.0, "L_x": 0.14, "L_y": 0.0, "L_z": -0.04, "R_y": 0.18, "R_z": 0.2, "l_a": 44.0, "r_a": 44.0, "l_e": 40.0, "r_e": 40.0, "l_t": 10.0, "r_t": 10.0}, [0.0, LANTAI, 0.28]],
+			[1.5, USAI, [0.0, LANTAI, 0.46]]],
+		"blanco": [
+			[0.0, AWAL, [0.0, LANTAI, 0.3]],
+			[0.15, {"py": -0.26, "pp": 20.0, "L_x": 0.15, "R_x": -0.15, "L_z": 0.14, "R_z": 0.14, "L_w": 0.0, "R_w": 0.0, "R_y": 0.0, "l_h": -30.0, "r_h": -30.0}, [0.0, LANTAI, 0.22]],
+			[0.32, {"py": 0.1, "pp": 16.0, "L_y": 0.42, "R_y": 0.42, "L_z": 0.12, "R_z": 0.12, "L_p": 22.0, "R_p": 22.0, "l_h": 50.0, "r_h": 50.0, "l_a": 74.0, "r_a": 74.0}, [0.0, 0.54, 0.24]],
+			[0.5, {"py": -0.22, "L_y": 0.0, "R_y": 0.0, "L_p": 0.0, "R_p": 0.0, "L_z": 0.1, "R_z": 0.1, "l_h": 10.0, "r_h": 10.0}, [0.0, LANTAI, 0.3]],
+			[0.64, USAI, [0.0, LANTAI, 0.46]]],
+		"leher": angkat + [
+			[0.32, {"py": -0.07, "pp": 0.0, "R_z": 0.3, "R_y": 0.28, "R_p": -14.0, "l_h": 34.0, "r_h": -20.0, "hp": -10.0}, [-0.1, 0.45, 0.44]],
+			[0.6, {"py": -0.12, "R_z": 0.0, "R_y": 0.0, "R_p": 0.0, "hp": -24.0, "l_a": 70.0, "r_a": 70.0}],
+			[0.98, tunduk, ["leher", 0.7]],
+			[1.35, {"sr": 5.0, "hw": 14.0}, ["leher"]],
+			[1.72, {"sr": -5.0, "hw": -14.0}, ["leher"]],
+			[1.9, {"py": -0.12, "pp": 30.0, "sp": 12.0, "sr": 0.0, "hw": 0.0, "hp": 10.0}],
+			[2.3, USAI, [0.0, LANTAI, 0.46, 0.35]]],
+		"keliling": angkat + [
+			[0.32, {"py": -0.07, "pp": 0.0, "R_z": 0.28, "R_y": 0.24, "R_p": -12.0, "l_h": 36.0, "l_a": 66.0, "r_h": -20.0, "r_a": 62.0}, [-0.1, 0.45, 0.44]],
+			[0.42, {"R_x": 0.12, "R_z": 0.34, "R_y": 0.36, "pp": -8.0}],
+			[0.54, {"R_x": 0.06, "R_z": 0.62, "R_y": 0.5, "pp": -14.0, "sp": 14.0}],
+			[0.66, {"R_x": -0.36, "R_z": 0.56, "R_y": 0.5}],
+			[0.78, {"R_x": -0.34, "R_z": 0.2, "R_y": 0.2, "pp": 0.0}],
+			[0.98, KENA_KANAN, [-0.09, 0.5, 0.45, 0.62]],
+			[1.14, {"R_y": 0.1, "R_z": 0.3}],
+			[1.34, USAI, [-0.04, LANTAI, 0.46, 0.06]]],
+		"tiktak": [
+			[0.0, AWAL, [-0.02, LANTAI, 0.3]],
+			[0.12, {"R_x": -0.18, "R_w": 50.0, "R_z": 0.22, "R_y": 0.04, "px": 0.06, "pr": 6.0, "sr": 6.0, "l_h": -20.0, "r_h": 40.0}, [-0.05, LANTAI, 0.3]],
+			[0.26, {"L_x": 0.18, "L_w": 50.0, "L_z": 0.22, "L_y": 0.04, "R_x": -0.2, "R_z": 0.04, "R_w": 20.0, "R_y": 0.0, "px": -0.06, "pr": -6.0, "sr": -6.0, "l_h": 40.0, "r_h": -20.0}, [0.05, LANTAI, 0.3]],
+			[0.4, {"R_x": -0.18, "R_w": 50.0, "R_z": 0.22, "R_y": 0.04, "L_x": 0.2, "L_z": 0.04, "L_w": 20.0, "L_y": 0.0, "px": 0.06, "pr": 6.0, "sr": 6.0, "l_h": -20.0, "r_h": 40.0}, [-0.05, LANTAI, 0.3]],
+			[0.54, {"L_x": 0.18, "L_w": 50.0, "L_z": 0.22, "L_y": 0.04, "R_x": -0.2, "R_z": 0.04, "R_w": 20.0, "R_y": 0.0, "px": -0.06, "pr": -6.0, "sr": -6.0, "l_h": 40.0, "r_h": -20.0}, [0.05, LANTAI, 0.3]],
+			[0.68, {"R_x": -0.18, "R_w": 56.0, "R_z": 0.22, "R_y": 0.04, "L_x": 0.28, "L_z": 0.08, "L_w": 20.0, "L_y": 0.0, "px": 0.07, "pr": 8.0, "sr": 4.0, "r_h": 40.0, "l_h": -20.0}, [-0.05, LANTAI, 0.3]],
+			[0.88, USAI, [0.18, LANTAI, 0.46]]],
+		"gaucho": [
+			[0.0, AWAL, [-0.08, LANTAI, 0.4]],
+			[0.12, {"R_x": -0.08, "R_z": 0.16, "R_y": 0.0, "R_p": -8.0, "py": -0.17}, [-0.08, LANTAI, 0.37]],
+			[0.24, {"R_x": -0.26, "R_z": 0.3, "R_y": 0.24, "R_w": -12.0, "px": -0.06, "pr": -9.0, "pw": -12.0, "l_a": 74.0, "r_a": 70.0}, [-0.36, 0.36, 0.42]],
+			[0.37, {"R_x": -0.42, "R_z": 0.32, "R_y": 0.26, "R_w": 54.0, "R_p": -4.0}, [-0.3, 0.38, 0.42, 0.05]],
+			[0.48, {"R_x": 0.04, "R_z": 0.3, "R_y": 0.18, "px": 0.08, "pr": 9.0, "pw": 18.0, "L_x": 0.32, "L_z": 0.06, "r_h": 40.0, "l_h": -18.0}, [0.2, 0.36, 0.46]],
+			[0.72, USAI, [0.16, LANTAI, 0.48, 0.08]]],
+		"hotstep": [
+			[0.0, AWAL, [0.0, LANTAI, 0.34]],
+			[0.1, {"R_x": -0.04, "R_z": 0.27, "R_y": 0.19, "px": 0.03, "py": -0.09, "l_h": 34.0, "r_h": -16.0}, [0.0, LANTAI, 0.34]],
+			[0.24, {"R_x": -0.13, "R_z": 0.0, "R_y": 0.0, "L_x": 0.04, "L_z": 0.27, "L_y": 0.19, "px": -0.03, "l_h": -16.0, "r_h": 34.0}],
+			[0.38, {"L_x": 0.13, "L_z": 0.0, "L_y": 0.0, "R_x": -0.04, "R_z": 0.27, "R_y": 0.19, "px": 0.03, "l_h": 34.0, "r_h": -16.0}],
+			[0.52, {"R_x": -0.13, "R_z": 0.0, "R_y": 0.0, "L_x": 0.04, "L_z": 0.27, "L_y": 0.19, "px": -0.03, "l_h": -16.0, "r_h": 34.0}, [0.0, LANTAI, 0.34]],
+			[0.66, {"L_x": 0.28, "L_z": 0.04, "L_y": 0.0, "R_x": -0.13, "R_z": 0.22, "R_y": 0.05, "R_w": 58.0, "px": 0.06, "pr": 7.0, "py": -0.18}, [0.0, LANTAI, 0.34]],
+			[0.84, USAI, [0.18, LANTAI, 0.46]]],
+		"romy": [
+			[0.0, AWAL.merged({"R_x": -0.04, "R_z": 0.27, "R_y": 0.17}, true), [-0.03, LANTAI, 0.36]],
+			[0.13, {"R_x": -0.14, "px": -0.04, "pr": -5.0}, [-0.12, LANTAI, 0.34]],
+			[0.26, {"R_x": -0.3, "R_z": 0.16, "R_y": 0.17, "px": -0.07, "pr": -9.0, "l_a": 72.0}, [-0.29, LANTAI, 0.24]],
+			[0.35, {"R_x": -0.3, "R_z": -0.06, "R_y": 0.05, "R_p": 10.0, "py": -0.18}, [-0.28, LANTAI, 0.24]],
+			[0.44, {"R_x": -0.24, "R_z": 0.3, "R_w": -4.0, "R_p": 4.0, "px": 0.05, "pr": 6.0, "pw": 12.0, "pp": 14.0, "l_h": 34.0, "r_h": -24.0}, [-0.16, LANTAI, 0.54]],
+			[0.6, USAI, [0.04, LANTAI, 0.6]]],
+	}
+
+## Bola pada jalur dalam ruang pemain; ["leher", lengkung] berarti bertumpu di tengkuk pada pose itu.
+func _jalur(keys: Array) -> Array:
+	var pose := _kunci(keys)
+	var out := []
+	for i in keys.size():
+		if keys[i].size() < 3:
+			continue
+		var b: Array = keys[i][2]
+		if b[0] is String:
+			var g := _kerangka(pose[i][1], false)
+			var n: Transform3D = g["neck_01"]
+			var o: Vector3 = n.origin.lerp(g["spine_03"].origin, 0.15) + Vector3(0, 0.185, -0.02)
+			b = [o.x, o.y, o.z, b[1] if b.size() > 1 else 0.0]
+		out.append([keys[i][0], b[0], b[1], b[2], b[3] if b.size() > 3 else 0.0])
+	return out
+
+func _klip_gaya() -> Array:
+	var out := []
+	var semua := _g_gaya()
+	for n in semua:
+		var k: Array = semua[n]
+		var bola := _jalur(k)
+		var balik := bola.map(func(b: Array) -> Array: return [b[0], -b[1], b[2], b[3], b[4]])
+		out.append({"nama": n + "_ki", "durasi": k[-1][0], "kunci": _kunci(k), "bola": bola})
+		out.append({"nama": n + "_ka", "durasi": k[-1][0], "kunci": _kunci(_cermin(k)), "bola": balik})
+	return out
+
 func _klip() -> Array:
 	return [
 		{"nama": "diam", "durasi": 3.2, "ulang": true, "fungsi": _diam},
@@ -801,6 +1141,15 @@ func _klip() -> Array:
 		{"nama": "gunting_ki", "durasi": 0.54, "kunci": _k_gocek_gunting(true)},
 		{"nama": "gunting_ka", "durasi": 0.54, "kunci": _k_gocek_gunting(false)},
 		{"nama": "tarik", "durasi": 0.52, "kunci": _k_gocek_tarik()},
+		{"nama": "elastico_ki", "durasi": 0.5, "kunci": _k_elastico(true)},
+		{"nama": "elastico_ka", "durasi": 0.5, "kunci": _k_elastico(false)},
+		{"nama": "putar_ki", "durasi": 0.68, "kunci": _k_putar(true)},
+		{"nama": "putar_ka", "durasi": 0.68, "kunci": _k_putar(false)},
+		{"nama": "pelangi", "durasi": 0.7, "kunci": _k_pelangi()},
+		{"nama": "angkat", "durasi": 0.85, "kunci": _k_angkat()},
+		{"nama": "juggling", "durasi": 2.7, "ulang": true, "kunci": _k_juggling()},
+		{"nama": "salto", "durasi": 1.9, "kunci": _k_salto(), "fk": true},
+		{"nama": "salto_gol", "durasi": 1.9, "kunci": _k_salto_gol(), "fk": true},
 		{"nama": "sapu", "durasi": 1.2, "kunci": _k_sapu(), "fk": true},
 		{"nama": "sandung", "durasi": 0.6, "kunci": _k_sandung()},
 		{"nama": "kontrol", "durasi": 0.3, "kunci": _k_kontrol()},

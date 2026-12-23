@@ -3,9 +3,14 @@ extends Node
 const Match = preload("res://scripts/match.gd")
 var m
 
+## Selama menunggu dunia 3D tidak digambar, supaya cepat di komputer tanpa kartu grafis.
 func _tunggu(d: float) -> void:
+	get_viewport().disable_3d = d > 0.06
 	for i in int(d * 60.0):
+		if i == int(d * 60.0) - 2:
+			get_viewport().disable_3d = false
 		await get_tree().physics_frame
+	get_viewport().disable_3d = false
 
 func _foto(n: String) -> void:
 	await RenderingServer.frame_post_draw
@@ -69,6 +74,55 @@ func _ready() -> void:
 					await get_tree().physics_frame
 					if m.gk_of(0).dive_t > 0.0 and m.gk_of(0).dive_t < 0.2:
 						break
+			"juggling", "salto", "pelangi", "putar", "elastico", "cungkil", "rayakan":
+				for o in m.players:
+					if o != aku and o.role != 0:
+						o.taruh(Vector3(-14.0 + o.role, 0, 8.0 if o.team == 0 else -8.0))
+				aku.taruh(Vector3(8, 0, 0), Vector3(1, 0, 0))
+				m.ball.place(Vector3(8.45, 0, 0))
+				m._give(aku)
+				m.hud.joy = Vector2.ZERO
+				var jeda := 0.13
+				if n in ["juggling", "salto", "cungkil"]:
+					m._on_press("gocek_tahan")
+					jeda = 0.29
+					await _tunggu(1.75 if n != "juggling" else 0.3)
+					if n == "salto":
+						m._on_press("tendang")
+						await _tunggu(0.4)
+						m._on_release("tendang", 0.4)
+						jeda = 0.15
+					elif n == "cungkil":
+						m.hud.joy = Vector2(1, 0)
+						m._on_release("gocek_tahan", 1.0)
+						jeda = 0.15
+				elif n == "rayakan":
+					aku.aksi("salto_gol")
+					jeda = 0.17
+				else:
+					aku.velocity = Vector3(4, 0, 0)
+					m.hud.joy = Vector2(1, 0)
+					m.gocek(aku, Vector3(0, 0, 1), n)
+				var deret := []
+				var kam := Camera3D.new()
+				m.add_child(kam)
+				kam.fov = 30.0
+				kam.make_current()
+				for i in 10:
+					kam.global_position = aku.global_position + Vector3(1.6, 1.9, 7.0)
+					kam.look_at(aku.global_position + Vector3(0, 1.15, 0))
+					kam.reset_physics_interpolation()
+					await RenderingServer.frame_post_draw
+					var g := get_viewport().get_texture().get_image()
+					deret.append(g.get_region(Rect2i((g.get_width() - g.get_height() * 8 / 10) / 2, 0, g.get_height() * 8 / 10, g.get_height())))
+					print("  %s %d lintas=%s t=%.2f gocek=%.2f bola=%.2v pemain=%.2v keadaan=%s" % [n, i, aku.lintas, aku.lintas_t, aku.gocek_t, m.ball.global_position - aku.global_position, aku.global_position, m.state])
+					await _tunggu(jeda)
+				var w: int = deret[0].get_width()
+				var lembar := Image.create(w * 5, deret[0].get_height() * 2, false, deret[0].get_format())
+				for i in 10:
+					lembar.blit_rect(deret[i], Rect2i(Vector2i.ZERO, deret[i].get_size()), Vector2i(w * (i % 5), deret[0].get_height() * (i / 5)))
+				lembar.save_png(OS.get_environment("FOTO_DIR") + "/deret-" + n + ".png")
+				kam.queue_free()
 			"gocek", "gunting", "tarik":
 				for o in m.players:
 					if o != aku and o.role != 0:

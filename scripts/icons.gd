@@ -26,6 +26,15 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 		"kunci":
 			ci.draw_arc(c + Vector2(0, -0.1) * s, 0.2 * s, PI, TAU, 14, col, 0.09 * s, true)
 			ci.draw_rect(Rect2(c + Vector2(-0.3, -0.08) * s, Vector2(0.6, 0.46) * s), col)
+		"kamera":
+			_poly(ci, c, s, [Vector2(-0.42, -0.12), Vector2(0.16, -0.12), Vector2(0.16, 0.34), Vector2(-0.42, 0.34)], col)
+			_poly(ci, c, s, [Vector2(0.2, 0.06), Vector2(0.44, -0.08), Vector2(0.44, 0.3), Vector2(0.2, 0.16)], col)
+			ci.draw_circle(c + Vector2(-0.28, -0.27) * s, 0.13 * s, col)
+			ci.draw_circle(c + Vector2(0.03, -0.27) * s, 0.13 * s, col)
+		"keluar":
+			_line(ci, c, s, [Vector2(0.06, -0.4), Vector2(-0.36, -0.4), Vector2(-0.36, 0.4), Vector2(0.06, 0.4)], col, 0.1)
+			_line(ci, c, s, [Vector2(-0.12, 0.0), Vector2(0.36, 0.0)], col, 0.1)
+			_line(ci, c, s, [Vector2(0.2, -0.2), Vector2(0.4, 0.0), Vector2(0.2, 0.2)], col, 0.1)
 		"mabar":
 			for q in [[Vector2(-0.22, 0.0), 1.0], [Vector2(0.24, 0.0), 1.0]]:
 				ci.draw_circle(c + (q[0] + Vector2(0, -0.22)) * s, 0.15 * s, col)

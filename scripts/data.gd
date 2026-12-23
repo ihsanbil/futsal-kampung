@@ -54,6 +54,9 @@ const MISI_POOL := [
 	{"id": "gol_jauh", "teks": "Cetak %d gol dari luar daerah penalti", "target": [1, 2], "hadiah": 100},
 	{"id": "oper", "teks": "Selesaikan %d operan", "target": [15, 25], "hadiah": 70},
 	{"id": "rebut", "teks": "Rebut bola %d kali", "target": [4, 8], "hadiah": 70},
+	{"id": "juggling", "teks": "Juggling %d sentuhan di laga", "target": [10, 25], "hadiah": 70},
+	{"id": "gaya", "teks": "Pakai %d gaya: elastico, roulette, atau pelangi", "target": [3, 6], "hadiah": 80},
+	{"id": "salto", "teks": "Cetak %d gol salto", "target": [1, 1], "hadiah": 200},
 	{"id": "nirbobol", "teks": "Menang tanpa kebobolan %d kali", "target": [1, 1], "hadiah": 150},
 	{"id": "latihan_tembak", "teks": "Dapat skor %d di latihan menembak", "target": [8, 12], "hadiah": 90},
 	{"id": "latihan_oper", "teks": "Dapat %d operan di latihan mengoper", "target": [8, 12], "hadiah": 90},
@@ -89,8 +92,8 @@ func tim_awal() -> Dictionary:
 		"id": "kamu", "nama": "Kampung Merah", "kode": "KMR",
 		"jersey": "c8102e", "celana": "f4f4f4", "kaos": "c8102e", "kiper": "1fa34a",
 		"logo_bentuk": 0, "logo_warna": "f2b705",
-		"pemain": [{"nama": "Dimas", "nomor": 1}, {"nama": "Raka", "nomor": 4}, {"nama": "Bayu", "nomor": 7},
-			{"nama": "Fajar", "nomor": 11}, {"nama": "Bilhaq", "nomor": 10}],
+		"pemain": [{"nama": "Joko", "nomor": 1}, {"nama": "Cecep", "nomor": 4}, {"nama": "Budi", "nomor": 7},
+			{"nama": "Ujang", "nomor": 11}, {"nama": "Asep", "nomor": 5}],
 		"kekuatan": 0.5, "motif": 0, "latih": {},
 	}
 
@@ -535,11 +538,44 @@ func muat() -> void:
 		j.append(int(x))
 	juara = j
 
+## Dandanan bawaan tim kamu, urut peran: Joko kiper, Cecep bek, Budi gelandang, Ujang sayap, Asep penyerang.
+const TAMPIL_KAMU := [
+	{"kaki": 1, "rambut": 1, "lutut": 1},
+	{"kaki": 1, "badan": 1, "bandana": 1, "lutut": 1},
+	{"kaki": 1, "rambut": 3},
+	{"kaki": 2, "badan": 2, "rambut": 4},
+	{"kaki": 0, "rambut": 2, "gelang": 1}]
+
+func tampil_tim(t: Dictionary) -> Array:
+	var out := []
+	var kamu: bool = t.get("id", "") == "kamu"
+	var tingkat := String(t.get("id", "ai5")).trim_prefix("ai").left(1).to_int()
+	var daftar: Array = t.get("pemain", [])
+	for r in 5:
+		var d := {}
+		if kamu:
+			d = TAMPIL_KAMU[r].duplicate()
+			if r < daftar.size():
+				for k in daftar[r].get("tampil", {}):
+					d[k] = int(daftar[r]["tampil"][k])
+		else:
+			# tim kampung tingkat bawah main seadanya; makin tinggi pialanya makin lengkap sepatunya
+			var a := absi(hash("%s-%d" % [t.get("nama", ""), r]))
+			d = {"kaki": [0, 1, 2, 1, 3, 1, 2, 0][a % 8] if tingkat <= 1 else ([0, 1, 0, 1, 2, 0, 1, 0][a % 8] if tingkat == 2 else (1 if a % 5 == 0 else 0)),
+				"badan": [0, 0, 1, 0, 2, 0][(a / 8) % 6], "lutut": int((a / 48) % 5 == 0), "gelang": int((a / 240) % 3 == 0), "bandana": int((a / 720) % 7 == 0)}
+		if r == 0:
+			d["sarung"] = 1
+			d["gelang"] = 0
+			if int(d.get("kaki", 0)) > 1:
+				d["kaki"] = 1
+		out.append(d)
+	return out
+
 ## Data tim untuk pertandingan (warna sebagai Color, daftar pemain).
 func tim_laga(t: Dictionary) -> Dictionary:
 	return {"nama": String(t.get("nama", "Tim")), "kode": String(t.get("kode", "TIM")),
 		"jersey": warna(t.get("jersey", "c8102e")), "celana": warna(t.get("celana", "f4f4f4")),
 		"kaos": warna(t.get("kaos", t.get("jersey", "c8102e"))), "gk": warna(t.get("kiper", "1fa34a")),
 		"logo_bentuk": int(t.get("logo_bentuk", 0)), "logo_warna": warna(t.get("logo_warna", "f2b705")),
-		"motif": int(t.get("motif", 0)), "gaya": String(t.get("gaya", "")), "latih": t.get("latih", {}), "jurus": jurus.duplicate() if t.get("id", "") == "kamu" else [], "benih": int(t.get("benih", 0)),
+		"motif": int(t.get("motif", 0)), "tampil": tampil_tim(t), "gocekan": preload("res://scripts/gaya.gd").sah(t.get("gocekan")), "gaya": String(t.get("gaya", "")), "latih": t.get("latih", {}), "jurus": jurus.duplicate() if t.get("id", "") == "kamu" else [], "benih": int(t.get("benih", 0)),
 		"pemain": t.get("pemain", []), "kekuatan": float(t.get("kekuatan", 0.5))}

@@ -1,6 +1,6 @@
 extends Node3D
 ## Foto studio pemain dari dekat, untuk menilai wajah, kulit, rambut, dan kain. Cepat: tanpa lapangan.
-## KELUAR=berkas.png MODE=badan|wajah|ekspresi JUMLAH=5 godot --path . res://tests/rupa.tscn
+## KELUAR=berkas.png MODE=badan|wajah|ekspresi|lembar JUMLAH=5 godot --path . res://tests/rupa.tscn
 const Pemain = preload("res://scripts/player.gd")
 const Rupa = preload("res://scripts/rupa.gd")
 func _ready() -> void:
@@ -25,12 +25,21 @@ func _ready() -> void:
 		s.directional_shadow_max_distance = 12
 		add_child(s)
 	var eks: Array = Rupa.EKSPRESI.keys()
-	var jarak := 0.95 if mode == "badan" else 0.32
+	var jarak := 0.95 if mode in ["badan", "lembar"] else 0.32
 	for i in n:
 		var m: Node3D = Pemain.MODEL.instantiate()
 		add_child(m)
 		m.position.x = (i - (n - 1) * 0.5) * jarak
 		Pemain.dandani(m, {} if i % 2 == 0 else {"Jersey": Color("1d4fb8"), "Aksen": Color("ffffff"), "Motif": i % 5, "Celana": Color("16233f")}, 1 if mode == "ekspresi" else i)
+		if mode == "lembar":      # lembar tokoh: Budi, Asep, Joko, Ujang, Cecep
+			var hitam := Color("20222a")
+			var kit: Dictionary = [
+				{"Jersey": Color("4fae3a"), "Aksen": hitam, "Motif": 5, "Celana": hitam, "Tampil": {"kaki": 1, "rambut": 3}},
+				{"Jersey": Color("c8202c"), "Aksen": Color("f4f4f4"), "Celana": Color("c8202c"), "Tampil": {"kaki": 0, "rambut": 2, "gelang": 1}},
+				{"Jersey": Color("c4e01c"), "Aksen": hitam, "Celana": Color("252a3c"), "Tampil": {"kaki": 1, "rambut": 1, "sarung": 1, "lutut": 1}},
+				{"Jersey": Color("2a64c4"), "Aksen": Color("e8e2d2"), "Motif": 5, "Celana": Color("465a72"), "Tampil": {"kaki": [2, 3][int(OS.get_environment("SANDAL"))], "badan": 2, "rambut": 4, "handuk": int(OS.get_environment("SANDAL"))}},
+				{"Jersey": Color("f07818"), "Aksen": hitam, "Celana": hitam, "Tampil": {"kaki": 1, "badan": 1, "bandana": 1, "lutut": 1}}][i % 5]
+			Pemain.dandani(m, kit, i)
 		m.rotation_degrees.y = [15.0, -25.0, 170.0, 35.0, -8.0, 90.0, 10.0][i % 7] if mode == "badan" else [12.0, -28.0, 5.0, 30.0, -10.0, 60.0, 0.0][i % 7]
 		if mode == "ekspresi":
 			m.rotation_degrees.y = 14
@@ -45,9 +54,12 @@ func _ready() -> void:
 	c.fov = 24
 	var lebar := jarak * n
 	var asp := get_viewport().get_visible_rect().size.aspect()
-	var tinggi := maxf(lebar / asp, 2.05 if mode == "badan" else 0.36)
-	c.position = Vector3(0, 0.95 if mode == "badan" else 1.69, tinggi / 2.0 / tan(deg_to_rad(12.0)) + 0.1)
+	var tinggi := maxf(lebar / asp, 2.05 if mode in ["badan", "lembar"] else 0.36)
+	c.position = Vector3(0, 0.95 if mode in ["badan", "lembar"] else 1.69, tinggi / 2.0 / tan(deg_to_rad(12.0)) + 0.1)
 	c.make_current()
+	var dekat := OS.get_environment("DEKAT").split_floats(",", false)      # x,y,lebar: potret satu bagian
+	if dekat.size() == 3:
+		c.position = Vector3(dekat[0], dekat[1], dekat[2] / 2.0 / tan(deg_to_rad(12.0)))
 	# digambar perangkat lunak: cukup beberapa bingkai, sisanya tanpa 3D
 	get_viewport().disable_3d = true
 	for i in 30:

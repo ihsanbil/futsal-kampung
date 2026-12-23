@@ -1,6 +1,6 @@
 extends RefCounted
-## Bahan antarmuka bersama. Gayanya spanduk lomba kampung: kain putih, tepi tinta tebal, warna cat
-## yang tegas, judul bertulis besar. Tulisan biasa memakai Plus Jakarta Sans.
+## Bahan antarmuka bersama. Papan kaca gelap di atas suasana kampung, yang terpilih menyala hijau.
+## Tulisan biasa memakai Plus Jakarta Sans, judul besar Bowlby One.
 
 const Ikon = preload("res://scripts/icons.gd")
 const JUDUL := preload("res://assets/font/BowlbyOne-Regular.ttf")
@@ -13,7 +13,20 @@ const KUNYIT := Color("ffc21a")
 const DAUN := Color("1b9a45")
 const LANGIT := Color("1c6fc4")
 const SAMAR := Color(0.114, 0.102, 0.169, 0.66)
-const REDUP := Color("d8d0c0")
+const REDUP := Color("46566f")
+
+const PAPAN := Color(0.118, 0.157, 0.220, 0.93)      # dasar panel
+const PAPAN2 := Color("33435a")                       # tombol biasa
+const GARIS := Color("4d6384")
+const NEON := Color("4ff08c")
+
+## Warna tulisan dan ikon di atas papan gelap.
+static func terang(col: Color) -> Color:
+	for it in [[TINTA, Color("eef3fb")], [CABAI, Color("ff7466")], [DAUN, Color("5fe894")], [LANGIT, Color("7cc0ff")]]:
+		var d: Color = it[0]
+		if absf(col.r - d.r) + absf(col.g - d.g) + absf(col.b - d.b) < 0.02:
+			return Color(it[1], col.a)
+	return col
 
 static var _badan := {}
 
@@ -31,7 +44,7 @@ static func label(t: String, size := 24, col := TINTA, outline := true) -> Label
 	l.text = t
 	l.add_theme_font_override("font", badan())
 	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_color", terang(col))
 	if outline and col.get_luminance() > 0.6:
 		l.add_theme_color_override("font_outline_color", TINTA)
 		l.add_theme_constant_override("outline_size", maxi(4, int(size * 0.26)))
@@ -54,19 +67,28 @@ static func style(col: Color, radius := 12, pad := 16, tepi := 0) -> StyleBoxFla
 
 static func panel(col := KAIN, radius := 12, pad := 18) -> PanelContainer:
 	var p := PanelContainer.new()
-	var sb := style(col, radius, pad, 3)
-	sb.border_width_bottom = 7
+	var sb := style(PAPAN if col == KAIN else col, radius, pad, 2)
+	sb.border_color = GARIS
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 10
 	p.add_theme_stylebox_override("panel", sb)
 	return p
 
 static func _tombol_sb(col: Color, bawah: int, pad_atas: int) -> StyleBoxFlat:
-	var sb := style(col, 12, 10, 3)
-	sb.border_width_bottom = bawah
+	var menyala := col == KUNYIT
+	var biasa := col == KAIN or col == Color.WHITE
+	var sb := style(Color("1d6b48") if menyala else (PAPAN2 if biasa else col), 10, 10, 2)
+	sb.border_color = NEON if menyala else (GARIS if biasa else col.lightened(0.28))
+	if bawah < 8:
+		sb.bg_color = sb.bg_color.lightened(0.12)
+	if menyala:
+		sb.shadow_color = Color(NEON, 0.35)
+		sb.shadow_size = 7
 	sb.content_margin_top = pad_atas
-	sb.content_margin_bottom = 10 + bawah - 3
+	sb.content_margin_bottom = 8 + 8 - pad_atas
 	return sb
 
-## Tombol cat tebal: saat ditekan badannya turun menutup tepi bawah.
+## Tombol kaca. KAIN atau putih: biasa. KUNYIT: terpilih atau disarankan, menyala hijau. Lainnya: warnanya sendiri.
 static func button(t: String, col: Color, size := Vector2(180, 64), font := 24) -> Button:
 	var b := Button.new()
 	b.text = t
@@ -74,29 +96,29 @@ static func button(t: String, col: Color, size := Vector2(180, 64), font := 24) 
 	b.custom_minimum_size = size
 	b.add_theme_font_override("font", badan(800))
 	b.add_theme_font_size_override("font_size", font)
-	var isi := TINTA if col.get_luminance() > 0.55 else KAIN
+	var isi := KAIN
 	for k in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, isi)
 	b.add_theme_color_override("font_disabled_color", Color(isi, 0.5))
 	b.add_theme_stylebox_override("normal", _tombol_sb(col, 8, 8))
 	b.add_theme_stylebox_override("hover", _tombol_sb(col, 8, 8))
-	var tekan := _tombol_sb(col.darkened(0.08), 3, 13)
-	tekan.expand_margin_top = -5
+	var tekan := _tombol_sb(col, 3, 10)
 	b.add_theme_stylebox_override("pressed", tekan)
 	b.add_theme_stylebox_override("hover_pressed", tekan)
-	b.add_theme_stylebox_override("disabled", _tombol_sb(col.lerp(REDUP, 0.7), 5, 9))
+	b.add_theme_stylebox_override("disabled", _tombol_sb(col.lerp(PAPAN2, 0.75), 8, 8))
 	b.pressed.connect(func() -> void: Suara.main("klik", 0.5))
 	return b
 
 ## Isian teks bergaya sama.
 static func isian(e: LineEdit, size := 24) -> void:
-	var sb := style(Color.WHITE, 10, 10, 3)
+	var sb := style(Color("18212f"), 10, 10, 2)
+	sb.border_color = GARIS
 	e.add_theme_stylebox_override("normal", sb)
-	var f := style(Color.WHITE, 10, 10, 3)
-	f.border_color = LANGIT
+	var f := style(Color("18212f"), 10, 10, 2)
+	f.border_color = NEON
 	e.add_theme_stylebox_override("focus", f)
-	e.add_theme_color_override("font_color", TINTA)
-	e.add_theme_color_override("caret_color", CABAI)
+	e.add_theme_color_override("font_color", KAIN)
+	e.add_theme_color_override("caret_color", NEON)
 	e.add_theme_font_override("font", badan())
 	e.add_theme_font_size_override("font_size", size)
 
@@ -127,7 +149,7 @@ class IconDraw extends Control:
 static func icon(kind: String, s := 40, col := TINTA) -> Control:
 	var c := IconDraw.new()
 	c.kind = kind
-	c.col = col
+	c.col = terang(col)
 	c.custom_minimum_size = Vector2(s, s)
 	return c
 

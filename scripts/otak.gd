@@ -456,7 +456,11 @@ func _giring(p, dt: float) -> void:
 			if m.rng.randf() < lerpf(0.3, 3.0, m.strength(p.team)) * dt and o.velocity.dot(n) > 1.2:
 				var kiri := Vector3(n.z, 0, -n.x)
 				var ke: Vector3 = kiri if m._lega(p, kiri) > m._lega(p, -kiri) else -kiri
-				m.gocek(p, ke if m.rng.randf() < 0.65 else Vector3.ZERO)
+				# makin jago makin berani bergaya
+				var gaya := ""
+				if m.rng.randf() < 0.45 * m.strength(p.team):
+					gaya = ["putar", "elastico", "pelangi", "chop", "hocus", "feint", "fenomeno", "palsu_tembak", "gulir", "panna"][m.rng.randi_range(0, 9)]
+				m.gocek(p, ke if m.rng.randf() < 0.65 else Vector3.ZERO, gaya)
 		# lawan persis di depan: lewati dari samping yang lebih lega
 		if -n.dot(dir.normalized()) > 0.4:
 			var samping := Vector3(-n.z, 0, n.x)

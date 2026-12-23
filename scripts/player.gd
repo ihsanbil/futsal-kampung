@@ -21,7 +21,17 @@ const CYCLE := 0.8        # semua siklus langkah 24 bingkai pada 30 fps
 const LANGKAH := [["jalan", Vector2(0, 1.4), 1.56], ["joging", Vector2(0, 3.0), 2.97], ["lari", Vector2(0, 5.1), 4.44], ["sprint", Vector2(0, 7.1), 4.96],
 	["mundur", Vector2(0, -2.2), 1.25], ["geser_ki", Vector2(2.4, 0), 1.70], ["geser_ka", Vector2(-2.4, 0), 1.70]]
 const GIRING := [["jalan", 1.2, 1.56], ["giring", 3.4, 2.97], ["lari", 5.2, 4.44], ["sprint", 7.4, 4.96]]
-const LAMA_GOCEK := {"geser": 0.38, "gunting": 0.48, "tarik": 0.46}
+const LAMA_GOCEK := {"geser": 0.38, "gunting": 0.48, "tarik": 0.46, "elastico": 0.44, "putar": 0.62, "pelangi": 1.3, "cungkil": 0.95}
+# jalur bola yang mengikuti klip: [detik, kiri, tinggi, maju, lengkung]. lengkung = puncak di atas garis lurus dari
+# titik sebelumnya; untuk bola bebas besarnya 1,225 x lama x lama. Titik kena dicetak tools/bake_gerakan.gd.
+const LINTAS := {
+	"angkat": [[0.0, -0.09, 0.105, 0.44, 0.0], [0.17, -0.08, 0.105, 0.20, 0.0], [0.26, -0.09, 0.12, 0.27, 0.0], [0.37, -0.10, 0.40, 0.44, 0.0], [0.85, -0.09, 0.50, 0.45, 0.29]],
+	"juggling": [[0.0, -0.09, 0.50, 0.45, 0.0], [0.6, 0.09, 0.50, 0.45, 0.44], [1.2, -0.10, 1.13, 0.33, 0.44], [1.95, 0.0, 1.93, 0.15, 0.69], [2.7, -0.09, 0.50, 0.45, 0.69]],
+	"salto": [[0.66, -0.19, 1.92, -0.48, 0.0]],
+	"pelangi": [[0.0, -0.06, 0.105, 0.42, 0.0], [0.14, 0.0, 0.105, 0.06, 0.0], [0.27, 0.06, 0.24, -0.16, 0.0], [0.39, 0.08, 0.66, -0.50, 0.0], [1.3, -0.05, 0.13, 0.50, 1.75]],
+	"cungkil": [[0.95, -0.05, 0.13, 0.50, 1.3]],
+}
+const Gaya = preload("res://scripts/gaya.gd")
 const LENGAN := ["clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "clavicle_r", "upperarm_r", "lowerarm_r", "hand_r"]
 
 # aksi: [klip, skala waktu, kekakuan pegas saat masuk (lembut.gd), lebur keluar, berapa detik badan terkunci]
@@ -30,6 +40,10 @@ const AKSI := {
 	"rebut": ["rebut", 1.0, 22.0, 0.2, 0.0], "sapu": ["sapu", 1.0, 20.0, 0.2, 0.0], "sandung": ["sandung", 1.0, 20.0, 0.2, 0.0],
 	"gocek_ki": ["gocek_ki", 1.0, 24.0, 0.14, 0.0], "gocek_ka": ["gocek_ka", 1.0, 24.0, 0.14, 0.0],
 	"gunting_ki": ["gunting_ki", 1.0, 22.0, 0.14, 0.0], "gunting_ka": ["gunting_ka", 1.0, 22.0, 0.14, 0.0], "tarik": ["tarik", 1.0, 22.0, 0.16, 0.0],
+	"elastico_ki": ["elastico_ki", 1.0, 24.0, 0.14, 0.0], "elastico_ka": ["elastico_ka", 1.0, 24.0, 0.14, 0.0],
+	"putar_ki": ["putar_ki", 1.0, 22.0, 0.14, 0.0], "putar_ka": ["putar_ka", 1.0, 22.0, 0.14, 0.0], "pelangi": ["pelangi", 1.0, 24.0, 0.2, 0.0],
+	"angkat": ["angkat", 1.0, 20.0, 0.2, 0.85], "juggling": ["juggling", 1.0, 24.0, 0.22, 60.0], "cungkil": ["lambung", 1.0, 24.0, 0.2, 0.0],
+	"salto": ["salto", 1.0, 22.0, 0.25, 1.7], "salto_gol": ["salto_gol", 1.0, 12.0, 0.35, 1.9],
 	"rem_ki": ["rem_ki", 1.0, 20.0, 0.22, 0.0], "rem_ka": ["rem_ka", 1.0, 20.0, 0.22, 0.0],
 	"kontrol": ["kontrol", 1.0, 20.0, 0.14, 0.0], "terbang_ki": ["terbang_ki", 1.0, 26.0, 0.25, 0.0], "terbang_ka": ["terbang_ka", 1.0, 26.0, 0.25, 0.0],
 	"tangkap": ["tangkap", 1.0, 24.0, 0.2, 0.3], "lempar": ["lempar", 1.0, 16.0, 0.25, 0.5],
@@ -54,6 +68,7 @@ var stun := 0.0
 var slide_t := 0.0
 var hold_t := 0.0
 var action_t := 0.0
+var action_salto := 0.0    # badan sedang di udara: telapak jangan dikunci ke lantai
 var dive_t := 0.0
 var dive_side := 0.0
 var dive_laju := 4.7
@@ -67,6 +82,16 @@ var gocek_jenis := ""
 var gocek_maju := Vector3.ZERO
 var gocek_sisi := Vector3.ZERO
 var _gocek_v := 0.0
+var _gocek_yaw := 0.0
+var rantai := 0           # berapa gocekan beruntun; ketukan berikutnya memakai gaya berikutnya
+var rantai_t := 0.0       # selama ini ketukan berikutnya masih menyambung
+var lintas := ""          # bola sedang di udara mengikuti jalur: angkat, juggling, salto
+var lintas_t := 0.0
+var mau_juggling := false # tombol gocek masih ditahan
+var sentuhan := 0         # sentuhan juggling tanpa jatuh
+var tembok := Vector3.ZERO    # titik papan pinggir untuk Wall Beat
+var _lintas_awal := Vector3.ZERO
+var _lintas_ke := Vector3.ZERO
 var siap := false         # sedang mengayun kaki, bola belum lepas
 var arah_tendang := Vector3.ZERO
 var tunggu := false       # sudah di posisi, jangan bergeser untuk selisih kecil
@@ -97,6 +122,8 @@ var _yaw_rate := 0.0
 var _accel := Vector3.ZERO
 var _lean := Vector2.ZERO
 var _lean_v := Vector2.ZERO
+var kit := {}                 # seragam dan benih, untuk fotonya di papan pemain
+var benih := 0
 var _nomor_l: Label3D
 var _nama_l: Label3D
 
@@ -151,13 +178,15 @@ static func _tulisan(sk: Skeleton3D, y: float, ukuran: float) -> Label3D:
 	l.transform = sk.get_bone_global_rest(sk.find_bone("spine_03")).affine_inverse() * target
 	return l
 
-func setup(g, t: int, r: int, colors: Dictionary, benih := 0) -> void:
+func setup(g, t: int, r: int, colors: Dictionary, benih_ := 0) -> void:
 	game = g
 	team = t
 	role = r
 	number = [1, 4, 7, 11, 10][r]
 	model = MODEL.instantiate()
 	add_child(model)
+	kit = colors
+	benih = benih_
 	dandani(model, colors, benih)
 	_rupa = model.get_node("Rupa")
 	model.rotation.y = PI
@@ -276,6 +305,7 @@ func aksi(n: String, lama := -1.0, skala := 1.0) -> void:
 	lembut.picu(float(d[2]))
 	var kunci: float = lama if lama > 0.0 else float(d[4]) / skala
 	action_t = kunci
+	action_salto = 1.5 if n in ["salto", "salto_gol"] else 0.0
 	# klip berulang (joget, sorak) harus dihentikan sendiri
 	_slot_t[_slot] = kunci if GERAKAN.get_animation(d[0]).loop_mode != Animation.LOOP_NONE else 0.0
 	_slot_t[1 - _slot] = 0.0
@@ -319,6 +349,8 @@ func taruh(p: Vector3, arah := Vector3.ZERO) -> void:
 	rebut_t = 0.0
 	gocek_t = 0.0
 	ledak_t = 0.0
+	lintas = ""
+	mau_juggling = false
 	hadap = null
 	if arah.length() > 0.01:
 		face_dir(arah)
@@ -358,7 +390,7 @@ func gocek(jenis: String, maju: Vector3, sisi: Vector3) -> void:
 	gocek_jenis = jenis
 	gocek_maju = maju
 	gocek_sisi = sisi
-	gocek_t = LAMA_GOCEK[jenis]
+	gocek_t = lama_gocek(jenis)
 	gocek_cool = 1.0
 	_gocek_v = maxf(0.0, velocity.dot(maju))
 	var ke_kiri: bool = sisi.dot(Vector3(maju.z, 0, -maju.x)) > 0.0
@@ -367,19 +399,42 @@ func gocek(jenis: String, maju: Vector3, sisi: Vector3) -> void:
 			aksi("gocek_ki" if ke_kiri else "gocek_ka")
 		"gunting":
 			aksi("gunting_ki" if ke_kiri else "gunting_ka")
+		"elastico":
+			aksi("elastico_ki" if ke_kiri else "elastico_ka")
+		"putar":
+			aksi("putar_ki" if ke_kiri else "putar_ka")
+		"tarik", "pelangi", "cungkil":
+			aksi(jenis)
 		_:
-			aksi("tarik")
+			aksi(jenis + ("_ki" if ke_kiri else "_ka"))
+	_gocek_yaw = rotation.y
+	lintas = ""
+	_lintas_awal = game.ball.global_position
+	rantai = rantai + 1 if rantai_t > 0.0 else 1
+	rantai_t = gocek_t + 0.7
 
 func _fase_gocek() -> float:
-	return 1.0 - gocek_t / float(LAMA_GOCEK[gocek_jenis])
+	return 1.0 - gocek_t / lama_gocek(gocek_jenis)
+
+static func lama_gocek(j: String) -> float:
+	return LAMA_GOCEK[j] if LAMA_GOCEK.has(j) else float(Gaya.DAFTAR[j]["lama"])
 
 func _laju_gocek() -> Vector3:
 	var u := _fase_gocek()
+	if not LAMA_GOCEK.has(gocek_jenis):
+		var l := Gaya.laju(gocek_jenis, u)
+		return gocek_maju * lerpf(_gocek_v, l.x, smoothstep(0.0, 0.35, u)) + gocek_sisi * l.y
 	match gocek_jenis:
 		"geser":
 			return gocek_maju * lerpf(maxf(_gocek_v * 0.7, 1.0), 4.2, u) + gocek_sisi * 5.4 * sin(PI * minf(u * 1.15, 1.0))
 		"gunting":
 			return gocek_maju * lerpf(maxf(_gocek_v * 0.45, 0.6), 3.4, u * u) + gocek_sisi * (-1.2 * sin(PI * u / 0.4) if u < 0.4 else 5.6 * sin(PI * 0.62 * (u - 0.4) / 0.6))
+		"elastico":
+			return gocek_maju * lerpf(maxf(_gocek_v * 0.7, 1.0), 4.8, u) + gocek_sisi * (-2.6 * sin(PI * u / 0.38) if u < 0.38 else 6.4 * sin(PI * 0.6 * (u - 0.38) / 0.62))
+		"putar":
+			return gocek_maju * lerpf(maxf(_gocek_v * 0.6, 2.0), 4.6, u) + gocek_sisi * 3.0 * sin(PI * u)
+		"pelangi", "cungkil":
+			return gocek_maju * lerpf(maxf(_gocek_v * 0.7, 1.5), 5.2, smoothstep(0.2, 0.7, u)) + gocek_sisi * 1.9 * sin(PI * clampf((u - 0.25) / 0.6, 0.0, 1.0))
 	return gocek_maju * (_gocek_v * maxf(0.0, 1.0 - u * 3.0) - 3.8 * smoothstep(0.3, 1.0, u))
 
 ## Tempat bola selama gocekan.
@@ -391,7 +446,105 @@ func bola_gocek() -> Vector3:
 			return p + gocek_maju * 0.4 + gocek_sisi * lerpf(-0.2, 0.3, smoothstep(0.1, 0.6, u))
 		"gunting":
 			return p + gocek_maju * 0.46 + gocek_sisi * 0.22 * smoothstep(0.6, 1.0, u)
+		"elastico":
+			return p + gocek_maju * 0.42 + gocek_sisi * (lerpf(-0.1, -0.42, smoothstep(0.0, 0.32, u)) if u < 0.4 else lerpf(-0.42, 0.26, smoothstep(0.4, 0.7, u)))
+		"putar":
+			# bola ditarik ke bawah badan selagi badan berputar melindunginya, lalu dibawa keluar
+			return p + gocek_maju * (lerpf(0.42, 0.16, smoothstep(0.0, 0.3, u)) + 0.28 * smoothstep(0.65, 1.0, u))
 	return p + gocek_maju * lerpf(0.46, -0.46, smoothstep(0.15, 0.85, u)) + Vector3(-gocek_maju.z, 0, gocek_maju.x) * 0.2
+
+## Titik jalur bola pada detik t, dalam ruang pemain (x kiri, y atas, z maju). awal dipakai sebelum kunci pertama.
+static func titik_lintas(n: String, t: float, awal := Vector3.ZERO) -> Vector3:
+	var a := awal
+	var ta := 0.0
+	for k in LINTAS[n]:
+		var b := Vector3(k[1], k[2], k[3])
+		if t <= k[0]:
+			if k[0] - ta < 0.001:
+				return b
+			var u := (t - ta) / (float(k[0]) - ta)
+			return a.lerp(b, u) + Vector3(0, 4.0 * float(k[4]) * u * (1.0 - u), 0)
+		a = b
+		ta = k[0]
+	return a
+
+func _ke_dunia(v: Vector3) -> Vector3:
+	return global_position + kiri() * v.x + facing * v.z + Vector3(0, v.y, 0)
+
+## Tempat bola seharusnya sekian detik lagi selagi melayang mengikuti gaya; null bila bola di lantai seperti biasa.
+func jalur_bola(dt: float) -> Variant:
+	if gocek_t > 0.0 and gocek_jenis in ["pelangi", "cungkil"]:
+		var t := float(LAMA_GOCEK[gocek_jenis]) - gocek_t + dt
+		var kr := Vector3(gocek_maju.z, 0, -gocek_maju.x)
+		var p := global_position + velocity * dt
+		if gocek_jenis == "cungkil":
+			var u := clampf(t / 0.95, 0.0, 1.0)
+			return _lintas_awal.lerp(p + gocek_maju * 0.5 + Vector3(0, 0.13, 0), u) + Vector3(0, 5.2 * u * (1.0 - u), 0)
+		var q := titik_lintas("pelangi", t)
+		return p + kr * q.x + gocek_maju * q.z + Vector3(0, q.y, 0)
+	if gocek_t > 0.0 and not LAMA_GOCEK.has(gocek_jenis):
+		var t := lama_gocek(gocek_jenis) - gocek_t + dt
+		var kr := Vector3(gocek_maju.z, 0, -gocek_maju.x)
+		var ki := gocek_sisi.dot(kr) > 0.0
+		var p := global_position + velocity * dt
+		var q := Gaya.titik(GERAKAN.get_animation(gocek_jenis + ("_ki" if ki else "_ka")).get_meta("bola"), t)
+		var tuju := p + kr * q.x + gocek_maju * q.z + Vector3(0, q.y, 0)
+		if gocek_jenis == "tembok" and t > 0.13:
+			# ke papan pinggir lalu kembali ke depan kaki
+			var w := (t - 0.13) / 0.82
+			tuju = _lintas_awal.lerp(tembok, w / 0.45) if w < 0.45 else tembok.lerp(p + gocek_maju * 0.5, (w - 0.45) / 0.55)
+			tuju.y = 0.105 + 0.16 * absf(sin(w * TAU))
+		return _lintas_awal.lerp(tuju, smoothstep(0.0, 0.12, t)) if t < 0.12 else tuju
+	match lintas:
+		"angkat":
+			return _ke_dunia(titik_lintas("angkat", lintas_t + dt)) + velocity * dt
+		"juggling":
+			return _ke_dunia(titik_lintas("juggling", fposmod(lintas_t + dt, 2.7))) + velocity * dt
+		"salto":
+			var u := clampf((lintas_t + dt) / 0.66, 0.0, 1.0)
+			return _lintas_awal.lerp(_lintas_ke, u) + Vector3(0, 2.2 * u * (1.0 - u), 0)
+	return null
+
+func mulai_juggling() -> void:
+	lintas = "angkat"
+	lintas_t = 0.0
+	sentuhan = 0
+	aksi("angkat")
+
+## Melompat membelakangi arah tendangan; kaki bertemu bola 0,66 detik kemudian.
+func mulai_salto(arah: Vector3) -> void:
+	lintas = "salto"
+	lintas_t = 0.0
+	velocity = Vector3.ZERO
+	_lintas_awal = game.ball.global_position
+	var maju := -arah.normalized()
+	var k: Array = LINTAS["salto"][0]
+	_lintas_ke = global_position + Vector3(maju.z, 0, -maju.x) * float(k[1]) + maju * float(k[3]) + Vector3(0, k[2], 0)
+
+func selesai_juggling() -> void:
+	lintas = ""
+	hentikan_aksi()
+
+func _maju_lintas(dt: float) -> void:
+	if lintas == "":
+		return
+	if stun > 0.0 or game.ball.holder != self or (siap and lintas != "salto"):
+		lintas = ""
+		if action_t > 0.0 and not siap and stun <= 0.0:
+			hentikan_aksi()
+		return
+	var t0 := lintas_t
+	lintas_t += dt
+	if lintas == "angkat" and lintas_t >= 0.85:
+		lintas = "juggling"
+		lintas_t -= 0.85
+		aksi("juggling")
+		game.sentuh_juggling(self)
+	elif lintas == "juggling":
+		for k in LINTAS["juggling"]:
+			if t0 < k[0] and lintas_t >= k[0]:
+				game.sentuh_juggling(self)
+		lintas_t = fposmod(lintas_t, 2.7)
 
 func terbang(sisi: float, jarak := 2.0) -> void:
 	dive_laju = jarak / 0.42
@@ -426,6 +579,8 @@ func _physics_process(dt: float) -> void:
 	stun = maxf(0.0, stun - dt)
 	action_t = maxf(0.0, action_t - dt)
 	gocek_cool = maxf(0.0, gocek_cool - dt)
+	rantai_t = maxf(0.0, rantai_t - dt)
+	_maju_lintas(dt)
 	ledak_t = maxf(0.0, ledak_t - dt)
 	if gocek_t > 0.0 and (stun > 0.0 or siap or game.ball.holder != self):
 		gocek_t = 0.0
@@ -449,6 +604,19 @@ func _physics_process(dt: float) -> void:
 		v = v.lerp(_laju_gocek(), 1.0 - exp(-dt * 24.0))
 		if gocek_jenis == "tarik" and _fase_gocek() > 0.25:
 			_turn_toward((-gocek_maju + kiri() * 0.05).normalized(), dt, 13.0)
+		if gocek_jenis == "tembok" and gocek_t > 0.8 and lama_gocek("tembok") - gocek_t < 0.13:
+			_lintas_awal = game.ball.global_position
+		var putaran: float = 1.0 if gocek_jenis == "putar" else (0.0 if LAMA_GOCEK.has(gocek_jenis) else float(Gaya.DAFTAR[gocek_jenis].get("putar", 0.0)))
+		if putaran != 0.0:
+			# satu putaran penuh, membelakangi lawan di tengahnya
+			var ke := 1.0 if gocek_sisi.dot(Vector3(gocek_maju.z, 0, -gocek_maju.x)) > 0.0 else -1.0
+			rotation.y = wrapf(_gocek_yaw + ke * putaran * TAU * smoothstep(0.0, 1.0, _fase_gocek()), -PI, PI)
+			facing = Vector3(-sin(rotation.y), 0, -cos(rotation.y))
+		elif gocek_jenis in ["pelangi", "cungkil"]:
+			_turn_toward(gocek_maju, dt, 10.0)
+		elif not LAMA_GOCEK.has(gocek_jenis):
+			var potong: bool = Gaya.DAFTAR[gocek_jenis].get("akhir", "") == "sisi" and _fase_gocek() > 0.45
+			_turn_toward(gocek_sisi if potong else gocek_maju, dt, 14.0)
 		if gocek_t <= 0.0:
 			ledak_t = 0.5
 		_accel = Vector3.ZERO
@@ -473,11 +641,14 @@ func _physics_process(dt: float) -> void:
 			kunci = 0.55
 		elif action_t > 0.0:
 			kunci = 0.35
+		if lintas != "":
+			spd = 2.0
+			want = Vector3.ZERO if lintas == "salto" else want
 		var target := want * spd * kunci
 		var cur := v.length()
 		if siap and arah_tendang.length() > 0.1:
 			_turn_toward(arah_tendang, dt, 20.0)
-		elif hadap != null and not sprint_now and stun <= 0.0:
+		elif hadap != null and lintas == "" and not sprint_now and stun <= 0.0:
 			# tetap menghadap bola: mundur dan bergeser lebih lambat daripada maju
 			var d: Vector3 = hadap - global_position
 			d.y = 0
@@ -486,7 +657,7 @@ func _physics_process(dt: float) -> void:
 			if target.length() > 0.1:
 				target *= lerpf(0.66, 1.0, clampf(target.normalized().dot(facing) * 0.5 + 0.5, 0.0, 1.0))
 		elif want.length() > 0.12 and stun <= 0.0 and not siap:
-			var diff := _turn_toward(want.normalized(), dt, lerpf(13.0, 7.5, clampf(cur / sprint_speed, 0.0, 1.0)))
+			var diff := _turn_toward(want.normalized(), dt, 2.6 if lintas != "" else lerpf(13.0, 7.5, clampf(cur / sprint_speed, 0.0, 1.0)))
 			# belok tajam saat kencang: tancap rem dulu, baru meledak ke arah baru
 			if absf(diff) > 1.5 and cur > 3.0:
 				target *= 0.25
@@ -555,6 +726,7 @@ func _update_anim(dt: float) -> void:
 	var s := flat_speed()
 	var with_ball: bool = game.ball.holder == self and not game.ball.in_hands
 	_ball_w = move_toward(_ball_w, 1.0 if with_ball else 0.0, dt * 6.0)
+	action_salto = maxf(0.0, action_salto - dt)
 	var laju := maju_fase(dt)
 	_idle_t += dt
 	_tegang_w = move_toward(_tegang_w, tegang, dt * 3.0)
@@ -573,8 +745,8 @@ func _update_anim(dt: float) -> void:
 	tree.set("parameters/lapis/blend_amount", _lapis_w)
 	_rupa.ekspresi = _raut(s)
 	lirik.sasaran = game.ball.global_position
-	lirik.kuat = 0.0 if (slide_t > 0.0 or dive_t > 0.0 or stun > 0.3 or lapis_lengan == "pegang" or game.celebrate_p == self) else 1.0
-	lembut.tapak = Settings.quality > 0 and slide_t <= 0.0 and dive_t <= 0.0 and stun < 0.5
+	lirik.kuat = 0.0 if (action_salto > 0.0 or slide_t > 0.0 or dive_t > 0.0 or stun > 0.3 or lapis_lengan == "pegang" or game.celebrate_p == self) else 1.0
+	lembut.tapak = Settings.quality > 0 and action_salto <= 0.0 and slide_t <= 0.0 and dive_t <= 0.0 and stun < 0.5
 	if s > 6.0 and Settings.quality > 0:
 		_dust_t -= dt
 		if _dust_t <= 0.0:
@@ -589,6 +761,8 @@ func _raut(s: float) -> String:
 		return "senang" if game.celebrate_p != null and game.celebrate_p.team == team else "kaget"
 	if stun > 0.3:
 		return "kaget"
+	if lintas in ["angkat", "juggling"]:
+		return "senang"
 	if siap or slide_t > 0.0 or dive_t > 0.0 or rebut_t > 0.0:
 		return "garang"
 	if stamina < 0.4:

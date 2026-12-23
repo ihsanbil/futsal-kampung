@@ -23,8 +23,8 @@ func _ready() -> void:
 		if i == 126:
 			get_viewport().disable_3d = false
 	for k in OS.get_environment("KAM").split(","):
-		m.set_process(k in ["main", "akhir"])
-		m.hud.visible = k in ["main", "akhir"]
+		m.set_process(k in ["main", "akhir", "tenaga"])
+		m.hud.visible = k in ["main", "akhir", "tenaga"]
 		var c: Vector3 = m.ball.global_position
 		match k:
 			"akhir":
@@ -32,6 +32,14 @@ func _ready() -> void:
 				m._finish()
 				get_viewport().disable_3d = true
 				await get_tree().create_timer(3.4).timeout
+			"kam0", "kam1", "kam2", "kam3", "tenaga":      # jenis kamera laga; tenaga: bilah tembakan dan papan pemain
+				if k == "tenaga":
+					m.human = m.role_of(0, 4)
+					m.charge = 0.84
+				else:
+					Settings.kamera = int(k.right(1))
+				for i in 60:
+					m._update_camera(0.2)
 			"dekat":
 				var p = m.role_of(0, 4)
 				m.cam.fov = 32

@@ -59,7 +59,7 @@ func bungkus() -> PackedByteArray:
 		b.put_u8(int(p.stamina * 255.0))
 		b.put_u8(int(clampf(p.tegang, 0.0, 1.0) * 255.0))
 		b.put_u16(int(p.siap) | int(p.slide_t > 0.0) << 1 | int(p.dive_t > 0.0) << 2 | int(p.stun > 0.3) << 3 | int(p.rebut_t > 0.0) << 4 | int(p.kebal_t > 0.0) << 5
-			| int(p.gocek_cool > 0.0) << 6 | int(p.lapis_lengan == "pegang") << 7 | int(p.lapis_lengan == "pesawat") << 8 | int(p.sprinting) << 9 | int(p.stun > 0.0) << 10)
+			| int(p.gocek_cool > 0.0) << 6 | int(p.lapis_lengan == "pegang") << 7 | int(p.lapis_lengan == "pesawat") << 8 | int(p.sprinting) << 9 | int(p.stun > 0.0) << 10 | int(p.lintas in ["angkat", "juggling"]) << 11 | int(p.rantai_t > 0.0) << 12 | (p.rantai & 3) << 13)
 	return b.data_array
 
 # ------------------------------------------------------------------ tamu
@@ -164,6 +164,9 @@ func _pemain(p, a: Array, c: Array, u: float, dt: float) -> void:
 	p.rebut_t = 0.1 if f & 16 != 0 else 0.0
 	p.kebal_t = 0.1 if f & 32 != 0 else 0.0
 	p.gocek_cool = 0.1 if f & 64 != 0 else 0.0
+	p.lintas = "juggling" if f & 2048 != 0 else ""
+	p.rantai_t = 0.1 if f & 4096 != 0 else 0.0
+	p.rantai = f >> 13 & 3
 	p.lapis_lengan = "pegang" if f & 128 != 0 else ("pesawat" if f & 256 != 0 else "")
 	p.sprinting = f & 512 != 0
 	p.stamina = a[3]

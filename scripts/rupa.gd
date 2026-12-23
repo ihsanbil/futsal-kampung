@@ -7,6 +7,7 @@ const KULIT := preload("res://shaders/kulit.gdshader")
 const HELAI := preload("res://shaders/rambut.gdshader")
 const POLOS := preload("res://shaders/polos.gdshader")
 const RAMBUT_3D := preload("res://assets/rambut.glb")
+const ALAT_3D := preload("res://assets/perlengkapan.glb")
 const T_ANYAM := preload("res://assets/bahan/kain.png")
 const T_LIPAT := preload("res://assets/pemain/kain_n.png")
 const T_KULIT_A := preload("res://assets/pemain/kulit_a.jpg")
@@ -17,7 +18,7 @@ const T_GIGI := preload("res://assets/pemain/gigi.jpg")
 const T_SEPATU := preload("res://assets/pemain/sepatu.jpg")
 const T_BULU := preload("res://assets/pemain/bulu.png")
 const T_RAMBUT := {"short01": preload("res://assets/pemain/rambut_short01.png"), "short02": preload("res://assets/pemain/rambut_short02.png"),
-	"short04": preload("res://assets/pemain/rambut_short04.png"), "afro01": preload("res://assets/pemain/rambut_afro01.png")}
+	"short03": preload("res://assets/pemain/rambut_short03.png"), "short04": preload("res://assets/pemain/rambut_short04.png"), "afro01": preload("res://assets/pemain/rambut_afro01.png")}
 
 const NADA := [0.58, 0.68, 0.62, 0.8, 0.54, 0.74, 0.66]          # sawo matang muda sampai gelap
 const GAYA_RAMBUT := ["short04", "short02", "short01", "", "short02", "afro01", "short04"]      # kosong: cepak
@@ -25,10 +26,17 @@ const WARNA_RAMBUT := [Color("17120f"), Color("14110f"), Color("1d1511"), Color(
 const WARNA_SEPATU := [Color("f4f4f4"), Color("ff7a00"), Color("22c0d6"), Color("ffd21f"), Color("e83e8c")]
 # benih -> [bentuk wajah, kadarnya] ; yang pertama wajah bawaan
 const WAJAH := [[], ["wajah1", 0.8], ["wajah2", 0.9], ["wajah3", 0.9], ["wajah4", 0.9], ["wajah1", 0.45, "wajah4", 0.6], ["wajah2", 0.6, "wajah3", 0.5]]
+const RAMBUT_PILIHAN := ["", "short02", "short03", "short04", "short01", "afro01"]      # urutan di layar Tim
+const UKURAN := ["", "_gempal", "_ramping"]
+## Dandanan yang bisa dipilih tiap pemain. kaki: 0 sepatu, 1 sepatu kaus kaki pendek, 2 nyeker, 3 sandal jepit.
+## badan: 0 biasa, 1 gempal, 2 ramping. rambut: nomor di RAMBUT_PILIHAN, -1 menurut benih. Sisanya 0 atau 1.
+const TAMPIL_KOSONG := {"kaki": 0, "badan": 0, "rambut": -1, "bandana": 0, "gelang": 0, "lutut": 0, "handuk": 0, "sarung": 0}
+const HITAM := Color("20222a")
 
 ## Ekspresi: kadar tiap gerak wajah.
 const EKSPRESI := {
 	"biasa": {},
+	"ramah": {"senyum": 0.55},
 	"fokus": {"garang": 0.35, "mulut": 0.06},
 	"ngos": {"mulut": 0.3, "garang": 0.15},
 	"garang": {"garang": 1.0, "mulut": 0.12},
@@ -38,12 +46,16 @@ const EKSPRESI := {
 }
 
 static var _mat := {}
+static var _alat := {}           # nama bentuk -> Mesh dari perlengkapan.glb
+static var _badan_asal: Mesh
+static var _kaus_asal: Mesh
 
 var ekspresi := "biasa"
 var _muka: MeshInstance3D
 var _rinci: MeshInstance3D
 var _model: Node3D
 var _kain: MeshInstance3D
+var _lain: Array = []            # kaus kaki dan perlengkapan
 var _rambut: MeshInstance3D
 var _ix := {}
 var _kini := {}
@@ -71,7 +83,13 @@ static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
 	var jersey: Color = w.get("Jersey", Color("c8102e"))
 	var aksen: Color = w.get("Aksen", Color("ffc21a"))
 	var nada: float = NADA[benih % NADA.size()]
+	var tampil: Dictionary = w.get("Tampil", TAMPIL_KOSONG)
 	var gaya: String = GAYA_RAMBUT[(benih * 3) % GAYA_RAMBUT.size()]
+	if int(tampil.get("rambut", -1)) >= 0:
+		gaya = RAMBUT_PILIHAN[int(tampil["rambut"]) % RAMBUT_PILIHAN.size()]
+	if int(tampil.get("bandana", 0)) > 0:
+		gaya = ""          # bandana dipasang rapat di kepala cepak
+	_pasang_alat(root, tampil)
 	var sepatu: Color = WARNA_SEPATU[(benih * 3 + 1) % WARNA_SEPATU.size()]
 	var warna_rambut: Color = WARNA_RAMBUT[(benih * 2) % WARNA_RAMBUT.size()]
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
@@ -92,6 +110,24 @@ static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
 					out = _bahan("kulit%.2f" % nada, KULIT, {"terang": T_KULIT_A, "gelap": T_KULIT_B, "pori": T_PORI, "nada": nada, "rona": Color(1.0, 0.94, 0.86)})
 				"Sepatu":
 					out = _bahan("sepatu" + sepatu.to_html(), POLOS, {"gambar": T_SEPATU, "warna": sepatu, "jenis": 2})
+				"Lutut":
+					out = kain(HITAM, Color("3b3f4d"), 3, 1)
+				"Sarung":
+					out = kain(aksen if aksen.get_luminance() < 0.8 else jersey, Color("e9e4d6"), 3, 2)
+				"Gelang":
+					out = kain(jersey, aksen, 3, 0)
+				"Lengan":
+					out = kain(jersey, aksen, 3, 0)
+				"Kaus pendek":
+					out = kain(Color("efece4"), aksen, 2, 0)
+				"Perban":
+					out = kain(Color("e9e2d2"), aksen, 3, 3)
+				"Bandana":
+					out = kain(Color("2b303c"), Color("c9ced8"), 3, 4)
+				"Sandal":
+					out = kain(Color("2f6fd6"), Color("f4f4f4"), 3, 5)
+				"Handuk":
+					out = kain(Color("f3f1ea"), jersey, 3, 6)
 				"Mata":
 					out = _bahan("mata", POLOS, {"gambar": T_MATA, "jenis": 0})
 				"Gigi":
@@ -114,7 +150,57 @@ static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
 		r = new()
 		r.name = "Rupa"
 		root.add_child(r)
-	r._siapkan(root, benih)
+	r._siapkan(root, benih, int(tampil.get("badan", 0)))
+
+## Ganti bentuk badan dan pasang perlengkapan; semuanya memakai kerangka dan bobot tulang yang sama dengan badan.
+static func _pasang_alat(root: Node, t: Dictionary) -> void:
+	if _alat.is_empty():
+		var a := ALAT_3D.instantiate()
+		for mi in a.find_children("*", "MeshInstance3D", true, false):
+			_alat[String(mi.name)] = (mi as MeshInstance3D).mesh
+		a.free()
+	var badan := root.find_child("Badan", true, false) as MeshInstance3D
+	var kaus := root.find_child("Kaus", true, false) as MeshInstance3D
+	var sepatu := root.find_child("Sepatu", true, false) as MeshInstance3D
+	if _badan_asal == null:
+		_badan_asal = badan.mesh
+		_kaus_asal = kaus.mesh
+	var u: String = UKURAN[clampi(int(t.get("badan", 0)), 0, 2)]
+	badan.mesh = _badan_asal if u == "" else _alat["Badan" + u]
+	kaus.mesh = _kaus_asal if u == "" else _alat["Kaus" + u]
+	var kaki := int(t.get("kaki", 0))
+	kaus.visible = kaki == 0
+	sepatu.visible = kaki <= 1
+	var pakai := []
+	if kaki > 0:
+		pakai.append("Betis" + u)
+	match kaki:
+		1:
+			pakai.append("Kaus_pendek")
+		2:
+			pakai.append_array(["Telapak", "Perban"])
+		3:
+			pakai.append_array(["Telapak_sandal", "Sandal"])
+	for it in [["lutut", "Lutut" + u], ["gelang", "Gelang" + u], ["handuk", "Handuk" + u], ["bandana", "Bandana"]]:
+		if int(t.get(it[0], 0)) > 0:
+			pakai.append(it[1])
+	if int(t.get("sarung", 0)) > 0:
+		pakai.append_array(["Sarung", "Lengan" + u])
+	var induk := badan.get_parent()
+	for c in induk.get_children():
+		if c.has_meta("alat"):
+			induk.remove_child(c)
+			c.free()
+	for n: String in pakai:
+		var m := MeshInstance3D.new()
+		m.name = "Alat" + n
+		m.set_meta("alat", true)
+		m.mesh = _alat[n]
+		m.skin = badan.skin
+		m.skeleton = badan.skeleton
+		if n in ["Perban", "Kaus_pendek"] or n.begins_with("Gelang"):
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # setipis kulit, bayangannya sudah dari kaki
+		induk.add_child(m)
 
 static func _pasang_rambut(sk: Skeleton3D, gaya: String, warna: Color) -> void:
 	var at: BoneAttachment3D = sk.get_node_or_null("Rambut")
@@ -136,11 +222,16 @@ static func _pasang_rambut(sk: Skeleton3D, gaya: String, warna: Color) -> void:
 	m.set_surface_override_material(0, _bahan("rambut" + gaya + warna.to_html(), HELAI, {"helai": T_RAMBUT[gaya], "warna": warna}))
 	at.add_child(m)
 
-func _siapkan(root: Node, benih: int) -> void:
+func _siapkan(root: Node, benih: int, badan := 0) -> void:
 	_model = root as Node3D
 	_muka = root.find_child("Kepala", true, false)
 	_rinci = root.find_child("Rinci", true, false)
 	_kain = root.find_child("Badan", true, false)
+	_lain = [root.find_child("Kaus", true, false)]
+	for c in _kain.get_parent().get_children():
+		if c.has_meta("alat"):
+			_lain.append(c)
+	_dekat = true
 	var at := root.find_child("Rambut", true, false)
 	_rambut = at.get_child(0) if at != null and at.get_child_count() > 0 else null
 	_kedip_t = 0.5 + fmod(benih * 0.73, 3.0)
@@ -150,7 +241,7 @@ func _siapkan(root: Node, benih: int) -> void:
 	for i in _muka.get_blend_shape_count():
 		_ix[String(_muka.mesh.get_blend_shape_name(i))] = i
 		_muka.set_blend_shape_value(i, 0.0)
-	var wj: Array = WAJAH[(benih * 5) % WAJAH.size()]
+	var wj: Array = WAJAH[(benih * 5) % WAJAH.size()] if badan != 1 else ["wajah5", 0.9]
 	for i in range(0, wj.size(), 2):
 		_setel(wj[i], wj[i + 1])
 
@@ -167,7 +258,7 @@ func _process(dt: float) -> void:
 	var d := cam.global_position.distance_to(_model.global_position) * cam.fov / 40.0 if cam != null else 0.0
 	if (d < 9.0) != _dekat:
 		_dekat = d < 9.0
-		for m in [_muka, _kain]:
+		for m in [_muka, _kain] + _lain:
 			m.set_instance_shader_parameter("dekat", 1.0 if _dekat else 0.0)
 	if d < 20.0:       # lebih jauh dari itu wajah hanya beberapa piksel
 		_wajah(dt)

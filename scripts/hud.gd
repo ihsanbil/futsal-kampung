@@ -9,6 +9,8 @@ signal jeda_ditekan
 const Jenjang = preload("res://scripts/jenjang.gd")
 const Ikon = preload("res://scripts/icons.gd")
 const Logo = preload("res://scripts/logo.gd")
+const Kamera = preload("res://scripts/kamera.gd")
+const Potret = preload("res://scripts/potret.gd")
 const UI = preload("res://scripts/ui.gd")
 const ROLE_NAMES := ["Kiper", "Fixo", "Ala kiri", "Ala kanan", "Pivo"]
 
@@ -32,6 +34,7 @@ var _gol_t := -1.0
 var _tirai_t := -1.0
 var _tirai_cb := Callable()
 var _skor_t := 0.0
+var _wajah := {}          # pemain -> Potret (tidak tampil; hanya menyiapkan fotonya)
 var _skor_lama := [0, 0]
 
 const BTN := {
@@ -134,11 +137,40 @@ func _process(dt: float) -> void:
 	if game != null and _skor_lama != game.score:
 		_skor_lama = game.score.duplicate()
 		_skor_t = 0.6
+	if _gocek_idx != -1 and _clock - _gocek_mulai > TAHAN:
+		var i := _gocek_idx
+		_gocek_idx = -1
+		_press("gocek_tahan", i)
 	_fps_t += dt
 	if _fps_t > 0.5:
 		_fps_t = 0.0
 		_fps = Engine.get_frames_per_second()
 	queue_redraw()
+
+# Tombol gocek: ketuk, geser ke empat arah, atau tahan. Diputuskan paling lama 0,16 detik sesudah disentuh.
+const TAHAN := 0.16
+var _gocek_idx := -1
+var _gocek_awal := Vector2.ZERO
+var _gocek_mulai := 0.0
+
+func _mulai_gocek(idx: int, di: Vector2) -> void:
+	_gocek_idx = idx
+	_gocek_awal = di
+	_gocek_mulai = _clock
+
+func _geser_gocek(d: Vector2) -> void:
+	if d.length() < 26.0 * k():
+		return
+	_gocek_idx = -1
+	if absf(d.x) > absf(d.y):
+		aksi_tekan.emit("gocek_kanan" if d.x > 0.0 else "gocek_kiri")
+	else:
+		aksi_tekan.emit("gocek_bawah" if d.y > 0.0 else "gocek_atas")
+
+func _lepas_gocek(idx: int) -> void:
+	if idx == _gocek_idx:
+		_gocek_idx = -1
+		aksi_tekan.emit("gocek")
 
 func _press(n: String, idx: int) -> void:
 	_btn_touch[idx] = n
@@ -166,7 +198,10 @@ func _input(event: InputEvent) -> void:
 			if get_tree().paused:
 				return
 			if kamera_rect().grow(8).has_point(e.position):
-				Settings.kamera = 1 - Settings.kamera
+				Settings.kamera = (Settings.kamera + 1) % Kamera.NAMA.size()
+				_msg = "Kamera %s" % Kamera.NAMA[Settings.kamera]
+				_msg_col = Color.WHITE
+				_msg_t = 1.0
 				Settings.save_settings()
 				get_viewport().set_input_as_handled()
 				return
@@ -174,6 +209,9 @@ func _input(event: InputEvent) -> void:
 				if n == "gocek" and not ada_gocek():
 					continue
 				if e.position.distance_to(btn_center(n)) < btn_radius(n) * 1.25:
+					if n == "gocek":
+						_mulai_gocek(e.index, e.position)
+						return
 					_press(n, e.index)
 					return
 			if e.position.x < size.x * 0.48 and e.position.y > size.y * 0.3 and _joy_touch == -1:
@@ -186,9 +224,12 @@ func _input(event: InputEvent) -> void:
 				_joy_touch = -1
 				joy_active = false
 				joy = Vector2.ZERO
+			_lepas_gocek(e.index)
 			_release_idx(e.index)
 	elif event is InputEventScreenDrag:
 		var d: InputEventScreenDrag = event
+		if d.index == _gocek_idx:
+			_geser_gocek(d.position - _gocek_awal)
 		if d.index == _joy_touch:
 			var r := 100.0 * k()
 			var off := d.position - _joy_center
@@ -211,10 +252,15 @@ func _input(event: InputEvent) -> void:
 		if map.has(ke.physical_keycode):
 			var n: String = map[ke.physical_keycode]
 			var idx := 1000 + int(ke.physical_keycode)
-			if ke.pressed:
+			if ke.pressed and n == "gocek":
+				_mulai_gocek(idx, Vector2.ZERO)
+			elif ke.pressed:
 				_press(n, idx)
 			else:
+				_lepas_gocek(idx)
 				_release_idx(idx)
+		elif ke.pressed and ke.physical_keycode in [KEY_Y, KEY_H, KEY_U, KEY_O]:
+			aksi_tekan.emit({KEY_Y: "gocek_atas", KEY_H: "gocek_bawah", KEY_U: "gocek_kiri", KEY_O: "gocek_kanan"}[ke.physical_keycode])
 		elif ke.pressed and ke.physical_keycode == KEY_ESCAPE:
 			jeda_ditekan.emit()
 
@@ -465,7 +511,7 @@ func _tombol(kk: float) -> void:
 		var c := btn_center(n)
 		var r := btn_radius(n)
 		var b: Dictionary = BTN[n]
-		var tekan := is_down(n)
+		var tekan: bool = is_down(n) or (n == "gocek" and (_gocek_idx != -1 or is_down("gocek_tahan")))
 		var col: Color = b["col"]
 		var fg := Color.WHITE
 		var nyala := 0.0      # seberapa tombol berwarna; biasanya kaca bening
@@ -481,8 +527,18 @@ func _tombol(kk: float) -> void:
 			elif n == "terobos" and rawan:
 				teks = "RAWAN"
 				col = Color("8a8f8c")
+		if not bertahan and game.human != null:
+			# tombol memberi tahu gaya apa yang keluar kalau ditekan sekarang
+			if n == "gocek":
+				if game.human.lintas == "juggling":
+					teks = "TAHAN"
+				elif game.human.rantai_t > 0.0:
+					teks = "LAGI!" if game.human.rantai in [1, 2] else "GOCEK"
+			elif n == "tendang" and game.human.lintas == "juggling":
+				teks = "SALTO"
+				nyala = 0.85
 		var mati: bool = penalti and (n != "tendang" or kiperku)
-		if n == "gocek" and (game.human.gocek_cool > 0.0 or game.human.stamina < game.NAPAS_GOCEK):
+		if n == "gocek" and ((game.human.gocek_cool > 0.0 and game.human.rantai_t <= 0.0 and game.human.lintas == "") or game.human.stamina < game.NAPAS_GOCEK):
 			mati = true
 		if mati:
 			col = Color("6d716f")
@@ -512,12 +568,32 @@ func _tombol(kk: float) -> void:
 			draw_arc(ct, rt, -PI / 2, -PI / 2 + TAU * game.semangat[game.timku], 64, Color("ffb21a") if not game.geledek_pakai[game.timku] else Color("3ecf6e"), 5.0 * kk, true)
 	if game.charge >= 0.0 and game.human != null:
 		_bidikan(kk)
-		var hp: Vector2 = game.screen_pos(game.human.global_position + Vector3(0, 2.5, 0))
-		var br := Rect2(hp + Vector2(-46, -10) * kk, Vector2(92, 16) * kk)
-		_kotak(br, UI.TINTA, 6, 0)
-		draw_rect(Rect2(br.position + Vector2(3, 3) * kk, Vector2(86 * game.charge, 10) * kk), UI.KUNYIT.lerp(UI.CABAI, game.charge))
-		# lewat garis ini bola melambung di atas mistar
-		draw_rect(Rect2(br.position + Vector2(3 + 86 * 0.93, 1) * kk, Vector2(2.5, 14) * kk), UI.KAIN)
+		_tenaga(kk)
+
+## Bilah tenaga melengkung di sisi pemain, dengan angka persennya.
+func _tenaga(kk: float) -> void:
+	var p: Vector3 = game.human.get_global_transform_interpolated().origin
+	var bawah: Vector2 = game.screen_pos(p)
+	var atas: Vector2 = game.screen_pos(p + Vector3(0, 1.9, 0))
+	var j := maxf(bawah.distance_to(atas) * 0.95, 62.0 * kk)
+	var c := (bawah + atas) * 0.5 + Vector2(j * 0.42, 0)
+	var a0 := PI * 0.76          # ujung bawah
+	var a1 := PI * 1.24          # ujung atas
+	draw_arc(c, j, a0 - 0.03, a1 + 0.03, 28, Color(1, 1, 1, 0.92), 16.0 * kk, true)
+	draw_arc(c, j, a0, a1, 28, Color(0.12, 0.16, 0.22), 12.0 * kk, true)
+	var n := 24
+	for i in n:
+		var u := float(i) / n
+		if u >= game.charge:
+			break
+		var col := Color("ffd23a").lerp(Color("ff4a2a"), u)
+		draw_arc(c, j, lerpf(a0, a1, u), lerpf(a0, a1, minf(u + 1.05 / n, game.charge)), 3, col, 12.0 * kk)
+	# lewat garis ini bola melambung di atas mistar
+	var g := Vector2.from_angle(lerpf(a0, a1, 0.93))
+	draw_line(c + g * (j - 8.0 * kk), c + g * (j + 8.0 * kk), Color.WHITE, 3.0 * kk, true)
+	var tp := c + Vector2(-j - 60.0 * kk, 0)
+	_tengah("TEMBAK", tp + Vector2(0, -2.0 * kk), int(17 * kk), Color.WHITE)
+	_tengah("%d%%" % int(game.charge * 100.0), tp + Vector2(0, 20.0 * kk), int(20 * kk), Color("ffd23a") if game.charge < 0.93 else Color("ff5a3c"))
 
 ## Titik jatuh tembakan di mulut gawang: kiri kanan mengikuti stik, tinggi mengikuti tenaga.
 func _bidikan(kk: float) -> void:
@@ -537,9 +613,17 @@ func _pemain(kk: float) -> void:
 	if game.human == null:
 		return
 	var sw := 214.0 * kk
-	var sp := Rect2(size.x * 0.5 - sw * 0.5, size.y - 58.0 * kk, sw, 42.0 * kk)
+	var sp := Rect2(size.x * 0.5 - sw * 0.5 + 30.0 * kk, size.y - 58.0 * kk, sw, 42.0 * kk)
 	var nm: String = game.human.nama if game.human.nama != "" else ROLE_NAMES[game.human.role]
 	_kaca(sp, 5 * kk, Color(0.09, 0.14, 0.22, 0.78))
+	var fr := Rect2(sp.position + Vector2(-62, -18) * kk, Vector2(60, 60) * kk)
+	if not _wajah.has(game.human):
+		var w := Potret.new()
+		w.visible = false
+		add_child(w)
+		w.pasang(game.human.kit, game.human.benih)
+		_wajah[game.human] = w
+	Potret.lukis(self, fr, _wajah[game.human].gambar, game.teams[game.human.team]["jersey"], false, Color(1, 1, 1, 0.75))
 	_tengah("%d  %s" % [game.human.number, nm.to_upper()], sp.get_center() - Vector2(0, 5 * kk), int(17 * kk), Color.WHITE)
 	var bar := Rect2(sp.position + Vector2(8, 32) * kk, Vector2(sw - 16 * kk, 4 * kk))
 	draw_rect(bar, Color(1, 1, 1, 0.2))

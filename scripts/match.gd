@@ -7,6 +7,7 @@ extends Node3D
 
 signal keluar(tujuan: String)
 
+const Gaya = preload("res://scripts/gaya.gd")
 const Pemain = preload("res://scripts/player.gd")
 const Bola = preload("res://scripts/ball.gd")
 const Lapangan = preload("res://scripts/field.gd")
@@ -19,6 +20,8 @@ const Otak = preload("res://scripts/otak.gd")
 const Kiper = preload("res://scripts/kiper.gd")
 const Jenjang = preload("res://scripts/jenjang.gd")
 const Lancar = preload("res://scripts/lancar.gd")
+const Kamera = preload("res://scripts/kamera.gd")
+const PanelKamera = preload("res://scripts/panel_kamera.gd")
 const Tamu = preload("res://scripts/tamu.gd")
 
 const HX := 20.0
@@ -33,7 +36,7 @@ const BATAS_LANGGAR := 3      # pelanggaran ke-4 dan seterusnya di satu babak: t
 const DEF_POS := [Vector2(-19.0, 0.0), Vector2(-13.5, 0.0), Vector2(-9.0, -5.0), Vector2(-9.0, 5.0), Vector2(-4.0, 0.0)]
 const KICKOFF_POS := [Vector2(-19.0, 0.0), Vector2(-11.0, 0.0), Vector2(-5.5, -5.5), Vector2(-5.5, 5.5), Vector2(-0.7, 0.0)]
 # lama ayunan sebelum kaki menyentuh bola, detik
-const AYUN := {"tembak": 0.12, "oper": 0.09, "lambung": 0.11, "lempar": 0.26}
+const AYUN := {"salto": 0.66, "tembak": 0.12, "oper": 0.09, "lambung": 0.11, "lempar": 0.26}
 const OPER_POS := [Vector2(-19.0, 0.0), Vector2(-9.0, 0.0), Vector2(-2.0, -6.0), Vector2(-2.0, 6.0), Vector2(5.0, 0.0)]
 
 var cfg := {}
@@ -78,7 +81,7 @@ var marker_ring: MeshInstance3D
 var target_ring: MeshInstance3D
 var rng := RandomNumberGenerator.new()
 var shot_eval := {}
-var stats := {"gol": 0, "gol_jauh": 0, "oper": 0, "rebut": 0, "kecele": 0, "geledek": 0}
+var stats := {"gol": 0, "gol_jauh": 0, "oper": 0, "rebut": 0, "kecele": 0, "geledek": 0, "juggling": 0, "gaya": 0, "salto": 0}
 var log_goals := []
 var daftar_gol := []       # [tim, nama] untuk papan akhir
 var _last_kick := ""
@@ -104,6 +107,8 @@ var _serong := 0.0
 var lancar = null
 var _riuh := 0.0
 var _hafal := [[], []]        # gocekan sejenis yang baru dipakai tiap tim
+var _salto_t := -9.0
+var _salto_coba := -1
 var _gocek_hasil := []         # [pemain, waktu] terakhir kali lawan kecele
 var _intip := 0.0
 var _tirai := false
@@ -210,7 +215,8 @@ func _spawn_teams() -> void:
 			var jersey: Color = c["gk"] if r == 0 else c["jersey"]
 			var socks: Color = c["gk"] if r == 0 else c["kaos"]
 			p.setup(self, t, r, {"Jersey": jersey, "Kaos kaki": socks, "Celana": c["celana"] if r > 0 else c["gk"].darkened(0.35),
-				"Aksen": c.get("logo_warna", Color.WHITE), "Motif": int(c.get("motif", 0)) if r > 0 else 0}, r + t * 5 + int(c.get("benih", 0)))
+				"Aksen": c.get("logo_warna", Color.WHITE), "Motif": int(c.get("motif", 0)) if r > 0 else 0,
+				"Tampil": c["tampil"][r] if c.has("tampil") else {}}, r + t * 5 + int(c.get("benih", 0)))
 			var roster: Array = c.get("pemain", [])
 			if r < roster.size():
 				p.number = int(roster[r].get("nomor", p.number))
@@ -602,13 +608,15 @@ func _goal(team: int) -> void:
 		if _last_kind == "geledek" and _last_kicker != null and _last_kicker.team == 0:
 			stats["geledek"] += 1
 	var cara := _cara_gol(team)
+	if team == 0 and cara == "tendangan salto":
+		stats["salto"] += 1
 	log_goals.append("gol tim%d: %s, cara %s, kiper %s" % [team, _last_kick, cara, str(shot_eval.get(ball.shot_id, "tidak sempat"))])
 	celebrate_p = scorer
 	_antre.clear()
 	semangat[team] = minf(1.0, semangat[team] + 0.14)
 	semangat[1 - team] = minf(1.0, semangat[1 - team] + 0.12)
 	_efek_gol(team, ball.global_position, ball.linear_velocity)
-	var jenis := ["joget", "tinju", "joget"]
+	var jenis := ["joget", "salto_gol", "salto_gol"]
 	_gaya_rayakan = jenis[rng.randi_range(0, 2)]
 	for p in players:
 		p.move_dir = Vector3.ZERO
@@ -643,6 +651,8 @@ func _cara_gol(team: int) -> String:
 		return "bola liar"
 	if _last_kind == "geledek":
 		return "tendangan geledek"
+	if _salto_t == _tembak_t:
+		return "tendangan salto"
 	if _t - _mati_t < 1.6 and _tembak_t <= _mati_t + 0.05:
 		return {"penalti": "penalti", "sepuluh": "titik 10 meter", "bebas": "tendangan bebas"}.get(_mati_jenis, "bola mati")
 	if muntah_tim == team and muntah_t > 0.0:
@@ -696,7 +706,9 @@ func _rayakan() -> void:
 			p.sprinting = false
 			p.face_toward(p.global_position + Vector3(0, 0, 5) if p == c else c.global_position)
 			if p.action_t <= 0.0:
-				p.aksi(_gaya_rayakan if p == c else "sorak", 3.0)
+				p.aksi(_gaya_rayakan if p == c else "sorak", 1.9 if p == c and _gaya_rayakan == "salto_gol" else 3.0)
+				if p == c and _gaya_rayakan == "salto_gol":
+					_gaya_rayakan = "joget"
 
 ## Bola mati: pengambil lari ke bola, lawan menjauh. Tidak ada yang dipindah seketika.
 func _setpiece(team: int, kind: String, pos: Vector3) -> void:
@@ -781,7 +793,10 @@ func _ayunkan(p, klip: String, arah: Vector3, cb: Callable) -> void:
 	arah.y = 0
 	arah = arah.normalized()
 	var t: float = AYUN[klip]
-	if klip != "lempar":
+	if klip == "salto":
+		p.mulai_salto(arah)
+		arah = -arah
+	elif klip != "lempar":
 		t += 0.1 * p.facing.angle_to(arah) / PI
 	p.siap = true
 	p.arah_tendang = arah
@@ -1036,7 +1051,7 @@ func _on_press(n: String) -> void:
 		"tendang":
 			if has:
 				charge = 0.0
-			elif not is_locked(human):
+			elif not is_locked(human) and not salto_langsung(human, 0.62):
 				try_tackle(human, false)
 		"oper":
 			if state == "adu_siap" or state == "siap_penalti":
@@ -1047,7 +1062,13 @@ func _on_press(n: String) -> void:
 				switch_player()
 		"gocek":
 			if has and state == "play":
-				gocek(human, arah_stik())
+				_gocek_tombol(human, "ketuk")
+		"gocek_tahan":
+			if has and state == "play":
+				human.mau_juggling = true
+		"gocek_atas", "gocek_bawah", "gocek_kiri", "gocek_kanan":
+			if has and state == "play":
+				_gocek_tombol(human, n.trim_prefix("gocek_"))
 		"terobos":
 			if not has and not is_locked(human) and state == "play" and mode == "laga":
 				slide(human)
@@ -1063,6 +1084,9 @@ func _on_release(n: String, lama: float) -> void:
 			if charge >= 0.0 and ball.holder == human:
 				shoot(human, charge)
 			charge = -1.0
+		"gocek_tahan":
+			for p in team_players[timku]:
+				p.mau_juggling = false
 		"terobos":
 			if ball.holder == human and not ball.in_hands and state != "adu_siap" and state != "siap_penalti":
 				do_pass(human, aim_dir(human), "lambung" if lama > 0.35 else "terobos")
@@ -1159,7 +1183,7 @@ func shoot(p, power: float, aim_z := 0.0, ai := false) -> void:
 		catat_laga("geledek", p.team)
 		hud.show_msg("TENDANGAN GELEDEK!", Color("ffc21a"), 1.3)
 		Suara.main("kentongan", 0.9)
-	_ayunkan(p, "tembak", ke, _lepas_tembak.bind(p, power, tz, ai, geledek))
+	_ayunkan(p, "salto" if p.lintas in ["angkat", "juggling"] or ball.global_position.y > 0.75 else "tembak", ke, _lepas_tembak.bind(p, power, tz, ai, geledek))
 
 ## Makin penuh tenaga makin tinggi bola di garis gawang; terlalu penuh melambung di atas mistar.
 func tinggi_bidik(power: float) -> float:
@@ -1176,7 +1200,15 @@ func _lepas_tembak(p, power: float, tz: float, ai: bool, geledek: bool) -> void:
 	to.y = 0
 	var dist := to.length()
 	var dir := to.normalized()
-	if not ai:
+	var salto: bool = p.lintas == "salto"
+	p.lintas = ""
+	if salto:
+		_salto_t = _t
+		p.stun = maxf(p.stun, 0.95)
+		if dikendali(p):
+			_pesan_tim(p.team, "SALTO!", Color("ffc21a"), 1.0)
+		_riuh = 1.0
+	if not ai and not salto:
 		var face: Vector3 = p.facing
 		match Settings.assist:
 			1:
@@ -1207,8 +1239,8 @@ func _lepas_tembak(p, power: float, tz: float, ai: bool, geledek: bool) -> void:
 	# kecepatan naik yang membuat bola sampai di garis gawang pada tinggi itu
 	var redam: float = ball.linear_damp
 	var lama := -log(maxf(0.1, 1.0 - dist * redam / spd)) / redam
-	var vy := (tinggi - 0.11 + 4.9 * lama * lama) / maxf(0.05, (1.0 - exp(-lama * redam)) / redam)
-	vy = clampf(vy, 0.2, 12.0)
+	var vy := (tinggi - from.y + 4.9 * lama * lama) / maxf(0.05, (1.0 - exp(-lama * redam)) / redam)
+	vy = clampf(vy, -4.0 if salto else 0.2, 12.0)
 	muntah_t = muntah_t if muntah_tim == p.team else 0.0
 	_tembak_t = _t
 	_jarak_tembak = dist
@@ -1345,8 +1377,8 @@ func dari_belakang(p, c) -> bool:
 
 ## Gocek. Yang kecele hanya lawan yang terlanjur bergerak: sedang menjulurkan kaki, menyapu, atau
 ## menyerbu. Yang sabar menunggu tidak tertipu, dan gocekan yang sama berulang-ulang akan terbaca.
-func gocek(p, ke: Vector3) -> bool:
-	if p.gocek_cool > 0.0 or p.gocek_t > 0.0 or p.siap or p.stun > 0.0 or ball.holder != p or ball.in_hands or p.role == 0:
+func gocek(p, ke: Vector3, paksa := "") -> bool:
+	if (p.gocek_cool > 0.0 and p.rantai_t <= 0.0) or p.gocek_t > 0.0 or p.siap or p.stun > 0.0 or ball.holder != p or ball.in_hands or p.role == 0:
 		return false
 	if p.stamina < NAPAS_GOCEK:
 		if dikendali(p):
@@ -1365,9 +1397,32 @@ func gocek(p, ke: Vector3) -> bool:
 		elif sudut > 0.6:
 			jenis = "geser"
 			sisi = kiri if ke.dot(kiri) > 0.0 else -kiri
+			if p.velocity.length() > 4.2 or (p.rantai_t > 0.0 and p.gocek_jenis == "geser"):
+				jenis = "elastico"
+	if paksa != "":
+		jenis = paksa
+	if jenis == "tembok":
+		# hanya di dekat papan pinggir; di tempat lain bola akan memantul dari udara kosong
+		var sz := 1.0 if p.global_position.z > 0.0 else -1.0
+		var x: float = p.global_position.x + maju.x * 2.4
+		if absf(p.global_position.z) < HZ - 3.2 or absf(maju.x) < 0.45 or absf(x) > HX - 1.0:
+			if dikendali(p):
+				hud.sorot("JAUH DARI PAPAN", p, Color.WHITE)
+			return false
+		p.tembok = Vector3(x, 0.2, sz * (HZ + 2.05))
+		sisi = kiri if kiri.z * sz > 0.0 else -kiri
+		get_tree().create_timer(0.5, false).timeout.connect(func() -> void:
+			if is_instance_valid(p) and p.gocek_t > 0.0 and p.gocek_jenis == "tembok":
+				_pantul_papan(p.tembok))
+	var pamer: bool = Gaya.DAFTAR.has(jenis) and Gaya.DAFTAR[jenis].get("pamer", false)
 	p.gocek(jenis, maju, sisi)
+	if dikendali(p) and (Gaya.DAFTAR.has(jenis) or jenis == "cungkil"):
+		hud.sorot(String(Gaya.DAFTAR[jenis]["nama"]).get_slice(" (", 0) if jenis != "cungkil" else "Lewat Atas", p, Color("6df0ff"))
+		_tambah_semangat(p.team, 0.05 if pamer else 0.015)
+		if p.team == 0:
+			stats["gaya"] += 1
 	p.stamina -= NAPAS_GOCEK
-	p.kebal_t = p.gocek_t * 0.85
+	p.kebal_t = 0.45 if pamer else p.gocek_t * 0.85
 	if p == human:
 		charge = -1.0
 	catat_laga("gocek", p.team)
@@ -1412,6 +1467,84 @@ func gocek(p, ke: Vector3) -> bool:
 		_riuh = maxf(_riuh, 0.45)
 		_gocek_hasil = [p, _t]
 	return true
+
+## Gocekan pilihan pemain untuk ketukan atau geseran ini (diatur di Tim saya, bagian Gocekan).
+func _gocek_tombol(p, cara: String) -> void:
+	var pilih: Dictionary = teams[p.team].get("gocekan", Gaya.BAWAAN)
+	var ke := arah_stik()
+	var tempat := cara
+	if cara == "ketuk":
+		var maju: Vector3 = p.velocity if p.flat_speed() > 1.5 else p.facing
+		maju.y = 0
+		var sudut := absf(maju.angle_to(ke)) if ke.length() > 0.2 else 0.0
+		tempat = "belakang" if sudut > 2.2 else ("samping" if sudut > 0.6 else "depan")
+		if p.rantai_t > 0.0 and p.rantai in [1, 2] and tempat != "belakang":
+			tempat = "dua" if p.rantai == 1 else "tiga"
+	elif cara in ["kiri", "kanan"]:
+		tempat = "geser"
+		if ke.length() < 0.2 or absf(ke.normalized().dot(p.facing)) > 0.8:
+			ke = ke_dunia(Vector2(-1.0 if cara == "kiri" else 1.0, 0)) if _kend == 0 else (p.kiri() if cara == "kiri" else -p.kiri())
+	if p.lintas != "":
+		p.selesai_juggling()
+	gocek(p, ke, pilih[tempat])
+
+func _pantul_papan(di: Vector3) -> void:
+	Efek.kick_flash(self, di)
+	Suara.main("pantul", 0.8, 0.8)
+
+## Tombol gocek ditahan: bola diangkat dan dijuggling. Dilepas sambil mendorong stik: bola dicungkil melewati lawan.
+func _juggling() -> void:
+	for p in players:
+		if p.lintas in ["angkat", "juggling"]:
+			if state != "play":
+				p.selesai_juggling()
+			elif not p.mau_juggling and p.lintas == "juggling" and not (p == human and charge >= 0.0):
+				var ke: Vector3 = arah_stik() if p == human else Vector3.ZERO
+				p.selesai_juggling()
+				if ke.length() > 0.4 and p.stamina >= NAPAS_GOCEK:
+					p.face_dir(ke)
+					gocek(p, ke, "cungkil")
+				else:
+					p.aksi("kontrol")
+		elif p.mau_juggling and ball.holder == p and state == "play" and p.lintas == "" and p.gocek_t <= 0.0 and not p.siap and p.stun <= 0.0 \
+				and p.flat_speed() < 5.0 and ball.global_position.y < 0.3 and charge < 0.0 and not ball.in_hands and p.role != 0:
+			p.mulai_juggling()
+
+func sentuh_juggling(p) -> void:
+	p.sentuhan += 1
+	Suara.main("oper", 0.3, 1.35 + 0.04 * minf(p.sentuhan, 8))
+	catat_laga("juggling", p.team)
+	if p.team == 0:
+		stats["juggling"] += 1
+	if dikendali(p) and p.sentuhan >= 2:
+		hud.sorot("%d" % p.sentuhan, p, Color("ffc21a"))
+	if p.sentuhan <= 10:
+		_tambah_semangat(p.team, 0.012)
+	if p.sentuhan % 5 == 0:
+		_riuh = maxf(_riuh, 0.6)
+
+## Bola melayang di dekat pemain: langsung disambar dengan salto.
+func salto_langsung(p, tenaga: float, ai := false) -> bool:
+	if state != "play" or ball.holder != null or ball.in_hands or p.role == 0 or p.stun > 0.0 or p.siap or p.kick_cool > 0.0:
+		return false
+	var b: Vector3 = ball.global_position
+	var nanti: Vector3 = b + ball.linear_velocity * 0.3 + Vector3(0, -0.44, 0)
+	if maxf(b.y, nanti.y) < 0.8 or b.y > 3.2 or minf(flat_dist(p.global_position, b), flat_dist(p.global_position, nanti)) > 1.5:
+		return false
+	_give(p)
+	shoot(p, tenaga, rng.randf_range(-1.2, 1.2) if ai else 0.0, ai)
+	return p.siap
+
+## Penyerang komputer menyambar umpan lambung di depan gawang.
+func _salto_ai() -> void:
+	if ball.holder != null or pass_target == null or dikendali(pass_target) or _salto_coba == ball.shot_id or ball.global_position.y < 1.0 or ball.linear_velocity.y > 0.0:
+		return
+	var p = pass_target
+	if flat_dist(p.global_position, ball.global_position) > 1.2 or flat_dist(p.global_position, Vector3(HX * attack_sign(p.team), 0, 0)) > 9.0:
+		return
+	_salto_coba = ball.shot_id
+	if rng.randf() < 0.45:
+		salto_langsung(p, 0.6, true)
 
 ## Seberapa lega ruang di sisi itu.
 func _lega(p, sisi: Vector3) -> float:
@@ -1611,7 +1744,9 @@ func _pickup() -> void:
 			_give(best)
 
 func _ball_rules() -> void:
+	_salto_ai()
 	_pickup()
+	_juggling()
 	_slides()
 	if state != "play":
 		return
@@ -1619,6 +1754,8 @@ func _ball_rules() -> void:
 	if mode == "tembak" and (absf(b.x) > HX + 0.12 or absf(b.z) > HZ + 0.12 or (ball.holder != null and ball.holder.role == 0)):
 		_drill_reset()
 		return
+	if ball.holder != null and ball.holder.gocek_t > 0.0 and ball.holder.gocek_jenis == "tembok":
+		return      # bola sedang memantul di papan pinggir
 	if absf(b.x) > HX + 0.12:
 		var side := signf(b.x)
 		if absf(b.z) < GOAL_HW - 0.06 and b.y < GOAL_H - 0.06:
@@ -1834,18 +1971,12 @@ func _update_camera(dt: float) -> void:
 		_intip = lerpf(_intip, intip, 1.0 - exp(-dt * 1.8))
 		f.x = clampf(f.x + _intip * hd, -17.0, 17.0)
 		cam_focus = cam_focus.lerp(f, 1.0 - exp(-dt * 3.2))
-		# kamera siaran: rendah dan serong ke arah serangan, jadi gawang lawan, tribun, dan atap ikut terlihat
-		var serong: float = 0.0 if mode == "oper" or Settings.kamera == 1 else 0.42 * attack_sign(timku)
-		_serong = lerpf(_serong, serong, 1.0 - exp(-dt * 1.2))
-		var jauh := lerpf(17.6, 15.6, rapat)
-		var tinggi := lerpf(7.6, 6.9, rapat)
-		if Settings.kamera == 1:
-			jauh = lerpf(14.6, 12.8, rapat)
-			tinggi = lerpf(9.6, 8.2, rapat)
-		var ke := Vector3(sin(_serong), 0, -cos(_serong))
-		pos = cam_focus - ke * jauh + Vector3(0, tinggi, 0)
-		liat = cam_focus + ke * 1.9 + Vector3(0, 0.6 if Settings.kamera == 1 else 2.7, 0)
-		fov = 36.0 if Settings.kamera == 1 else 38.0
+		# jenis, tinggi, jarak, dan sudutnya pilihan pemain
+		_serong = lerpf(_serong, 0.0 if mode == "oper" else Kamera.serong(hd), 1.0 - exp(-dt * 2.2))
+		var h := Kamera.hitung(cam_focus, _serong, rapat, HX)
+		pos = h[0]
+		liat = h[1]
+		fov = h[2]
 		laju = 9.0
 		if mode == "oper":
 			pos += Vector3(0, 1.6, 2.2)
@@ -1882,7 +2013,7 @@ func toggle_pause() -> void:
 		return
 	if jar != "":      # laga bersama tidak bisa dihentikan sepihak
 		if _pause_panel == null:
-			_pause_panel = _panel("MABAR", ["Laga tetap berjalan"], [["main", "Lanjut", UI.DAUN, toggle_pause], ["rumah", "Keluar", UI.CABAI, _quit]])
+			_pause_panel = _panel("MABAR", ["Laga tetap berjalan"], [["main", "Lanjut", UI.DAUN, toggle_pause], ["kamera", "Kamera", UI.LANGIT, _atur_kamera], ["rumah", "Keluar", UI.CABAI, _quit]])
 		else:
 			_pause_panel.queue_free()
 			_pause_panel = null
@@ -1890,7 +2021,7 @@ func toggle_pause() -> void:
 	var p := not get_tree().paused
 	get_tree().paused = p
 	if p:
-		_pause_panel = _panel("JEDA", [], [["main", "Lanjut", UI.DAUN, toggle_pause], ["ulang", "Ulang", UI.KUNYIT, _restart], ["rumah", "Keluar", UI.CABAI, _quit]])
+		_pause_panel = _panel("JEDA", [], [["main", "Lanjut", UI.DAUN, toggle_pause], ["kamera", "Kamera", UI.LANGIT, _atur_kamera], ["ulang", "Ulang", UI.KUNYIT, _restart], ["rumah", "Keluar", UI.CABAI, _quit]])
 	elif _pause_panel != null:
 		_pause_panel.queue_free()
 		_pause_panel = null
@@ -2051,6 +2182,27 @@ func _baris_xp(x: Dictionary, w: float) -> Control:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(l)
 	return v
+
+## Papan kamera di atas laga yang dijeda: perubahan langsung terlihat di lapangan.
+func _atur_kamera() -> void:
+	if _pause_panel == null:
+		return
+	_pause_panel.visible = false
+	var lapis := CanvasLayer.new()
+	lapis.layer = 20
+	lapis.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(lapis)
+	var p := PanelKamera.new()
+	lapis.add_child(p)
+	p.position = Vector2(24, 100)
+	p.berubah.connect(func() -> void:
+		if get_tree().paused:
+			_serong = Kamera.serong(attack_sign(timku))
+			_update_camera(3.0))
+	p.selesai.connect(func() -> void:
+		lapis.queue_free()
+		if _pause_panel != null:
+			_pause_panel.visible = true)
 
 func _exit_tree() -> void:
 	Mabar.siaran = false

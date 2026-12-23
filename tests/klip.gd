@@ -43,6 +43,7 @@ func _ready() -> void:
 		cam.position = Vector3((N - 1) * gap * 0.5, 1.75, 12)
 		cam.look_at(Vector3((N - 1) * gap * 0.5, 1.66, 0))
 	var ms := []
+	var bola := []         # bola pada jalurnya, untuk klip yang punya LINTAS
 	for i in N:
 		var m: Node3D = Pemain.MODEL.instantiate()
 		add_child(m)
@@ -52,12 +53,24 @@ func _ready() -> void:
 		var ap: AnimationPlayer = Pemain.find_anim(m)
 		ap.add_animation_library("g", lib)
 		ms.append(ap)
+		var b := MeshInstance3D.new()
+		b.mesh = SphereMesh.new()
+		b.mesh.radius = 0.105
+		b.mesh.height = 0.21
+		m.add_child(b)
+		bola.append(b)
 	for n in names:
 		var a := lib.get_animation(n)
 		for i in N:
 			ms[i].play("g/" + n)
 			ms[i].seek(a.length * i / float(N if a.loop_mode else N - 1), true)
 			ms[i].pause()
+			bola[i].visible = Pemain.LINTAS.has(n) or a.has_meta("bola")
+			if a.has_meta("bola"):
+				bola[i].position = preload("res://scripts/gaya.gd").titik(a.get_meta("bola"), a.length * i / float(N - 1))
+				continue
+			if bola[i].visible:
+				bola[i].position = Pemain.titik_lintas(n, a.length * i / float(N if a.loop_mode else N - 1), Vector3(-0.09, 0.5, 0.45))
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(dir + "/k-" + n + ".png")

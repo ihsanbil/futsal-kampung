@@ -35,6 +35,18 @@ ramai mereka, dan dukungan penuh membuka tendangan geledek.
 | LARI (kuning) | Lari cepat | Lari cepat |
 | GOCEK (ungu) | Stik ke samping: geser bola. Stik ke depan atau dilepas: gunting. Stik ke belakang: tarik dan berbalik | |
 
+### Gaya bola
+
+| Gaya | Caranya |
+| --- | --- |
+| Elastico | GOCEK dengan stik ke samping saat berlari |
+| Roulette, lalu pelangi | Ketuk GOCEK lagi tepat sesudah gocekan pertama, lalu sekali lagi. Tulisan di tombol memberi tahu gaya berikutnya |
+| Juggling | Berdiri atau berjalan, tahan GOCEK. Kaki kanan, kaki kiri, paha, kepala, terus selama ditahan |
+| Tendangan salto | Saat juggling, tahan lalu lepas TEMBAK. Umpan lambung yang masih melayang juga bisa disambar dengan TEMBAK |
+| Lewat atas | Lepas GOCEK sambil mendorong stik saat juggling: bola dicungkil melewati lawan |
+
+Tiap gaya memakai napas dan menambah sorakan warga. Pencetak gol merayakan dengan salto atau joget.
+
 Di komputer: WASD atau panah untuk gerak, J tendang, K oper, L terobos, I gocek, Shift lari, Esc jeda.
 
 ## Aturan laga

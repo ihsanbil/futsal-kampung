@@ -8,7 +8,10 @@ var button_scale := 1.0  # 0.8 sampai 1.4
 var quality := 1         # 0 ringan, 1 bagus
 var skala_3d := 1.0      # resolusi gambar 3D, diatur sendiri oleh lancar.gd
 var suara := true
-var kamera := 0           # 0 siaran (rendah, serong), 1 atas
+var kamera := 0           # urutan Kamera.NAMA: siaran, atas, lebar, belakang
+var kam_tinggi := 0       # -5 sampai 5
+var kam_jarak := 0
+var kam_sudut := 0
 var show_fps := false
 var nama_pemain := 1       # nama di atas kepala: 0 mati, 1 pemain aktif, 2 timku, 3 semua
 var half_minutes := 3     # lama satu babak: 2, 3 atau 5 menit
@@ -25,7 +28,10 @@ func load_settings() -> void:
 	button_scale = float(c.get_value("main", "button_scale", 1.0))
 	quality = int(c.get_value("main", "quality", 1))
 	skala_3d = float(c.get_value("main", "skala_3d", 1.0))
-	kamera = clampi(int(c.get_value("main", "kamera", 0)), 0, 1)
+	kamera = clampi(int(c.get_value("main", "kamera", 0)), 0, 3)
+	kam_tinggi = clampi(int(c.get_value("main", "kam_tinggi", 0)), -5, 5)
+	kam_jarak = clampi(int(c.get_value("main", "kam_jarak", 0)), -5, 5)
+	kam_sudut = clampi(int(c.get_value("main", "kam_sudut", 0)), -5, 5)
 	suara = bool(c.get_value("main", "suara", true))
 	show_fps = bool(c.get_value("main", "show_fps", false))
 	nama_pemain = clampi(int(c.get_value("main", "nama_pemain", 1)), 0, 3)
@@ -38,6 +44,9 @@ func save_settings() -> void:
 	c.set_value("main", "quality", quality)
 	c.set_value("main", "skala_3d", skala_3d)
 	c.set_value("main", "kamera", kamera)
+	c.set_value("main", "kam_tinggi", kam_tinggi)
+	c.set_value("main", "kam_jarak", kam_jarak)
+	c.set_value("main", "kam_sudut", kam_sudut)
 	c.set_value("main", "suara", suara)
 	c.set_value("main", "show_fps", show_fps)
 	c.set_value("main", "nama_pemain", nama_pemain)

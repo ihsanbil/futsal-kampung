@@ -11,6 +11,7 @@ signal tombol(n: String, turun: bool, lama: float)
 signal potret(isi: PackedByteArray)
 signal kabar_masuk(t: float, jenis: String, isi: Array)
 
+const Rupa = preload("res://scripts/rupa.gd")
 const VERSI := 1
 const PORT := 24814             # laga
 const PORT_CARI := 24815        # pencarian ruang
@@ -188,7 +189,7 @@ func _lapor_siap() -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _tombol(n: String, turun: bool, lama: float) -> void:
-	if peran == "tuan" and multiplayer.get_remote_sender_id() == _teman and n in ["tendang", "oper", "terobos", "gocek", "lari"]:
+	if peran == "tuan" and multiplayer.get_remote_sender_id() == _teman and n in ["tendang", "oper", "terobos", "gocek", "gocek_tahan", "gocek_atas", "gocek_bawah", "gocek_kiri", "gocek_kanan", "lari"]:
 		tombol.emit(n, turun, clampf(lama, 0.0, 5.0))
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
@@ -256,6 +257,16 @@ static func rapikan(t: Dictionary) -> Dictionary:
 		if not p is Dictionary:
 			p = {}
 		out["pemain"].append({"nama": _teks(p.get("nama"), "Pemain %d" % (i + 1), 14), "nomor": _angka(p.get("nomor", i + 1), 1, 99)})
+	var tampil = t.get("tampil")
+	out["tampil"] = []
+	out["gocekan"] = preload("res://scripts/gaya.gd").sah(t.get("gocekan"))
+	for i in 5:
+		var d := {}
+		var asal = tampil[i] if tampil is Array and i < tampil.size() else {}
+		for k in Rupa.TAMPIL_KOSONG:
+			if asal is Dictionary and asal.has(k):
+				d[k] = _angka(asal[k], -1, 9)
+		out["tampil"].append(d)
 	return out
 
 static func _teks(v, cadangan: String, maks: int) -> String:

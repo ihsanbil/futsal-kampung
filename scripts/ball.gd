@@ -124,6 +124,13 @@ func _physics_process(dt: float) -> void:
 		linear_velocity = Vector3.ZERO
 		return
 	freeze = false
+	var jalur = p.jalur_bola(dt)
+	if jalur != null:
+		# bola melayang mengikuti gaya; gravitasi langkah ini dilunasi supaya tepat bertemu kaki, paha, atau kepala
+		linear_velocity = (((jalur as Vector3) - global_position) / dt).limit_length(24.0) + Vector3(0, 9.8 * gravity_scale * dt, 0)
+		angular_velocity = p.kiri() * -7.0
+		_arah_sentuh = p.facing
+		return
 	var pv := Vector3(p.velocity.x, 0, p.velocity.z)
 	var spd := pv.length()
 	# Dribel sentuhan demi sentuhan. Kaki kanan menyentuh bola pada fase 0,48; bola terdorong lebih cepat dari pemain,

@@ -26,15 +26,12 @@ func _draw() -> void:
 	var c := size / 2.0 + Vector2(0, turun)
 	var s := minf(size.x, size.y)
 	if round_shape:
-		draw_circle(c, s * 0.48, UI.GARIS if biasa else bg.lightened(0.3), true, -1.0, true)
-		draw_circle(c, s * 0.48 - 2.0, dasar if not is_pressed() else dasar.lightened(0.15), true, -1.0, true)
+		draw_circle(c, s * 0.48, dasar if not is_pressed() else dasar.lightened(0.15), true, -1.0, true)
 		Ikon.draw(self, kind, c, s * 0.52, fg)
 		return
 	var bawah := StyleBoxFlat.new()
 	bawah.bg_color = dasar if not is_pressed() else dasar.lightened(0.12)
-	bawah.set_corner_radius_all(12)
-	bawah.border_color = UI.GARIS if biasa else bg.lightened(0.3)
-	bawah.set_border_width_all(2)
+	bawah.set_corner_radius_all(3)
 	draw_style_box(bawah, Rect2(Vector2.ZERO, size))
 	var ic := Vector2(c.x, c.y - 3.0 - (caption_size * 0.62 if caption != "" else 0.0))
 	Ikon.draw(self, kind, ic, s * (0.44 if caption != "" else 0.55), fg)

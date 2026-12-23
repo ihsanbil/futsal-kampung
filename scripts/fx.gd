@@ -81,3 +81,58 @@ static func confetti(parent: Node, pos: Vector3) -> void:
 ## Jejak api di belakang tendangan geledek.
 static func geledek(parent: Node, pos: Vector3) -> void:
 	_emit(parent, pos, 5, 0.38, _ramp(Color(1.0, 0.85, 0.25, 0.95), Color(0.9, 0.12, 0.1, 0.0)), 0.2, 1.1, Vector3(0, 1.4, 0), 0.42, 180.0, Vector3(0, 1, 0))
+
+## Percikan debu di belakang badan yang meluncur di lantai.
+static func debu_luncur(parent: Node, pos: Vector3, arah: Vector3) -> void:
+	_emit(parent, pos + Vector3(0, 0.05, 0), 7, 0.7, _ramp(Color(warna_debu, 0.55), Color(warna_debu, 0.0)), 0.6, 2.0, Vector3(0, 0.5, 0), 0.34, 38.0, (Vector3(0, 0.7, 0) - arah).normalized())
+	_emit(parent, pos + Vector3(0, 0.04, 0), 5, 0.4, _ramp(Color(warna_debu, 0.9), Color(warna_debu, 0.0)), 2.0, 4.0, Vector3(0, -7.0, 0), 0.05, 40.0, (Vector3(0, 0.9, 0) + arah * 0.5).normalized())
+
+## Kilatan pendek: umpan satu sentuhan, bola direbut.
+static func kilat(parent: Node, pos: Vector3) -> void:
+	_emit(parent, pos, 16, 0.32, _ramp(Color(0.75, 0.95, 1.0, 1.0), Color(0.3, 0.7, 1.0, 0.0)), 3.0, 7.0, Vector3(0, -4.0, 0), 0.08, 180.0, Vector3(0, 1, 0))
+	_emit(parent, pos, 1, 0.16, _ramp(Color(1, 1, 1, 0.8), Color(0.6, 0.9, 1.0, 0.0)), 0.0, 0.01, Vector3.ZERO, 0.75, 0.0, Vector3(0, 1, 0))
+
+static var _cincin: ImageTexture = null
+
+## Cincin gelombang kejut yang membesar lalu hilang.
+static func gelombang(parent: Node, pos: Vector3, warna: Color, besar := 1.6) -> void:
+	if not enabled or parent == null or not parent.is_inside_tree():
+		return
+	if _cincin == null:
+		var im := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 64:
+				var d := Vector2(x - 31.5, y - 31.5).length() / 31.5
+				im.set_pixel(x, y, Color(1, 1, 1, clampf(1.0 - absf(d - 0.84) / 0.14, 0.0, 1.0) ** 1.6 + 0.12 * clampf(1.0 - d, 0.0, 1.0)))
+		_cincin = ImageTexture.create_from_image(im)
+	var b := StandardMaterial3D.new()
+	b.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	b.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	b.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	b.billboard_keep_scale = true
+	b.albedo_texture = _cincin
+	b.albedo_color = warna
+	var q := QuadMesh.new()
+	q.material = b
+	var n := MeshInstance3D.new()
+	n.mesh = q
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.scale = Vector3.ONE * 0.2
+	parent.add_child(n)
+	n.global_position = pos
+	n.reset_physics_interpolation()
+	var tw := n.create_tween().set_parallel()
+	tw.tween_property(n, "scale", Vector3.ONE * besar, 0.36).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(b, "albedo_color:a", 0.0, 0.36)
+	tw.chain().tween_callback(n.queue_free)
+
+## Satu letusan kembang api di udara.
+static func kembang_api(parent: Node, pos: Vector3, warna: Color) -> void:
+	var g := _ramp(Color(1, 1, 1, 1), Color(warna, 0.0))
+	g.add_point(0.25, warna)
+	var p := _emit(parent, pos, 60, 1.5, g, 3.6, 4.6, Vector3(0, -1.6, 0), 0.17, 180.0, Vector3(0, 1, 0))
+	if p:
+		p.explosiveness = 1.0
+		p.damping_min = 1.6
+		p.damping_max = 2.2
+	_emit(parent, pos, 1, 0.25, _ramp(Color(1, 1, 1, 0.9), Color(warna, 0.0)), 0.0, 0.01, Vector3.ZERO, 3.0, 0.0, Vector3(0, 1, 0))

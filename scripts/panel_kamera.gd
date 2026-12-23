@@ -16,8 +16,8 @@ class Penanda extends Control:
 		var w := (size.x - 12.0) / (n * 2)
 		for i in n * 2 + 1:
 			draw_circle(Vector2(6 + w * i, y), 5.0 if i == n else 3.0, UI.GARIS.lightened(0.3))
-		draw_line(Vector2(6 + w * n, y), Vector2(6 + w * (n + nilai), y), UI.NEON, 5.0)
-		draw_circle(Vector2(6 + w * (n + nilai), y), 11.0, UI.NEON, true, -1.0, true)
+		draw_line(Vector2(6 + w * n, y), Vector2(6 + w * (n + nilai), y), UI.NYALA, 5.0)
+		draw_circle(Vector2(6 + w * (n + nilai), y), 11.0, UI.NYALA, true, -1.0, true)
 
 func _init() -> void:
 	add_theme_stylebox_override("panel", UI.panel().get_theme_stylebox("panel"))

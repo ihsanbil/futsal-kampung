@@ -225,6 +225,18 @@ static func tulis(parent: Node, t: String, pos: Vector3, tinggi: float, w: Color
 	return l
 
 ## Seberapa ramai penonton: 0 tenang, 1 melompat semua.
+## Lampu sorot berkedip pelan (sekitar dua kali per detik, supaya aman di mata) saat gol.
+static func kedip(root: Node3D) -> void:
+	for l in root.get_tree().get_nodes_in_group("lampu_sorot"):
+		if l.has_meta("kedip"):
+			continue
+		var e: float = l.light_energy
+		l.set_meta("kedip", true)
+		var tw: Tween = l.create_tween()
+		for x in [0.6, 1.2, 0.6, 1.2, 0.6, 1.0]:
+			tw.tween_property(l, "light_energy", e * x, 0.24).set_trans(Tween.TRANS_SINE)
+		tw.tween_callback(l.remove_meta.bind("kedip"))
+
 static func set_riuh(n: float) -> void:
 	if _warga_mat != null:
 		_warga_mat.set_shader_parameter("riuh", n)
@@ -1287,6 +1299,7 @@ static func _tiang_sorot(parent: Node, tk: Tukang, nyala: Tukang, q: int) -> voi
 			var s := SpotLight3D.new()
 			s.light_color = Color("ffe6c2")         # kira-kira 4700 K
 			s.light_energy = 24.0
+			s.add_to_group("lampu_sorot")
 			s.spot_range = 34.0
 			s.spot_angle = 58.0
 			s.spot_attenuation = 0.75
@@ -1358,6 +1371,8 @@ static func _lights(root: Node3D, q: int, venue := "arena", malam := false) -> v
 	sun.rotation_degrees = c["arah"]
 	sun.light_color = c["w"]
 	sun.light_energy = c["e"]
+	if venue != "gang":
+		sun.add_to_group("lampu_sorot")
 	sun.shadow_enabled = q > 0 and not malam
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 42.0

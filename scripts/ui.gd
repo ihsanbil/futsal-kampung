@@ -1,5 +1,5 @@
 extends RefCounted
-## Bahan antarmuka bersama. Papan kaca gelap di atas suasana kampung, yang terpilih menyala hijau.
+## Bahan antarmuka bersama. Bidang polos tanpa bingkai dan tanpa cahaya; yang terpilih merah penuh.
 ## Tulisan biasa memakai Plus Jakarta Sans, judul besar Bowlby One.
 
 const Ikon = preload("res://scripts/icons.gd")
@@ -13,12 +13,12 @@ const KUNYIT := Color("ffc21a")
 const DAUN := Color("1b9a45")
 const LANGIT := Color("1c6fc4")
 const SAMAR := Color(0.114, 0.102, 0.169, 0.66)
-const REDUP := Color("46566f")
+const REDUP := Color("4a4753")
 
-const PAPAN := Color(0.118, 0.157, 0.220, 0.93)      # dasar panel
-const PAPAN2 := Color("33435a")                       # tombol biasa
-const GARIS := Color("4d6384")
-const NEON := Color("4ff08c")
+const PAPAN := Color(0.070, 0.066, 0.094, 0.86)      # dasar panel
+const PAPAN2 := Color("37343f")                       # tombol biasa
+const GARIS := Color("5b5766")
+const NYALA := Color("ffc21a")
 
 ## Warna tulisan dan ikon di atas papan gelap.
 static func terang(col: Color) -> Color:
@@ -55,7 +55,7 @@ static func judul(t: String, size := 40, col := TINTA) -> Label:
 	l.add_theme_font_override("font", JUDUL)
 	return l
 
-static func style(col: Color, radius := 12, pad := 16, tepi := 0) -> StyleBoxFlat:
+static func style(col: Color, radius := 3, pad := 16, tepi := 0) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = col
 	sb.set_corner_radius_all(radius)
@@ -65,30 +65,22 @@ static func style(col: Color, radius := 12, pad := 16, tepi := 0) -> StyleBoxFla
 		sb.set_border_width_all(tepi)
 	return sb
 
-static func panel(col := KAIN, radius := 12, pad := 18) -> PanelContainer:
+static func panel(col := KAIN, _radius := 3, pad := 18) -> PanelContainer:
 	var p := PanelContainer.new()
-	var sb := style(PAPAN if col == KAIN else col, radius, pad, 2)
-	sb.border_color = GARIS
-	sb.shadow_color = Color(0, 0, 0, 0.35)
-	sb.shadow_size = 10
+	var sb := style(PAPAN if col == KAIN else col, 3, pad)
 	p.add_theme_stylebox_override("panel", sb)
 	return p
 
 static func _tombol_sb(col: Color, bawah: int, pad_atas: int) -> StyleBoxFlat:
-	var menyala := col == KUNYIT
 	var biasa := col == KAIN or col == Color.WHITE
-	var sb := style(Color("1d6b48") if menyala else (PAPAN2 if biasa else col), 10, 10, 2)
-	sb.border_color = NEON if menyala else (GARIS if biasa else col.lightened(0.28))
+	var sb := style(CABAI if col == KUNYIT else (PAPAN2 if biasa else col), 3, 10)
 	if bawah < 8:
-		sb.bg_color = sb.bg_color.lightened(0.12)
-	if menyala:
-		sb.shadow_color = Color(NEON, 0.35)
-		sb.shadow_size = 7
+		sb.bg_color = sb.bg_color.lightened(0.14)
 	sb.content_margin_top = pad_atas
 	sb.content_margin_bottom = 8 + 8 - pad_atas
 	return sb
 
-## Tombol kaca. KAIN atau putih: biasa. KUNYIT: terpilih atau disarankan, menyala hijau. Lainnya: warnanya sendiri.
+## KAIN atau putih: biasa. KUNYIT: terpilih atau disarankan, merah penuh. Lainnya: warnanya sendiri.
 static func button(t: String, col: Color, size := Vector2(180, 64), font := 24) -> Button:
 	var b := Button.new()
 	b.text = t
@@ -111,14 +103,14 @@ static func button(t: String, col: Color, size := Vector2(180, 64), font := 24) 
 
 ## Isian teks bergaya sama.
 static func isian(e: LineEdit, size := 24) -> void:
-	var sb := style(Color("18212f"), 10, 10, 2)
+	var sb := style(Color("1b1922"), 3, 10, 2)
 	sb.border_color = GARIS
 	e.add_theme_stylebox_override("normal", sb)
-	var f := style(Color("18212f"), 10, 10, 2)
-	f.border_color = NEON
+	var f := style(Color("1b1922"), 3, 10, 2)
+	f.border_color = NYALA
 	e.add_theme_stylebox_override("focus", f)
 	e.add_theme_color_override("font_color", KAIN)
-	e.add_theme_color_override("caret_color", NEON)
+	e.add_theme_color_override("caret_color", NYALA)
 	e.add_theme_font_override("font", badan())
 	e.add_theme_font_size_override("font_size", size)
 

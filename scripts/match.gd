@@ -7,6 +7,7 @@ extends Node3D
 
 signal keluar(tujuan: String)
 
+const Jejak = preload("res://scripts/jejak.gd")
 const Gaya = preload("res://scripts/gaya.gd")
 const Pemain = preload("res://scripts/player.gd")
 const Bola = preload("res://scripts/ball.gd")
@@ -36,7 +37,7 @@ const BATAS_LANGGAR := 3      # pelanggaran ke-4 dan seterusnya di satu babak: t
 const DEF_POS := [Vector2(-19.0, 0.0), Vector2(-13.5, 0.0), Vector2(-9.0, -5.0), Vector2(-9.0, 5.0), Vector2(-4.0, 0.0)]
 const KICKOFF_POS := [Vector2(-19.0, 0.0), Vector2(-11.0, 0.0), Vector2(-5.5, -5.5), Vector2(-5.5, 5.5), Vector2(-0.7, 0.0)]
 # lama ayunan sebelum kaki menyentuh bola, detik
-const AYUN := {"salto": 0.66, "tembak": 0.12, "oper": 0.09, "lambung": 0.11, "lempar": 0.26}
+const AYUN := {"tumit_oper": 0.14, "rabona_ki": 0.24, "rabona_ka": 0.24, "buta_ki": 0.09, "buta_ka": 0.09, "salto": 0.66, "tembak": 0.12, "oper": 0.09, "lambung": 0.11, "lempar": 0.26}
 const OPER_POS := [Vector2(-19.0, 0.0), Vector2(-9.0, 0.0), Vector2(-2.0, -6.0), Vector2(-2.0, 6.0), Vector2(5.0, 0.0)]
 
 var cfg := {}
@@ -430,6 +431,8 @@ func kabar_tamu(jenis: String, isi: Array) -> void:
 			hud.gol(teams[int(isi[0])], String(isi[3]), int(isi[4]), bool(isi[5]), String(isi[6]))
 		"kilat":
 			Efek.kick_flash(self, isi[0])
+		"efek":
+			_efek(String(isi[0]), isi[1])
 		"selesai":
 			_ended = true
 			state = "end"
@@ -616,8 +619,11 @@ func _goal(team: int) -> void:
 	semangat[team] = minf(1.0, semangat[team] + 0.14)
 	semangat[1 - team] = minf(1.0, semangat[1 - team] + 0.12)
 	_efek_gol(team, ball.global_position, ball.linear_velocity)
-	var jenis := ["joget", "salto_gol", "salto_gol"]
-	_gaya_rayakan = jenis[rng.randi_range(0, 2)]
+	var jenis := ["salto_gol", "lutut", "lutut", "samba", "bola", "ejek"]
+	if scorer.global_position.z < 1.0:
+		jenis.append_array(["pukul", "pukul"])
+	_gaya_rayakan = jenis[rng.randi_range(0, jenis.size() - 1)]
+	_rayakan_t = -1.0
 	for p in players:
 		p.move_dir = Vector3.ZERO
 		p.sprinting = false
@@ -642,6 +648,13 @@ func _efek_gol(team: int, pos: Vector3, laju: Vector3) -> void:
 	Efek.kick_flash(self, pos)
 	Lapangan.kena_jaring(pos, laju)
 	Efek.confetti(self, Vector3(HX * attack_sign(team) * 0.8, 0, 0))
+	Lapangan.kedip(self)
+	for i in 5:
+		get_tree().create_timer(0.7 + i * 0.55, false).timeout.connect(func() -> void:
+			var x: float = (_pos(celebrate_p).x if celebrate_p != null else HX * attack_sign(team) * 0.7) + [-4.0, 3.5, 0.0, -2.5, 5.0][i]
+			Efek.kembang_api(self, Vector3(x, 4.6 + 0.7 * (i % 3), -15.0), [Color("ffd23f"), Color("ff5a5f"), Color("5ad1ff"), Color("8bff7a"), Color("ff9df0")][i])
+			if i % 2 == 0:
+				Efek.confetti(self, Vector3(x, 0, -4.0)))
 
 ## Bagaimana gol ini tercipta, untuk spanduk dan pengukuran.
 func _cara_gol(team: int) -> String:
@@ -687,6 +700,11 @@ func _rayakan() -> void:
 	if c == null:
 		return
 	var tuju := Vector3(c.global_position.x * 0.6 + attack_sign(c.team) * 5.0, 0, -7.6)
+	var kip = gk_of(1 - c.team)
+	if _gaya_rayakan == "pukul":
+		tuju.z = -(HZ + 1.45)
+	elif _gaya_rayakan == "ejek" and kip != null:
+		tuju = kip.global_position + Vector3(-attack_sign(c.team) * 2.2, 0, 0.8)
 	for p in team_players[c.team]:
 		if p.role == 0:
 			if p.action_t <= 0.0:
@@ -695,20 +713,56 @@ func _rayakan() -> void:
 		var t: Vector3 = tuju if p == c else c.global_position + Vector3([0.0, -2.1, -1.15, 1.15, 2.1][p.role], 0, 0.35 if p.role in [1, 4] else -0.35)
 		var d: Vector3 = t - p.global_position
 		d.y = 0
-		var sampai := d.length() < (0.7 if p == c else 0.9) or state_t > (1.7 if p == c else 2.3)
+		var sampai: bool = d.length() < (0.7 if p == c else 0.9) or state_t > ((2.7 if _gaya_rayakan == "pukul" else 1.7) if p == c else 2.3) or (p == c and _rayakan_t >= 0.0)
 		if not sampai:
 			p.move_dir = d.normalized()
-			p.sprinting = p != c
+			p.sprinting = p != c or _gaya_rayakan == "pukul"
 			p.lapis_lengan = "pesawat" if p == c else ""
 		else:
 			p.lapis_lengan = ""
 			p.move_dir = Vector3.ZERO
 			p.sprinting = false
-			p.face_toward(p.global_position + Vector3(0, 0, 5) if p == c else c.global_position)
-			if p.action_t <= 0.0:
-				p.aksi(_gaya_rayakan if p == c else "sorak", 1.9 if p == c and _gaya_rayakan == "salto_gol" else 3.0)
-				if p == c and _gaya_rayakan == "salto_gol":
-					_gaya_rayakan = "joget"
+			var hadap: Vector3 = p.global_position + Vector3(0, 0, 5)
+			if p == c and _gaya_rayakan == "pukul" and p.global_position.z < -HZ:
+				hadap.z -= 10.0
+			elif p == c and _gaya_rayakan == "ejek" and kip != null:
+				hadap = kip.global_position
+			p.face_toward(hadap if p == c else c.global_position)
+			if p == c:
+				_langkah_rayakan(p, hadap)
+			elif p.action_t <= 0.0:
+				p.aksi("sorak", 3.0)
+
+var _rayakan_t := -1.0       # kapan gerakan utama dimulai; negatif: belum
+var _rayakan_akhir := 0.0
+func _langkah_rayakan(p, hadap: Vector3) -> void:
+	if _rayakan_t < 0.0:
+		# menghadap dulu, baru bergerak
+		if p.facing.dot((hadap - p.global_position).normalized()) < 0.85 and state_t < 2.9:
+			return
+		_rayakan_t = state_t
+		var gaya := _gaya_rayakan
+		if gaya == "pukul" and p.global_position.z > -(HZ + 1.0):
+			gaya = "lutut"
+		match gaya:
+			"lutut":
+				p.luncur_lutut()
+			"bola":
+				ball.freeze = false
+				ball.place(p.global_position + p.facing * 0.42)
+				ball.holder = p
+				p.mulai_juggling()
+			_:
+				p.aksi(gaya)
+		_rayakan_akhir = {"lutut": 1.5, "bola": 2.4, "salto_gol": 1.1, "ejek": 2.0, "pukul": 1.0, "samba": 2.0}.get(gaya, 1.5)
+		if gaya == "pukul":
+			for t in [0.32, 0.62]:
+				get_tree().create_timer(t, false).timeout.connect(func() -> void: _efek("papan", p.global_position + p.facing * 0.7 + Vector3(0, 0.95, 0)))
+	elif _rayakan_akhir > 0.0 and state_t - _rayakan_t > _rayakan_akhir:
+		_rayakan_akhir = 0.0
+		_lambat(0.35, 0.6)       # gerakan penutup melambat
+	elif p.action_t <= 0.0 and p.lintas == "":
+		p.aksi("samba")
 
 ## Bola mati: pengambil lari ke bola, lawan menjauh. Tidak ada yang dipindah seketika.
 func _setpiece(team: int, kind: String, pos: Vector3) -> void:
@@ -796,6 +850,9 @@ func _ayunkan(p, klip: String, arah: Vector3, cb: Callable) -> void:
 	if klip == "salto":
 		p.mulai_salto(arah)
 		arah = -arah
+	elif klip == "tumit_oper":
+		arah = -arah
+		t += 0.1 * p.facing.angle_to(arah) / PI
 	elif klip != "lempar":
 		t += 0.1 * p.facing.angle_to(arah) / PI
 	p.siap = true
@@ -849,7 +906,9 @@ func _start_play() -> void:
 		state_t = 0.0
 		setpiece_taker = null
 
+var _pegang_t := 0.0
 func _give(p) -> void:
+	_pegang_t = _t
 	if _jejak_tim != p.team:
 		_jejak_tim = p.team
 		_jejak.clear()
@@ -1295,12 +1354,191 @@ func do_pass(p, dir: Vector3, kind: String, mate = null) -> void:
 		return
 	if mate == null:
 		mate = best_mate(p, dir)
+		if kind == "oper" and _oper_pantul(p, dir, mate):
+			return
 	var ke: Vector3 = dir if mate == null else mate.global_position - p.global_position
 	var klip := "lempar" if ball.in_hands else ("lambung" if kind == "lambung" else "oper")
+	if klip == "oper" and state == "play" and mate != null and mode == "laga":
+		var g := _gaya_oper(p, ke)
+		klip = g[0]
+		ke = g[1]
 	_ayunkan(p, klip, ke, _lepas_oper.bind(p, dir, kind, mate))
+
+## Tumit, rabona, atau umpan tanpa melihat, dipilih dari arah umpan terhadap badan.
+func _gaya_oper(p, ke: Vector3) -> Array:
+	ke.y = 0
+	var s: float = p.facing.signed_angle_to(ke, Vector3.UP)
+	var a := absf(s)
+	var sering: float = 0.3 if dikendali(p) else 0.16 * strength(p.team)
+	var hasil := ["oper", ke]
+	if a > 2.2 and p.flat_speed() < 6.5:
+		hasil = ["tumit_oper", ke]
+	elif a > 0.45 and a < 1.4 and rng.randf() < sering:
+		hasil = ["rabona_ki" if s > 0.0 else "rabona_ka", ke.rotated(Vector3.UP, -0.6 * signf(s))]
+	elif a > 0.35 and a < 1.8 and rng.randf() < sering * 1.4:
+		hasil = ["buta_ka" if s > 0.0 else "buta_ki", ke]
+	if hasil[0] != "oper":
+		catat_laga("oper_gaya", p.team)
+		_tambah_semangat(p.team, 0.015)
+	return hasil
+
+## Umpan pantul: di dekat garis samping, stik ke arah papan, tidak ada teman di arah itu. Bola memantul
+## di papan pinggir lalu ke teman terdekat di depan, atau kembali ke pengumpan yang terus berlari.
+var _pantul := {}
+func _oper_pantul(p, dir: Vector3, mate) -> bool:
+	var sz := 1.0 if p.global_position.z > 0.0 else -1.0
+	dir.y = 0
+	if mode != "laga" or state != "play" or ball.in_hands or not dikendali(p) or absf(p.global_position.z) < HZ - 5.0 or dir.length() < 0.2 or dir.normalized().z * sz < 0.75:
+		return false
+	if mate != null and dir.angle_to(mate.global_position - p.global_position) < 0.6:
+		return false
+	var ke = p
+	var bn := 15.0
+	for q in team_players[p.team]:
+		var maju: float = (q.global_position.x - p.global_position.x) * attack_sign(p.team)
+		var d := flat_dist(q.global_position, p.global_position)
+		if q != p and q.role != 0 and maju > 2.0 and d < bn:
+			bn = d
+			ke = q
+	var tx: float = ke.global_position.x if ke != p else p.global_position.x + attack_sign(p.team) * 5.0
+	var papan := Vector3(clampf(lerpf(p.global_position.x, tx, 0.4), -HX + 1.0, HX - 1.0), 0, sz * (HZ + 2.0))
+	_ayunkan(p, "oper", papan - p.global_position, func() -> void:
+		catat_laga("oper_pantul", p.team)
+		Suara.main("oper", 0.6)
+		var v: Vector3 = papan - ball.global_position
+		v.y = 0
+		ball.kick(v.normalized() * 14.0 + Vector3(0, 0.6, 0), p)
+		_last_kicker = p
+		_last_kind = "oper"
+		_last_kick = "oper pantul tim%d" % p.team
+		pass_target = ke
+		_pantul = {"ke": ke, "p": p, "t": _t, "kena": false})
+	return true
+
+## Bola umpan pantul boleh lewat garis samping sampai kembali dari papan. true: aturan bola keluar ditunda.
+func _jaga_pantul() -> bool:
+	if _pantul.is_empty():
+		return false
+	var b: Vector3 = ball.global_position
+	if ball.holder != null or _t - float(_pantul["t"]) > 2.0 or absf(b.x) > HX or (_pantul["kena"] and absf(b.z) < HZ):
+		_pantul = {}
+		return false
+	if not _pantul["kena"] and absf(b.z) > HZ + 1.85:
+		_pantul["kena"] = true
+		var ke = _pantul["ke"]
+		var tuju: Vector3 = ke.global_position + ke.velocity * 0.35
+		if ke == _pantul["p"]:
+			tuju += Vector3(attack_sign(ke.team) * 2.2, 0, 0)
+		tuju.z = clampf(tuju.z, -HZ + 0.8, HZ - 0.8)
+		var v := tuju - b
+		v.y = 0
+		ball.linear_velocity = v.normalized() * clampf(8.0 + v.length() * 0.5, 9.0, 14.0) + Vector3(0, 0.5, 0)
+		Suara.main("pantul", 0.9, 0.85)
+	return true
+
+## Efek yang juga harus terlihat di tablet teman.
+func _efek(jenis: String, di: Vector3) -> void:
+	if Mabar.siaran:
+		Mabar.kabar("efek", [jenis, di])
+	match jenis:
+		"kilat":
+			Efek.kilat(self, di)
+		"blok":
+			Efek.gelombang(self, di, Color(1.0, 0.86, 0.4), 2.2)
+			Efek.kilat(self, di)
+			guncang = maxf(guncang, 0.55)
+		"bentur":
+			Efek.dust(self, Vector3(di.x, 0, di.z))
+			guncang = maxf(guncang, 0.38)
+		"papan":
+			Efek.gelombang(self, di, Color(0.5, 0.9, 1.0), 1.1)
+			guncang = maxf(guncang, 0.25)
+
+func _lambat(laju: float, lama: float) -> void:
+	if auto or mode != "laga":
+		return
+	Engine.time_scale = laju
+	get_tree().create_timer(lama, true, false, true).timeout.connect(func() -> void: Engine.time_scale = 1.0)
+
+## Rebutan di dekat gawang: waktu melambat sekejap.
+func _genting(di: Vector3) -> void:
+	if absf(di.x) > HX - 7.5:
+		_lambat(0.4, 0.25)
+
+## Adu bahu: berlari berdampingan sampai badan bersentuhan. Yang kalah kuat dan kalah napas goyah.
+var _bahu_t := 0.0
+func _adu_bahu() -> void:
+	var c = ball.holder
+	if c == null or ball.in_hands or _t < _bahu_t or c.role == 0 or c.kebal_t > 0.0 or c.gocek_t > 0.0 or c.siap or c.lintas != "" or c.flat_speed() < 2.5:
+		return
+	for p in team_players[1 - c.team]:
+		var d: Vector3 = p.global_position - c.global_position
+		d.y = 0
+		if p.role == 0 or p.stun > 0.0 or p.slide_t > 0.0 or p.rebut_t > 0.0 or p.siap or d.length() > 0.95 or p.flat_speed() < 2.5:
+			continue
+		d = d.normalized()
+		if absf(d.dot(c.facing)) > 0.7 or p.velocity.normalized().dot(c.velocity.normalized()) < 0.5:
+			continue
+		_bahu_t = _t + 1.6
+		p.aksi("bahu_ki" if d.dot(p.kiri()) < 0.0 else "bahu_ka")
+		c.velocity -= d * 1.3
+		p.velocity += d * 0.7
+		catat_laga("bahu", p.team)
+		_efek("bentur", (p.global_position + c.global_position) * 0.5)
+		Suara.main("sapu", 0.3, 0.7)
+		var peluang := clampf(0.2 + 0.3 * (strength(p.team) - strength(c.team)) + 0.2 * (p.stamina - c.stamina) + (0.08 if p.sprinting else 0.0), 0.06, 0.45)
+		if rng.randf() < peluang:
+			c.stun = 0.4
+			c.aksi("sandung")
+			catat_laga("bahu_menang", p.team)
+			ball.kick(c.velocity * 0.55 - d * 1.2 + Vector3(0, 0.3, 0), p)
+			p.kick_cool = 0.12
+			if p.team == 0:
+				stats["rebut"] += 1
+		else:
+			c.aksi("bahu_ki" if d.dot(c.kiri()) > 0.0 else "bahu_ka")
+		return
+
+## Titik operan lawan yang hanya terjangkau dengan melompat: [titik, detik], atau kosong.
+func _bisa_terkam(p) -> Array:
+	if ball.holder != null or _last_kind != "oper" or _last_kicker == null or _last_kicker.team == p.team or p.stun > 0.0 or p.tackle_cool > 0.0 or p.siap:
+		return []
+	var v: Vector3 = ball.linear_velocity
+	v.y = 0
+	if v.length() < 8.0 or ball.global_position.y > 1.0:
+		return []
+	var t: float = (p.global_position - ball.global_position).dot(v) / v.length_squared()
+	var titik: Vector3 = ball.global_position + v * t
+	var j := flat_dist(titik, p.global_position)
+	return [titik, t] if t > 0.14 and t < 0.42 and j > 0.85 and j < 1.75 else []
+
+var _oper_t := 0.0
+var _pikir_terkam := {}
+func _intersep() -> void:
+	var b: Vector3 = ball.global_position
+	for p in players:
+		if p.terkam_t > 0.0 and ball.holder == null and ball.last_touch != p and b.y < 1.1 and flat_dist(p.global_position + p.facing * 0.7, b) < 0.75:
+			ball.kick(Vector3(attack_sign(p.team) * 4.5, 1.4, -signf(b.z) * 1.5), p)
+			catat_laga("intersep", p.team)
+			_efek("kilat", b)
+			_genting(b)
+			_tambah_semangat(p.team, 0.04)
+			if p.team == 0:
+				stats["rebut"] += 1
+			return
+		if p.role == 0 or dikendali(p) or _pikir_terkam.get(p, -1.0) == _oper_t:
+			continue
+		var a := _bisa_terkam(p)
+		if not a.is_empty():
+			_pikir_terkam[p] = _oper_t      # sekali menimbang untuk tiap operan
+			if rng.randf() < 0.08 + 0.22 * strength(p.team):
+				p.terkam(a[0], a[1])
 
 func _lepas_oper(p, dir: Vector3, kind: String, mate) -> void:
 	var from: Vector3 = ball.global_position
+	_oper_t = _t
+	if state == "play" and not ball.in_hands and _last_kind == "oper" and _last_kicker != p and _t - _pegang_t < 0.6:
+		_efek("kilat", from)      # umpan satu sentuhan
 	if ball.in_hands:
 		ball.in_hands = false
 		p.lapis_lengan = ""
@@ -1406,18 +1644,16 @@ func gocek(p, ke: Vector3, paksa := "") -> bool:
 		var sz := 1.0 if p.global_position.z > 0.0 else -1.0
 		var x: float = p.global_position.x + maju.x * 2.4
 		if absf(p.global_position.z) < HZ - 3.2 or absf(maju.x) < 0.45 or absf(x) > HX - 1.0:
-			if dikendali(p):
-				hud.sorot("JAUH DARI PAPAN", p, Color.WHITE)
-			return false
-		p.tembok = Vector3(x, 0.2, sz * (HZ + 2.05))
-		sisi = kiri if kiri.z * sz > 0.0 else -kiri
-		get_tree().create_timer(0.5, false).timeout.connect(func() -> void:
-			if is_instance_valid(p) and p.gocek_t > 0.0 and p.gocek_jenis == "tembok":
-				_pantul_papan(p.tembok))
+			jenis = "feint"
+		else:
+			p.tembok = Vector3(x, 0.2, sz * (HZ + 2.05))
+			sisi = kiri if kiri.z * sz > 0.0 else -kiri
+			get_tree().create_timer(0.5, false).timeout.connect(func() -> void:
+				if is_instance_valid(p) and p.gocek_t > 0.0 and p.gocek_jenis == "tembok":
+					_pantul_papan(p.tembok))
 	var pamer: bool = Gaya.DAFTAR.has(jenis) and Gaya.DAFTAR[jenis].get("pamer", false)
 	p.gocek(jenis, maju, sisi)
 	if dikendali(p) and (Gaya.DAFTAR.has(jenis) or jenis == "cungkil"):
-		hud.sorot(String(Gaya.DAFTAR[jenis]["nama"]).get_slice(" (", 0) if jenis != "cungkil" else "Lewat Atas", p, Color("6df0ff"))
 		_tambah_semangat(p.team, 0.05 if pamer else 0.015)
 		if p.team == 0:
 			stats["gaya"] += 1
@@ -1443,7 +1679,6 @@ func gocek(p, ke: Vector3, paksa := "") -> bool:
 		if not menjulur and not serbu:
 			continue
 		if not menjulur and h.size() > 2 and not dikendali(o):
-			hud.sorot("TERBACA", o, Color.WHITE)
 			continue
 		o.rebut_t = 0.0
 		if menjulur:
@@ -1511,6 +1746,8 @@ func _juggling() -> void:
 			p.mulai_juggling()
 
 func sentuh_juggling(p) -> void:
+	if state != "play":
+		return
 	p.sentuhan += 1
 	Suara.main("oper", 0.3, 1.35 + 0.04 * minf(p.sentuhan, 8))
 	catat_laga("juggling", p.team)
@@ -1586,6 +1823,8 @@ func _proses_rebut(dt: float) -> void:
 
 func _rebut_berhasil(p, c, cara: String) -> void:
 	catat_laga("rebut_" + cara, p.team)
+	_efek("kilat", ball.global_position)
+	_genting(ball.global_position)
 	c.aksi("sandung")
 	c.kick_cool = 0.4
 	ball.holder = null
@@ -1609,6 +1848,11 @@ func _rebut_berhasil(p, c, cara: String) -> void:
 func slide(p) -> void:
 	if p.tackle_cool > 0.0 or p.stun > 0.0:
 		return
+	var a := _bisa_terkam(p)
+	if not a.is_empty():
+		p.terkam(a[0], a[1])
+		Suara.main("sapu", 0.4)
+		return
 	p.tackle_cool = 1.8
 	p.luncur()
 	catat_laga("sapu", p.team)
@@ -1630,8 +1874,10 @@ func _slides() -> void:
 			continue
 		if flat_dist(ujung, b) < 0.6 and not belakang:
 			ball.kick(p.facing * 6.0 + Vector3(0, 0.5, 0), p)
-			c.stun = 0.6
-			c.aksi("sandung")
+			c.stun = 1.2
+			c.aksi("jatuh")
+			_efek("bentur", b)
+			_genting(b)
 			catat_laga("sapu_bersih", p.team)
 			_tambah_semangat(p.team, 0.06)
 			guncang = maxf(guncang, 0.3)
@@ -1645,9 +1891,9 @@ func _slides() -> void:
 func _pelanggaran(p, c) -> void:
 	langgar[p.team] += 1
 	catat_laga("langgar", p.team)
-	c.stun = 0.9
-	c.aksi("sandung")
-	guncang = maxf(guncang, 0.4)
+	c.stun = 1.2
+	c.aksi("jatuh")
+	_efek("bentur", c.global_position)
 	_tambah_semangat(p.team, -0.1)
 	Suara.main("peluit", 0.7)
 	var s := attack_sign(c.team)
@@ -1729,6 +1975,10 @@ func _pickup() -> void:
 				bd = d
 			elif d < 0.5 and not is_gk and p.team != ball.last_team:
 				catat_laga("blok", p.team)
+				if p.action_t <= 0.0 and p.slide_t <= 0.0:
+					p.aksi("blok")
+				_efek("blok", b)
+				_genting(b)
 				ball.last_touch = p
 				ball.last_team = p.team
 				ball.linear_velocity = ball.linear_velocity * 0.4 + Vector3(rng.randf_range(-2.0, 2.0), 1.5, rng.randf_range(-2.0, 2.0))
@@ -1748,7 +1998,11 @@ func _ball_rules() -> void:
 	_pickup()
 	_juggling()
 	_slides()
+	_intersep()
+	_adu_bahu()
 	if state != "play":
+		return
+	if _jaga_pantul():
 		return
 	var b: Vector3 = ball.global_position
 	if mode == "tembak" and (absf(b.x) > HX + 0.12 or absf(b.z) > HZ + 0.12 or (ball.holder != null and ball.holder.role == 0)):
@@ -1844,7 +2098,7 @@ func _physics_process(dt: float) -> void:
 			_ball_rules()
 		"goal":
 			_rayakan()
-			if state_t > 4.4 and not _tirai:
+			if state_t > (5.2 if _gaya_rayakan == "pukul" else 4.4) and not _tirai:
 				if mode == "laga":
 					_buka_tirai(start_kickoff.bind(1 - last_scorer))
 				else:
@@ -1906,6 +2160,7 @@ func _buka_tirai(cb: Callable) -> void:
 		_update_camera(100.0)
 		_tirai = false)
 
+var _garis = null
 func _process(dt: float) -> void:
 	_riuh = move_toward(_riuh, clampf(maxf(semangat[0], semangat[1]) * 0.35, 0.0, 0.35), dt * 0.35)
 	Lapangan.set_riuh(_riuh)
@@ -1913,6 +2168,11 @@ func _process(dt: float) -> void:
 	Suara.sorak_latar((0.3 + 0.7 * _riuh) if mode == "laga" else 0.12)
 	_update_camera(dt)
 	_update_markers()
+	if _garis == null:
+		_garis = Jejak.new()
+		_garis.m = self
+		add_child(_garis)
+	_garis.langkah(dt)
 	lancar.langkah(dt / maxf(0.05, Engine.time_scale))
 
 func _pos(n: Node3D) -> Vector3:
@@ -1929,8 +2189,8 @@ func _update_camera(dt: float) -> void:
 		var c := _pos(celebrate_p)
 		var a := 0.25 + state_t * 0.1 * (1.0 if c.x < 0 else -1.0)
 		# spanduk gol menutup sepertiga atas layar, jadi pencetak gol ditaruh di bawahnya
-		liat = c + Vector3(0, 1.75, 0)
-		pos = c + Vector3(sin(a) * 6.2, 1.7, cos(a) * 6.2)
+		liat = c + Vector3(0, 1.55, 0)
+		pos = c + Vector3(sin(a) * 5.0, 1.55, cos(a) * 5.0)
 		fov = 40.0
 		laju = 2.6
 	elif state == "end" and celebrate_p != null:

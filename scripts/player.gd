@@ -48,6 +48,11 @@ const AKSI := {
 	"kontrol": ["kontrol", 1.0, 20.0, 0.14, 0.0], "terbang_ki": ["terbang_ki", 1.0, 26.0, 0.25, 0.0], "terbang_ka": ["terbang_ka", 1.0, 26.0, 0.25, 0.0],
 	"tangkap": ["tangkap", 1.0, 24.0, 0.2, 0.3], "lempar": ["lempar", 1.0, 16.0, 0.25, 0.5],
 	"tinju": ["tinju", 1.0, 12.0, 0.35, 2.0], "kecewa": ["kecewa", 1.0, 7.0, 0.5, 2.6],
+	"tumit_oper": ["tumit_oper", 1.0, 26.0, 0.18, 0.2], "rabona_ki": ["rabona_ki", 1.0, 24.0, 0.2, 0.36], "rabona_ka": ["rabona_ka", 1.0, 24.0, 0.2, 0.36],
+	"buta_ki": ["buta_ki", 1.0, 26.0, 0.18, 0.2], "buta_ka": ["buta_ka", 1.0, 26.0, 0.18, 0.2],
+	"bahu_ki": ["bahu_ki", 1.0, 24.0, 0.18, 0.0], "bahu_ka": ["bahu_ka", 1.0, 24.0, 0.18, 0.0], "blok": ["blok", 1.0, 24.0, 0.2, 0.0],
+	"intersep": ["intersep", 1.0, 22.0, 0.25, 1.2], "jatuh": ["jatuh", 1.0, 18.0, 0.25, 1.2],
+	"lutut": ["lutut", 1.0, 14.0, 0.35, 2.5], "ejek": ["ejek", 1.0, 12.0, 0.3, 2.6], "pukul": ["pukul", 1.0, 14.0, 0.35, 2.2], "samba": ["samba", 1.0, 11.0, 0.35, 3.0],
 	"joget": ["joget", 1.0, 9.0, 0.4, 3.0], "sorak": ["sorak", 1.0, 12.0, 0.3, 1.6],
 }
 
@@ -68,6 +73,11 @@ var stun := 0.0
 var slide_t := 0.0
 var hold_t := 0.0
 var action_t := 0.0
+var aksi_nama := ""
+var _buta_t := 0.0         # umpan tanpa melihat: kepala jangan ikut bola
+var terkam_t := 0.0        # melompat memotong operan
+var terkam_v := Vector3.ZERO
+var lutut_t := 0.0         # meluncur dengan lutut saat merayakan
 var action_salto := 0.0    # badan sedang di udara: telapak jangan dikunci ke lantai
 var dive_t := 0.0
 var dive_side := 0.0
@@ -305,7 +315,9 @@ func aksi(n: String, lama := -1.0, skala := 1.0) -> void:
 	lembut.picu(float(d[2]))
 	var kunci: float = lama if lama > 0.0 else float(d[4]) / skala
 	action_t = kunci
-	action_salto = 1.5 if n in ["salto", "salto_gol"] else 0.0
+	aksi_nama = n
+	action_salto = {"salto": 1.5, "salto_gol": 1.5, "intersep": 1.25, "jatuh": 1.25, "lutut": 2.4}.get(n, 0.0)
+	_buta_t = 0.45 if n.begins_with("buta") else 0.0
 	# klip berulang (joget, sorak) harus dihentikan sendiri
 	_slot_t[_slot] = kunci if GERAKAN.get_animation(d[0]).loop_mode != Animation.LOOP_NONE else 0.0
 	_slot_t[1 - _slot] = 0.0
@@ -345,6 +357,8 @@ func taruh(p: Vector3, arah := Vector3.ZERO) -> void:
 	stun = 0.0
 	slide_t = 0.0
 	dive_t = 0.0
+	terkam_t = 0.0
+	lutut_t = 0.0
 	siap = false
 	rebut_t = 0.0
 	gocek_t = 0.0
@@ -379,6 +393,20 @@ func _turn_toward(d: Vector3, dt: float, rate: float) -> float:
 	rotation.y += step
 	facing = Vector3(-sin(rotation.y), 0, -cos(rotation.y))
 	return diff
+
+## Melompat memotong operan di titik itu, t detik lagi.
+func terkam(titik: Vector3, t: float) -> void:
+	var d := titik - global_position
+	d.y = 0
+	terkam_t = 0.42
+	terkam_v = d.normalized() * clampf((d.length() - 0.75) / maxf(t, 0.12), 2.0, 6.0)
+	stun = 1.25
+	tackle_cool = 1.8
+	aksi("intersep")
+
+func luncur_lutut() -> void:
+	lutut_t = 1.1
+	aksi("lutut")
 
 func luncur() -> void:
 	slide_t = 0.55
@@ -596,6 +624,13 @@ func _physics_process(dt: float) -> void:
 		v = facing * lerpf(1.2, 8.8, pow(clampf(slide_t / 0.55, 0.0, 1.0), 0.8))
 		if slide_t <= 0.0:
 			stun = 0.75
+	elif terkam_t > 0.0:
+		terkam_t -= dt
+		_turn_toward(terkam_v.normalized(), dt, 26.0)
+		v = terkam_v * smoothstep(0.0, 0.2, terkam_t)
+	elif lutut_t > 0.0:
+		lutut_t -= dt
+		v = facing * lerpf(0.0, 5.8, pow(clampf(lutut_t / 1.1, 0.0, 1.0), 0.8))
 	elif dive_t > 0.0:
 		dive_t -= dt
 		v = Vector3(0, 0, dive_side * dive_laju * lerpf(0.6, 1.4, clampf(dive_t / 0.42, 0.0, 1.0)))
@@ -745,9 +780,15 @@ func _update_anim(dt: float) -> void:
 	tree.set("parameters/lapis/blend_amount", _lapis_w)
 	_rupa.ekspresi = _raut(s)
 	lirik.sasaran = game.ball.global_position
-	lirik.kuat = 0.0 if (action_salto > 0.0 or slide_t > 0.0 or dive_t > 0.0 or stun > 0.3 or lapis_lengan == "pegang" or game.celebrate_p == self) else 1.0
+	lirik.kuat = 0.0 if (action_salto > 0.0 or _buta_t > 0.0 or slide_t > 0.0 or dive_t > 0.0 or stun > 0.3 or lapis_lengan == "pegang" or game.celebrate_p == self) else 1.0
 	lembut.tapak = Settings.quality > 0 and action_salto <= 0.0 and slide_t <= 0.0 and dive_t <= 0.0 and stun < 0.5
-	if s > 6.0 and Settings.quality > 0:
+	_buta_t = maxf(0.0, _buta_t - dt)
+	if slide_t > 0.0 or (action_salto > 0.0 and aksi_nama in ["lutut", "intersep"] and s > 1.5):
+		_dust_t -= dt
+		if _dust_t <= 0.0:
+			_dust_t = 0.07
+			Efek.debu_luncur(game, global_position + facing * 0.2, facing)
+	elif s > 6.0 and Settings.quality > 0:
 		_dust_t -= dt
 		if _dust_t <= 0.0:
 			_dust_t = 0.3

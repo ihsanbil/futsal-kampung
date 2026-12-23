@@ -81,11 +81,13 @@ jobs:
       - name: Tes pertandingan tanpa layar
         run: |
           set -o pipefail
-          timeout 300 godot --headless --path . res://tests/tes.tscn 2>&1 | tee tes.log
-          if grep -E "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|Invalid get|Invalid set|Cannot call|Nonexistent function" tes.log; then
+          timeout 300 godot --headless --fixed-fps 60 --path . res://tests/tes.tscn 2>&1 | tee tes.log
+          timeout 120 godot --headless --fixed-fps 60 --path . res://tests/aturan.tscn 2>&1 | tee aturan.log
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|Invalid get|Invalid set|Cannot call|Nonexistent function" tes.log aturan.log; then
             echo "Ada kesalahan skrip"; exit 1
           fi
           grep -q "TES: SELESAI" tes.log
+          grep -q "ATURAN: SELESAI" aturan.log
 
       - name: Foto layar di layar virtual
         continue-on-error: true

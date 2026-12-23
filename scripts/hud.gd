@@ -1,5 +1,5 @@
 extends Control
-## Tampilan pertandingan: skor, waktu, peta mini, stik kiri, empat tombol ikon kanan.
+## Tampilan pertandingan: skor, waktu, peta mini, stik kiri, lima tombol ikon kanan.
 ## Semua sentuhan dibaca di sini (bisa banyak jari sekaligus).
 
 signal aksi_tekan(nama: String)
@@ -26,6 +26,7 @@ var _clock := 0.0
 var _fps_t := 0.0
 var _fps := 0
 var _gol := {}
+var _sorot := []
 var _gol_t := -1.0
 var _tirai_t := -1.0
 var _tirai_cb := Callable()
@@ -37,6 +38,7 @@ const BTN := {
 	"oper": {"col": Color("1c6fc4"), "icon": "oper", "teks": "OPER", "r": 56.0, "off": Vector2(296, 88)},
 	"terobos": {"col": Color("1b9a45"), "icon": "terobos", "teks": "TEROBOS", "r": 56.0, "off": Vector2(272, 226)},
 	"lari": {"col": Color("ffc21a"), "icon": "lari", "teks": "LARI", "r": 52.0, "off": Vector2(118, 294)},
+	"gocek": {"col": Color("7a3fb8"), "icon": "gocek", "teks": "GOCEK", "r": 52.0, "off": Vector2(238, 352)},
 }
 const BERTAHAN := {"tendang": ["sepatu", "REBUT"], "oper": ["ganti", "GANTI"], "terobos": ["sapu", "SAPU"], "lari": ["lari", "LARI"]}
 
@@ -47,6 +49,14 @@ func _ready() -> void:
 
 func k() -> float:
 	return Settings.button_scale * clampf(size.y / 720.0, 0.75, 1.6)
+
+## Tombol gocek hanya ada saat pemain membawa bola.
+func ada_gocek() -> bool:
+	return game != null and game.mode in ["laga", "oper"] and game.human != null and game.ball.holder == game.human and not game.sedang_penalti()
+
+## Tulisan kecil yang melayang di atas seorang pemain.
+func sorot(t: String, p, col: Color) -> void:
+	_sorot.append({"t": t, "p": p, "col": col, "u": 0.0})
 
 func btn_center(n: String) -> Vector2:
 	var b: Dictionary = BTN[n]
@@ -93,6 +103,9 @@ func _process(dt: float) -> void:
 		position = Vector2.ZERO
 		size = vs
 	_clock += dt
+	for s in _sorot:
+		s["u"] += dt
+	_sorot = _sorot.filter(func(s) -> bool: return s["u"] < 0.9 and is_instance_valid(s["p"]))
 	_msg_t = maxf(0.0, _msg_t - dt)
 	_skor_t = maxf(0.0, _skor_t - dt)
 	if _gol_t >= 0.0:
@@ -142,6 +155,8 @@ func _input(event: InputEvent) -> void:
 			if get_tree().paused:
 				return
 			for n in BTN:
+				if n == "gocek" and not ada_gocek():
+					continue
 				if e.position.distance_to(btn_center(n)) < btn_radius(n) * 1.25:
 					_press(n, e.index)
 					return
@@ -176,7 +191,7 @@ func _input(event: InputEvent) -> void:
 		var ke: InputEventKey = event
 		if ke.echo:
 			return
-		var map := {KEY_J: "tendang", KEY_K: "oper", KEY_L: "terobos", KEY_SHIFT: "lari"}
+		var map := {KEY_J: "tendang", KEY_K: "oper", KEY_L: "terobos", KEY_I: "gocek", KEY_SHIFT: "lari"}
 		if map.has(ke.physical_keycode):
 			var n: String = map[ke.physical_keycode]
 			var idx := 1000 + int(ke.physical_keycode)
@@ -209,13 +224,40 @@ func _draw() -> void:
 		_papan_skor(kk)
 		_peta(kk)
 	if game.state != "goal" and game.state != "end":
+		_gambar_sorot(kk)
 		_stik(kk)
 		_tombol(kk)
-		_pemain(kk)
+		if game.kiperku_dijajal() and game.state != "play":
+			_petunjuk_kiper(kk)
+		else:
+			_pemain(kk)
 	_pesan(kk)
 	if Settings.show_fps:
 		_text("%d fps" % _fps, Vector2(18, 110 * kk), int(16 * kk), Color(1, 1, 1, 0.8))
 	_gambar_tirai()
+
+## Penalti lawan: stik memilih ke mana kiper terbang. Pilihan yang sedang ditahan diberi warna.
+func _petunjuk_kiper(kk: float) -> void:
+	var vs := get_viewport_rect().size
+	var w := 420.0 * kk
+	var h := 58.0 * kk
+	var r := Rect2((vs.x - w) * 0.5, vs.y - h - 18.0 * kk, w, h)
+	_kotak(r, UI.KAIN)
+	var ke: float = game.pilihan_kiper()
+	for s in [-1.0, 1.0]:
+		var c := Vector2(r.position.x + (34.0 * kk if s < 0.0 else w - 34.0 * kk), r.get_center().y)
+		var q := 13.0 * kk
+		draw_colored_polygon(PackedVector2Array([c + Vector2(s * q, 0), c + Vector2(-s * q * 0.7, -q), c + Vector2(-s * q * 0.7, q)]), UI.CABAI if ke == s else UI.TINTA)
+	_text("Tahan stik: arah kiper terbang", Vector2(r.position.x + 62.0 * kk, r.position.y + h * 0.63), int(20 * kk), UI.TINTA, HORIZONTAL_ALIGNMENT_CENTER, w - 124.0 * kk, false)
+
+func _gambar_sorot(kk: float) -> void:
+	for s in _sorot:
+		var u: float = s["u"] / 0.9
+		var p: Vector2 = game.screen_pos(s["p"].global_position + Vector3(0, 2.1 + 0.5 * u, 0))
+		var col: Color = s["col"]
+		col.a = clampf((1.0 - u) * 3.0, 0.0, 1.0)
+		var sz := int(26 * kk * (1.0 + 0.5 * maxf(0.0, 1.0 - u * 7.0)))
+		_text(s["t"], p - Vector2(150 * kk, 0), sz, col, HORIZONTAL_ALIGNMENT_CENTER, 300 * kk)
 
 func _papan_skor(kk: float) -> void:
 	var x := 18.0
@@ -288,18 +330,21 @@ func _tombol(kk: float) -> void:
 	var siap: bool = game.geledek_siap(0)
 	var rebut: String = game.nilai_rebut(game.human) if bertahan else ""
 	var penalti: bool = game.sedang_penalti()
+	var kiperku: bool = game.kiperku_dijajal()
 	var lawan = game.ball.holder
 	var rawan: bool = bertahan and lawan != null and lawan.team == 1 and not game.ball.in_hands and \
 		game.flat_dist(game.human.global_position, lawan.global_position) < 3.0 and game.dari_belakang(game.human, lawan)
 	for n in BTN:
+		if n == "gocek" and not ada_gocek():
+			continue
 		var c := btn_center(n)
 		var r := btn_radius(n)
 		var b: Dictionary = BTN[n]
 		var tekan := is_down(n)
 		var col: Color = b["col"]
 		var fg: Color = UI.TINTA if n == "lari" else UI.KAIN
-		var icon: String = BERTAHAN[n][0] if bertahan else b["icon"]
-		var teks: String = BERTAHAN[n][1] if bertahan else b["teks"]
+		var icon: String = BERTAHAN[n][0] if bertahan and BERTAHAN.has(n) else b["icon"]
+		var teks: String = BERTAHAN[n][1] if bertahan and BERTAHAN.has(n) else b["teks"]
 		if bertahan and (n == "tendang" or n == "terobos"):
 			# tombol memberi tahu kapan rebutan akan berhasil, jadi gagal selalu ada sebabnya
 			if n == "tendang" and rebut in ["bersih", "colek"]:
@@ -311,7 +356,9 @@ func _tombol(kk: float) -> void:
 			elif n == "terobos" and rawan:
 				teks = "RAWAN"
 				col = Color("8a8f8c")
-		var mati: bool = penalti and n != "tendang"
+		var mati: bool = penalti and (n != "tendang" or kiperku)
+		if n == "gocek" and (game.human.gocek_cool > 0.0 or game.human.stamina < game.NAPAS_GOCEK):
+			mati = true
 		if mati:
 			col = Color("6d716f")
 			fg = Color(UI.KAIN, 0.5)

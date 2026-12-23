@@ -479,6 +479,59 @@ static func _k_rebut() -> Array:
 		[0.58, {"py": -0.09, "pz": 0.04, "pw": 0.0, "pp": 8.0, "R_z": 0.06, "L_z": 0.0, "L_p": 0.0, "l_a": 20.0, "r_a": 20.0}],
 	])
 
+## Tukar kiri dan kanan, supaya satu gerakan cukup ditulis sekali.
+static func _cermin(keys: Array) -> Array:
+	var out := []
+	for k in keys:
+		var p := {}
+		for n in k[1]:
+			var v: float = k[1][n]
+			var m: String = n
+			if n.begins_with("L_") or n.begins_with("R_"):
+				m = ("R_" if n.begins_with("L_") else "L_") + n.substr(2)
+				if n.ends_with("_x"):
+					v = -v
+			elif n.begins_with("l_") or n.begins_with("r_"):
+				m = ("r_" if n.begins_with("l_") else "l_") + n.substr(2)
+			elif n in ["px", "pw", "pr", "sw", "sr", "hw", "hr"]:
+				v = -v
+			p[m] = v
+		out.append([k[0], p])
+	return out
+
+static func _k_gocek_geser(ke_kiri: bool) -> Array:
+	# bola digeser telapak dalam kaki kanan ke kaki kiri, badan ikut pindah lalu mendorong maju
+	var a := [
+		[0.0, {"py": -0.15, "pp": 13.0, "sp": 10.0, "px": -0.05, "pr": -7.0, "sr": 8.0, "L_x": 0.17, "L_z": -0.04, "R_x": -0.22, "R_z": 0.1, "R_y": 0.05, "R_w": 30.0, "l_h": 12.0, "l_a": 52.0, "l_e": 46.0, "r_h": 6.0, "r_a": 60.0, "r_e": 40.0, "hp": 12.0}],
+		[0.1, {"py": -0.19, "px": 0.02, "pw": 10.0, "pr": 4.0, "R_x": -0.04, "R_z": 0.3, "R_y": 0.06, "R_w": 58.0, "R_p": -4.0, "L_p": 14.0, "l_a": 62.0, "r_h": 26.0}],
+		[0.2, {"py": -0.17, "px": 0.08, "pw": 14.0, "pr": 9.0, "sr": -5.0, "L_x": 0.34, "L_z": 0.16, "L_y": 0.07, "L_p": 0.0, "R_x": 0.04, "R_z": 0.16, "R_y": 0.02, "R_w": 34.0, "r_h": 38.0, "r_a": 46.0, "l_h": -16.0}],
+		[0.3, {"py": -0.15, "px": 0.06, "pw": 4.0, "pr": 4.0, "L_x": 0.24, "L_z": 0.2, "L_y": 0.0, "R_x": -0.08, "R_z": -0.18, "R_y": 0.05, "R_p": 34.0, "R_w": 12.0, "r_h": 24.0, "r_a": 32.0, "l_h": -10.0, "l_a": 34.0}],
+		[0.44, {"py": -0.09, "px": 0.0, "pp": 9.0, "sp": 8.0, "pw": 0.0, "pr": 0.0, "sr": 0.0, "L_x": 0.13, "L_z": 0.0, "R_x": -0.13, "R_z": 0.1, "R_y": 0.02, "R_p": 0.0, "R_w": 10.0, "l_h": 8.0, "l_a": 20.0, "r_h": 4.0, "r_a": 20.0, "l_e": 32.0, "r_e": 32.0, "hp": 4.0}],
+	]
+	return _kunci(a if ke_kiri else _cermin(a))
+
+static func _k_gocek_gunting(ke_kiri: bool) -> Array:
+	# kaki kanan melingkari bola dari dalam ke luar, badan ikut miring ke kanan, lalu meledak ke kiri
+	var a := [
+		[0.0, {"py": -0.12, "pp": 11.0, "sp": 9.0, "L_x": 0.15, "L_z": 0.02, "R_x": -0.12, "R_z": 0.06, "R_y": 0.1, "R_p": 12.0, "l_h": 20.0, "l_a": 44.0, "r_h": 6.0, "r_a": 50.0, "l_e": 44.0, "r_e": 44.0, "hp": 12.0}],
+		[0.11, {"py": -0.13, "px": 0.03, "pw": 14.0, "R_x": 0.06, "R_z": 0.46, "R_y": 0.27, "R_p": 0.0, "l_h": 34.0, "r_h": -14.0}],
+		[0.22, {"py": -0.19, "px": -0.06, "pw": -10.0, "pr": -11.0, "sr": -8.0, "hr": 6.0, "R_x": -0.36, "R_z": 0.4, "R_y": 0.16, "R_w": 26.0, "l_h": 10.0, "l_a": 66.0, "r_h": 14.0, "r_a": 62.0}],
+		[0.31, {"py": -0.22, "px": -0.1, "pw": -14.0, "pr": -12.0, "R_x": -0.4, "R_z": 0.2, "R_y": 0.0, "R_w": 30.0, "L_p": 22.0, "l_a": 58.0}],
+		[0.42, {"py": -0.16, "px": 0.06, "pw": 8.0, "pr": 6.0, "sr": 4.0, "hr": 0.0, "L_x": 0.24, "L_z": 0.24, "L_y": 0.05, "L_p": 0.0, "R_x": -0.26, "R_z": -0.1, "R_p": 28.0, "r_h": 34.0, "r_a": 36.0, "l_h": -18.0, "l_a": 36.0}],
+		[0.54, {"py": -0.09, "px": 0.0, "pp": 9.0, "sp": 8.0, "pw": 0.0, "pr": 0.0, "sr": 0.0, "L_x": 0.13, "L_z": 0.04, "L_y": 0.0, "R_x": -0.13, "R_z": 0.08, "R_p": 0.0, "R_w": 10.0, "l_h": 8.0, "l_a": 20.0, "r_h": 6.0, "r_a": 20.0, "l_e": 30.0, "r_e": 30.0, "hp": 4.0}],
+	]
+	return _kunci(a if ke_kiri else _cermin(a))
+
+static func _k_gocek_tarik() -> Array:
+	# telapak kanan menginjak bola di depan, menariknya ke belakang, badan berputar menyusul
+	return _kunci([
+		[0.0, {"py": -0.11, "pp": 8.0, "sp": 8.0, "L_x": 0.14, "L_z": -0.04, "R_x": -0.13, "R_z": 0.2, "R_y": 0.14, "l_h": 16.0, "l_a": 40.0, "r_h": 0.0, "r_a": 44.0, "l_e": 40.0, "r_e": 40.0, "hp": 14.0}],
+		[0.1, {"py": -0.15, "pp": 3.0, "R_z": 0.46, "R_y": 0.2, "R_p": -8.0, "l_h": 30.0, "l_a": 56.0, "r_h": -20.0, "r_a": 58.0}],
+		[0.24, {"py": -0.18, "pp": 12.0, "pw": -16.0, "R_z": 0.04, "R_y": 0.2, "R_p": 4.0, "L_p": 16.0, "l_h": 10.0, "l_a": 64.0, "r_h": 10.0}],
+		[0.36, {"py": -0.17, "pp": 14.0, "pw": -8.0, "R_z": -0.12, "R_y": 0.04, "R_p": 20.0, "L_z": 0.1, "L_y": 0.05, "L_p": 6.0, "l_h": -8.0, "l_a": 48.0, "r_h": 24.0, "r_a": 44.0}],
+		[0.52, {"py": -0.09, "pp": 9.0, "sp": 8.0, "pw": 0.0, "R_z": 0.08, "R_y": 0.0, "R_p": 0.0, "L_z": 0.0, "L_y": 0.0, "L_p": 0.0, "l_h": 8.0, "l_a": 20.0, "r_h": 6.0, "r_a": 20.0, "l_e": 30.0, "r_e": 30.0, "hp": 4.0}],
+	])
+
 static func _k_sapu() -> Array:
 	# tekel sapu: jatuh ke pinggul kiri, kaki kanan lurus ke depan, tangan kiri menahan, lalu bangkit
 	return _kunci([
@@ -586,6 +639,11 @@ func _klip() -> Array:
 		{"nama": "oper", "durasi": 0.5, "kunci": _k_oper()},
 		{"nama": "lambung", "durasi": 0.58, "kunci": _k_lambung()},
 		{"nama": "rebut", "durasi": 0.58, "kunci": _k_rebut()},
+		{"nama": "gocek_ki", "durasi": 0.44, "kunci": _k_gocek_geser(true)},
+		{"nama": "gocek_ka", "durasi": 0.44, "kunci": _k_gocek_geser(false)},
+		{"nama": "gunting_ki", "durasi": 0.54, "kunci": _k_gocek_gunting(true)},
+		{"nama": "gunting_ka", "durasi": 0.54, "kunci": _k_gocek_gunting(false)},
+		{"nama": "tarik", "durasi": 0.52, "kunci": _k_gocek_tarik()},
 		{"nama": "sapu", "durasi": 1.2, "kunci": _k_sapu(), "fk": true},
 		{"nama": "sandung", "durasi": 0.6, "kunci": _k_sandung()},
 		{"nama": "kontrol", "durasi": 0.3, "kunci": _k_kontrol()},

@@ -24,6 +24,7 @@ const GOAL_HW := 1.5
 const GOAL_H := 2.0
 const SPOT := 6.0
 const SPOT2 := 10.0           # titik penalti kedua
+const NAPAS_GOCEK := 0.13
 const BATAS_LANGGAR := 3      # pelanggaran ke-4 dan seterusnya di satu babak: tendangan 10 meter
 
 const DEF_POS := [Vector2(-19.0, 0.0), Vector2(-13.5, 0.0), Vector2(-9.0, -5.0), Vector2(-9.0, 5.0), Vector2(-4.0, 0.0)]
@@ -89,6 +90,8 @@ var _cam_pos := Vector3.ZERO
 var _cam_liat := Vector3.ZERO
 var _cam_fov := 36.0
 var _riuh := 0.0
+var _hafal := [[], []]        # gocekan sejenis yang baru dipakai tiap tim
+var _gocek_hasil := []         # [pemain, waktu] terakhir kali lawan kecele
 var _intip := 0.0
 var _tirai := false
 var otak
@@ -343,6 +346,19 @@ func sedang_penalti() -> bool:
 	return state.begins_with("adu") or mode == "penalti" or penalti_t > 0.0 or \
 		((state == "ambil" or state == "setpiece") and _jenis_mati in ["penalti", "sepuluh"])
 
+## Lawan menendang dari titik penalti atau 10 meter: pemain memegang kipernya.
+func kiperku_dijajal() -> bool:
+	if auto or mode == "penalti" or not sedang_penalti():
+		return false
+	if setpiece_taker != null:
+		return setpiece_taker.team == 1
+	return ball.last_team == 1
+
+## -1 kiri layar, 0 diam di tengah, 1 kanan layar.
+func pilihan_kiper() -> float:
+	var z := arah_stik().z
+	return 0.0 if absf(z) <= 0.25 else signf(z * cam.global_transform.basis.x.z)
+
 func geledek_siap(t: int) -> bool:
 	return semangat[t] >= 1.0 and not geledek_pakai[t] and mode == "laga"
 
@@ -464,6 +480,8 @@ func _cara_gol(team: int) -> String:
 		return {"penalti": "penalti", "sepuluh": "titik 10 meter", "bebas": "tendangan bebas"}.get(_mati_jenis, "bola mati")
 	if muntah_tim == team and muntah_t > 0.0:
 		return "bola muntah"
+	if not _gocek_hasil.is_empty() and _gocek_hasil[0] == _last_kicker and _tembak_t - _gocek_hasil[1] < 2.5:
+		return "gocekan"
 	if _jarak_tembak > 10.0:
 		return "tembakan jauh"
 	var o: Dictionary = _oper_akhir
@@ -847,6 +865,9 @@ func _on_press(n: String) -> void:
 				do_pass(human, aim_dir(human), "biasa")
 			elif mode == "laga" or mode == "oper":
 				switch_player()
+		"gocek":
+			if has and state == "play":
+				gocek(human, arah_stik())
 		"terobos":
 			if not has and not is_locked(human) and state == "play" and mode == "laga":
 				slide(human)
@@ -915,7 +936,18 @@ func _human_control(dt: float) -> void:
 		if dir.length() > 0.2 and human == setpiece_taker and state != "adu_siap" and state != "siap_penalti":
 			human._turn_toward(dir.normalized(), dt, 7.0)
 		human.move_dir = Vector3.ZERO
+	elif kiperku_dijajal():
+		# stik sedang dipakai memilih arah terbang kiper; pemain lapangan menunggu di belakang bola
+		human.sprinting = false
+		if state in ["ambil", "setpiece"]:
+			go_to(human, tempat_mati(human), 0.9, state == "ambil")
 	else:
+		# bola mati lawan: jaga jarak, tidak boleh berdiri di depan penendang
+		if state in ["ambil", "setpiece"] and setpiece_taker != null and setpiece_taker.team == 1:
+			var ke: Vector3 = _tujuan_mati - human.global_position
+			ke.y = 0
+			if ke.length() < 3.5 and dir.dot(ke.normalized()) > 0.0:
+				dir -= ke.normalized() * dir.dot(ke.normalized())
 		human.move_dir = dir
 		if dir.length() < 0.1:
 			human.face_toward(ball.global_position)
@@ -1119,6 +1151,77 @@ func dari_belakang(p, c) -> bool:
 	ke.y = 0
 	return ke.normalized().dot(c.facing) > 0.35
 
+## Gocek. Yang kecele hanya lawan yang terlanjur bergerak: sedang menjulurkan kaki, menyapu, atau
+## menyerbu. Yang sabar menunggu tidak tertipu, dan gocekan yang sama berulang-ulang akan terbaca.
+func gocek(p, ke: Vector3) -> bool:
+	if p.gocek_cool > 0.0 or p.gocek_t > 0.0 or p.siap or p.stun > 0.0 or ball.holder != p or ball.in_hands or p.role == 0:
+		return false
+	if p.stamina < NAPAS_GOCEK:
+		if p == human:
+			hud.sorot("NAPAS HABIS", p, Color.WHITE)
+		return false
+	var maju: Vector3 = p.velocity
+	maju.y = 0
+	maju = maju.normalized() if maju.length() > 1.5 else p.facing
+	var kiri := Vector3(maju.z, 0, -maju.x)
+	var jenis := "gunting"
+	var sisi: Vector3 = kiri if _lega(p, kiri) > _lega(p, -kiri) else -kiri
+	if ke.length() > 0.2:
+		var sudut := absf(maju.angle_to(ke.normalized()))
+		if sudut > 2.2:
+			jenis = "tarik"
+		elif sudut > 0.6:
+			jenis = "geser"
+			sisi = kiri if ke.dot(kiri) > 0.0 else -kiri
+	p.gocek(jenis, maju, sisi)
+	p.stamina -= NAPAS_GOCEK
+	p.kebal_t = p.gocek_t * 0.85
+	if p == human:
+		charge = -1.0
+	catat_laga("gocek", p.team)
+	Suara.main("oper", 0.35, 1.25)
+	var h: Array = _hafal[p.team]
+	h = h.filter(func(x) -> bool: return _t - x[1] < 9.0 and x[0] == jenis)
+	h.append([jenis, _t])
+	_hafal[p.team] = h
+	for o in team_players[1 - p.team]:
+		if o.role == 0 or o.stun > 0.0:
+			continue
+		var d: Vector3 = p.global_position - o.global_position
+		d.y = 0
+		if d.length() > 2.3:
+			continue
+		var menjulur: bool = o.rebut_t > 0.0 or o.slide_t > 0.0
+		var serbu: bool = (o.velocity - p.velocity * 0.4).dot(d.normalized()) > 1.6
+		if not menjulur and not serbu:
+			continue
+		if not menjulur and h.size() > 2 and o != human:
+			hud.sorot("TERBACA", o, Color.WHITE)
+			continue
+		o.rebut_t = 0.0
+		if menjulur:
+			o.stun = 0.75
+			if o.slide_t <= 0.0:
+				o.aksi("sandung")
+		else:
+			# pemain manusia yang cuma mengejar hanya tersendat sebentar
+			o.stun = 0.18 if o == human else lerpf(0.55, 0.28, strength(o.team))
+		o.tackle_cool = maxf(o.tackle_cool, 0.5)
+		# badan yang tertipu terbawa ke arah tipuan
+		if o != human:
+			o.velocity = -sisi * (4.5 if jenis == "gunting" else 2.5)
+		hud.sorot("KECELE!", o, Color("ffc21a"))
+		catat_laga("kecele", p.team)
+		_tambah_semangat(p.team, 0.03)
+		_riuh = maxf(_riuh, 0.45)
+		_gocek_hasil = [p, _t]
+	return true
+
+## Seberapa lega ruang di sisi itu.
+func _lega(p, sisi: Vector3) -> float:
+	var t: Vector3 = p.global_position + sisi * 1.6 + p.facing * 1.0
+	return openness(t, p.team) - (4.0 if absf(t.z) > HZ - 0.4 or absf(t.x) > HX - 0.4 else 0.0)
+
 ## Kaki menjulur sebentar; bola direbut bila dalam waktu itu memang terjangkau dan terbuka.
 func try_tackle(p, ai: bool) -> void:
 	if p.tackle_cool > 0.0 or p.stun > 0.0:
@@ -1194,6 +1297,8 @@ func _slides() -> void:
 		var c = ball.holder
 		var ujung: Vector3 = p.global_position + p.facing * 0.75
 		var belakang := dari_belakang(p, c)
+		if c.gocek_t > 0.0 and flat_dist(ujung, c.global_position) > 0.4:
+			continue
 		if flat_dist(ujung, b) < 0.6 and not belakang:
 			ball.kick(p.facing * 6.0 + Vector3(0, 0.5, 0), p)
 			c.stun = 0.6

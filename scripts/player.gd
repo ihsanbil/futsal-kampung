@@ -20,12 +20,15 @@ const CYCLE := 0.8        # semua siklus langkah 24 bingkai pada 30 fps
 # [klip, arah (samping kiri, maju), kecepatan m/s saat kaki pas di lantai pada skala waktu 1]
 const LANGKAH := [["jalan", Vector2(0, 1.38), 1.38], ["lari", Vector2(0, 3.7), 3.19], ["sprint", Vector2(0, 6.6), 5.0],
 	["mundur", Vector2(0, -2.2), 1.49], ["geser_ki", Vector2(2.2, 0), 0.98], ["geser_ka", Vector2(-2.2, 0), 0.98]]
+const LAMA_GOCEK := {"geser": 0.38, "gunting": 0.48, "tarik": 0.46}
 const LENGAN := ["clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "clavicle_r", "upperarm_r", "lowerarm_r", "hand_r"]
 
 # aksi: [klip, skala waktu, kekakuan pegas saat masuk (lembut.gd), lebur keluar, berapa detik badan terkunci]
 const AKSI := {
 	"tembak": ["tembak", 1.0, 26.0, 0.22, 0.34], "oper": ["oper", 1.0, 26.0, 0.18, 0.2], "lambung": ["lambung", 1.0, 26.0, 0.2, 0.26],
 	"rebut": ["rebut", 1.0, 22.0, 0.2, 0.0], "sapu": ["sapu", 1.0, 20.0, 0.2, 0.0], "sandung": ["sandung", 1.0, 20.0, 0.2, 0.0],
+	"gocek_ki": ["gocek_ki", 1.0, 24.0, 0.14, 0.0], "gocek_ka": ["gocek_ka", 1.0, 24.0, 0.14, 0.0],
+	"gunting_ki": ["gunting_ki", 1.0, 22.0, 0.14, 0.0], "gunting_ka": ["gunting_ka", 1.0, 22.0, 0.14, 0.0], "tarik": ["tarik", 1.0, 22.0, 0.16, 0.0],
 	"kontrol": ["kontrol", 1.0, 20.0, 0.14, 0.0], "terbang_ki": ["terbang_ki", 1.0, 26.0, 0.25, 0.0], "terbang_ka": ["terbang_ka", 1.0, 26.0, 0.25, 0.0],
 	"tangkap": ["tangkap", 1.0, 24.0, 0.2, 0.3], "lempar": ["lempar", 1.0, 16.0, 0.25, 0.5],
 	"tinju": ["tinju", 1.0, 12.0, 0.35, 2.0], "kecewa": ["kecewa", 1.0, 7.0, 0.5, 2.6],
@@ -53,6 +56,13 @@ var dive_side := 0.0
 var dive_laju := 4.7
 var rebut_t := 0.0        # kaki sedang menjulur merebut bola
 var kebal_t := 0.0        # baru menguasai bola, belum bisa direbut
+var gocek_t := 0.0        # sedang mengocek: gerak badan dan bola ditentukan gocekannya
+var gocek_cool := 0.0
+var ledak_t := 0.0        # sesaat sesudah gocekan: melesat
+var gocek_jenis := ""
+var gocek_maju := Vector3.ZERO
+var gocek_sisi := Vector3.ZERO
+var _gocek_v := 0.0
 var siap := false         # sedang mengayun kaki, bola belum lepas
 var arah_tendang := Vector3.ZERO
 var tunggu := false       # sudah di posisi, jangan bergeser untuk selisih kecil
@@ -349,6 +359,8 @@ func taruh(p: Vector3, arah := Vector3.ZERO) -> void:
 	dive_t = 0.0
 	siap = false
 	rebut_t = 0.0
+	gocek_t = 0.0
+	ledak_t = 0.0
 	hadap = null
 	if arah.length() > 0.01:
 		face_dir(arah)
@@ -382,6 +394,47 @@ func luncur() -> void:
 	slide_t = 0.55
 	aksi("sapu")
 
+## Gocekan. geser: bola dipindah ke sisi itu; gunting: kaki melingkari bola, badan menipu ke sisi
+## sebaliknya; tarik: bola diinjak lalu dibawa berbalik.
+func gocek(jenis: String, maju: Vector3, sisi: Vector3) -> void:
+	gocek_jenis = jenis
+	gocek_maju = maju
+	gocek_sisi = sisi
+	gocek_t = LAMA_GOCEK[jenis]
+	gocek_cool = 1.0
+	_gocek_v = maxf(0.0, velocity.dot(maju))
+	var ke_kiri: bool = sisi.dot(Vector3(maju.z, 0, -maju.x)) > 0.0
+	match jenis:
+		"geser":
+			aksi("gocek_ki" if ke_kiri else "gocek_ka")
+		"gunting":
+			aksi("gunting_ki" if ke_kiri else "gunting_ka")
+		_:
+			aksi("tarik")
+
+func _fase_gocek() -> float:
+	return 1.0 - gocek_t / float(LAMA_GOCEK[gocek_jenis])
+
+func _laju_gocek() -> Vector3:
+	var u := _fase_gocek()
+	match gocek_jenis:
+		"geser":
+			return gocek_maju * lerpf(maxf(_gocek_v * 0.7, 1.0), 4.2, u) + gocek_sisi * 5.4 * sin(PI * minf(u * 1.15, 1.0))
+		"gunting":
+			return gocek_maju * lerpf(maxf(_gocek_v * 0.45, 0.6), 3.4, u * u) + gocek_sisi * (-1.2 * sin(PI * u / 0.4) if u < 0.4 else 5.6 * sin(PI * 0.62 * (u - 0.4) / 0.6))
+	return gocek_maju * (_gocek_v * maxf(0.0, 1.0 - u * 3.0) - 3.8 * smoothstep(0.3, 1.0, u))
+
+## Tempat bola selama gocekan.
+func bola_gocek() -> Vector3:
+	var u := _fase_gocek()
+	var p := global_position
+	match gocek_jenis:
+		"geser":
+			return p + gocek_maju * 0.4 + gocek_sisi * lerpf(-0.2, 0.3, smoothstep(0.1, 0.6, u))
+		"gunting":
+			return p + gocek_maju * 0.46 + gocek_sisi * 0.22 * smoothstep(0.6, 1.0, u)
+	return p + gocek_maju * lerpf(0.46, -0.46, smoothstep(0.15, 0.85, u)) + Vector3(-gocek_maju.z, 0, gocek_maju.x) * 0.2
+
 func terbang(sisi: float, jarak := 2.0) -> void:
 	dive_laju = jarak / 0.42
 	dive_t = 0.42
@@ -395,6 +448,10 @@ func _physics_process(dt: float) -> void:
 	tackle_cool = maxf(0.0, tackle_cool - dt)
 	stun = maxf(0.0, stun - dt)
 	action_t = maxf(0.0, action_t - dt)
+	gocek_cool = maxf(0.0, gocek_cool - dt)
+	ledak_t = maxf(0.0, ledak_t - dt)
+	if gocek_t > 0.0 and (stun > 0.0 or siap or game.ball.holder != self):
+		gocek_t = 0.0
 	for i in 2:
 		if _slot_t[i] > 0.0:
 			_slot_t[i] -= dt
@@ -410,6 +467,14 @@ func _physics_process(dt: float) -> void:
 	elif dive_t > 0.0:
 		dive_t -= dt
 		v = Vector3(0, 0, dive_side * dive_laju * lerpf(0.6, 1.4, clampf(dive_t / 0.42, 0.0, 1.0)))
+	elif gocek_t > 0.0:
+		gocek_t -= dt
+		v = v.lerp(_laju_gocek(), 1.0 - exp(-dt * 24.0))
+		if gocek_jenis == "tarik" and _fase_gocek() > 0.25:
+			_turn_toward((-gocek_maju + kiri() * 0.05).normalized(), dt, 13.0)
+		if gocek_t <= 0.0:
+			ledak_t = 0.5
+		_accel = Vector3.ZERO
 	else:
 		var spd := base_speed
 		var want := move_dir.limit_length(1.0)
@@ -421,7 +486,7 @@ func _physics_process(dt: float) -> void:
 			stamina = minf(1.0, stamina + dt * (0.1 if want.length() < 0.3 else 0.055))
 		var bawa: bool = game != null and game.ball.holder == self
 		if bawa:
-			spd *= 0.88
+			spd *= 0.88 if ledak_t <= 0.0 else 1.12
 		var kunci := 1.0
 		if stun > 0.0:
 			kunci = 0.12
@@ -452,7 +517,7 @@ func _physics_process(dt: float) -> void:
 			_yaw_rate = lerpf(_yaw_rate, 0.0, 1.0 - exp(-dt * 14.0))
 		# percepatan mengikuti selisih kecepatan: awal meledak, akhir melandai
 		var maju := target.length() > cur
-		var gas := 15.0 if maju else 21.0
+		var gas := (15.0 if ledak_t <= 0.0 else 24.0) if maju else 21.0
 		var a := ((target - v) * (6.5 if maju else 9.0)).limit_length(gas)
 		_accel = _accel.lerp(a, 1.0 - exp(-dt * 26.0))
 		v += _accel * dt

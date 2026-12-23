@@ -448,6 +448,12 @@ func _giring(p, dt: float) -> void:
 			continue
 		var n := off / d
 		dir += n * (3.4 - d) * 0.4
+		# lawan menyerbu dari depan: gocek
+		if d < 2.1 and -n.dot(p.facing) > 0.45 and p.gocek_cool <= 0.0 and p.stamina > 0.3 and m.state == "play":
+			if m.rng.randf() < lerpf(0.3, 3.0, m.strength(p.team)) * dt and o.velocity.dot(n) > 1.2:
+				var kiri := Vector3(n.z, 0, -n.x)
+				var ke: Vector3 = kiri if m._lega(p, kiri) > m._lega(p, -kiri) else -kiri
+				m.gocek(p, ke if m.rng.randf() < 0.65 else Vector3.ZERO)
 		# lawan persis di depan: lewati dari samping yang lebih lega
 		if -n.dot(dir.normalized()) > 0.4:
 			var samping := Vector3(-n.z, 0, n.x)

@@ -121,7 +121,7 @@ func _ada_kawan_menutup(t: int, b: Vector3, gx: float) -> bool:
 	return false
 
 func _waktu_reaksi(gk, t: int, b: Vector3, v: Vector3) -> float:
-	var r := lerpf(0.28, 0.14, _mutu(t))
+	var r: float = lerpf(0.27, 0.13, _mutu(t)) * m.rng.randf_range(0.8, 1.2)
 	# pandangan tertutup: ada badan di antara bola dan kiper
 	var a := Vector2(b.x, b.z)
 	var c := Vector2(gk.global_position.x, gk.global_position.z)
@@ -233,8 +233,10 @@ func _jangkauan(gk, k: Dictionary, dz: float, y: float) -> float:
 		var maju := clampf((LAMA_TERBANG - gk.dive_t) / 0.17, 0.0, 1.0)
 		var sisi: float = dz * gk.dive_side
 		var ujung := 0.45 + 0.48 * maju
-		if sisi < -0.3 or y > lerpf(1.8, 0.95, clampf(sisi / 1.0, 0.0, 1.0)):
+		if sisi < -0.3 or y > 1.9:
 			return -1.0
+		# makin tinggi bolanya, makin pendek jangkauan ke samping
+		ujung -= 0.5 * smoothstep(0.55, 1.55, y)
 		return ujung - sisi
 	if gk.stun > 0.0:
 		# sudah rebah: hanya bola rendah

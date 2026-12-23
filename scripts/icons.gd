@@ -41,6 +41,12 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 			for k in 3:
 				_line(ci, c, s, [Vector2(-0.44 + 0.06 * k, -0.08 + 0.13 * k), Vector2(-0.16 + 0.03 * k, -0.08 + 0.13 * k)], col, 0.065)
 			_line(ci, c, s, [Vector2(-0.42, 0.33), Vector2(0.42, 0.33)], col, 0.07)
+		"gocek":
+			# jalur berkelok melewati lawan
+			_line(ci, c, s, [Vector2(-0.4, 0.34), Vector2(-0.22, 0.34), Vector2(-0.02, 0.2), Vector2(0.0, 0.0), Vector2(0.04, -0.2), Vector2(0.2, -0.28)], col, 0.11)
+			_poly(ci, c, s, [Vector2(0.16, -0.46), Vector2(0.46, -0.28), Vector2(0.16, -0.08)], col)
+			ci.draw_circle(c + Vector2(0.27, 0.2) * s, 0.12 * s, col)
+			ci.draw_circle(c + Vector2(-0.27, -0.12) * s, 0.12 * s, col)
 		"ganti":
 			_line(ci, c, s, [Vector2(-0.36, -0.15), Vector2(0.2, -0.15)], col, 0.11)
 			_poly(ci, c, s, [Vector2(0.12, -0.35), Vector2(0.42, -0.15), Vector2(0.12, 0.05)], col)

@@ -23,6 +23,7 @@ func _baru() -> void:
 	rng.seed = 3
 	m = Match.new({"mode": "laga", "lapangan": "gang", "tim": [Data.tim_laga(Data.tim_awal()), Data.tim_laga(Data.lawan(2, 2, rng))]})
 	add_child(m)
+	m.rng.seed = int(OS.get_environment("BENIH")) if OS.get_environment("BENIH") != "" else 11
 	m.set_process(false)
 	m._on_press("oper")
 	await _tunggu(1.2)
@@ -82,7 +83,35 @@ func _ready() -> void:
 	await _sapu(Vector3(1.6, 0, 0), Vector3(-1, 0, 0), Vector3(-17.0, 0, 0))
 	_cek(m._jenis_mati == "penalti", "pelanggaran di kotak sendiri: penalti")
 	await _tunggu(9.0)
-	_cek(m.shots > 0 or m.state != "setpiece", "komputer menendang penaltinya (keadaan %s)" % m.state)
+	_cek(m.catatan.get("tembak", [0, 0])[1] > 0, "komputer menendang penaltinya")
+
+	# gocek: [lawan menjulur?, lawan berlari?, kecele?]
+	for u in [["menjulur", "kecele"], ["menyerbu", "kecele"], ["sabar", "tidak tertipu"]]:
+		await _baru()
+		var g = m.role_of(0, 4)
+		var o = m.role_of(1, 1)
+		m.human = g
+		_bola_ke(g, Vector3.ZERO, Vector3(1, 0, 0))
+		o.taruh(Vector3(1.5, 0, 0), Vector3(-1, 0, 0))
+		o.tackle_cool = 9.0
+		if u[0] == "menjulur":
+			o.rebut_t = 0.26
+		elif u[0] == "menyerbu":
+			o.velocity = Vector3(-4, 0, 0)
+		_cek(m.gocek(g, Vector3(0, 0, 1)), "gocek geser jalan")
+		_cek((o.stun > 0.0) == (u[1] == "kecele"), "lawan %s: %s" % u)
+		await _tunggu(0.6)
+		_cek(m.ball.holder == g and g.global_position.z > 0.6, "bola tetap di kaki, badan pindah ke samping %.1f m" % g.global_position.z)
+	await _baru()
+	var t = m.role_of(0, 4)
+	m.human = t
+	_bola_ke(t, Vector3.ZERO, Vector3(1, 0, 0))
+	m.gocek(t, Vector3(-1, 0, 0))
+	await _tunggu(0.7)
+	_cek(t.gocek_jenis == "tarik" and t.facing.x < -0.7 and m.ball.holder == t, "tarik bola berbalik arah (hadap %.2f)" % t.facing.x)
+	t.stamina = 0.05
+	t.gocek_cool = 0.0
+	_cek(not m.gocek(t, Vector3.ZERO), "tidak bisa gocek saat napas habis")
 
 	await _baru()
 	var a = m.role_of(0, 4)

@@ -122,9 +122,11 @@ func _physics_process(dt: float) -> void:
 		reach = 0.44
 	# bola di sisi kaki kanan, bukan di tengah badan
 	var target: Vector3 = p.global_position + p.facing * reach - p.kiri() * 0.09
+	if p.gocek_t > 0.0 and not p.siap:
+		target = p.bola_gocek()
 	var to := target - global_position
 	to.y = 0
-	var v := pv + to * (16.0 if p.siap else 10.0)
+	var v := pv + to * (16.0 if p.siap else (20.0 if p.gocek_t > 0.0 else 10.0))
 	linear_velocity = Vector3(v.x, minf(linear_velocity.y, 0.0), v.z)
 	if global_position.y > R + 0.05:
 		linear_velocity.y -= 9.8 * dt

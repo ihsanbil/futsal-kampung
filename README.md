@@ -9,7 +9,9 @@ ramai mereka, dan dukungan penuh membuka tendangan geledek.
 ## Yang membuatnya beda
 
 - **Semangat warga.** Operan yang sampai, rebutan bola, dan tepisan mengisi cincin di sekeliling tombol
-  TEMBAK. Kalau penuh, tahan tombol itu lebih dari setengah tenaga untuk tendangan geledek.
+  TEMBAK. Kalau penuh, tahan tombol itu lebih dari setengah tenaga untuk tendangan geledek, sekali tiap laga.
+- **Gocek.** Geser bola ke samping, langkah gunting, atau tarik lalu berbalik. Lawan yang terlanjur
+  menyerbu akan kecele; lawan yang sabar tidak.
 - **Lawan punya gaya main.** Main keras, oper cepat, tembak jauh, atau bertahan rapat. Layar karier
   memberi tahu gayanya dan cara menghadapinya.
 - **Latih tim.** Koin dari laga dan misi dipakai menaikkan lari, tembakan, rebutan, dan kiper.
@@ -26,8 +28,24 @@ ramai mereka, dan dukungan penuh membuka tendangan geledek.
 | OPER (biru) | Oper ke arah stik | GANTI pemain |
 | TEROBOS (hijau) | Umpan terobosan, tahan untuk umpan lambung | SAPU |
 | LARI (kuning) | Lari cepat | Lari cepat |
+| GOCEK (ungu) | Stik ke samping: geser bola. Stik ke depan atau dilepas: gunting. Stik ke belakang: tarik dan berbalik | |
 
-Di komputer: WASD atau panah untuk gerak, J tendang, K oper, L terobos, Shift lari, Esc jeda.
+Di komputer: WASD atau panah untuk gerak, J tendang, K oper, L terobos, I gocek, Shift lari, Esc jeda.
+
+## Aturan laga
+
+- **Menembak.** Lingkaran di gawang menunjukkan arah (stik) dan tinggi (tenaga). Tenaga lewat garis putih
+  melambung di atas mistar.
+- **REBUT** berhasil bila bola terjangkau dan tidak tertutup badan lawan. Tombolnya menyala kuning saat bola
+  bisa direbut bersih, jingga saat hanya bisa dicolek, dan bertulisan TERTUTUP saat terhalang badan.
+- **SAPU** bersih kalau kaki lebih dulu kena bola. Dari belakang (tombol bertulisan RAWAN) berarti pelanggaran.
+- **Pelanggaran** dihitung per babak dengan titik merah di bawah papan skor. Di kotak sendiri: penalti. Yang keempat
+  dan seterusnya: tendangan bebas dari titik 10 meter.
+- **Penalti lawan.** Tahan stik ke arah yang kamu pilih; kipermu terbang ke sana.
+- **Gocek** memakai napas. Jenis yang sama tiga kali berturut-turut akan terbaca lawan.
+
+Kiper dan rebutan dihitung dari posisi, jarak, dan waktu bereaksi (`scripts/kiper.gd`, `scripts/match.gd`);
+keputusan pemain komputer ada di `scripts/otak.gd`.
 
 ## Cara kerja gerakan
 
@@ -46,6 +64,16 @@ Memeriksa hasilnya:
 | `godot --headless --fixed-fps 60 --path . res://tests/tapak.tscn` | Selip telapak pada laju tetap |
 | `KLIP=lari,tembak SISI=samping FOTO_DIR=/folder godot --path . res://tests/klip.tscn` | Deret pose tiap klip |
 | `KAMERA=dekat DETIK=10 godot --write-movie a.avi --fixed-fps 60 --path . res://tests/film.tscn` | Video laga |
+
+Memeriksa laganya:
+
+| Perintah | Isi |
+| --- | --- |
+| `godot --headless --fixed-fps 60 --path . res://tests/tes.tscn` | Semua layar, karier, adu penalti, latihan |
+| `godot --headless --fixed-fps 60 --path . res://tests/aturan.tscn` | Rebut, sapu, pelanggaran, gocek, geledek, kiper |
+| `ROBOT=wajar TINGKAT=3 LAGA=4 godot --headless --fixed-fps 60 --path . res://tests/ukur_laga.tscn` | Statistik laga; robot: wajar, gocek, curang, serbu, sapu, diam, kosong untuk komputer lawan komputer |
+| `MODE=penalti godot --headless --fixed-fps 60 --path . res://tests/ukur_tembak.tscn` | Berapa tembakan masuk per arah dan tenaga |
+| `MOMEN=bebas,penalti,gocek FOTO_DIR=/folder godot --path . res://tests/momen.tscn` | Foto momen tertentu |
 
 Suara dibuat oleh `tools/bikin_suara.py`. Model pemain dirapikan dan wajahnya dilukis oleh `tools/poles_glb.py`.
 

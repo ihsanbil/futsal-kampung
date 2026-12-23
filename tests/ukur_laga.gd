@@ -75,6 +75,8 @@ func _tombol(n: String) -> void:
 	m._on_release(n, 0.05)
 
 func _robot(dt: float) -> void:
+	# gocek: seperti wajar, mengocek saat diserbu. curang: menekan gocek terus-menerus
+	var cerdas: bool = robot in ["wajar", "gocek", "curang"]
 	t_robot -= dt
 	t_oper -= dt
 	var h = m.human
@@ -96,10 +98,18 @@ func _robot(dt: float) -> void:
 			else:
 				_tombol("oper")
 		return
+	if punya and robot in ["gocek", "curang"] and m.state == "play" and h.gocek_cool <= 0.0 and h.gocek_t <= 0.0:
+		for o in m.team_players[1]:
+			var ke: Vector3 = h.global_position - o.global_position
+			if o.role != 0 and (robot == "curang" or (ke.length() < 1.9 and o.velocity.dot(ke.normalized()) > 1.5 and h.facing.dot(-ke.normalized()) > 0.2)):
+				var sisi := Vector3(h.facing.z, 0, -h.facing.x) * (1.0 if randf() < 0.5 else -1.0)
+				m.hud.joy = Vector2(sisi.x, sisi.z)
+				_tombol("gocek")
+				break
 	if punya:
 		var d: float = m.flat_dist(h.global_position, gol)
 		arah = (gol - h.global_position).normalized()
-		if robot == "wajar":
+		if cerdas:
 			for o in m.team_players[1]:
 				var off: Vector3 = h.global_position - o.global_position
 				if off.length() < 3.0:
@@ -127,12 +137,12 @@ func _robot(dt: float) -> void:
 					t_oper = 1.4
 					_tombol("oper")
 					return
-		if d < (7.0 if robot != "wajar" else 11.0) or (robot == "wajar" and tahan > 0.0):
+		if d < (7.0 if not cerdas else 11.0) or (cerdas and tahan > 0.0):
 			tahan += dt
 			if m.charge < 0.0:
 				m._on_press("tendang")
 			var gk = m.gk_of(1)
-			arah = Vector3(0.6, 0, -0.8 if (gk.global_position.z > 0.0 if robot == "wajar" else false) else (0.8 if robot == "wajar" else 0.0))
+			arah = Vector3(0.6, 0, -0.8 if (gk.global_position.z > 0.0 if cerdas else false) else (0.8 if cerdas else 0.0))
 			if m.charge > 0.55:
 				m.hud.joy = Vector2(arah.x, arah.z)
 				m._on_release("tendang", 0.5)
@@ -142,7 +152,7 @@ func _robot(dt: float) -> void:
 		tahan = 0.0
 		m.charge = -1.0
 		var to: Vector3 = b - h.global_position
-		if robot == "wajar" and m.ball.holder != null and m.ball.holder.team == 1:
+		if cerdas and m.ball.holder != null and m.ball.holder.team == 1:
 			to += (Vector3(-20, 0, 0) - b).normalized() * 0.9
 		arah = to.normalized() if to.length() > 0.3 else Vector3.ZERO
 		var db: float = m.flat_dist(h.global_position, b)

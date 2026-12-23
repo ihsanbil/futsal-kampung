@@ -78,6 +78,17 @@ func _ready() -> void:
 	_cek(m.langgar[0] == 0 and m.ball.holder != m.role_of(1, 4), "sapu dari depan kena bola dan bersih")
 	await _sapu(Vector3(1.6, 0, 0), Vector3(-1, 0, 0))
 	_cek(m.langgar[0] == 1 and m._jenis_mati == "bebas", "sapu dari belakang: pelanggaran, tendangan bebas")
+	# dilanggar saat kaki sedang mengayun: dulu penendangnya terkunci selamanya
+	await _baru()
+	var kena = m.role_of(1, 4)
+	_bola_ke(kena, Vector3.ZERO, Vector3(-1, 0, 0))
+	m.do_pass(kena, Vector3(-1, 0, 0), "biasa")
+	m._pelanggaran(m.role_of(0, 4), kena)
+	for i in 80:
+		await _tunggu(0.1)
+		if m.state == "play":
+			break
+	_cek(m.state == "play", "lawan yang dilanggar saat mengayun tetap menendang bebas")
 	await _sapu(Vector3(1.6, 0, 0), Vector3(-1, 0, 0), Vector3.ZERO, m.BATAS_LANGGAR)
 	_cek(m._jenis_mati == "sepuluh", "pelanggaran keempat: titik 10 meter")
 	await _sapu(Vector3(1.6, 0, 0), Vector3(-1, 0, 0), Vector3(-17.0, 0, 0))

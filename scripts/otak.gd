@@ -222,7 +222,7 @@ func pemain(p, berpikir: bool, penekan) -> void:
 		m.go_to(p, Vector3(kp.x * m.attack_sign(p.team), 0, kp.y), 0.6)
 		return
 	if m.state == "setpiece":
-		m.go_to(p, m.tempat_mati(p), 0.85)
+		m.go_to(p, _jauhi_kawan(p, m.tempat_mati(p)), 0.85)
 		return
 	if ball.holder == p:
 		if not p.siap:
@@ -244,7 +244,10 @@ func pemain(p, berpikir: bool, penekan) -> void:
 		lari = p.global_position.x * s > ball.global_position.x * s + 0.5
 	elif tuju.x * s > 16.0:
 		lari = true
-	# jangan menumpuk dengan kawan sendiri
+	m.go_to(p, _jauhi_kawan(p, tuju), 0.95 if lari else 0.78, lari)
+
+## Jangan menumpuk dengan kawan sendiri.
+func _jauhi_kawan(p, tuju: Vector3) -> Vector3:
 	for k in m.team_players[p.team]:
 		if k == p or k.role == 0:
 			continue
@@ -253,7 +256,7 @@ func pemain(p, berpikir: bool, penekan) -> void:
 		var d := geser.length()
 		if d < 1.7:
 			tuju += (geser / d if d > 0.05 else Vector3(0, 0, 1.0 if p.role % 2 == 0 else -1.0)) * (1.7 - d) * 1.6
-	m.go_to(p, tuju, 0.95 if lari else 0.78, lari)
+	return tuju
 
 func _tekan(p) -> void:
 	var ball = m.ball

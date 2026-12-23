@@ -83,11 +83,13 @@ jobs:
           set -o pipefail
           timeout 300 godot --headless --fixed-fps 60 --path . res://tests/tes.tscn 2>&1 | tee tes.log
           timeout 120 godot --headless --fixed-fps 60 --path . res://tests/aturan.tscn 2>&1 | tee aturan.log
-          if grep -E "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|Invalid get|Invalid set|Cannot call|Nonexistent function" tes.log aturan.log; then
+          BAGIAN=0 timeout 120 godot --headless --fixed-fps 60 --path . res://tests/macet.tscn 2>&1 | tee macet.log
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|Invalid get|Invalid set|Cannot call|Nonexistent function" tes.log aturan.log macet.log; then
             echo "Ada kesalahan skrip"; exit 1
           fi
           grep -q "TES: SELESAI" tes.log
           grep -q "ATURAN: SELESAI" aturan.log
+          grep -q "MACET: SELESAI" macet.log
 
       - name: Foto layar di layar virtual
         continue-on-error: true
@@ -102,12 +104,13 @@ jobs:
 
       - name: Ekspor APK
         env:
-          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/android/debug.keystore
-          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
-          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+          # mesin versi release jauh lebih ringan; kuncinya tetap kunci uji supaya bisa menimpa versi lama
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/android/debug.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
         run: |
           mkdir -p build
-          godot --headless --path . --export-debug "Android" build/futsal-kampung.apk 2>&1 | tee export.log
+          godot --headless --path . --export-release "Android" build/futsal-kampung.apk 2>&1 | tee export.log
           ls -la build
           test -s build/futsal-kampung.apk
 

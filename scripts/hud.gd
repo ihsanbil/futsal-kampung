@@ -233,7 +233,7 @@ func _draw() -> void:
 			_pemain(kk)
 	_pesan(kk)
 	if Settings.show_fps:
-		_text("%d fps" % _fps, Vector2(18, 110 * kk), int(16 * kk), Color(1, 1, 1, 0.8))
+		_text("%d fps   skrip %.0f   fisika %.0f   gpu %.0f ms   gambar %d%%" % [_fps, game.lancar.skrip, game.lancar.fisika, game.lancar.gpu, roundi(game.lancar.skala * 100)], Vector2(18, 124 * kk), int(16 * kk), Color(1, 1, 1, 0.8))
 	_gambar_tirai()
 
 ## Penalti lawan: stik memilih ke mana kiper terbang. Pilihan yang sedang ditahan diberi warna.

@@ -17,6 +17,7 @@ const IconButton = preload("res://scripts/icon_button.gd")
 const UI = preload("res://scripts/ui.gd")
 const Otak = preload("res://scripts/otak.gd")
 const Kiper = preload("res://scripts/kiper.gd")
+const Lancar = preload("res://scripts/lancar.gd")
 
 const HX := 20.0
 const HZ := 10.0
@@ -89,6 +90,7 @@ var guncang := 0.0
 var _cam_pos := Vector3.ZERO
 var _cam_liat := Vector3.ZERO
 var _cam_fov := 36.0
+var lancar = null
 var _riuh := 0.0
 var _hafal := [[], []]        # gocekan sejenis yang baru dipakai tiap tim
 var _gocek_hasil := []         # [pemain, waktu] terakhir kali lawan kecele
@@ -127,6 +129,7 @@ func _ready() -> void:
 	mode = String(cfg.get("mode", "laga"))
 	auto = bool(cfg.get("auto", auto))
 	practice = mode != "laga"
+	lancar = Lancar.new(get_viewport())
 	teams = cfg.get("tim", [])
 	if teams.size() < 2:
 		teams = [Data.tim_laga(Data.tim), Data.tim_laga(Data.lawan(1, 0, rng))]
@@ -634,6 +637,17 @@ func _proses_ayunan(dt: float) -> void:
 			_antre.remove_at(i)
 			a["p"].siap = false
 			(a["cb"] as Callable).call()
+	# ayunan yang dibatalkan peluit tidak boleh meninggalkan pemain terkunci: ia tak akan bisa menendang lagi
+	for p in players:
+		if p.siap and not _antre.any(func(x) -> bool: return x["p"] == p):
+			p.siap = false
+	# pengaman terakhir: bola mati tidak pernah boleh berhenti selamanya
+	if state in ["setpiece", "kickoff"] and state_t > 9.0 and setpiece_taker != null:
+		push_warning("bola mati terlalu lama: %s tim %d" % [_jenis_mati, setpiece_taker.team])
+		_antre.clear()
+		setpiece_taker.siap = false
+		setpiece_taker.stun = 0.0
+		_start_play()
 
 func _tambah_semangat(t: int, n: float) -> void:
 	if mode != "laga":
@@ -1573,6 +1587,7 @@ func _process(dt: float) -> void:
 	Suara.sorak_latar((0.3 + 0.7 * _riuh) if mode == "laga" else 0.12)
 	_update_camera(dt)
 	_update_markers()
+	lancar.langkah(dt / maxf(0.05, Engine.time_scale))
 
 func _pos(n: Node3D) -> Vector3:
 	return n.get_global_transform_interpolated().origin if n.is_inside_tree() else n.position
@@ -1755,6 +1770,7 @@ func _panel(title: String, lines: Array, items: Array, coins := 0) -> Control:
 	return root
 
 func _exit_tree() -> void:
+	get_viewport().scaling_3d_scale = 1.0
 	Engine.time_scale = 1.0 if not auto else Engine.time_scale
 	Suara.sorak_latar(0.0)
 

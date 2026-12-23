@@ -230,6 +230,7 @@ func _cek_tepis(gk, t: int, s: float, k: Dictionary, b: Vector3, bv: Vector3, bi
 	m.shot_eval[k["id"]] = "ditepis"
 	m.catat_laga("tepis", t)
 	m.rapor.catat(gk, "tepis")
+	m._komentari("tepis")
 	_tepis(gk, s, titik, bv, dz, j)
 	return true
 

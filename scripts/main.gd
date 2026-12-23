@@ -1654,7 +1654,9 @@ func _scr_atur() -> void:
 	_seg_row(v, "Bantuan bidik", ["Penuh", "Sedang", "Manual"], Settings.assist, func(i: int) -> void: Settings.assist = i)
 	_seg_row(v, "Level komputer", Settings.LEVEL, Settings.level, func(i: int) -> void: Settings.level = i)
 	_seg_row(v, "Lama babak", ["2 menit", "3 menit", "5 menit"], [2, 3, 5].find(Settings.half_minutes), func(i: int) -> void: Settings.half_minutes = [2, 3, 5][i])
-	_seg_row(v, "Suara", ["Mati", "Nyala"], 1 if Settings.suara else 0, func(i: int) -> void: Settings.suara = i == 1)
+	_seg_row(v, "Suara", ["Mati", "Efek saja", "Komentator"], (2 if Settings.komentar else 1) if Settings.suara else 0, func(i: int) -> void:
+		Settings.suara = i > 0
+		Settings.komentar = i != 1)
 	_seg_row(v, "Ulangan gol", ["Mati", "Nyala"], 1 if Settings.ulangan else 0, func(i: int) -> void: Settings.ulangan = i == 1)
 	_seg_row(v, "Grafis", ["Ringan", "Bagus"], Settings.quality, func(i: int) -> void:
 		Settings.quality = i

@@ -8,7 +8,8 @@
 - Ekspresi wajah dan target bentuk badan: MakeHuman/MPFB, CC0 1.0, lewat paket pip anny (NAVER, Apache 2.0).
 - Motif jersey dan efek dibuat sendiri.
 - Gerakan pemain: sebagian dari rekaman gerak CMU (lihat bawah), sisanya dibuat sendiri (tools/bake_gerakan.gd).
-- Suara dibuat sendiri dengan sintesis (tools/bikin_suara.py).
+- Efek suara dibuat sendiri dengan sintesis (tools/bikin_suara.py).
+- Suara komentator dibuat dengan ElevenLabs (https://elevenlabs.io), suara "Gilang - Punchy and Raspy". Dibuat dengan akun gratis: hanya untuk pemakaian nonkomersial.
 - Huruf judul: Bowlby One, Vernon Adams, SIL Open Font License 1.1 (assets/font/OFL-BowlbyOne.txt).
 - Huruf isi: Plus Jakarta Sans, Tokotype, SIL Open Font License 1.1 (assets/font/OFL-PlusJakartaSans.txt).
 - Gerak jari tangan: Handcraft, Copyright (c) 2026 Kevin Ngo, lisensi MIT (assets/LISENSI-Handcraft.txt, https://github.com/kevintngo/handcraft).

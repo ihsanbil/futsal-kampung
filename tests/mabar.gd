@@ -101,6 +101,7 @@ func _physics_process(_dt: float) -> void:
 	if m.state == "end" and _tahap < 2 and _mulai == 1:
 		if m._end_panel != null:
 			_tahap = 2
+			print("MABAR %s: komentar %s" % [m.jar, ", ".join(m.komentar.riwayat) if not m.komentar.riwayat.is_empty() else "GAGAL kosong"])
 			print("MABAR %s: selesai %s, terbaik %s" % [m.jar, m.score, str(m.nilai_akhir[1]) if m.nilai_akhir.size() == 2 else "GAGAL kosong"])
 			if _tuan:
 				await get_tree().create_timer(1.5).timeout

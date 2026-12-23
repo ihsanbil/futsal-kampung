@@ -25,6 +25,7 @@ const Kamera = preload("res://scripts/kamera.gd")
 const PanelKamera = preload("res://scripts/panel_kamera.gd")
 const Tamu = preload("res://scripts/tamu.gd")
 const Ulangan = preload("res://scripts/ulangan.gd")
+const Komentar = preload("res://scripts/komentar.gd")
 const Rapor = preload("res://scripts/rapor.gd")
 const Potret = preload("res://scripts/potret.gd")
 const Selebrasi = preload("res://scripts/selebrasi.gd")
@@ -135,6 +136,7 @@ var _tembak_t := 0.0
 var _jarak_tembak := 0.0
 var _oper_akhir := {}
 var ulangan = null             # tayangan ulang gol
+var komentar = null
 var rapor := Rapor.new()       # nilai tiap pemain
 var catatan := {}              # angka per tim untuk tests/ukur_laga.gd dan papan akhir
 
@@ -182,6 +184,11 @@ func _ready() -> void:
 	_siapkan_mabar()
 	if mode == "laga" and (not auto or cfg.has("ulangan")):
 		ulangan = Ulangan.new(self)
+		komentar = Komentar.new()
+		add_child(komentar)
+		komentar.kata("mulai", 0.9)
+		if jar != "tamu":
+			ball.body_entered.connect(_cek_tiang)
 	_markers()
 	_layer = CanvasLayer.new()
 	_layer.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -441,6 +448,8 @@ func kabar_tamu(jenis: String, isi: Array) -> void:
 			ulangan.tandai_gol(players[clampi(int(isi[7]), 0, players.size() - 1)], float(isi[8]), isi[2])
 			daftar_gol.append([int(isi[0]), String(isi[3])])
 			hud.gol(teams[int(isi[0])], String(isi[3]), int(isi[4]), bool(isi[5]), String(isi[6]))
+		"komentar":
+			_ucap(String(isi[0]), int(isi[1]), String(isi[2]))
 		"kilat":
 			Efek.kick_flash(self, isi[0])
 		"efek":
@@ -449,6 +458,7 @@ func kabar_tamu(jenis: String, isi: Array) -> void:
 			_ended = true
 			state = "end"
 			nilai_akhir = _sah_nilai(isi)
+			_ucap("akhir", -1, "")
 			if juara() == timku:
 				_riuh = 1.0
 			_show_end_panel((cfg["hasil_cb"] as Callable).call({"skor": score.duplicate(), "timku": timku, "pen": null, "nilai": nilai_akhir}))
@@ -612,6 +622,7 @@ func _end_half() -> void:
 		hud.show_msg("Adu penalti", Color("ffe14a"), 2.4)
 		state = "adu_jeda"
 		state_t = 0.0
+		_komentari("adu")
 		return
 	_finish()
 
@@ -661,8 +672,35 @@ func _goal(team: int) -> void:
 		Engine.time_scale = 0.35
 		get_tree().create_timer(0.45, true, false, true).timeout.connect(func() -> void: Engine.time_scale = 1.0)
 	daftar_gol.append([team, scorer.nama])
+	_komentari("gol", team, cara)
 	Mabar.kabar("gol", [team, ball.global_position, ball.linear_velocity, scorer.nama, scorer.number, _last_kind == "geledek", cara, players.find(scorer), _t - _tembak_t])
 	hud.gol(teams[team], scorer.nama if scorer.nama != "" else hud.ROLE_NAMES[scorer.role], scorer.number, _last_kind == "geledek", cara)
+
+## Komentar di HP ini dan di HP teman. Tiap HP memilih kalimatnya sendiri, dari pihaknya sendiri.
+func _komentari(jenis: String, tim := -1, cara := "") -> void:
+	_ucap(jenis, tim, cara)
+	Mabar.kabar("komentar", [jenis, tim, cara])
+
+func _ucap(jenis: String, tim: int, cara: String) -> void:
+	if komentar == null:
+		return
+	match jenis:
+		"gol":
+			komentar.gol(tim == timku, cara)
+		"penalti":
+			komentar.kata("penalti", 0.4, 0 if tim == timku else 2)
+		"akhir":
+			var j := juara() if pen[0] == pen[1] else (0 if pen[0] > pen[1] else 1)
+			komentar.kata("seri" if j < 0 else ("menang" if j == timku else "kalah"), 0.9)
+		_:
+			komentar.kata(jenis, 0.4 if jenis in ["langgar", "adu"] else 0.0)
+
+func _cek_tiang(_b: Node) -> void:
+	var b: Vector3 = ball.global_position
+	if state != "play" or _t - _tembak_t > 2.5 or absf(b.x) > HX + 0.1 or absf(b.x) < HX - 0.35:
+		return
+	if absf(absf(b.z) - GOAL_HW) < 0.3 and b.y < GOAL_H + 0.25 or absf(b.y - GOAL_H) < 0.3 and absf(b.z) < GOAL_HW + 0.2:
+		_komentari("tiang")
 
 func _nilai_gol(team: int, scorer) -> void:
 	rapor.catat(scorer, "gol")
@@ -677,7 +715,8 @@ func _efek_gol(team: int, pos: Vector3, laju: Vector3) -> void:
 	_riuh = 1.0
 	var s := Mabar.siaran
 	Mabar.siaran = false
-	Suara.main("sorak", 1.0 if team == timku or jar != "" else 0.55)
+	var pelan := 0.55 if komentar != null and Settings.komentar else 1.0      # komentator tetap terdengar
+	Suara.main("sorak", (1.0 if team == timku or jar != "" else 0.55) * pelan)
 	Suara.main("peluit", 0.5)
 	Mabar.siaran = s
 	Efek.kick_flash(self, pos)
@@ -1108,6 +1147,7 @@ func _finish() -> void:
 	charge = -1.0
 	nilai_akhir = rapor.hasil(players, juara() if pen[0] == pen[1] else (0 if pen[0] > pen[1] else 1)) if mode == "laga" else []
 	Mabar.kabar("selesai", nilai_akhir)
+	_ucap("akhir", -1, "")
 	var res := {"timku": timku, "mode": mode, "skor": score.duplicate(), "pen": pen.duplicate() if pen_kicks[0] > 0 else null,
 		"stats": stats.duplicate(), "skor_latihan": drill_score, "nilai": nilai_akhir}
 	var info := {}
@@ -1734,6 +1774,7 @@ func gocek(p, ke: Vector3, paksa := "") -> bool:
 			o.velocity = -sisi * (4.5 if jenis == "gunting" else 2.5)
 		hud.sorot("KECELE!", o, Color("ffc21a"))
 		catat_laga("kecele", p.team)
+		_komentari("kecele")
 		rapor.catat(p, "kecele")
 		if p.team == 0:
 			stats["kecele"] += 1
@@ -1954,6 +1995,7 @@ func _pelanggaran(p, c) -> void:
 	pos.x = clampf(pos.x, -HX + 1.0, HX - 1.0)
 	pos.z = clampf(pos.z, -HZ + 0.6, HZ - 0.6)
 	catat_laga(jenis, c.team)
+	_komentari("penalti" if jenis == "penalti" else "langgar", c.team)
 	_setpiece(c.team, jenis, pos)
 	hud.show_msg({"bebas": "PELANGGARAN", "penalti": "PENALTI!", "sepuluh": "TITIK 10 METER"}[jenis], Color("ffc21a") if jenis != "bebas" else Color.WHITE, 1.6)
 
@@ -2070,6 +2112,8 @@ func _ball_rules() -> void:
 			catat_laga("sudut", 1 - def_team)
 			_setpiece(1 - def_team, "sudut", Vector3(side * (HX - 0.25), 0, signf(b.z) * (HZ - 0.25)))
 		else:
+			if _last_kind in ["tembak", "geledek"] and _t - _tembak_t < 2.5:
+				_komentari("tinggi" if absf(b.z) < GOAL_HW + 0.8 and b.y > GOAL_H else ("tipis" if absf(b.z) < GOAL_HW + 1.2 else "melebar"))
 			_setpiece(def_team, "gawang", Vector3(side * (HX - 1.2), 0, 0))
 	elif absf(b.z) > HZ + 0.12:
 		if mode == "oper":
@@ -2170,7 +2214,8 @@ func _physics_process(dt: float) -> void:
 						half = 2
 						langgar = [0, 0]
 						clock = half_time
-						start_kickoff(1))
+						start_kickoff(1)
+						_komentari("babak2"))
 		"siap_penalti", "adu_siap":
 			_kendali(dt)
 			kiper.langkah(dt)

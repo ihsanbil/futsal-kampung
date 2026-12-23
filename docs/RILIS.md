@@ -1,5 +1,6 @@
 Unduh file APK di bawah, lalu pasang di HP atau tablet Android (7.0 ke atas, 64-bit). Bisa langsung menimpa versi lama.
 
+- Komentator berbahasa Indonesia, 38 kalimat. Bisa dimatikan di Atur
 - Tayangan ulang gol dengan gerak lambat. Ketuk layar untuk melewati, atau matikan di Atur
 - Pilih selebrasi tiap pemain di Tim saya
 - Nilai tiap pemain dan pemain terbaik sesudah laga

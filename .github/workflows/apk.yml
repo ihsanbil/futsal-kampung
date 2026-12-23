@@ -125,16 +125,18 @@ jobs:
           name: log
           path: "*.log"
 
-      - name: Terbitkan APK uji di Releases
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+      # satu rilis untuk tiap versi di project.godot, isinya hanya APK
+      - name: Terbitkan rilis
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          shopt -s nullglob        # foto boleh kosong, APK tetap terbit
-          foto=(build/foto/*.png)
-          tag="uji-${{ github.run_number }}"
-          extra="--prerelease"
-          if [ "${GITHUB_REF_NAME}" != "main" ]; then tag="coba-${{ github.run_number }}"; extra="--draft"; fi
-          gh release create "$tag" build/futsal-kampung.apk "${foto[@]}" \
-            $extra --target "${GITHUB_SHA}" --title "APK ${tag}" \
-            --notes "APK uji otomatis dari commit ${GITHUB_SHA::7}. Pasang di tablet Android."
+          set -e
+          versi=$(sed -n 's|^config/version="\(.*\)"|\1|p' project.godot)
+          test -n "$versi"
+          if gh release view "v$versi" > /dev/null 2>&1; then
+            echo "Rilis v$versi sudah ada. Naikkan config/version untuk rilis baru."; exit 0
+          fi
+          cp build/futsal-kampung.apk "futsal-kampung-$versi.apk"
+          gh release create "v$versi" "futsal-kampung-$versi.apk" --latest --target "${GITHUB_SHA}" \
+            --title "Futsal Kampung $versi" --notes-file docs/RILIS.md

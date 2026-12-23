@@ -4,7 +4,7 @@ Futsal 3D 5 lawan 5 untuk tablet dan HP Android. Mulai dari gang belakang rumah,
 
 ![Selebrasi gol di lapangan gang](docs/foto/gol.jpg)
 
-**[Unduh APK terbaru](https://github.com/ihsanbil/futsal-kampung/releases)**
+**[Unduh APK terbaru](https://github.com/ihsanbil/futsal-kampung/releases/latest)**
 
 Dibuat oleh **Bilhaqtech**. TikTok, Instagram, YouTube: **Bilhaqtv**
 

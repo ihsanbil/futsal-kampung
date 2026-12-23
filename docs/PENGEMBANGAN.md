@@ -37,5 +37,5 @@ Suara dibuat oleh `tools/bikin_suara.py`. Model pemain dirapikan dan wajahnya di
 ## Membangun APK
 
 Setiap push ke `main` menjalankan GitHub Actions: Godot dipasang, tes pertandingan tanpa layar dijalankan,
-lalu APK uji dibuat dan diterbitkan di Releases. Kunci `android/debug.keystore` hanya untuk APK uji;
+lalu APK dibuat. Kalau `config/version` di `project.godot` naik, rilis baru terbit dengan catatan dari `docs/RILIS.md`. Kunci `android/debug.keystore` hanya untuk APK uji;
 rilis Play Store nanti memakai kunci rahasia terpisah.

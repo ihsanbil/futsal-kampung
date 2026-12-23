@@ -9,6 +9,7 @@ var quality := 1         # 0 ringan, 1 bagus
 var skala_3d := 1.0      # resolusi gambar 3D, diatur sendiri oleh lancar.gd
 var hemat := 0            # hiasan yang dimatikan supaya lancar, diatur sendiri oleh lancar.gd
 var suara := true
+var ulangan := true       # tayangan ulang sesudah gol
 var kamera := 0           # urutan Kamera.NAMA: siaran, atas, lebar, belakang
 var kam_tinggi := 0       # -5 sampai 5
 var kam_jarak := 0
@@ -36,6 +37,7 @@ func load_settings() -> void:
 	kam_jarak = clampi(int(c.get_value("main", "kam_jarak", 0)), -5, 5)
 	kam_sudut = clampi(int(c.get_value("main", "kam_sudut", 0)), -5, 5)
 	suara = bool(c.get_value("main", "suara", true))
+	ulangan = bool(c.get_value("main", "ulangan", true))
 	show_fps = bool(c.get_value("main", "show_fps", false))
 	nama_pemain = clampi(int(c.get_value("main", "nama_pemain", 1)), 0, 3)
 	level = clampi(int(c.get_value("main", "level", 1)), 0, 2)
@@ -58,6 +60,7 @@ func save_settings() -> void:
 	c.set_value("main", "kam_jarak", kam_jarak)
 	c.set_value("main", "kam_sudut", kam_sudut)
 	c.set_value("main", "suara", suara)
+	c.set_value("main", "ulangan", ulangan)
 	c.set_value("main", "show_fps", show_fps)
 	c.set_value("main", "nama_pemain", nama_pemain)
 	c.set_value("main", "level", level)

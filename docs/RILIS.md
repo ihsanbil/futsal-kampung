@@ -1,6 +1,8 @@
 Unduh file APK di bawah, lalu pasang di HP atau tablet Android (7.0 ke atas, 64-bit). Bisa langsung menimpa versi lama.
 
-- Lebih lancar: gambar menyesuaikan kemampuan HP secara otomatis
-- Level komputer: Mudah, Normal, atau Sulit
-- Jari pemain bergerak: mengepal, menunjuk, melambai, dan menangkap bola
-- Dua selebrasi baru: menunjuk lalu jempol, dan melambai ke warga
+- Tayangan ulang gol dengan gerak lambat. Ketuk layar untuk melewati, atau matikan di Atur
+- Pilih selebrasi tiap pemain di Tim saya
+- Nilai tiap pemain dan pemain terbaik sesudah laga
+- Kiper yang sedang rebah tidak lagi bisa menangkap bola yang jauh darinya
+
+Untuk mabar, kedua HP harus memakai versi yang sama.

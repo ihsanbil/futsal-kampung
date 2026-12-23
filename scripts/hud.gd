@@ -198,6 +198,10 @@ func _input(event: InputEvent) -> void:
 				return
 			if get_tree().paused:
 				return
+			if game != null and game.state == "ulang":
+				game.lewati_ulangan()
+				get_viewport().set_input_as_handled()
+				return
 			if kamera_rect().grow(8).has_point(e.position):
 				Settings.kamera = (Settings.kamera + 1) % Kamera.NAMA.size()
 				_msg = "Kamera %s" % Kamera.NAMA[Settings.kamera]
@@ -324,14 +328,14 @@ func _lapis(isi: Callable) -> Control:
 	return l
 
 func _main() -> bool:
-	return game.state != "goal" and game.state != "end"
+	return not game.state in ["goal", "end", "ulang"]
 
 func _perbarui_lapis(dt: float) -> void:
 	if game == null:
 		return
 	if _papan_l == null:
 		_papan_l = _lapis(func(kk: float) -> void:
-			if game.state != "end":
+			if not game.state in ["end", "ulang"]:
 				_papan_skor(kk)
 				_peta(kk))
 		_stik_l = _lapis(func(kk: float) -> void:
@@ -373,6 +377,8 @@ func _draw() -> void:
 		if game.charge >= 0.0 and game.human != null:
 			_bidikan(kk)
 			_tenaga(kk)
+	if game.state == "ulang":
+		_bingkai_ulangan(kk)
 	_pesan(kk)
 	if Settings.show_fps:
 		_text("%d fps   skrip %.0f   fisika %.0f   gpu %.0f ms   gambar %d%%" % [_fps, game.lancar.skrip, game.lancar.fisika, game.lancar.gpu, roundi(game.lancar.skala * 100)], Vector2(18, 124 * kk), int(16 * kk), Color(1, 1, 1, 0.8))
@@ -703,6 +709,19 @@ func _pesan(kk: float) -> void:
 		var a := clampf(_msg_t / 0.3, 0.0, 1.0)
 		var sz := int((58 if _msg.length() > 9 else 84) * kk)
 		UI.tulis_judul(self, _msg, Vector2(0, size.y * 0.36), size.x, sz, Color(_msg_col, a), Color(UI.TINTA, a))
+
+## Pita gelap atas bawah, tanda ulangan, dan nama pencetak gol.
+func _bingkai_ulangan(kk: float) -> void:
+	var h := 58.0 * kk
+	for y in [0.0, size.y - h]:
+		draw_rect(Rect2(0, y, size.x, h), Color(UI.TINTA, 0.85))
+	draw_circle(Vector2(38 * kk, h * 0.5), 9.0 * kk, Color(UI.CABAI, 0.55 + 0.45 * sin(_clock * 5.0)))
+	_text("Ulangan", Vector2(58 * kk, h * 0.5 + 9 * kk), int(24 * kk), Color.WHITE)
+	var c = game.celebrate_p
+	if c != null:
+		_text("%d  %s" % [c.number, c.nama], Vector2(0, size.y - h * 0.5 + 9 * kk), int(24 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	if game.jar != "tamu":
+		_text("Ketuk untuk lewati", Vector2(0, h * 0.5 + 8 * kk), int(19 * kk), Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 30 * kk)
 
 func _gambar_tirai() -> void:
 	if _tirai_t < 0.0:

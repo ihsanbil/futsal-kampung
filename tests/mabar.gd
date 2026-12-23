@@ -13,6 +13,9 @@ var _lalu = null
 var _tahap := 0
 var _t := 0.0
 var _ambil := false
+var _gol := false
+var _ulang := false
+var _ulangan := 0
 
 func _ready() -> void:
 	seed(5 if _tuan else 9)
@@ -57,7 +60,7 @@ func _physics_process(_dt: float) -> void:
 		_mulai += 1
 		print("MABAR %s: laga %d dimulai, tim %d, aku %s" % [m.jar, _mulai, m.timku, m.human])
 	var w: float = m._t if _tuan else m._tamu.waktu
-	if _mulai == 1 and w > 0.0:
+	if _mulai == 1 and w > 0.0 and m.state != "ulang":
 		var d := []
 		for p in m.players:
 			d.append([snappedf(p.global_position.x, 0.001), snappedf(p.global_position.z, 0.001)])
@@ -80,7 +83,17 @@ func _physics_process(_dt: float) -> void:
 			m.hud._press(tombol, 7)
 		elif _tekan % 50 == 35:
 			m.hud._release_idx(7)
-	if _tuan and _tahap == 0 and m._t > 26.0:
+	# satu gol dipastikan terjadi, supaya tayangan ulang di kedua HP ikut diuji
+	if _tuan and _mulai == 1 and not _gol and m._t > 7.0 and m.state == "play":
+		_gol = true
+		m._antre.clear()
+		m.ball.place(Vector3(18.5, 0, 0.8))
+		m.ball.kick(Vector3(14, 1.5, 0), m.role_of(0, 4))
+	if m.ulangan != null and m.ulangan.aktif != _ulang:
+		_ulang = m.ulangan.aktif
+		_ulangan += 1
+		print("MABAR %s: ulangan %s pada %.1f" % [m.jar, "mulai" if _ulang else "selesai", w])
+	if _tuan and _tahap == 0 and m._t > 26.0 and m.state in ["play", "setpiece", "ambil"]:
 		_tahap = 1
 		m.half = 2
 		m.clock = 0.4
@@ -88,7 +101,7 @@ func _physics_process(_dt: float) -> void:
 	if m.state == "end" and _tahap < 2 and _mulai == 1:
 		if m._end_panel != null:
 			_tahap = 2
-			print("MABAR %s: selesai %s" % [m.jar, m.score])
+			print("MABAR %s: selesai %s, terbaik %s" % [m.jar, m.score, str(m.nilai_akhir[1]) if m.nilai_akhir.size() == 2 else "GAGAL kosong"])
 			if _tuan:
 				await get_tree().create_timer(1.5).timeout
 				_app._on_keluar("ulang")
@@ -106,6 +119,8 @@ func _selesai() -> void:
 	var f := FileAccess.open(OS.get_environment("CATAT") + "/" + OS.get_environment("PERAN") + ".json", FileAccess.WRITE)
 	f.store_string(JSON.stringify(_catat))
 	f.close()
+	if _ulangan == 0:
+		print("GAGAL: tidak ada tayangan ulang di ", OS.get_environment("PERAN"))
 	print("MABAR %s: SELESAI, layar %s" % [OS.get_environment("PERAN"), _app._last_screen])
 	await get_tree().create_timer(0.5).timeout
 	get_tree().quit()

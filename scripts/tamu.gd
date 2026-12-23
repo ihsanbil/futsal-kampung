@@ -2,7 +2,7 @@ extends RefCounted
 ## Keadaan laga dalam sekitar 200 bait. Tuan rumah membungkusnya tiap langkah fisika; tablet tamu menampilkannya
 ## sedikit terlambat (JEDA) supaya dua potret selalu tersedia untuk dihaluskan, juga saat WiFi tersendat.
 
-const STATUS := ["kickoff", "play", "setpiece", "ambil", "goal", "half", "end", "adu_jeda", "adu_siap", "adu_tendang", "adu_hasil", "siap_penalti", "tendangan", "reset"]
+const STATUS := ["kickoff", "play", "setpiece", "ambil", "goal", "half", "end", "adu_jeda", "adu_siap", "adu_tendang", "adu_hasil", "siap_penalti", "tendangan", "reset", "ulang"]
 const MATI := ["", "gawang", "sudut", "samping", "bebas", "penalti", "sepuluh"]
 const JEDA := 0.06
 
@@ -116,6 +116,8 @@ func langkah(dt: float) -> void:
 	while not _kabar.is_empty() and _kabar[0][0] <= waktu + 0.001:
 		var k: Array = _kabar.pop_front()
 		m.kabar_tamu(k[1], k[2])
+	if m.state == "ulang" and m.ulangan != null:      # layar sedang memutar rekamannya sendiri
+		return
 	for i in m.players.size():
 		_pemain(m.players[i], a["orang"][i], c["orang"][i], u, dt)
 	var bp: Vector3 = (a["bola"] as Vector3).lerp(c["bola"], u)

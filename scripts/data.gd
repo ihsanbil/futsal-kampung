@@ -571,6 +571,20 @@ func tampil_tim(t: Dictionary) -> Array:
 		out.append(d)
 	return out
 
+## Tambahkan hasil satu laga ke catatan karier tiap pemain. nilai: Rapor.hasil(), awal: nomor pemain pertama timmu di sana.
+func catat_rapor(nilai: Array, awal := 0) -> void:
+	if nilai.is_empty():
+		return
+	for i in mini(5, (tim["pemain"] as Array).size()):
+		var x: Array = nilai[0][awal + i]
+		var r: Dictionary = tim["pemain"][i].get("rapor", {})
+		r["laga"] = int(r.get("laga", 0)) + 1
+		r["gol"] = int(r.get("gol", 0)) + int(x[1])
+		r["umpan"] = int(r.get("umpan", 0)) + int(x[2])
+		r["nilai"] = float(r.get("nilai", 0.0)) + float(x[0])
+		r["terbaik"] = int(r.get("terbaik", 0)) + int(nilai[1] == awal + i)
+		tim["pemain"][i]["rapor"] = r
+
 ## Data tim untuk pertandingan (warna sebagai Color, daftar pemain).
 func tim_laga(t: Dictionary) -> Dictionary:
 	return {"nama": String(t.get("nama", "Tim")), "kode": String(t.get("kode", "TIM")),

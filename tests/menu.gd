@@ -22,6 +22,8 @@ func _ready() -> void:
 		if a.size() > 1:
 			app._tab_tim = int(a[1])
 		app.show_screen(a[0])
+		if a.size() > 2:
+			app._peragakan(a[2])      # contoh selebrasi, dipotret di tengah geraknya
 		await get_tree().create_timer(1.3).timeout
 		get_viewport().disable_3d = datar
 		for i in 2:

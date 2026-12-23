@@ -161,6 +161,55 @@ func _ready() -> void:
 						break
 				get_viewport().disable_3d = false
 				await _tunggu(0.05)
+			"ulangan", "nilai":
+				m.rng.seed = 7 if OS.get_environment("SUDUT") == "" else int(OS.get_environment("SUDUT"))
+				aku.selebrasi = "lambai"
+				lawan.taruh(Vector3(9.0, 0, 3.0), Vector3(-1, 0, 0))
+				aku.taruh(Vector3(5.0, 0, -3.0), Vector3(1, 0, 0))
+				m.ball.place(Vector3(5.5, 0, -3.0))
+				m._give(aku)
+				m.hud.joy = Vector2(1, 0.1)
+				for x in 3:
+					m.rapor.catat(m.players[2], "oper")
+				m.rapor.catat(m.players[6], "rebut")
+				await _tunggu(1.3)
+				for o in m.team_players[1]:
+					o.taruh(Vector3(18.6 - o.role * 1.5, 0, 1.9 + o.role * 0.8), Vector3(-1, 0, 0))
+					o.stun = 1.5
+				aku.taruh(Vector3(11.0, 0, -1.5), Vector3(1, 0, 0))
+				m.ball.place(Vector3(11.5, 0, -1.5))
+				m._give(aku)
+				m.shoot(aku, 0.6, -0.5, true)
+				print("  tembak pada ", Time.get_ticks_msec())
+				await _tunggu(0.1)
+				m.hud.joy = Vector2.ZERO
+				get_viewport().disable_3d = true
+				for i in 900:
+					await get_tree().physics_frame
+					if m.state == "ulang" and m.state_t > 0.55 or n == "nilai" and m.state == "goal" and m.state_t > 2.0:
+						break
+				print("  siap pada ", Time.get_ticks_msec(), " ", m.state, " ", m.state_t)
+				if n == "nilai":
+					m._finish()
+					await _tunggu(1.6)
+				else:
+					get_viewport().disable_3d = false
+					m.ulangan._kamera = int(OS.get_environment("SUDUT")) % 2
+					var deret := []
+					for i in 8:
+						await RenderingServer.frame_post_draw
+						deret.append(get_viewport().get_texture().get_image())
+						print("  ulangan %d waktu=%.2f tembak=%.2f gol=%.2f laju=%.2f sudut=%d keadaan=%s" % [i, m.ulangan.waktu, m.ulangan._tembak, m.ulangan._gol, m.ulangan._laju, m.ulangan._kamera, m.state])
+						get_viewport().disable_3d = true
+						for f in 40:
+							await get_tree().process_frame
+						get_viewport().disable_3d = false
+						await get_tree().process_frame
+					var g0: Image = deret[0]
+					var lb := Image.create(g0.get_width() * 2, g0.get_height() * 4, false, g0.get_format())
+					for i in 8:
+						lb.blit_rect(deret[i], Rect2i(Vector2i.ZERO, g0.get_size()), Vector2i(g0.get_width() * (i % 2), g0.get_height() * (i / 2)))
+					lb.save_png(OS.get_environment("FOTO_DIR") + "/deret-ulangan%s.png" % OS.get_environment("SUDUT"))
 			"gol":
 				m._last_kicker = aku
 				m._last_kind = "tembak"

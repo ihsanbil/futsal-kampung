@@ -1,0 +1,137 @@
+extends Node
+## Tayangan ulang gol, selebrasi pilihan, dan nilai pemain. Ulangan harus sama persis dengan yang terjadi.
+const Match = preload("res://scripts/match.gd")
+var m
+var salah := 0
+var _asli := []          # [waktu rekaman, kaki tiap pemain, bola]
+var _kaki := []
+
+func _cek(ok: bool, teks: String) -> void:
+	print(("LULUS " if ok else "GAGAL ") + teks)
+	if not ok:
+		salah += 1
+
+func _titik(i: int) -> Vector3:
+	var sk: Skeleton3D = m.ulangan._sk[i]
+	var p = m.players[i]
+	var x: Transform3D = p.global_transform if m.ulangan.aktif else p.get_global_transform_interpolated()
+	return x * p.model.transform * sk.get_bone_global_pose(m.ulangan._tulang[16]).origin
+
+func _tandai(i: int) -> void:
+	if m.ulangan.aktif or m.ulangan._isi != Engine.get_process_frames():
+		return
+	if _asli.is_empty() or _asli[-1][0] != m.ulangan._foto[-1]["t"]:
+		_asli.append([m.ulangan._foto[-1]["t"], {}, m.ball.get_global_transform_interpolated().origin])
+	_asli[-1][1][i] = _titik(i)
+
+func _sampai(keadaan: String, detik: float) -> bool:
+	for i in int(detik * 60.0):
+		if m.state == keadaan:
+			return true
+		await get_tree().process_frame
+	return m.state == keadaan
+
+func _gol(aku) -> void:
+	aku.taruh(Vector3(7.0, 0, -3.0), Vector3(1, 0, 0))
+	m.ball.place(Vector3(7.5, 0, -3.0))
+	m._give(aku)
+	m.hud.joy = Vector2(1, 0.1)
+	for i in 70:
+		await get_tree().physics_frame
+	for o in m.team_players[1]:      # gawang dikosongkan, yang diuji ulangannya
+		o.taruh(Vector3(16.0 - o.role, 0, 8.0))
+		o.stun = 3.0
+	aku.taruh(Vector3(11.0, 0, -1.0), Vector3(1, 0, 0))
+	m.ball.place(Vector3(11.5, 0, -1.0))
+	m._give(aku)
+	m.shoot(aku, 0.6, 0.0, true)
+	m.hud.joy = Vector2.ZERO
+
+func _ready() -> void:
+	seed(4)
+	Settings.ulangan = true
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	m = Match.new({"mode": "laga", "lapangan": "gang", "tim": [Data.tim_laga(Data.tim), Data.tim_laga(Data.lawan(1, 2, rng))]})
+	add_child(m)
+	for i in m.players.size():
+		m.ulangan._sk[i].skeleton_updated.connect(_tandai.bind(i))
+	m._on_press("oper")
+	for i in 90:
+		await get_tree().physics_frame
+	m._antre.clear()
+	m.ball.holder = null
+	var aku = m.role_of(0, 4)
+	aku.selebrasi = "lambai"
+	await _gol(aku)
+	_cek(await _sampai("goal", 4.0), "bola masuk")
+	_cek(m.celebrate_p == aku and m._gaya_rayakan == "lambai", "selebrasi pilihan dipakai: " + m._gaya_rayakan)
+	_cek(m.rapor.berapa(aku, "gol") == 1 and m.rapor.nilai(aku) >= 7.0, "nilai pencetak gol %.1f" % m.rapor.nilai(aku))
+	_cek(await _sampai("ulang", 9.0), "ulangan diputar")
+	var u = m.ulangan
+	var beda := 0.0
+	var beda_bola := 0.0
+	var lama := 0.0
+	var j := 0
+	var banding := 0
+	while m.state == "ulang" and lama < 20.0:
+		lama += 1.0 / 60.0
+		while j < _asli.size() - 2 and _asli[j + 1][0] <= u.waktu:
+			j += 1
+		var a: Array = _asli[j]
+		var b: Array = _asli[j + 1]
+		var w := clampf((u.waktu - a[0]) / (b[0] - a[0]), 0.0, 1.0)
+		if u.aktif and a[0] <= u.waktu and b[0] - a[0] < 0.06:
+			for i in a[1]:
+				if b[1].has(i) and (a[1][i] as Vector3).distance_to(b[1][i]) < 0.4:
+					var d := (a[1][i] as Vector3).lerp(b[1][i], w).distance_to(_titik(i))
+					if d > 0.03 and OS.get_environment("RINCI") != "":
+						print("  beda %.3f pemain %d w %.2f gerak %.2f t %.3f gol %.3f" % [d, i, w, (a[1][i] as Vector3).distance_to(b[1][i]), u.waktu, u._gol])
+					beda = maxf(beda, d)
+					banding += 1
+			if (a[2] as Vector3).distance_to(b[2]) < 1.5:
+				beda_bola = maxf(beda_bola, (a[2] as Vector3).lerp(b[2], w).distance_to(m.ball.global_position))
+		await get_tree().process_frame
+	_cek(banding > 1000 and beda < 0.03, "telapak kaki di ulangan meleset paling jauh %.1f cm (%d titik)" % [beda * 100.0, banding])
+	_cek(beda_bola < 0.02, "bola di ulangan meleset paling jauh %.1f cm" % (beda_bola * 100.0))
+	_cek(lama > 3.0 and lama < 9.0, "lama ulangan %.1f detik" % lama)
+	_cek(m.state == "kickoff" and not u.aktif and aku.is_processing() and aku.is_physics_processing() and aku.lembut.active, "laga lanjut dari tengah")
+	for i in 30:
+		await get_tree().physics_frame
+	_cek(m.state in ["kickoff", "play"] and m.ball.is_physics_processing(), "bola hidup lagi")
+	# gol kedua: dilewati dengan ketukan
+	m.state = "play"
+	m.setpiece_taker = null
+	m._antre.clear()
+	await _gol(aku)
+	await _sampai("ulang", 14.0)
+	for i in 50:
+		await get_tree().process_frame
+	m.lewati_ulangan()
+	lama = 0.0
+	while m.state == "ulang" and lama < 5.0:
+		lama += 1.0 / 60.0
+		await get_tree().process_frame
+	_cek(m.score[0] == 2 and m.state == "kickoff" and lama < 1.0, "ketuk melewati ulangan dalam %.1f detik" % lama)
+	# beban merekam: 10 pemain, satu foto
+	var t0 := Time.get_ticks_usec()
+	for i in 100:
+		m.ulangan._jam += 1.0
+		m.ulangan.rekam(0.0)
+		for q in m.players.size():
+			m.ulangan._ambil_pose(q)
+	var us := (Time.get_ticks_usec() - t0) / 100.0
+	_cek(us < 1500.0, "merekam satu foto %.0f mikrodetik, 30 kali sedetik" % us)
+	m._finish()
+	var n: Array = m.nilai_akhir
+	_cek(n.size() == 2 and m.players[n[1]] == aku and n[0][n[1]][1] == 2, "pemain terbaik: " + String(m.players[n[1]].nama))
+	_cek(m._sah_nilai(n) == n and m._sah_nilai([[], 3]).is_empty() and m._sah_nilai([]).is_empty(), "kiriman nilai mabar diperiksa")
+	# kiper rebah yang belum pernah terbang tidak boleh menangkap bola yang lewat jauh darinya
+	var gk = m.gk_of(1)
+	gk.dive_side = 0.0
+	gk.stun = 1.0
+	_cek(m.kiper._jangkauan(gk, {"t": 1.0, "reaksi": 0.2}, 6.0, 0.3) < 0.0 and m.kiper._jangkauan(gk, {"t": 1.0, "reaksi": 0.2}, 0.4, 0.3) > 0.0, "jangkauan kiper rebah masuk akal")
+	Data.catat_rapor(n)
+	_cek(int(Data.tim["pemain"][4]["rapor"]["gol"]) >= 2, "rapor pemain tersimpan")
+	print("ULANGAN: SELESAI, salah %d" % salah)
+	get_tree().quit(1 if salah > 0 else 0)

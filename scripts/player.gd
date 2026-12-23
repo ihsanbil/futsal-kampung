@@ -62,6 +62,7 @@ var boneka := false        # tablet tamu: gerak datang dari tuan rumah, lihat ik
 var role := 0
 var number := 10
 var nama := ""
+var selebrasi := ""        # pilihan di Tim saya; kosong berarti acak
 var game = null
 var facing := Vector3(1, 0, 0)
 var move_dir := Vector3.ZERO

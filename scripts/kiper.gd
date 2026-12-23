@@ -92,6 +92,8 @@ func _satu(gk, t: int, dt: float) -> void:
 		if d < 1.05 and m.flat_dist(c.global_position, b) > 0.5 and not c.siap:
 			c.stun = 0.35
 			m.catat_laga("sambar", t)
+			m.rapor.catat(gk, "sambar")
+			m.rapor.catat(c, "direbut")
 			m._keeper_hold(gk)
 			return
 		if d < 5.0 and m.in_area(b, t) and not _ada_kawan_menutup(t, b, gx):
@@ -218,6 +220,8 @@ func _cek_tepis(gk, t: int, s: float, k: Dictionary, b: Vector3, bv: Vector3, bi
 	var dz: float = titik.z - gk.global_position.z
 	var j := _jangkauan(gk, k, dz, titik.y)
 	m.catat_laga("ke_gawang", 1 - t)
+	if m._last_kicker != null and m._last_kicker.team != t:
+		m.rapor.catat(m._last_kicker, "ke_gawang")
 	if j < 0.0:
 		if k["sebab"] == "":
 			k["sebab"] = "terlalu tinggi" if titik.y > 1.35 else ("tidak sempat" if k["t"] < k["reaksi"] + 0.08 else ("salah sisi" if gk.dive_side * dz < 0.0 and gk.stun > 0.0 else "ke pojok"))
@@ -225,6 +229,7 @@ func _cek_tepis(gk, t: int, s: float, k: Dictionary, b: Vector3, bv: Vector3, bi
 		return false
 	m.shot_eval[k["id"]] = "ditepis"
 	m.catat_laga("tepis", t)
+	m.rapor.catat(gk, "tepis")
 	_tepis(gk, s, titik, bv, dz, j)
 	return true
 
@@ -241,7 +246,7 @@ func _jangkauan(gk, k: Dictionary, dz: float, y: float) -> float:
 		return ujung - sisi
 	if gk.stun > 0.0:
 		# sudah rebah: hanya bola rendah
-		var sisi2: float = dz * gk.dive_side
+		var sisi2: float = dz * gk.dive_side if gk.dive_side != 0.0 else absf(dz)
 		return 0.95 - sisi2 if y < 0.5 and sisi2 > -0.35 else -1.0
 	var sadar: bool = k["t"] >= k["reaksi"]
 	if y > (2.05 if sadar else 1.75):

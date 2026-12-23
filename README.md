@@ -14,6 +14,7 @@ Dibuat oleh **Bilhaqtech**. TikTok, Instagram, YouTube: **Bilhaqtv**
 - Mabar dua tablet lewat WiFi atau hotspot, tanpa internet
 - 4 lapangan: gang sore, gang malam, GOR, dan arena
 - 29 gocekan, juggling, dan tendangan salto
+- Tayangan ulang gol, 8 selebrasi, dan nilai tiap pemain
 - Seragam, wajah pemain, dan jurus bisa diatur sendiri
 - Kamera, nama pemain, dan ukuran tombol bisa diatur
 

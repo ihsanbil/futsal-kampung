@@ -12,6 +12,7 @@ const Potret = preload("res://scripts/potret.gd")
 const Kamera = preload("res://scripts/kamera.gd")
 const Lancar = preload("res://scripts/lancar.gd")
 const Tangan = preload("res://scripts/tangan.gd")
+const Selebrasi = preload("res://scripts/selebrasi.gd")
 const PanelKamera = preload("res://scripts/panel_kamera.gd")
 const Gaya = preload("res://scripts/gaya.gd")
 const LogoGame = preload("res://scripts/logo_game.gd")
@@ -83,6 +84,7 @@ func _process(dt: float) -> void:
 			_cam.transform = _cam_dari.interpolate_with(_cam_ke, 1.0 - pow(1.0 - _cam_t, 3.0))
 		_seret = lerpf(_seret, _putar, 1.0 - exp(-dt * 10.0))
 		_bg_model.rotation.y = deg_to_rad(-14.0) + _seret + _main_contoh(dt)
+		_main_raya(dt)
 		for i in _jari.size():
 			var s := "genggam" if _contoh != "" and i == 0 else ("rapat" if i == 2 else "santai")
 			_jari[i].langkah(dt, s, s)
@@ -108,6 +110,8 @@ const KAMERA := {
 	"atur": [Vector3(-0.75, 1.25, 4.3), Vector3(-0.98, 0.98, 0)],
 }
 
+var _raya := ""            # selebrasi yang sedang diperagakan di menu
+var _raya_t := 0.0
 var _jari := []            # tangan pemain di latar
 func _ensure_bg() -> void:
 	var venue: String = Data.TINGKAT[clampi(int(Data.karier.get("tingkat", 1)), 1, 5) - 1]["lapangan"]
@@ -175,7 +179,7 @@ func _paint_bg(tim = null) -> void:
 		return
 	var t: Dictionary = tim if tim != null else Data.tim_laga(Data.tim)
 	# di layar Tim bagian Pemain, yang berdiri di depan adalah pemain yang sedang didandani
-	var depan := _orang if tim == null and _last_screen == "tim" and _tab_tim == 1 else 4
+	var depan := _orang if tim == null and _last_screen == "tim" and _tab_tim in [1, 5] else 4
 	Pemain.dandani(_bg_model, _kit(t, depan), int(t["benih"]) + depan)
 	_bg_model.get_node("Rupa").ekspresi = "ramah"
 	for i in _teman.size():
@@ -723,7 +727,10 @@ func _catat_laga(res: Dictionary) -> Dictionary:
 	var kuat := 0.3
 	if _match != null and _match.teams.size() > 1:
 		kuat = float(_match.teams[1].get("kekuatan", 0.3))
-	return Data.tambah_xp(Jenjang.xp_laga(menang, s, st, kuat, Data.runtun - 1))
+	var nilai: Array = res.get("nilai", [])
+	Data.catat_rapor(nilai)
+	var bonus := 25 if not nilai.is_empty() and nilai[1] < 5 else 0      # pemain terbaik dari timmu
+	return Data.tambah_xp(Jenjang.xp_laga(menang, s, st, kuat, Data.runtun - 1) + bonus)
 
 func _judul(res: Dictionary) -> String:
 	var s: Array = res["skor"]
@@ -1114,6 +1121,8 @@ func _hasil_mabar(res: Dictionary) -> Dictionary:
 	var b: int = s[1 - int(res["timku"])]
 	var koin := 20 + (30 if a > b else (15 if a == b else 0))
 	Data.koin += koin
+	if int(_last_cfg.get("tim_tamu", 1)) == 1 or int(res["timku"]) == 0 and _last_cfg.get("jaringan", "") == "tuan":
+		Data.catat_rapor(res.get("nilai", []), int(res["timku"]) * 5)
 	Data.simpan()
 	return {"judul": "Menang!" if a > b else ("Kalah" if a < b else "Seri"), "baris": ["%s %d - %d %s" % [_last_cfg["tim"][0]["kode"], s[0], s[1], _last_cfg["tim"][1]["kode"]]], "koin": koin}
 
@@ -1175,9 +1184,9 @@ func _scr_tim() -> void:
 			_putar += e.relative.x * 0.012)
 	_screen.add_child(putar)
 	_top_bar("Tim saya")
-	var tabs := _baris(8)
-	for i in 5:
-		var b := UI.button(["Seragam", "Pemain", "Latih tim", "Jurus", "Gocekan"][i], UI.KUNYIT if i == _tab_tim else UI.KAIN, Vector2(125, 54), 18)
+	var tabs := _baris(7)
+	for i in 6:
+		var b := UI.button(["Seragam", "Pemain", "Latih tim", "Jurus", "Gocekan", "Selebrasi"][i], UI.KUNYIT if i == _tab_tim else UI.KAIN, Vector2(104, 54), 17)
 		b.pressed.connect(func() -> void:
 			Data.simpan()
 			_tab_tim = i
@@ -1195,6 +1204,8 @@ func _scr_tim() -> void:
 			p.add_child(_tab_jurus())
 		4:
 			p.add_child(_tab_gocekan())
+		5:
+			p.add_child(_tab_selebrasi())
 		_:
 			p.add_child(_tab_latih())
 	_taruh(p, Vector2(24, 160))
@@ -1276,12 +1287,10 @@ func _judul_baris(t: String) -> Label:
 	return l
 
 ## Pilih pemain dari fotonya, lalu atur nama, nomor, dan dandanannya. Pemain di latar ikut berubah.
-func _tab_pemain() -> Control:
-	var v := _kolom(8)
-	var t: Dictionary = Data.tim_laga(Data.tim)
-	var orang: Dictionary = Data.tim["pemain"][_orang]
+## Deretan foto pemain untuk memilih siapa yang diatur, mulai dari peran awal.
+func _deret_wajah(t: Dictionary, awal: int) -> Control:
 	var foto := _baris(8)
-	for r in 5:
+	for r in range(awal, 5):
 		var b := UI.button("", UI.KUNYIT if r == _orang else Color.WHITE, Vector2(117, 112), 14)
 		var k := _kolom(2)
 		k.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1301,7 +1310,43 @@ func _tab_pemain() -> Control:
 			Data.simpan()
 			show_screen("tim"))
 		foto.add_child(b)
-	v.add_child(foto)
+	return foto
+
+func _rapor_pemain(orang: Dictionary) -> Label:
+	var r: Dictionary = orang.get("rapor", {})
+	var n := int(r.get("laga", 0))
+	if n == 0:
+		return UI.label("Belum main", 17, Color(UI.TINTA, 0.7))
+	return UI.label("%d laga   %d gol   %d umpan gol   nilai %.1f   terbaik %d kali" % [n, int(r["gol"]), int(r["umpan"]), float(r["nilai"]) / n, int(r["terbaik"])], 17, Color(UI.TINTA, 0.8))
+
+## Selebrasi tiap pemain; contohnya langsung diperagakan pemain di kanan.
+func _tab_selebrasi() -> Control:
+	_orang = maxi(1, _orang)      # kiper merayakan di gawangnya sendiri
+	var v := _kolom(14)
+	v.add_child(_deret_wajah(Data.tim_laga(Data.tim), 1))
+	var orang: Dictionary = Data.tim["pemain"][_orang]
+	var kini := String(orang.get("selebrasi", ""))
+	var g := GridContainer.new()
+	g.columns = 3
+	g.add_theme_constant_override("h_separation", 8)
+	g.add_theme_constant_override("v_separation", 8)
+	for id in [""] + Selebrasi.DAFTAR.keys():
+		var b := UI.button("Acak" if id == "" else Selebrasi.DAFTAR[id]["nama"], UI.KUNYIT if id == kini else Color.WHITE, Vector2(202, 72), 19)
+		b.pressed.connect(func() -> void:
+			orang["selebrasi"] = id
+			Data.simpan()
+			show_screen("tim")
+			_peragakan(id))
+		g.add_child(b)
+	v.add_child(g)
+	return v
+
+func _tab_pemain() -> Control:
+	var v := _kolom(8)
+	var t: Dictionary = Data.tim_laga(Data.tim)
+	var orang: Dictionary = Data.tim["pemain"][_orang]
+	v.add_child(_deret_wajah(t, 0))
+	v.add_child(_rapor_pemain(orang))
 	var h := _baris(10)
 	h.add_child(_judul_baris("Nama"))
 	var ne := _isian(String(orang.get("nama", "")), 14, 230)
@@ -1417,6 +1462,32 @@ func _tab_gocekan() -> Control:
 		h.add_child(b)
 	v.add_child(h)
 	return v
+
+func _peragakan(id: String) -> void:
+	if _bg_model == null or id == "":
+		return
+	_contoh = ""
+	_raya = id
+	_raya_t = 0.0
+	_bg_bola.visible = id == "bola"
+	_bg_model.get_node("Rupa").ekspresi = "senang"
+	Pemain.find_anim(_bg_model).play("g/" + Selebrasi.DAFTAR[id]["klip"], 0.2)
+	_jari[0].mulai(id)
+
+## Majukan peragaan selebrasi, lalu kembali berdiri menginjak bola.
+func _main_raya(dt: float) -> void:
+	if _raya == "":
+		return
+	_raya_t += dt
+	if _raya == "bola":
+		_bg_bola.position = Pemain.titik_lintas("juggling", fposmod(_raya_t, 2.7))
+	if _raya_t > (2.7 if _raya == "bola" else Pemain.GERAKAN.get_animation(Selebrasi.DAFTAR[_raya]["klip"]).length + 0.4) or _last_screen != "tim" or _tab_tim != 5:
+		_raya = ""
+		_jari[0].selesai()
+		_bg_bola.visible = true
+		_bg_bola.position = Vector3(0.155, Bola.R, 0.33)
+		_bg_model.get_node("Rupa").ekspresi = "ramah"
+		Pemain.find_anim(_bg_model).play("g/injak", 0.35)
 
 func _klip_contoh() -> String:
 	return {"elastico": "elastico_ki", "putar": "putar_ki", "tarik": "tarik", "pelangi": "pelangi"}.get(_contoh, _contoh + "_ki")
@@ -1578,12 +1649,13 @@ func _scr_atur() -> void:
 	_redupkan(0.5, 0.0)
 	_top_bar("Atur")
 	var panel := UI.panel(UI.KAIN, 12, 22)
-	var v := _kolom(8)
+	var v := _kolom(6)
 	panel.add_child(v)
 	_seg_row(v, "Bantuan bidik", ["Penuh", "Sedang", "Manual"], Settings.assist, func(i: int) -> void: Settings.assist = i)
 	_seg_row(v, "Level komputer", Settings.LEVEL, Settings.level, func(i: int) -> void: Settings.level = i)
 	_seg_row(v, "Lama babak", ["2 menit", "3 menit", "5 menit"], [2, 3, 5].find(Settings.half_minutes), func(i: int) -> void: Settings.half_minutes = [2, 3, 5][i])
 	_seg_row(v, "Suara", ["Mati", "Nyala"], 1 if Settings.suara else 0, func(i: int) -> void: Settings.suara = i == 1)
+	_seg_row(v, "Ulangan gol", ["Mati", "Nyala"], 1 if Settings.ulangan else 0, func(i: int) -> void: Settings.ulangan = i == 1)
 	_seg_row(v, "Grafis", ["Ringan", "Bagus"], Settings.quality, func(i: int) -> void:
 		Settings.quality = i
 		Settings.skala_3d = 1.0      # nilai ulang kelancarannya dari awal
@@ -1605,8 +1677,10 @@ func _scr_atur() -> void:
 		if absf(pilihan[i] - Settings.button_scale) < 0.11:
 			kini = i
 	_seg_row(v, "Tombol main", ["Kecil", "Sedang", "Besar", "Raksasa"], kini, func(i: int) -> void: Settings.button_scale = pilihan[i])
-	v.add_child(UI.label("%s  Bilhaqtech" % ProjectSettings.get_setting("application/config/version", ""), 17, Color(UI.TINTA, 0.7)))
-	v.add_child(_sosmed(26, Color(UI.TINTA, 0.8), false))
+	var kaki := _baris(28)
+	kaki.add_child(UI.label("%s  Bilhaqtech" % ProjectSettings.get_setting("application/config/version", ""), 17, Color(UI.TINTA, 0.7)))
+	kaki.add_child(_sosmed(26, Color(UI.TINTA, 0.8), false))
+	v.add_child(kaki)
 	_taruh(panel, Vector2(44, 88))
 
 func _scr_kamera() -> void:

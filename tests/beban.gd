@@ -42,4 +42,5 @@ func _ready() -> void:
 		await get_tree().process_frame
 		n += 1
 	print("BEBAN %.1f ms/bingkai, segitiga %d, gambar %d" % [(Time.get_ticks_usec() - t) / 1000.0 / n, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+	print("BEBAN: memori %d MB, gambar %d MB" % [Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
 	get_tree().quit()

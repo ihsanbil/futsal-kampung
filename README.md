@@ -4,7 +4,7 @@ Futsal 3D 5 lawan 5 untuk tablet dan HP Android. Mulai dari gang belakang rumah,
 
 ![Selebrasi gol di lapangan gang](docs/foto/gol.jpg)
 
-**[Unduh APK terbaru](https://github.com/ihsanbil/futsal-kampung/releases/latest)**
+**[Unduh APK terbaru](https://github.com/ihsanbil/futsal-kampung/releases)**
 
 Dibuat oleh **Bilhaqtech**. TikTok, Instagram, YouTube: **Bilhaqtv**
 
@@ -18,6 +18,20 @@ Dibuat oleh **Bilhaqtech**. TikTok, Instagram, YouTube: **Bilhaqtv**
 - Kamera, nama pemain, dan ukuran tombol bisa diatur
 
 ![Menu utama](docs/foto/menu.jpg)
+
+## Perangkat
+
+| | Minimal | Disarankan |
+| --- | --- | --- |
+| Android | 7.0, 64-bit (arm64) | 11 ke atas |
+| Grafis | OpenGL ES 3.0 | Vulkan |
+| RAM | 3 GB | 4 GB ke atas |
+| Prosesor, contoh | Snapdragon 665, Helio G80 | Snapdragon 720G, Helio G99 ke atas |
+| Ruang kosong | 250 MB | 500 MB |
+| Setelan grafis | Ringan | Bagus |
+
+Android, 64-bit, dan OpenGL ES 3.0 adalah syarat pasti. RAM dan prosesor masih perkiraan, belum diuji di banyak HP.
+Kalau berat, game mengecilkan resolusi gambarnya sendiri.
 
 ## Cara main
 

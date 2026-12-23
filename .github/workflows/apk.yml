@@ -2,7 +2,7 @@ name: Bangun APK
 
 on:
   push:
-    branches: [main, "coba-*", luwes]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -104,7 +104,7 @@ jobs:
 
       - name: Ekspor APK
         env:
-          # mesin versi release jauh lebih ringan; kuncinya tetap kunci uji supaya bisa menimpa versi lama
+          # mesin versi release jauh lebih ringan; kuncinya tetap supaya bisa menimpa versi lama
           GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/android/debug.keystore
           GODOT_ANDROID_KEYSTORE_RELEASE_USER: androiddebugkey
           GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android

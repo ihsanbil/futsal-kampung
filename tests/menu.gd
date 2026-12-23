@@ -1,15 +1,21 @@
 extends Node
-## Foto cepat layar menu saja: LAYAR="beranda,karier,cepat,latihan,tim:0,tim:1,tim:2,atur".
+## Foto cepat layar menu saja: LAYAR="beranda,karier,cepat,latihan,tim:0,tim:1,tim:2,tim:3,tantangan,atur".
 const App = preload("res://scripts/main.gd")
 func _ready() -> void:
 	var dir := OS.get_environment("FOTO_DIR")
 	if OS.get_environment("KUALITAS") != "":
 		Settings.quality = int(OS.get_environment("KUALITAS"))
 	Data.koin = 420
+	Data.level = 11
+	Data.xp = 300
+	Data.runtun = 3
+	Data.jurus = ["kilat"]
+	Data.bintang = {"0": 3, "1": 2, "2": 1, "3": 3}
 	Data.catat("gol", 9)
 	Data.tim["latih"] = {"lari": 2, "tembak": 1}
 	var app = App.new()
 	add_child(app)
+	get_viewport().disable_3d = OS.get_environment("DATAR") != ""      # tanpa latar 3D: jauh lebih cepat
 	for l in OS.get_environment("LAYAR").split(","):
 		var a := l.split(":")
 		if a.size() > 1:

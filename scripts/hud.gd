@@ -6,6 +6,7 @@ signal aksi_tekan(nama: String)
 signal aksi_lepas(nama: String, lama: float)
 signal jeda_ditekan
 
+const Jenjang = preload("res://scripts/jenjang.gd")
 const Ikon = preload("res://scripts/icons.gd")
 const Logo = preload("res://scripts/logo.gd")
 const UI = preload("res://scripts/ui.gd")
@@ -284,16 +285,34 @@ func _papan_skor(kk: float) -> void:
 	var c := maxf(0.0, game.clock)
 	_kotak(Rect2(x + w + 6, y, 92 * kk, h), UI.TINTA)
 	_text("%d:%02d" % [int(c) / 60, int(c) % 60], Vector2(x + w + 6, y + h * 0.52), int(22 * kk), UI.KAIN, HORIZONTAL_ALIGNMENT_CENTER, 92 * kk, false)
-	_text("Babak %d" % game.half, Vector2(x + w + 6, y + h * 0.86), int(12 * kk), UI.KUNYIT, HORIZONTAL_ALIGNMENT_CENTER, 92 * kk, false)
+	_text("Babak %d" % game.half if not game.cfg.has("babak") else "Tantangan", Vector2(x + w + 6, y + h * 0.86), int(12 * kk), UI.KUNYIT, HORIZONTAL_ALIGNMENT_CENTER, 92 * kk, false)
 	# pelanggaran babak ini: tiga titik; yang keempat berbuah tendangan 10 meter
 	for t in 2:
 		for i in game.BATAS_LANGGAR:
 			var titik := Vector2(x + (20.0 + i * 17.0 if t == 0 else w / kk - 20.0 - i * 17.0) * kk, y + h + 12.0 * kk)
 			draw_circle(titik, 7.5 * kk, UI.TINTA)
 			draw_circle(titik, 5.2 * kk, UI.CABAI if game.langgar[t] > i else Color(UI.KAIN, 0.7))
+	if game.cfg.has("babak"):
+		_syarat(kk, Vector2(x, y + h + 26.0 * kk))
 	if game.pen_kicks[0] > 0:
 		_kotak(Rect2(x + 96 * kk, y + h - 2, 120 * kk, 30 * kk), UI.KUNYIT)
 		_text("Penalti %d-%d" % [game.pen[0], game.pen[1]], Vector2(x + 96 * kk, y + h + 19 * kk), int(15 * kk), UI.TINTA, HORIZONTAL_ALIGNMENT_CENTER, 120 * kk, false)
+
+## Tiga syarat bintang babak tantangan dengan kemajuannya.
+func _syarat(kk: float, pos: Vector2) -> void:
+	var b: Dictionary = Jenjang.BABAK[game.cfg["babak"]]
+	draw_style_box(UI.style(Color(UI.TINTA, 0.62), int(10 * kk), 0), Rect2(pos - Vector2(6, 5) * kk, Vector2(262, 84) * kk))
+	for i in 3:
+		var s: Array = b["syarat"][i]
+		var m := Jenjang.maju(s, game.score, game.stats, b["skor"])
+		var beres: bool = m[0] >= m[1]
+		var c := pos + Vector2(12 * kk, (12 + i * 25) * kk)
+		draw_circle(c, 12.5 * kk, Color(UI.TINTA, 0.75))
+		Ikon.draw(self, "bintang", c, 20 * kk, UI.KUNYIT if beres else Color(UI.KAIN, 0.45))
+		var t := Jenjang.teks(s)
+		if m[1] > 1:
+			t += "  %d/%d" % [m[0], m[1]]
+		_text(t, c + Vector2(20, 6) * kk, int(16 * kk), UI.KUNYIT if beres else UI.KAIN)
 
 func _peta(kk: float) -> void:
 	var pr := pause_rect()

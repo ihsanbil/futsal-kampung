@@ -20,14 +20,14 @@ func _ready() -> void:
 	_app = App.new()
 	add_child(_app)
 	await get_tree().create_timer(0.3).timeout
-	for n in ["karier", "cepat", "latihan", "tim", "tim", "tim", "atur", "beranda"]:
+	for n in ["karier", "cepat", "latihan", "tantangan", "tim", "tim", "tim", "tim", "atur", "beranda"]:
 		if n == "tim":
-			_app._tab_tim = (_app._tab_tim + 1) % 3
+			_app._tab_tim = (_app._tab_tim + 1) % 4
 		_app.show_screen(n)
 		await get_tree().process_frame
 		print("TES: layar ", n, " anak ", _app._screen.get_child_count())
 	print("TES: koin awal ", Data.koin, " tingkat ", Data.karier["tingkat"], " fase ", Data.karier["fase"])
-	if not _tes_data():
+	if not _tes_data() or not _tes_jenjang():
 		return
 	# simpanan putaran lalu bisa berisi karier yang sudah tamat; selalu mulai dari piala baru
 	Data.mulai_karier(1)
@@ -63,6 +63,65 @@ func _tes_data() -> bool:
 			_gagal("lawan karier tanpa gaya main: %s" % t["nama"])
 			return false
 	print("TES: latihan tim dan gaya lawan benar")
+	return true
+
+## Level, jurus, dan bintang tantangan.
+func _tes_jenjang() -> bool:
+	var J = Data.Jenjang
+	var simpanan := [Data.level, Data.xp, Data.koin, Data.jurus, Data.bintang]
+	Data.level = 1
+	Data.xp = 0
+	Data.koin = 0
+	Data.jurus = []
+	Data.bintang = {}
+	var salah := ""
+	if Data.pasang_jurus("kilat"):
+		salah = "jurus terpasang sebelum terbuka"
+	var r: Dictionary = Data.tambah_xp(J.butuh(1) + J.butuh(2) + 7)
+	if Data.level != 3 or Data.xp != 7 or Data.koin != J.hadiah_level(2) + J.hadiah_level(3) or r["terbuka"].is_empty():
+		salah = "naik dua level sekaligus salah: level %d xp %d koin %d" % [Data.level, Data.xp, Data.koin]
+	if not Data.pasang_jurus("kilat") or Data.pasang_jurus("warga") or Data.jurus != ["kilat"]:
+		salah = "petak jurus tidak membatasi"
+	Data.tambah_xp(10000000)
+	if Data.level != J.LEVEL_MAKS or Data.isi_level() > 1.0:
+		salah = "level melewati batas"
+	if Data.babak_terbuka(1):
+		salah = "babak 2 terbuka sebelum babak 1 lulus"
+	# babak 1: cetak 1 gol, menang, cetak 3 gol
+	var st := {"gol": 1}
+	if J.nilai(0, [1, 0], st) != [true, true, false] or J.nilai(0, [0, 0], {"gol": 0}) != [false, false, false] or J.nilai(0, [1, 2], st) != [true, false, false]:
+		salah = "nilai bintang babak 1 salah"
+	# babak 7 dimulai 1-0: tanpa menang, bintang lain tidak dihitung
+	if J.nilai(6, [1, 1], {"rebut": 9}) != [false, false, false] or J.nilai(6, [1, 0], {"rebut": 9}) != [true, true, true]:
+		salah = "nilai bintang babak 7 salah"
+	Data.koin = 0
+	var h1: int = Data.hasil_babak(0, [true, true, false])
+	var h2: int = Data.hasil_babak(0, [true, false, false])
+	var h3: int = Data.hasil_babak(0, [true, true, true])
+	if h1 != 2 * J.hadiah_bintang(0) or h2 != 0 or h3 != J.hadiah_bintang(0) or Data.bintang_babak(0) != 3 or not Data.babak_terbuka(1):
+		salah = "hadiah bintang salah: %d %d %d" % [h1, h2, h3]
+	for b in J.BABAK:
+		for s in b["syarat"]:
+			if J.teks(s) == "" or not Data.GAYA.has(b["gaya"]):
+				salah = "babak %s tidak lengkap" % b["nama"]
+	# bertahan setelah disimpan dan dimuat ulang
+	Data.jurus = ["kilat"]
+	Data.simpan()
+	Data.level = 1
+	Data.jurus = []
+	Data.bintang = {}
+	Data.muat()
+	if Data.level != J.LEVEL_MAKS or Data.jurus != ["kilat"] or Data.bintang_babak(0) != 3:
+		salah = "level, jurus, atau bintang hilang setelah disimpan"
+	Data.level = simpanan[0]
+	Data.xp = simpanan[1]
+	Data.koin = simpanan[2]
+	Data.jurus = simpanan[3]
+	Data.bintang = simpanan[4]
+	if salah != "":
+		_gagal(salah)
+		return false
+	print("TES: level, jurus, dan bintang benar")
 	return true
 
 ## Meter penuh: tembakan kuat berikutnya harus jadi tendangan geledek dan meter kembali kosong.
@@ -118,11 +177,31 @@ func _physics_process(_dt: float) -> void:
 					_gagal("tendangan geledek tidak pernah sempat dicoba")
 					return
 				print("TES: tanding cepat skor ", m.score, " koin ", Data.koin)
-				_app._main_latihan("tembak", {"auto": true})
-				_stage = 3
+				Data.bintang = {}
+				Data.xp = 0
+				_app._main_babak(5, {"auto": true, "babak_detik": 25.0})
+				if m == _app._match or _m().score != [0, 1]:
+					_gagal("babak 6 tidak dimulai dengan skor 0-1")
+					return
+				_stage = 7
 				_frames = 0
 			elif _frames > 20000:
 				_gagal("tanding cepat tidak selesai")
+		7:
+			if m.state == "end":
+				if m.half != 1 or Data.level * 100000 + Data.xp <= 100000:
+					_gagal("babak tantangan tidak selesai dalam satu paruh atau tanpa XP")
+					return
+				print("TES: tantangan skor ", m.score, " bintang ", Data.bintang, " level ", Data.level, " xp ", Data.xp)
+				m._lanjut()
+				if _app._last_screen != "tantangan":
+					_gagal("lanjut dari tantangan tidak kembali ke layarnya")
+					return
+				_app._main_latihan("tembak", {"auto": true})
+				_stage = 3
+				_frames = 0
+			elif _frames > 15000:
+				_gagal("babak tantangan tidak selesai")
 		3:
 			if _frames % 240 == 120 and m.state != "end":
 				m._on_press("tendang")

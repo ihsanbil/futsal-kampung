@@ -14,6 +14,15 @@ varying flat float lapis;
 const float ukuran[8] = float[](3.4, 4.0, 2.3, 1.25, 1.6, 2.2, 0.9, 2.0);
 const float kuat[8] = float[](0.8, 0.8, 1.5, 1.0, 1.1, 0.9, 1.5, 0.6);
 
+// Penggambar cadangan (OpenGL) tidak mengubah susunan tekstur ke warna linear.
+vec3 lurus(vec3 c) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return pow(c, vec3(2.2));
+#else
+	return c;
+#endif
+}
+
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -39,7 +48,7 @@ void fragment() {
 	}
 	uv /= ukuran[b];
 	vec3 r = texture(rupa_bahan, vec3(uv, float(b))).rgb;
-	vec3 c = texture(warna_bahan, vec3(uv, float(b))).rgb;
+	vec3 c = lurus(texture(warna_bahan, vec3(uv, float(b))).rgb);
 	vec2 m = (r.rg - 0.5) * 2.0 * kuat[b];
 	n = normalize(n + t * m.x + s * m.y);
 	// cat pudar kena matahari dan hujan
@@ -49,7 +58,7 @@ void fragment() {
 	c = min(cat * c * 4.67, vec3(0.92));
 	// noda tanah di kaki tembok dan jelaga di bawah atap
 	if (b == 0) {
-		float kotor = texture(warna_bahan, vec3(wp.xz * 0.11 + wp.y * 0.07, 1.0)).g * 3.0;
+		float kotor = lurus(texture(warna_bahan, vec3(wp.xz * 0.11 + wp.y * 0.07, 1.0)).rgb).g * 3.0;
 		c = mix(c, c * vec3(0.52, 0.45, 0.38), clamp((0.75 * kotor - wp.y * 1.7) * (1.0 - dalam_gedung), 0.0, 0.8));
 	}
 	ALBEDO = c;

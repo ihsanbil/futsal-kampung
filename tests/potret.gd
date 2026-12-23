@@ -1,13 +1,19 @@
 extends Node
 ## Foto diam satu laga dari beberapa kamera, untuk menilai tampilan.
-## KELUAR=folder LAPANGAN=gang KAM=main,dekat,tribun,rumah godot --path . res://tests/potret.tscn
+## KELUAR=folder LAPANGAN=gang KAM=main,dekat,tribun,rumah,akhir BABAK=5 (papan tantangan) godot --path . res://tests/potret.tscn
 const Match = preload("res://scripts/match.gd")
 func _ready() -> void:
 	seed(7)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
 	var v := OS.get_environment("LAPANGAN")
-	var m = Match.new({"mode": "laga", "auto": true, "lapangan": v if v != "" else "gang", "tim": [Data.tim_laga(Data.tim), Data.tim_laga(Data.lawan(2, 1, rng))]})
+	var cfg := {"mode": "laga", "auto": true, "lapangan": v if v != "" else "gang", "tim": [Data.tim_laga(Data.tim), Data.tim_laga(Data.lawan(2, 1, rng))]}
+	if OS.get_environment("BABAK") != "":
+		cfg["babak"] = int(OS.get_environment("BABAK"))
+		cfg["hasil_cb"] = func(_r: Dictionary) -> Dictionary:
+			return {"judul": "Lulus!", "baris": ["Jagoan RT   3 - 0"], "koin": 180, "bintang": [["Menangkan laga", true], ["Menang selisih 2 gol", true], ["Tidak kebobolan", false]],
+				"xp": {"dapat": 214, "level0": 2, "level1": 3, "isi0": 0.6, "isi1": 0.4, "koin": 70, "terbuka": ["Jurus terbuka: Didukung warga"]}}
+	var m = Match.new(cfg)
 	add_child(m)
 	m.rng.seed = 11
 	for i in 130:
@@ -17,10 +23,15 @@ func _ready() -> void:
 		if i == 126:
 			get_viewport().disable_3d = false
 	for k in OS.get_environment("KAM").split(","):
-		m.set_process(k == "main")
-		m.hud.visible = k == "main"
+		m.set_process(k in ["main", "akhir"])
+		m.hud.visible = k in ["main", "akhir"]
 		var c: Vector3 = m.ball.global_position
 		match k:
+			"akhir":
+				m.stats["gol"] = 3
+				m._finish()
+				get_viewport().disable_3d = true
+				await get_tree().create_timer(3.4).timeout
 			"dekat":
 				var p = m.role_of(0, 4)
 				m.cam.fov = 32

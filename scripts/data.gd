@@ -3,6 +3,7 @@ extends Node
 ## Disimpan sebagai JSON di user://simpan.json.
 
 const PATH := "user://simpan.json"
+const Jenjang = preload("res://scripts/jenjang.gd")
 
 # warna jersey: 10 gratis, 6 dibuka dengan koin
 const PALETTE := ["c8102e", "1f5fd1", "f2b705", "1fa34a", "f4f4f4", "1b1b20", "ff7a00", "7b2fd0", "0fb5c9", "e83e8c",
@@ -67,6 +68,11 @@ var rekor := {"tembak": 0, "oper": 0, "penalti": 0}
 var warna_terbuka := []
 var tingkat_terbuka := 1
 var juara := []
+var level := 1
+var xp := 0
+var runtun := 0              # menang beruntun
+var jurus := []              # yang sedang dipasang
+var bintang := {}            # "0".."29" -> 1 sampai 3
 
 func _ready() -> void:
 	muat()
@@ -353,6 +359,70 @@ func _buat_final(rng: RandomNumberGenerator) -> void:
 func karier_selesai() -> bool:
 	return karier["fase"] in ["juara", "runner", "gugur"]
 
+# ------------------------------------------------------------------ level, jurus, tantangan
+## Tambah XP, naikkan level, bagikan koinnya. Hasilnya dipakai papan akhir laga.
+func tambah_xp(n: int) -> Dictionary:
+	var r := {"dapat": n, "level0": level, "isi0": isi_level(), "terbuka": [], "koin": 0}
+	xp += n
+	while level < Jenjang.LEVEL_MAKS and xp >= Jenjang.butuh(level):
+		xp -= Jenjang.butuh(level)
+		level += 1
+		r["koin"] += Jenjang.hadiah_level(level)
+		r["terbuka"].append_array(Jenjang.buka_di(level))
+	if level >= Jenjang.LEVEL_MAKS:
+		xp = mini(xp, Jenjang.butuh(level))
+	koin += int(r["koin"])
+	r["level1"] = level
+	r["isi1"] = isi_level()
+	return r
+
+func isi_level() -> float:
+	return clampf(float(xp) / Jenjang.butuh(level), 0.0, 1.0)
+
+func jurus_terbuka(j: String) -> bool:
+	return level >= int(Jenjang.JURUS[j]["level"])
+
+## Pasang atau lepas. false kalau belum terbuka atau petaknya penuh.
+func pasang_jurus(j: String) -> bool:
+	if jurus.has(j):
+		jurus.erase(j)
+	elif jurus_terbuka(j) and jurus.size() < Jenjang.petak(level):
+		jurus.append(j)
+	else:
+		return false
+	simpan()
+	return true
+
+func bintang_babak(i: int) -> int:
+	return int(bintang.get(str(i), 0))
+
+func total_bintang() -> int:
+	var n := 0
+	for k in bintang:
+		n += int(bintang[k])
+	return n
+
+func babak_terbuka(i: int) -> bool:
+	return i == 0 or bintang_babak(i - 1) > 0
+
+## Babak pertama yang belum lulus, atau yang terakhir.
+func babak_berikut() -> int:
+	for i in Jenjang.BABAK.size():
+		if bintang_babak(i) == 0:
+			return i
+	return Jenjang.BABAK.size() - 1
+
+## Catat bintang babak ini. Hanya bintang baru yang memberi koin.
+func hasil_babak(i: int, dapat: Array) -> int:
+	var n: int = dapat.count(true)
+	var baru := maxi(0, n - bintang_babak(i))
+	if baru > 0:
+		bintang[str(i)] = n
+	var h := baru * Jenjang.hadiah_bintang(i)
+	koin += h
+	simpan()
+	return h
+
 # ------------------------------------------------------------------ misi harian
 func _hari() -> String:
 	var d := Time.get_date_dict_from_system()
@@ -405,7 +475,8 @@ func simpan() -> void:
 	if f == null:
 		return
 	f.store_string(JSON.stringify({"tim": tim, "koin": koin, "karier": karier, "misi": misi, "rekor": rekor,
-		"warna_terbuka": warna_terbuka, "tingkat_terbuka": tingkat_terbuka, "juara": juara}))
+		"warna_terbuka": warna_terbuka, "tingkat_terbuka": tingkat_terbuka, "juara": juara,
+		"level": level, "xp": xp, "runtun": runtun, "jurus": jurus, "bintang": bintang}))
 
 func muat() -> void:
 	if not FileAccess.file_exists(PATH):
@@ -426,6 +497,13 @@ func muat() -> void:
 		warna_terbuka.append(int(x))
 	tingkat_terbuka = int(d.get("tingkat_terbuka", 1))
 	juara = d.get("juara", [])
+	level = clampi(int(d.get("level", 1)), 1, Jenjang.LEVEL_MAKS)
+	xp = int(d.get("xp", 0))
+	runtun = int(d.get("runtun", 0))
+	jurus = d.get("jurus", []).filter(func(j) -> bool: return Jenjang.JURUS.has(j)).slice(0, Jenjang.petak(level))
+	bintang = {}
+	for k in d.get("bintang", {}):
+		bintang[k] = int(d["bintang"][k])
 	# JSON menyimpan angka sebagai float: kembalikan indeks ke int
 	if karier.has("laga"):
 		for l in karier["laga"]:
@@ -463,5 +541,5 @@ func tim_laga(t: Dictionary) -> Dictionary:
 		"jersey": warna(t.get("jersey", "c8102e")), "celana": warna(t.get("celana", "f4f4f4")),
 		"kaos": warna(t.get("kaos", t.get("jersey", "c8102e"))), "gk": warna(t.get("kiper", "1fa34a")),
 		"logo_bentuk": int(t.get("logo_bentuk", 0)), "logo_warna": warna(t.get("logo_warna", "f2b705")),
-		"motif": int(t.get("motif", 0)), "gaya": String(t.get("gaya", "")), "latih": t.get("latih", {}), "benih": int(t.get("benih", 0)),
+		"motif": int(t.get("motif", 0)), "gaya": String(t.get("gaya", "")), "latih": t.get("latih", {}), "jurus": jurus.duplicate() if t.get("id", "") == "kamu" else [], "benih": int(t.get("benih", 0)),
 		"pemain": t.get("pemain", []), "kekuatan": float(t.get("kekuatan", 0.5))}

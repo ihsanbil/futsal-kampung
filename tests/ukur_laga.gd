@@ -3,7 +3,10 @@ extends Node
 ## LAGA=4 jumlah laga, TINGKAT=1..5 lawan, BENIH=angka acak.
 ## ROBOT=kosong (komputer lawan komputer) atau cara main pengganti jari kamu:
 ##   sapu (selalu menyapu), serbu (lari lurus lalu tembak), wajar (membidik dan mengoper), diam (tidak menyentuh layar).
+## BABAK=0,5,29 mengukur babak mode Tantangan itu, LAGA kali masing-masing, dan mencetak bintangnya. JURUS=lem,palu LATIH=0..5
 ## Jalankan: LAGA=4 godot --headless --fixed-fps 60 --path . res://tests/ukur_laga.tscn
+const Jenjang = preload("res://scripts/jenjang.gd")
+const App = preload("res://scripts/main.gd")
 const Match = preload("res://scripts/match.gd")
 var m
 var ke := 0
@@ -14,6 +17,7 @@ var t_robot := 0.0
 var tahan := 0.0
 var t_oper := 0.0
 var hasil := []
+var babak := -1
 
 func _env(n: String, d: String) -> String:
 	return OS.get_environment(n) if OS.get_environment(n) != "" else d
@@ -28,8 +32,21 @@ func _ready() -> void:
 func _mulai() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(_env("BENIH", "1")) * 100 + ke
-	m = Match.new({"mode": "laga", "auto": robot == "", "lapangan": "gang", "babak_detik": 120.0,
-		"tim": [Data.tim_laga(Data.tim_awal()), Data.tim_laga(Data.lawan(tingkat, rng.randi_range(0, 7), rng))]})
+	var me := Data.tim_awal()
+	var n := int(_env("LATIH", "0"))
+	me["latih"] = {"lari": n, "tembak": n, "rebut": n, "kiper": n}
+	var cfg := {"mode": "laga", "auto": robot == "", "lapangan": "gang", "babak_detik": 120.0,
+		"tim": [Data.tim_laga(me), Data.tim_laga(Data.lawan(tingkat, rng.randi_range(0, 7), rng))]}
+	var daftar := OS.get_environment("BABAK").split(",", false)
+	if not daftar.is_empty():
+		babak = int(daftar[ke / jumlah])
+		var app := App.new()
+		cfg["tim"][1] = Data.tim_laga(app._lawan_babak(babak))
+		app.free()
+		cfg["babak"] = babak
+		cfg["babak_detik"] = float(Jenjang.BABAK[babak]["detik"])
+	cfg["tim"][0]["jurus"] = Array(OS.get_environment("JURUS").split(",", false))
+	m = Match.new(cfg)
 	add_child(m)
 	m.rng.seed = rng.seed
 	for p in m.players:
@@ -61,11 +78,13 @@ func _physics_process(dt: float) -> void:
 	for g in m.log_goals:
 		print("GOL ", g)
 	print("LAGA skor %d-%d gaya %s " % [m.score[0], m.score[1], m.gaya(1)], JSON.stringify(m.get("catatan")) if m.get("catatan") != null else "")
+	if babak >= 0:
+		print("BABAK %d %s" % [babak + 1, JSON.stringify(Jenjang.nilai(babak, m.score, m.stats).map(func(x: bool) -> int: return int(x)))], " skor %d-%d " % m.score, JSON.stringify(m.stats))
 	hasil.append(m.score.duplicate())
 	m.queue_free()
 	m = null
 	ke += 1
-	if ke >= jumlah:
+	if ke >= jumlah * maxi(1, OS.get_environment("BABAK").split(",", false).size()):
 		get_tree().quit()
 	else:
 		_mulai.call_deferred()

@@ -17,6 +17,15 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 	match kind:
 		"main":
 			_poly(ci, c, s, [Vector2(-0.3, -0.42), Vector2(0.45, 0.0), Vector2(-0.3, 0.42)], col)
+		"bintang":
+			var p := []
+			for k in 10:
+				var a := -PI / 2.0 + TAU * k / 10.0
+				p.append(Vector2(cos(a), sin(a)) * (0.48 if k % 2 == 0 else 0.21))
+			_poly(ci, c, s, p, col)
+		"kunci":
+			ci.draw_arc(c + Vector2(0, -0.1) * s, 0.2 * s, PI, TAU, 14, col, 0.09 * s, true)
+			ci.draw_rect(Rect2(c + Vector2(-0.3, -0.08) * s, Vector2(0.6, 0.46) * s), col)
 		"bola":
 			# bola sepak: bidang terang dengan bercak gelap
 			var gelap := Color("1d1a2b") if col.get_luminance() > 0.5 else Color("fffaf0")

@@ -495,12 +495,14 @@ func _physics_process(dt: float) -> void:
 		var sprint_now := sprinting and stamina > 0.05 and want.length() > 0.6
 		if sprint_now:
 			spd = sprint_speed
-			stamina = maxf(0.0, stamina - dt * 0.12)
+			stamina = maxf(0.0, stamina - dt * (0.12 if not game.jurus(team, "kilat") else 0.08))
 		else:
 			stamina = minf(1.0, stamina + dt * (0.1 if want.length() < 0.3 else 0.055))
 		var bawa: bool = game != null and game.ball.holder == self
 		if bawa:
 			spd *= 0.88 if ledak_t <= 0.0 else 1.12
+		if game.jurus(team, "bangkit") and game.score[team] < game.score[1 - team]:
+			spd *= 1.05
 		var kunci := 1.0
 		if stun > 0.0:
 			kunci = 0.12

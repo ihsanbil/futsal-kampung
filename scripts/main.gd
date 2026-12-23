@@ -2,6 +2,7 @@ extends Node
 ## Aplikasi: beranda, karier, tanding cepat, latihan, tim saya, atur, lalu pertandingan.
 ## Konsep: "Dari Gang ke Arena Nasional", bawa tim kampung dari Piala antar-RT sampai Piala nasional.
 
+const Jenjang = preload("res://scripts/jenjang.gd")
 const Match = preload("res://scripts/match.gd")
 const Pemain = preload("res://scripts/player.gd")
 const Bola = preload("res://scripts/ball.gd")
@@ -179,12 +180,14 @@ func show_screen(n: String) -> void:
 	_clear_screen()
 	_arahkan_kamera(n)
 	for m in _teman:
-		m.visible = n in ["beranda", "karier", "latihan"]
+		m.visible = n in ["beranda", "karier", "latihan", "tantangan"]
 	if baru:
 		_putar = 0.0
 	match n:
 		"karier":
 			_scr_karier()
+		"tantangan":
+			_scr_tantangan()
 		"cepat":
 			_scr_cepat()
 		"latihan":
@@ -222,6 +225,30 @@ func _koin() -> void:
 	_screen.add_child(p)
 	p.reset_size()
 	p.position = Vector2(_vs().x - 24 - p.get_combined_minimum_size().x, 20)
+
+## Level, gelar, dan sisa jalan ke level berikutnya, di sebelah kiri koin.
+func _lencana_level() -> void:
+	var p := UI.panel(UI.KAIN, 12, 8)
+	var h := _baris(10)
+	var lv := UI.judul(str(Data.level), 28, UI.LANGIT)
+	h.add_child(lv)
+	var v := _kolom(3)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(UI.label(Jenjang.gelar(Data.level), 16))
+	var b := _batang(Data.isi_level(), UI.LANGIT, 8)
+	b.custom_minimum_size.x = 150
+	v.add_child(b)
+	h.add_child(v)
+	if Data.runtun > 1:
+		h.add_child(UI.label("%d menang beruntun" % Data.runtun, 15, UI.CABAI))
+	p.add_child(h)
+	_screen.add_child(p)
+	p.reset_size()
+	var koin := UI.coin_row(Data.koin, 26)
+	_screen.add_child(koin)
+	var lebar := koin.get_combined_minimum_size().x + 16
+	koin.queue_free()
+	p.position = Vector2(_vs().x - 24 - lebar - 14 - p.get_combined_minimum_size().x, 20)
 
 func _tombol_ikon(kind: String, col: Color, ukuran: float, cb: Callable) -> Button:
 	var b = IconButton.new()
@@ -309,6 +336,7 @@ func _scr_beranda() -> void:
 	var vs := _vs()
 	_redupkan(0.4, 0.0)
 	_koin()
+	_lencana_level()
 	var sp := Spanduk.new()
 	sp.size = Vector2(500, 142)
 	sp.tali = 70.0
@@ -338,10 +366,11 @@ func _scr_beranda() -> void:
 	v.add_child(main)
 	_taruh(kartu, Vector2(44, 206))
 	var row := _baris(12)
-	_card(row, "piala", "Karier", UI.KUNYIT, Vector2(116, 104), func() -> void: show_screen("karier"))
-	_card(row, "main", "Cepat", UI.LANGIT, Vector2(116, 104), func() -> void: show_screen("cepat"))
-	_card(row, "latihan", "Latihan", UI.DAUN, Vector2(116, 104), func() -> void: show_screen("latihan"))
-	_card(row, "baju", "Tim saya", UI.KAIN, Vector2(116, 104), func() -> void: show_screen("tim"))
+	for it in [["piala", "Karier", UI.KUNYIT, "karier"], ["bintang", "Tantangan", UI.CABAI, "tantangan"], ["main", "Cepat", UI.LANGIT, "cepat"],
+			["latihan", "Latihan", UI.DAUN, "latihan"], ["baju", "Tim", UI.KAIN, "tim"]]:
+		var tuju: String = it[3]
+		var c := _card(row, it[0], it[1], it[2], Vector2(116, 104), func() -> void: show_screen(tuju))
+		c.caption_size = 18
 	_taruh(row, Vector2(44, vs.y - 128))
 	var at := _tombol_ikon("atur", UI.KAIN, 56, func() -> void: show_screen("atur"))
 	at.size = Vector2(56, 56)
@@ -598,7 +627,8 @@ func _main_karier(extra := {}) -> void:
 	cfg.merge(extra, true)
 	start_match(cfg)
 
-func _catat_laga(res: Dictionary) -> void:
+## Catat misi, menang beruntun, dan XP satu laga. Mengembalikan isi papan XP.
+func _catat_laga(res: Dictionary) -> Dictionary:
 	var st: Dictionary = res["stats"]
 	for k in ["gol", "gol_jauh", "oper", "rebut"]:
 		Data.catat(k, int(st.get(k, 0)))
@@ -608,6 +638,11 @@ func _catat_laga(res: Dictionary) -> void:
 		Data.catat("menang", 1)
 		if s[1] == 0:
 			Data.catat("nirbobol", 1)
+	Data.runtun = Data.runtun + 1 if menang else 0
+	var kuat := 0.3
+	if _match != null and _match.teams.size() > 1:
+		kuat = float(_match.teams[1].get("kekuatan", 0.3))
+	return Data.tambah_xp(Jenjang.xp_laga(menang, s, st, kuat, Data.runtun - 1))
 
 func _judul(res: Dictionary) -> String:
 	var s: Array = res["skor"]
@@ -618,7 +653,7 @@ func _judul(res: Dictionary) -> String:
 	return "Seri"
 
 func _hasil_karier(res: Dictionary) -> Dictionary:
-	_catat_laga(res)
+	var xp := _catat_laga(res)
 	var s: Array = res["skor"]
 	var koin := Data.hasil_karier(int(s[0]), int(s[1]), res["pen"])
 	var baris := ["%s %d - %d %s" % [Data.tim.get("kode", ""), int(s[0]), int(s[1]), _lawan_kode()]]
@@ -636,12 +671,146 @@ func _hasil_karier(res: Dictionary) -> Dictionary:
 		"gugur":
 			baris.append("Tersingkir dari turnamen")
 	Data.simpan()
-	return {"judul": _judul(res), "baris": baris, "koin": koin}
+	return {"judul": _judul(res), "baris": baris, "koin": koin, "xp": xp}
 
 func _lawan_kode() -> String:
 	if _match != null and _match.teams.size() > 1:
 		return String(_match.teams[1].get("kode", ""))
 	return ""
+
+# ------------------------------------------------------------------ tantangan
+var _babak := -1
+
+func _lawan_babak(i: int) -> Dictionary:
+	var b: Dictionary = Jenjang.BABAK[i]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = i
+	var o := Data.lawan(b["lawan"][0], b["lawan"][1], rng)
+	o["kekuatan"] = b["kuat"]
+	o["gaya"] = b["gaya"]
+	return o
+
+func _scr_tantangan() -> void:
+	var vs := _vs()
+	if _babak < 0:
+		_babak = Data.babak_berikut()
+	_redupkan(0.55, 0.45)
+	_top_bar("Tantangan")
+	var n: int = Jenjang.BABAK.size()
+	var hal := _babak / 10
+	# sepuluh babak per lapangan
+	var pil := _baris(8)
+	for g in 3:
+		var b := UI.button(["Gang", "GOR", "Arena"][g], UI.KUNYIT if g == hal else UI.KAIN, Vector2(130, 54), 20)
+		b.pressed.connect(func() -> void:
+			_babak = clampi(Data.babak_berikut() if Data.babak_berikut() / 10 == g else g * 10, 0, n - 1)
+			show_screen("tantangan"))
+		pil.add_child(b)
+	var tb := _baris(6)
+	tb.add_child(UI.icon("bintang", 34, UI.KUNYIT))
+	var tl := UI.judul("%d/%d" % [Data.total_bintang(), n * 3], 24, UI.KAIN)
+	tb.add_child(tl)
+	pil.add_child(tb)
+	_taruh(pil, Vector2(24, 96))
+	var kisi := GridContainer.new()
+	kisi.columns = 5
+	kisi.add_theme_constant_override("h_separation", 12)
+	kisi.add_theme_constant_override("v_separation", 14)
+	for i in range(hal * 10, hal * 10 + 10):
+		kisi.add_child(_petak_babak(i))
+	_taruh(kisi, Vector2(24, 172))
+	# rincian babak terpilih
+	var d: Dictionary = Jenjang.BABAK[_babak]
+	var opp := _lawan_babak(_babak)
+	var lebar := vs.x - 24 - 648 - 24
+	var p := UI.panel(UI.KAIN, 12, 20)
+	p.custom_minimum_size = Vector2(lebar, 0)
+	var v := _kolom(10)
+	p.add_child(v)
+	v.add_child(UI.judul(String(d["nama"]), 28, UI.CABAI if d.get("jago", false) else UI.TINTA))
+	v.add_child(_lawan_baris(opp, 60, 22))
+	var kr := _baris(10)
+	kr.add_child(UI.label("Kekuatan", 17, Color(UI.TINTA, 0.7)))
+	var kb := _batang(float(d["kuat"]), UI.CABAI, 12)
+	kb.custom_minimum_size.x = 150
+	kb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	kr.add_child(kb)
+	kr.add_child(UI.label("%d:%02d" % [int(d["detik"]) / 60, int(d["detik"]) % 60], 17))
+	if d["skor"] != [0, 0]:
+		kr.add_child(UI.label("Mulai %d-%d" % d["skor"], 17, UI.CABAI))
+	v.add_child(kr)
+	for k in 3:
+		var h := _baris(10)
+		h.add_child(UI.icon("bintang", 30, UI.KUNYIT if Data.bintang_babak(_babak) > k else UI.REDUP))
+		h.add_child(UI.label(Jenjang.teks(d["syarat"][k]), 20))
+		v.add_child(h)
+	var hd := _baris(8)
+	hd.add_child(UI.label("Tiap bintang baru", 17, Color(UI.TINTA, 0.7)))
+	hd.add_child(UI.coin_row(Jenjang.hadiah_bintang(_babak), 20))
+	v.add_child(hd)
+	var buka := Data.babak_terbuka(_babak)
+	var go := UI.button("MAIN" if buka else "Terkunci", UI.CABAI if buka else UI.REDUP, Vector2(0, 72), 30)
+	go.add_theme_font_override("font", UI.JUDUL)
+	go.disabled = not buka
+	go.pressed.connect(func() -> void: _main_babak(_babak))
+	v.add_child(go)
+	_taruh(p, Vector2(648, 96))
+
+func _petak_babak(i: int) -> Button:
+	var d: Dictionary = Jenjang.BABAK[i]
+	var buka := Data.babak_terbuka(i)
+	var jago: bool = d.get("jago", false)
+	var col: Color = UI.REDUP if not buka else (UI.CABAI if jago else UI.LANGIT)
+	if i == _babak:
+		col = UI.KUNYIT
+	var b := UI.button("", col, Vector2(108, 118), 30)
+	var v := _kolom(4)
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.offset_bottom = -6
+	var tengah: Control
+	if buka:
+		tengah = UI.judul(str(i + 1), 32, UI.TINTA if i == _babak else UI.KAIN)
+		(tengah as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	else:
+		tengah = UI.icon("kunci", 40, Color(UI.TINTA, 0.4))
+		tengah.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(tengah)
+	var h := _baris(2)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	for k in 3:
+		h.add_child(UI.icon("bintang", 26, UI.TINTA if Data.bintang_babak(i) > k and i == _babak else (UI.KUNYIT if Data.bintang_babak(i) > k else Color(UI.TINTA, 0.28))))
+	v.add_child(h)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for x in v.find_children("*", "Control", true, false):
+		x.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(v)
+	b.pressed.connect(func() -> void:
+		_babak = i
+		show_screen("tantangan"))
+	return b
+
+func _main_babak(i: int, extra := {}) -> void:
+	var b: Dictionary = Jenjang.BABAK[i]
+	var me := Data.tim_laga(Data.tim)
+	var opp := _siapkan_lawan(me, Data.tim_laga(_lawan_babak(i)))
+	var cfg := {"mode": "laga", "tim": [me, opp], "lapangan": Jenjang.lapangan(i), "babak": i, "babak_detik": float(b["detik"]),
+		"kembali": "tantangan", "hasil_cb": _hasil_babak.bind(i)}
+	cfg.merge(extra, true)
+	start_match(cfg)
+
+func _hasil_babak(res: Dictionary, i: int) -> Dictionary:
+	var xp := _catat_laga(res)
+	var s: Array = res["skor"]
+	var b: Dictionary = Jenjang.BABAK[i]
+	var dapat := Jenjang.nilai(i, s, res["stats"])
+	var koin := Data.hasil_babak(i, dapat)
+	if dapat[0]:
+		_babak = mini(i + 1, Jenjang.BABAK.size() - 1)
+	var isi := []
+	for k in 3:
+		isi.append([Jenjang.teks(b["syarat"][k]), dapat[k]])
+	return {"judul": "Lulus!" if dapat[0] else "Gagal", "baris": ["%s   %d - %d" % [b["nama"], int(s[0]), int(s[1])]], "koin": koin, "xp": xp, "bintang": isi}
 
 # ------------------------------------------------------------------ tanding cepat
 func _daftar_lawan() -> Array:
@@ -719,7 +888,7 @@ func _scr_cepat() -> void:
 	_taruh(p, Vector2(44, 116))
 
 func _hasil_cepat(res: Dictionary) -> Dictionary:
-	_catat_laga(res)
+	var xp := _catat_laga(res)
 	var s: Array = res["skor"]
 	var koin := 10 + int(s[0]) * 5
 	if s[0] > s[1]:
@@ -728,7 +897,7 @@ func _hasil_cepat(res: Dictionary) -> Dictionary:
 		koin += 20
 	Data.koin += koin
 	Data.simpan()
-	return {"judul": _judul(res), "baris": ["%s %d - %d %s" % [Data.tim.get("kode", ""), int(s[0]), int(s[1]), _lawan_kode()]], "koin": koin}
+	return {"judul": _judul(res), "baris": ["%s %d - %d %s" % [Data.tim.get("kode", ""), int(s[0]), int(s[1]), _lawan_kode()]], "koin": koin, "xp": xp}
 
 # ------------------------------------------------------------------ latihan
 func _scr_latihan() -> void:
@@ -772,7 +941,7 @@ func _main_latihan(jenis: String, extra := {}) -> void:
 		var bonus := Data.rekor_latihan(jenis, skor)
 		var baris := ["Skor %d" % skor]
 		baris.append("Rekor baru!" if skor > lama else "Rekor %d" % lama)
-		return {"judul": "Selesai", "baris": baris, "koin": bonus}
+		return {"judul": "Selesai", "baris": baris, "koin": bonus, "xp": Data.tambah_xp(10 + skor * 3)}
 	start_match(cfg)
 
 # ------------------------------------------------------------------ tim saya
@@ -790,8 +959,8 @@ func _scr_tim() -> void:
 	_screen.add_child(putar)
 	_top_bar("Tim saya")
 	var tabs := _baris(8)
-	for i in 3:
-		var b := UI.button(["Seragam", "Pemain", "Latih tim"][i], UI.KUNYIT if i == _tab_tim else UI.KAIN, Vector2(150, 54), 20)
+	for i in 4:
+		var b := UI.button(["Seragam", "Pemain", "Latih tim", "Jurus"][i], UI.KUNYIT if i == _tab_tim else UI.KAIN, Vector2(150, 54), 20)
 		b.pressed.connect(func() -> void:
 			Data.simpan()
 			_tab_tim = i
@@ -805,6 +974,8 @@ func _scr_tim() -> void:
 			p.add_child(_tab_seragam())
 		1:
 			p.add_child(_tab_pemain())
+		3:
+			p.add_child(_tab_jurus())
 		_:
 			p.add_child(_tab_latih())
 	_taruh(p, Vector2(24, 160))
@@ -956,6 +1127,49 @@ func _tab_latih() -> Control:
 		v.add_child(h)
 	return v
 
+## Jurus terbuka lewat level. Petaknya sedikit, jadi harus memilih yang cocok dengan cara mainmu.
+func _tab_jurus() -> Control:
+	var v := _kolom(8)
+	var petak := Jenjang.petak(Data.level)
+	var ket := "Terpasang %d dari %d petak." % [Data.jurus.size(), petak] if petak > 0 else "Petak jurus pertama terbuka di level %d." % Jenjang.PETAK[0]
+	if petak > 0 and petak < Jenjang.PETAK.size():
+		ket += " Petak berikutnya di level %d." % Jenjang.PETAK[petak]
+	v.add_child(UI.label(ket, 17, Color(UI.TINTA, 0.7)))
+	var kisi := GridContainer.new()
+	kisi.columns = 2
+	kisi.add_theme_constant_override("h_separation", 10)
+	kisi.add_theme_constant_override("v_separation", 8)
+	v.add_child(kisi)
+	for j in Jenjang.JURUS:
+		var d: Dictionary = Jenjang.JURUS[j]
+		var buka := Data.jurus_terbuka(j)
+		var pakai: bool = Data.jurus.has(j)
+		var b := UI.button("", UI.KUNYIT if pakai else (Color.WHITE if buka else UI.REDUP), Vector2(306, 80), 18)
+		var h := _baris(10)
+		h.set_anchors_preset(Control.PRESET_FULL_RECT)
+		h.offset_left = 12
+		h.offset_right = -8
+		h.offset_bottom = -6
+		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var ic := UI.icon(d["ikon"] if buka else "kunci", 38, UI.CABAI if buka else Color(UI.TINTA, 0.45))
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(ic)
+		var k := _kolom(0)
+		k.alignment = BoxContainer.ALIGNMENT_CENTER
+		k.add_child(UI.label(d["nama"], 19))
+		k.add_child(_paragraf(d["arti"] if buka else "Terbuka di level %d" % int(d["level"]), 14, Color(UI.TINTA, 0.75), 226))
+		h.add_child(k)
+		for n in h.find_children("*", "Control", true, false):
+			n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(h)
+		b.pressed.connect(func() -> void:
+			if Data.pasang_jurus(j):
+				show_screen("tim")
+			else:
+				toast("Lepas satu jurus dulu" if buka and petak > 0 else "Terbuka di level %d" % maxi(int(d["level"]), Jenjang.PETAK[0])))
+		kisi.add_child(b)
+	return v
+
 func _swatches(key: String) -> HBoxContainer:
 	var h := _baris(8)
 	h.add_child(_judul_baris(""))
@@ -1067,6 +1281,6 @@ func _on_keluar(tujuan: String) -> void:
 				_match = null
 			start_match(c)
 		"lanjut":
-			show_screen("karier")
+			show_screen(String(_last_cfg.get("kembali", "karier")))
 		_:
 			show_screen("beranda")

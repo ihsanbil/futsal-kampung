@@ -23,6 +23,15 @@ float garis_di(float d, float w) {
 	return 1.0 - smoothstep(w - a, w + a, abs(d));
 }
 
+// Penggambar cadangan (OpenGL) tidak mengubah susunan tekstur ke warna linear.
+vec3 lurus(vec3 c) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return pow(c, vec3(2.2));
+#else
+	return c;
+#endif
+}
+
 void vertex() {
 	p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 }
@@ -64,8 +73,8 @@ void fragment() {
 	// gelap di pinggir supaya mata tertarik ke tengah
 	c *= 1.0 - 0.22 * smoothstep(9.0, 26.0, length(p * vec2(0.62, 1.0)));
 	// butir semen, bekas gesekan sepatu, dan debu; dua ukuran supaya ulangannya tidak kelihatan
-	vec3 t1 = texture(warna_bahan, vec3(p / 3.7, 1.0)).rgb;
-	vec3 t2 = texture(warna_bahan, vec3(p.yx / 9.1 + 0.3, 1.0)).rgb;
+	vec3 t1 = lurus(texture(warna_bahan, vec3(p / 3.7, 1.0)).rgb);
+	vec3 t2 = lurus(texture(warna_bahan, vec3(p.yx / 9.1 + 0.3, 1.0)).rgb);
 	vec3 r1 = texture(rupa_bahan, vec3(p / 3.7, 1.0)).rgb;
 	c *= mix(vec3(1.0), t1 * t2 * 21.8, kasar * 0.8);
 	c = mix(c, vec3(0.30, 0.22, 0.15), kasar * 0.30 * smoothstep(0.42, 0.75, n2 * 0.6 + n1 * 0.4) * (1.0 - 0.6 * di));

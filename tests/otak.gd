@@ -1,0 +1,98 @@
+extends Node
+## Teman satu tim tidak boleh melamun: ada yang menekan walau pemain yang kamu pegang diam, dua orang saat diminta,
+## kendali pindah sendiri saat bertahan, dan semua formasi menempati lapangan dengan benar.
+const Match = preload("res://scripts/match.gd")
+const Taktik = preload("res://scripts/taktik.gd")
+var salah := 0
+var m
+
+func _laga(taktik := {}) -> void:
+	if m != null:
+		m.free()
+	var aku := Data.tim_laga(Data.tim_awal())
+	aku["taktik"] = Taktik.sah(taktik)
+	m = Match.new({"mode": "laga", "lapangan": "gang", "tim": [aku, Data.tim_laga(Data.lawan(3, 1, RandomNumberGenerator.new()))]})
+	add_child(m)
+	m.set_process(false)
+	m._on_press("oper")
+
+## Lawan membawa bola di titik ini; pemain yang kamu pegang jauh dan stiknya tidak disentuh.
+func _dibawa_lawan(pos: Vector3):
+	for f in 40:
+		await get_tree().physics_frame
+	m._antre.clear()
+	m.state = "play"
+	for p in m.players:
+		p.siap = false
+	var c = m.role_of(1, 3)
+	c.taruh(pos, Vector3(-1, 0, 0))
+	m.ball.place(pos + c.facing * 0.5)
+	m._give(c)
+	m.human = m.role_of(0, 4)
+	m.human.taruh(Vector3(15, 0, 8), Vector3(-1, 0, 0))
+	return c
+
+func _dekat(jarak: float) -> int:
+	return m.team_players[0].filter(func(p) -> bool: return p.role != 0 and m.flat_dist(p.global_position, m.ball.global_position) < jarak).size()
+
+func _ready() -> void:
+	seed(4)
+	_laga()
+	await _dibawa_lawan(Vector3(-3, 0, 3))
+	var pindah := false
+	var t := 0.0
+	while _dekat(2.2) < 1 and t < 4.0:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+	_cek(t < 2.2, "ada teman yang menekan sesudah %.1f detik" % t)
+	for i in 90:
+		pindah = pindah or m.human != m.role_of(0, 4)
+		await get_tree().physics_frame
+	_cek(pindah or m.has_possession(0), "kendali pindah sendiri saat bertahan")
+	_laga()
+	Settings.ganti_otomatis = 0
+	await _dibawa_lawan(Vector3(-3, 0, 3))
+	var awal = m.human
+	var menekan := [0.0, 0.0]      # rata-rata jarak dua teman terdekat ke bola: tanpa dan dengan diminta
+	for minta in 2:
+		if minta == 1:
+			_laga()
+			await _dibawa_lawan(Vector3(-3, 0, 3))
+			awal = m.human
+			m.bantu_tekan[0] = true
+		_cek(m.otak.pengejar(0).size() == 1 + minta, "%d orang ditugasi menekan" % (1 + minta))
+		var n := 0
+		for i in 80:
+			await get_tree().physics_frame
+			if m.ball.holder != null and m.ball.holder.team == 1:
+				var d: Array = m.team_players[0].filter(func(p) -> bool: return p.role != 0).map(func(p) -> float: return m.flat_dist(p.global_position, m.ball.global_position))
+				d.sort()
+				menekan[minta] += d[1]
+				n += 1
+		menekan[minta] /= maxi(n, 1)
+		_cek(m.human == awal, "ganti otomatis dimatikan: kendali tetap")
+	_cek(menekan[1] < menekan[0], "orang kedua lebih dekat saat diminta: %.1f m, tanpa diminta %.1f m" % [menekan[1], menekan[0]])
+	Settings.ganti_otomatis = 1
+	for f in Taktik.FORMASI:
+		_laga({"formasi": f, "tekanan": 2, "garis": 2, "tempo": 2})
+		var sah := true
+		for r in 5:
+			var k: Vector2 = m.tempat_mulai(0, r)
+			var j: Vector2 = m.tempat_jaga(0, r)
+			sah = sah and k.x < 0.0 and absf(k.y) < 9.5 and j.x > -19.5 and j.x < 8.0 and absf(j.y) < 9.5
+		for i in 240:
+			await get_tree().physics_frame
+		var rapat := 99.0
+		for a in m.team_players[0]:
+			for b in m.team_players[0]:
+				if a != b:
+					rapat = minf(rapat, m.flat_dist(a.global_position, b.global_position))
+		_cek(sah and rapat > 0.5, "formasi %s: jarak antarkawan terdekat %.1f m" % [f, rapat])
+	_cek(Taktik.sah({"formasi": "9-9", "tekanan": 77, "tempo": "x"}) == {"formasi": "1-2-1", "tekanan": 2, "tempo": 1, "garis": 1}, "taktik rusak dirapikan")
+	print("OTAK: SELESAI, salah %d" % salah)
+	get_tree().quit(1 if salah > 0 else 0)
+
+func _cek(ok: bool, n: String) -> void:
+	print("  " if ok else "  GAGAL ", n)
+	if not ok:
+		salah += 1

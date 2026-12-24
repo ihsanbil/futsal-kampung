@@ -1,5 +1,10 @@
 Unduh file APK di bawah, lalu pasang di HP atau tablet Android (7.0 ke atas, RAM 4 GB ke atas). Bisa langsung menimpa versi lama.
 
+- Gambar tidak lagi burik: ketajaman naik sendiri lagi begitu HP-nya sanggup
+- Layar Grafis baru: Rendah sampai Ultra, batas fps, ketajaman, bayangan, penonton, dan tombol yang memilihkan setelan untuk HP kamu
+- Teman satu tim ikut menekan, pulang cepat, dan menjemput operan saat kamu terjepit
+- Pemain yang kamu pegang pindah sendiri ke yang terdekat saat bertahan. Bisa dimatikan di Atur
+- Formasi 1-2-1, 2-2, 3-1, 4-0 dan taktik, bisa diganti di Tim saya atau saat jeda. Lawan juga memakainya
 - Rambut pemain tidak lagi melar jadi garis hitam di mode ringan
 - Laga lebih ringan digambar, terutama di HP yang tadinya tersendat
 - Lebih ringan, dan jalan di HP yang grafisnya lemah

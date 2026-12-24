@@ -17,6 +17,7 @@ uniform float aus = 0.5;
 uniform bool kayu = false;
 uniform float kilap = 0.7;
 uniform float gedung = 0.0;           // 1: pantulan papan iklan dan lampu atap, garis bangku cadangan
+uniform bool memantul = true;
 uniform float retak = 0.0;            // 1: semen tua yang retak dan terkelupas
 uniform sampler2D retakan : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float tepi_luar = 100.0;      // di luar ini lantai beton gedung
@@ -103,7 +104,7 @@ void fragment() {
 	ALBEDO = c;
 	ROUGHNESS = clamp(mix(0.95, kilap, 1.0 - kupas) + (r1.b - 0.8) * 0.6 * kasar, 0.2, 1.0);
 	SPECULAR = kayu ? 0.45 : 0.25;
-	if (gedung > 0.5) {
+	if (gedung > 0.5 && memantul) {
 		// pantulan murah: sinar pantul dihitung ke bidang papan iklan dan ke deretan lampu atap
 		vec3 dari = vec3(p.x, 0.0, p.y);
 		vec3 v = normalize(dari - CAMERA_POSITION_WORLD);

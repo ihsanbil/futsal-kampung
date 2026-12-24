@@ -105,6 +105,7 @@ func _ready() -> void:
 		_bola_ke(g, Vector3.ZERO, Vector3(1, 0, 0))
 		o.taruh(Vector3(1.5, 0, 0), Vector3(-1, 0, 0))
 		o.tackle_cool = 9.0
+		m._bahu_t = m._t + 5.0      # adu bahu itu aturan lain, hasilnya diundi; di sini yang diuji gocekannya
 		if u[0] == "menjulur":
 			o.rebut_t = 0.26
 		elif u[0] == "menyerbu":

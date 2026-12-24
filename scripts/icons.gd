@@ -111,6 +111,10 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 		"silang":
 			_line(ci, c, s, [Vector2(-0.3, -0.3), Vector2(0.3, 0.3)], col, 0.13)
 			_line(ci, c, s, [Vector2(0.3, -0.3), Vector2(-0.3, 0.3)], col, 0.13)
+		"susun":
+			for q in [Vector2(0, -0.32), Vector2(-0.3, 0.0), Vector2(0.3, 0.0), Vector2(0, 0.32)]:
+				ci.draw_circle(c + q * s, 0.11 * s, col)
+			_line(ci, c, s, [Vector2(0, -0.32), Vector2(-0.3, 0.0), Vector2(0, 0.32), Vector2(0.3, 0.0), Vector2(0, -0.32)], col, 0.045)
 		"piala":
 			_poly(ci, c, s, [Vector2(-0.3, -0.4), Vector2(0.3, -0.4), Vector2(0.24, -0.05), Vector2(0.08, 0.1), Vector2(0.08, 0.26), Vector2(0.22, 0.38), Vector2(-0.22, 0.38), Vector2(-0.08, 0.26), Vector2(-0.08, 0.1), Vector2(-0.24, -0.05)], col)
 			ci.draw_arc(c + Vector2(-0.3, -0.24) * s, 0.12 * s, PI * 0.5, PI * 1.5, 12, col, 0.06 * s, true)

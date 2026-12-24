@@ -592,4 +592,11 @@ func tim_laga(t: Dictionary) -> Dictionary:
 		"kaos": warna(t.get("kaos", t.get("jersey", "c8102e"))), "gk": warna(t.get("kiper", "1fa34a")),
 		"logo_bentuk": int(t.get("logo_bentuk", 0)), "logo_warna": warna(t.get("logo_warna", "f2b705")),
 		"motif": int(t.get("motif", 0)), "tampil": tampil_tim(t), "gocekan": preload("res://scripts/gaya.gd").sah(t.get("gocekan")), "gaya": String(t.get("gaya", "")), "latih": t.get("latih", {}), "jurus": jurus.duplicate() if t.get("id", "") == "kamu" else [], "benih": int(t.get("benih", 0)),
-		"pemain": t.get("pemain", []), "kekuatan": float(t.get("kekuatan", 0.5))}
+		"pemain": t.get("pemain", []), "taktik": preload("res://scripts/taktik.gd").untuk(t), "kekuatan": mutu_teman(t) if t.get("id", "") == "kamu" else float(t.get("kekuatan", 0.5))}
+
+## Temanmu di lapangan makin pintar kalau timnya rajin dilatih.
+func mutu_teman(t: Dictionary) -> float:
+	var n := 0
+	for k in t.get("latih", {}):
+		n += int(t["latih"][k])
+	return minf(0.95, 0.55 + 0.018 * n)

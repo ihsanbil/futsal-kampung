@@ -15,7 +15,7 @@ var _lampu := false        # malam: cahaya dari tiang sorot, arahnya beda di tia
 var _tetap := 0            # banyaknya ruas gawang, tidak pernah berubah
 
 static func perlu() -> bool:
-	return Settings.quality == 0 or RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	return Settings.bayangan == 1 or (Settings.bayangan == 2 and RenderingServer.get_current_rendering_method() == "gl_compatibility")
 
 func siapkan(model: Array, bola: Node3D, venue: String) -> void:
 	_bola = bola

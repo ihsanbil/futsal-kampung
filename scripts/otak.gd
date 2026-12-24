@@ -11,10 +11,13 @@ var _ruang_t := {}
 var _lari := {}                    # pemain -> [sisa detik, titik]: lari setelah mengoper
 var _pegang_t := 0.0
 var _pemegang = null
+var _bantu := {}                   # pemain -> [berlaku sampai, titik]: menjemput operan kawan yang terjepit
 var _sabar := {}                   # pemain -> berapa lama bola sudah terbuka di depannya
 
 func _init(laga) -> void:
 	m = laga
+
+const MAJU := [-3.0, 0.0, 3.5]      # garis bertahan dalam, sedang, maju
 
 func gawang(t: int) -> Vector3:
 	return Vector3(-m.HX * m.attack_sign(t), 0, 0)
@@ -31,7 +34,7 @@ func langkah(dt: float) -> void:
 	for t in 2:
 		_tugas_t[t] -= dt
 		if _tugas_t[t] <= 0.0:
-			_tugas_t[t] = lerpf(0.75, 0.2, m.strength(t))      # tim lemah telat membaca permainan
+			_tugas_t[t] = lerpf(0.6, 0.16, m.nalar(t))      # tim lemah telat membaca permainan
 			_bagi_tugas(t)
 
 ## Dipanggil setiap operan lepas: pengoper langsung lari ke depan minta bola lagi (satu-dua).
@@ -53,7 +56,7 @@ func tempat(p) -> Vector3:
 
 func _dasar_bertahan(p) -> Vector3:
 	var s: float = m.attack_sign(p.team)
-	var d: Vector2 = m.DEF_POS[p.role]
+	var d: Vector2 = m.tempat_jaga(p.team, p.role) + Vector2(MAJU[m.taktik(p.team, "garis")], 0)
 	var b: Vector3 = m.ball.global_position
 	return Vector3(clampf(d.x + b.x * s * 0.38, -17.5, 8.0) * s, 0, clampf(d.y + b.z * 0.3, -8.8, 8.8))
 
@@ -65,11 +68,11 @@ func _bagi_tugas(t: int) -> void:
 	var g := gawang(t)
 	var b: Vector3 = m.ball.global_position
 	var bebas := []
-	var penekan = penekan_bola(t)
+	var penekan := pengejar(t)
 	for p in m.team_players[t]:
-		if p.role != 0 and p != penekan and not m.dikendali(p):
+		if p.role != 0 and not p in penekan and not m.dikendali(p):
 			bebas.append(p)
-	var rapat: bool = m.gaya(t) == "rapat"
+	var rapat: bool = m.taktik(t, "garis") == 0
 	# penutup: di belakang penekan, di garis bola ke gawang
 	var ke := g - b
 	ke.y = 0
@@ -93,9 +96,11 @@ func _bagi_tugas(t: int) -> void:
 		var op: Vector3 = o.global_position
 		var arah := g - op
 		arah.y = 0
-		var renggang: float = lerpf(0.9, 2.6, clampf(m.flat_dist(op, b) / 14.0, 0.0, 1.0)) + 1.5 * (1.0 - m.strength(t))
+		var renggang: float = lerpf(0.9, 2.6, clampf(m.flat_dist(op, b) / 14.0, 0.0, 1.0)) + 1.5 * (1.0 - m.nalar(t))
+		if m.taktik(t, "tekanan") == 2:
+			renggang *= 0.8
 		var jaga := op + arah.normalized() * renggang + (b - op).normalized() * 0.5
-		var batas := -3.0 if rapat else 4.0
+		var batas: float = [-3.0, 4.0, 9.0][m.taktik(t, "garis")]
 		jaga.x = minf(jaga.x * s, batas) * s
 		var q = _terdekat(bebas, jaga, lama)
 		baru[q] = jaga
@@ -139,12 +144,48 @@ func penekan_bola(t: int):
 			# yang sudah tertinggal di belakang bola kurang berguna
 			if m.flat_dist(p.global_position, g) > m.flat_dist(b, g) + 1.0:
 				w += 0.35
+		# pemain yang dipegang orang hanya dihitung kalau memang sedang mengejar
 		if m.dikendali(p):
-			w -= 0.45
+			w += -0.45 if mengejar(p) else 0.9
 		if w < bw:
 			bw = w
 			best = p
 	return best
+
+## Orang yang memegang p sungguh sedang mendatangi bola.
+func mengejar(p) -> bool:
+	var ke: Vector3 = m.ball.global_position - p.global_position
+	ke.y = 0
+	var d := ke.length()
+	return d < 1.6 or p in m.titip or (d < 7.0 and p.move_dir.length() > 0.3 and p.move_dir.normalized().dot(ke / d) > 0.55)
+
+## Yang menekan bola, terdekat lebih dulu. Biasanya satu; dua kalau diminta, kalau taktiknya mengejar terus, atau lawan level Sulit.
+func pengejar(t: int) -> Array:
+	var satu = penekan_bola(t)
+	if satu == null:
+		return []
+	var c = m.ball.holder
+	var out := [satu]
+	if c == null or c.team == t or c.role == 0:
+		return out
+	var b: Vector3 = m.ball.global_position
+	var s: float = m.attack_sign(t)
+	var wilayah: bool = b.x * s < 0.0
+	var dua: bool = m.bantu_tekan[t] or m.taktik(t, "tekanan") == 2 and (wilayah or m.nalar(t) > 0.7) or m.teams[t].get("sulit", false) and (wilayah or absf(b.z) > 6.0)
+	if not dua and not (m.dikendali(satu) and m.flat_dist(satu.global_position, b) > 4.0):
+		return out
+	var best = null
+	var bd: float = 14.0 if m.bantu_tekan[t] else 9.0
+	for p in m.team_players[t]:
+		if p.role == 0 or p == satu or m.dikendali(p) or p.stun > 0.3:
+			continue
+		var d: float = m.flat_dist(p.global_position, b)
+		if d < bd:
+			bd = d
+			best = p
+	if best != null:
+		out.append(best)
+	return out
 
 ## Menyerang: bentuk dasar, lalu tiap pemain bergeser ke ruang yang kosong.
 func _serang(p) -> Vector3:
@@ -153,6 +194,10 @@ func _serang(p) -> Vector3:
 		return _lari[p][1]
 	var b: Vector3 = m.ball.global_position
 	var bx := b.x * s
+	if p.role != 0:
+		var bantu := _bantu_pembawa(p)
+		if bantu != Vector3.INF:
+			return bantu
 	var sisi := -1.0 if p.role == 2 else 1.0
 	var x := 0.0
 	var z := 0.0
@@ -184,10 +229,58 @@ func _serang(p) -> Vector3:
 			if bx > 9.0:
 				x = 14.5
 				z = -signf(b.z) * 0.6
+	match m.taktik(p.team, "formasi"):
+		"2-2":
+			if p.role == 3:      # bek kedua, sejajar fixo di sisi seberangnya
+				x = bx - 5.0
+				z = 3.4 if b.z < 2.0 else -1.0
+			elif p.role == 1:
+				z = -3.4 if b.z > -2.0 else 1.0
+			elif p.role == 4 and bx < 9.0:
+				z = 5.2 if b.z < 3.0 else 0.0
+		"3-1":
+			if p.role in [2, 3] and bx < 8.0:
+				x = minf(x, bx - 1.0)
+		"4-0":
+			if p.role == 4 and bx < 9.0:
+				# datang menjemput bola, dan ruang di belakangnya dimasuki bergantian
+				x = bx + 1.5
+				z = -signf(b.z + 0.01) * 2.2
+			elif p.role in [2, 3] and bx < 7.0 and int(m._t / 4.0) % 2 == p.role - 2:
+				x = bx + 7.0
+				z = sisi * 4.0
+	if m.taktik(p.team, "garis") == 2 and p.role == 1:
+		x += 2.0
 	x += sin(m._t * 0.7 + p.role * 2.1 + p.team) * 0.9
 	z += sin(m._t * 0.55 + p.role * 1.3 + p.team * 2.0) * 0.8
 	var dasar := Vector3(clampf(x, -17.0, 18.0) * s, 0, clampf(z, -8.7, 8.7))
 	return dasar + _cari_ruang(p, dasar)
+
+## Pembawa bola terjepit: kawan terdekat mendekat dan membuka diri untuk dioper.
+func _bantu_pembawa(p) -> Vector3:
+	var c = m.ball.holder
+	if c == null or c.team != p.team or c == p or m.state != "play" or m.openness(c.global_position, p.team) > 2.3:
+		return Vector3.INF
+	var cp: Vector3 = c.global_position
+	for k in m.team_players[p.team]:
+		if k.role != 0 and k != c and k != p and not m.dikendali(k) and m.flat_dist(k.global_position, cp) < m.flat_dist(p.global_position, cp):
+			return Vector3.INF
+	if _bantu.get(p, [0.0])[0] > m._t:
+		return _bantu[p][1]
+	var s: float = m.attack_sign(p.team)
+	var best := Vector3.INF
+	var bs := -99.0
+	for i in 8:
+		var a := TAU * i / 8.0
+		var q := cp + Vector3(cos(a), 0, sin(a)) * 5.0
+		if absf(q.x) > 18.3 or absf(q.z) > 9.0:
+			continue
+		var n: float = minf(m.lane_free(cp, q, p.team), 2.5) + minf(m.openness(q, p.team), 3.5) * 0.7 - m.flat_dist(p.global_position, q) * 0.22 + cos(a) * s * 0.2
+		if n > bs:
+			bs = n
+			best = q
+	_bantu[p] = [m._t + 0.35, best]
+	return best
 
 func _cari_ruang(p, dasar: Vector3) -> Vector3:
 	if _ruang_t.get(p, 0.0) > m._t:
@@ -210,7 +303,8 @@ func _cari_ruang(p, dasar: Vector3) -> Vector3:
 	return best
 
 # ------------------------------------------------------------------ satu pemain
-func pemain(p, berpikir: bool, penekan) -> void:
+## urut: ke berapa ia menekan bola, -1 kalau bukan tugasnya.
+func pemain(p, berpikir: bool, urut: int) -> void:
 	var ball = m.ball
 	if m.is_locked(p):
 		p.move_dir = Vector3.ZERO
@@ -218,7 +312,7 @@ func pemain(p, berpikir: bool, penekan) -> void:
 			bola_mati(p)
 		return
 	if m.state == "kickoff":
-		var kp: Vector2 = m.KICKOFF_POS[p.role]
+		var kp: Vector2 = m.tempat_mulai(p.team, p.role)
 		m.go_to(p, Vector3(kp.x * m.attack_sign(p.team), 0, kp.y), 0.6)
 		return
 	if m.state == "setpiece":
@@ -233,15 +327,22 @@ func pemain(p, berpikir: bool, penekan) -> void:
 	if m.pass_target == p and ball.holder == null:
 		m.go_to(p, m._intercept(p), 1.0, true)
 		return
-	if not m.has_possession(p.team) and penekan == p:
-		_tekan(p)
+	if not m.has_possession(p.team) and urut >= 0:
+		_tekan(p, urut)
 		return
+	# operan lawan lewat di dekatnya: potong kalau ia sampai lebih dulu
+	if ball.holder == null and m.pass_target != null and m.pass_target.team != p.team and m.state == "play" and m.nalar(p.team) > 0.62:
+		var titik: Vector3 = m._intercept(p)
+		var d: float = m.flat_dist(p.global_position, titik)
+		if d < 4.5 and d < m.flat_dist(m.pass_target.global_position, titik) * m.nalar(p.team):
+			m.go_to(p, titik, 1.0, true)
+			return
 	var tuju := tempat(p)
 	var s: float = m.attack_sign(p.team)
 	var lari := _lari.has(p)
 	if not m.has_possession(p.team):
 		# bola sudah melewati kita: lari pulang
-		lari = p.global_position.x * s > ball.global_position.x * s + 0.5
+		lari = p.global_position.x * s > ball.global_position.x * s + 0.5 or m.flat_dist(p.global_position, tuju) > 4.5
 	elif tuju.x * s > 16.0:
 		lari = true
 	m.go_to(p, _jauhi_kawan(p, tuju), 0.95 if lari else 0.78, lari)
@@ -258,7 +359,15 @@ func _jauhi_kawan(p, tuju: Vector3) -> Vector3:
 			tuju += (geser / d if d > 0.05 else Vector3(0, 0, 1.0 if p.role % 2 == 0 else -1.0)) * (1.7 - d) * 1.6
 	return tuju
 
-func _tekan(p) -> void:
+## Menempel pembawa bola tanpa merebut; rebutannya tetap keputusan orang yang memegangnya.
+func tempel(p) -> void:
+	var c = m.ball.holder
+	var b: Vector3 = m.ball.global_position
+	var ke := gawang(p.team) - b
+	ke.y = 0
+	m.go_to(p, b + ke.normalized() * 1.0 + Vector3(c.velocity.x, 0, c.velocity.z) * 0.18, 1.0, m.flat_dist(p.global_position, b) > 2.6)
+
+func _tekan(p, urut := 0) -> void:
 	var ball = m.ball
 	var c = ball.holder
 	var b: Vector3 = ball.global_position
@@ -267,7 +376,7 @@ func _tekan(p) -> void:
 		return
 	var g := gawang(p.team)
 	var s: float = m.attack_sign(p.team)
-	if m.gaya(p.team) == "rapat" and b.x * s > 2.0:
+	if m.taktik(p.team, "tekanan") == 0 and b.x * s > 2.0 and not m.bantu_tekan[p.team]:
 		m.go_to(p, b + (g - b).normalized() * 3.4, 0.9)
 		return
 	var ke_gol := (g - b)
@@ -277,6 +386,11 @@ func _tekan(p) -> void:
 	# datang cepat, lalu merendah di antara bola dan gawang sambil menunggu bola lepas dari kaki
 	var jarak: float = 0.5 * (1.0 - m.strength(p.team)) + (0.75 if c.flat_speed() < 2.0 or c.facing.dot(ke_gol) < 0.2 else 0.95)
 	var sasaran := b + ke_gol * jarak + Vector3(c.velocity.x, 0, c.velocity.z) * 0.18
+	if urut == 1:      # orang kedua menutup sisi yang kosong, bukan berdiri di tempat yang sama
+		var sisi := Vector3(-ke_gol.z, 0, ke_gol.x)
+		if sisi.dot(p.global_position - b) < 0.0:
+			sisi = -sisi
+		sasaran = b + (ke_gol * 0.35 + sisi).normalized() * 0.95 + Vector3(c.velocity.x, 0, c.velocity.z) * 0.18
 	m.go_to(p, sasaran, 1.0, db > 2.6)
 	if m.state != "play" or p.tackle_cool > 0.0 or p.stun > 0.0:
 		return
@@ -421,9 +535,10 @@ func pembawa(p) -> void:
 		butuh = 0.09
 	if _pegang_t > 2.6:
 		butuh -= 0.06
+	butuh += [0.05, 0.0, -0.05][m.taktik(t, "tempo")]
 	if gaya == "oper":
 		butuh -= 0.05
-	if best != null and no > butuh and _pegang_t > lerpf(0.5, 0.25, mutu):
+	if best != null and no > butuh and _pegang_t > lerpf(0.5, 0.25, mutu) * [1.5, 1.0, 0.6][m.taktik(t, "tempo")]:
 		var arah: Vector3 = (best.global_position - pos).normalized()
 		m.do_pass(p, arah, jenis, best)
 		return

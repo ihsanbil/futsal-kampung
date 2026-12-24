@@ -43,6 +43,10 @@ static func lemah(kartu: String, ram_gb: float) -> bool:
 	var k := _kelas(kartu)
 	return k[1] < 612 if k[0] == "adreno" else k[1] < 57
 
+## Setelan yang pas untuk HP ini, sebelum diukur.
+static func anjuran(kartu: String, ram_gb: float) -> int:
+	return 0 if lemah(kartu, ram_gb) else (2 if kuat(kartu, ram_gb) else 1)
+
 static func _kelas(kartu: String) -> Array:
 	var n := kartu.to_lower()
 	if n.contains("immortalis") or n.contains("xclipse"):
@@ -60,14 +64,16 @@ func mulai(kartu: String, ram_gb: float) -> void:
 		if c.get_value("jaga", "vulkan", false):
 			gagal = true
 		elif Settings.quality > 0:
-			Settings.quality = 0
+			Settings.pilih_grafis(0)
 			Settings.save_settings()
 		else:
-			Settings.hemat = 3
+			Settings.tangga = 7
 			Settings.save_settings()
-	elif not ada and lemah(kartu, ram_gb) and not FileAccess.file_exists(Settings.PATH):
-		Settings.quality = 0
-		Settings.hemat = 1
+	elif not ada and not FileAccess.file_exists(Settings.PATH):
+		Settings.pilih_grafis(anjuran(kartu, ram_gb))
+	elif Settings.pindahan:      # dari versi sebelum layar Grafis
+		Settings.pilih_grafis(mini(anjuran(kartu, ram_gb), 0 if Settings.quality == 0 else 3))
+		Settings.save_settings()
 	_boleh = kuat(kartu, ram_gb) and not gagal
 	c.set_value("jaga", "gagal", versi if gagal else "")
 	c.set_value("jaga", "vulkan", vulkan)

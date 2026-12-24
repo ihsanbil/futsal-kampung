@@ -260,6 +260,7 @@ static func rapikan(t: Dictionary) -> Dictionary:
 			"selebrasi": p["selebrasi"] if preload("res://scripts/selebrasi.gd").DAFTAR.has(p.get("selebrasi")) else ""})
 	var tampil = t.get("tampil")
 	out["tampil"] = []
+	out["taktik"] = preload("res://scripts/taktik.gd").sah(t.get("taktik"))
 	out["gocekan"] = preload("res://scripts/gaya.gd").sah(t.get("gocekan"))
 	for i in 5:
 		var d := {}

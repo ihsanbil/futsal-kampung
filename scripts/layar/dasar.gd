@@ -1,0 +1,220 @@
+extends Control
+## Dasar semua layar menu: kepala dengan judul dan tab, panel kaca, tombol utama di kanan bawah, dan petunjuk stik di kaki.
+## Ukuran rancangan 1280x720; di HP lebar ruang tambahannya ada di kanan.
+
+const UI = preload("res://scripts/ui.gd")
+const Kaca = preload("res://scripts/kaca.gd")
+const IconButton = preload("res://scripts/icon_button.gd")
+const Logo = preload("res://scripts/logo.gd")
+const TEPI := 40.0
+
+var app                       # main.gd
+var w := 1280.0
+var h := 720.0
+var _tab := []                # [banyaknya, sekarang, panggilan]
+var _kaki: Control
+
+## Diisi tiap layar.
+func isi() -> void:
+	pass
+
+func siapkan(aplikasi) -> void:
+	app = aplikasi
+	size = app._vs()
+	w = size.x
+	h = size.y
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	isi()
+
+func ulang() -> void:
+	app.show_screen(app._last_screen)
+
+# ------------------------------------------------------------------ susunan
+func taruh(c: Control, pos: Vector2, ukuran := Vector2.ZERO) -> Control:
+	c.position = pos
+	if ukuran != Vector2.ZERO:
+		c.custom_minimum_size = ukuran
+		c.size = ukuran
+	add_child(c)
+	return c
+
+static func kolom(jarak := 8) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", jarak)
+	return v
+
+static func baris(jarak := 8) -> HBoxContainer:
+	var b := HBoxContainer.new()
+	b.add_theme_constant_override("separation", jarak)
+	return b
+
+static func sela(lebar := 0.0, tinggi := 0.0) -> Control:
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if lebar == 0.0 and tinggi == 0.0:
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	c.custom_minimum_size = Vector2(lebar, tinggi)
+	return c
+
+static func tulisan(t: String, ukuran := 18, col := UI.KAIN, judul := false) -> Label:
+	var l := UI.label(t, ukuran, col, false)
+	if judul:
+		l.add_theme_font_override("font", UI.JUDUL)
+	return l
+
+static func paragraf(t: String, ukuran := 17, col := UI.SAMAR) -> Label:
+	var l := tulisan(t, ukuran, col)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return l
+
+static func garis() -> Control:
+	var c := ColorRect.new()
+	c.color = Color(UI.GARIS, 0.45)
+	c.custom_minimum_size = Vector2(0, 1)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
+## Panel di tempat tetap; isinya dimasukkan ke kolom yang dikembalikan.
+func panel(r: Rect2, judul := "", gaya := {}, jarak := 10) -> VBoxContainer:
+	var p := PanelContainer.new()
+	var g := {"sudut": [16.0, 16.0, 16.0, 16.0]}
+	g.merge(gaya, true)
+	p.add_theme_stylebox_override("panel", Kaca.buat(g).isian(18, 14))
+	taruh(p, r.position, r.size)
+	var v := kolom(jarak)
+	p.add_child(v)
+	if judul != "":
+		v.add_child(tulisan(judul.to_upper(), 21, UI.KAIN, true))
+	return v
+
+func kepala(judul: String, sub := "", kanan: Control = null, ke := "beranda") -> void:
+	var b := IconButton.new()
+	b.kind = "kembali"
+	b.bg = UI.KAIN
+	b.pressed.connect(func() -> void: app.show_screen(ke))
+	taruh(b, Vector2(TEPI, 22), Vector2(58, 58))
+	taruh(tulisan(judul.to_upper(), 33, UI.KAIN, true), Vector2(TEPI + 74, 18))
+	if sub != "":
+		taruh(tulisan(sub, 18, UI.SAMAR), Vector2(TEPI + 75, 56))
+	if kanan == null:
+		kanan = koin()
+	add_child(kanan)
+	kanan.reset_size()
+	kanan.position = Vector2(w - TEPI - kanan.get_combined_minimum_size().x, 24)
+
+func koin() -> Control:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", Kaca.buat({"sudut": [8.0, 8.0, 8.0, 8.0]}).isian(14, 6))
+	var b := baris(14)
+	b.add_child(UI.coin_row(Data.koin, 22, UI.EMAS))
+	b.add_child(tulisan("LV %d" % Data.level, 20, UI.KAIN, true))
+	p.add_child(b)
+	return p
+
+## Deretan tab di bawah kepala; L1 dan R1 di stik juga menggesernya.
+func tab(nama: Array, kini: int, pilih: Callable, y := 92.0) -> void:
+	_tab = [nama.size(), kini, pilih]
+	var b := baris(4)
+	b.alignment = BoxContainer.ALIGNMENT_CENTER
+	for i in nama.size():
+		var t := Button.new()
+		t.text = String(nama[i]).to_upper()
+		t.focus_mode = Control.FOCUS_NONE
+		t.add_to_group("pilihan")
+		t.custom_minimum_size = Vector2(0, 44)
+		t.add_theme_font_override("font", UI.JUDUL)
+		t.add_theme_font_size_override("font_size", 20)
+		for k in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color", "font_focus_color"]:
+			t.add_theme_color_override(k, UI.KAIN if i == kini else UI.SAMAR)
+		var g = Kaca.buat({"atas": Color(UI.KUNYIT, 0.10), "bawah": Color(UI.KUNYIT, 0.34), "tepi": Color(UI.KUNYIT, 0.0), "tebal": 0.0, "sudut": [0.0, 0.0, 0.0, 0.0], "miring": 8.0} if i == kini else {"atas": Color(0, 0, 0, 0), "bawah": Color(0, 0, 0, 0), "tebal": 0.0})
+		for k in ["normal", "hover", "pressed", "hover_pressed"]:
+			t.add_theme_stylebox_override(k, g.isian(20, 6))
+		t.pressed.connect(func() -> void:
+			Suara.main("klik", 0.5)
+			pilih.call(i))
+		b.add_child(t)
+	add_child(b)
+	b.reset_size()
+	b.position = Vector2(maxf(TEPI, (w - b.get_combined_minimum_size().x) * 0.5), y)
+	var gr := garis()
+	taruh(gr, Vector2(TEPI, y + 45), Vector2(w - TEPI * 2.0, 1))
+	move_child(gr, 0)
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventJoypadButton and e.pressed and not _tab.is_empty() and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+		get_viewport().set_input_as_handled()
+		_tab[2].call(wrapi(_tab[1] + (1 if e.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1), 0, _tab[0]))
+
+## Tombol besar di kanan bawah: tepi biru ke jingga.
+func utama(t: String, sub: String, tekan: Callable, r := Rect2()) -> Button:
+	if r.size == Vector2.ZERO:
+		r = Rect2(w - TEPI - 310, h - 98, 310, 76)
+	var b := tombol_utama(t, sub, tekan)
+	taruh(b, r.position, r.size)
+	return b
+
+static func tombol_utama(t: String, sub: String, tekan: Callable, tinggi := 76.0) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_to_group("pilihan")
+	b.custom_minimum_size = Vector2(0, tinggi)
+	for k in [["normal", 0.0], ["hover", 0.0], ["pressed", 0.12], ["hover_pressed", 0.12], ["disabled", 0.0]]:
+		var g = Kaca.buat({"atas": Color("2a2430").lightened(k[1]), "bawah": Color("4a2016").lightened(k[1]), "tepi": UI.KUNYIT, "tepi2": UI.CABAI, "tebal": 3.0, "pijar": 7.0, "miring": 18.0, "sudut": [6.0, 6.0, 6.0, 6.0]})
+		if k[0] == "disabled":
+			g.tepi = UI.GARIS
+			g.tepi2 = UI.GARIS
+			g.pijar = 0.0
+			g.bawah = g.atas
+		b.add_theme_stylebox_override(k[0], g)
+	var v := kolom(-4)
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for x in [[t.to_upper(), 28, UI.KAIN, true], [sub, 16, UI.SAMAR, false]]:
+		if x[0] != "":
+			var l := tulisan(x[0], x[1], x[2], x[3])
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(l)
+	b.add_child(v)
+	b.pressed.connect(func() -> void: Suara.main("klik", 0.6))
+	b.pressed.connect(tekan)
+	return b
+
+## Satu baris pilihan: nama di kiri, kotak pilihan di kanan.
+func pilihan(induk: Node, nama: String, isi_: Array, kini: int, pilih: Callable, lebar := 104.0, lebar_nama := 0.0) -> void:
+	var b := baris(8)
+	var l := tulisan(nama, 19)
+	if lebar_nama > 0.0:
+		l.custom_minimum_size.x = lebar_nama
+	else:
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_child(l)
+	for i in isi_.size():
+		var t := UI.button(String(isi_[i]), UI.KUNYIT if i == kini else Color.WHITE, Vector2(lebar, 44), 17)
+		t.pressed.connect(func() -> void: pilih.call(i))
+		b.add_child(t)
+	induk.add_child(b)
+
+## Petunjuk tombol di kaki layar, hanya selama stik dipakai: [[tombol, arti], ...].
+func petunjuk(isi_: Array) -> void:
+	_kaki = Control.new()
+	_kaki.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	taruh(_kaki, Vector2(0, h - 46), Vector2(w, 46))
+	_kaki.draw.connect(func() -> void:
+		if not Pad.aktif:
+			return
+		var x := TEPI
+		for it in isi_:
+			var f := UI.badan(600)
+			var lb := f.get_string_size(it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+			Pad.lambang(_kaki, it[0], Vector2(x + 13, 24), 13)
+			_kaki.draw_string(f, Vector2(x + 34, 30), it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, UI.KAIN)
+			x += lb + 62)
+
+var _pad_lalu := false
+func _process(_dt: float) -> void:
+	if _kaki != null and Pad.aktif != _pad_lalu:
+		_pad_lalu = Pad.aktif
+		_kaki.queue_redraw()

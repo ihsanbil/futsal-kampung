@@ -23,8 +23,7 @@ func _bersih() -> void:
 	for p in [Jaga2.GRAFIS, Jaga2.CATATAN]:
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)
-	Settings.quality = 1
-	Settings.hemat = 0
+	Settings.pilih_grafis(2)
 	Settings.save_settings()
 
 func _ready() -> void:
@@ -52,7 +51,7 @@ func _ready() -> void:
 	a = []
 	for i in 3:
 		a.append(_buka("PowerVR Rogue GE8320", 4.0, i < 2)[0])
-	_cek(a == ["opengl", "opengl", "opengl"] and Settings.quality == 0 and Settings.hemat == 3, "mati mendadak di OpenGL: grafis diturunkan dua kali")
+	_cek(a == ["opengl", "opengl", "opengl"] and Settings.quality == 0 and Settings.tangga == 7, "mati mendadak di OpenGL: grafis diturunkan dua kali")
 	_bersih()
 	print("JAGA: SELESAI, salah %d" % salah)
 	get_tree().quit(1 if salah > 0 else 0)

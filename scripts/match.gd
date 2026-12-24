@@ -29,6 +29,8 @@ const Tamu = preload("res://scripts/tamu.gd")
 const Ulangan = preload("res://scripts/ulangan.gd")
 const Komentar = preload("res://scripts/komentar.gd")
 const Rapor = preload("res://scripts/rapor.gd")
+const Taktik = preload("res://scripts/taktik.gd")
+const PapanTaktik = preload("res://scripts/papan_taktik.gd")
 const Potret = preload("res://scripts/potret.gd")
 const Selebrasi = preload("res://scripts/selebrasi.gd")
 
@@ -41,8 +43,6 @@ const SPOT2 := 10.0           # titik penalti kedua
 const NAPAS_GOCEK := 0.13
 const BATAS_LANGGAR := 3      # pelanggaran ke-4 dan seterusnya di satu babak: tendangan 10 meter
 
-const DEF_POS := [Vector2(-19.0, 0.0), Vector2(-13.5, 0.0), Vector2(-9.0, -5.0), Vector2(-9.0, 5.0), Vector2(-4.0, 0.0)]
-const KICKOFF_POS := [Vector2(-19.0, 0.0), Vector2(-11.0, 0.0), Vector2(-5.5, -5.5), Vector2(-5.5, 5.5), Vector2(-0.7, 0.0)]
 # lama ayunan sebelum kaki menyentuh bola, detik
 const AYUN := {"tumit_oper": 0.14, "rabona_ki": 0.24, "rabona_ka": 0.24, "buta_ki": 0.09, "buta_ka": 0.09, "salto": 0.66, "tembak": 0.12, "oper": 0.09, "lambung": 0.11, "lempar": 0.26}
 const OPER_POS := [Vector2(-19.0, 0.0), Vector2(-9.0, 0.0), Vector2(-2.0, -6.0), Vector2(-2.0, 6.0), Vector2(5.0, 0.0)]
@@ -122,6 +122,7 @@ var _gocek_hasil := []         # [pemain, waktu] terakhir kali lawan kecele
 var _intip := 0.0
 var _tirai := false
 var otak
+var bantu_tekan := [false, false]      # diminta orang yang memegang tim ini: satu teman lagi ikut menekan
 var kiper
 var langgar := [0, 0]          # pelanggaran babak ini
 var geledek_pakai := [false, false]   # sekali saja per laga
@@ -159,6 +160,7 @@ func _ready() -> void:
 	auto = bool(cfg.get("auto", auto))
 	jar = String(cfg.get("jaringan", ""))
 	practice = mode != "laga"
+	Settings.pasang_fps(true)
 	lancar = Lancar.new(get_viewport())
 	teams = cfg.get("tim", [])
 	if teams.size() < 2:
@@ -252,11 +254,11 @@ func _spawn_teams() -> void:
 				p.base_speed *= 1.0 + 0.018 * latih("lari")
 				p.sprint_speed *= 1.0 + 0.018 * latih("lari")
 			else:
-				p.base_speed *= 0.93 + 0.1 * k
-				p.sprint_speed *= 0.93 + 0.1 * k
+				p.base_speed *= 0.89 + 0.14 * k
+				p.sprint_speed *= 0.89 + 0.14 * k
 			players.append(p)
 			team_players[t].append(p)
-			var kp: Vector2 = KICKOFF_POS[r]
+			var kp: Vector2 = tempat_mulai(t, r)
 			p.global_position = Vector3(kp.x * attack_sign(t), 0, kp.y)
 	if not auto or practice:
 		human = role_of(0, 4)
@@ -273,8 +275,29 @@ func jurus(t: int, j: String) -> bool:
 func gaya(t: int) -> String:
 	return String(teams[t].get("gaya", "")) if t == 1 else ""
 
+## Mutu kaki: ketelitian, kecepatan, keberanian merebut.
 func strength(t: int) -> float:
 	return float(teams[t].get("kekuatan", 0.5))
+
+## Mutu kepala: kecepatan membaca permainan. Tim lemah kalah karena kakinya, bukan karena melamun.
+func nalar(t: int) -> float:
+	return lerpf(0.55, 1.0, strength(t))
+
+var _taktik := [{}, {}]
+func taktik(t: int, k: String):
+	if _taktik[t].is_empty():
+		_taktik[t] = Taktik.untuk(teams[t])
+	return _taktik[t][k]
+
+func ganti_taktik(t: int, isi: Dictionary) -> void:
+	teams[t]["taktik"] = Taktik.sah(isi)
+	_taktik[t] = {}
+
+func tempat_mulai(t: int, peran: int) -> Vector2:
+	return Taktik.FORMASI[taktik(t, "formasi")]["mulai"][peran]
+
+func tempat_jaga(t: int, peran: int) -> Vector2:
+	return Taktik.FORMASI[taktik(t, "formasi")]["jaga"][peran]
 
 func _ring(col: Color, r: float) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -606,7 +629,7 @@ func start_kickoff(team: int) -> void:
 	pass_target = null
 	_antre.clear()
 	for p in players:
-		var kp: Vector2 = KICKOFF_POS[p.role]
+		var kp: Vector2 = tempat_mulai(p.team, p.role)
 		p.lapis_lengan = ""
 		p.taruh(Vector3(kp.x * attack_sign(p.team), 0, kp.y), Vector3(attack_sign(p.team), 0, 0))
 	ball.place(Vector3.ZERO)
@@ -1263,26 +1286,58 @@ func _keyboard_dir() -> Vector3:
 	var v := Vector3(x, 0, z)
 	return v.normalized() if v.length() > 0.1 else Vector3.ZERO
 
-func switch_player() -> void:
+## ke: arah dunia yang ditunjuk stik kanan; kosong berarti yang paling berguna mengejar bola.
+func switch_player(ke := Vector3.ZERO) -> void:
 	var best = null
 	var bd := 999.0
+	var s := attack_sign(timku)
 	for p in team_players[timku]:
 		if dikendali(p) or p.role == 0:
 			continue
 		var d := flat_dist(p.global_position, ball.global_position)
+		if ke != Vector3.ZERO and human != null:
+			var ke_p: Vector3 = p.global_position - human.global_position
+			ke_p.y = 0
+			if ke_p.normalized().dot(ke) < 0.35:
+				continue
+			d = ke_p.length() * (2.0 - ke_p.normalized().dot(ke))
+		elif (p.global_position.x - ball.global_position.x) * s > 1.0:
+			d += 2.0      # sudah terlewati bola
 		if d < bd:
 			bd = d
 			best = p
+	_ganti_t[_kend] = 0.0
 	if best != null:
 		if human != null:
 			human.move_dir = Vector3.ZERO
 			human.sprinting = false
 		human = best
 
+## Bertahan: kalau pemain yang dipegang sudah jauh dari kejadian, kendali pindah sendiri ke yang terdekat.
+var titip := [null, null]         # baru dipindah otomatis dan stiknya belum disentuh: badannya tetap menekan bola
+var _ganti_t := [0.0, 0.0]        # sejak pergantian terakhir: aku, teman
+func _ganti_sendiri(dt: float, dir: Vector3) -> void:
+	_ganti_t[_kend] += dt
+	var cara: int = Settings.ganti_otomatis if _kend == 0 else 1
+	if cara == 0 or mode != "laga" or state != "play" or human.stun > 0.0 or human.slide_t > 0.0 or has_possession(timku):
+		return
+	if _ganti_t[_kend] < (1.3 if cara == 1 else 0.7) or otak.mengejar(human):
+		return
+	var dia = otak.penekan_bola(timku)
+	if dia == null or dikendali(dia):
+		return
+	var b: Vector3 = ball.global_position
+	var beda := flat_dist(human.global_position, b) - flat_dist(dia.global_position, b)
+	# stik yang sedang didorong keras tidak direbut begitu saja
+	if beda > (4.5 if cara == 1 else 2.8) + (1.5 if dir.length() > 0.5 else 0.0):
+		switch_player()
+		titip[_kend] = human
+
 func _human_control(dt: float) -> void:
 	if human == null:
 		return
 	var dir := arah_stik()
+	_ganti_sendiri(dt, dir)
 	human.sprinting = Mabar.lari_tamu if _kend == 1 else (hud.is_down("lari") or Input.is_physical_key_pressed(KEY_SHIFT))
 	if is_locked(human) or human == celebrate_p:
 		if dir.length() > 0.2 and human == setpiece_taker and state != "adu_siap" and state != "siap_penalti":
@@ -1293,7 +1348,10 @@ func _human_control(dt: float) -> void:
 		human.sprinting = false
 		if state in ["ambil", "setpiece"]:
 			go_to(human, tempat_mati(human), 0.9, state == "ambil")
+	elif titip[_kend] == human and dir.length() < 0.2 and state == "play" and not has_possession(timku) and ball.holder != null:
+		otak.tempel(human)
 	else:
+		titip[_kend] = null
 		# bola mati lawan: jaga jarak, tidak boleh berdiri di depan penendang
 		if state in ["ambil", "setpiece"] and setpiece_taker != null and setpiece_taker.team != timku:
 			var ke: Vector3 = _tujuan_mati - human.global_position
@@ -2009,7 +2067,7 @@ func _pelanggaran(p, c) -> void:
 # ------------------------------------------------------------------ otak komputer
 func _ai(dt: float) -> void:
 	otak.langkah(dt)
-	var chasers := [otak.penekan_bola(0), otak.penekan_bola(1)]
+	var chasers := [otak.pengejar(0), otak.pengejar(1)]
 	for p in players:
 		# kuda-kuda bertahan saat lawan membawa bola di dekatnya
 		var jauh := flat_dist(p.global_position, ball.global_position)
@@ -2020,7 +2078,7 @@ func _ai(dt: float) -> void:
 		p.pikir_t -= dt
 		var think: bool = p.pikir_t <= 0.0
 		if think:
-			p.pikir_t = rng.randf_range(0.17, 0.27) * lerpf(2.4, 0.8, strength(p.team))
+			p.pikir_t = rng.randf_range(0.17, 0.27) * lerpf(2.0, 0.75, nalar(p.team))
 		if p == celebrate_p:
 			p.move_dir = Vector3.ZERO
 			continue
@@ -2031,7 +2089,7 @@ func _ai(dt: float) -> void:
 			else:
 				p.face_toward(ball.global_position)
 			continue
-		otak.pemain(p, think, chasers[p.team])
+		otak.pemain(p, think, chasers[p.team].find(p))
 
 func _intercept(p) -> Vector3:
 	var b: Vector3 = ball.global_position
@@ -2434,7 +2492,7 @@ func toggle_pause() -> void:
 	var p := not get_tree().paused
 	get_tree().paused = p
 	if p:
-		_pause_panel = _panel("JEDA", [], [["main", "Lanjut", UI.DAUN, toggle_pause], ["kamera", "Kamera", UI.LANGIT, _atur_kamera], ["atur", "Tombol", UI.LANGIT, _atur_tombol], ["ulang", "Ulang", UI.KUNYIT, _restart], ["rumah", "Keluar", UI.CABAI, _quit]])
+		_pause_panel = _panel("JEDA", [], [["main", "Lanjut", UI.DAUN, toggle_pause], ["susun", "Taktik", UI.LANGIT, _atur_taktik], ["kamera", "Kamera", UI.LANGIT, _atur_kamera], ["atur", "Tombol", UI.LANGIT, _atur_tombol], ["ulang", "Ulang", UI.KUNYIT, _restart], ["rumah", "Keluar", UI.CABAI, _quit]])
 	elif _pause_panel != null:
 		_pause_panel.queue_free()
 		_pause_panel = null
@@ -2664,6 +2722,24 @@ func _atur_kamera() -> void:
 			_update_camera(3.0))
 	p.selesai.connect(_tutup_atur)
 
+func _atur_taktik() -> void:
+	if _pause_panel == null:
+		return
+	_buka_atur()
+	var p := PapanTaktik.new()
+	p.isi = Taktik.untuk(teams[0])
+	p.nama = team_players[0].map(func(x) -> String: return x.nama)
+	p.warna = teams[0]["jersey"]
+	p.tombol_selesai = true
+	_lapis_atur.add_child(p)
+	p.reset_size()
+	p.position = Vector2((get_viewport().get_visible_rect().size.x - 690) * 0.5, 110)
+	p.berubah.connect(func(isi: Dictionary) -> void:
+		ganti_taktik(0, isi)
+		Data.tim["taktik"] = isi.duplicate()
+		Data.simpan())
+	p.selesai.connect(_tutup_atur)
+
 ## Menggeser dan mengubah ukuran tombol langsung di atas laga ini.
 func _atur_tombol() -> void:
 	if _pause_panel == null:
@@ -2691,7 +2767,8 @@ func _tutup_atur() -> void:
 
 func _exit_tree() -> void:
 	Mabar.siaran = false
-	get_viewport().scaling_3d_scale = Lancar.batas()
+	Lancar.menu(get_viewport())
+	Settings.pasang_fps(false)
 	Settings.save_settings()
 	Engine.time_scale = 1.0 if not auto else Engine.time_scale
 	Suara.sorak_latar(0.0)

@@ -21,9 +21,18 @@ const LogoGame = preload("res://scripts/logo_game.gd")
 const IconButton = preload("res://scripts/icon_button.gd")
 const Logo = preload("res://scripts/logo.gd")
 const UI = preload("res://scripts/ui.gd")
+const Taktik = preload("res://scripts/taktik.gd")
+const PapanTaktik = preload("res://scripts/papan_taktik.gd")
 
 const PERAN := ["Kiper", "Fixo", "Ala kiri", "Ala kanan", "Pivo"]
 const LAPANGAN_NAMA := {"gang": "Gang sore", "gang_malam": "Gang malam", "gor": "GOR", "arena": "Arena nasional"}
+
+## Layar yang sudah berdiri sendiri di scripts/layar.
+const LAYAR := {"atur": preload("res://scripts/layar/atur.gd"), "grafis": preload("res://scripts/layar/grafis.gd")}
+const TAB_ATUR := ["Permainan", "Tombol", "Grafis"]
+
+func buka_atur(i: int) -> void:
+	show_screen(["atur", "tombol", "grafis"][i])
 
 var _bg: Node3D = null
 var _bg_venue := ""
@@ -80,7 +89,7 @@ func _mundur() -> void:
 		if _match.state != "end":
 			_match.toggle_pause()
 	elif _last_screen != "beranda":
-		show_screen("atur" if _last_screen in ["kamera", "tombol"] else "beranda")
+		show_screen("atur" if _last_screen in ["kamera", "tombol", "taktik"] else "beranda")
 	else:
 		Data.simpan()
 		get_tree().quit()
@@ -163,7 +172,7 @@ func _ensure_bg() -> void:
 	_bg_venue = venue
 	Lapangan.warna_rumah = Data.warna(Data.tim.get("jersey", "c8102e"))
 	Lapangan.build(_bg, Settings.quality, venue)
-	get_viewport().scaling_3d_scale = Lancar.batas()
+	Lancar.menu(get_viewport())
 	Lapangan.set_riuh(0.15)
 	_cam = Camera3D.new()
 	_cam.fov = 38.0
@@ -269,6 +278,14 @@ func show_screen(n: String) -> void:
 		m.visible = n in ["beranda", "karier", "latihan", "tantangan"]
 	if baru:
 		_putar = 0.0
+	if LAYAR.has(n):
+		var l = LAYAR[n].new()
+		_screen.add_child(l)
+		l.siapkan(self)
+		if baru:
+			UI.masuk(l.get_children().filter(func(c: Node) -> bool: return c is Control and not c.has_meta("diam")))
+		_screen.add_child(_toast)
+		return
 	match n:
 		"karier":
 			_scr_karier()
@@ -286,8 +303,6 @@ func show_screen(n: String) -> void:
 			_scr_latihan()
 		"tim":
 			_scr_tim()
-		"atur":
-			_scr_atur()
 		_:
 			_scr_beranda()
 	if baru:
@@ -1229,14 +1244,23 @@ func _scr_tim() -> void:
 	_screen.add_child(putar)
 	_top_bar("Tim saya")
 	var tabs := _baris(7)
-	for i in 6:
-		var b := UI.button(["Seragam", "Pemain", "Latih tim", "Jurus", "Gocekan", "Selebrasi"][i], UI.KUNYIT if i == _tab_tim else UI.KAIN, Vector2(104, 54), 17)
+	for i in [0, 1, 6, 2, 3, 4, 5]:
+		var b := UI.button(["Seragam", "Pemain", "Latih tim", "Jurus", "Gocekan", "Selebrasi", "Taktik"][i], UI.KUNYIT if i == _tab_tim else UI.KAIN, Vector2(90, 54), 16)
 		b.pressed.connect(func() -> void:
 			Data.simpan()
 			_tab_tim = i
 			show_screen("tim"))
 		tabs.add_child(b)
 	_taruh(tabs, Vector2(24, 94))
+	if _tab_tim == 6:
+		var pt := PapanTaktik.new()
+		pt.isi = Taktik.sah(Data.tim.get("taktik"))
+		pt.nama = (Data.tim["pemain"] as Array).map(func(x: Dictionary) -> String: return String(x["nama"]))
+		pt.berubah.connect(func(isi: Dictionary) -> void:
+			Data.tim["taktik"] = isi.duplicate()
+			Data.simpan())
+		_taruh(pt, Vector2(24, 160))
+		return
 	var p := UI.panel(UI.KAIN, 12, 18)
 	p.custom_minimum_size = Vector2(660, 0)
 	match _tab_tim:
@@ -1693,41 +1717,6 @@ func _swatches(key: String) -> HBoxContainer:
 	return h
 
 # ------------------------------------------------------------------ atur
-func _scr_atur() -> void:
-	_redupkan(0.5, 0.0)
-	_top_bar("Atur")
-	var panel := UI.panel(UI.KAIN, 12, 22)
-	var v := _kolom(6)
-	panel.add_child(v)
-	_seg_row(v, "Bantuan bidik", ["Penuh", "Sedang", "Manual"], Settings.assist, func(i: int) -> void: Settings.assist = i)
-	_seg_row(v, "Level komputer", Settings.LEVEL, Settings.level, func(i: int) -> void: Settings.level = i)
-	_seg_row(v, "Lama babak", ["2 menit", "3 menit", "5 menit"], [2, 3, 5].find(Settings.half_minutes), func(i: int) -> void: Settings.half_minutes = [2, 3, 5][i])
-	_seg_row(v, "Suara", ["Mati", "Efek saja", "Komentator"], (2 if Settings.komentar else 1) if Settings.suara else 0, func(i: int) -> void:
-		Settings.suara = i > 0
-		Settings.komentar = i != 1)
-	_seg_row(v, "Ulangan gol", ["Mati", "Nyala"], 1 if Settings.ulangan else 0, func(i: int) -> void: Settings.ulangan = i == 1)
-	_seg_row(v, "Grafis", ["Ringan", "Bagus"], Settings.quality, func(i: int) -> void:
-		Settings.quality = i
-		Settings.skala_3d = 1.0      # nilai ulang kelancarannya dari awal
-		Settings.hemat = 0
-		_bg_venue = "")
-	_seg_row(v, "Nama pemain", ["Mati", "Aktif", "Timku", "Semua"], Settings.nama_pemain, func(i: int) -> void: Settings.nama_pemain = i)
-	for it in [["Kamera", "%s, atur sendiri" % Kamera.NAMA[Settings.kamera], "kamera"], ["Tombol main", "Geser dan atur ukuran", "tombol"]]:
-		var hk := _baris(8)
-		var lk := UI.label(it[0], 21)
-		lk.custom_minimum_size = Vector2(170, 0)
-		hk.add_child(lk)
-		var bk := UI.button(it[1], Color.WHITE, Vector2(364, 48), 18)
-		bk.pressed.connect(show_screen.bind(it[2]))
-		hk.add_child(bk)
-		v.add_child(hk)
-	_seg_row(v, "Tampilkan fps", ["Tidak", "Ya"], 1 if Settings.show_fps else 0, func(i: int) -> void: Settings.show_fps = i == 1)
-	var kaki := _baris(28)
-	kaki.add_child(UI.label("%s  Bilhaqtech" % ProjectSettings.get_setting("application/config/version", ""), 17, Color(UI.TINTA, 0.7)))
-	kaki.add_child(_sosmed(26, Color(UI.TINTA, 0.8), false))
-	v.add_child(kaki)
-	_taruh(panel, Vector2(44, 88))
-
 ## Menata tombol dengan latar lapangan dilihat dari kamera laga.
 func _scr_tombol() -> void:
 	_arahkan_kamera("kamera")
@@ -1781,6 +1770,7 @@ func start_match(cfg: Dictionary) -> void:
 		if not cfg.has("kuat"):
 			cfg["kuat"] = float(cfg["tim"][1].get("kekuatan", 0.5))
 		cfg["tim"][1]["kekuatan"] = Settings.kuat_lawan(cfg["kuat"])
+		cfg["tim"][1]["sulit"] = Settings.level == 2
 	if _layer != null:
 		_layer.queue_free()
 		_layer = null

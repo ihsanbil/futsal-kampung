@@ -19,6 +19,7 @@ var tahan := 0.0
 var t_oper := 0.0
 var hasil := []
 var babak := -1
+var jaga := [[], []]
 
 func _env(n: String, d: String) -> String:
 	return OS.get_environment(n) if OS.get_environment(n) != "" else d
@@ -75,6 +76,14 @@ func _physics_process(dt: float) -> void:
 		p.maju_fase(dt)
 	if m._tirai:
 		m.hud._process(dt)
+	# seberapa rapat komputer menjaga: jarak pemain (yang bukan dipegang orang) terdekat ke pembawa bola lawan
+	var c = m.ball.holder
+	if m.state == "play" and c != null and c.role != 0:
+		var dekat := 99.0
+		for p in m.team_players[1 - c.team]:
+			if p.role != 0 and not m.dikendali(p):
+				dekat = minf(dekat, m.flat_dist(p.global_position, c.global_position))
+		jaga[1 - c.team].append(dekat)
 	if robot != "" and m.human != null:
 		_robot(dt)
 	if m.state != "end":
@@ -89,9 +98,17 @@ func _physics_process(dt: float) -> void:
 	m = null
 	ke += 1
 	if ke >= jumlah * maxi(1, OS.get_environment("BABAK").split(",", false).size()):
+		_ringkas()
 		get_tree().quit()
 	else:
 		_mulai.call_deferred()
+
+func _ringkas() -> void:
+	for t in 2:
+		var a: Array = jaga[t]
+		a.sort()
+		if a.size() > 0:
+			print("JAGA tim%d jarak tengah %.1f m, dalam 2,5 m %d%%" % [t, a[a.size() / 2], 100 * a.filter(func(x: float) -> bool: return x < 2.5).size() / a.size()])
 
 func _tombol(n: String) -> void:
 	m._on_press(n)

@@ -1,0 +1,50 @@
+# Rencana menuju FUTSAL 27
+
+Disepakati 24 Desember 2026. Tiap versi: tes lulus, APK dikirim dulu ke pemilik, rilis publik menunggu izin.
+Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
+
+## 0.9.6: gambar tajam dan otak pemain komputer
+- [x] Ketajaman naik lagi sendiri kalau HP kuat; setelan lama direset sekali; batas terburam dinaikkan; hiasan dikurangi sebelum ketajaman
+- [x] Layar Grafis: Rendah, Sedang, Tinggi, Ultra, atau atur sendiri: batas fps, ketajaman, bayangan, pantulan lapangan, penonton, penghalus tepi, hemat baterai
+- [x] Tombol "Pilihkan yang pas buat HP ini", contoh gambar, fps dan nama kartu grafis. 90/120 fps hanya kalau layarnya mendukung
+- [x] Teman mengejar sendiri kalau pemain manusia tidak mengejar; perintah "teman ikut menekan" (tombolnya di 0.9.7)
+- [x] Teman lebih cepat bereaksi, jaga lebih rapat, segera pulang saat bola hilang, satu teman mendekat saat pembawa bola ditekan
+- [x] Kepintaran teman naik kalau tim dilatih
+- [x] Lawan lemah kalah karena kurang akurat dan kurang cepat, bukan bengong; level Sulit mengepung berdua dan memotong operan
+- [x] Ganti pemain otomatis saat bertahan, bisa dimatikan di Atur
+- [x] Formasi 1-2-1, 2-2, 3-1, 4-0; taktik tekanan, tempo oper, garis bertahan. Lawan juga punya
+- [x] Adu otak lama lawan otak baru di banyak laga; skor tetap wajar
+
+## 0.9.7: stik gaya PES
+- [ ] Bawa bola: X oper pendek, O umpan jauh, kotak tembak, segitiga terobos, L1+segitiga terobos lambung, R1 lari, R2 (+ arah) gocek, stik kanan gocek
+- [ ] Bertahan: tahan X tekan, R1+X kejar sambil lari, O sapu, tahan kotak teman ikut menekan, tahan segitiga kiper maju, R2 kuda-kuda, L1 ganti pemain, stik kanan ganti ke arah itu
+- [ ] O dan segitiga: makin lama ditahan makin jauh, ada bar tenaga
+- [ ] Nama tombol ikut jenis stik (PS atau Xbox). Mabar WiFi memakai aksi yang sama (versi mabar naik)
+- [ ] Layar Kontrol: transparansi tombol, ukuran, susunan siap pakai, coba langsung, jenis analog; tombol layar sentuh tetap
+- [ ] Ubah tombol stik sendiri
+
+## 1.0: FUTSAL 27
+- [ ] Nama, logo, ikon, papan sponsor. Kode aplikasi TETAP com.ihsanbil.futsalkampung supaya progres aman
+- [ ] Gaya neon biru-oranye untuk semua layar: panel kaca gelap, sudut miring menyala, latar arena, baris petunjuk tombol di bawah saat stik dipakai
+- [ ] Menu utama: kartu besar Main, Turnamen, Mabar WiFi, Tim Saya, Latihan & Tantangan, Misi & Hadiah; pemain 3D pegang bola; nama, level, koin, Atur; Bilhaqtech dan sosmed. "Main cepat" lama dihapus
+- [ ] MAIN: pilih cara main (lawan komputer, lawan teman 1 layar, satu tim 1 layar), pilih tim, seragam, lapangan, durasi, level, layar VS, Siap. Pilihan terakhir diingat. Turnamen dan Tantangan juga lewat VS
+- [ ] Main berdua 1 layar: dua stik, atau satu stik + layar sentuh; P1 biru, P2 oranye; stik putus = jeda; dua-duanya tekan Siap
+- [ ] Susunan dan taktik: nilai tiap pemain berpengaruh di laga, 5 cadangan, stamina, formasi, tekanan, tempo, garis bertahan. Bisa langsung Kick Off
+- [ ] Masuk lapangan: dua tim keluar lorong bareng wasit sambil memuat, tips, bisa dilewati
+- [ ] Turun minum dan jeda: statistik, ganti pemain, taktik, ulangan, atur, keluar
+- [ ] Hasil laga: skor + pencetak gol + menit, statistik tim, pemain terbaik 3D, XP dan koin beranimasi, cuplikan semua gol, main lagi
+- [ ] Turnamen: laga berikutnya, bagan besar + piala, klasemen, target turnamen, pencetak gol semua tim, 5 laga terakhir, statistik pemain. Format 8 tim tetap, turnamen berjalan tidak hilang
+- [ ] Tim Saya: seragam kandang/tandang/kiper, 6 bentuk logo + gambar, 10 motif, sepatu dipilih, 3 gaya nomor, tulisan dada, celana dan kaus kaki bergaris, kain mengilap, acak, kembalikan awal; Latih, Jurus, Gocekan, Selebrasi tetap
+- [ ] Edit pemain: sekitar 20 wajah buatan sendiri (MakeHuman CC0), kumis/jenggot, warna kulit, rambut lebih banyak + warnanya, perlengkapan, selebrasi. Contoh foto dikirim ke pemilik dulu
+- [ ] Latihan: menembak dengan sasaran, penalti, giring zig-zag, belajar gocekan, main bebas, tutorial; nilai C sampai S, rekor, hadiah sekali tiap nilai; Tantangan jadi tab
+- [ ] Data pemain disiapkan untuk transfer: umur, posisi, nilai, klub
+
+## 1.1
+- [ ] Transfer: daftar, saringan, detail 3D + segi enam, beli, tawar 3 kali, pemain muda, jual (sisa 8 dan 1 kiper), incaran. Koin saja
+- [ ] Lemari piala: piala 3D, rekor klub, riwayat, target klub
+- [ ] Toko dan jalur hadiah gratis, koin saja
+- [ ] Geser bentuk wajah: rahang, pipi, alis, hidung
+- [ ] Kucing-kucingan, tendangan bebas, taktik bola mati
+
+## Tidak dibuat (sudah disampaikan)
+Liga dan teman online, uang asli, premium pass, mata uang kedua, gaji pemain, chemistry, wajah dari PES atau pemain asli, merek asli, pindai wajah dari foto.

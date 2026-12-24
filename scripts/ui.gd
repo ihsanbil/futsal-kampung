@@ -1,42 +1,36 @@
 extends RefCounted
-## Bahan antarmuka bersama. Bidang polos tanpa bingkai dan tanpa cahaya; yang terpilih merah penuh.
-## Tulisan biasa memakai Plus Jakarta Sans, judul besar Bowlby One.
+## Bahan antarmuka bersama: kaca gelap bergaris neon (kaca.gd). Yang terpilih biru menyala, yang utama jingga.
+## Tulisan biasa memakai Barlow, judul Barlow Semi Condensed.
 
 const Ikon = preload("res://scripts/icons.gd")
-const JUDUL := preload("res://assets/font/BowlbyOne-Regular.ttf")
-const BADAN_DASAR := preload("res://assets/font/PlusJakartaSans.ttf")
+const Kaca = preload("res://scripts/kaca.gd")
+const JUDUL := preload("res://assets/font/barlow-semi-condensed-latin-700-normal.woff2")
+const SERUAN := preload("res://assets/font/barlow-semi-condensed-latin-800-italic.woff2")      # teriakan di laga dan logo
+const BADAN := {500: preload("res://assets/font/barlow-latin-500-normal.woff2"), 600: preload("res://assets/font/barlow-latin-600-normal.woff2"),
+	700: preload("res://assets/font/barlow-latin-700-normal.woff2")}
 
-const TINTA := Color("1d1a2b")
-const KAIN := Color("fffaf0")
-const CABAI := Color("e3262e")
-const KUNYIT := Color("ffc21a")
-const DAUN := Color("1b9a45")
-const LANGIT := Color("1c6fc4")
-const SAMAR := Color(0.114, 0.102, 0.169, 0.66)
-const REDUP := Color("4a4753")
+const TINTA := Color("08111c")
+const KAIN := Color("f2f8ff")
+const CABAI := Color("ff6a2b")        # jingga: tombol utama, lawan
+const KUNYIT := Color("2fd6ff")       # biru neon: terpilih, tim kamu
+const DAUN := Color("35d98a")
+const LANGIT := Color("2b8fe0")
+const EMAS := Color("ffc545")
+const REDUP := Color("34475a")
+const SAMAR := Color("9fb6c9")        # tulisan kedua
 
-const PAPAN := Color(0.070, 0.066, 0.094, 0.86)      # dasar panel
-const PAPAN2 := Color("37343f")                       # tombol biasa
-const GARIS := Color("5b5766")
-const NYALA := Color("ffc21a")
+const PAPAN := Color(0.043, 0.082, 0.130, 0.88)      # dasar panel
+const GARIS := Color("4d6b85")
+const NYALA := KUNYIT
 
 ## Warna tulisan dan ikon di atas papan gelap.
 static func terang(col: Color) -> Color:
-	for it in [[TINTA, Color("eef3fb")], [CABAI, Color("ff7466")], [DAUN, Color("5fe894")], [LANGIT, Color("7cc0ff")]]:
-		var d: Color = it[0]
-		if absf(col.r - d.r) + absf(col.g - d.g) + absf(col.b - d.b) < 0.02:
-			return Color(it[1], col.a)
+	if absf(col.r - TINTA.r) + absf(col.g - TINTA.g) + absf(col.b - TINTA.b) < 0.02:
+		return Color("eef6ff") if col.a > 0.95 else Color(SAMAR, minf(1.0, col.a + 0.25))
 	return col
 
-static var _badan := {}
-
-static func badan(tebal := 700) -> Font:
-	if not _badan.has(tebal):
-		var f := FontVariation.new()
-		f.base_font = BADAN_DASAR
-		f.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): tebal}
-		_badan[tebal] = f
-	return _badan[tebal]
+static func badan(tebal := 600) -> Font:
+	return BADAN[500 if tebal < 550 else (600 if tebal < 750 else 700)]
 
 ## Tulisan. Warna terang otomatis diberi tepi tinta supaya terbaca di atas lapangan.
 static func label(t: String, size := 24, col := TINTA, outline := true) -> Label:
@@ -46,8 +40,8 @@ static func label(t: String, size := 24, col := TINTA, outline := true) -> Label
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", terang(col))
 	if outline and col.get_luminance() > 0.6:
-		l.add_theme_color_override("font_outline_color", TINTA)
-		l.add_theme_constant_override("outline_size", maxi(4, int(size * 0.26)))
+		l.add_theme_color_override("font_outline_color", Color(TINTA, 0.55))
+		l.add_theme_constant_override("outline_size", maxi(3, int(size * 0.14)))
 	return l
 
 static func judul(t: String, size := 40, col := TINTA) -> Label:
@@ -67,47 +61,60 @@ static func style(col: Color, radius := 3, pad := 16, tepi := 0) -> StyleBoxFlat
 
 static func panel(col := KAIN, _radius := 3, pad := 18) -> PanelContainer:
 	var p := PanelContainer.new()
-	var sb := style(PAPAN if col == KAIN else col, 3, pad)
-	p.add_theme_stylebox_override("panel", sb)
+	var k = Kaca.buat({"sudut": [14.0, 14.0, 14.0, 14.0]})
+	if col != KAIN and col != Color.WHITE:
+		k.tepi = Color(col, 0.75)
+	p.add_theme_stylebox_override("panel", k.isian(pad))
 	return p
 
-static func _tombol_sb(col: Color, bawah: int, pad_atas: int) -> StyleBoxFlat:
-	var biasa := col == KAIN or col == Color.WHITE
-	var sb := style(CABAI if col == KUNYIT else (PAPAN2 if biasa else col), 3, 10)
-	if bawah < 8:
-		sb.bg_color = sb.bg_color.lightened(0.14)
-	sb.content_margin_top = pad_atas
-	sb.content_margin_bottom = 8 + 8 - pad_atas
-	return sb
+static func _tombol_sb(col: Color, tekan: bool) -> StyleBox:
+	var k = Kaca.buat({"sudut": [7.0, 7.0, 7.0, 7.0]})
+	if col == KAIN or col == Color.WHITE:
+		k.atas = Color(0.10, 0.17, 0.25, 0.85)
+		k.bawah = Color(0.06, 0.11, 0.17, 0.85)
+	elif col == REDUP:
+		k.atas = Color(0.08, 0.11, 0.15, 0.7)
+		k.bawah = k.atas
+		k.tepi = Color(GARIS, 0.3)
+	else:
+		k.atas = Color(col.darkened(0.42), 0.95)
+		k.bawah = Color(col.darkened(0.74), 0.95)
+		k.tepi = col.lightened(0.15)
+		k.tebal = 2.0
+		k.pijar = 5.0
+	if tekan:
+		k.atas = k.atas.lightened(0.18)
+		k.bawah = k.bawah.lightened(0.14)
+	return k.isian(10, 8)
 
-## KAIN atau putih: biasa. KUNYIT: terpilih atau disarankan, merah penuh. Lainnya: warnanya sendiri.
+## KAIN atau putih: biasa. KUNYIT: terpilih atau disarankan. CABAI: tombol utama. REDUP: terkunci. Lainnya: warnanya sendiri.
 static func button(t: String, col: Color, size := Vector2(180, 64), font := 24) -> Button:
 	var b := Button.new()
 	b.text = t
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_to_group("pilihan")
 	b.custom_minimum_size = size
-	b.add_theme_font_override("font", badan(800))
+	b.add_theme_font_override("font", badan(700))
 	b.add_theme_font_size_override("font_size", font)
-	var isi := KAIN
 	for k in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(k, isi)
-	b.add_theme_color_override("font_disabled_color", Color(isi, 0.5))
-	b.add_theme_stylebox_override("normal", _tombol_sb(col, 8, 8))
-	b.add_theme_stylebox_override("hover", _tombol_sb(col, 8, 8))
-	var tekan := _tombol_sb(col, 3, 10)
+		b.add_theme_color_override(k, KAIN if col != REDUP else SAMAR)
+	b.add_theme_color_override("font_disabled_color", Color(KAIN, 0.4))
+	var biasa := _tombol_sb(col, false)
+	var tekan := _tombol_sb(col, true)
+	b.add_theme_stylebox_override("normal", biasa)
+	b.add_theme_stylebox_override("hover", biasa)
 	b.add_theme_stylebox_override("pressed", tekan)
 	b.add_theme_stylebox_override("hover_pressed", tekan)
-	b.add_theme_stylebox_override("disabled", _tombol_sb(col.lerp(PAPAN2, 0.75), 8, 8))
+	b.add_theme_stylebox_override("disabled", _tombol_sb(REDUP, false))
 	b.pressed.connect(func() -> void: Suara.main("klik", 0.5))
 	return b
 
 ## Isian teks bergaya sama.
 static func isian(e: LineEdit, size := 24) -> void:
-	var sb := style(Color("1b1922"), 3, 10, 2)
+	var sb := style(Color(0.03, 0.06, 0.10, 0.9), 5, 10, 2)
 	sb.border_color = GARIS
 	e.add_theme_stylebox_override("normal", sb)
-	var f := style(Color("1b1922"), 3, 10, 2)
+	var f := style(Color(0.03, 0.06, 0.10, 0.9), 5, 10, 2)
 	f.border_color = NYALA
 	e.add_theme_stylebox_override("focus", f)
 	e.add_theme_color_override("font_color", KAIN)
@@ -121,9 +128,9 @@ class CoinIcon extends Control:
 		var c := size / 2.0
 		var r := minf(size.x, size.y) * 0.46
 		draw_circle(c, r, TINTA)
-		draw_circle(c, r * 0.84, KUNYIT)
+		draw_circle(c, r * 0.84, EMAS)
 		draw_circle(c, r * 0.5, Color("e39a00"))
-		draw_circle(c, r * 0.36, KUNYIT)
+		draw_circle(c, r * 0.36, EMAS)
 
 static func coin_row(n: int, size := 28, col := TINTA) -> HBoxContainer:
 	var h := HBoxContainer.new()

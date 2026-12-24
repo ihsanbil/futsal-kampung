@@ -7,9 +7,19 @@ var assist := 0          # 0 penuh, 1 sedang, 2 manual
 var button_scale := 1.0  # 0.7 sampai 1.6
 var letak := {}          # letak tombol pilihan pemain: nama -> Vector2 bagian layar; kosong = letak bawaan
 var besar := {}          # ukuran tombol satu per satu, dikali button_scale
-var quality := 1         # 0 ringan, 1 bagus
-var skala_3d := 1.0      # resolusi gambar 3D, diatur sendiri oleh lancar.gd
-var hemat := 0            # hiasan yang dimatikan supaya lancar, diatur sendiri oleh lancar.gd
+var grafis := 2          # urutan GRAFIS; 4 = diatur sendiri
+var quality := 1         # detail lapangan dan cahaya: 0 sederhana, 1 penuh
+var fps_batas := 60
+var baris := 1080        # ketajaman gambar 3D dalam baris; 0 = setajam layarnya
+var bayangan := 2        # 0 mati, 1 sederhana, 2 halus (hanya Vulkan)
+var pantulan := true     # lantai gedung memantulkan lampu dan papan iklan
+var penonton := 2        # 0 sedikit, 1 sedang, 2 ramai
+var halus_tepi := true
+var otomatis := true     # turun naik sendiri mengikuti kesanggupan HP (lancar.gd)
+var hemat_baterai := false      # menu cukup 30 fps
+var ganti_otomatis := 1  # pindah pemain sendiri saat bertahan: 0 mati, 1 sedang, 2 cepat
+var pindahan := false
+var tangga := 0          # anak tangga terakhir lancar.gd
 var suara := true
 var komentar := true      # komentator laga
 var ulangan := true       # tayangan ulang sesudah gol
@@ -24,7 +34,30 @@ var half_minutes := 3     # lama satu babak: 2, 3 atau 5 menit
 
 func _ready() -> void:
 	load_settings()
-	Engine.max_fps = 60
+	pasang_fps(false)
+
+const GRAFIS := ["Rendah", "Sedang", "Tinggi", "Ultra"]
+const ISI_GRAFIS := [
+	{"quality": 0, "baris": 720, "bayangan": 1, "pantulan": false, "penonton": 0, "halus_tepi": false},
+	{"quality": 1, "baris": 900, "bayangan": 1, "pantulan": true, "penonton": 1, "halus_tepi": true},
+	{"quality": 1, "baris": 1080, "bayangan": 2, "pantulan": true, "penonton": 2, "halus_tepi": true},
+	{"quality": 1, "baris": 0, "bayangan": 2, "pantulan": true, "penonton": 2, "halus_tepi": true},
+]
+const KUNCI_GRAFIS := ["grafis", "quality", "fps_batas", "baris", "bayangan", "pantulan", "penonton", "halus_tepi", "otomatis", "hemat_baterai", "tangga"]
+
+func pilih_grafis(i: int) -> void:
+	grafis = clampi(i, 0, 3)
+	for k in ISI_GRAFIS[grafis]:
+		set(k, ISI_GRAFIS[grafis][k])
+	tangga = 0
+
+## Kecepatan layar HP ini; pilihan 90 dan 120 fps hanya ditawarkan kalau layarnya sanggup.
+func layar_hz() -> float:
+	var hz := DisplayServer.screen_get_refresh_rate()
+	return hz if hz > 0.0 else 60.0
+
+func pasang_fps(laga: bool) -> void:
+	Engine.max_fps = fps_batas if laga or not hemat_baterai else 30
 
 func load_settings() -> void:
 	var c := ConfigFile.new()
@@ -40,9 +73,17 @@ func load_settings() -> void:
 			besar[n] = clampf(v.z, 0.6, 1.8)
 			if v.x >= 0.0:
 				letak[n] = Vector2(clampf(v.x, 0.0, 1.0), clampf(v.y, 0.0, 1.0))
-	quality = int(c.get_value("main", "quality", 1))
-	skala_3d = float(c.get_value("main", "skala_petak", 1.0))
-	hemat = clampi(int(c.get_value("main", "hemat", 0)), 0, 3)
+	ganti_otomatis = clampi(int(c.get_value("main", "ganti_otomatis", 1)), 0, 2)
+	if c.has_section("grafis"):
+		for k in KUNCI_GRAFIS:
+			var v = c.get_value("grafis", k, get(k))
+			if typeof(v) == typeof(get(k)):
+				set(k, v)
+		grafis = clampi(grafis, 0, 4)
+		fps_batas = fps_batas if fps_batas in [30, 60, 90, 120] else 60
+	else:
+		pindahan = true      # dari versi sebelum layar Grafis: setelan buram yang dulu tersimpan otomatis dibuang
+		pilih_grafis(0 if int(c.get_value("main", "quality", 1)) == 0 else (2 if RenderingServer.get_current_rendering_method() != "gl_compatibility" else 1))
 	kamera = clampi(int(c.get_value("main", "kamera", 0)), 0, 3)
 	kam_tinggi = clampi(int(c.get_value("main", "kam_tinggi", 0)), -5, 5)
 	kam_jarak = clampi(int(c.get_value("main", "kam_jarak", 0)), -5, 5)
@@ -67,9 +108,9 @@ func save_settings() -> void:
 	for n in letak.keys() + besar.keys():
 		var p: Vector2 = letak.get(n, Vector2(-1, -1))
 		c.set_value("tombol", n, Vector3(p.x, p.y, besar.get(n, 1.0)))
-	c.set_value("main", "quality", quality)
-	c.set_value("main", "skala_petak", skala_3d)
-	c.set_value("main", "hemat", hemat)
+	c.set_value("main", "ganti_otomatis", ganti_otomatis)
+	for k in KUNCI_GRAFIS:
+		c.set_value("grafis", k, get(k))
 	c.set_value("main", "kamera", kamera)
 	c.set_value("main", "kam_tinggi", kam_tinggi)
 	c.set_value("main", "kam_jarak", kam_jarak)

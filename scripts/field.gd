@@ -330,6 +330,7 @@ static func _lantai(parent: Node, venue: String) -> void:
 		m.set_shader_parameter(k, w[k])
 	if venue != "gang":
 		m.set_shader_parameter("gedung", 1.0)
+		m.set_shader_parameter("memantul", Settings.pantulan)
 		m.set_shader_parameter("tepi_luar", 3.0)
 		m.set_shader_parameter("iklan", G_PAPAN)
 	fl.material_override = m
@@ -507,7 +508,7 @@ static func _warga(parent: Node, tempat: Array, q: int, benih := 5, duduk := fal
 	rng.seed = benih
 	var isi := []
 	for t in tempat:
-		if not rompi.is_empty() or rng.randf() < (0.93 if q > 0 else 0.6):
+		if not rompi.is_empty() or rng.randf() < [0.5, 0.75, 0.93][Settings.penonton]:
 			isi.append(t)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -1308,7 +1309,7 @@ static func _tiang_sorot(parent: Node, tk: Tukang, nyala: Tukang, q: int) -> voi
 			s.spot_angle = 58.0
 			s.spot_attenuation = 0.75
 			s.spot_angle_attenuation = 0.7
-			s.shadow_enabled = z < 0.0 and not Bayang.perlu()     # dua bayangan bersilang sudah cukup terbaca
+			s.shadow_enabled = z < 0.0 and Settings.bayangan == 2 and not Bayang.perlu()     # dua bayangan bersilang sudah cukup terbaca
 			s.shadow_blur = 0.8
 			s.shadow_opacity = 0.85
 			s.position = atas + Vector3(0, 0.2, 0)
@@ -1377,7 +1378,7 @@ static func _lights(root: Node3D, q: int, venue := "arena", malam := false) -> v
 	sun.light_energy = c["e"]
 	if venue != "gang":
 		sun.add_to_group("lampu_sorot")
-	sun.shadow_enabled = not malam and not Bayang.perlu()
+	sun.shadow_enabled = not malam and Settings.bayangan == 2 and not Bayang.perlu()
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 42.0
 	sun.shadow_blur = 1.3
@@ -1433,6 +1434,7 @@ static func _lights(root: Node3D, q: int, venue := "arena", malam := false) -> v
 		env.adjustment_contrast = 1.05
 	if malam and q > 0:
 		env.glow_enabled = true
+		env.set_meta("pijar", true)
 		env.glow_intensity = 0.35
 		env.glow_bloom = 0.02
 		env.glow_hdr_threshold = 1.1

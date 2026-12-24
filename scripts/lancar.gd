@@ -1,54 +1,80 @@
 extends RefCounted
-## Menjaga laga tetap lancar di HP apa pun.
+## Menjaga laga tetap lancar di HP apa pun, dan tetap tajam di HP yang sanggup.
 ##
-## 1. Gambar 3D tidak pernah lebih rapat dari PETAK baris: di layar HP selebihnya tidak terlihat, tetapi bebannya
-##    berlipat. Tulisan dan tombol tetap setajam layarnya.
-## 2. Kalau fps turun, resolusi 3D dikecilkan setapak demi setapak. Satu langkah saja sering tidak terlihat hasilnya
-##    karena layar menunggu ketukan 60 Hz, jadi baru dinilai setelah sampai langkah terkecil.
-## 3. Kalau masih berat, hiasan dimatikan berurutan (HEMAT). Hasilnya disimpan untuk laga berikutnya.
+## Setelan pemain (layar Grafis) menentukan titik teratas. Kalau fps turun, permainan menuruni TANGGA selangkah demi
+## selangkah: hiasan dikurangi lebih dulu, baru ketajaman. Kalau sudah lancar lagi, tangga dinaiki kembali; tiap gagal
+## naik, percobaan berikutnya menunggu dua kali lebih lama supaya gambarnya tidak naik turun. Gambar 3D tidak pernah lebih kasar dari TERKECIL baris.
 
-const PETAK := 900.0
-const TERKECIL := 0.6     # bagian dari resolusi teratas
-const HEMAT := 3
+# [bagian dari resolusi teratas, hemat]. hemat: 1 tanpa penghalus tepi, 2 bayangan sederhana, 3 tanpa rona dan kilau
+const TANGGA := [[1.0, 0], [1.0, 1], [0.9, 1], [0.8, 1], [0.8, 2], [0.7, 2], [0.62, 2], [0.62, 3]]
+const TERKECIL := 600.0
 var skala := 1.0          # yang dipakai sekarang, terhadap resolusi layar
-var hemat := 0            # 0 penuh, 1 tanpa penghalus tepi, 2 bayangan sederhana, 3 tanpa rona dan kilau
+var hemat := 0
 var atas := 1.0
-var _vp: Viewport
-var _t := -2.0            # dua detik pertama tidak dihitung, masih memuat
-var _n := 0
-var _awal := 0.0          # lama bingkai sebelum resolusi mulai diturunkan
-var _mentok := false      # mengecilkan gambar tidak menolong: yang berat prosesornya
+var langkah_ke := 0       # anak tangga sekarang
 var skrip := 0.0          # ms per bingkai, untuk layar fps
 var fisika := 0.0
 var gpu := 0.0
+var _tinggi := 1080.0
+var _vp: Viewport
+var _t := -2.0            # dua detik pertama tidak dihitung, masih memuat
+var _n := 0
+var _awal := 0.0          # lama bingkai sebelum ketajaman mulai diturunkan
+var _mentok := false      # mengecilkan gambar tidak menolong: yang berat prosesornya, jadi ketajamannya dikembalikan
+var _lega := 0            # sudah berapa kali berturut-turut lancar
+var _baru_naik := 0
+var _batas_naik := 0
+var _sabar := 20          # lama lancar (kali ukur) sebelum batas itu dicoba lagi
 
-## Resolusi 3D teratas untuk layar ini; tinggi = sisi pendek layar dalam piksel.
+static func _sisi(tinggi := 0.0) -> float:
+	return tinggi if tinggi > 0.0 else float(mini(DisplayServer.window_get_size().x, DisplayServer.window_get_size().y))
+
+## Resolusi 3D teratas untuk layar ini menurut setelan; tinggi = sisi pendek layar dalam piksel.
 static func batas(tinggi := 0.0) -> float:
-	var layar := tinggi if tinggi > 0.0 else float(mini(DisplayServer.window_get_size().x, DisplayServer.window_get_size().y))
-	var padat := PETAK if Settings.quality > 0 and RenderingServer.get_current_rendering_method() != "gl_compatibility" else 720.0      # HP yang memakai OpenGL biasanya yang lemah
-	return clampf(padat / maxf(layar, 1.0), 0.4, 1.0)
+	return 1.0 if Settings.baris <= 0 else clampf(Settings.baris / maxf(_sisi(tinggi), 1.0), 0.4, 1.0)
+
+## Setelan yang sama untuk lapangan di belakang menu.
+static func menu(vp: Viewport) -> void:
+	vp.scaling_3d_scale = batas()
+	vp.msaa_3d = msaa()
+
+static func msaa(hemat_ := 0) -> Viewport.MSAA:
+	if not Settings.halus_tepi or hemat_ >= 1:
+		return Viewport.MSAA_DISABLED
+	return Viewport.MSAA_4X if Settings.grafis == 3 else Viewport.MSAA_2X
 
 func _init(vp: Viewport, tinggi := 0.0) -> void:
 	_vp = vp
+	_tinggi = _sisi(tinggi)
 	atas = batas(tinggi)
-	skala = atas * clampf(Settings.skala_3d, TERKECIL, 1.0)
-	_vp.scaling_3d_scale = skala
-	hemat = clampi(Settings.hemat, 0, HEMAT)
 	# pemain di kejauhan memakai jaring yang lebih sederhana
 	_vp.mesh_lod_threshold = 2.0 if Settings.quality > 0 else 4.0
 	RenderingServer.viewport_set_measure_render_time(_vp.get_viewport_rid(), true)
+	_pijak(Settings.tangga if Settings.otomatis else 0)
 
-## Dipanggil sekali sesudah lapangan jadi, dan tiap kali tingkat hemat naik.
+func _pijak(i: int) -> void:
+	langkah_ke = clampi(i, 0, TANGGA.size() - 1)
+	Settings.tangga = langkah_ke
+	var bagian: float = 1.0 if _mentok else TANGGA[langkah_ke][0]
+	skala = maxf(atas * bagian, minf(atas, TERKECIL / maxf(_tinggi, 1.0)))
+	_vp.scaling_3d_scale = skala
+	var h: int = TANGGA[langkah_ke][1]
+	if h != hemat:
+		hemat = h
+		pasang()
+		_t = minf(_t, -0.6)          # beri waktu menata ulang sebelum mengukur lagi
+
+## Dipanggil sekali sesudah lapangan jadi, dan tiap kali tingkat hemat berganti.
 func pasang() -> void:
-	_vp.msaa_3d = Viewport.MSAA_DISABLED if hemat >= 1 else Viewport.MSAA_2X
-	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD if hemat >= 2 else RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
-	RenderingServer.directional_shadow_atlas_set_size(1024 if hemat >= 2 else 2048, true)
-	if hemat >= 2:
-		_vp.mesh_lod_threshold = 4.0
+	_vp.msaa_3d = msaa(hemat)
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD if hemat >= 2 else (RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if Settings.grafis == 3 else RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW))
+	RenderingServer.directional_shadow_atlas_set_size(1024 if hemat >= 2 else (4096 if Settings.grafis == 3 else 2048), true)
+	_vp.mesh_lod_threshold = 4.0 if hemat >= 2 or Settings.quality == 0 else 2.0
 	var dunia := _vp.find_world_3d()
-	if hemat >= 3 and dunia != null and dunia.environment != null:
-		dunia.environment.adjustment_enabled = false
-		dunia.environment.glow_enabled = false
+	if Settings.quality > 0 and dunia != null and dunia.environment != null:
+		dunia.environment.adjustment_enabled = hemat < 3
+		if dunia.environment.has_meta("pijar"):
+			dunia.environment.glow_enabled = hemat < 3
 
 func langkah(dt_nyata: float) -> void:
 	_t += dt_nyata
@@ -64,30 +90,43 @@ func langkah(dt_nyata: float) -> void:
 	if Settings.show_fps:
 		skrip = Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 		fisika = Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
-	nilai(rata, gpu)
+	if Settings.otomatis:
+		nilai(rata, gpu)
 
 ## rata: detik per bingkai. ms_gpu: kerja kartu grafis, 0 kalau HP tidak bisa mengukurnya.
 func nilai(rata: float, ms_gpu: float) -> void:
-	if rata < 1.0 / 52.0:
+	var tuju := minf(Settings.fps_batas, 60.0)      # di atas 60 fps ketajaman tidak dikorbankan
+	if rata < 1.0 / (tuju * 0.87):
+		_lancar(ms_gpu, tuju)
 		return
-	if not _mentok and not (ms_gpu > 0.0 and ms_gpu < 9.0):
-		if _awal <= 0.0:
-			_awal = rata
-		if skala > atas * TERKECIL + 0.005:
-			_atur(maxf(atas * TERKECIL, skala - atas * 0.1))
-			return
-		# sudah paling kecil: tidak ada hasilnya berarti gambar bukan sebabnya, kembalikan ketajamannya
+	_lega = 0
+	if _baru_naik > 0:      # ternyata belum sanggup: turun lagi
+		_baru_naik = 0
+		_batas_naik = langkah_ke + 1
+		_sabar = mini(_sabar * 2, 320)
+		_pijak(langkah_ke + 1)
+		return
+	if langkah_ke >= TANGGA.size() - 1:
+		return
+	if _awal <= 0.0 and TANGGA[langkah_ke + 1][0] < TANGGA[langkah_ke][0]:
+		_awal = rata
+	# layar menunggu ketukannya, jadi fps baru naik sesudah gambarnya cukup ringan: tanpa ukuran, dinilai di anak tangga akhir
+	if ms_gpu > 0.0:
+		_mentok = _mentok or ms_gpu < 9.0
+	elif langkah_ke >= TANGGA.size() - 2 and rata > _awal * 0.93:
 		_mentok = true
-		if rata > _awal * 0.93 and Settings.skala_3d < 0.99:
-			_atur(atas * 0.8)
-			return
-	if hemat < HEMAT:
-		hemat += 1
-		Settings.hemat = hemat
-		pasang()
-		_t = -0.6          # beri waktu menata ulang sebelum mengukur lagi
+	_pijak(langkah_ke + 1)
 
-func _atur(s: float) -> void:
-	skala = s
-	_vp.scaling_3d_scale = s
-	Settings.skala_3d = s / atas
+func _lancar(ms_gpu: float, tuju: float) -> void:
+	_lega += 1
+	if _baru_naik > 0:
+		_baru_naik = maxi(0, _baru_naik - 1)
+		return
+	# kartu grafisnya terukur santai: cukup sebentar. Tidak terukur: tunggu lebih lama
+	var santai := ms_gpu > 0.0 and ms_gpu < 550.0 / tuju
+	if _lega >= _sabar:
+		_batas_naik = 0
+	if langkah_ke > _batas_naik and _lega >= (3 if santai else 7) and not (ms_gpu > 800.0 / tuju):
+		_lega = 0
+		_baru_naik = 2
+		_pijak(langkah_ke - 1)

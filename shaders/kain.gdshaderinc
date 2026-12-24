@@ -114,6 +114,11 @@ float selapis_rompi(float x, float pola) {
 	return (1.0 - smoothstep(0.165, 0.185, abs(x))) * (1.0 - step(0.5, pola));
 }
 
+// bagian celana yang tertutup kaus ditarik ke dalam, supaya tidak tembus saat ujung kaus terdorong ke badan
+float pinggang_celana(float y) {
+	return 0.035 * smoothstep(0.915, 0.965, y);
+}
+
 // corak sepatu menurut letak di gambarnya
 vec3 pola_sepatu(vec3 a, vec3 b, int pola, vec2 uv) {
 	if (pola == 1) {

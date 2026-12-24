@@ -33,6 +33,8 @@ void vertex() {
 			float rompi = selapis_rompi(diam.x, COLOR.a);
 			VERTEX += NORMAL * rompi * (0.010 + 0.022 * bebas);
 			bebas *= 1.0 + 1.1 * rompi;
+		} else if (abs(ciri.y - 1.0) < 0.5) {
+			VERTEX -= NORMAL * pinggang_celana(diam.y);
 		}
 		VERTEX += ayun.xyz * bebas;
 	}

@@ -25,8 +25,12 @@ void vertex() {
 		VERTEX += NORMAL * rompi * (0.010 + 0.022 * bebas);
 		bebas *= 1.0 + 1.1 * rompi;
 	}
+	if (bagian == 1) {
+		VERTEX -= NORMAL * pinggang_celana(diam.y);
+	}
 	VERTEX += ayun.xyz * bebas;
-	VERTEX += NORMAL * bebas * ayun.w * 0.012 * sin(TIME * 23.0 + diam.y * 34.0 + diam.x * 21.0 + diam.z * 17.0);
+	// kibaran selalu ke arah luar tiap lapis, jadi lipatan dalam kelim tidak pernah menyeberang ke luar
+	VERTEX += NORMAL * bebas * ayun.w * 0.016 * (0.5 + 0.5 * sin(TIME * 23.0 + diam.y * 34.0 + diam.x * 21.0 + diam.z * 17.0));
 }
 
 void fragment() {

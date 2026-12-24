@@ -651,12 +651,12 @@ func _papan_skor(kk: float) -> void:
 
 ## Lambang permainan di pojok, seperti lambang siaran.
 func _lambang(c: Vector2, r: float) -> void:
-	for it in [[1.0, Color(0.95, 0.97, 1.0)], [0.9, Color("12305f")]]:
+	for it in [[1.0, Color(0.95, 0.97, 1.0)], [0.9, Color("0c1c30")]]:
 		var q: float = r * it[0]
 		_ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -q), c + Vector2(q * 0.95, -q * 0.72), c + Vector2(q * 0.86, q * 0.35), c + Vector2(0, q), c + Vector2(-q * 0.86, q * 0.35), c + Vector2(-q * 0.95, -q * 0.72)]), it[1])
-	_miring(c.x - r * 0.86, c.y + r * 0.06, r * 1.62, r * 0.36, r * 0.1, Color("d3202f"))
+	_miring(c.x - r * 0.86, c.y + r * 0.06, r * 1.62, r * 0.36, r * 0.1, Color("ff6a2a"))
 	_tengah("FUTSAL", c + Vector2(0, -r * 0.24), int(r * 0.42), Color.WHITE)
-	_tengah("KAMPUNG", c + Vector2(0, r * 0.235), int(r * 0.31), Color.WHITE)
+	_tengah("27", c + Vector2(0, r * 0.235), int(r * 0.42), Color.WHITE)
 
 ## Tiga syarat bintang babak tantangan dengan kemajuannya.
 func _syarat(kk: float, pos: Vector2) -> void:

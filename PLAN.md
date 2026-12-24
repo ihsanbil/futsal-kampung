@@ -24,15 +24,15 @@ langsung 1.0 dan berisi layar-layar itu. Kalau gambarnya tidak ada di percakapan
 | Latihan, Tantangan, main bebas, tutorial | `layar/latihan.gd`, aturannya di `scripts/latihan.gd`, tes `tests/latihan.tscn` | selesai |
 | Transfer | `layar/transfer.gd`, aturannya di `scripts/bursa.gd`, tes `tests/bursa.tscn` | selesai |
 | Toko, jalur hadiah, misi | `layar/toko.gd`, `layar/barang.gd` (gambarnya), aturannya di `scripts/toko.gd`, corak bola `tools/bikin_bola.py` | selesai, tes di `tests/bursa.tscn` |
+| Taktik bola mati, penendang pilihan, kamera tendangan bebas | `scripts/taktik.gd` (`MATI`, `TEMPAT`), `match.gd` (`_susunan_mati`, `_penendang`, `_kamera_bebas`) | selesai, tes di `tests/aturan.tscn` |
+| Mabar WiFi (layar baru, wajah dan kemampuan ikut dikirim) | `layar/mabar.gd`, `Mabar.rapikan`, versi mabar 4 | selesai, tes `tools/uji/mabar.sh` |
+| Nama FUTSAL 27, ikon, papan, latar menu | `tools/bikin_ikon.py`, `tools/bikin_papan.py`, `assets/ikon/` | selesai |
 | Lemari piala, target, riwayat, pemain hebat | `layar/lemari.gd`, data di `scripts/klub.gd` | selesai |
 
 ## Urutan berikutnya
-1. Taktik bola mati, tendangan bebas, mabar ikut mengirim wajah dan kemampuan (`Mabar.rapikan`).
+1. APK 1.0 (kode 18) dikirim ke pemilik untuk dicoba. Rilis publik menunggu izinnya.
 2. Contoh foto wajah baru sudah dikirim ke pemilik; ubah kalau ada masukan.
-3. Ganti nama jadi FUTSAL 27: `project.godot`, `export_presets.cfg` (nama saja), `tools/bikin_papan.py`, ikon, README, judul di `.github/workflows/apk.yml`,
-   lalu gambar ulang `assets/menu/latar.jpg` (`tools/bake_latar.tscn`, `tools/olah_latar.py`).
-4. `tests/foto.gd` dan `tests/tes.gd` masih menyebut layar lama "cepat"; ganti ke "vs" dan "susunan".
-5. Versi 1.0 / kode 18, semua tes, APK, centang RENCANA, tulis `docs/RILIS.md`.
+3. Belum dikerjakan: dokumen teknis grafis (ditunda).
 
 Tiap bagian yang selesai langsung dicatat di tabel ini dan dicentang di RENCANA.
 
@@ -48,7 +48,7 @@ Tiap bagian yang selesai langsung dicatat di tabel ini dan dicentang di RENCANA.
 Perlu Godot 4.5.1. Isi `GODOT` dengan letaknya, lalu:
 ```
 tools/uji/tes.sh jauh jaga lancar atur otak tapak mulus tangan komentar ulangan
-tools/uji/tes.sh aksi aturan gaya tes
+tools/uji/tes.sh aksi aturan gaya tes berdua latihan bursa
 tools/uji/macet.sh 1
 tools/uji/mabar.sh 0      # selesai dulu, baru mabar.sh 1
 R=1920x864 tools/uji/menu.sh beranda vs susunan

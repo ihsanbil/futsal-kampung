@@ -89,14 +89,19 @@ jobs:
           timeout 60 godot --headless --fixed-fps 60 --path . res://tests/jaga.tscn 2>&1 | tee jaga.log
           timeout 60 godot --headless --fixed-fps 60 --path . res://tests/jauh.tscn 2>&1 | tee jauh.log
           timeout 60 godot --headless --fixed-fps 60 --path . res://tests/otak.tscn 2>&1 | tee otak.log
+          timeout 60 godot --headless --fixed-fps 60 --path . res://tests/berdua.tscn 2>&1 | tee berdua.log
+          timeout 60 godot --headless --fixed-fps 60 --path . res://tests/latihan.tscn 2>&1 | tee latihan.log
+          timeout 60 godot --headless --fixed-fps 60 --path . res://tests/bursa.tscn 2>&1 | tee bursa.log
           BAGIAN=0 timeout 120 godot --headless --fixed-fps 60 --path . res://tests/macet.tscn 2>&1 | tee macet.log
-          if grep -E "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|Invalid get|Invalid set|Cannot call|Nonexistent function" tes.log aturan.log ulangan.log komentar.log atur.log jaga.log jauh.log otak.log macet.log; then
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|Invalid get|Invalid set|Cannot call|Nonexistent function" tes.log aturan.log ulangan.log komentar.log atur.log jaga.log jauh.log otak.log berdua.log latihan.log bursa.log macet.log; then
             echo "Ada kesalahan skrip"; exit 1
           fi
           grep -q "TES: SELESAI" tes.log
           grep -q "JAUH: SELESAI" jauh.log
           grep -q "OTAK: SELESAI, salah 0" otak.log
           grep -q "ATURAN: SELESAI" aturan.log
+          grep -q "LATIHAN: selesai, salah 0" latihan.log
+          grep -q "BURSA: selesai, salah 0" bursa.log
           grep -q "MACET: SELESAI" macet.log
 
       - name: Foto layar di layar virtual
@@ -118,14 +123,14 @@ jobs:
           GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
         run: |
           mkdir -p build
-          godot --headless --path . --export-release "Android" build/futsal-kampung.apk 2>&1 | tee export.log
+          godot --headless --path . --export-release "Android" build/futsal-27.apk 2>&1 | tee export.log
           ls -la build
-          test -s build/futsal-kampung.apk
+          test -s build/futsal-27.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: futsal-kampung-apk
-          path: build/futsal-kampung.apk
+          name: futsal-27-apk
+          path: build/futsal-27.apk
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -145,6 +150,6 @@ jobs:
           if gh release view "v$versi" > /dev/null 2>&1; then
             echo "Rilis v$versi sudah ada. Naikkan config/version untuk rilis baru."; exit 0
           fi
-          cp build/futsal-kampung.apk "futsal-kampung-$versi.apk"
-          gh release create "v$versi" "futsal-kampung-$versi.apk" --latest --target "${GITHUB_SHA}" \
-            --title "Futsal Kampung $versi" --notes-file docs/RILIS.md
+          cp build/futsal-27.apk "futsal-27-$versi.apk"
+          gh release create "v$versi" "futsal-27-$versi.apk" --latest --target "${GITHUB_SHA}" \
+            --title "FUTSAL 27 versi $versi" --notes-file docs/RILIS.md

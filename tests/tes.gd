@@ -20,12 +20,20 @@ func _ready() -> void:
 	_app = App.new()
 	add_child(_app)
 	await get_tree().create_timer(0.3).timeout
-	for n in ["karier", "cepat", "mabar", "latihan", "tantangan", "tim", "tim", "tim", "tim", "atur", "beranda"]:
-		if n == "tim":
-			_app._tab_tim = (_app._tab_tim + 1) % 4
-		_app.show_screen(n)
-		await get_tree().process_frame
-		print("TES: layar ", n, " anak ", _app._screen.get_child_count())
+	# semua layar dengan semua tabnya
+	for l in [["karier", 4], ["mabar", 1], ["latihan", 5], ["tim", 7], ["orang", 5], ["transfer", 4], ["toko", 3], ["lemari", 4], ["atur", 1], ["grafis", 1], ["kontrol", 1], ["beranda", 1]]:
+		for i in l[1]:
+			if l[1] > 1:
+				App.LAYAR[l[0]].set("_bab" if l[0] == "orang" else "_kini", i)
+			_app.show_screen(l[0])
+			await get_tree().process_frame
+			await get_tree().process_frame
+			if _app._last_screen != l[0] or _app._screen.get_child_count() == 0:
+				_gagal("layar %s tab %d kosong" % [l[0], i])
+				return
+		print("TES: layar ", l[0], " ", l[1], " tab")
+	_app.buka_vs("bebas")
+	await get_tree().process_frame
 	print("TES: koin awal ", Data.koin, " tingkat ", Data.karier["tingkat"], " fase ", Data.karier["fase"])
 	if not _tes_data() or not _tes_jenjang():
 		return
@@ -164,7 +172,6 @@ func _physics_process(_dt: float) -> void:
 			if m.state == "end":
 				print("TES: laga 2 skor ", m.score, " penalti ", m.pen, " tendangan ", m.pen_kicks, " fase ", Data.karier["fase"])
 				_app.show_screen("karier")
-				_app.show_screen("cepat")
 				_app.start_match({"mode": "laga", "auto": true, "babak_detik": 30.0, "lapangan": "gor", "hasil_cb": _app._hasil_cepat})
 				_stage = 2
 				_frames = 0
@@ -194,7 +201,7 @@ func _physics_process(_dt: float) -> void:
 					return
 				print("TES: tantangan skor ", m.score, " bintang ", Data.bintang, " level ", Data.level, " xp ", Data.xp)
 				m._lanjut()
-				if _app._last_screen != "tantangan":
+				if _app._last_screen != "latihan":
 					_gagal("lanjut dari tantangan tidak kembali ke layarnya")
 					return
 				_app._main_latihan("tembak", {"auto": true})
@@ -221,7 +228,7 @@ func _physics_process(_dt: float) -> void:
 				m._on_release("tendang", 0.6)
 			if m.state == "end":
 				print("TES: latihan penalti skor ", m.drill_score, " tembakan ", m.shots)
-				_app._main_latihan("oper")
+				_app._main_latihan("rondo")
 				_stage = 5
 				_frames = 0
 			elif _frames > 12000:

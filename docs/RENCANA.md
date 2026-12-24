@@ -24,8 +24,8 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 - [x] Ubah tombol stik sendiri
 
 ## 1.0: FUTSAL 27
-- [ ] Nama, logo, ikon, papan sponsor. Kode aplikasi TETAP com.ihsanbil.futsalkampung supaya progres aman
-- [ ] Gaya neon biru-oranye untuk semua layar: panel kaca gelap, sudut miring menyala, latar arena, baris petunjuk tombol di bawah saat stik dipakai
+- [x] Nama, logo, ikon, papan sponsor. Kode aplikasi TETAP com.ihsanbil.futsalkampung supaya progres aman
+- [x] Gaya neon biru-oranye untuk semua layar: panel kaca gelap, sudut miring menyala, latar arena, baris petunjuk tombol di bawah saat stik dipakai
 - [x] Menu utama: kartu besar Main, Turnamen, Mabar WiFi, Tim Saya, Latihan & Tantangan, Misi & Hadiah; pemain 3D pegang bola; nama, level, koin, Atur; Bilhaqtech dan sosmed. "Main cepat" lama dihapus
 - [x] MAIN: pilih cara main (lawan komputer, lawan teman 1 layar, satu tim 1 layar), pilih tim, seragam, lapangan, durasi, level, layar VS, Siap. Pilihan terakhir diingat. Turnamen dan Tantangan juga lewat VS
 - [x] Main berdua 1 layar: dua stik, atau satu stik + layar sentuh; P1 biru, P2 oranye; stik putus = jeda; dua-duanya tekan Siap
@@ -44,7 +44,7 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 - [x] Lemari piala: piala 3D, rekor klub, riwayat, target klub
 - [x] Toko dan jalur hadiah gratis, koin saja
 - [x] Geser bentuk wajah: rahang, pipi, alis, hidung
-- [ ] Kucing-kucingan, tendangan bebas, taktik bola mati
+- [x] Kucing-kucingan, tendangan bebas, taktik bola mati
 
 ## Tidak dibuat (sudah disampaikan)
 Liga dan teman online, uang asli, premium pass, mata uang kedua, gaji pemain, chemistry, wajah dari PES atau pemain asli, merek asli, pindai wajah dari foto.

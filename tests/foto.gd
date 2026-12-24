@@ -35,7 +35,7 @@ func _ready() -> void:
 	app.show_screen("latihan")
 	await _wait(0.5)
 	await _shot("04-latihan")
-	app.show_screen("cepat")
+	app.buka_vs("bebas")
 	await _wait(0.5)
 	await _shot("05-tanding-cepat")
 	app.show_screen("atur")
@@ -73,7 +73,6 @@ func _ready() -> void:
 	await _wait(25.0)
 	await _shot("11-akhir-karier")
 	# tanding cepat di GOR
-	app._cepat["lapangan"] = 0
 	app.start_match({"mode": "laga", "lapangan": "gor", "hasil_cb": app._hasil_cepat})
 	m = app._match
 	await _wait(1.5)
@@ -85,7 +84,7 @@ func _ready() -> void:
 	await _wait(1.5)
 	await _shot("13-akhir-cepat")
 	# latihan
-	app._main_latihan("oper")
+	app._main_latihan("rondo")
 	m = app._match
 	await _wait(2.0)
 	await _shot("14-latihan-oper")

@@ -28,6 +28,10 @@ func _ready() -> void:
 			if a.size() > 2:
 				app.vs["cara"] = int(a[2])
 				app.vs["tab"] = 1
+		if a[0] == "mabar":
+			app._mabar["langkah"] = ["", "cari", "tuan", "tamu"][int(a[1]) if a.size() > 1 else 0]
+			Mabar.ruang = {"192.168.1.7": {"nama": "Putra Cibening", "cocok": true, "t": 0}}
+			Mabar.teman_tim = Mabar.rapikan(Data.tim_laga(app.semua_tim()[9])) if a.size() > 2 else {}
 		if a[0] == "masuk":
 			var ms = app.Masuk.new()
 			ms.tim = [Data.tim_laga(Data.tim), Data.tim_laga(app.semua_tim()[9])]

@@ -328,8 +328,8 @@ func _ready() -> void:
 	var app = App.new()
 	add_child(app)
 	await _bingkai(3)
-	for tab in [[0, "nama tim"], [1, "nama pemain"]]:
-		app._tab_tim = tab[0]
+	for tab in [[0, "nama tim"], [2, "nama pemain"]]:
+		App.LAYAR["tim"]._kini = tab[0]
 		app.show_screen("tim")
 		await _bingkai(3)
 		var e := _kolom_ketik(app)

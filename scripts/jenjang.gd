@@ -61,13 +61,6 @@ const BABAK := [
 static func butuh(level: int) -> int:
 	return 120 + 45 * (level - 1)
 
-static func gelar(level: int) -> String:
-	var g := ""
-	for x in GELAR:
-		if level >= x[0]:
-			g = x[1]
-	return g
-
 static func petak(level: int) -> int:
 	return PETAK.filter(func(x: int) -> bool: return level >= x).size()
 

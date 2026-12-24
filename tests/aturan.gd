@@ -149,6 +149,33 @@ func _ready() -> void:
 		await _tunggu(1.6)
 		_cek((m.score[0] > 0) == u[1], u[2] + " (%s)" % str(m.shot_eval.values()))
 
+	# susunan bola mati: kawan berdiri di tempatnya, penendang sesuai pilihan, dan bola tetap jalan
+	for u in [["sudut", 0, Vector3(19.7, 0, 9.7)], ["sudut", 1, Vector3(19.7, 0, -9.7)], ["sudut", 2, Vector3(19.7, 0, 9.7)], ["bebas", 0, Vector3(11, 0, 2)], ["bebas", 1, Vector3(11, 0, -3)], ["bebas", 2, Vector3(11, 0, 4)]]:
+		await _baru()
+		var tk: Dictionary = m.Taktik.untuk(m.teams[0])
+		tk[u[0]] = u[1]
+		tk["penendang"] = m.no_punggung(m.role_of(0, 2))
+		m.ganti_taktik(0, tk)
+		m.auto = true
+		m._setpiece(0, u[0], u[2])
+		if u[0] == "bebas":
+			_cek(m.setpiece_taker.role == 2, "penendang bebas sesuai pilihan")
+		var tuju = m.tujuan_susunan()
+		_cek((tuju == null) == (u[0] == "bebas" and u[1] == 0 or tuju == null and m.setpiece_taker.role == m.Taktik.UTAMA[u[0]][u[1]]), "%s %d punya tujuan" % [u[0], u[1]])
+		await _tunggu(2.6)
+		var jauh := 0.0
+		for p in m.team_players[0]:
+			if p != m.setpiece_taker and p.role != 0:
+				var x: Vector3 = m.tempat_mati(p)
+				_cek(absf(x.x) < 20.0 and absf(x.z) < 10.0, "tempat di dalam lapangan")
+				jauh = maxf(jauh, m.flat_dist(m.ball.global_position, x))
+		_cek(jauh > 5.0, "kawan menyebar")
+		var n := 0
+		while m.state in ["ambil", "setpiece"] and n < 600:
+			await get_tree().physics_frame
+			n += 1
+		_cek(n < 600, "%s %d diambil" % [u[0], u[1]])
+
 	m.queue_free()
 	print("ATURAN: SELESAI" if _gagal == 0 else "ATURAN: %d GAGAL" % _gagal)
 	get_tree().quit(0 if _gagal == 0 else 1)

@@ -549,7 +549,8 @@ func _tab_taktik() -> void:
 	var pt := PapanTaktik.new()
 	pt.isi = Taktik.sah(Data.tim.get("taktik"))
 	pt.nama = (Data.tim["pemain"] as Array).map(func(x: Dictionary) -> String: return String(x["nama"]))
+	pt.nomor = (Data.tim["pemain"] as Array).map(func(x: Dictionary) -> int: return int(x["nomor"]))
 	pt.berubah.connect(func(isi_: Dictionary) -> void:
 		Data.tim["taktik"] = isi_.duplicate()
 		Data.simpan())
-	taruh(pt, Vector2(TEPI, 160))
+	taruh(pt, Vector2((w - pt.get_combined_minimum_size().x) * 0.5, 160))

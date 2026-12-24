@@ -12,7 +12,7 @@ signal potret(isi: PackedByteArray)
 signal kabar_masuk(t: float, jenis: String, isi: Array)
 
 const Rupa = preload("res://scripts/rupa.gd")
-const VERSI := 3
+const VERSI := 4
 const PORT := 24814             # laga
 const PORT_CARI := 24815        # pencarian ruang
 const SAPAAN := "FUTSAL-KAMPUNG-CARI"
@@ -264,6 +264,15 @@ static func rapikan(t: Dictionary) -> Dictionary:
 			p = {}
 		out["pemain"].append({"nama": _teks(p.get("nama"), "Pemain %d" % (i + 1), 14), "nomor": _angka(p.get("nomor", i + 1), 1, 99),
 			"selebrasi": p["selebrasi"] if preload("res://scripts/selebrasi.gd").DAFTAR.has(p.get("selebrasi")) else ""})
+		var o: Dictionary = out["pemain"][i]
+		if p.has("wajah"):
+			o["wajah"] = _angka(p["wajah"], 0, 1000000)
+		o["posisi"] = _angka(p.get("posisi", i), 0, 4)
+		var mp = p.get("mampu")
+		if mp is Dictionary:
+			o["mampu"] = {}
+			for k in preload("res://scripts/skuad.gd").MAMPU:
+				o["mampu"][k] = _angka(mp.get(k, 60), 20, 99)
 	var tampil = t.get("tampil")
 	out["tampil"] = []
 	out["taktik"] = preload("res://scripts/taktik.gd").sah(t.get("taktik"))

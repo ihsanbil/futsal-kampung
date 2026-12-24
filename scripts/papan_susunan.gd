@@ -138,11 +138,6 @@ func _letakkan() -> void:
 			k.scale = Vector2(u, u)
 			k.position = Vector2((size.x - KW * u) / (n - 1) * (i - 5), size.y - KH * (1.0 + u) * 0.5)
 
-func atur_formasi(f: String) -> void:
-	formasi = f
-	_letakkan()
-	get_child(0).queue_redraw()
-
 func ketuk(i: int) -> void:
 	if _siap_tukar and i != pilih and boleh_tukar and not kunci_tukar.has(i) and not kunci_tukar.has(pilih):
 		var a = pemain[i]

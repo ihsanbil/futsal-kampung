@@ -641,7 +641,8 @@ func kabar_tamu(jenis: String, isi: Array) -> void:
 			_ucap("akhir", -1, "")
 			if juara() == timku:
 				_riuh = 1.0
-			_show_end_panel((cfg["hasil_cb"] as Callable).call({"skor": score.duplicate(), "timku": timku, "pen": null, "nilai": nilai_akhir}))
+			_show_end_panel((cfg["hasil_cb"] as Callable).call({"skor": score.duplicate(), "timku": timku, "pen": null, "nilai": nilai_akhir, "rapor": nilai_tim(0), "rapor2": nilai_tim(1),
+				"terbaik": [players[nilai_akhir[1]].team, players[nilai_akhir[1]].no_skuad] if not nilai_akhir.is_empty() else [-1, -1]}))
 
 const STATISTIK := ["tembak", "ke_gawang", "oper", "oper_sampai", "kecele", "rebut_bersih", "tepis", "sambar", "sudut", "langgar"]
 func papan_statistik() -> Array:
@@ -714,6 +715,9 @@ func tempat_mati(o) -> Vector3:
 		var i: int = clampi(o.role - 1, 0, 3)
 		return Vector3(_tujuan_mati.x - s * (3.2 + 0.8 * (i % 2)), 0, [-5.6, -2.6, 2.6, 5.6][i] + (0.9 if o.team == t else -0.9))
 	var gol := Vector3(HX * s, 0, 0)
+	if o.team == t and _susunan_mati():
+		var v: Vector2 = Taktik.TEMPAT[_jenis_mati][taktik(t, _jenis_mati)][o.role - 1]
+		return Vector3(s * (HX - v.x), 0, v.y * HZ * (signf(_tujuan_mati.z) if absf(_tujuan_mati.z) > 0.5 else 1.0))
 	if _jenis_mati == "bebas" and o.team != t and o.role in [1, 4] and flat_dist(_tujuan_mati, gol) < 14.0:
 		var ke := gol - _tujuan_mati
 		ke.y = 0
@@ -723,11 +727,44 @@ func tempat_mati(o) -> Vector3:
 	if o.team != t:
 		var off := tuju - _tujuan_mati
 		off.y = 0
+		if _jenis_mati == "bebas" and flat_dist(_tujuan_mati, gol) < 14.0 and off.x * s < 3.0:
+			# bertahan di antara bola dan gawang, tidak di belakang penendang
+			tuju = Vector3(_tujuan_mati.x + s * 3.4, 0, clampf(_tujuan_mati.z + (4.2 if o.role == 2 else -4.2), -9.0, 9.0))
+			off = tuju - _tujuan_mati
 		if off.length() < 4.2:
 			tuju = _tujuan_mati + (off.normalized() if off.length() > 0.2 else -_arah_mati()) * 4.6
 			tuju.x = clampf(tuju.x, -19.0, 19.0)
 			tuju.z = clampf(tuju.z, -9.3, 9.3)
 	return tuju
+
+## Sudut dan tendangan bebas dekat gawang memakai susunan dari papan taktik.
+func _susunan_mati() -> bool:
+	return setpiece_taker != null and (_jenis_mati == "sudut" or _jenis_mati == "bebas" and flat_dist(_tujuan_mati, Vector3(HX * attack_sign(setpiece_taker.team), 0, 0)) < 14.0)
+
+## Kawan yang dituju susunan bola mati, atau null.
+func tujuan_susunan():
+	if not _susunan_mati():
+		return null
+	var t: int = setpiece_taker.team
+	var r: int = Taktik.UTAMA[_jenis_mati][taktik(t, _jenis_mati)]
+	return role_of(t, r) if r > 0 and role_of(t, r) != setpiece_taker else null
+
+func no_punggung(p) -> int:
+	var d: Array = teams[p.team].get("pemain", [])
+	return int(d[p.role].get("nomor", 0)) if p.role < d.size() else 0
+
+## Penendang bebas dan penalti: nomor pilihan pelatih, atau yang tembakannya terbaik.
+func _penendang(t: int):
+	var no: int = taktik(t, "penendang")
+	var baik = null
+	for p in team_players[t]:
+		if p.role == 0:
+			continue
+		if no > 0 and no_punggung(p) == no:
+			return p
+		if baik == null or beda(p, "tembak") > beda(baik, "tembak") + 0.02:
+			baik = p
+	return baik
 
 func sedang_penalti() -> bool:
 	return state.begins_with("adu") or mode == "penalti" or penalti_t > 0.0 or \
@@ -1050,6 +1087,8 @@ func _setpiece(team: int, kind: String, pos: Vector3) -> void:
 			if d < bd:
 				bd = d
 				taker = p
+		if kind in ["bebas", "penalti", "sepuluh"] and flat_dist(pos, Vector3(HX * attack_sign(team), 0, 0)) < 14.0:
+			taker = _penendang(team)
 	setpiece_taker = taker
 	_pegang_kendali(taker)
 
@@ -2768,6 +2807,12 @@ func _sembunyikan_sisi() -> void:
 	for n in get_tree().get_nodes_in_group("sisi_dekat"):
 		n.visible = cam.global_position.z < HZ - 1.0
 
+## Tendangan bebas milikmu di dekat gawang dilihat dari belakang penendang, sampai bola lepas.
+func _kamera_bebas() -> bool:
+	if _jenis_mati != "bebas" or setpiece_taker == null or setpiece_taker.team != timku or auto or berdua and tim2 != timku:
+		return false
+	return flat_dist(_tujuan_mati, Vector3(HX * attack_sign(timku), 0, 0)) < 13.0 and (state == "setpiece" or state == "ambil" and state_t > 0.9)
+
 func _update_camera(dt: float) -> void:
 	if ulangan != null and ulangan.aktif:
 		_sembunyikan_sisi()
@@ -2791,6 +2836,11 @@ func _update_camera(dt: float) -> void:
 		liat = c2 + Vector3(0, 1.2, 0)
 		pos = c2 + Vector3(sin(_t * 0.2) * 6.5, 2.0, cos(_t * 0.2) * 6.5)
 		laju = 1.6
+	elif mode == "laga" and _kamera_bebas():
+		var kb2: Array = Latihan.arah_kamera(_tujuan_mati, signf(_tujuan_mati.x) * HX)
+		pos = kb2[0]
+		liat = kb2[1]
+		fov = 40.0
 	elif mode == "bebas" and human != null:
 		var kb: Array = latihan.kamera_bebas()
 		pos = kb[0]
@@ -2962,7 +3012,7 @@ func nilai_tim(t: int) -> Array:
 	var out := []
 	var j := juara() if pen[0] == pen[1] else (0 if pen[0] > pen[1] else 1)
 	if jar == "tamu":
-		for i in players.size():
+		for i in players.size() if not nilai_akhir.is_empty() else 0:
 			if players[i].team == t:
 				var x: Array = nilai_akhir[0][i]
 				out.append({"i": players[i].no_skuad, "nama": players[i].nama, "nomor": players[i].number, "nilai": x[0], "gol": x[1], "umpan": x[2]})
@@ -2996,11 +3046,12 @@ func _atur_taktik() -> void:
 	var p := PapanTaktik.new()
 	p.isi = Taktik.untuk(teams[0])
 	p.nama = team_players[0].map(func(x) -> String: return x.nama)
+	p.nomor = team_players[0].map(no_punggung)
 	p.warna = teams[0]["jersey"]
 	p.tombol_selesai = true
 	_lapis_atur.add_child(p)
 	p.reset_size()
-	p.position = Vector2((get_viewport().get_visible_rect().size.x - 690) * 0.5, 110)
+	p.position = Vector2((get_viewport().get_visible_rect().size.x - p.get_combined_minimum_size().x) * 0.5, 110)
 	p.berubah.connect(func(isi: Dictionary) -> void:
 		ganti_taktik(0, isi)
 		Data.tim["taktik"] = isi.duplicate()

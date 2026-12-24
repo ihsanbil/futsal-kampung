@@ -1,6 +1,6 @@
 # Kredit
 
-**Futsal Kampung dibuat oleh Bilhaqtech.**
+**FUTSAL 27 dibuat oleh Bilhaqtech.**
 
 - Tubuh pemain: MakeHuman (base mesh hm08, target bentuk tubuh, kerangka dan bobot default), aset dirilis CC0 1.0 (https://www.makehumancommunity.org). Dibentuk dan diekspor dengan tools/mh_build.py.
 - Foto kulit, rambut, alis, bulu mata, mata, gigi, kaos, celana, dan sepatu: MakeHuman, CC0 1.0, lewat paket npm ara3d-data

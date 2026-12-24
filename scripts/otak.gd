@@ -601,7 +601,8 @@ func bola_mati(p) -> void:
 	if m._jenis_mati in ["penalti", "sepuluh"]:
 		m.shoot(p, m.rng.randf_range(0.5, 0.85), m.rng.randf_range(0.6, 1.25) * (1.0 if m.rng.randf() < 0.5 else -1.0), true)
 		return
-	if m._jenis_mati == "bebas" and d < 13.0:
+	var tuju = m.tujuan_susunan()
+	if m._jenis_mati == "bebas" and d < 13.0 and (tuju == null or m.rng.randf() < 0.35):
 		var n := peluang(m.ball.global_position, p.team)
 		if n.x > 0.16:
 			tembak_ke(p, n.y, d)
@@ -611,7 +612,7 @@ func bola_mati(p) -> void:
 	for k in m.team_players[p.team]:
 		if k == p or k.role == 0:
 			continue
-		var n: float = _nilai_oper(p, k, k.global_position) + m.rng.randf() * 0.08
+		var n: float = _nilai_oper(p, k, k.global_position) + m.rng.randf() * 0.08 + (0.22 if k == tuju else 0.0)
 		if n > bs:
 			bs = n
 			best = k

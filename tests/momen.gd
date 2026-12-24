@@ -102,7 +102,11 @@ func _ready() -> void:
 				m._pelanggaran(lawan, aku)
 				await _tunggu(0.5)
 				await _foto(n + "-a")
-				await _tunggu(4.0)
+				if n == "bebas":
+					await _tunggu(1.6)
+					await _foto(n + "-b")
+				else:
+					await _tunggu(4.0)
 			"kiper":
 				lawan.taruh(Vector3(-16.0, 0, -2.0), Vector3(-1, 0, 0))
 				m.ball.place(Vector3(-16.5, 0, -2.0))

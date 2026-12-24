@@ -66,10 +66,10 @@ def sosmed(d, x, w, h, latar=(16, 17, 24)):
         ikon(d, k, a + r * (1 + i * 2.45 + (.12 if k == 'yt' else 0)), h / 2, r, '#fff', latar)
     d.text((a + pj - tw, h * .54), 'BILHAQTV', font=f1, fill='#ffffff', anchor='ls')
     d.text((a + pj - tw + 4, h * .85), 'SUBSCRIBE', font=f2, fill='#ffc83a', anchor='ls')
-P = [((13, 42, 104), '#ffffff', 'B', '#ff7a1a', '#ffffff', 'BILHAQTECH', 'PEMBUAT GAME FUTSAL KAMPUNG'),
+P = [((13, 42, 104), '#ffffff', 'B', '#ff7a1a', '#ffffff', 'BILHAQTECH', 'PEMBUAT GAME FUTSAL 27'),
      ((196, 26, 40), '#ffffff', 'perisai', '#ffffff', '#c41a28', 'PIALA NASIONAL', 'DARI GANG KE ARENA'),
      None,
-     ((244, 245, 247), '#16233f', 'bola', '#16233f', '#f4f5f7', 'FUTSAL KAMPUNG', 'SATU BOLA SATU KAMPUNG'),
+     ((244, 245, 247), '#16233f', 'bola', '#16233f', '#f4f5f7', 'FUTSAL 27', 'DARI GANG SAMPAI ARENA'),
      ((236, 122, 24), '#ffffff', 'cangkir', '#ffffff', '#ec7a18', 'KOPI TETANGGA', 'SERUPUT DULU BARU MAIN'),
      ((240, 241, 244), '#c41a28', 'perisai', '#c41a28', '#ffffff', 'AYO INDONESIA', 'MAIN BERSIH MENANG TERHORMAT')]
 w = W * 2 / N

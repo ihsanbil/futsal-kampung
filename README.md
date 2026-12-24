@@ -1,4 +1,4 @@
-# Futsal Kampung
+# FUTSAL 27
 
 Futsal 3D 5 lawan 5 untuk tablet dan HP Android. Mulai dari gang belakang rumah, sampai arena nasional.
 
@@ -10,14 +10,19 @@ Dibuat oleh **Bilhaqtech**. TikTok, Instagram, YouTube: **Bilhaqtv**
 
 ## Isi game
 
-- Turnamen 5 tingkat, main cepat, 30 babak tantangan, dan 3 latihan
-- Mabar dua tablet lewat WiFi atau hotspot, tanpa internet
+- Lawan komputer, lawan teman satu layar pakai stik, atau berdua satu tim
+- Mabar dua HP lewat WiFi atau hotspot, tanpa internet
+- Turnamen 5 piala dengan bagan, klasemen, dan target klub
+- Susunan pemain, formasi, taktik bola mati, dan pergantian saat jeda
+- Transfer pemain, pemain muda, dan lemari piala
+- Latihan bernilai C sampai S dan 30 babak tantangan
+- Toko dan 30 tingkat hadiah, semua dari koin hasil main. Tidak ada pembelian uang asli
 - 4 lapangan: gang sore, gang malam, GOR, dan arena
 - 29 gocekan, juggling, dan tendangan salto
 - Komentator berbahasa Indonesia
 - Tombol layar bisa ditata sendiri, atau main pakai stik Bluetooth dan USB
 - Tayangan ulang gol, 8 selebrasi, dan nilai tiap pemain
-- Seragam, wajah pemain, dan jurus bisa diatur sendiri
+- Logo, seragam, wajah, rambut, dan sepatu bisa diatur sendiri
 - Kamera, nama pemain, dan ukuran tombol bisa diatur
 
 ![Menu utama](docs/foto/menu.jpg)

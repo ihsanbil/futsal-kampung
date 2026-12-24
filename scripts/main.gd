@@ -33,7 +33,7 @@ const LATAR := preload("res://assets/menu/latar.jpg")
 const Panggung = preload("res://scripts/panggung.gd")
 const Skuad = preload("res://scripts/skuad.gd")
 const LAYAR := {"beranda": preload("res://scripts/layar/beranda.gd"), "vs": preload("res://scripts/layar/vs.gd"), "susunan": preload("res://scripts/layar/susunan.gd"),
-	"karier": preload("res://scripts/layar/turnamen.gd"), "latihan": preload("res://scripts/layar/latihan.gd"), "transfer": preload("res://scripts/layar/transfer.gd"), "toko": preload("res://scripts/layar/toko.gd"), "lemari": preload("res://scripts/layar/lemari.gd"), "tim": preload("res://scripts/layar/tim.gd"), "orang": preload("res://scripts/layar/orang.gd"),
+	"karier": preload("res://scripts/layar/turnamen.gd"), "latihan": preload("res://scripts/layar/latihan.gd"), "transfer": preload("res://scripts/layar/transfer.gd"), "toko": preload("res://scripts/layar/toko.gd"), "mabar": preload("res://scripts/layar/mabar.gd"), "lemari": preload("res://scripts/layar/lemari.gd"), "tim": preload("res://scripts/layar/tim.gd"), "orang": preload("res://scripts/layar/orang.gd"),
 	"atur": preload("res://scripts/layar/atur.gd"), "kontrol": preload("res://scripts/layar/kontrol.gd"),
 	"stik": preload("res://scripts/layar/stik.gd"), "grafis": preload("res://scripts/layar/grafis.gd")}
 const TAB_ATUR := ["Permainan", "Tombol", "Stik", "Grafis"]
@@ -270,8 +270,6 @@ func show_screen(n: String) -> void:
 	if _bg == null:
 		_paint_bg()
 	match n:
-		"mabar":
-			_scr_mabar()
 		"kamera":
 			_scr_kamera()
 		"tombol":
@@ -279,23 +277,6 @@ func show_screen(n: String) -> void:
 	if baru:
 		UI.masuk(_screen.get_children().filter(func(c: Node) -> bool: return c is Control and not c is TextureRect and not c.has_meta("diam")))
 	_screen.add_child(_toast)
-
-## Gelapkan latar dari kiri supaya tulisan terbaca; pemain di kanan tetap terang.
-func _redupkan(kiri := 0.62, kanan := 0.0) -> void:
-	var g := Gradient.new()
-	g.colors = PackedColorArray([Color(UI.TINTA, kiri), Color(UI.TINTA, kanan)])
-	g.offsets = PackedFloat32Array([0.25, 0.8])
-	var gt := GradientTexture2D.new()
-	gt.gradient = g
-	gt.width = 128
-	gt.height = 4
-	var r := TextureRect.new()
-	r.texture = gt
-	r.stretch_mode = TextureRect.STRETCH_SCALE
-	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	r.size = _vs()
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_screen.add_child(r)
 
 func _koin() -> void:
 	var p := UI.panel(UI.KAIN, 12, 8)
@@ -343,23 +324,6 @@ func _baris(jarak := 10) -> HBoxContainer:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", jarak)
 	return h
-
-func _paragraf(t: String, ukuran: int, col: Color, lebar := 0.0) -> Label:
-	var l := UI.label(t, ukuran, col)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(lebar, 0)
-	return l
-
-func _card(parent: Node, kind: String, caption: String, col: Color, size: Vector2, cb: Callable) -> Button:
-	var b = IconButton.new()
-	b.kind = kind
-	b.caption = caption
-	b.round_shape = false
-	b.bg = col
-	b.custom_minimum_size = size
-	b.pressed.connect(cb)
-	parent.add_child(b)
-	return b
 
 ## Dua logo berhadapan dengan nama, dipakai di beranda dan karier.
 func _lawan_baris(opp: Dictionary, s: float, ukuran: int) -> HBoxContainer:
@@ -412,17 +376,6 @@ func _karier_status() -> String:
 	var o: int = l["b"] if l["a"] == 0 else l["a"]
 	var nama_fase := {"grup": "Grup laga %d" % int(l["ronde"]), "semi": "Semifinal", "final": "Final"}
 	return "%s: lawan %s" % [nama_fase.get(l["fase"], ""), String(Data.tim_karier(o).get("nama", ""))]
-
-func _batang(isi: float, col: Color, tinggi := 10) -> ProgressBar:
-	var bar := ProgressBar.new()
-	bar.max_value = 1.0
-	bar.step = 0.0
-	bar.value = isi
-	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0, tinggi)
-	bar.add_theme_stylebox_override("background", UI.style(UI.REDUP, tinggi / 2, 0))
-	bar.add_theme_stylebox_override("fill", UI.style(col, tinggi / 2, 0))
-	return bar
 
 # ------------------------------------------------------------------ karier
 static func _beda_warna(a: Color, b: Color) -> float:
@@ -694,72 +647,6 @@ func _mabar_putus(sebab: String) -> void:
 	if _toast != null:
 		toast(sebab)
 
-func _scr_mabar() -> void:
-	_redupkan(0.5, 0.0)
-	_top_bar("Main bareng")
-	var p := UI.panel(UI.KAIN, 12, 22)
-	p.custom_minimum_size = Vector2(660, 0)
-	var v := _kolom(14)
-	p.add_child(v)
-	var langkah: String = _mabar["langkah"]
-	if langkah == "":
-		v.add_child(_paragraf("Satu WiFi atau hotspot.", 19, UI.TINTA, 610))
-		var r := _baris(14)
-		_card(r, "rumah", "Buat ruang", UI.CABAI, Vector2(298, 150), func() -> void:
-			if Mabar.buat():
-				_mabar["langkah"] = "tuan"
-				show_screen("mabar")
-			else:
-				toast("Ruang tidak bisa dibuat. Tutup permainan lain lalu coba lagi.")).caption_size = 26
-		_card(r, "mabar", "Gabung teman", UI.LANGIT, Vector2(298, 150), func() -> void:
-			Mabar.cari()
-			_mabar["langkah"] = "cari"
-			show_screen("mabar")).caption_size = 26
-		v.add_child(r)
-	elif langkah == "tuan":
-		var teman: bool = Mabar.ada_teman()
-		_seg_row(v, "Cara main", ["Saling lawan", "Satu tim"], _mabar["jenis"], func(i: int) -> void: _mabar["jenis"] = i)
-		var lap := _daftar_lapangan()
-		_seg_row(v, "Lapangan", lap.map(func(k: String) -> String: return LAPANGAN_NAMA[k]), _mabar["lapangan"], func(i: int) -> void: _mabar["lapangan"] = i)
-		if teman:
-			v.add_child(UI.label("%s sudah masuk" % Mabar.teman_tim["nama"], 26, UI.DAUN))
-		else:
-			v.add_child(UI.label("Menunggu temanmu bergabung...", 24, UI.CABAI))
-			var al := Mabar.alamat()
-			v.add_child(UI.label("Alamat tablet ini: %s" % (al[0] if al.size() > 0 else "belum tersambung WiFi"), 19, Color(UI.TINTA, 0.75)))
-		var go := UI.button("MAIN", UI.CABAI, Vector2(0, 76), 32)
-		go.add_theme_font_override("font", UI.JUDUL)
-		go.disabled = not teman
-		go.pressed.connect(_mulai_mabar)
-		v.add_child(go)
-	elif langkah == "cari":
-		if Mabar.ruang.is_empty():
-			v.add_child(UI.label("Mencari ruang di sekitar...", 24, UI.CABAI))
-			v.add_child(_paragraf("Teman tekan Buat ruang dulu.", 19, UI.TINTA, 610))
-		for a: String in Mabar.ruang:
-			var r: Dictionary = Mabar.ruang[a]
-			var b := UI.button("%s   %s" % [r["nama"], a], UI.KUNYIT, Vector2(0, 66), 22)
-			b.disabled = not r["cocok"]
-			b.pressed.connect(_gabung_mabar.bind(a))
-			v.add_child(b)
-		var h := _baris(10)
-		var al2 := Mabar.alamat()
-		var isi := _isian(_mabar["alamat"] if _mabar["alamat"] != "" else (al2[0].substr(0, al2[0].rfind(".") + 1) if al2.size() > 0 else "192.168."), 15, 300)
-		isi.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER_DECIMAL
-		isi.text_changed.connect(func(t: String) -> void: _mabar["alamat"] = t)
-		h.add_child(isi)
-		var m := UI.button("Masuk", UI.LANGIT, Vector2(150, 50), 20)
-		m.pressed.connect(func() -> void: _gabung_mabar(isi.text.strip_edges()))
-		h.add_child(m)
-		v.add_child(h)
-	else:
-		if Mabar.ada_teman():
-			v.add_child(UI.label("Sudah masuk", 28, UI.DAUN))
-			v.add_child(UI.label("Menunggu tuan rumah menekan MAIN...", 22))
-		else:
-			v.add_child(UI.label("Menyambung...", 28, UI.CABAI))
-	_taruh(p, Vector2(44, 116))
-
 func _gabung_mabar(a: String) -> void:
 	if Mabar.gabung(a):
 		_mabar["langkah"] = "tamu"
@@ -928,20 +815,6 @@ func _sosmed(tinggi: float, warna: Color, garis: bool) -> HBoxContainer:
 	h.add_child(l)
 	return h
 
-func _seg_row(parent: Node, title: String, options: Array, current: int, on_pick: Callable) -> void:
-	var h := _baris(8)
-	var lab := UI.label(title, 21)
-	lab.custom_minimum_size = Vector2(170, 0)
-	h.add_child(lab)
-	for i in options.size():
-		var b := UI.button(String(options[i]), UI.KUNYIT if i == current else Color.WHITE, Vector2(116, 48), 18)
-		b.pressed.connect(func() -> void:
-			on_pick.call(i)
-			Settings.save_settings()
-			show_screen(_last_screen))
-		h.add_child(b)
-	parent.add_child(h)
-
 # ------------------------------------------------------------------ pertandingan
 func start_match(cfg: Dictionary) -> void:
 	_last_cfg = cfg
@@ -965,7 +838,7 @@ func start_match(cfg: Dictionary) -> void:
 	if _match != null:
 		_match.queue_free()
 	var masuk = null
-	if cfg.get("mode", "laga") == "laga" and not cfg.has("coba") and not cfg.has("jaringan") and not cfg.has("ulang"):
+	if cfg.get("mode", "laga") == "laga" and not cfg.has("coba") and not cfg.has("jaringan") and not cfg.has("ulang") and not cfg.get("auto", false):
 		cfg["masuk"] = true
 		masuk = Masuk.new()
 		masuk.tim = cfg["tim"]

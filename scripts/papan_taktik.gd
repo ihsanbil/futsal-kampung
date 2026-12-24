@@ -8,6 +8,7 @@ const UI = preload("res://scripts/ui.gd")
 const Taktik = preload("res://scripts/taktik.gd")
 var isi := Taktik.AWAL.duplicate()
 var nama := []                 # nama pemain urut peran, untuk gambar
+var nomor := []                # nomor punggung yang sama urutannya, untuk memilih penendang
 var warna := UI.KUNYIT
 var tombol_selesai := false
 
@@ -62,10 +63,28 @@ func _susun() -> void:
 	v.add_child(a)
 	for k in Taktik.PILIHAN:
 		_deret(v, Taktik.NAMA[k], Taktik.PILIHAN[k], isi[k], func(i: int) -> void: _pilih(k, i), 122)
+	var v2 := VBoxContainer.new()
+	v2.add_theme_constant_override("separation", 9)
+	h.add_child(v2)
+	for k in Taktik.MATI:
+		_deret(v2, Taktik.NAMA[k], Taktik.MATI[k], isi[k], func(i: int) -> void: _pilih(k, i), 122)
+	if nomor.size() >= 5:
+		v2.add_child(UI.label("Penendang bebas dan penalti", 16, UI.SAMAR))
+		var g2 := GridContainer.new()
+		g2.columns = 3
+		g2.add_theme_constant_override("h_separation", 7)
+		g2.add_theme_constant_override("v_separation", 7)
+		for i in 5:
+			var n: int = 0 if i == 0 else int(nomor[i])
+			var t := UI.button("Terbaik" if i == 0 else String(nama[i]), UI.KUNYIT if int(isi["penendang"]) == n else Color.WHITE, Vector2(122, 44), 17)
+			t.clip_text = true
+			t.pressed.connect(func() -> void: _pilih("penendang", n))
+			g2.add_child(t)
+		v2.add_child(g2)
 	if tombol_selesai:
 		var b := UI.button("Selesai", UI.CABAI, Vector2(0, 52), 20)
 		b.pressed.connect(func() -> void: selesai.emit())
-		v.add_child(b)
+		v2.add_child(b)
 
 func _deret(v: Node, judul: String, daftar: Array, kini: int, pilih: Callable, lebar: float) -> void:
 	v.add_child(UI.label(judul, 16, UI.SAMAR))

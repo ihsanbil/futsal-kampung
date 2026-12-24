@@ -94,7 +94,7 @@ func _ready() -> void:
 				if a != b:
 					rapat = minf(rapat, m.flat_dist(a.global_position, b.global_position))
 		_cek(sah and rapat > 0.5, "formasi %s: jarak antarkawan terdekat %.1f m" % [f, rapat])
-	_cek(Taktik.sah({"formasi": "9-9", "tekanan": 77, "tempo": "x"}) == {"formasi": "1-2-1", "tekanan": 2, "tempo": 1, "garis": 1}, "taktik rusak dirapikan")
+	_cek(Taktik.sah({"formasi": "9-9", "tekanan": 77, "tempo": "x", "sudut": 9, "penendang": -3}) == {"formasi": "1-2-1", "tekanan": 2, "tempo": 1, "garis": 1, "sudut": 2, "bebas": 0, "penendang": 0}, "taktik rusak dirapikan")
 	print("OTAK: SELESAI, salah %d" % salah)
 	get_tree().quit(1 if salah > 0 else 0)
 

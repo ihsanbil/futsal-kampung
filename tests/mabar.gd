@@ -87,6 +87,7 @@ func _physics_process(_dt: float) -> void:
 	if _tuan and _mulai == 1 and not _gol and m._t > 7.0 and m.state == "play":
 		_gol = true
 		m._antre.clear()
+		m.gk_of(1).taruh(Vector3(17.0, 0, -5.0), Vector3(-1, 0, 0))      # kiper disingkirkan supaya pasti gol
 		m.ball.place(Vector3(18.5, 0, 0.8))
 		m.ball.kick(Vector3(14, 1.5, 0), m.role_of(0, 4))
 	if m.ulangan != null and m.ulangan.aktif != _ulang:

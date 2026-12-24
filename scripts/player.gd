@@ -765,7 +765,8 @@ func _process(dt: float) -> void:
 		lirik.active = tampak
 		raih.active = tampak and role == 0
 		raih.segar = false
-	if tampak or _tunda > 0.1:
+	# rekaman ulangan memotret semua orang, juga yang sedang di luar kamera: kamera ulangan melihat dari sudut lain
+	if tampak or _tunda > 0.1 or game.ulangan != null and game.ulangan.memotret():
 		tree.advance(_tunda)
 		_tunda = 0.0
 	if tampak:

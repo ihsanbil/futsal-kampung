@@ -54,6 +54,10 @@ func kosongkan() -> void:
 	_foto = []
 	_gol = -1.0
 
+## Di gambar layar ini baru saja diambil satu foto.
+func memotret() -> bool:
+	return _isi == Engine.get_process_frames()
+
 ## Dipanggil sesudah penghalus gerakan dan kunci telapak selesai, tepat sebelum pose digambar.
 func _ambil_pose(i: int) -> void:
 	if aktif or _isi != Engine.get_process_frames():
@@ -183,8 +187,14 @@ func langkah(dt: float) -> void:
 	var a: Dictionary = _foto[_i]
 	var b: Dictionary = _foto[mini(_i + 1, _foto.size() - 1)]
 	var u := clampf((waktu - a["t"]) / maxf(0.001, b["t"] - a["t"]), 0.0, 1.0)
+	# foto sebelum dan sesudahnya menentukan lengkung geraknya
+	var z: Dictionary = _foto[maxi(_i - 1, 0)]
+	var c: Dictionary = _foto[mini(_i + 2, _foto.size() - 1)]
+	var sela: float = maxf(0.001, b["t"] - a["t"])
+	var ka: float = sela / maxf(0.001, b["t"] - z["t"])
+	var kb: float = sela / maxf(0.001, c["t"] - a["t"])
 	for i in _badan.size():
-		_pasang(i, a, b, u)
+		_pasang(i, z, a, b, c, u, ka, kb)
 	var ba: Transform3D = a["bola"]
 	var bb: Transform3D = b["bola"]
 	m.ball.global_transform = bb if ba.origin.distance_to(bb.origin) > 2.5 else Transform3D(Basis(ba.basis.get_rotation_quaternion().slerp(bb.basis.get_rotation_quaternion(), u)), ba.origin.lerp(bb.origin, u))
@@ -203,22 +213,38 @@ func _suara(n: String, keras: float, nada: float) -> void:
 	Suara.main(n, keras, nada)
 	Mabar.siaran = s
 
-func _pasang(i: int, a: Dictionary, b: Dictionary, u: float) -> void:
+## Gerak di antara foto a dan b mengikuti lengkung yang melewati empat foto, jadi ayunan kaki tidak patah saat gerak lambat.
+func _pasang(i: int, z: Dictionary, a: Dictionary, b: Dictionary, c: Dictionary, u: float, ka: float, kb: float) -> void:
 	var p = _badan[i]
 	p.visible = a["tampil"][i]
+	var pz: Vector3 = z["pos"][i]
 	var pa: Vector3 = a["pos"][i]
 	var pb: Vector3 = b["pos"][i]
-	if pa.distance_to(pb) > 1.2:
+	var pc: Vector3 = c["pos"][i]
+	if pa.distance_to(pb) > 1.2:      # dipindahkan, bukan berlari
 		u = 1.0
-	p.global_position = pa.lerp(pb, u)
+	var uu := u * u
+	var hb := uu * (3.0 - 2.0 * u)
+	var ha := 1.0 - hb
+	var ga := u * (1.0 - u) * (1.0 - u) * (ka if pz.distance_to(pa) < 1.2 else 0.0)
+	var gb := uu * (u - 1.0) * (kb if pb.distance_to(pc) < 1.2 else 0.0)
+	p.global_position = pa * ha + pb * hb + (pb - pz) * ga + (pc - pa) * gb
 	p.rotation.y = lerp_angle(a["arah"][i], b["arah"][i], u)
 	p.model.quaternion = (a["condong"][i] as Quaternion).slerp(b["condong"][i], u)
 	var sk := _sk[i]
+	var qz: PackedVector4Array = z["pose"][i]
 	var qa: PackedVector4Array = a["pose"][i]
 	var qb: PackedVector4Array = b["pose"][i]
+	var qc: PackedVector4Array = c["pose"][i]
 	for t in _tulang.size():
-		sk.set_bone_pose_rotation(_tulang[t], Quaternion(qa[t].x, qa[t].y, qa[t].z, qa[t].w).slerp(Quaternion(qb[t].x, qb[t].y, qb[t].z, qb[t].w), u))
-	sk.set_bone_pose_position(_tulang[0], (a["panggul"][i] as Vector3).lerp(b["panggul"][i], u))
+		# putaran yang sama bisa ditulis dengan dua tanda; semuanya disamakan dengan foto a dan b
+		var a4 := qa[t]
+		var b4 := qb[t] if a4.dot(qb[t]) >= 0.0 else -qb[t]
+		var z4 := qz[t] if a4.dot(qz[t]) >= 0.0 else -qz[t]
+		var c4 := qc[t] if b4.dot(qc[t]) >= 0.0 else -qc[t]
+		var h := (a4 * ha + b4 * hb + (b4 - z4) * ga + (c4 - a4) * gb).normalized()
+		sk.set_bone_pose_rotation(_tulang[t], Quaternion(h.x, h.y, h.z, h.w))
+	sk.set_bone_pose_position(_tulang[0], (a["panggul"][i] as Vector3) * ha + (b["panggul"][i] as Vector3) * hb + ((b["panggul"][i] as Vector3) - (z["panggul"][i] as Vector3)) * ga + ((c["panggul"][i] as Vector3) - (a["panggul"][i] as Vector3)) * gb)
 
 ## Dua sudut: rendah dari samping sampai bola ditembak, lalu dari belakang penembak atau dari balik gawang.
 func _atur_kamera(dt: float) -> void:

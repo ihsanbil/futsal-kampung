@@ -3,8 +3,10 @@ extends Node
 const Match = preload("res://scripts/match.gd")
 var m
 var salah := 0
-var _asli := []          # [waktu rekaman, kaki tiap pemain, bola]
-var _kaki := []
+var _asli := []          # [waktu, telapak tiap pemain], tiap gambar layar
+var _bola := []          # [waktu, letak bola], tiap foto rekaman
+var _t_pindah := []       # kapan tes ini memindahkan orang dan bola
+var _t_masuk := {}        # kapan tiap pemain masuk kamera
 
 func _cek(ok: bool, teks: String) -> void:
 	print(("LULUS " if ok else "GAGAL ") + teks)
@@ -18,11 +20,27 @@ func _titik(i: int) -> Vector3:
 	return x * p.model.transform * sk.get_bone_global_pose(m.ulangan._tulang[16]).origin
 
 func _tandai(i: int) -> void:
-	if m.ulangan.aktif or m.ulangan._isi != Engine.get_process_frames():
+	if m.ulangan.aktif or m.ulangan._foto.is_empty():
 		return
-	if _asli.is_empty() or _asli[-1][0] != m.ulangan._foto[-1]["t"]:
-		_asli.append([m.ulangan._foto[-1]["t"], {}, m.ball.get_global_transform_interpolated().origin])
+	# di luar kamera penghalus gerakan dimatikan, jadi 0,1 detik sebelum keluar dan sesudah masuk kamera tidak dibandingkan
+	if not m.players[i].tampak:
+		if m.ulangan._jam >= _t_masuk.get(i, 0.0):
+			for q in _asli:
+				if q[0] > m.ulangan._jam - 0.1:
+					q[1].erase(i)
+		_t_masuk[i] = m.ulangan._jam + 0.1
+	if m.ulangan._jam < _t_masuk.get(i, 0.0):
+		return
+	# dicatat tiap gambar, dua kali lebih rapat daripada rekamannya, jadi saat di antara dua foto pun ada pembanding sungguhan
+	if _asli.is_empty() or _asli[-1][0] != m.ulangan._jam:
+		_asli.append([m.ulangan._jam, {}])
+	if m.ulangan.memotret() and (_bola.is_empty() or _bola[-1][0] != m.ulangan._jam):
+		_bola.append([m.ulangan._jam, m.ball.get_global_transform_interpolated().origin])
 	_asli[-1][1][i] = _titik(i)
+
+## Potongan yang memuat pemindahan oleh tes ini sendiri: tidak ada gerak yang bisa dibandingkan.
+func _pindah(j: int) -> bool:
+	return _t_pindah.any(func(t: float) -> bool: return _asli[j][0] < t + 0.05 and _asli[j + 1][0] > t - 0.05)
 
 func _sampai(keadaan: String, detik: float) -> bool:
 	for i in int(detik * 60.0):
@@ -32,12 +50,14 @@ func _sampai(keadaan: String, detik: float) -> bool:
 	return m.state == keadaan
 
 func _gol(aku) -> void:
+	_t_pindah.append(m.ulangan._jam)
 	aku.taruh(Vector3(7.0, 0, -3.0), Vector3(1, 0, 0))
 	m.ball.place(Vector3(7.5, 0, -3.0))
 	m._give(aku)
 	m.hud.joy = Vector2(1, 0.1)
 	for i in 70:
 		await get_tree().physics_frame
+	_t_pindah.append(m.ulangan._jam)
 	for o in m.team_players[1]:      # gawang dikosongkan, yang diuji ulangannya
 		o.taruh(Vector3(16.0 - o.role, 0, 8.0))
 		o.stun = 3.0
@@ -69,10 +89,21 @@ func _ready() -> void:
 	_cek(m.rapor.berapa(aku, "gol") == 1 and m.rapor.nilai(aku) >= 7.0, "nilai pencetak gol %.1f" % m.rapor.nilai(aku))
 	_cek(await _sampai("ulang", 9.0), "ulangan diputar")
 	var u = m.ulangan
+	# orang yang bergeser harus berganti pose di tiap foto, juga yang di luar kamera waktu itu
+	var diam := 0
+	var geser := 0
+	for k in range(1, u._foto.size()):
+		for i in m.players.size():
+			var jarak: float = (u._foto[k]["pos"][i] as Vector3).distance_to(u._foto[k - 1]["pos"][i])
+			if jarak > 0.08 and jarak < 1.0:
+				geser += 1
+				diam += int(u._foto[k]["pose"][i] == u._foto[k - 1]["pose"][i])
+	_cek(geser > 500 and diam == 0, "pose semua orang baru di tiap foto (%d dari %d tidak berganti)" % [diam, geser])
 	var beda := 0.0
 	var beda_bola := 0.0
 	var lama := 0.0
 	var j := 0
+	var jb := 0
 	var banding := 0
 	while m.state == "ulang" and lama < 20.0:
 		lama += 1.0 / 60.0
@@ -83,7 +114,7 @@ func _ready() -> void:
 		var w := clampf((u.waktu - a[0]) / (b[0] - a[0]), 0.0, 1.0)
 		if u.aktif and a[0] <= u.waktu and b[0] - a[0] < 0.06:
 			for i in a[1]:
-				if b[1].has(i) and (a[1][i] as Vector3).distance_to(b[1][i]) < 0.4:
+				if b[1].has(i) and not _pindah(j):
 					var d := (a[1][i] as Vector3).lerp(b[1][i], w).distance_to(_titik(i))
 					if d > 0.03 and OS.get_environment("RINCI") != "":
 						print("  beda %.3f pemain %d w %.2f gerak %.2f t %.3f gol %.3f" % [d, i, w, (a[1][i] as Vector3).distance_to(b[1][i]), u.waktu, u._gol])
@@ -91,8 +122,12 @@ func _ready() -> void:
 					var gerak: float = (a[1][i] as Vector3).distance_to(b[1][i])
 					beda = maxf(beda, d - gerak * gerak / (8.0 * 0.45))
 					banding += 1
-			if (a[2] as Vector3).distance_to(b[2]) < 1.5:
-				beda_bola = maxf(beda_bola, (a[2] as Vector3).lerp(b[2], w).distance_to(m.ball.global_position))
+		while jb < _bola.size() - 2 and _bola[jb + 1][0] <= u.waktu:
+			jb += 1
+		var c: Array = _bola[jb]
+		var e: Array = _bola[jb + 1]
+		if u.aktif and c[0] <= u.waktu and e[0] - c[0] < 0.06 and (c[1] as Vector3).distance_to(e[1]) < 1.5:
+			beda_bola = maxf(beda_bola, (c[1] as Vector3).lerp(e[1], clampf((u.waktu - c[0]) / (e[0] - c[0]), 0.0, 1.0)).distance_to(m.ball.global_position))
 		await get_tree().process_frame
 	_cek(banding > 1000 and beda < 0.03, "telapak kaki di ulangan meleset paling jauh %.1f cm (%d titik)" % [beda * 100.0, banding])
 	_cek(beda_bola < 0.02, "bola di ulangan meleset paling jauh %.1f cm" % (beda_bola * 100.0))

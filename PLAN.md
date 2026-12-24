@@ -53,6 +53,7 @@ langsung 1.0 dan berisi layar-layar itu. Kalau gambarnya tidak ada di percakapan
 | Dua komentator yang saling menyahut: nama pemain, gocekan, skor, waktu, arti gol, saran sesuai cara main | memilih kalimat: `scripts/pengamat.gd`; memutar: `scripts/komentar.gd`; naskah dan perekamnya `tools/komentar/` | selesai, tes `tests/komentar`; belum didengar pemilik |
 | Karier pemain: bikin satu orang, main hanya sebagai dia, minta bola, dinilai tiap laga, naik dari cadangan ke andalan, tawaran klub, musim, penghargaan, timnas, pensiun | aturan musimnya `scripts/legenda.gd`, laganya `scripts/satu_orang.gd` (dibuat bila cfg punya `satu`), layarnya `layar/legenda.gd` dan `legenda_baru.gd` | selesai, tes `tests/legenda`, difoto; belum dicoba pemilik |
 | Trailer 22 detik dari laga sungguhan, potongannya mengikuti ketukan musik | `web/aset/cuplikan.mp4`, sampulnya `cuplikan.jpg` | selesai, dikirim ke pemilik |
+| Tayangan ulang: pemain yang tadinya di luar kamera terekam patah-patah; gerak lambat antarfoto kini melengkung mulus | `player.gd` (`_process`), `ulangan.gd` (`memotret`, `_pasang`) | dibetulkan, tes `tests/ulangan` |
 | Bawah nomor punggung kadang ikut tercetak di dada | `cetak.gd` (`BATAS`), `shaders/cetak.gdshaderinc` | dibetulkan, tes `tests/jauh` |
 | Web resmi FUTSAL 27: trailer, galeri, main penalti, ganti warna seragam, unduh | folder `web/` (tanpa proses bangun) | pratinjau pribadi sudah dilihat pemilik; tayang di Vercel menunggu izin dan rilis 1.0.2 |
 

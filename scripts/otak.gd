@@ -161,6 +161,11 @@ func mengejar(p) -> bool:
 
 ## Yang menekan bola, terdekat lebih dulu. Biasanya satu; dua kalau diminta, kalau taktiknya mengejar terus, atau lawan level Sulit.
 func pengejar(t: int) -> Array:
+	# kick off baru ditendang, atau bola di tangan kiper lawan: jaga bentuk dulu, jangan menyerbu
+	if m._kick_tim == 1 - t and m._t - m._mulai_t < m.JEDA_KICKOFF:
+		return []
+	if m.ball.in_hands and m.ball.holder != null and m.ball.holder.team != t:
+		return []
 	var satu = penekan_bola(t)
 	if satu == null:
 		return []
@@ -312,8 +317,7 @@ func pemain(p, berpikir: bool, urut: int) -> void:
 			bola_mati(p)
 		return
 	if m.state == "kickoff":
-		var kp: Vector2 = m.tempat_mulai(p.team, p.role)
-		m.go_to(p, Vector3(kp.x * m.attack_sign(p.team), 0, kp.y), 0.6)
+		m.go_to(p, m.tempat_kickoff(p), 0.6)
 		return
 	if m.state == "setpiece":
 		m.go_to(p, _jauhi_kawan(p, m.tempat_mati(p)), 0.85)
@@ -620,14 +624,18 @@ func bola_mati(p) -> void:
 		return      # tunggu kawan bergerak dulu
 	m.do_pass(p, Vector3(s, 0, -signf(pos.z) * 0.5).normalized() if best == null else (best.global_position - pos).normalized(), "biasa", best)
 
-func sasaran_kiper(gk):
+## Kawan yang paling aman untuk dioper kiper, atau null kalau semua jalurnya tertutup.
+func sasaran_kiper(gk, aman := 0.0):
 	var best = null
 	var bs := -9.0
 	for k in m.team_players[gk.team]:
 		if k.role == 0:
 			continue
 		var kp: Vector3 = k.global_position
-		var n: float = minf(m.openness(kp, gk.team), 5.0) + minf(m.lane_free(gk.global_position, kp, gk.team), 3.0) - absf(m.flat_dist(gk.global_position, kp) - 9.0) * 0.15
+		var jalur: float = m.lane_free(gk.global_position, kp, gk.team)
+		if jalur < aman or m.openness(kp, gk.team) < aman * 1.3:
+			continue
+		var n: float = minf(m.openness(kp, gk.team), 5.0) + minf(jalur, 3.0) - absf(m.flat_dist(gk.global_position, kp) - 9.0) * 0.15
 		if n > bs:
 			bs = n
 			best = k

@@ -176,6 +176,81 @@ func _ready() -> void:
 			n += 1
 		_cek(n < 600, "%s %d diambil" % [u[0], u[1]])
 
+	# umpan balik kawan ke kiper: hanya kaki, lalu orang yang bermain memegang kipernya
+	await _baru()
+	m.auto = false
+	var gk = m.gk_of(0)
+	var kw = m.role_of(0, 1)
+	gk.taruh(Vector3(-18.4, 0, 0), Vector3(1, 0, 0))
+	m.human = kw
+	_bola_ke(kw, Vector3(-10, 0, 0), Vector3(-1, 0, 0))
+	m.do_pass(kw, Vector3(-1, 0, 0), "biasa", gk)
+	for i in 200:
+		await get_tree().physics_frame
+		if m.ball.holder == gk:
+			break
+	_cek(m.ball.holder == gk and not m.ball.in_hands, "umpan balik diterima kiper dengan kaki")
+	_cek(m.human == gk, "kiper yang menerima bola langsung bisa digerakkan")
+	var x0: float = gk.global_position.z
+	m.hud.joy = Vector2(0, 1)
+	await _tunggu(0.8)
+	m.hud.joy = Vector2.ZERO
+	_cek(absf(gk.global_position.z - x0) > 1.0 and m.ball.holder == gk, "kiper menggiring %.1f m" % absf(gk.global_position.z - x0))
+	m._on_press("oper")
+	await _tunggu(0.3)
+	_cek(m.human != gk and m.human.role != 0 and m.ball.holder != gk, "sesudah kiper mengoper, kendali pindah ke penerima")
+	_cek(m.best_mate(m.human, (gk.global_position - m.human.global_position).normalized()) != gk, "bola tidak bisa langsung dikembalikan ke kiper")
+	# tangkapan: kendali pindah, bola di tangan tidak keluar kotak, bisa diturunkan, dan batas 4 detik
+	await _baru()
+	m.auto = false
+	gk = m.gk_of(0)
+	gk.taruh(Vector3(-18.4, 0, 0), Vector3(1, 0, 0))
+	m.ball.last_team = 1
+	m._keeper_hold(gk)
+	_cek(m.human == gk and m.ball.in_hands, "kiper menangkap: langsung dipegang orang")
+	m.hud.joy = m._ke_layar(Vector3(1, 0, 0))
+	await _tunggu(2.6)
+	m.hud.joy = Vector2.ZERO
+	_cek(m.ball.holder == gk and m.in_area(gk.global_position, 0) and gk.global_position.x > -15.0, "kiper berjalan membawa bola, tetap di kotak (x %.1f)" % gk.global_position.x)
+	m._on_press("tendang")
+	_cek(not m.ball.in_hands and m.ball.holder == gk, "bola diturunkan ke kaki")
+	for p in m.team_players[1]:      # lawan disingkirkan: yang diuji hitungannya, bukan rebutannya
+		p.stun = 5.0
+	await _tunggu(2.6)
+	_cek(m.state != "play" and m.setpiece_taker != null and m.setpiece_taker.team == 1, "menahan bola lewat 4 detik: tendangan bebas lawan (%s, tahan %.1f, pemegang kiper %s, x %.1f)" % [m.state, gk.hold_t, m.ball.holder == gk, gk.global_position.x])
+	# kick off: lawan menjauh dan tidak langsung menyerbu
+	await _baru()
+	m.auto = false
+	m.start_kickoff(0)
+	await _tunggu(1.0)
+	var dekat_ := 99.0
+	for p in m.team_players[1]:
+		dekat_ = minf(dekat_, m.flat_dist(p.global_position, Vector3.ZERO))
+	_cek(dekat_ > 5.0, "kick off: lawan terdekat %.1f m" % dekat_)
+	m._on_press("oper")
+	await _tunggu(1.2)
+	dekat_ = 99.0
+	for p in m.team_players[1]:
+		if p.role != 0:
+			dekat_ = minf(dekat_, m.flat_dist(p.global_position, m.ball.global_position))
+	_cek(dekat_ > 3.0, "1,2 detik sesudah kick off: lawan terdekat %.1f m dari bola" % dekat_)
+	# umpan terobosan: kursor pindah ke penerima, dan ia menjemput bolanya sendiri
+	await _baru()
+	m.auto = false
+	var dari = m.role_of(0, 1)
+	var ke = m.role_of(0, 4)
+	ke.taruh(Vector3(1, 0, 2), Vector3(1, 0, 0))
+	m.human = dari
+	_bola_ke(dari, Vector3(-6, 0, 0), Vector3(1, 0, 0))
+	m.do_pass(dari, Vector3(1, 0, 0.3), "terobos", ke)
+	await _tunggu(0.25)
+	_cek(m.human == ke, "umpan terobosan: kursor langsung pindah ke penerima")
+	for i in 240:
+		await get_tree().physics_frame
+		if m.ball.holder != null:
+			break
+	_cek(m.ball.holder == ke, "penerima menjemput bola tanpa menyentuh stik")
+
 	m.queue_free()
 	print("ATURAN: SELESAI" if _gagal == 0 else "ATURAN: %d GAGAL" % _gagal)
 	get_tree().quit(0 if _gagal == 0 else 1)

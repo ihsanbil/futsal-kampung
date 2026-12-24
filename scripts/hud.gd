@@ -39,11 +39,17 @@ var _wajah := {}          # pemain -> Potret (tidak tampil; hanya menyiapkan fot
 var _skor_lama := [0, 0]
 
 const BTN := {
-	"tendang": {"col": Color("e3262e"), "icon": "bola", "teks": "TEMBAK", "r": 78.0, "off": Vector2(132, 128)},
-	"oper": {"col": Color("1c6fc4"), "icon": "oper", "teks": "OPER", "r": 56.0, "off": Vector2(296, 88)},
-	"terobos": {"col": Color("1b9a45"), "icon": "terobos", "teks": "TEROBOS", "r": 56.0, "off": Vector2(272, 226)},
-	"lari": {"col": Color("ffc21a"), "icon": "lari", "teks": "LARI", "r": 52.0, "off": Vector2(118, 294)},
-	"gocek": {"col": Color("7a3fb8"), "icon": "gocek", "teks": "GOCEK", "r": 52.0, "off": Vector2(238, 352)},
+	"tendang": {"col": Color("e3262e"), "icon": "bola", "teks": "TEMBAK"},
+	"oper": {"col": Color("1c6fc4"), "icon": "oper", "teks": "OPER"},
+	"terobos": {"col": Color("1b9a45"), "icon": "terobos", "teks": "TEROBOS"},
+	"lari": {"col": Color("ffc21a"), "icon": "lari", "teks": "LARI"},
+	"gocek": {"col": Color("7a3fb8"), "icon": "gocek", "teks": "GOCEK"},
+}
+## Letak bawaan: [jarak dari pojok kanan bawah, jari-jari]. "umum" sama dengan kebanyakan game bola di HP:
+## lari di pojok tempat jempol beristirahat, tembak di atasnya, oper di kiri, terobos di atas oper.
+const SUSUNAN := {
+	"umum": {"tendang": [Vector2(124, 262), 72.0], "oper": [Vector2(268, 92), 60.0], "terobos": [Vector2(268, 226), 56.0], "lari": [Vector2(112, 108), 62.0], "gocek": [Vector2(396, 160), 50.0]},
+	"lama": {"tendang": [Vector2(132, 128), 78.0], "oper": [Vector2(296, 88), 56.0], "terobos": [Vector2(272, 226), 56.0], "lari": [Vector2(118, 294), 52.0], "gocek": [Vector2(238, 352), 52.0]},
 }
 const BERTAHAN := {"tendang": ["sepatu", "REBUT"], "oper": ["ganti", "GANTI"], "terobos": ["sapu", "SAPU"], "lari": ["lari", "LARI"]}
 
@@ -169,13 +175,11 @@ func _joy_pad(dt: float) -> void:
 func btn_center(n: String) -> Vector2:
 	if Settings.letak.has(n):
 		return Settings.letak[n] * size
-	var b: Dictionary = BTN[n]
-	var off: Vector2 = b["off"]
+	var off: Vector2 = SUSUNAN[Settings.susunan][n][0]
 	return Vector2(size.x, size.y) - off * k()
 
 func btn_radius(n: String) -> float:
-	var b: Dictionary = BTN[n]
-	return float(b["r"]) * k() * besar(n)
+	return float(SUSUNAN[Settings.susunan][n][1]) * k() * besar(n)
 
 func besar(n: String) -> float:
 	return Settings.besar.get(n, 1.0)
@@ -759,6 +763,8 @@ func _tombol(kk: float) -> void:
 					teks = "TAHAN"
 				elif game.human.rantai_t > 0.0:
 					teks = "LAGI!" if game.human.rantai in [1, 2] else "GOCEK"
+			elif game.ball.in_hands:
+				teks = {"oper": "LEMPAR", "terobos": "JAUH", "tendang": "TURUNKAN"}.get(n, teks) if game.state != "setpiece" else {"oper": "LEMPAR", "terobos": "JAUH", "tendang": "JAUH"}.get(n, teks)
 			elif n == "tendang" and game.human.lintas == "juggling":
 				teks = "SALTO"
 				nyala = 0.85

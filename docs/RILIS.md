@@ -1,5 +1,14 @@
 Unduh file APK di bawah, lalu pasang di HP atau tablet Android (7.0 ke atas, RAM 4 GB ke atas). Bisa langsung menimpa versi lama, progres tetap ada.
 
+**Baru di 1.0.1**
+
+- Gerakan pemain jauh lebih luwes: lari, rem, belok, dribel, dan rebutan
+- Kiper bisa kamu gerakkan begitu memegang bola
+- Aturan futsal: backpass tidak boleh ditangkap kiper, batas 4 detik, lawan mundur saat kick off
+- Setelah mengoper, kursor langsung pindah ke penerima bola
+- Letak tombol mengikuti kebiasaan game bola lain; susunan lama masih ada di Tata tombol
+- Kamera tidak lagi berubah sendiri
+
 **Namanya sekarang FUTSAL 27**, dengan tampilan baru di semua layar.
 
 - Pilih lawan dulu sebelum main: komputer, teman satu layar pakai stik, atau berdua satu tim

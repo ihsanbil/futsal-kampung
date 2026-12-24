@@ -34,6 +34,7 @@ static var _ba0 := PackedVector4Array()
 var f := 0.0                               # bingkai yang sedang tampil
 var rasio := 1.0                           # cepatnya diputar
 var segar := true                          # baru datang dari gerak lain: letak kaki lama tidak dihitung
+var hemat := false                         # jauh atau di luar layar: mencari lebih jarang
 var _tunggu := 0.0
 var _sejak := 0.0
 var _niat := Vector2.ZERO
@@ -136,7 +137,7 @@ func langkah(dt: float, v: Vector2, niat: Vector2, yaw: float, putar: float, sia
 	var berubah := niat.distance_to(_niat) > 1.4 or absf(angle_difference(yaw, _yaw)) > 0.6
 	if not (habis or segar or _tunggu <= 0.0 or (berubah and _sejak > 0.08) or siaga != _siaga):
 		return false
-	_tunggu = 0.17 if s > 0.5 or niat.length() > 0.5 else 0.4
+	_tunggu = (0.2 if s > 0.5 or niat.length() > 0.5 else 0.4) * (1.8 if hemat else 1.0)
 	_niat = niat
 	_yaw = yaw
 	_siaga = siaga

@@ -54,7 +54,10 @@ func _satu(gk, t: int, dt: float) -> void:
 	gk.tegang = 0.0 if ball.holder == gk else clampf(1.5 - m.flat_dist(gk.global_position, b) / 26.0, 0.35, 1.0)
 	gk.lapis_lengan = "pegang" if ball.holder == gk and ball.in_hands else ""
 	if ball.holder == gk:
-		_pegang(gk, s, dt)
+		if m.dikendali(gk) and not m.auto:
+			m.hitung_kiper(gk, dt)
+		else:
+			_pegang(gk, s, dt)
 		return
 	var k: Dictionary = _t[t]
 	if k.is_empty() or k["id"] != ball.shot_id:
@@ -273,7 +276,10 @@ func _tepis(gk, s: float, titik: Vector3, bv: Vector3, dz: float, sisa: float) -
 	m.muntah_t = 2.6
 	m.muntah_tim = 1 - gk.team
 	if laju < 21.0 and sisa > 0.25 and gk.dive_t <= 0.0:
-		m._keeper_hold(gk)
+		if m.umpan_balik(gk):
+			m._give(gk)      # operan kawan: hanya boleh dengan kaki
+		else:
+			m._keeper_hold(gk)
 		return
 	if sisa < 0.3:
 		# ujung jari: bola hanya berbelok, biasanya keluar jadi tendangan sudut
@@ -290,8 +296,12 @@ func _pegang(gk, s: float, dt: float) -> void:
 	gk.hold_t += dt
 	if m.practice or String(m.state).begins_with("adu"):
 		return
-	if gk.hold_t > (1.6 if m.state == "setpiece" else 1.1) and gk.stun <= 0.0 and not gk.siap:
-		var kawan = m.otak.sasaran_kiper(gk)
+	var tekan: bool = not m.ball.in_hands and m.openness(gk.global_position, gk.team) < 2.5
+	if (gk.hold_t > (1.6 if m.state == "setpiece" else 1.1) or tekan) and gk.stun <= 0.0 and not gk.siap:
+		# tunggu kawan yang jalurnya bersih; makin dekat batas 4 detik makin tidak memilih
+		var kawan = m.otak.sasaran_kiper(gk, 0.0 if tekan else lerpf(1.6, 0.0, clampf((gk.hold_t - 1.6) / 1.8, 0.0, 1.0)))
+		if kawan == null and gk.hold_t < 3.4 and not tekan:
+			return
 		var arah := Vector3(s, 0, 0)
 		if kawan != null:
 			arah = (kawan.global_position - gk.global_position).normalized()

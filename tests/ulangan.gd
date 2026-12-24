@@ -87,7 +87,9 @@ func _ready() -> void:
 					var d := (a[1][i] as Vector3).lerp(b[1][i], w).distance_to(_titik(i))
 					if d > 0.03 and OS.get_environment("RINCI") != "":
 						print("  beda %.3f pemain %d w %.2f gerak %.2f t %.3f gol %.3f" % [d, i, w, (a[1][i] as Vector3).distance_to(b[1][i]), u.waktu, u._gol])
-					beda = maxf(beda, d)
+					# pembandingnya garis lurus antara dua potret, padahal kaki mengayun melengkung (jari-jari sekitar 0,45 m dari lutut)
+					var gerak: float = (a[1][i] as Vector3).distance_to(b[1][i])
+					beda = maxf(beda, d - gerak * gerak / (8.0 * 0.45))
 					banding += 1
 			if (a[2] as Vector3).distance_to(b[2]) < 1.5:
 				beda_bola = maxf(beda_bola, (a[2] as Vector3).lerp(b[2], w).distance_to(m.ball.global_position))

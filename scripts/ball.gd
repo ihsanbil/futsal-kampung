@@ -40,7 +40,7 @@ func setup() -> void:
 	collision_layer = 4
 	collision_mask = 1
 	var pm := PhysicsMaterial.new()
-	pm.bounce = 0.5
+	pm.bounce = 0.35      # bola futsal memang sengaja kurang memantul
 	pm.friction = 0.7
 	physics_material_override = pm
 	var cs := CollisionShape3D.new()
@@ -158,7 +158,7 @@ func _physics_process(dt: float) -> void:
 		_pilih_sentuh(p, spd, belok if paksa else 0.0)
 		sisa = fposmod(FASE_SENTUH[kaki] - p.gait_phase, 1.0)
 	elif spd < 1.0:
-		_arah_sentuh = _arah_sentuh.slerp(p.facing, 1.0 - exp(-dt * 12.0)).normalized()
+		_arah_sentuh = _arah_sentuh.lerp(p.facing, 1.0 - exp(-dt * 12.0)).normalized()
 	_sisa = sisa
 	_diam_t = _diam_t + dt if spd < 0.4 and not p.siap and p.gocek_t <= 0.0 else 0.0
 	injak = move_toward(injak, 1.0 if _diam_t > 0.45 else 0.0, dt * 3.5)

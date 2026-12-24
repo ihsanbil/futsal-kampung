@@ -5,6 +5,8 @@ extends SkeletonModifier3D
 
 const GENGGAM := 0.135          # jarak pergelangan dari tengah bola
 const LENGAN := 0.545
+const Lembut = preload("res://scripts/lembut.gd")
+const PEGAS := 20.0
 const ULUR_BAHU := 0.95         # titik lebih jauh dari ini tidak dikejar
 
 var pemain = null
@@ -21,6 +23,13 @@ var _l := []                    # per lengan: [atas, bawah, telapak, putaran asa
 var _sp := -1
 var _depan := Vector3.BACK
 var _atas := Vector3.UP
+
+var _lawan := Vector3.ZERO
+var _mati := true
+var _pegas := []                # per lengan pemain lapangan, per sendi: [putaran tambahan yang sedang tampil, lajunya]
+
+func sibuk() -> bool:
+	return _w[0] > 0.0 or _w[1] > 0.0 or not _mati
 
 func _siapkan(sk: Skeleton3D) -> void:
 	_sp = sk.find_bone("spine_03")
@@ -70,7 +79,7 @@ func _process_modification_with_delta(dt: float) -> void:
 		var jari := (depan * 0.75 - sisi * 0.55 + atas * 0.1 if dekap else atas * 0.75 + ke * 0.55 - sisi * 0.2).normalized()
 		_lengan(sk, _l[i], pergelangan, _bingkai(jari, -asal) * (_l[i][3] as Basis), (sisi * 0.75 - atas * 0.75 - depan * 0.35).normalized(), w)
 	var Pi: Transform3D = (pemain as Node3D).get_global_transform_interpolated().affine_inverse() * G
-	dada = Pi * (bd.origin - atas * 0.03 + depan * 0.31)
+	dada = Pi * (bd.origin + atas * 0.07 + depan * 0.31)
 	var tk := sk.get_bone_global_pose(_l[1][2])
 	var bt: Basis = tk.basis.orthonormalized() * (_l[1][3] as Basis).inverse()
 	tangan = Pi * (tk.origin + bt.z * 0.09 + bt.y * 0.12)
@@ -79,39 +88,83 @@ func _process_modification_with_delta(dt: float) -> void:
 func _tahan_lawan(sk: Skeleton3D, dt: float) -> void:
 	for i in 2:
 		_w[i] = move_toward(_w[i], tahan[i], dt * 4.5)
-	if _w[0] < 0.005 and _w[1] < 0.005:
+	if _pegas.is_empty() or _mati:
+		_pegas = []
+		for i in 2:
+			_pegas.append([[Quaternion.IDENTITY, Vector3.ZERO], [Quaternion.IDENTITY, Vector3.ZERO], [Quaternion.IDENTITY, Vector3.ZERO]])
+	var tenang: bool = _w[0] < 0.005 and _w[1] < 0.005
+	if tenang:
+		for i in 2:
+			for x in _pegas[i]:
+				tenang = tenang and absf((x[0] as Quaternion).w) > 0.99995
+	if tenang:
+		_mati = true
 		return
 	var b := sk.get_global_transform_interpolated().affine_inverse() * lawan
+	# lawan bisa berganti seketika; tangan pindah ke sana dengan halus
+	_lawan = b if _mati else _lawan.lerp(b, 1.0 - exp(-dt * 12.0))
+	_mati = false
+	b = _lawan
 	for i in 2:
 		var w: float = smoothstep(0.0, 1.0, _w[i])
-		if w < 0.005:
+		if w < 0.005 and absf((_pegas[i][0][0] as Quaternion).w) > 0.99995 and absf((_pegas[i][1][0] as Quaternion).w) > 0.99995 and absf((_pegas[i][2][0] as Quaternion).w) > 0.99995:
 			continue
 		var sisi := Vector3(1.0 if i == 0 else -1.0, 0, 0)
 		var ke := b - sk.get_bone_global_pose(_l[i][0]).origin
 		ke.y = 0.0
+		var ulur := maxf(ke.length() - 0.20, 0.24)      # lawan yang menempel tidak membuat lengan terlipat ke bahu
 		ke = ke.normalized()
 		var telapak := ke
-		_lengan(sk, _l[i], b - ke * 0.20, _bingkai((Vector3.UP * 0.8 + ke * 0.45).normalized(), telapak) * (_l[i][3] as Basis), (sisi * 0.6 - Vector3.UP * 0.9).normalized(), w)
+		_lengan(sk, _l[i], sk.get_bone_global_pose(_l[i][0]).origin * Vector3(1, 0, 1) + Vector3(0, b.y, 0) + ke * ulur, _bingkai((Vector3.UP * 0.8 + ke * 0.45).normalized(), telapak) * (_l[i][3] as Basis), (sisi * 0.6 - Vector3.UP * 0.9).normalized(), w, _pegas[i], dt)
 
-func _lengan(sk: Skeleton3D, l: Array, tuju: Vector3, telapak: Basis, siku: Vector3, w: float) -> void:
+## Putaran tambahan lengan mengikuti sasarannya seperti pegas: berganti lawan atau arah siku tidak menyentak.
+static func _luwes(x: Array, tuju: Quaternion, dt: float) -> Quaternion:
+	var q: Quaternion = x[0]
+	var e := Lembut._log(tuju * q.inverse())
+	var v: Vector3 = x[1]
+	var l := exp(-PEGAS * dt)
+	var g := (v - e * PEGAS) * dt
+	x[1] = (v - g * PEGAS) * l
+	x[0] = (Lembut._exp(e - (e - g) * l) * q).normalized()
+	return x[0]
+
+static func _poros(arah: Vector3, tekuk: Vector3, tanda := 1.0) -> Basis:
+	var y := arah.normalized()
+	var z := y.cross(tekuk).normalized() * tanda
+	return Basis(y.cross(z), y, z)
+
+func _lengan(sk: Skeleton3D, l: Array, tuju: Vector3, telapak: Basis, siku: Vector3, w: float, pegas := [], dt := 0.0) -> void:
 	var a := sk.get_bone_global_pose(l[0])
 	var b := sk.get_bone_global_pose(l[1])
 	var c := sk.get_bone_global_pose(l[2])
-	tuju = c.origin.lerp(tuju, w)
 	var la := a.origin.distance_to(b.origin)
 	var lb := b.origin.distance_to(c.origin)
 	var u := tuju - a.origin
 	var L := clampf(u.length(), absf(la - lb) + 0.03, (la + lb) * 0.985)
 	u = u.normalized()
-	var tekuk := b.origin - a.origin
-	tekuk -= u * tekuk.dot(u)
-	tekuk = tekuk.normalized().lerp((siku - u * siku.dot(u)).normalized(), w * 0.85).normalized()
+	var tekuk := (siku - u * siku.dot(u)).normalized()
 	var ca := clampf((la * la + L * L - lb * lb) / (2.0 * la * L), -1.0, 1.0)
 	var s := a.origin + (u * ca + tekuk * sqrt(1.0 - ca * ca)) * la
 	var t := a.origin + u * L
-	var q1 := Quaternion((b.origin - a.origin).normalized(), (s - a.origin).normalized())
-	var q2 := Quaternion((c.origin - b.origin).normalized(), (t - s).normalized())
-	sk.set_bone_global_pose(l[0], Transform3D(Basis(q1) * a.basis, a.origin))
-	sk.set_bone_global_pose(l[1], Transform3D(Basis(q2) * b.basis, s))
-	var q := c.basis.orthonormalized().get_rotation_quaternion().slerp(telapak.orthonormalized().get_rotation_quaternion(), w)
-	sk.set_bone_global_pose(l[2], Transform3D(Basis(q), t))
+	# pose lengan yang diminta dihitung utuh, lalu tiap sendi diputar ke sana sebesar w: siku tidak pernah terlempar
+	var qa := a.basis.get_rotation_quaternion()
+	var qb := b.basis.get_rotation_quaternion()
+	# siku bekerja seperti engsel: lengan atas dicocokkan arah dan bidang tekuknya, lengan bawah tinggal menekuk
+	var ta := (_poros(s - a.origin, t - s) * _poros(b.origin - a.origin, c.origin - b.origin).inverse()).get_rotation_quaternion() * qa
+	var tb := (_poros(t - s, s - a.origin, -1.0) * _poros(c.origin - b.origin, b.origin - a.origin, -1.0).inverse()).get_rotation_quaternion() * qb
+	var ha := qa.slerp(ta, w)
+	var asli := qa.inverse() * qb
+	var tekukan := asli.slerp(ta.inverse() * tb, w)
+	if not pegas.is_empty():
+		ha = _luwes(pegas[0], ha * qa.inverse(), dt) * qa
+		tekukan = _luwes(pegas[1], tekukan * asli.inverse(), dt) * asli
+	var hb := ha * tekukan
+	var pb := a.origin + ha * (qa.inverse() * (b.origin - a.origin))
+	var pc := pb + hb * (qb.inverse() * (c.origin - b.origin))
+	sk.set_bone_global_pose(l[0], Transform3D(Basis(ha * qa.inverse()) * a.basis, a.origin))
+	sk.set_bone_global_pose(l[1], Transform3D(Basis(hb * qb.inverse()) * b.basis, pb))
+	var qc := c.basis.orthonormalized().get_rotation_quaternion()
+	var q := qc.slerp(telapak.orthonormalized().get_rotation_quaternion(), w)
+	if not pegas.is_empty():
+		q = _luwes(pegas[2], q * qc.inverse(), dt) * qc
+	sk.set_bone_global_pose(l[2], Transform3D(Basis(q), pc))

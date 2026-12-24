@@ -4,6 +4,13 @@ Dibuat dengan Godot 4.5.1. Buka `project.godot` lalu jalankan.
 
 ## Cara kerja gerakan
 
+Berjalan, berlari, mengerem, belok, dan bertahan tidak memakai satu siklus lari. `scripts/padan.gd` mencari bingkai
+yang paling cocok di satu klip panjang ("bebas", 15.530 bingkai rekaman CMU termasuk cerminannya), beberapa kali tiap detik.
+Di atasnya: `lembut.gd` (peralihan, telapak terkunci, kaki dituntun ke bola), `lirik.gd` (kepala), `raih.gd` (lengan).
+Mengganti rekaman: `tools/ambil_gerak.py cmu.h5 tools/gerak_bebas.bin`, lalu bake ulang.
+Melihat hasilnya: `KAMERA=ikut|rute|giring|sarung POLOS=1` dengan `tests/film.tscn`.
+
+
 1. `tools/bake_gerakan.gd` membuat semua klip dari pose IK dan menyimpannya di `assets/gerakan.res`.
    Ubah pose di sana, lalu jalankan `godot --headless --path . -s tools/bake_gerakan.gd`.
 2. `scripts/player.gd` mencampur klip langkah menurut kecepatan terhadap arah badan, jadi pemain bisa

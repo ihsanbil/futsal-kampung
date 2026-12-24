@@ -4,6 +4,7 @@ extends Node
 const PATH := "user://pengaturan.cfg"
 
 var assist := 0          # 0 penuh, 1 sedang, 2 manual
+var susunan := "umum"     # letak bawaan tombol: "umum" atau "lama", lihat hud.gd SUSUNAN
 var button_scale := 1.0  # 0.7 sampai 1.6
 var letak := {}          # letak tombol pilihan pemain: nama -> Vector2 bagian layar; kosong = letak bawaan
 var besar := {}          # ukuran tombol satu per satu, dikali button_scale
@@ -76,6 +77,7 @@ func load_settings() -> void:
 		return
 	assist = int(c.get_value("main", "assist", 0))
 	button_scale = clampf(float(c.get_value("main", "button_scale", 1.0)), 0.7, 1.6)
+	susunan = "lama" if String(c.get_value("main", "susunan", "umum")) == "lama" else "umum"
 	letak = {}
 	besar = {}
 	for n in c.get_section_keys("tombol") if c.has_section("tombol") else []:
@@ -123,6 +125,7 @@ func save_settings() -> void:
 	var c := ConfigFile.new()
 	c.set_value("main", "assist", assist)
 	c.set_value("main", "button_scale", button_scale)
+	c.set_value("main", "susunan", susunan)
 	for n in letak.keys() + besar.keys():
 		var p: Vector2 = letak.get(n, Vector2(-1, -1))
 		c.set_value("tombol", n, Vector3(p.x, p.y, besar.get(n, 1.0)))

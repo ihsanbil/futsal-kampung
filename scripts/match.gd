@@ -559,7 +559,7 @@ func _kendali(dt: float) -> void:
 
 ## Bola sampai ke p: siapa pun yang memegang timnya langsung mengendalikan p. Kalau dua orang satu tim, yang terdekat.
 func _pegang_kendali(p) -> void:
-	if auto or p == null or p.role == 0 or dikendali(p):
+	if auto or p == null or dikendali(p) or (p.role == 0 and (mode != "laga" or ball.holder != p)):
 		return
 	var aku: bool = human != null and p.team == timku
 	var dia: bool = orang2 != null and p.team == tim2
@@ -817,7 +817,18 @@ func drill_text() -> String:
 	return latihan.teks() if latihan != null else ""
 
 # ------------------------------------------------------------------ alur laga
+## Tempat berdiri saat kick off. Tim yang tidak menendang mundur di wilayahnya, minimal 5 meter dari bola.
+func tempat_kickoff(p) -> Vector3:
+	var kp: Vector2 = tempat_mulai(p.team, p.role)
+	if _kick_tim != p.team:
+		kp.x = minf(kp.x, -6.0)
+		if p.role == 4:
+			kp.y = 2.4
+	return Vector3(kp.x * attack_sign(p.team), 0, kp.y)
+
 func start_kickoff(team: int) -> void:
+	_kick_tim = team
+	_lepas_kiper = [false, false]
 	state = "kickoff"
 	state_t = 0.0
 	celebrate_p = null
@@ -825,14 +836,11 @@ func start_kickoff(team: int) -> void:
 	pass_target = null
 	_antre.clear()
 	for p in players:
-		var kp: Vector2 = tempat_mulai(p.team, p.role)
 		p.lapis_lengan = ""
-		p.taruh(Vector3(kp.x * attack_sign(p.team), 0, kp.y), Vector3(attack_sign(p.team), 0, 0))
+		p.taruh(tempat_kickoff(p), Vector3(attack_sign(p.team), 0, 0))
 	ball.place(Vector3.ZERO)
 	var taker = role_of(team, 4)
 	taker.taruh(Vector3(-attack_sign(team) * 0.5, 0, 0), Vector3(attack_sign(team), 0, 0))
-	var opp = role_of(1 - team, 4)
-	opp.taruh(Vector3(attack_sign(team) * 3.4, 0, 0), Vector3(-attack_sign(team), 0, 0))
 	_give(taker)
 	setpiece_taker = taker
 
@@ -1201,6 +1209,8 @@ func _tambah_semangat(t: int, n: float) -> void:
 
 func _start_play() -> void:
 	if state == "setpiece" or state == "kickoff":
+		if state == "kickoff":
+			_mulai_t = _t
 		if state == "setpiece":
 			_mati_t = _t
 			_mati_jenis = _jenis_mati
@@ -1211,7 +1221,83 @@ func _start_play() -> void:
 		setpiece_taker = null
 
 var _pegang_t := 0.0
+var _kick_tim := -1               # yang menendang kick off
+var _mulai_t := -9.0              # saat kick off ditendang; lawannya baru menekan sesudah JEDA_KICKOFF
+const JEDA_KICKOFF := 1.8
+const BATAS_KIPER := 4.5          # aturan 4 detik: kiper tidak boleh menahan bola lebih lama di wilayahnya
+var _lepas_kiper := [false, false]      # kiper sudah melepas bola dan lawan belum menyentuhnya
+
+## Bola sengaja dioper kawan ke kipernya: kiper hanya boleh memakai kaki.
+func umpan_balik(gk) -> bool:
+	return mode == "laga" and _last_kicker != null and _last_kicker != gk and _last_kicker.team == gk.team and ball.last_touch == _last_kicker and _last_kind == "oper"
+
+## Kiper melanggar: tendangan bebas untuk lawan, dari garis kotak kalau kejadiannya di dalam kotak.
+func langgar_kiper(gk, teks: String) -> void:
+	var s := attack_sign(gk.team)
+	var pos: Vector3 = gk.global_position
+	if in_area(pos, gk.team):
+		pos.x = -HX * s + 6.4 * s
+	pos.x = clampf(pos.x, -HX + 1.0, HX - 1.0)
+	pos.z = clampf(pos.z, -HZ + 0.6, HZ - 0.6)
+	ball.holder = null
+	ball.in_hands = false
+	gk.lapis_lengan = ""
+	_antre.clear()
+	_lepas_kiper[gk.team] = false
+	Suara.main("peluit", 0.7)
+	_setpiece(1 - gk.team, "bebas", pos)
+	hud.show_msg(teks, Color("ffc21a"), 1.6)
+
+## Hitungan 4 detik untuk kiper yang dipegang orang; tiga angka terakhir terlihat di layar.
+func hitung_kiper(gk, dt: float) -> void:
+	if state != "play" or gk.stun > 0.0 or gk.siap or gk.global_position.x * attack_sign(gk.team) > 0.0:
+		return
+	var a := int(BATAS_KIPER - gk.hold_t)
+	gk.hold_t += dt
+	var b := int(BATAS_KIPER - gk.hold_t)
+	if gk.hold_t > BATAS_KIPER:
+		langgar_kiper(gk, "LEWAT 4 DETIK")
+	elif b < a and b < 3:
+		_pesan_tim(gk.team, "LEPAS BOLA  %d" % (b + 1), Color("ffc21a"), 0.8)
+
+## Kiper meletakkan bola di kaki: bisa menggiring dan menendang seperti pemain lain.
+func turunkan_bola(gk) -> void:
+	if state == "play" and ball.holder == gk and ball.in_hands and gk.stun <= 0.0 and not gk.siap:
+		ball.in_hands = false
+		gk.lapis_lengan = ""
+
+## Setelah mengoper, kendali langsung pindah ke penerimanya.
+func _serahkan(dari, ke) -> void:
+	if mode != "laga" or auto or ke == null or ke.role == 0 or dikendali(ke) or not dikendali(dari):
+		return
+	dari.move_dir = Vector3.ZERO
+	dari.sprinting = false
+	var i := 0
+	if dari == human:
+		human = ke
+	else:
+		orang2 = ke
+		i = 1
+	_ganti_t[i] = 0.0
+	titip[i] = null
+
+## Penerima operan berlari menjemput bola sendiri, kecuali stiknya sengaja diarahkan ke tempat lain.
+func _jemput_umpan(dir: Vector3) -> bool:
+	if state != "play" or ball.holder != null or pass_target != human or mode != "laga" or human.stun > 0.0:
+		return false
+	var titik := _intercept(human)
+	var ke: Vector3 = titik - human.global_position
+	ke.y = 0
+	if dir.length() > 0.2 and _t - _oper_t > 0.45 and ke.length() > 0.6 and dir.normalized().dot(ke.normalized()) < 0.2:
+		return false
+	go_to(human, titik, 1.0, true)
+	return true
 func _give(p) -> void:
+	if p.role == 0 and state == "play":
+		p.hold_t = 0.0
+		if _lepas_kiper[p.team] and umpan_balik(p) and p.global_position.x * attack_sign(p.team) < 0.0:
+			langgar_kiper(p, "BACKPASS KE KIPER")
+			return
 	_pegang_t = _t
 	if _jejak_tim != p.team:
 		_jejak_tim = p.team
@@ -1261,6 +1347,7 @@ func _keeper_hold(gk) -> void:
 	gk.move_dir = Vector3.ZERO
 	pass_target = null
 	_last_kicker = null
+	_pegang_kendali(gk)
 
 # ------------------------------------------------------------------ latihan
 func _drill_reset() -> void:
@@ -1430,12 +1517,16 @@ func _on_press(n: String) -> void:
 	if not (state in ["play", "setpiece", "kickoff", "adu_siap", "siap_penalti"]):
 		return
 	var has: bool = ball.holder == human and not ball.in_hands
+	if ball.holder == human and ball.in_hands and _tombol_kiper(n):
+		return
 	if n.begins_with("p_"):
 		_pad_tekan(n, has)
 		return
 	match n:
 		"tendang":
 			if has:
+				charge = 0.0
+			elif _umpan_untukku():
 				charge = 0.0
 			elif not is_locked(human) and not salto_langsung(human, 0.62):
 				try_tackle(human, false)
@@ -1444,6 +1535,8 @@ func _on_press(n: String) -> void:
 				return
 			if has:
 				do_pass(human, aim_dir(human), "biasa")
+			elif _umpan_untukku():
+				_siap[_kend] = {"n": "p_oper", "isi": 0.0, "t": _t}
 			elif mode in ["laga", "oper", "rondo", "tutorial", "santai"]:
 				switch_player()
 		"gocek":
@@ -1456,8 +1549,24 @@ func _on_press(n: String) -> void:
 			if has and state == "play":
 				_gocek_tombol(human, n.trim_prefix("gocek_"))
 		"terobos":
-			if not has and not is_locked(human) and state == "play" and mode in ["laga", "santai"]:
+			if not has and not is_locked(human) and state == "play" and mode in ["laga", "santai"] and not _umpan_untukku():
 				slide(human)
+
+## Bola di tangan kiper yang kamu pegang: OPER melempar, TEROBOS melempar jauh, TENDANG menurunkan bola ke kaki.
+func _tombol_kiper(n: String) -> bool:
+	match n:
+		"tendang", "p_tembak":
+			if state == "setpiece":
+				do_pass(human, aim_dir(human), "lambung")
+			else:
+				turunkan_bola(human)
+		"oper", "p_oper":
+			do_pass(human, aim_dir(human), "biasa")
+		"terobos", "p_umpan", "p_terobos", "p_lambung":
+			do_pass(human, aim_dir(human), "lambung")
+		_:
+			return false
+	return true
 
 func _on_release(n: String, lama: float) -> void:
 	if jar == "tamu":
@@ -1477,6 +1586,8 @@ func _on_release(n: String, lama: float) -> void:
 		"tendang":
 			if charge >= 0.0 and ball.holder == human:
 				shoot(human, charge)
+			elif charge >= 0.0 and _umpan_untukku():
+				_siap[_kend] = {"n": "p_tembak", "isi": maxf(charge, 0.35), "t": _t}
 			charge = -1.0
 		"gocek_tahan":
 			for p in team_players[timku]:
@@ -1484,6 +1595,8 @@ func _on_release(n: String, lama: float) -> void:
 		"terobos":
 			if ball.holder == human and not ball.in_hands and state != "adu_siap" and state != "siap_penalti":
 				do_pass(human, aim_dir(human), "lambung" if lama > 0.35 else "terobos")
+			elif _umpan_untukku():
+				_siap[_kend] = {"n": "p_lambung" if lama > 0.35 else "p_terobos", "isi": 0.0, "t": _t}
 
 # Perintah stik sungguhan (stik.gd), susunan seperti PES. Tiap orang (0: aku, 1: teman) punya keadaannya sendiri.
 var tahan := [{}, {}]          # yang sedang ditahan saat bertahan: tekan, bantu, kiper, kuda
@@ -1496,6 +1609,10 @@ func _menunggu_bola() -> bool:
 	if state != "play" or ball.holder != null or ball.in_hands:
 		return false
 	return pass_target != null and pass_target.team == timku or flat_dist(human.global_position, ball.global_position) < 2.2
+
+## Operan kawan sedang menuju pemain yang dipegang: tombolnya disimpan dan dijalankan sekali sentuh.
+func _umpan_untukku() -> bool:
+	return state == "play" and ball.holder == null and pass_target == human and human.stun <= 0.0
 
 func _pad_tekan(n: String, has: bool) -> void:
 	var tunggu := _menunggu_bola()
@@ -1656,6 +1773,13 @@ func arah_stik() -> Vector3:
 		j = Vector2(kb.x, kb.z)
 	return ke_dunia(j)
 
+## Kebalikan ke_dunia: stik ke mana supaya pemain menuju arah v.
+func _ke_layar(v: Vector3) -> Vector2:
+	var maju := -cam.global_transform.basis.z
+	maju.y = 0
+	maju = maju.normalized()
+	return Vector2(v.dot(Vector3(-maju.z, 0, maju.x)), -v.dot(maju))
+
 func ke_dunia(j: Vector2) -> Vector3:
 	var maju := -cam.global_transform.basis.z
 	maju.y = 0
@@ -1727,6 +1851,14 @@ func _ganti_sendiri(dt: float, dir: Vector3) -> void:
 func _human_control(dt: float) -> void:
 	if human == null:
 		return
+	if human.role == 0 and mode == "laga" and ball.holder != human and not is_locked(human):
+		# kiper sudah melepas bola: kendali kembali ke pemain lapangan
+		if pass_target != null and pass_target.team == timku and pass_target.role != 0 and not dikendali(pass_target):
+			human.move_dir = Vector3.ZERO
+			human.sprinting = false
+			human = pass_target
+		else:
+			switch_player()
 	var dir := arah_stik()
 	_ganti_sendiri(dt, dir)
 	_pad_jalan(dt)
@@ -1742,6 +1874,8 @@ func _human_control(dt: float) -> void:
 			go_to(human, tempat_mati(human), 0.9, state == "ambil")
 	elif _pad_bertahan(dir):
 		pass
+	elif _jemput_umpan(dir):
+		pass
 	elif titip[_kend] == human and dir.length() < 0.2 and state == "play" and not has_possession(timku) and ball.holder != null:
 		otak.tempel(human)
 	else:
@@ -1752,6 +1886,19 @@ func _human_control(dt: float) -> void:
 			ke.y = 0
 			if ke.length() < 3.5 and dir.dot(ke.normalized()) > 0.0:
 				dir -= ke.normalized() * dir.dot(ke.normalized())
+		elif state == "kickoff":      # sebelum kick off semua di wilayah sendiri, lawan di luar lingkaran tengah
+			var s := attack_sign(timku)
+			var batas := -1.0 if setpiece_taker != null and setpiece_taker.team == timku else -5.0
+			if human.global_position.x * s > batas and dir.x * s > 0.0:
+				dir.x = 0.0
+		elif human.role == 0 and ball.holder == human and ball.in_hands:
+			# bola di tangan tidak boleh dibawa keluar kotak
+			dir *= 0.8
+			var gx := -HX * attack_sign(timku)
+			if absf(human.global_position.x - gx) > 5.0 and dir.x * attack_sign(timku) > 0.0:
+				dir.x = 0.0
+			if absf(human.global_position.z) > 6.3 and dir.z * human.global_position.z > 0.0:
+				dir.z = 0.0
 		human.move_dir = dir
 		if dir.length() < 0.1:
 			human.face_toward(ball.global_position)
@@ -1880,7 +2027,7 @@ func best_mate(p, dir: Vector3):
 		var adv: float = (m.global_position.x - pos.x) * attack_sign(p.team)
 		var sc := dot * 2.4 - absf(d - 8.0) * 0.07 + minf(lane_free(pos, m.global_position, p.team), 4.0) * 0.35 + adv * 0.04
 		if m.role == 0:
-			sc -= 1.6
+			sc -= 99.0 if _lepas_kiper[m.team] and mode == "laga" else 1.6      # mengembalikan bola ke kiper dilarang
 		if sc > bs:
 			bs = sc
 			best = m
@@ -1950,6 +2097,7 @@ func _oper_pantul(p, dir: Vector3, mate) -> bool:
 		_last_kind = "oper"
 		_last_kick = "oper pantul tim%d" % p.team
 		pass_target = ke
+		_serahkan(p, ke)
 		_pantul = {"ke": ke, "p": p, "t": _t, "kena": false})
 	return true
 
@@ -2076,6 +2224,8 @@ func _intersep() -> void:
 				p.terkam(a[0], a[1])
 
 func _lepas_oper(p, dir: Vector3, kind: String, mate, titik := Vector3.INF) -> void:
+	if p.role == 0:
+		_lepas_kiper[p.team] = true
 	var from: Vector3 = ball.global_position
 	_oper_t = _t
 	if state == "play" and not ball.in_hands and _last_kind == "oper" and _last_kicker != p and _t - _pegang_t < 0.6:
@@ -2130,6 +2280,7 @@ func _lepas_oper(p, dir: Vector3, kind: String, mate, titik := Vector3.INF) -> v
 	_last_kind = "oper"
 	_last_kick = "oper %s tim%d" % [kind, p.team]
 	pass_target = mate
+	_serahkan(p, mate)
 
 ## Kenapa rebutan berhasil atau gagal hanya bergantung pada posisi bola saat kaki datang:
 ##  "bersih"   bola sedang lepas dari kaki lawan: langsung jadi milikmu
@@ -2523,7 +2674,7 @@ func _pickup() -> void:
 		if p.kick_cool > 0.0 or p.stun > 0.0 or p == celebrate_p:
 			continue
 		var d := flat_dist(p.global_position + p.facing * 0.25, b)
-		var is_gk: bool = p.role == 0 and in_area(b, p.team)
+		var is_gk: bool = p.role == 0 and in_area(b, p.team) and not umpan_balik(p)
 		var reach := 1.05 if is_gk else 0.8
 		var hmax := 2.1 if is_gk else 0.75
 		if p.slide_t > 0.0:
@@ -2545,7 +2696,7 @@ func _pickup() -> void:
 				ball.linear_velocity = ball.linear_velocity * 0.4 + Vector3(rng.randf_range(-2.0, 2.0), 1.5, rng.randf_range(-2.0, 2.0))
 				p.kick_cool = 0.3
 	if best != null:
-		if best.role == 0 and in_area(b, best.team):
+		if best.role == 0 and in_area(b, best.team) and not umpan_balik(best):
 			_keeper_hold(best)
 		elif best.slide_t > 0.0:
 			ball.kick(best.facing * 7.0 + Vector3(0, 0.5, 0), best)
@@ -2555,6 +2706,8 @@ func _pickup() -> void:
 			_give(best)
 
 func _ball_rules() -> void:
+	if ball.last_team >= 0:
+		_lepas_kiper[1 - ball.last_team] = false      # lawan sudah menyentuh bola
 	_salto_ai()
 	_pickup()
 	_juggling()

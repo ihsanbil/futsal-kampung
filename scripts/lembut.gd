@@ -14,6 +14,8 @@ const TULANG := ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head"
 	"clavicle_r", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r"]
 const TINGGI_TAPAK := 0.062     # ujung kaki di bawah ini dianggap menapak
 const LANTAI := 0.040
+const LUNAK_LANTAI := 0.012     # makin besar makin empuk mendaratnya
+const REM_TELAPAK := 28.0
 const ULUR := 0.3               # sejauh ini kaki boleh tertinggal sebelum dilepas
 const RAPI := 0.10              # berdiri dengan kaki melenceng sejauh ini dirapikan dengan satu langkah kecil
 const LANGKAH_KECIL := 0.30     # detik
@@ -45,7 +47,8 @@ var _panggul := 0.0
 var _picu := false
 var _aktif := false
 var _siap := false
-var _kaki := []                 # per kaki: [paha, betis, telapak, ujung, terkunci, titik, geser, posisi lalu, laju geser, lama melenceng, sisa langkah kecil, arah depan paha]
+var _kaki := []                 # per kaki: [paha, betis, telapak, ujung, terkunci, titik, geser, posisi lalu, laju geser, lama melenceng, sisa langkah kecil, arah depan paha,
+                                #           sisa luncur, laju luncur, titik ujung yang terlihat tadi]
 
 ## Panggil tepat saat klip diganti. kaku besar berarti pose baru tercapai lebih cepat.
 func picu(kaku := 16.0) -> void:
@@ -93,8 +96,10 @@ func _process_modification_with_delta(dt: float) -> void:
 			_sisa_v.append(Vector3.ZERO)
 		for s in ["l", "r"]:
 			_kaki.append([sk.find_bone("thigh_" + s), sk.find_bone("calf_" + s), sk.find_bone("foot_" + s), sk.find_bone("ball_" + s), false, Vector3.ZERO, Vector3.ZERO, null, Vector3.ZERO, 0.0, 0.0,
-				sk.get_bone_global_rest(sk.find_bone("thigh_" + s)).basis.orthonormalized().inverse() * Vector3.BACK])
+				sk.get_bone_global_rest(sk.find_bone("thigh_" + s)).basis.orthonormalized().inverse() * Vector3.BACK, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
 	_momentum(sk, dt)
+	for k in _kaki:
+		_lutut(sk, k)
 	_rendahkan(sk, dt)
 	_telapak(sk, dt)
 
@@ -110,10 +115,11 @@ func _rendahkan(sk: Skeleton3D, dt: float) -> void:
 	var l := exp(-w * dt)
 	_badan_v = (_badan_v - g * w) * l
 	_badan = tuju + (x + g) * l
-	_t += dt * lerpf(1.6, 4.6, napas)
-	var dada := sk.get_bone_global_pose(_id[3])
-	dada.basis = Basis(Vector3.RIGHT, sin(_t) * lerpf(0.008, 0.045, napas)) * dada.basis
-	sk.set_bone_global_pose(_id[3], dada)
+	if napas > 0.0:
+		_t += dt * lerpf(1.6, 4.6, napas)
+		var dada := sk.get_bone_global_pose(_id[3])
+		dada.basis = Basis(Vector3.RIGHT, sin(_t) * lerpf(0.008, 0.045, napas)) * dada.basis
+		sk.set_bone_global_pose(_id[3], dada)
 	if _badan.length_squared() < 0.000004 and jongkok < 0.01:
 		_badan = Vector3.ZERO
 		return
@@ -216,7 +222,12 @@ func _telapak(sk: Skeleton3D, dt: float) -> void:
 		ujung -= badan      # kaki tetap di tempatnya walau panggul digeser
 		var menapak: bool = tapak and ujung.y < TINGGI_TAPAK and cw < 0.05
 		if k[4]:
-			var e: Vector3 = k[5] - ujung
+			# mendarat: sisa laju kaki diredam pegas dalam beberapa sentimeter, bukan dihentikan seketika
+			var gl: Vector3 = (k[13] + k[12] * REM_TELAPAK) * dt
+			var ll := exp(-REM_TELAPAK * dt)
+			k[13] = (k[13] - gl * REM_TELAPAK) * ll
+			k[12] = (k[12] + gl) * ll
+			var e: Vector3 = k[5] + k[12] - ujung
 			e.y = 0.0
 			k[9] = k[9] + dt if e.length() > RAPI and laju < 0.5 else 0.0
 			if k[9] > 0.12 and (_kaki[1 - i] as Array)[10] <= 0.0:
@@ -233,6 +244,9 @@ func _telapak(sk: Skeleton3D, dt: float) -> void:
 			k[4] = true
 			k[8] = Vector3.ZERO
 			k[5] = ujung + k[6]
+			k[12] = Vector3.ZERO
+			k[13] = ((k[5] - k[14]) / dt).limit_length(3.0)
+			k[13].y = 0.0
 		if not k[4]:
 			# setelah terangkat, kaki mengejar klip dengan pegas, meneruskan laju terakhirnya
 			var w := 17.0
@@ -240,12 +254,13 @@ func _telapak(sk: Skeleton3D, dt: float) -> void:
 			var l := exp(-w * dt)
 			k[8] = (k[8] - g * w) * l
 			k[6] = (k[6] + g) * l
+		k[14] = ujung + k[6]
 		var geser: Vector3 = k[6]
 		if k[10] > 0.0:
 			k[10] -= dt
 			geser.y += 0.055 * sin(PI * clampf(k[10] / LANGKAH_KECIL, 0.0, 1.0))
-		if tapak and ujung.y < LANTAI:      # peralihan antarpotongan gerak bisa mendorong ujung kaki menembus lantai
-			geser.y += LANTAI - ujung.y
+		if tapak and ujung.y < LANTAI + 0.05:      # peralihan antarpotongan gerak bisa mendorong ujung kaki menembus lantai
+			geser.y += LUNAK_LANTAI * log(1.0 + exp((LANTAI - ujung.y) / LUNAK_LANTAI))
 		if not tanah.is_empty():
 			geser.y += tanah[i][0] - _panggul
 			var berat: float = tanah[i][2]
@@ -270,6 +285,21 @@ func _telapak(sk: Skeleton3D, dt: float) -> void:
 			continue
 		_ik(sk, k, Gi.basis * geser, cw)
 
+## Lutut tidak boleh menekuk ke belakang. Batasnya lunak supaya kaki lurus dengan halus, bukan berhenti mendadak.
+func _lutut(sk: Skeleton3D, k: Array) -> void:
+	var a := sk.get_bone_global_pose(k[0])
+	var b := sk.get_bone_global_pose(k[1])
+	var t := (b.origin - a.origin).normalized()
+	var v := (sk.get_bone_global_pose(k[2]).origin - b.origin).normalized()
+	var f := a.basis.orthonormalized() * (k[11] as Vector3)
+	f = (f - t * f.dot(t)).normalized()
+	var tekuk := atan2(-v.dot(f), v.dot(t))
+	if tekuk > 0.35:
+		return
+	var tambah := 0.05 * log(1.0 + exp((0.07 - tekuk) / 0.05))
+	b.basis = Basis(t.cross(f).normalized(), -tambah) * b.basis
+	sk.set_bone_global_pose(k[1], b)
+
 func _ik(sk: Skeleton3D, k: Array, geser: Vector3, bantu := 0.0) -> void:
 	var a := sk.get_bone_global_pose(k[0])
 	var b := sk.get_bone_global_pose(k[1])
@@ -281,11 +311,12 @@ func _ik(sk: Skeleton3D, k: Array, geser: Vector3, bantu := 0.0) -> void:
 	var L := maxf(absf(la - lb) + 0.02, lunak(u.length(), (la + lb) * 0.998, h.distance_to(c.origin)))
 	u = u.normalized()
 	var tuju := h + u * L
+	# bidang lutut ikut berputar bersama kakinya, jadi arah lutut tidak pernah terbalik
+	var asal := (c.origin - h).normalized()
 	var tekuk := b.origin - h
-	tekuk -= u * tekuk.dot(u)
-	# kaki hampir lurus: arah lutut dari tekukannya sendiri tidak pasti dan bisa terbalik, jadi dibantu arah depan paha
-	var depan := a.basis.orthonormalized() * (k[11] as Vector3)
-	tekuk += (depan - u * depan.dot(u)) * 0.05
+	tekuk -= asal * tekuk.dot(asal)
+	if asal.dot(u) > -0.99:
+		tekuk = Quaternion(asal, u) * tekuk
 	if bantu > 0.0:      # kaki yang diangkat ke bola selalu menekuk ke depan badan
 		tekuk += (Vector3.BACK - u * u.z) * 0.35 * bantu
 	tekuk = tekuk.normalized()

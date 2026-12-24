@@ -30,8 +30,14 @@ langsung 1.0 dan berisi layar-layar itu. Kalau gambarnya tidak ada di percakapan
 | Ikon, logo, layar pembuka dengan bilah pemuatan (gambar dari pemilik) | `tools/ikon_asli.jpg`, `logo_asli.jpg`, `muat_asli.jpg`, diolah `tools/bikin_ikon.py` dan `bikin_logo.py`; `scripts/pembuka.gd` (adegan pertama) | selesai, tes `tests/pembuka.tscn` |
 | Lemari piala, target, riwayat, pemain hebat | `layar/lemari.gd`, data di `scripts/klub.gd` | selesai |
 
+| Gerak pemain dari rekaman orang asli (motion matching) | `scripts/padan.gd` memilih, `lembut.gd` menghaluskan, data `tools/ambil_gerak.py` lalu `tools/bake_gerakan.gd` | selesai, tes `padan`, `mulus`, `tapak` |
+| Kaki kena bola saat menggiring, menerima, menendang, merebut; tangan menahan lawan | `ball.gd` (`_pilih_sentuh`, `colek`), `player.gd` (`_atur_giring`, `_jemput`, `_atur_tahan`), `lembut.gd` | selesai, film `KAMERA=giring` dan `ikut` |
+| Tangan kiper mengejar, mendekap, dan melempar bola | `scripts/raih.gd`, `player.gd` (`_atur_raih`, `titik_pegang`) | selesai, film `KAMERA=sarung` |
+| Kiper bisa digerakkan, 4 detik, backpass, jarak kick off, kursor ikut penerima umpan | `match.gd` (`umpan_balik`, `langgar_kiper`, `hitung_kiper`, `_serahkan`, `_jemput_umpan`, `tempat_kickoff`) | selesai, tes `tests/aturan` |
+| Letak tombol seperti game bola lain, yang lama tetap bisa dipilih | `hud.gd` (`SUSUNAN`), `tata_tombol.gd` | selesai |
+
 ## Urutan berikutnya
-1. APK 1.0 (kode 18) dikirim ke pemilik untuk dicoba. Rilis publik menunggu izinnya.
+1. APK 1.0.1 (kode 19) dikirim ke pemilik untuk dicoba. Rilis publik menunggu izinnya.
 2. Contoh foto wajah baru sudah dikirim ke pemilik; ubah kalau ada masukan.
 3. Belum dikerjakan: dokumen teknis grafis (ditunda).
 
@@ -49,7 +55,7 @@ Tiap bagian yang selesai langsung dicatat di tabel ini dan dicentang di RENCANA.
 Perlu Godot 4.5.1. Isi `GODOT` dengan letaknya, lalu:
 ```
 tools/uji/tes.sh jauh jaga lancar atur otak tapak mulus tangan komentar ulangan
-tools/uji/tes.sh aksi aturan gaya tes berdua latihan bursa pembuka
+tools/uji/tes.sh aksi aturan gaya tes berdua latihan bursa pembuka padan
 tools/uji/macet.sh 1
 tools/uji/mabar.sh 0      # selesai dulu, baru mabar.sh 1
 R=1920x864 tools/uji/menu.sh beranda vs susunan

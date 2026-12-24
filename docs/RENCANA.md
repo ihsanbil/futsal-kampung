@@ -47,5 +47,16 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 - [x] Geser bentuk wajah: rahang, pipi, alis, hidung
 - [x] Kucing-kucingan, tendangan bebas, taktik bola mati
 
+## 1.0.1: masukan pemain
+- [x] Gerakan tidak kaku: mulai lari, rem, belok, dan bertahan memakai gerak orang asli yang dipilih tiap saat
+- [x] Dribel: dua kaki, kaki dalam, kaki luar, dan sol; bola diinjak saat berhenti
+- [x] Kiper menyambut, mendekap, dan melempar bola dengan tangan sungguhan
+- [x] Kiper bisa digerakkan begitu memegang bola: lempar, lempar jauh, atau turunkan ke kaki
+- [x] Kick off: lawan mundur lebih dari 5 meter dan tidak langsung menyerbu
+- [x] Aturan futsal: backpass tidak boleh ditangkap, bola tidak boleh dikembalikan ke kiper, batas 4 detik
+- [x] Kursor langsung pindah ke penerima umpan, dan ia menjemput bolanya
+- [x] Letak tombol seperti game bola lain
+- [x] Kamera hanya diubah dari Pengaturan
+
 ## Tidak dibuat (sudah disampaikan)
 Liga dan teman online, uang asli, premium pass, mata uang kedua, gaji pemain, chemistry, wajah dari PES atau pemain asli, merek asli, pindai wajah dari foto.

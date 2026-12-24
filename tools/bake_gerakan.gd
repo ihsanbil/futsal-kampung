@@ -605,6 +605,7 @@ func _kunci_pose(a: Animation, tr: Dictionary, lastq: Dictionary, t: float, G: D
 		if not tr.has(b):
 			tr[b] = a.add_track(Animation.TYPE_ROTATION_3D)
 			a.track_set_path(tr[b], NodePath("Rig/Skeleton3D:" + b))
+			a.track_set_interpolation_type(tr[b], Animation.INTERPOLATION_CUBIC)      # 30 kunci per detik disambung lengkung, bukan garis patah
 		a.rotation_track_insert_key(tr[b], t, q)
 		if b == "pelvis":
 			if not tr.has("pos"):

@@ -797,7 +797,7 @@ func _process(dt: float) -> void:
 		lembut.mulai_ulang()
 		lembut.active = tampak
 		lirik.active = tampak
-		raih.active = tampak
+		raih.active = tampak and role == 0
 		raih.segar = false
 	if tampak or _tunda > 0.1:
 		tree.advance(_tunda)
@@ -869,7 +869,9 @@ func _update_anim(dt: float) -> void:
 		_atur_raih(dt)
 	else:
 		_atur_tahan()
-	lembut.napas = lerpf(1.0, 0.25, clampf(stamina, 0.0, 1.0))
+		raih.active = tampak and (raih.sibuk() or raih.tahan[0] + raih.tahan[1] > 0.0)      # biasanya tidak perlu dihitung
+	lembut.napas = lerpf(1.0, 0.25, clampf(stamina, 0.0, 1.0)) if jauh < 18.0 else 0.0
+	padan.hemat = not tampak or jauh > 20.0
 	lembut.tapak = (Settings.quality > 0 or jauh < 22.0) and action_salto <= 0.0 and slide_t <= 0.0 and dive_t <= 0.0 and stun < 0.5
 	_buta_t = maxf(0.0, _buta_t - dt)
 	if slide_t > 0.0 or (action_salto > 0.0 and aksi_nama in ["lutut", "intersep"] and s > 1.5):

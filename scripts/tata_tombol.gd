@@ -23,12 +23,18 @@ func _ready() -> void:
 	h.add_theme_constant_override("separation", 10)
 	p.add_child(h)
 	_info = UI.label("", 20)
-	_info.custom_minimum_size = Vector2(330, 0)
+	_info.custom_minimum_size = Vector2(300, 0)
 	h.add_child(_info)
 	for d in [-1, 1]:
 		var b := UI.button("-" if d < 0 else "+", Color.WHITE, Vector2(66, 60), 28)
 		b.pressed.connect(ubah.bind(d))
 		h.add_child(b)
+	var ganti := UI.button("Susunan lain", Color.WHITE, Vector2(160, 60), 18)
+	ganti.pressed.connect(func() -> void:
+		Settings.susunan = "lama" if Settings.susunan == "umum" else "umum"
+		bawaan()
+		_tulis("Lari di pojok" if Settings.susunan == "umum" else "Tembak di pojok"))
+	h.add_child(ganti)
 	var awal := UI.button("Kembalikan awal", Color.WHITE, Vector2(180, 60), 18)
 	awal.pressed.connect(bawaan)
 	h.add_child(awal)

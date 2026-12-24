@@ -83,6 +83,14 @@ func pajang(i: int, kit: Dictionary, benih: int, kaki: Vector2, tinggi: float, y
 		t["ap"].seek(i * 0.9, true)
 	return m
 
+## Benda di tangan kanan (piala).
+func pegang(i: int, benda: Node3D) -> void:
+	var sk: Skeleton3D = tokoh[i]["model"].find_children("*", "Skeleton3D", true, false)[0]
+	var a := BoneAttachment3D.new()
+	sk.add_child(a)
+	a.bone_name = "hand_r"
+	a.add_child(benda)
+
 func _buat() -> Dictionary:
 	var m := Pemain.MODEL.instantiate() as Node3D
 	add_child(m)

@@ -5,6 +5,7 @@ extends Control
 signal aksi_tekan(nama: String)
 signal aksi_lepas(nama: String, lama: float)
 signal jeda_ditekan
+signal stik_lepas(siapa: int)      # stik pemain 1 atau 2 terputus saat main berdua
 
 const Jenjang = preload("res://scripts/jenjang.gd")
 const Ikon = preload("res://scripts/icons.gd")
@@ -64,7 +65,10 @@ func k() -> float:
 
 ## Tombol gocek hanya ada saat pemain membawa bola.
 func ada_gocek() -> bool:
-	return game != null and game.mode in ["laga", "oper"] and game.human != null and game.ball.holder == game.human and not game.sedang_penalti()
+	return _boleh_gocek(game.human if game != null else null)
+
+func _boleh_gocek(p) -> bool:
+	return p != null and game.mode in ["laga", "oper"] and game.ball.holder == p and not game.sedang_penalti()
 
 ## Tulisan kecil yang melayang di atas seorang pemain.
 func sorot(t: String, p, col: Color) -> void:
@@ -82,13 +86,52 @@ var pad1 := Stik.new()
 var _pad_lalu := false
 
 func pakai_pad() -> bool:
-	return Pad.aktif
+	return pad1.alat >= 0 if pad2 != null else Pad.aktif
+
+# Main berdua di satu HP: tiap orang punya stik sendiri, atau pemain 1 memakai layar sentuh.
+var pad2 = null
+var joy2 := Vector2.ZERO
+func berdua(alat: Array) -> void:
+	pad2 = Stik.new()
+	pad1.alat = alat[0] if alat[0] >= 0 else -2      # -2: tidak membaca stik apa pun
+	pad2.alat = alat[1] if alat[1] >= 0 else -2
+	pad2.bawa = func() -> bool: return _boleh_gocek(game.orang2)
+	Input.joy_connection_changed.connect(_stik_berubah)
+
+func _exit_tree() -> void:
+	if pad2 != null and Input.joy_connection_changed.is_connected(_stik_berubah):
+		Input.joy_connection_changed.disconnect(_stik_berubah)
+
+func ada_stik2() -> bool:
+	return pad2 != null and pad2.alat >= 0
+
+func _stik_berubah(alat: int, ada: bool) -> void:
+	if ada:
+		if pad2.alat < 0:
+			pad2.alat = alat
+			game._cek_orang2()
+		elif pad1.alat < 0 and alat != pad2.alat:
+			pad1.alat = alat
+		return
+	for i in 2:
+		var p = [pad1, pad2][i]
+		if p.alat == alat:
+			p.bersih()
+			p.alat = -2
+			if i == 1:
+				joy2 = Vector2.ZERO
+			stik_lepas.emit(i)
+
+func lupakan(p) -> void:
+	if _wajah.has(p):
+		_wajah[p].queue_free()
+		_wajah.erase(p)
 
 func _bebas() -> bool:
 	return not get_tree().paused and not menata and Pad.menu().is_empty()
 
 func _pad(e: InputEvent) -> void:
-	if not pad1.milikku(e):
+	if not pad1.milikku(e) and (pad2 == null or not pad2.milikku(e)):
 		return
 	if e is InputEventJoypadButton and e.pressed:
 		if e.button_index == JOY_BUTTON_START:
@@ -101,10 +144,17 @@ func _pad(e: InputEvent) -> void:
 		if _bebas() and e.button_index == JOY_BUTTON_BACK:
 			_ganti_kamera()
 			return
-	pad1.baca(e, _bebas())
+	(pad1 if pad1.milikku(e) else pad2).baca(e, _bebas())
 
 ## Arah lari dari stik kiri atau tombol arah, dibaca tiap bingkai supaya tetap benar sesudah jeda.
 func _joy_pad(dt: float) -> void:
+	if pad2 != null:
+		pad2.langkah(dt, _bebas())
+		joy2 = pad2.arah
+		if pad1.alat >= 0 and not joy_active:
+			pad1.langkah(dt, _bebas())
+			joy = pad1.arah
+		return
 	if Pad.aktif != _pad_lalu:
 		_pad_lalu = Pad.aktif
 		if Pad.aktif:
@@ -442,7 +492,7 @@ func _perbarui_lapis(dt: float) -> void:
 				_papan_skor(kk)
 				_peta(kk))
 		_stik_l = _lapis(func(kk: float) -> void:
-			if _main() and not Pad.aktif:
+			if _main() and not pakai_pad():
 				_stik(kk * besar("stik")))
 		_tombol_l = _lapis(func(kk: float) -> void:
 			if _main():
@@ -460,12 +510,12 @@ func _perbarui_lapis(dt: float) -> void:
 		_tanda_papan = papan
 		_papan_t = 0.0
 		_papan_l.queue_redraw()
-	var stik := [_main(), Pad.aktif, size, Settings.button_scale, joy, joy_active, _joy_center]
+	var stik := [_main(), pakai_pad(), size, Settings.button_scale, joy, joy_active, _joy_center]
 	if stik != _tanda_stik:
 		_tanda_stik = stik
 		_stik_l.queue_redraw()
 	# sentuhan, ganti pemain, dan pindah bola langsung terlihat; denyut warnanya cukup 20 kali sedetik
-	var tombol := [_main(), size, Settings.button_scale, _down.duplicate(), _gocek_idx, game.human, game.ball.holder, pad1._turun.size(), Pad.aktif]
+	var tombol := [_main(), size, Settings.button_scale, _down.duplicate(), _gocek_idx, game.human, game.ball.holder, pad1._turun.size(), pakai_pad(), game.orang2]
 	if tombol != _tanda_tombol or _tombol_t > 0.05:
 		_tanda_tombol = tombol
 		_tombol_t = 0.0
@@ -481,9 +531,14 @@ func _draw() -> void:
 		_gambar_sorot(kk)
 		if game.charge >= 0.0 and game.human != null:
 			_bidikan(kk)
-			_tenaga(kk, game.charge, "TEMBAK")
+			_tenaga(kk, game.charge, "TEMBAK", game.human)
 		elif game.isi[0] > 0.12 and game.human != null:
-			_tenaga(kk, game.isi[0], "UMPAN" if game.isi_jenis[0] == "p_umpan" else "TEROBOS")
+			_tenaga(kk, game.isi[0], "UMPAN" if game.isi_jenis[0] == "p_umpan" else "TEROBOS", game.human)
+		if game.berdua and game.orang2 != null:
+			if game.charge2 >= 0.0:
+				_tenaga(kk, game.charge2, "TEMBAK", game.orang2)
+			elif game.isi[1] > 0.12:
+				_tenaga(kk, game.isi[1], "UMPAN" if game.isi_jenis[1] == "p_umpan" else "TEROBOS", game.orang2)
 	if game.state == "ulang":
 		_bingkai_ulangan(kk)
 	_pesan(kk)
@@ -512,7 +567,7 @@ func _nama_kepala(kk: float) -> void:
 		return
 	var urut := []
 	for p in game.players:
-		var aktif: bool = p == game.human
+		var aktif: bool = p == game.human or game.berdua and p == game.orang2
 		if aktif or Settings.nama_pemain == 3 or (Settings.nama_pemain == 2 and p.team == game.timku):
 			var pos: Vector3 = p.get_global_transform_interpolated().origin
 			if not game.cam.is_position_behind(pos):
@@ -536,7 +591,7 @@ func _nama_kepala(kk: float) -> void:
 		terpakai.append(r)
 		var a := 1.0 if aktif else 0.86
 		_ci.draw_string_outline(huruf, c - Vector2(w * 0.5, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, int(5 * kk), Color(0.04, 0.06, 0.10, 0.75 * a))
-		_ci.draw_string(huruf, c - Vector2(w * 0.5, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(1, 1, 1, a) if p.team == game.timku else Color(1.0, 0.86, 0.62, a))
+		_ci.draw_string(huruf, c - Vector2(w * 0.5, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, (Color("5fe0ff") if p == game.human else Color("ff9a5a")) if aktif and game.berdua else (Color(1, 1, 1, a) if p.team == game.timku else Color(1.0, 0.86, 0.62, a)))
 		if aktif:
 			var g := 52.0 * kk
 			var b := Rect2(c.x - g * 0.5, c.y + 5.0 * kk, g, 4.0 * kk)
@@ -649,7 +704,8 @@ func _peta(kk: float) -> void:
 		var pc: Color = game.teams[p.team]["jersey"] if p.role != 0 else game.teams[p.team]["gk"]
 		if p == game.oper_target:
 			_bulat(mp, 9.0 * kk, Color(0.2, 0.95, 1.0, 0.8))
-		_bulat(mp, 6.4 * kk if p == game.human else 4.8 * kk, UI.KUNYIT if p == game.human else Color(1, 1, 1, 0.85))
+		var dua: bool = game.berdua and p == game.orang2
+		_bulat(mp, 6.4 * kk if p == game.human or dua else 4.8 * kk, UI.KUNYIT if p == game.human else (UI.CABAI if dua else Color(1, 1, 1, 0.85)))
 		_bulat(mp, 3.7 * kk, pc)
 	_bulat(_map(inner, game.ball.global_position), 3.0 * kk, Color.WHITE)
 
@@ -758,8 +814,8 @@ func _tombol(kk: float) -> void:
 			_ci.draw_arc(ct, rt, -PI / 2, -PI / 2 + TAU * game.semangat[game.timku], 64, Color("ffb21a") if not game.geledek_pakai[game.timku] else Color("3ecf6e"), 5.0 * kk, true)
 
 ## Bilah tenaga melengkung di sisi pemain, dengan angka persennya.
-func _tenaga(kk: float, isi: float, nama: String) -> void:
-	var p: Vector3 = game.human.get_global_transform_interpolated().origin
+func _tenaga(kk: float, isi: float, nama: String, siapa) -> void:
+	var p: Vector3 = siapa.get_global_transform_interpolated().origin
 	var bawah: Vector2 = game.screen_pos(p)
 	var atas: Vector2 = game.screen_pos(p + Vector3(0, 1.9, 0))
 	var j := maxf(bawah.distance_to(atas) * 0.95, 62.0 * kk)
@@ -798,24 +854,31 @@ func _bidikan(kk: float) -> void:
 	_bulat(p, 4.0 * kk, col)
 
 func _pemain(kk: float) -> void:
-	if game.human == null:
+	if game.berdua and game.orang2 != null:
+		_kartu_orang(kk, game.human, -160.0, UI.KUNYIT)
+		_kartu_orang(kk, game.orang2, 160.0, UI.CABAI)
+	else:
+		_kartu_orang(kk, game.human, 0.0, Color(1, 1, 1, 0.75))
+
+func _kartu_orang(kk: float, orang, geser: float, tepi: Color) -> void:
+	if orang == null:
 		return
 	var sw := 214.0 * kk
-	var sp := Rect2(size.x * 0.5 - sw * 0.5 + 30.0 * kk, size.y - 58.0 * kk, sw, 42.0 * kk)
-	var nm: String = game.human.nama if game.human.nama != "" else ROLE_NAMES[game.human.role]
+	var sp := Rect2(size.x * 0.5 - sw * 0.5 + (30.0 + geser) * kk, size.y - 58.0 * kk, sw, 42.0 * kk)
+	var nm: String = orang.nama if orang.nama != "" else ROLE_NAMES[orang.role]
 	_kaca(sp, 5 * kk, Color(0.09, 0.14, 0.22, 0.78))
 	var fr := Rect2(sp.position + Vector2(-62, -18) * kk, Vector2(60, 60) * kk)
-	if not _wajah.has(game.human):
+	if not _wajah.has(orang):
 		var w := Potret.new()
 		w.visible = false
 		add_child(w)
-		w.pasang(game.human.kit, game.human.benih)
-		_wajah[game.human] = w
-	Potret.lukis(_ci, fr, _wajah[game.human].gambar, game.teams[game.human.team]["jersey"], false, Color(1, 1, 1, 0.75))
-	_tengah("%d  %s" % [game.human.number, nm.to_upper()], sp.get_center() - Vector2(0, 5 * kk), int(17 * kk), Color.WHITE)
+		w.pasang(orang.kit, orang.benih)
+		_wajah[orang] = w
+	Potret.lukis(_ci, fr, _wajah[orang].gambar, game.teams[orang.team]["jersey"], false, tepi)
+	_tengah("%d  %s" % [orang.number, nm.to_upper()], sp.get_center() - Vector2(0, 5 * kk), int(17 * kk), Color.WHITE)
 	var bar := Rect2(sp.position + Vector2(8, 32) * kk, Vector2(sw - 16 * kk, 4 * kk))
 	_ci.draw_rect(bar, Color(1, 1, 1, 0.2))
-	_ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * game.human.stamina, bar.size.y)), Color("ff5a3c").lerp(Color("ffc02e"), clampf(game.human.stamina * 2.0, 0.0, 1.0)))
+	_ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * orang.stamina, bar.size.y)), Color("ff5a3c").lerp(Color("ffc02e"), clampf(orang.stamina * 2.0, 0.0, 1.0)))
 
 func _pesan(kk: float) -> void:
 	if _gol_t >= 0.0:
@@ -844,8 +907,11 @@ func _bingkai_ulangan(kk: float) -> void:
 	draw_circle(Vector2(38 * kk, h * 0.5), 9.0 * kk, Color(UI.CABAI, 0.55 + 0.45 * sin(_clock * 5.0)))
 	_text("Ulangan", Vector2(58 * kk, h * 0.5 + 9 * kk), int(24 * kk), Color.WHITE)
 	var c = game.celebrate_p
-	if c != null:
-		_text("%d  %s" % [c.number, c.nama], Vector2(0, size.y - h * 0.5 + 9 * kk), int(24 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	var nm: String = game.ulangan.nama_pencetak()
+	if nm == "" and c != null:
+		nm = "%d  %s" % [c.number, c.nama]
+	if nm != "":
+		_text(nm, Vector2(0, size.y - h * 0.5 + 9 * kk), int(24 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	if game.jar != "tamu":
 		_text("Ketuk untuk lewati", Vector2(0, h * 0.5 + 8 * kk), int(19 * kk), Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 30 * kk)
 

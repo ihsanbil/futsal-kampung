@@ -47,7 +47,8 @@ func _init(laga) -> void:
 
 # ------------------------------------------------------------------ merekam
 func kosongkan() -> void:
-	_foto.clear()
+	_putar = -1
+	_foto = []
 	_gol = -1.0
 
 ## Dipanggil sesudah penghalus gerakan dan kunci telapak selesai, tepat sebelum pose digambar.
@@ -89,6 +90,34 @@ func tandai_gol(pencetak, sejak: float, laju: Vector3) -> void:
 	_gol_x = signf(m.ball.global_position.x)
 	_pencetak = maxi(0, m.players.find(pencetak))
 	_jaring = laju
+
+## Gol yang rekamannya sudah lengkap disimpan untuk papan turun minum dan hasil akhir.
+const SIMPAN_GOL := 10
+var simpanan := []
+var _putar := -1
+func simpan() -> void:
+	if siap() and (simpanan.is_empty() or simpanan[-1]["gol"] != _gol) and simpanan.size() < SIMPAN_GOL:
+		simpanan.append({"foto": _foto.duplicate(), "gol": _gol, "tembak": _tembak, "gol_x": _gol_x, "pencetak": _pencetak, "jaring": _jaring, "nama": "%d  %s" % [m.players[_pencetak].number, m.players[_pencetak].nama]})
+
+func mulai_simpanan(i: int) -> void:
+	_putar = i
+	var s: Dictionary = simpanan[i]
+	_foto = s["foto"]
+	_gol = s["gol"]
+	_tembak = s["tembak"]
+	_gol_x = s["gol_x"]
+	_pencetak = s["pencetak"]
+	_jaring = s["jaring"]
+	mulai()
+
+func lanjut_simpanan() -> bool:
+	if _putar < 0 or _putar + 1 >= simpanan.size():
+		return false
+	mulai_simpanan(_putar + 1)
+	return true
+
+func nama_pencetak() -> String:
+	return simpanan[_putar]["nama"] if _putar >= 0 else ""
 
 func siap() -> bool:
 	return _gol >= 0.0 and _foto.size() > 30 and _foto[0]["t"] < _tembak - 0.4 and not (_pose as Array).has(PackedVector4Array())

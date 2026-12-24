@@ -109,8 +109,12 @@ var arah_tendang := Vector3.ZERO
 var tunggu := false       # sudah di posisi, jangan bergeser untuk selisih kecil
 var arah_ai := Vector3.ZERO
 var pikir_t := 0.0        # giliran berpikir komputer, beda tiap pemain
-var base_speed := 5.3
-var sprint_speed := 7.3
+const LAJU := 5.3
+const LAJU_LARI := 7.3
+var base_speed := LAJU
+var sprint_speed := LAJU_LARI
+var data := {}             # isi daftar tim: kemampuan, posisi, wajah
+var no_skuad := 0          # urutan di daftar sepuluh pemain
 var model: Node3D
 var anim: AnimationPlayer
 var tree: AnimationTree
@@ -233,9 +237,15 @@ func setup(g, t: int, r: int, colors: Dictionary, benih_ := 0) -> void:
 	add_child(cs)
 	collision_layer = 2
 	collision_mask = 2
-	if r == 0:
-		base_speed = 5.0
-		sprint_speed = 6.6
+
+## Badan yang sama dipakai pemain pengganti: wajah, rambut, dan perlengkapannya berganti.
+func ganti_orang(tampil: Dictionary, benih_: int) -> void:
+	kit = kit.duplicate()
+	kit["Tampil"] = tampil
+	benih = benih_
+	stamina = 1.0
+	dandani(model, kit, benih)
+	lembut.mulai_ulang()
 
 func set_nama(n: String, no: int) -> void:
 	nama = n
@@ -671,8 +681,8 @@ func _physics_process(dt: float) -> void:
 		var want := move_dir.limit_length(1.0)
 		var sprint_now := sprinting and stamina > 0.05 and want.length() > 0.6
 		if sprint_now:
-			spd = sprint_speed
-			stamina = maxf(0.0, stamina - dt * (0.12 if not game.jurus(team, "kilat") else 0.08))
+			spd = sprint_speed * (1.0 - 0.09 * game.lelah(self))
+			stamina = maxf(0.0, stamina - dt * (1.0 + 0.4 * game.lelah(self)) * (0.12 if not game.jurus(team, "kilat") else 0.08))
 		else:
 			stamina = minf(1.0, stamina + dt * (0.1 if want.length() < 0.3 else 0.055))
 		var bawa: bool = game != null and game.ball.holder == self

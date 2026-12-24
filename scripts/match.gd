@@ -14,8 +14,8 @@ const Bola = preload("res://scripts/ball.gd")
 const Lapangan = preload("res://scripts/field.gd")
 const Efek = preload("res://scripts/fx.gd")
 const Hud = preload("res://scripts/hud.gd")
-const Spanduk = preload("res://scripts/spanduk.gd")
-const IconButton = preload("res://scripts/icon_button.gd")
+const PapanLaga = preload("res://scripts/papan_laga.gd")
+const Skuad = preload("res://scripts/skuad.gd")
 const UI = preload("res://scripts/ui.gd")
 const Otak = preload("res://scripts/otak.gd")
 const Kiper = preload("res://scripts/kiper.gd")
@@ -31,7 +31,6 @@ const Komentar = preload("res://scripts/komentar.gd")
 const Rapor = preload("res://scripts/rapor.gd")
 const Taktik = preload("res://scripts/taktik.gd")
 const PapanTaktik = preload("res://scripts/papan_taktik.gd")
-const Potret = preload("res://scripts/potret.gd")
 const Selebrasi = preload("res://scripts/selebrasi.gd")
 
 const HX := 20.0
@@ -65,6 +64,11 @@ var jar := ""
 var orang2 = null             # tuan rumah: pemain yang sedang dikendalikan teman
 var tim2 := -1                # tim yang dipegang teman; sama dengan timku bila satu tim
 var charge2 := -1.0
+var berdua := false           # dua orang di HP ini: orang kedua memakai stik
+var skuad := [[], []]         # sepuluh pemain tiap tim, urutan sebelum ada pergantian
+var segar := [[], []]         # tenaga tiap pemain 0..1, urut seperti teams[t]["pemain"]
+var kuasa := [0.0, 0.0]       # detik menguasai bola
+var _acuan := [{}, {}]        # rata-rata kemampuan lima inti saat laga mulai
 var _kend := 0                # 1 selama perintah teman sedang diproses, lihat _sebagai_teman()
 var _tamu = null
 var score := [0, 0]
@@ -91,7 +95,7 @@ var rng := RandomNumberGenerator.new()
 var shot_eval := {}
 var stats := {"gol": 0, "gol_jauh": 0, "oper": 0, "rebut": 0, "kecele": 0, "geledek": 0, "juggling": 0, "gaya": 0, "salto": 0}
 var log_goals := []
-var daftar_gol := []       # [tim, nama] untuk papan akhir
+var daftar_gol := []       # [tim, nama, menit] untuk papan akhir
 var _last_kick := ""
 var _last_kicker = null
 var _last_kind := ""
@@ -99,8 +103,7 @@ var _shot_far := false
 var _kick_team := 0
 var _t := 0.0
 var nilai_akhir := []          # lihat Rapor.hasil()
-var _pause_panel: Control
-var _end_panel: Control
+var papan = null               # papan_laga.gd: jeda, turun minum, atau hasil
 var _layer: CanvasLayer
 var _ended := false
 var _antre := []            # tendangan yang sedang diayun: {p, t, cb}
@@ -191,6 +194,7 @@ func _ready() -> void:
 		add_child(by)
 		by.siapkan(players.map(func(p) -> Node3D: return p.model), ball, String(cfg.get("lapangan", "arena")))
 	_siapkan_mabar()
+	_siapkan_berdua()
 	if mode == "laga" and (not auto or cfg.has("ulangan")):
 		ulangan = Ulangan.new(self)
 		komentar = Komentar.new()
@@ -208,6 +212,11 @@ func _ready() -> void:
 	hud.aksi_tekan.connect(_on_press)
 	hud.aksi_lepas.connect(_on_release)
 	hud.jeda_ditekan.connect(toggle_pause)
+	if berdua:
+		hud.berdua(cfg["berdua"]["alat"])
+		hud.pad2.tekan.connect(func(n: String) -> void: _tombol_teman(n, true, 0.0))
+		hud.pad2.lepas.connect(func(n: String, lama: float) -> void: _tombol_teman(n, false, lama))
+		hud.stik_lepas.connect(_stik_lepas)
 	match mode:
 		"tembak":
 			_drill_reset()
@@ -233,9 +242,22 @@ func _roles_for(t: int) -> Array:
 	return [0, 1, 2, 3, 4]
 
 func _spawn_teams() -> void:
+	teams = teams.duplicate()
 	for t in 2:
+		# urutan pemain boleh berubah selama laga tanpa mengubah susunan yang tersimpan
+		teams[t] = (teams[t] as Dictionary).duplicate()
+		for n in ["pemain", "tampil"]:
+			if teams[t].has(n):
+				teams[t][n] = (teams[t][n] as Array).duplicate()
 		var c: Dictionary = teams[t]
-		var k: float = c.get("kekuatan", 0.5)
+		skuad[t] = (c.get("pemain", []) as Array).duplicate()
+		segar[t].resize(maxi(5, skuad[t].size()))
+		segar[t].fill(1.0)
+		for m in Skuad.MAMPU:
+			var n := 0.0
+			for r in range(1, 5):
+				n += float((skuad[t][r] as Dictionary).get("mampu", {}).get(m, 60)) / 4.0 if r < skuad[t].size() else 15.0
+			_acuan[t][m] = n
 		for r in _roles_for(t):
 			var p = Pemain.new()
 			add_child(p)
@@ -243,25 +265,97 @@ func _spawn_teams() -> void:
 			var socks: Color = c["gk"] if r == 0 else c["kaos"]
 			p.setup(self, t, r, {"Jersey": jersey, "Kaos kaki": socks, "Celana": c["celana"] if r > 0 else c["gk"].darkened(0.35),
 				"Aksen": c.get("logo_warna", Color.WHITE), "Motif": int(c.get("motif", 0)) if r > 0 else 0,
-				"Tampil": c["tampil"][r] if c.has("tampil") else {}}, r + t * 5 + int(c.get("benih", 0)))
-			var roster: Array = c.get("pemain", [])
-			if r < roster.size():
-				p.number = int(roster[r].get("nomor", p.number))
-				p.nama = String(roster[r].get("nama", ""))
-				p.selebrasi = String(roster[r].get("selebrasi", ""))
-			p.set_nama(p.nama, p.number)
-			if t == 0:
-				p.base_speed *= 1.0 + 0.018 * latih("lari")
-				p.sprint_speed *= 1.0 + 0.018 * latih("lari")
-			else:
-				p.base_speed *= 0.89 + 0.14 * k
-				p.sprint_speed *= 0.89 + 0.14 * k
+				"Tampil": c["tampil"][r] if c.has("tampil") else {}}, _benih(t, r))
+			_isi_pemain(p)
 			players.append(p)
 			team_players[t].append(p)
 			var kp: Vector2 = tempat_mulai(t, r)
 			p.global_position = Vector3(kp.x * attack_sign(t), 0, kp.y)
 	if not auto or practice:
 		human = role_of(0, 4)
+
+func _benih(t: int, r: int) -> int:
+	var d: Array = teams[t].get("pemain", [])
+	return int(d[r]["wajah"]) if r < d.size() and (d[r] as Dictionary).has("wajah") else r + t * 5 + int(teams[t].get("benih", 0))
+
+## Nama, nomor, dan kemampuan dari daftar pemain ke badan yang di lapangan.
+func _isi_pemain(p) -> void:
+	var d: Array = teams[p.team].get("pemain", [])
+	p.data = d[p.role] if p.role < d.size() else {}
+	p.no_skuad = maxi(p.role, skuad[p.team].find(p.data))
+	p.selebrasi = String(p.data.get("selebrasi", ""))
+	p.set_nama(String(p.data.get("nama", "")), int(p.data.get("nomor", p.number)))
+	var laju := 1.0
+	if not (berdua or cfg.has("berdua")) or int(cfg["berdua"]["tim2"]) == 0:      # dua orang beradu: kaki kedua tim sama cepat
+		laju = 1.0 + 0.018 * latih("lari") if p.team == 0 else 0.89 + 0.14 * strength(1)
+	if p.role != 0:
+		laju *= 1.0 + 0.055 * beda(p, "lari")
+	p.base_speed = (5.0 if p.role == 0 else Pemain.LAJU) * laju
+	p.sprint_speed = (6.6 if p.role == 0 else Pemain.LAJU_LARI) * laju
+
+## Kelebihan (+1) atau kekurangan (-1) pemain ini dibanding rata-rata timnya. Mutu tim sendiri ada di strength().
+func beda(p, k: String) -> float:
+	var m: Dictionary = p.data.get("mampu", {})
+	if m.is_empty():
+		return 0.0
+	var a: float = _acuan[p.team][k]
+	if p.role == 0:
+		a += 16.0 if k == "tahan" else -10.0
+	return clampf((float(m[k]) - a) / 18.0, -1.0, 1.0)
+
+## Mutu seorang pemain untuk satu kemampuan, 0 sampai 1: mutu timnya digeser kelebihannya, lalu dikurangi lelah.
+func mutu(p, k: String) -> float:
+	return clampf(strength(p.team) + 0.16 * beda(p, k) - 0.16 * lelah(p), 0.0, 1.0)
+
+## 0 selama masih bugar, 1 kalau habis tenaga.
+func lelah(p) -> float:
+	return clampf((0.62 - float(segar[p.team][p.role])) / 0.5, 0.0, 1.0)
+
+func _kuras(dt: float) -> void:
+	if state != "play" or mode != "laga":
+		return
+	var tim: int = ball.holder.team if ball.holder != null else ball.last_team
+	if tim >= 0:
+		kuasa[tim] += dt
+	for p in players:
+		if p.role != 0:
+			segar[p.team][p.role] = maxf(0.08, segar[p.team][p.role] - dt * (0.16 + 0.11 * p.flat_speed()) / (half_time * 2.0))
+
+## Badan di lapangan disamakan dengan urutan daftar pemain sesudah ada pergantian.
+func pasang_susunan(t: int) -> void:
+	for p in team_players[t]:
+		var d: Array = teams[t]["pemain"]
+		if p.role >= d.size() or p.data == d[p.role]:
+			continue
+		p.ganti_orang(teams[t]["tampil"][p.role] if teams[t].has("tampil") else {}, _benih(t, p.role))
+		_isi_pemain(p)
+		hud.lupakan(p)
+
+## Pelatih komputer: yang paling lelah diganti cadangan seposisi.
+func _ganti_lelah(t: int) -> void:
+	for r in range(1, 5):
+		if segar[t][r] > 0.66:
+			continue
+		var j := saran_ganti(t, r)
+		if j >= 0:
+			tukar_urutan(t, r, j)
+	pasang_susunan(t)
+
+## Cadangan terbaik untuk peran r, atau -1.
+func saran_ganti(t: int, r: int) -> int:
+	var d: Array = teams[t]["pemain"]
+	var baik := -1
+	for j in range(5, d.size()):
+		if (int(d[j]["posisi"]) == 0) == (r == 0) and (baik < 0 or Skuad.nilai(d[j], r) * lerpf(0.75, 1.0, segar[t][j]) > Skuad.nilai(d[baik], r) * lerpf(0.75, 1.0, segar[t][baik])):
+			baik = j
+	return baik
+
+func tukar_urutan(t: int, i: int, j: int) -> void:
+	for l in [teams[t]["pemain"], teams[t].get("tampil", []), segar[t]]:
+		if maxi(i, j) < l.size():
+			var a = l[i]
+			l[i] = l[j]
+			l[j] = a
 
 ## Tingkat latihan tim kamu (0 sampai 5) untuk "lari", "tembak", "rebut", "kiper".
 func latih(jenis: String) -> int:
@@ -318,6 +412,7 @@ func _ring(col: Color, r: float) -> MeshInstance3D:
 	add_child(mi)
 	return mi
 
+var _tanda2 := []
 func _markers() -> void:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -335,10 +430,23 @@ func _markers() -> void:
 	marker_tri.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(marker_tri)
 	marker_ring = _ring(Color(0.29, 0.89, 0.42, 0.8), 0.5)
+	if berdua:
+		var m2: StandardMaterial3D = m.duplicate()
+		m.albedo_color = Color("2fd6ff")
+		m2.albedo_color = Color("ff7a2e")
+		marker_ring.queue_free()
+		marker_ring = _ring(Color(0.18, 0.84, 1.0, 0.85), 0.5)
+		_tanda2 = [marker_tri.duplicate(), _ring(Color(1.0, 0.48, 0.18, 0.85), 0.5)]
+		_tanda2[0].material_override = m2
+		add_child(_tanda2[0])
 	target_ring = _ring(Color(0.2, 0.95, 1.0, 0.9), 0.75)
 	target_ring.visible = false
 
 # ------------------------------------------------------------------ bantuan
+## Menit laga, dihitung seolah dua kali 20 menit.
+func menit() -> int:
+	return clampi(ceili(((half - 1) * half_time + half_time - clock) / maxf(1.0, half_time * 2.0) * 40.0), 1, 40)
+
 func attack_sign(t: int) -> float:
 	return 1.0 if t == 0 else -1.0
 
@@ -385,6 +493,31 @@ func _siapkan_mabar() -> void:
 		orang2 = role_of(tim2, 4 if tim2 != timku else 3)
 		Mabar.siaran = true
 		Mabar.tombol.connect(_tombol_teman)
+
+func _siapkan_berdua() -> void:
+	if not cfg.has("berdua") or jar != "":
+		return
+	berdua = true
+	tim2 = int(cfg["berdua"]["tim2"])
+	orang2 = role_of(tim2, 4 if tim2 != timku else 3)
+
+## Stik salah satu pemain lepas: laga dihentikan dulu.
+func _stik_lepas(siapa: int) -> void:
+	if state != "end" and papan == null:
+		toggle_pause()
+	if papan != null:
+		papan.kabari("Stik pemain %d lepas. Sambungkan lagi%s." % [siapa + 1, ", atau lanjut dan timnya dipegang komputer" if siapa == 1 else ""])
+
+## Laga lanjut tanpa stik pemain 2: badannya dipegang komputer sampai stiknya kembali.
+func _cek_orang2() -> void:
+	if not berdua:
+		return
+	if hud.ada_stik2() and orang2 == null:
+		orang2 = role_of(tim2, 4 if human == null or human.role != 4 or tim2 != timku else 3)
+	elif not hud.ada_stik2() and orang2 != null and not auto:
+		orang2.move_dir = Vector3.ZERO
+		orang2.sprinting = false
+		orang2 = null
 
 func dikendali(p) -> bool:
 	return p != null and (p == human or p == orang2)
@@ -439,17 +572,20 @@ func stik_kiper(t: int):
 		return null
 	if t == timku:
 		return arah_stik()
-	return Mabar.stik_tamu if t == tim2 else null
+	return (_arah2() if berdua else Mabar.stik_tamu) if t == tim2 and orang2 != null else null
+
+func _arah2() -> Vector3:
+	return ke_dunia(hud.joy2)
 
 ## Pesan yang hanya berarti untuk pemegang tim t.
 func _pesan_tim(t: int, teks: String, col: Color, lama: float) -> void:
-	if t == timku:
+	if t == timku or berdua and t == tim2:
 		var s := Mabar.siaran
 		Mabar.siaran = false
 		hud.show_msg(teks, col, lama)
 		Suara.main("kentongan", 0.8)
 		Mabar.siaran = s
-	if t == tim2:
+	if t == tim2 and not berdua:
 		Mabar.kabar("pesan", [teks, col, lama])
 		Mabar.kabar("suara", ["kentongan", 0.8, 1.0])
 
@@ -476,7 +612,7 @@ func kabar_tamu(jenis: String, isi: Array) -> void:
 			_kick_team = int(isi[0])
 			_efek_gol(int(isi[0]), isi[1], isi[2])
 			ulangan.tandai_gol(players[clampi(int(isi[7]), 0, players.size() - 1)], float(isi[8]), isi[2])
-			daftar_gol.append([int(isi[0]), String(isi[3])])
+			daftar_gol.append([int(isi[0]), String(isi[3]), menit()])
 			hud.gol(teams[int(isi[0])], String(isi[3]), int(isi[4]), bool(isi[5]), String(isi[6]))
 		"komentar":
 			_ucap(String(isi[0]), int(isi[1]), String(isi[2]))
@@ -484,6 +620,11 @@ func kabar_tamu(jenis: String, isi: Array) -> void:
 			Efek.kick_flash(self, isi[0])
 		"efek":
 			_efek(String(isi[0]), isi[1])
+		"statistik":
+			if isi.size() == STATISTIK.size() * 2 + 2 and isi.all(func(x) -> bool: return x is int and x >= 0 and x < 10000):
+				kuasa = [float(isi[0]), float(isi[1])]
+				for i in STATISTIK.size():
+					catatan[STATISTIK[i]] = [isi[2 + i * 2], isi[3 + i * 2]]
 		"selesai":
 			_ended = true
 			state = "end"
@@ -492,6 +633,13 @@ func kabar_tamu(jenis: String, isi: Array) -> void:
 			if juara() == timku:
 				_riuh = 1.0
 			_show_end_panel((cfg["hasil_cb"] as Callable).call({"skor": score.duplicate(), "timku": timku, "pen": null, "nilai": nilai_akhir}))
+
+const STATISTIK := ["tembak", "ke_gawang", "oper", "oper_sampai", "kecele", "rebut_bersih", "tepis", "sambar", "sudut", "langgar"]
+func papan_statistik() -> Array:
+	var a := [int(kuasa[0]), int(kuasa[1])]
+	for n in STATISTIK:
+		a.append_array(catatan.get(n, [0, 0]))
+	return a
 
 ## Kiriman tuan rumah diperiksa dulu bentuknya.
 func _sah_nilai(isi: Array) -> Array:
@@ -703,7 +851,7 @@ func _goal(team: int) -> void:
 	if not auto:
 		Engine.time_scale = 0.35
 		get_tree().create_timer(0.45, true, false, true).timeout.connect(func() -> void: Engine.time_scale = 1.0)
-	daftar_gol.append([team, scorer.nama])
+	daftar_gol.append([team, scorer.nama, menit()])
 	_komentari("gol", team, cara)
 	Mabar.kabar("gol", [team, ball.global_position, ball.linear_velocity, scorer.nama, scorer.number, _last_kind == "geledek", cara, players.find(scorer), _t - _tembak_t])
 	hud.gol(teams[team], scorer.nama if scorer.nama != "" else hud.ROLE_NAMES[scorer.role], scorer.number, _last_kind == "geledek", cara)
@@ -1178,10 +1326,12 @@ func _finish() -> void:
 	state_t = 0.0
 	charge = -1.0
 	nilai_akhir = rapor.hasil(players, juara() if pen[0] == pen[1] else (0 if pen[0] > pen[1] else 1)) if mode == "laga" else []
+	Mabar.kabar("statistik", papan_statistik())
 	Mabar.kabar("selesai", nilai_akhir)
 	_ucap("akhir", -1, "")
 	var res := {"timku": timku, "mode": mode, "skor": score.duplicate(), "pen": pen.duplicate() if pen_kicks[0] > 0 else null,
-		"stats": stats.duplicate(), "skor_latihan": drill_score, "nilai": nilai_akhir}
+		"stats": stats.duplicate(), "skor_latihan": drill_score, "nilai": nilai_akhir, "rapor": nilai_tim(0) if mode == "laga" else [], "rapor2": nilai_tim(1) if mode == "laga" else [],
+		"terbaik": [players[nilai_akhir[1]].team, players[nilai_akhir[1]].no_skuad] if mode == "laga" else [-1, -1], "catatan": catatan.duplicate(true), "gol": daftar_gol.duplicate(), "kuasa": kuasa.duplicate()}
 	var info := {}
 	var cb = cfg.get("hasil_cb")
 	if cb is Callable and (cb as Callable).is_valid():
@@ -1435,6 +1585,8 @@ func _pad_jalan(dt: float) -> void:
 ## Stik mengikuti layar: dorong ke kanan berarti ke kanan layar, dari sudut kamera mana pun.
 func arah_stik() -> Vector3:
 	if _kend == 1:
+		if berdua:
+			return _arah2()
 		return Mabar.stik_tamu      # sudah diubah ke arah dunia di tablet teman
 	var j: Vector2 = hud.joy if hud != null else Vector2.ZERO
 	if j.length() < 0.05:
@@ -1493,7 +1645,7 @@ var titip := [null, null]         # baru dipindah otomatis dan stiknya belum dis
 var _ganti_t := [0.0, 0.0]        # sejak pergantian terakhir: aku, teman
 func _ganti_sendiri(dt: float, dir: Vector3) -> void:
 	_ganti_t[_kend] += dt
-	var cara: int = Settings.ganti_otomatis if _kend == 0 else 1
+	var cara: int = Settings.ganti_otomatis if _kend == 0 or berdua else 1
 	if cara == 0 or mode != "laga" or state != "play" or human.stun > 0.0 or human.slide_t > 0.0 or has_possession(timku):
 		return
 	if _ganti_t[_kend] < (1.3 if cara == 1 else 0.7) or otak.mengejar(human):
@@ -1514,7 +1666,7 @@ func _human_control(dt: float) -> void:
 	var dir := arah_stik()
 	_ganti_sendiri(dt, dir)
 	_pad_jalan(dt)
-	human.sprinting = Mabar.lari_tamu if _kend == 1 else (hud.is_down("lari") or Input.is_physical_key_pressed(KEY_SHIFT))
+	human.sprinting = (hud.pad2.ditekan("lari") if berdua else Mabar.lari_tamu) if _kend == 1 else (hud.is_down("lari") or Input.is_physical_key_pressed(KEY_SHIFT))
 	if is_locked(human) or human == celebrate_p:
 		if dir.length() > 0.2 and human == setpiece_taker and state != "adu_siap" and state != "siap_penalti":
 			human._turn_toward(dir.normalized(), dt, 7.0)
@@ -1594,14 +1746,15 @@ func _lepas_tembak(p, power: float, tz: float, ai: bool, geledek: bool) -> void:
 				dir = (dir + face).normalized() if dir.dot(face) > -0.5 else dir
 			2:
 				dir = face
-	var ai_err := 0.045 - 0.036 * strength(p.team) if ai else -0.003 * latih("tembak")
+	var jago := beda(p, "tembak") - lelah(p)
+	var ai_err := 0.045 - 0.036 * mutu(p, "tembak") if ai else -0.003 * latih("tembak") - 0.006 * jago
 	if ai and sedang_penalti():
 		ai_err *= 0.35      # bola diam, tidak ada yang mengganggu
 	# menembak sambil lari kencang atau diganggu dari dekat: bidikan goyah
 	var goyah: float = 0.012 * clampf(p.flat_speed() / 6.0, 0.0, 1.0) + (0.02 if openness(p.global_position, p.team) < 1.0 else 0.0)
 	var err := rng.randfn(0.0, maxf(0.006, 0.008 + 0.018 * power + goyah + ai_err) * (0.6 if geledek else 1.0))
 	dir = dir.rotated(Vector3.UP, err)
-	var spd := lerpf(13.0, 25.0, power)
+	var spd := lerpf(13.0, 25.0, power) * (1.0 + 0.045 * jago)
 	if p.team == 0:
 		spd *= 1.0 + 0.015 * latih("tembak")
 		if jurus(0, "palu"):
@@ -1806,7 +1959,7 @@ func _adu_bahu() -> void:
 		catat_laga("bahu", p.team)
 		_efek("bentur", (p.global_position + c.global_position) * 0.5)
 		Suara.main("sapu", 0.3, 0.7)
-		var peluang := clampf(0.2 + 0.3 * (strength(p.team) - strength(c.team)) + 0.2 * (p.stamina - c.stamina) + (0.08 if p.sprinting else 0.0), 0.06, 0.45)
+		var peluang := clampf(0.2 + 0.3 * (mutu(p, "tahan") - mutu(c, "lari")) + 0.2 * (p.stamina - c.stamina) + (0.08 if p.sprinting else 0.0), 0.06, 0.45)
 		if rng.randf() < peluang:
 			c.stun = 0.4
 			c.aksi("sandung")
@@ -1854,7 +2007,7 @@ func _intersep() -> void:
 		var a := _bisa_terkam(p)
 		if not a.is_empty():
 			_pikir_terkam[p] = _oper_t      # sekali menimbang untuk tiap operan
-			if rng.randf() < 0.08 + 0.22 * strength(p.team):
+			if rng.randf() < 0.08 + 0.22 * mutu(p, "tahan"):
 				p.terkam(a[0], a[1])
 
 func _lepas_oper(p, dir: Vector3, kind: String, mate, titik := Vector3.INF) -> void:
@@ -1904,7 +2057,9 @@ func _lepas_oper(p, dir: Vector3, kind: String, mate, titik := Vector3.INF) -> v
 		vel = vel.normalized() * spd * (1.15 if jurus(p.team, "laser") else 1.0)
 		vel.y = 0.35
 	if not dikendali(p):
-		vel = vel.rotated(Vector3.UP, rng.randfn(0.0, 0.012 + 0.05 * (1.0 - strength(p.team))))
+		vel = vel.rotated(Vector3.UP, rng.randfn(0.0, 0.012 + 0.05 * (1.0 - mutu(p, "oper"))))
+	else:
+		vel = vel.rotated(Vector3.UP, rng.randfn(0.0, clampf(0.012 - 0.02 * beda(p, "oper") + 0.02 * lelah(p), 0.0, 0.045)))
 	ball.kick(vel, p)
 	_last_kicker = p
 	_last_kind = "oper"
@@ -1924,6 +2079,7 @@ func nilai_rebut(p) -> String:
 	var b: Vector3 = ball.global_position
 	var d := flat_dist(a, b)
 	var jangkau: float = 1.1 + 0.04 * latih("rebut") if p.team == 0 else 0.9 + 0.35 * strength(1)
+	jangkau += 0.07 * beda(p, "tahan") - 0.06 * lelah(p)
 	if jurus(p.team, "baja"):
 		jangkau *= 1.12
 	if jurus(c.team, "lem"):
@@ -1985,7 +2141,7 @@ func gocek(p, ke: Vector3, paksa := "") -> bool:
 		_tambah_semangat(p.team, 0.05 if pamer else 0.015)
 		if p.team == 0:
 			stats["gaya"] += 1
-	p.stamina -= NAPAS_GOCEK
+	p.stamina -= NAPAS_GOCEK * (1.0 - 0.25 * beda(p, "gocek"))
 	p.kebal_t = 0.45 if pamer else p.gocek_t * 0.85
 	if p == human:
 		charge = -1.0
@@ -2015,7 +2171,7 @@ func gocek(p, ke: Vector3, paksa := "") -> bool:
 				o.aksi("sandung")
 		else:
 			# pemain manusia yang cuma mengejar hanya tersendat sebentar
-			o.stun = 0.18 if dikendali(o) else lerpf(0.55, 0.28, strength(o.team))
+			o.stun = 0.18 if dikendali(o) else lerpf(0.55, 0.28, mutu(o, "tahan"))
 		o.tackle_cool = maxf(o.tackle_cool, 0.5)
 		# badan yang tertipu terbawa ke arah tipuan
 		if not dikendali(o):
@@ -2048,7 +2204,7 @@ func _gocek_tombol(p, cara: String) -> void:
 	elif cara in ["kiri", "kanan"]:
 		tempat = "geser"
 		if ke.length() < 0.2 or absf(ke.normalized().dot(p.facing)) > 0.8:
-			ke = ke_dunia(Vector2(-1.0 if cara == "kiri" else 1.0, 0)) if _kend == 0 else (p.kiri() if cara == "kiri" else -p.kiri())
+			ke = ke_dunia(Vector2(-1.0 if cara == "kiri" else 1.0, 0)) if _kend == 0 or berdua else (p.kiri() if cara == "kiri" else -p.kiri())
 	if p.lintas != "":
 		p.selesai_juggling()
 	gocek(p, ke, pilih[tempat])
@@ -2122,7 +2278,7 @@ func _lega(p, sisi: Vector3) -> float:
 func try_tackle(p, ai: bool) -> void:
 	if p.tackle_cool > 0.0 or p.stun > 0.0:
 		return
-	p.tackle_cool = lerpf(2.6, 0.7, strength(p.team)) if ai else 0.7
+	p.tackle_cool = lerpf(2.6, 0.7, mutu(p, "tahan")) if ai else 0.7
 	p.aksi("rebut")
 	Suara.main("sapu", 0.25, 1.3)
 	if ball.holder == null:
@@ -2400,11 +2556,12 @@ func _physics_process(dt: float) -> void:
 	state_t += dt
 	_proses_ayunan(dt)
 	_proses_rebut(dt)
+	_kuras(dt)
 	muntah_t = maxf(0.0, muntah_t - dt)
 	penalti_t = maxf(0.0, penalti_t - dt)
 	# sorakan warga menambah napas pemain
 	for p in players:
-		p.stamina = minf(1.0, p.stamina + dt * 0.025 * semangat[p.team])
+		p.stamina = minf(1.0, p.stamina + dt * 0.025 * semangat[p.team] * (1.0 - 0.5 * lelah(p)))
 	for t in 2:
 		if semangat[t] < 1.0:
 			semangat[t] = maxf(0.0, semangat[t] - dt * 0.004)
@@ -2449,28 +2606,30 @@ func _physics_process(dt: float) -> void:
 					_oper_reset()
 					state = "play"
 		"ulang":
-			if ulangan.habis and not _tirai:
+			if ulangan.habis and _putar_dari != "" and ulangan.lanjut_simpanan():
+				pass
+			elif ulangan.habis and not _tirai:
 				_buka_tirai(func() -> void:
+					if _putar_dari != "":
+						_habis_putar()
+						return
 					ulangan.selesai()
 					start_kickoff(1 - last_scorer))
 		"half":
 			for p in players:
 				p.move_dir = Vector3.ZERO
-			if state_t > 3.0:
-				if not _tirai:
-					_buka_tirai(func() -> void:
-						half = 2
-						langgar = [0, 0]
-						clock = half_time
-						start_kickoff(1)
-						_komentari("babak2"))
+			if auto or jar != "":
+				if state_t > 3.0 and not _tirai:
+					_babak2()
+			elif state_t > 1.6 and papan == null and not _tirai:
+				_buka_papan("turun")
 		"siap_penalti", "adu_siap":
 			_kendali(dt)
 			kiper.langkah(dt)
 			for p in players:
 				if not dikendali(p) and p.role != 0:
 					p.move_dir = Vector3.ZERO
-			if state == "adu_siap" and (_kick_team == 1 or auto) and state_t > 1.3:
+			if state == "adu_siap" and (not dikendali(setpiece_taker) or auto) and state_t > 1.3:
 				shoot(setpiece_taker, rng.randf_range(0.55, 0.9), rng.randf_range(-1.25, 1.25), true)
 			elif state == "siap_penalti" and auto and state_t > 1.0:
 				shoot(human, 0.7, rng.randf_range(-1.2, 1.2), true)
@@ -2543,6 +2702,8 @@ func _langkah_ulangan(dt: float) -> void:
 		ulangan.kosongkan()
 	if Settings.ulangan or jar == "tamu":
 		ulangan.rekam(dt)
+		if state == "goal" and jar != "tamu":
+			ulangan.simpan()
 
 ## Mabar: hanya tuan rumah yang bisa melewati, supaya kedua HP tetap serempak.
 func lewati_ulangan() -> void:
@@ -2645,13 +2806,21 @@ func _update_camera(dt: float) -> void:
 		cam.look_at(_cam_liat, Vector3.UP)
 
 func _update_markers() -> void:
-	var show: bool = human != null and not state in ["end", "goal", "ulang"]
+	var show: bool = human != null and not state in ["end", "goal", "ulang", "half"]
 	marker_tri.visible = show
 	marker_ring.visible = show
 	if show:
 		var hp := _pos(human)
 		marker_tri.global_position = hp + Vector3(0, 2.25 + 0.07 * sin(_t * 5.0), 0)
 		marker_ring.global_position = hp + Vector3(0, 0.05, 0)
+	if not _tanda2.is_empty():
+		var ada: bool = orang2 != null and not state in ["end", "goal", "ulang", "half"]
+		_tanda2[0].visible = ada
+		_tanda2[1].visible = ada
+		if ada:
+			var q := _pos(orang2)
+			_tanda2[0].global_position = q + Vector3(0, 2.25 + 0.07 * sin(_t * 5.0 + 1.5), 0)
+			_tanda2[1].global_position = q + Vector3(0, 0.05, 0)
 	target_ring.visible = mode == "oper" and oper_target != null and state != "end"
 	if target_ring.visible:
 		var pulse := 1.0 + 0.12 * sin(_t * 6.0)
@@ -2660,240 +2829,106 @@ func _update_markers() -> void:
 
 # ------------------------------------------------------------------ jeda dan selesai
 func toggle_pause() -> void:
-	if state == "end":
+	if state == "end" or state == "half" and papan != null and _lapis_atur == null or _tirai:
 		return
 	if _lapis_atur != null:      # tombol kembali HP menutup papan pengaturan dulu
 		_tutup_atur()
 		return
 	if jar != "":      # laga bersama tidak bisa dihentikan sepihak
-		if _pause_panel == null:
-			_pause_panel = _panel("MABAR", ["Laga tetap berjalan"], [["main", "Lanjut", UI.DAUN, toggle_pause], ["kamera", "Kamera", UI.LANGIT, _atur_kamera], ["atur", "Tombol", UI.LANGIT, _atur_tombol], ["rumah", "Keluar", UI.CABAI, _quit]])
+		if papan == null:
+			_buka_papan("jeda")
 		else:
-			_pause_panel.queue_free()
-			_pause_panel = null
+			_tutup_papan()
 		return
 	var p := not get_tree().paused
 	get_tree().paused = p
 	if p:
-		_pause_panel = _panel("JEDA", [], [["main", "Lanjut", UI.DAUN, toggle_pause], ["susun", "Taktik", UI.LANGIT, _atur_taktik], ["kamera", "Kamera", UI.LANGIT, _atur_kamera], ["atur", "Tombol", UI.LANGIT, _atur_tombol], ["ulang", "Ulang", UI.KUNYIT, _restart], ["rumah", "Keluar", UI.CABAI, _quit]])
-	elif _pause_panel != null:
-		_pause_panel.queue_free()
-		_pause_panel = null
+		_buka_papan("jeda")
+	else:
+		_cek_orang2()
+		_tutup_papan()
 
 func _show_end_panel(info: Dictionary) -> void:
-	var lines: Array = (info.get("baris", []) as Array).duplicate()
-	if mode == "laga" and not cfg.has("babak"):
+	_buka_papan("hasil", info)
+
+func _buka_papan(jenis: String, info := {}) -> void:
+	_tutup_papan()
+	papan = PapanLaga.new()
+	papan.m = self
+	papan.jenis = jenis
+	papan.info = info
+	_layer.add_child(papan)
+
+func _tutup_papan() -> void:
+	if papan != null:
+		papan.queue_free()
+	papan = null
+
+## Tombol Lanjut di papan jeda atau turun minum.
+func lanjutkan() -> void:
+	for t in 2:
+		pasang_susunan(t)
+	if state == "half":
+		_babak2()
+		return
+	toggle_pause()
+
+func _babak2() -> void:
+	if _tirai:
+		return
+	_buka_tirai(func() -> void:
+		_tutup_papan()
+		half = 2
+		langgar = [0, 0]
+		clock = half_time
 		for t in 2:
-			var hitung := {}
-			for g in daftar_gol:
-				if g[0] == t:
-					hitung[g[1]] = int(hitung.get(g[1], 0)) + 1
-			var nama := []
-			for n in hitung:
-				nama.append("%s %d" % [n, hitung[n]] if hitung[n] > 1 else String(n))
-			if not nama.is_empty():
-				lines.append("Gol %s: %s" % [String(teams[t]["nama"]), ", ".join(nama)])
-	var buttons := []
-	if bool(cfg.get("karier", false)):
-		buttons.append(["main", "Lanjut", UI.DAUN, _lanjut])
-	elif cfg.has("babak"):
-		buttons.append(["ulang", "Ulangi", UI.KUNYIT, _restart])
-		buttons.append(["main", "Lanjut", UI.DAUN, _lanjut])
+			for i in segar[t].size():
+				segar[t][i] = minf(1.0, segar[t][i] + 0.10)
+			if auto or not (t == timku or orang2 != null and t == tim2):
+				_ganti_lelah(t)
+		start_kickoff(1)
+		_komentari("babak2"))
+
+## Semua gol diputar berurutan, lalu kembali ke papan yang tadi.
+var _putar_dari := ""
+func putar_semua() -> void:
+	if papan == null or ulangan == null or ulangan.simpanan.is_empty() or _tirai:
+		return
+	_buka_tirai(func() -> void:
+		papan.visible = false
+		_putar_dari = state
+		state = "ulang"
+		state_t = 0.0
+		ulangan.mulai_simpanan(0))
+
+func _habis_putar() -> void:
+	ulangan.selesai()
+	state = _putar_dari
+	_putar_dari = ""
+	state_t = 0.0
+	papan.visible = true
+
+## Nilai semua yang sempat main di tim t, yang tertinggi dulu.
+func nilai_tim(t: int) -> Array:
+	var out := []
+	var j := juara() if pen[0] == pen[1] else (0 if pen[0] > pen[1] else 1)
+	if jar == "tamu":
+		for i in players.size():
+			if players[i].team == t:
+				var x: Array = nilai_akhir[0][i]
+				out.append({"i": players[i].no_skuad, "nama": players[i].nama, "nomor": players[i].number, "nilai": x[0], "gol": x[1], "umpan": x[2]})
 	else:
-		if jar != "tamu":
-			buttons.append(["ulang", "Main lagi", UI.KUNYIT, _restart])
-		buttons.append(["rumah", "Beranda", UI.CABAI, _quit])
-	_end_panel = _panel(String(info.get("judul", "Selesai")).to_upper(), lines, buttons, int(info.get("koin", 0)), info)
-	if not nilai_akhir.is_empty():
-		_papan_nilai(_end_panel)
-
-## Kanan layar: pemain terbaik laga ini dan nilai tim kamu.
-func _papan_nilai(induk: Control) -> void:
-	var baik = players[nilai_akhir[1]]
-	var p := UI.panel(UI.KAIN, 12, 16)
-	p.custom_minimum_size = Vector2(330, 0)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 7)
-	p.add_child(v)
-	var atas := HBoxContainer.new()
-	atas.add_theme_constant_override("separation", 12)
-	var w := Potret.new()
-	w.custom_minimum_size = Vector2(84, 84)
-	w.latar = teams[baik.team]["jersey"]
-	w.pasang(baik.kit, baik.benih)
-	atas.add_child(w)
-	var k := VBoxContainer.new()
-	k.alignment = BoxContainer.ALIGNMENT_CENTER
-	k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	k.add_child(UI.label("Pemain terbaik", 17, UI.KUNYIT, false))
-	k.add_child(UI.label("%d %s" % [baik.number, baik.nama], 25))
-	atas.add_child(k)
-	atas.add_child(_angka_nilai(nilai_akhir[0][nilai_akhir[1]][0], 34))
-	v.add_child(atas)
-	v.add_child(HSeparator.new())
-	for i in players.size():
-		if players[i].team != timku:
-			continue
-		var x: Array = nilai_akhir[0][i]
-		var h := HBoxContainer.new()
-		var n := UI.label("%d  %s" % [players[i].number, players[i].nama], 19)
-		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		n.clip_text = true
-		h.add_child(n)
-		var isi := []
-		if x[1] > 0:
-			isi.append("%d gol" % x[1])
-		if x[2] > 0:
-			isi.append("%d umpan" % x[2])
-		h.add_child(UI.label("  ".join(isi), 16, Color(UI.TINTA, 0.7)))
-		h.add_child(_angka_nilai(x[0], 20))
-		v.add_child(h)
-	induk.add_child(p)
-	p.reset_size()
-	p.position = Vector2(induk.size.x - 330 - 40, 60)
-	UI.masuk([p], Vector2(60, 0))
-
-func _angka_nilai(n: float, ukuran: int) -> Label:
-	var l := UI.judul("%.1f" % n, ukuran, UI.DAUN if n >= 7.0 else (UI.CABAI if n < 5.5 else UI.TINTA))
-	l.custom_minimum_size = Vector2(ukuran * 2.6, 0)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	return l
-
-## Spanduk judul, papan isi, dan deretan tombol. Saat selesai, papan di kiri supaya perayaan terlihat.
-func _panel(title: String, lines: Array, items: Array, coins := 0, info := {}) -> Control:
-	var vs := get_viewport().get_visible_rect().size
-	var root := Control.new()
-	root.size = vs
-	root.process_mode = Node.PROCESS_MODE_ALWAYS
-	var selesai := state == "end"
-	var dim := ColorRect.new()
-	dim.color = Color(UI.TINTA, 0.18 if selesai else 0.6)
-	dim.size = vs
-	root.add_child(dim)
-	_layer.add_child(root)
-	var lebar := 560.0
-	var x := 56.0 if selesai else (vs.x - lebar) * 0.5
-	var sp := Spanduk.new()
-	sp.size = Vector2(lebar, 128)
-	sp.tali = 160.0
-	sp.baris = [[title, 76 if title.length() <= 8 else 56, UI.KUNYIT if title in ["JEDA", "SERI", "SELESAI"] else (UI.CABAI if title != "KALAH" else UI.LANGIT), UI.TINTA]]
-	sp.position = Vector2(x, 60 if selesai else vs.y * 0.5 - 170)
-	root.add_child(sp)
-	var isi: Array = [sp]
-	var y := sp.position.y + 168.0
-	if not lines.is_empty():
-		var p := UI.panel(UI.KAIN, 12, 20)
-		p.custom_minimum_size = Vector2(lebar, 0)
-		var v := VBoxContainer.new()
-		v.add_theme_constant_override("separation", 8)
-		p.add_child(v)
-		for i in lines.size():
-			var l := UI.judul(String(lines[i]), 34) if i == 0 else UI.label(String(lines[i]), 20)
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			l.custom_minimum_size = Vector2(lebar - 40, 0)
-			v.add_child(l)
-		if coins > 0:
-			var c := UI.coin_row(coins, 30)
-			c.alignment = BoxContainer.ALIGNMENT_CENTER
-			v.add_child(c)
-		if info.has("bintang"):
-			v.add_child(_baris_bintang(info["bintang"]))
-		if info.has("xp"):
-			v.add_child(_baris_xp(info["xp"], lebar - 40))
-		p.position = Vector2(x, y)
-		root.add_child(p)
-		p.reset_size()
-		y += p.get_combined_minimum_size().y + 22.0
-		isi.append(p)
-	var n := items.size()
-	var jarak := 16.0
-	var w := minf(260.0, (lebar - jarak * (n - 1)) / n) if n > 1 else lebar
-	for i in n:
-		var it: Array = items[i]
-		var b = IconButton.new()
-		b.kind = it[0]
-		b.caption = it[1]
-		b.caption_size = 22
-		b.bg = it[2]
-		b.round_shape = false
-		b.size = Vector2(w, 116)
-		b.position = Vector2(x + (lebar - w * n - jarak * (n - 1)) * 0.5 + i * (w + jarak), minf(y, vs.y - 136))
-		b.pressed.connect(it[3])
-		root.add_child(b)
-		isi.append(b)
-	UI.masuk(isi, Vector2(0, -60))
-	return root
-
-## Tiga bintang babak tantangan: yang didapat menyala satu per satu.
-func _baris_bintang(isi: Array) -> Control:
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 10)
-	for i in isi.size():
-		var k := VBoxContainer.new()
-		k.custom_minimum_size = Vector2(166, 0)
-		var dapat: bool = isi[i][1]
-		var ic := UI.icon("bintang", 58, UI.KUNYIT if dapat else UI.REDUP)
-		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		ic.pivot_offset = Vector2(29, 29)
-		k.add_child(ic)
-		var l := UI.label(String(isi[i][0]), 16, UI.TINTA if dapat else Color(UI.TINTA, 0.6))
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size = Vector2(166, 0)
-		k.add_child(l)
-		h.add_child(k)
-		if dapat:
-			ic.scale = Vector2.ZERO
-			var tw := ic.create_tween()
-			tw.tween_interval(0.5 + 0.35 * i)
-			tw.tween_callback(func() -> void: Suara.main("kentongan", 0.6, 1.0 + 0.15 * i))
-			tw.tween_property(ic, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	return h
-
-## XP yang didapat, batang yang terisi, dan apa saja yang terbuka kalau naik level.
-func _baris_xp(x: Dictionary, w: float) -> Control:
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 4)
-	var naik: bool = int(x["level1"]) > int(x["level0"])
-	var atas := HBoxContainer.new()
-	var kiri := UI.label("Level %d" % int(x["level0"]), 20)
-	kiri.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	atas.add_child(kiri)
-	atas.add_child(UI.label("+%d XP" % int(x["dapat"]), 20, UI.LANGIT))
-	v.add_child(atas)
-	var bar := ProgressBar.new()
-	bar.max_value = 1.0
-	bar.step = 0.0
-	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(w, 14)
-	bar.add_theme_stylebox_override("background", UI.style(UI.REDUP, 7, 0))
-	bar.add_theme_stylebox_override("fill", UI.style(UI.LANGIT, 7, 0))
-	bar.value = x["isi0"]
-	v.add_child(bar)
-	var tw := bar.create_tween()
-	tw.tween_interval(0.7)
-	if naik:
-		tw.tween_property(bar, "value", 1.0, 0.6)
-		tw.tween_callback(func() -> void:
-			bar.value = 0.0
-			kiri.text = "Naik ke level %d!" % int(x["level1"])
-			kiri.add_theme_color_override("font_color", UI.CABAI)
-			Suara.main("sorak", 0.7))
-	tw.tween_property(bar, "value", float(x["isi1"]), 0.7)
-	if naik:
-		var isi: Array = (x["terbuka"] as Array).duplicate()
-		isi.append("+%d koin" % int(x["koin"]))
-		var l := UI.label("   ".join(isi), 17, UI.DAUN)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size = Vector2(w, 0)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(l)
-	return v
+		for i in skuad[t].size():
+			var main: bool = team_players[t].any(func(p) -> bool: return p.no_skuad == i)
+			if main or rapor.ada(t, i):
+				var x: Array = rapor.isi(t, i)
+				out.append({"i": i, "nama": skuad[t][i].get("nama", ""), "nomor": int(skuad[t][i].get("nomor", 0)), "nilai": x[0], "gol": x[1], "umpan": x[2]})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["nilai"] > b["nilai"])
+	return out
 
 ## Papan kamera di atas laga yang dijeda: perubahan langsung terlihat di lapangan.
 func _atur_kamera() -> void:
-	if _pause_panel == null:
+	if papan == null:
 		return
 	_buka_atur()
 	var p := PanelKamera.new()
@@ -2906,7 +2941,7 @@ func _atur_kamera() -> void:
 	p.selesai.connect(_tutup_atur)
 
 func _atur_taktik() -> void:
-	if _pause_panel == null:
+	if papan == null:
 		return
 	_buka_atur()
 	var p := PapanTaktik.new()
@@ -2925,7 +2960,7 @@ func _atur_taktik() -> void:
 
 ## Menggeser dan mengubah ukuran tombol langsung di atas laga ini.
 func _atur_tombol() -> void:
-	if _pause_panel == null:
+	if papan == null:
 		return
 	_buka_atur()
 	hud.menata = true
@@ -2934,7 +2969,7 @@ func _atur_tombol() -> void:
 	t.selesai.connect(_tutup_atur)
 
 func _buka_atur() -> void:
-	_pause_panel.visible = false
+	papan.visible = false
 	_lapis_atur = CanvasLayer.new()
 	_lapis_atur.layer = 20
 	_lapis_atur.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -2945,8 +2980,8 @@ func _tutup_atur() -> void:
 		_lapis_atur.queue_free()
 	_lapis_atur = null
 	hud.menata = false
-	if _pause_panel != null:
-		_pause_panel.visible = true
+	if papan != null:
+		papan.visible = true
 
 func _exit_tree() -> void:
 	Mabar.siaran = false

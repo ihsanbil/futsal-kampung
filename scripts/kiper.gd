@@ -19,7 +19,8 @@ func _baru(id: int) -> Dictionary:
 
 ## 0 sampai 1. Latihan kiper menaikkan milik tim kamu.
 func _mutu(t: int) -> float:
-	var k: float = m.strength(t)
+	var gk = m.gk_of(t)
+	var k: float = m.mutu(gk, "tahan") if gk != null else m.strength(t)
 	return clampf(k + (0.09 * m.latih("kiper") + (0.12 if m.jurus(0, "sarung") else 0.0) if t == 0 else 0.0), 0.0, 1.0)
 
 func langkah(dt: float) -> void:

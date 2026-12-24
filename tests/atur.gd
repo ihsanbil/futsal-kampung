@@ -313,9 +313,9 @@ func _tombol(app: Node) -> void:
 	await _pad(m)
 	m.toggle_pause()
 	m._atur_tombol()
-	_cek(h.menata and not m._pause_panel.visible, "buka dari jeda")
+	_cek(h.menata and not m.papan.visible, "buka dari jeda")
 	m.toggle_pause()
-	_cek(not h.menata and m._pause_panel.visible and get_tree().paused, "tombol kembali menutup pengaturannya dulu")
+	_cek(not h.menata and m.papan.visible and get_tree().paused, "tombol kembali menutup pengaturannya dulu")
 	m.toggle_pause()
 	_cek(not get_tree().paused, "laga lanjut")
 	Settings.letak = {}

@@ -5,21 +5,37 @@ const BOBOT := {"gol": 1.0, "umpan_gol": 0.7, "ke_gawang": 0.15, "tepis": 0.4, "
 	"oper": 0.04, "direbut": -0.08, "langgar": -0.3, "bobol_kiper": -0.3, "bobol": -0.1, "menang": 0.4, "kalah": -0.2}
 const BATAS := {"oper": 1.0, "rebut": 1.4, "kecele": 0.9, "direbut": -0.6, "tepis": 2.4}      # sumbangan terbanyak tiap jenis
 
-var _angka := {}               # pemain -> {jenis: berapa kali}
+var _angka := {}               # "tim/urutan di skuad" -> {jenis: berapa kali}
+
+static func _k(p) -> String:
+	return "%d/%d" % [p.team, p.no_skuad]
+
+func ada(t: int, i: int) -> bool:
+	return _angka.has("%d/%d" % [t, i])
+
+## [nilai, gol, umpan gol] pemain ke-i di skuad tim t.
+func isi(t: int, i: int) -> Array:
+	var k := "%d/%d" % [t, i]
+	var d: Dictionary = _angka.get(k, {})
+	return [_nilai(k), int(d.get("gol", 0)), int(d.get("umpan_gol", 0))]
 
 func catat(p, jenis: String) -> void:
 	if p == null:
 		return
-	if not _angka.has(p):
-		_angka[p] = {}
-	_angka[p][jenis] = int(_angka[p].get(jenis, 0)) + 1
+	var k := _k(p)
+	if not _angka.has(k):
+		_angka[k] = {}
+	_angka[k][jenis] = int(_angka[k].get(jenis, 0)) + 1
 
 func berapa(p, jenis: String) -> int:
-	return int((_angka.get(p, {}) as Dictionary).get(jenis, 0))
+	return int((_angka.get(_k(p), {}) as Dictionary).get(jenis, 0))
 
 func nilai(p) -> float:
+	return _nilai(_k(p))
+
+func _nilai(k: String) -> float:
 	var n := 6.0
-	var d: Dictionary = _angka.get(p, {})
+	var d: Dictionary = _angka.get(k, {})
 	for j in d:
 		var x: float = BOBOT[j] * d[j]
 		if BATAS.has(j):

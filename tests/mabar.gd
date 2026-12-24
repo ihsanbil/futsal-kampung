@@ -99,7 +99,7 @@ func _physics_process(_dt: float) -> void:
 		m.clock = 0.4
 		m.state = "play"
 	if m.state == "end" and _tahap < 2 and _mulai == 1:
-		if m._end_panel != null:
+		if m.papan != null and m.papan.jenis == "hasil":
 			_tahap = 2
 			print("MABAR %s: komentar %s" % [m.jar, ", ".join(m.komentar.riwayat) if not m.komentar.riwayat.is_empty() else "GAGAL kosong"])
 			print("MABAR %s: selesai %s, terbaik %s" % [m.jar, m.score, str(m.nilai_akhir[1]) if m.nilai_akhir.size() == 2 else "GAGAL kosong"])

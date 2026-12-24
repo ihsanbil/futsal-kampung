@@ -1,0 +1,47 @@
+# Sekali pakai: tautan lama ke APK 0.7.1 yang sudah tersebar diisi APK 1.0.2.
+name: Tukar APK tautan lama
+on:
+  push:
+    branches: ["claude/jolly-gauss-2jehec"]
+    paths: [".github/workflows/tukar.yml"]
+permissions:
+  contents: write
+jobs:
+  tukar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      R: repos/${{ github.repository }}
+      GH_REPO: ${{ github.repository }}
+      NAMA: futsal-kampung-0.7.1.apk
+      LAMA: 5a11625b66ac32a14177283d7c72b369d74eda21a83fb5ad67f42499db88474f
+      BARU: b9c9b102040199930292d941d1617ccf9dd555ada3109d1b8e70fa53e4acbc5e
+    steps:
+      - name: Ambil dan cocokkan kedua berkas
+        run: |
+          gh release download v0.7.1 -p "$NAMA" -D lama
+          gh release download v1.0.2 -p futsal-27-1.0.2.apk -D baru
+          echo "$LAMA  lama/$NAMA" | sha256sum -c
+          echo "$BARU  baru/futsal-27-1.0.2.apk" | sha256sum -c
+      - name: Simpan berkas lama
+        uses: actions/upload-artifact@v4
+        with:
+          name: futsal-kampung-0.7.1-asli
+          path: lama/
+          retention-days: 90
+          compression-level: 0
+      - name: Unggah dengan nama sementara, lalu tukar
+        run: |
+          set -euo pipefail
+          mv baru/futsal-27-1.0.2.apk baru/sementara.apk
+          gh release upload v0.7.1 baru/sementara.apk --clobber
+          gh api "$R/releases/tags/v0.7.1" > r.json
+          test "$(jq -r '.assets[]|select(.name=="sementara.apk")|.digest' r.json)" = "sha256:$BARU"
+          lama=$(jq -r --arg n "$NAMA" '.assets[]|select(.name==$n)|.id' r.json)
+          baru=$(jq -r '.assets[]|select(.name=="sementara.apk")|.id' r.json)
+          gh api -X DELETE "$R/releases/assets/$lama"
+          for i in 1 2 3 4 5; do gh api -X PATCH "$R/releases/assets/$baru" -f name="$NAMA" --jq .name && break; sleep 3; done
+          { echo "**Berkas di bawah ini sekarang berisi versi terbaru, FUTSAL 27 1.0.2**, supaya tautan lama tetap memberi versi yang baru. Halaman unduhnya: https://haqstudio.my.id"; echo; jq -r .body r.json; } > catatan.md
+          gh release edit v0.7.1 --notes-file catatan.md
+          gh api "$R/releases/tags/v0.7.1" --jq '.assets[]|[.name,.size,.digest]|@tsv'

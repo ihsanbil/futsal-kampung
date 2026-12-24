@@ -118,6 +118,7 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-utils libgl1-mesa-dri > /dev/null
           mkdir -p build/foto
+          touch build/.gdignore      # foto ini tidak ikut masuk APK
           timeout 120 xvfb-run -a -s "-screen 0 1280x800x24" godot --path . --rendering-method gl_compatibility --rendering-driver opengl3 --resolution 1280x800 res://tests/foto.tscn > foto.log 2>&1 || true
           grep -E "SCRIPT ERROR|ERROR|FOTO|at: " foto.log | head -n 80
           ls -la build/foto

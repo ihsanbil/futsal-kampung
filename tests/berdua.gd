@@ -46,6 +46,12 @@ func _ready() -> void:
 		m._antre.clear()
 		m.ball.place(Vector3(0, 0, 8))
 		m.ball.holder = null
+		# yang lain dipinggirkan: yang diuji kendalinya, bukan adu badan dengan lawan yang kebetulan berdiri di situ
+		var ke := 0
+		for p in m.players:
+			if p != m.human and p != m.orang2:
+				p.taruh(Vector3(-14.0 + ke * 4.0, 0, 8.5), Vector3(0, 0, -1))
+				ke += 1
 		m.human.taruh(Vector3(-6, 0, -4), Vector3(1, 0, 0))
 		m.orang2.taruh(Vector3(6, 0, -4), Vector3(1, 0, 0))
 		var a = m.human

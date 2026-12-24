@@ -49,6 +49,7 @@ const ISI_GRAFIS := [
 	{"quality": 1, "baris": 1080, "bayangan": 2, "pantulan": true, "penonton": 2, "halus_tepi": true},
 	{"quality": 1, "baris": 0, "bayangan": 2, "pantulan": true, "penonton": 2, "halus_tepi": true},
 ]
+const VERSI_TANGGA := "2"      # naikkan tiap kali TANGGA di lancar.gd berubah
 const KUNCI_GRAFIS := ["grafis", "quality", "fps_batas", "baris", "bayangan", "pantulan", "penonton", "halus_tepi", "otomatis", "hemat_baterai", "tangga"]
 
 func pilih_grafis(i: int) -> void:
@@ -100,6 +101,9 @@ func load_settings() -> void:
 			if typeof(v) == typeof(get(k)):
 				set(k, v)
 		grafis = clampi(grafis, 0, 4)
+		# anak tangga hemat dari versi lama tidak berlaku lagi: versi baru mulai dari gambar terbaik
+		if String(c.get_value("grafis", "versi", "")) != VERSI_TANGGA:
+			tangga = 0
 		fps_batas = fps_batas if fps_batas in [30, 60, 90, 120] else 60
 	else:
 		pindahan = true      # dari versi sebelum layar Grafis: setelan buram yang dulu tersimpan otomatis dibuang
@@ -134,6 +138,7 @@ func save_settings() -> void:
 		c.set_value("main", k, get(k))
 	for k in KUNCI_GRAFIS:
 		c.set_value("grafis", k, get(k))
+	c.set_value("grafis", "versi", VERSI_TANGGA)
 	c.set_value("main", "kamera", kamera)
 	c.set_value("main", "kam_tinggi", kam_tinggi)
 	c.set_value("main", "kam_jarak", kam_jarak)

@@ -15,7 +15,7 @@ func _ready() -> void:
 	# [nama, sisi pendek layar, ms prosesor, ms gambar pada 1080 baris, HP bisa mengukur kartu grafis]
 	for h in [["HP kencang", 1080.0, 6.0, 9.0, true], ["HP sedang", 1080.0, 9.0, 30.0, true], ["HP sedang tanpa ukuran", 1080.0, 9.0, 30.0, false],
 			["layar 1440", 1440.0, 9.0, 20.0, false], ["prosesor lemah", 1080.0, 24.0, 8.0, true], ["prosesor lemah tanpa ukuran", 1080.0, 24.0, 8.0, false]]:
-		Settings.pilih_grafis(2)
+		Settings.pilih_grafis(1)
 		var l := Lancar.new(get_viewport(), h[1])
 		var ms := _hp(l, h, 80)
 		print("  %-28s %.0f fps, gambar %d baris, hemat %d" % [h[0], 1000.0 / ms, l.skala * h[1], l.hemat])
@@ -26,16 +26,25 @@ func _ready() -> void:
 		_cek(l.skala * h[1] <= 1081.0 and l.skala * h[1] >= 599.0, h[0] + ": resolusi di luar batas")
 	# HP yang sempat berat (panas, aplikasi lain) lalu lancar lagi: ketajamannya kembali
 	for ukur in [true, false]:
-		Settings.pilih_grafis(2)
+		Settings.pilih_grafis(1)
 		var l := Lancar.new(get_viewport(), 1080.0)
 		_hp(l, ["", 1080.0, 9.0, 34.0, ukur], 20)
 		var buram: float = l.skala
 		_hp(l, ["", 1080.0, 6.0, 8.0, ukur], 90)
-		_cek(buram < 0.85 and l.langkah_ke <= 1, "sesudah lancar tetap buram (%.2f, anak tangga %d)" % [buram, l.langkah_ke])
+		_cek(buram < l.atas * 0.95 and l.langkah_ke <= 1, "sesudah lancar tetap buram (%.2f, anak tangga %d)" % [buram, l.langkah_ke])
 		Settings.tangga = 6      # tersimpan buram dari laga kemarin
 		l = Lancar.new(get_viewport(), 1080.0)
 		_hp(l, ["", 1080.0, 6.0, 8.0, ukur], 90)
 		_cek(l.langkah_ke == 0, "laga berikutnya masih buram")
+	# Tinggi dan Ultra: seberat apa pun, gambarnya tidak pernah pecah
+	for g in [2, 3]:
+		for ukur in [true, false]:
+			Settings.pilih_grafis(g)
+			var l := Lancar.new(get_viewport(), 1080.0)
+			_cek(l.skala >= (1.29 if g == 3 else 0.99), "grafis %d: mulai dari %.2f" % [g, l.skala])
+			_hp(l, ["", 1080.0, 9.0, 60.0, ukur], 120)
+			_cek(l.skala * 1080.0 >= 959.0 and l.hemat <= 2 and Lancar.msaa(l.hemat) != Viewport.MSAA_DISABLED, "grafis %d diburamkan: %d baris, hemat %d" % [g, l.skala * 1080.0, l.hemat])
+	Settings.pilih_grafis(2)
 	# mati: setelan pemain tidak disentuh
 	Settings.otomatis = false
 	Settings.tangga = 6

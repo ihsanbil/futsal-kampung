@@ -9,6 +9,7 @@ extends RefCounted
 # [bagian dari resolusi teratas, hemat]. hemat: 1 penghalus tepi 2x, 2 bayangan sederhana, 3 tanpa penghalus tepi, rona, dan kilau
 const TANGGA := [[1.0, 0], [1.0, 1], [0.9, 2], [0.82, 2], [0.75, 2], [0.7, 2], [0.66, 2], [0.62, 3]]
 const TERKECIL := 660.0
+const TERKECIL_TAJAM := 960.0
 const RAPAT := 1440.0
 const Rupa = preload("res://scripts/rupa.gd")
 var skala := 1.0          # yang dipakai sekarang, terhadap resolusi layar
@@ -68,9 +69,10 @@ func _pijak(i: int) -> void:
 	langkah_ke = clampi(i, 0, TANGGA.size() - 1)
 	Settings.tangga = langkah_ke
 	var bagian: float = 1.0 if _mentok else TANGGA[langkah_ke][0]
-	skala = maxf(atas * bagian, minf(atas, TERKECIL / maxf(_tinggi, 1.0)))
+	var tajam := Settings.grafis in [2, 3]      # Tinggi dan Ultra tidak pernah boleh tampak pecah
+	skala = maxf(atas * bagian, minf(atas, (TERKECIL_TAJAM if tajam else TERKECIL) / maxf(_tinggi, 1.0)))
 	_vp.scaling_3d_scale = skala
-	var h: int = mini(TANGGA[langkah_ke][1], 1 if _mentok else 3)      # prosesor yang berat tidak tertolong gambar bergerigi
+	var h: int = mini(TANGGA[langkah_ke][1], 1 if _mentok else (2 if tajam else 3))      # prosesor yang berat tidak tertolong gambar bergerigi
 	if h != hemat:
 		hemat = h
 		pasang()

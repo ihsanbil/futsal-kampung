@@ -61,7 +61,8 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 - [x] Bola tinggi ditangkap kiper dengan badan tegak dan tangan di depan muka, lalu ditarik ke dada
 - [x] Semua pemain bersepatu; nyeker dan sandal hanya kalau dipilih sendiri di Edit pemain
 - [x] Gambar tidak pecah lagi di Ultra; pemain lebih besar di layar, lipatan kaus hitam dan nama punggung terbaca
-- [x] Tinggi dan Ultra: bentuk pemain penuh, rambut berhelai, kulit tidak menembus kaus, tepi lebih halus; turun sendiri kalau HP kewalahan
+- [x] Tinggi dan Ultra: bentuk pemain penuh, rambut berhelai, kulit tidak menembus kaus, tepi lebih halus; turun sendiri kalau HP kewalahan, tetapi tidak pernah sampai buram
+- [x] Tingkat hemat yang tersimpan dari versi lama dibuang, jadi laga pertama langsung tajam
 - [x] Belok dan balik arah lewat langkah, bukan badan yang berputar di tempat; berhenti dan mulai lari bertahap
 - [x] Pemain tidak lagi melayang, melompat seperti menari, atau membungkuk saat lari
 - [x] Kawan tidak menumpuk di dekat bola

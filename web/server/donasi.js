@@ -50,20 +50,3 @@ export function papan(daftar, baris = BARIS) {
     urutan: urut.slice(0, baris).map(({ nama, jumlah, kali }) => ({ nama, jumlah, kali })),
   };
 }
-
-/** Perintah panel admin atas daftar donasi. Donasi dari Saweria tidak bisa dihapus, hanya disembunyikan. */
-export function urus(daftar, d, baru) {
-  if (d.aksi === 'tambah') {
-    const jumlah = Number(d.jumlah);
-    if (!Number.isSafeInteger(jumlah) || jumlah < 1000 || jumlah > 100_000_000) return { pesan: 'Jumlahnya minimal Rp1.000' };
-    return { daftar: [...daftar, { ...baru, nama: rapikan(d.nama), jumlah, langsung: true }] };
-  }
-  const c = daftar.find((x) => x.id === d.id);
-  if (!c) return { pesan: 'Donasinya tidak ditemukan' };
-  if (d.aksi === 'hapus') return c.langsung ? { daftar: daftar.filter((x) => x !== c) } : { pesan: 'Donasi dari Saweria hanya bisa disembunyikan' };
-  if (d.aksi !== 'ubah') return { pesan: 'Perintahnya tidak dikenal' };
-  const hasil = { ...c };
-  if (typeof d.nama === 'string') hasil.nama = rapikan(d.nama);
-  if (typeof d.sembunyi === 'boolean') hasil.sembunyi = d.sembunyi;
-  return { daftar: daftar.map((x) => (x === c ? hasil : x)) };
-}

@@ -66,7 +66,7 @@
 
   async function mulai() {
     const r = await panggil('');
-    if (r.sebab === 'sandi') { tampilMasuk('Sandinya belum dipasang. Di Vercel, buka Settings, Environment Variables, tambah ADMIN_SANDI (minimal 12 huruf), lalu tayangkan ulang.'); return; }
+    if (r.sebab === 'sandi') { tampilMasuk('Sandinya belum dipasang. Di Cloudflare, buka Workers & Pages, futsal27, Settings, Variables and Secrets, lalu tambah rahasia ADMIN_SANDI (minimal 12 huruf).'); return; }
     if (!r.ok) { if (r.sebab !== 'masuk') tampilMasuk(r.pesan); return; }
     const lanjut = kini && berubah();
     data = r;
@@ -159,8 +159,7 @@
       return `<section><h1>Ringkasan</h1><ul class="angka">
           <li>${ikon('heart')}<b>${rupiah(data.papan.total)}</b><span>donasi terkumpul</span></li>
           <li>${ikon('users')}<b>${data.papan.orang}</b><span>donatur</span></li>
-          <li>${ikon('download-simple')}<b id="jumlah-unduhan">${unduhan === null ? '…' : unduhan.toLocaleString('id-ID')}</b><span>unduhan APK</span></li></ul>
-        ${data.gudang ? '' : `<p class="pesan">${ikon('warning')}Penyimpanannya belum dibuat, jadi perubahan belum bisa disimpan.</p>`}</section>
+          <li>${ikon('download-simple')}<b id="jumlah-unduhan">${unduhan === null ? '…' : unduhan.toLocaleString('id-ID')}</b><span>unduhan APK</span></li></ul></section>
         ${langkah.every((l) => l[0]) ? '' : `<section><h2>Membuka donasi</h2><ol class="langkah">${langkah.map(([s, n, t]) => `<li class="${s ? 'sudah' : ''}">${s ? ikon('check-circle') : '<i></i>'}${n}<span class="sembunyi">${s ? 'sudah' : 'belum'}</span>${s ? '' : `<button data-ke-tab="donasi">${t}</button>`}</li>`).join('')}</ol></section>`}`;
     },
     donasi() {

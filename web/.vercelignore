@@ -1,1 +1,11 @@
+server
 uji
+admin
+node_modules
+.wrangler
+package.json
+package-lock.json
+wrangler.jsonc
+_headers
+.assetsignore
+.node-version

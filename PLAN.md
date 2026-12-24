@@ -56,20 +56,24 @@ langsung 1.0 dan berisi layar-layar itu. Kalau gambarnya tidak ada di percakapan
 | Tayangan ulang: pemain yang tadinya di luar kamera terekam patah-patah; gerak lambat antarfoto kini melengkung mulus | `player.gd` (`_process`), `ulangan.gd` (`memotret`, `_pasang`) | dibetulkan, tes `tests/ulangan` |
 | Bawah nomor punggung kadang ikut tercetak di dada | `cetak.gd` (`BATAS`), `shaders/cetak.gdshaderinc` | dibetulkan, tes `tests/jauh` |
 | Web resmi FUTSAL 27, digambar sebagai lapangan semen kampung dari gamenya: trailer, empat lapangan, main penalti, 29 gocekan diperagakan, seragam, cara pasang | folder `web/`; lembar gocekan dan ubin semennya dari `tools/web/` | selesai, dicek di lebar 360 sampai 1920; proyek Vercel `futsal27`, tayang sendiri tiap `main` berubah |
-| Donasi di web: menu, modal, dan papan donatur yang terisi sendiri dari Saweria | halaman `web/donasi.js`; penerima `web/api/saweria.js`, isi halaman `web/api/halaman.js`, aturannya `web/api/_donasi.js`, datanya `web/api/_gudang.js` | kode selesai, diuji; **belum dibuka**, lihat "Membuka panel dan donasi" |
-| Panel admin `/admin`: donasi, kunci Saweria, donatur, teks, bagian yang tampil, pengumuman, media sosial, tautan unduh, pilihan awal penalti dan seragam, dengan pratinjau langsung | layar `web/admin/`; pintu `web/api/_pintu.js`, penyaring setelan `web/api/_atur.js`, `web/api/admin/`; dipasang di halaman oleh `web/atur.js` | kode selesai; 16 tes server dan 24 cek peramban lulus; butuh `ADMIN_SANDI` dan gudang Blob |
+| Donasi di web: menu, modal, dan papan donatur yang terisi sendiri dari Saweria | halaman `web/donasi.js`; server `web/server/index.js`, aturannya `web/server/donasi.js`, datanya `web/server/gudang.js` | kode selesai, diuji; **belum dibuka**, lihat "Menayangkan web di Cloudflare" |
+| Panel admin `/admin`: donasi, kunci Saweria, donatur, teks, bagian yang tampil, pengumuman, media sosial, tautan unduh, pilihan awal penalti dan seragam, dengan pratinjau langsung | layar `web/admin/`; pintu `web/server/pintu.js`, penyaring setelan `web/server/atur.js`; dipasang di halaman oleh `web/atur.js` | kode selesai; tes server (mesin Cloudflare asli) dan tes peramban lulus; butuh `ADMIN_SANDI` |
+| Web pindah dari Vercel ke Cloudflare, domain haqstudio.my.id (24 Des 2026) | `web/wrangler.jsonc`, `web/_headers`, `web/.assetsignore` (daftar berkas yang boleh tayang) | kode selesai; menunggu pemilik menyambungkan akun Cloudflare |
 | Ikon di web dan panel (suara, unduh, menu, media sosial, syarat HP, medali) menggantikan teks | disisipkan `tools/web/ikon.py` ke dua berkas HTML; jalankan lagi kalau menambah ikon | selesai |
 
 Kalau klip `terbang_*` berubah, ukur lagi letak bahunya untuk `BAHU` dan `PANGGUL` di `kiper.gd`.
 Sesudah `pemain.glb` berubah: impor, jalankan `tools/bake_gerakan.tscn` (kalau kerangkanya berubah), lalu `tools/bake_jauh.tscn`.
 
-## Membuka panel dan donasi
-1. Buat gudang Blob tertutup di proyek Vercel `futsal27` (butuh izin pemilik). `BLOB_READ_WRITE_TOKEN` terisi sendiri.
-2. Pemilik mengisi `ADMIN_SANDI` (minimal 12 huruf) di Vercel, Settings, Environment Variables, lalu tayangkan ulang. Sandi tidak pernah ditulis di chat atau repo.
-3. Sisanya diisi pemilik sendiri di `futsal27.vercel.app/admin`, tab Donasi: alamat Saweria, kunci, dan status "Dibuka". Alamat webhook untuk Saweria ada di tab yang sama.
-Mencoba di komputer sendiri: `cd web && npm run lokal`, buka `http://localhost:8127/admin`. Datanya pura-pura dan hilang saat dimatikan.
-Teks baru di halaman: beri `data-teks="nama"`, otomatis muncul di panel. Bagian baru: `data-bagian`, daftarkan di `BAGIAN` pada `_atur.js` dan `admin/panel.js`.
-Cara Saweria menandatangani kiriman dibaca dari dua paket komunitas, bukan dokumen resminya. Coba satu donasi kecil sungguhan sebelum diumumkan.
+## Menayangkan web di Cloudflare
+Kenapa pindah: paket gratis Vercel hanya untuk nonkomersial dan meminta donasi bisa dihitung komersial. Domain, web, dan data jadi satu tempat.
+1. Pemilik menambah haqstudio.my.id di Cloudflare (paket Free) dan mengganti nameserver di IDwebhost.
+2. Pemilik: Workers & Pages, Create, Import a repository, `futsal-kampung`; nama `futsal27`, root directory `web`, build command kosong, deploy command `npx wrangler deploy`. Setelah itu tiap perubahan `web/` di `main` tayang sendiri.
+3. Pemilik: di Worker `futsal27`, Settings, Variables and Secrets, tambah rahasia `ADMIN_SANDI` (minimal 12 huruf). Sandi tidak pernah ditulis di chat atau repo.
+4. Setelah domainnya aktif: tambah `routes` (`custom_domain`) untuk haqstudio.my.id dan www di `wrangler.jsonc`; ganti `canonical`, `og:url`, `og:image` di `index.html` dan tautan di README; alihkan futsal27.vercel.app ke alamat baru lewat `redirects` di `vercel.json`.
+5. Sisanya diisi pemilik di `/admin`, tab Donasi: alamat Saweria, kunci, status "Dibuka". Alamat webhook ada di tab yang sama. Coba satu donasi kecil sungguhan sebelum diumumkan, karena cara Saweria menandatangani kiriman dibaca dari dua paket komunitas, bukan dokumen resminya.
+Data ada di satu Durable Object (SQLite) bernama `utama`, dibuat sendiri saat pertama dipakai. Vercel sekarang hanya mengirim halaman tanpa server; gudang Blob `futsal27-data` di sana kosong dan tidak dipakai.
+Mencoba di komputer sendiri: `cd web && npm install && npm run lokal`, buka `http://localhost:8127/admin`. Tes: `npm test`.
+Teks baru di halaman: beri `data-teks="nama"`, otomatis muncul di panel. Bagian baru: `data-bagian`, daftarkan di `BAGIAN` pada `server/atur.js` dan `admin/panel.js`. Berkas baru di akar `web/` harus didaftar di `.assetsignore`.
 Suara Gilang dibuat dengan akun ElevenLabs gratis (nonkomersial). Pemilik sudah diberi tahu risikonya dan memilih tetap memakainya (24 Des 2026).
 
 ## Urutan berikutnya

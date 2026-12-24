@@ -2,15 +2,11 @@
   "name": "futsal27-web",
   "private": true,
   "type": "module",
-  "engines": {
-    "node": ">=22"
-  },
+  "engines": { "node": ">=22" },
   "scripts": {
-    "test": "node --import ./uji/pura-blob.mjs --test uji/donasi.test.js uji/panel.test.js",
-    "lokal": "node uji/lokal.mjs"
+    "test": "node --test uji/donasi.test.js uji/panel.test.js",
+    "lokal": "wrangler dev --port 8127 --var ADMIN_SANDI:sandi-percobaan",
+    "tayang": "wrangler deploy"
   },
-  "dependencies": {
-    "@vercel/blob": "3.0.1",
-    "@vercel/functions": "4.0.8"
-  }
+  "devDependencies": { "wrangler": "4.140.0" }
 }

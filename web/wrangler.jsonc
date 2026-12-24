@@ -1,0 +1,15 @@
+{
+  // Setelan Cloudflare. Tayang: npx wrangler deploy (dijalankan Cloudflare sendiri tiap ada perubahan di main).
+  // Sandi panel bukan di sini: pasang rahasia ADMIN_SANDI di dasbor Cloudflare.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "futsal27",
+  "main": "server/index.js",
+  "compatibility_date": "2026-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": ".", "run_worker_first": ["/api/*"] },   // yang boleh tayang didaftar di .assetsignore
+  "durable_objects": { "bindings": [{ "name": "GUDANG", "class_name": "Gudang" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Gudang"] }],
+  "observability": { "enabled": true },
+  "preview_urls": false,
+  "send_metrics": false
+}

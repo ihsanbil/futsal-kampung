@@ -1,9 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { catatan, papan, rapikan, sah } from '../api/_donasi.js';
-import { tambah } from '../api/_gudang.js';
-import { POST } from '../api/saweria.js';
+import { catatan, papan, rapikan, sah } from '../server/donasi.js';
 
 const contoh = { version: '2022.01', created_at: '2027-01-02T03:04:05+00:00', id: 'a1b2c3d4-0000-4000-8000-000000000001', type: 'donation', amount_raw: 25000, cut: 1250, donator_name: 'Budi', donator_email: 'budi@example.com', message: 'mantap' };
 const tanda = (d, k) => createHmac('sha256', k).update(`${d.version}${d.id}${d.amount_raw}${d.donator_name}${d.donator_email}`).digest('hex');
@@ -15,21 +13,6 @@ test('hanya kiriman bertanda tangan benar yang diterima', () => {
   assert.equal(sah({ ...contoh, donator_name: 'Orang lain' }, tanda(contoh, 'kunci'), 'kunci'), false);
   for (const t of [null, undefined, '', 'abc']) assert.equal(sah(contoh, t, 'kunci'), false);
   assert.equal(sah(contoh, tanda(contoh, 'x'), ''), false);
-});
-
-test('pintu masuk menolak tanpa kunci, tanpa tanda, dan isi rusak', async () => {
-  const kirim = (isi, h = {}) => POST(new Request('http://x/api/saweria', { method: 'POST', body: isi, headers: h })).then((r) => r.status);
-  delete process.env.SAWERIA_STREAM_KEY;
-  assert.equal(await kirim(JSON.stringify(contoh), { 'Saweria-Callback-Signature': tanda(contoh, 'kunci') }), 503);
-  process.env.SAWERIA_STREAM_KEY = 'kunci';
-  assert.equal(await kirim(JSON.stringify(contoh)), 401);
-  const palsu = { 'Saweria-Callback-Signature': '0'.repeat(64) };
-  assert.equal(await kirim(JSON.stringify(contoh), palsu), 401);
-  assert.equal(await kirim('bukan json', palsu), 400);
-  assert.equal(await kirim('null', palsu), 401);
-  assert.equal(await kirim('x'.repeat(20001)), 413);
-  const uji = { ...contoh, id: '00000000-0000-0000-0000-000000000000' };
-  assert.equal(await kirim(JSON.stringify(uji), { 'Saweria-Callback-Signature': tanda(uji, 'kunci') }), 200);
 });
 
 test('email dan pesan tidak ikut disimpan', () => {
@@ -56,17 +39,4 @@ test('papan menjumlahkan nama yang sama dan mengurutkannya', () => {
   assert.equal(p.total, 80000);
   assert.equal(p.orang, 3);
   assert.deepEqual(papan([]), { orang: 0, total: 0, urutan: [] });
-});
-
-test('empat donasi bersamaan tercatat semua, yang dikirim ulang tidak dobel', async () => {
-  let isi = null, versi = 0;
-  const jeda = () => new Promise((r) => setTimeout(r, Math.random() * 8));
-  const buku = {
-    async baca() { await jeda(); return { isi, etag: isi ? versi : null }; },
-    async simpan(d, etag) { await jeda(); if ((isi ? versi : null) !== etag) return false; isi = d; versi++; return true; },
-  };
-  const kirim = (n) => tambah({ id: `donasi-${n}`, nama: 'A', jumlah: 1, waktu: '' }, buku);
-  await Promise.all([1, 2, 3, 4].map(kirim));
-  assert.equal(await kirim(2), false);
-  assert.equal(isi.length, 4);
 });

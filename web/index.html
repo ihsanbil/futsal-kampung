@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Web Official Futsal 27</title>
-<meta name="claude:search" content="Halaman resmi game Android FUTSAL 27 bergaya toko game: trailer dan galeri, tombol unduh APK, adu penalti yang bisa dimainkan di browser, perancang seragam dengan pemain yang bisa diputar, pemeriksa HP, syarat perangkat, dan pencapaian.">
+<meta name="claude:search" content="Halaman resmi game Android FUTSAL 27: trailer, tombol unduh APK, adu penalti yang bisa dimainkan di browser, 29 gocekan yang diperagakan pemainnya, perancang seragam, cara pasang, dan papan donatur.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Futsal 3D 5 lawan 5 untuk HP dan tablet Android, buatan Bilhaqtech. Gratis. Tonton trailernya, unduh APK, atau main adu penalti dulu di sini.">
 <meta property="og:title" content="FUTSAL 27">
@@ -14,83 +14,57 @@
 <meta property="og:image" content="https://futsal27.vercel.app/aset/bagikan.jpg">
 <link rel="canonical" href="https://futsal27.vercel.app/">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#0e1a27">
+<meta name="theme-color" content="#a80f18">
 <link rel="icon" href="aset/ikon.png" type="image/png">
-<link rel="preload" href="aset/barlow-italic-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="aset/bowlby.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="gaya.css">
 </head>
 <body>
-<a class="lewati" href="#game">Langsung ke isi</a>
+<a class="lewati" href="#penalti">Langsung ke isi</a>
 
 <header class="kepala">
-  <div class="lebar">
-    <a class="merek" href="#game" aria-label="Bilhaqtech, ke awal halaman">
-      <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="7" fill="#ff8a1e"/><path d="M12 8h10.2c4.4 0 7.3 2.4 7.3 6.2 0 2.4-1.2 4.2-3.2 5.1 2.6.8 4.2 2.9 4.2 5.7 0 4.3-3.2 7-8 7H12zm6 4.9v4.3h3c1.5 0 2.4-.8 2.4-2.1 0-1.4-.9-2.2-2.4-2.2zm0 8.8v5h3.6c1.7 0 2.7-1 2.7-2.5s-1-2.5-2.7-2.5z" fill="#fff"/></svg>
-      <span>Bilhaqtech</span>
-    </a>
-    <nav aria-label="Bagian halaman">
-      <a href="#game">Game</a>
-      <a href="#penalti">Adu penalti</a>
-      <a href="#seragam">Seragam</a>
-      <a href="#hp">Cek HP</a>
-      <a href="#pasang">Cara pasang</a>
-    </nav>
-    <button class="tropi" id="buka-pencapaian" aria-haspopup="dialog">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v2h3v3a4 4 0 0 1-3.6 4A5 5 0 0 1 13 14.9V18h3v3H8v-3h3v-3.1A5 5 0 0 1 7.6 12 4 4 0 0 1 4 8V5h3zm0 4H6v1c0 .8.4 1.5 1 1.8zm10 0v2.8c.6-.3 1-1 1-1.8V7z" fill="currentColor"/></svg>
-      <span>Pencapaian</span> <b id="hitung">0/8</b>
-    </button>
-  </div>
+  <a class="merek" href="#atas" aria-label="Bilhaqtech, ke awal halaman">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 5h15.500c6 0 9.900 3.200 9.900 8.200 0 3.200-1.600 5.600-4.300 6.800 3.500 1.100 5.700 3.900 5.700 7.700 0 5.800-4.300 9.300-10.800 9.300H8zm8 6.400v5.900h4.200c2.100 0 3.300-1.100 3.300-2.900 0-1.900-1.200-3-3.300-3zm0 12v6.900h5c2.300 0 3.700-1.400 3.700-3.500s-1.400-3.400-3.700-3.400z" fill="#fff"/></svg>
+    Bilhaqtech
+  </a>
+  <button class="buka-menu" aria-expanded="false" aria-controls="menu">Menu</button>
+  <nav id="menu" aria-label="Bagian halaman">
+    <a href="#penalti">Adu penalti</a>
+    <a href="#gocekan">Gocekan</a>
+    <a href="#seragam">Seragam</a>
+    <a href="#pasang">Cara pasang</a>
+    <a href="#donatur">Papan donatur</a>
+  </nav>
+  <a class="ke-unduh" data-unduh href="https://github.com/ihsanbil/futsal-kampung/releases/latest">Unduh</a>
+  <button class="ke-donasi" data-donasi aria-haspopup="dialog">Donasi</button>
 </header>
 
-<main id="game">
-  <div class="latar" aria-hidden="true"></div>
-
-  <section class="lebar etalase" aria-labelledby="judul">
-    <div class="judul">
-      <h1 id="judul">FUTSAL 27</h1>
-      <a class="unduh kecil" data-unduh href="https://github.com/ihsanbil/futsal-kampung/releases/latest">Unduh APK</a>
+<main id="atas">
+  <section class="buka" aria-labelledby="judul">
+    <div class="film" id="film">
+      <video src="aset/cuplikan.mp4" poster="aset/cuplikan.jpg" muted loop playsinline preload="metadata" aria-label="Trailer FUTSAL 27"></video>
+      <button id="bunyi">Nyalakan suara</button>
     </div>
-
-    <div class="toko">
-      <div class="galeri" id="galeri">
-        <div class="layar" id="layar" tabindex="0" aria-label="Galeri. Pakai panah kiri dan kanan untuk berpindah."></div>
-        <div class="pita">
-          <button class="geser" data-geser="-1" aria-label="Gambar sebelumnya">‹</button>
-          <div class="jempol" id="jempol"></div>
-          <button class="geser" data-geser="1" aria-label="Gambar berikutnya">›</button>
-        </div>
-      </div>
-
-      <aside class="kartu">
-        <img src="aset/logo.jpg" width="800" height="360" alt="Logo FUTSAL 27">
-        <p>Futsal 3D 5 lawan 5 untuk HP dan tablet Android. Mulai dari gang belakang rumah, naik sampai arena nasional.</p>
-        <dl>
-          <div><dt>Pembuat</dt><dd>Bilhaqtech</dd></div>
-          <div><dt>Versi</dt><dd data-versi>–</dd></div>
-          <div><dt>Terbit</dt><dd data-terbit>–</dd></div>
-          <div><dt>Ukuran</dt><dd data-ukuran>–</dd></div>
-        </dl>
-        <p class="kecil-judul">Ketuk untuk melihat isinya</p>
-        <div class="tanda" id="tanda"></div>
-      </aside>
-    </div>
-
-    <div class="beli">
-      <div>
-        <h2>Main FUTSAL 27</h2>
-        <p>Android 7.0 ke atas, RAM 4 GB ke atas. <a href="#hp">Cek HP-mu</a></p>
-      </div>
-      <div class="kasir">
-        <span>Gratis</span>
-        <a class="unduh" data-unduh href="https://github.com/ihsanbil/futsal-kampung/releases/latest">Unduh APK</a>
-      </div>
+    <div class="kotak-gawang">
+      <i class="garis daerah" aria-hidden="true"></i>
+      <h1 id="judul"><img src="aset/logo.webp" width="1000" height="268" alt="FUTSAL 27"></h1>
+      <p class="janji">Futsal 3D lima lawan lima. Mulai dari gang belakang rumah, naik sampai arena nasional.</p>
+      <a class="unduh" data-unduh href="https://github.com/ihsanbil/futsal-kampung/releases/latest">Unduh APK</a>
+      <p class="fakta">Gratis untuk Android 7 ke atas, RAM 4 GB. Ukurannya <span data-ukuran>215 MB</span>.</p>
     </div>
   </section>
 
-  <section class="penalti" id="penalti" aria-labelledby="j-penalti">
-    <div class="lebar">
-      <h2 id="j-penalti">Adu penalti, main di sini</h2>
-      <p>Geser dari bola ke arah gawang, lalu lepas. Geseran cepat jadi tembakan keras, geseran yang melengkung jadi bola melengkung.</p>
+  <section class="tempat" aria-label="Empat lapangan">
+    <button style="--foto:url(aset/gang.jpg)" aria-pressed="true"><span>Gang sore</span></button>
+    <button style="--foto:url(aset/malam.jpg)" aria-pressed="false"><span>Gang malam</span></button>
+    <button style="--foto:url(aset/gor.jpg)" aria-pressed="false"><span>GOR</span></button>
+    <button style="--foto:url(aset/arena.jpg)" aria-pressed="false"><span>Arena nasional</span></button>
+  </section>
+
+  <section class="isi penalti" id="penalti" aria-labelledby="j-penalti">
+    <div class="pembuka">
+      <h2 id="j-penalti">Adu penalti dulu</h2>
+      <p>Geser dari bola ke gawang, lalu lepas. Makin cepat gesernya, makin keras. Melengkung gesernya, melengkung bolanya.</p>
     </div>
     <div class="lapangan">
       <canvas id="kanvas" tabindex="0" aria-label="Adu penalti. Keyboard: panah untuk membidik, spasi untuk menendang."></canvas>
@@ -98,119 +72,130 @@
       <div class="seru" id="seru" aria-hidden="true"></div>
       <div class="hasil" id="hasil" hidden></div>
     </div>
-    <div class="lebar atur">
+    <div class="atur">
       <fieldset id="pilih-lapangan"><legend>Lapangan</legend></fieldset>
       <fieldset id="pilih-kiper"><legend>Kiper</legend></fieldset>
-      <button class="senyap" id="suara" aria-pressed="true">Suara nyala</button>
+      <button class="pil" id="suara" aria-pressed="true">Suara nyala</button>
     </div>
   </section>
 
-  <section class="lebar seragam" id="seragam" aria-labelledby="j-seragam">
+  <section class="gocekan" id="gocekan" aria-labelledby="j-gocekan">
+    <div class="isi tengah">
+      <div class="pembuka">
+        <h2 id="j-gocekan">29 gocekan</h2>
+        <p>Semuanya ada di game, dan kamu yang menentukan tombolnya. Pilih satu, pemainnya memperagakan.</p>
+      </div>
+      <div class="lingkar">
+        <i class="garis setengah" aria-hidden="true"></i>
+        <i class="garis bulat" aria-hidden="true"></i>
+        <canvas id="peraga" width="540" height="581" role="img" aria-label="Pemain memperagakan gocekan"></canvas>
+      </div>
+      <div class="nama-gocek" aria-live="polite">
+        <h3 id="g-nama"></h3>
+        <p id="g-arti"></p>
+        <button class="biasa" id="g-lambat" aria-pressed="false">Putar lambat</button>
+      </div>
+    </div>
+    <div class="isi"><ul id="g-daftar"></ul></div>
+  </section>
+
+  <section class="isi mode" id="mode" aria-labelledby="j-mode">
+    <h2 id="j-mode">Yang bisa dimainkan</h2>
+    <div class="hp"><img id="layar" src="aset/karier.jpg" width="1600" height="900" alt="Layar Karier pemain" loading="lazy"></div>
+    <div class="pilihan" id="pilihan"></div>
+  </section>
+
+  <section class="isi seragam" id="seragam" aria-labelledby="j-seragam">
     <div class="ganti">
       <h2 id="j-seragam">Bikin seragam timmu</h2>
-      <p>Geser pemainnya untuk memutar. Di game ada 10 motif, plus logo, nama, dan nomor sendiri.</p>
+      <p>Geser pemainnya untuk memutar. Di game motifnya ada sepuluh, dan logo, nama, serta nomor punggung bisa kamu isi sendiri.</p>
       <div id="warna"></div>
       <button class="biasa" id="acak">Acak warna</button>
     </div>
-    <div class="peraga">
+    <div class="berdiri">
       <canvas id="pemain" width="440" height="832" tabindex="0" aria-label="Pemain dengan seragam pilihanmu. Panah kiri dan kanan untuk memutar."></canvas>
     </div>
   </section>
 
-  <section class="lebar isi" id="isi" aria-labelledby="j-isi">
-    <div class="cerita">
-      <h2 id="j-isi">Isi game</h2>
-      <div id="fitur"></div>
-    </div>
-    <aside class="kartu ringkas">
-      <h3>Bisa dimainkan</h3>
-      <ul id="ringkas"></ul>
-    </aside>
-  </section>
-
-  <section class="hp" id="hp" aria-labelledby="j-hp">
-    <div class="lebar dua">
-      <div>
-        <h2 id="j-hp">HP-mu kuat?</h2>
-        <form id="cek">
-          <label for="c-sistem">Perangkat
-            <select id="c-sistem">
-              <option value="11">Android 11 ke atas</option>
-              <option value="7">Android 7 sampai 10</option>
-              <option value="6">Android 6 ke bawah</option>
-              <option value="0">iPhone, iPad, atau laptop</option>
-            </select>
-          </label>
-          <label for="c-ram">RAM
-            <select id="c-ram">
-              <option value="3">3 GB ke bawah</option>
-              <option value="4">4 GB</option>
-              <option value="6">6 GB</option>
-              <option value="8">8 GB ke atas</option>
-            </select>
-          </label>
-          <button class="biasa">Cek</button>
-        </form>
-        <div class="vonis" id="vonis" aria-live="polite"></div>
-      </div>
-      <div class="syarat">
-        <h3>Syarat perangkat</h3>
-        <table>
-          <thead><tr><th scope="col"></th><th scope="col">Minimal</th><th scope="col">Disarankan</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Android</th><td>7.0</td><td>11 ke atas, 64-bit</td></tr>
-            <tr><th scope="row">RAM</th><td>4 GB</td><td>6 GB ke atas</td></tr>
-            <tr><th scope="row">Prosesor</th><td>Snapdragon 665, Helio G80</td><td>Snapdragon 720G, Helio G99</td></tr>
-            <tr><th scope="row">Grafis</th><td>OpenGL ES 3.0</td><td>Vulkan</td></tr>
-            <tr><th scope="row">Ruang kosong</th><td>250 MB</td><td>500 MB</td></tr>
-          </tbody>
-        </table>
-        <p class="catat">RAM dan prosesor masih perkiraan, belum diuji di banyak HP. Kalau berat, game mengecilkan gambarnya sendiri.</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="lebar dua pasang" id="pasang" aria-labelledby="j-pasang">
+  <section class="isi pasang" id="pasang" aria-labelledby="j-pasang">
     <div>
       <h2 id="j-pasang">Cara pasang</h2>
       <ol>
-        <li><b>Unduh APK</b> lewat tombol hijau di HP-mu.</li>
+        <li><b>Unduh APK</b> dari HP-mu.</li>
         <li><b>Buka berkasnya.</b> Kalau Android bertanya, izinkan pemasangan dari browser itu.</li>
-        <li><b>Ketuk Pasang.</b> Versi baru bisa langsung menimpa versi lama, progres tetap ada.</li>
+        <li><b>Ketuk Pasang.</b> Versi baru menimpa versi lama, progresmu tetap ada.</li>
       </ol>
       <a class="unduh" data-unduh href="https://github.com/ihsanbil/futsal-kampung/releases/latest">Unduh APK</a>
+      <p class="fakta">Versi <span data-versi>terbaru</span><span data-terbit></span></p>
     </div>
-    <div class="baru">
-      <h2>Baru di versi ini</h2>
-      <ul id="baru"></ul>
+    <div class="syarat">
+      <h3>Syarat HP</h3>
+      <p id="cek-hp">Buka halaman ini di HP Android-mu, nanti dicek otomatis.</p>
+      <table>
+        <thead><tr><td></td><th scope="col">Minimal</th><th scope="col">Lancar</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Android</th><td>7.0</td><td>11 ke atas</td></tr>
+          <tr><th scope="row">RAM</th><td>4 GB</td><td>6 GB ke atas</td></tr>
+          <tr><th scope="row">Prosesor</th><td>Snapdragon 665, Helio G80</td><td>Snapdragon 720G, Helio G99</td></tr>
+          <tr><th scope="row">Ruang kosong</th><td>250 MB</td><td>500 MB</td></tr>
+        </tbody>
+      </table>
+      <p class="fakta">RAM dan prosesor masih perkiraan, belum diuji di banyak HP.</p>
+    </div>
+  </section>
+
+  <section class="donatur" id="donatur" aria-labelledby="j-donatur">
+    <div class="isi">
+      <div class="ajakan">
+        <h2 id="j-donatur">Papan donatur</h2>
+        <p>FUTSAL 27 gratis, tanpa iklan, dan tidak menjual apa pun di dalam gamenya. Kalau kamu suka, bantu pembuatnya. Berapa pun boleh.</p>
+        <button class="unduh" data-donasi aria-haspopup="dialog">Donasi</button>
+      </div>
+      <div class="papan-tulis">
+        <table aria-describedby="k-papan">
+          <thead><tr><th scope="col">No</th><th scope="col">Nama</th><th scope="col">Jumlah</th></tr></thead>
+          <tbody id="baris"></tbody>
+        </table>
+        <p id="k-papan" role="status"></p>
+      </div>
     </div>
   </section>
 </main>
 
 <footer>
-  <div class="lebar">
-    <p><b>Bilhaqtech</b><br>Pembuat FUTSAL 27</p>
+  <div class="isi">
+    <p>FUTSAL 27 dibuat oleh Bilhaqtech.</p>
     <ul>
       <li><a href="https://www.tiktok.com/@bilhaqtv">TikTok</a></li>
       <li><a href="https://www.instagram.com/bilhaq_tv/">Instagram</a></li>
       <li><a href="https://github.com/ihsanbil/futsal-kampung">Kode sumber</a></li>
       <li><a href="https://github.com/ihsanbil/futsal-kampung/blob/main/CREDITS.md">Kredit aset</a></li>
     </ul>
+    <p>Suara komentator di adu penalti dibuat dengan <a href="https://elevenlabs.io">elevenlabs.io</a>.</p>
   </div>
 </footer>
 
-<dialog id="pencapaian" aria-labelledby="j-capai">
-  <form method="dialog"><h2 id="j-capai">Pencapaian</h2><button aria-label="Tutup">×</button></form>
-  <div class="batang"><i id="batang"></i></div>
-  <ul id="daftar"></ul>
+<dialog id="donasi" aria-labelledby="j-donasi">
+  <div class="spanduk">
+    <button type="button" class="tutup" aria-label="Tutup">×</button>
+    <h2 id="j-donasi">Donasi</h2>
+    <label for="d-nama">Nama di papan</label>
+    <input id="d-nama" maxlength="24" autocomplete="nickname" placeholder="Boleh nama panggilan">
+    <fieldset id="d-pilih"><legend>Jumlah</legend></fieldset>
+    <label for="d-jumlah" class="sembunyi">Jumlah lain</label>
+    <div class="rupiah"><span aria-hidden="true">Rp</span><input id="d-jumlah" inputmode="numeric" autocomplete="off" aria-label="Jumlah dalam rupiah"></div>
+    <div class="papan-tulis kecil" aria-live="polite"><table><tbody id="d-contoh"></tbody></table></div>
+    <a class="unduh" id="d-lanjut" target="_blank" rel="noopener">Lanjut ke Saweria</a>
+    <p class="fakta" id="d-catat"></p>
+  </div>
 </dialog>
-<dialog id="besar" aria-label="Gambar ukuran penuh"><form method="dialog"><button aria-label="Tutup">×</button></form><img alt=""></dialog>
-<div id="kabar" role="status"></div>
 
-<script src="capai.js"></script>
 <script src="utama.js"></script>
 <script src="aset/kiper.js"></script>
 <script src="penalti.js"></script>
+<script src="aset/gocekan.js"></script>
+<script src="gocekan.js"></script>
 <script src="seragam.js"></script>
+<script src="donasi.js"></script>
 </body>
 </html>

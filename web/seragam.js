@@ -5,7 +5,6 @@
   const WARNA = [['c8102e', 'Merah'], ['1f5fd1', 'Biru'], ['f2b705', 'Kuning'], ['1fa34a', 'Hijau'], ['f4f4f4', 'Putih'], ['1b1b20', 'Hitam'], ['ff7a00', 'Jingga'], ['7b2fd0', 'Ungu'], ['0fb5c9', 'Toska'], ['e83e8c', 'Merah muda']];
   const MOTIF = [[0, 'Polos'], [1, 'Garis'], [2, 'Selempang'], [9, 'Kilat']];
   const kini = Object.assign({ kaus: 'c8102e', celana: 'f4f4f4', aksen: 'f2b705', motif: 2 }, Simpan.baca('seragam', {}));
-  const diganti = new Set();
   const kv = $('#pemain');
   const gl = kv.getContext('webgl', { alpha: true, premultipliedAlpha: true });
   let sudut = 2, mulai = false, prog = null;
@@ -75,9 +74,7 @@
 
   const ganti = (bagian, nilai) => {
     kini[bagian] = nilai;
-    diganti.add(bagian);
     Simpan.tulis('seragam', kini);
-    if (['kaus', 'celana', 'aksen'].every((x) => diganti.has(x))) raih('seragam');
     tombol();
     gambar();
   };

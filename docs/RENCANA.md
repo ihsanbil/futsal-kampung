@@ -104,9 +104,13 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 - [x] Bisa dipilih: Mati, Momen besar, atau Ramai
 
 ## Web resmi
-- [x] Halaman FUTSAL 27 bergaya toko game: galeri, main penalti, ganti seragam, tombol unduh
+- [x] Halaman FUTSAL 27: trailer, main penalti, ganti seragam, tombol unduh
 - [x] Trailer
 - [x] Tayang untuk umum di futsal27.vercel.app
+- [x] Dirombak total: halamannya jadi lapangan semen kampung, bukan gaya toko game lagi
+- [x] 29 gocekan diperagakan pemain dari gamenya, bisa diputar lambat
+- [x] Menu donasi, modal donasi, dan papan donatur
+- [ ] Donasi dibuka: menunggu akun Saweria pemilik
 
 ## 1.0.2: karier pemain
 - [x] Bikin pemain sendiri (nama, nomor, posisi, wajah) dan main hanya sebagai dia

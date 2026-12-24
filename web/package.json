@@ -1,0 +1,11 @@
+{
+  "name": "futsal27-web",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test uji/donasi.test.js" },
+  "dependencies": {
+    "@vercel/blob": "3.0.1",
+    "@vercel/functions": "4.0.8"
+  }
+}

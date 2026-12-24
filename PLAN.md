@@ -55,10 +55,19 @@ langsung 1.0 dan berisi layar-layar itu. Kalau gambarnya tidak ada di percakapan
 | Trailer 22 detik dari laga sungguhan, potongannya mengikuti ketukan musik | `web/aset/cuplikan.mp4`, sampulnya `cuplikan.jpg` | selesai, dikirim ke pemilik |
 | Tayangan ulang: pemain yang tadinya di luar kamera terekam patah-patah; gerak lambat antarfoto kini melengkung mulus | `player.gd` (`_process`), `ulangan.gd` (`memotret`, `_pasang`) | dibetulkan, tes `tests/ulangan` |
 | Bawah nomor punggung kadang ikut tercetak di dada | `cetak.gd` (`BATAS`), `shaders/cetak.gdshaderinc` | dibetulkan, tes `tests/jauh` |
-| Web resmi FUTSAL 27: trailer, galeri, main penalti, ganti warna seragam, unduh | folder `web/` (tanpa proses bangun) | proyek Vercel `futsal27`, alamatnya futsal27.vercel.app; tayang sendiri tiap `main` berubah |
+| Web resmi FUTSAL 27, digambar sebagai lapangan semen kampung dari gamenya: trailer, empat lapangan, main penalti, 29 gocekan diperagakan, seragam, cara pasang | folder `web/`; lembar gocekan dan ubin semennya dari `tools/web/` | selesai, dicek di lebar 360 sampai 1920; proyek Vercel `futsal27`, tayang sendiri tiap `main` berubah |
+| Donasi di web: menu, modal, dan papan donatur yang terisi sendiri dari Saweria | halaman `web/donasi.js`; penerima `web/api/saweria.js`, isi papan `web/api/papan.js`, aturannya `web/api/_donasi.js`, bukunya `web/api/_gudang.js` | kode selesai, 7 tes lulus (`cd web && npm ci && npm test`); **belum dibuka**, lihat "Membuka donasi" |
 
 Kalau klip `terbang_*` berubah, ukur lagi letak bahunya untuk `BAHU` dan `PANGGUL` di `kiper.gd`.
 Sesudah `pemain.glb` berubah: impor, jalankan `tools/bake_gerakan.tscn` (kalau kerangkanya berubah), lalu `tools/bake_jauh.tscn`.
+
+## Membuka donasi
+1. Buat gudang Blob tertutup di proyek Vercel `futsal27` (butuh izin pemilik). `BLOB_READ_WRITE_TOKEN` terisi sendiri.
+2. Pemilik mengisi `SAWERIA_STREAM_KEY` di Vercel, Settings, Environment Variables. Kuncinya ada di alamat widget Alert Saweria. Jangan pernah ditulis di chat atau di repo.
+3. Pemilik memasang `https://futsal27.vercel.app/api/saweria` di Saweria, Settings, Webhook.
+4. Isi alamat halaman Saweria di `SAWERIA` (`web/donasi.js`), lalu tayangkan. Selama kosong, tombolnya bertuliskan "Belum dibuka".
+Cara Saweria menandatangani kiriman dibaca dari dua paket komunitas, bukan dokumen resminya. Coba satu donasi kecil sungguhan sebelum diumumkan.
+Suara Gilang dibuat dengan akun ElevenLabs gratis (nonkomersial). Pemilik sudah diberi tahu risikonya dan memilih tetap memakainya (24 Des 2026).
 
 ## Urutan berikutnya
 1. APK 1.0.2 (kode 21): dirilis ke publik dengan izin pemilik (24 Des 2026).

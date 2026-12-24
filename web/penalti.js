@@ -117,13 +117,7 @@
         main('tepis', 1); ucap('tepis', 4); seru(tembak.hasil === 'tangkap' ? 'Ditangkap!' : 'Ditepis!');
       } else {
         tembak.hasil = 'gol'; main('sorak', 0.6); ucap('gol', 4); seru('Gol!');
-        raih('gol');
-        if (y > 1.45 && Math.abs(x) > 0.9) raih('pojok');
-        if (Math.abs(tembak.lengkung) > 0.35) raih('lengkung');
-        const s = new Set(Simpan.baca('lapangan', [])).add(lap);
-        Simpan.tulis('lapangan', [...s]);
-        if (s.size === LAP.length) raih('keliling');
-        for (let i = 0; i < 70; i++) serpih.push({ x: (Math.random() - 0.5) * 5, y: 3 + Math.random() * 1.5, z: 8 + Math.random() * 3, v: 0.9 + Math.random(), p: Math.random() * 6, w: ['#ff8a1e', '#66c9ff', '#fff', '#e8402c', '#8fd12a'][i % 5] });
+        for (let i = 0; i < 70; i++) serpih.push({ x: (Math.random() - 0.5) * 5, y: 3 + Math.random() * 1.5, z: 8 + Math.random() * 3, v: 0.9 + Math.random(), p: Math.random() * 6, w: ['#eaa81c', '#fbf7ee', '#a80f18', '#fff', '#c4161c'][i % 5] });
       }
     }
     // sesudahnya: masuk jaring, memantul, atau lewat
@@ -144,13 +138,11 @@
     const n = skor.filter(Boolean).length;
     const rekor = Math.max(n, Simpan.baca('rekor', 0));
     Simpan.tulis('rekor', rekor);
-    if (n === 5) raih('lima');
     keadaan = 'tamat';
     $('#hasil').innerHTML = `<strong>${n} dari 5</strong><p>${n === 5 ? 'Sempurna. Coba kiper yang lebih sulit.' : n >= 3 ? 'Bagus. Rekormu ' + rekor + ' dari 5.' : 'Kipernya menang. Bidik lebih ke pojok, geser lebih cepat.'}</p>
-      <div><button class="biasa" id="lagi">Main lagi</button><a class="unduh kecil" data-unduh href="${$('[data-unduh]').href}">Unduh game lengkapnya</a></div>`;
+      <div><button class="biasa" id="lagi">Main lagi</button><a class="unduh" data-unduh href="${$('[data-unduh]').href}">Unduh game lengkapnya</a></div>`;
     $('#hasil').hidden = false;
     $('#lagi').onclick = ulang;
-    $('#hasil [data-unduh]').onclick = () => raih('unduh');
     main('peluit_panjang', 0.5);
   };
 

@@ -35,6 +35,8 @@ langsung 1.0 dan berisi layar-layar itu. Kalau gambarnya tidak ada di percakapan
 | Tangan kiper mengejar, mendekap, dan melempar bola | `scripts/raih.gd`, `player.gd` (`_atur_raih`, `titik_pegang`) | selesai, film `KAMERA=sarung` |
 | Kiper bisa digerakkan, 4 detik, backpass, jarak kick off, kursor ikut penerima umpan | `match.gd` (`umpan_balik`, `langgar_kiper`, `hitung_kiper`, `_serahkan`, `_jemput_umpan`, `tempat_kickoff`) | selesai, tes `tests/aturan` |
 | Letak tombol seperti game bola lain, yang lama tetap bisa dipilih | `hud.gd` (`SUSUNAN`), `tata_tombol.gd` | selesai |
+| Lutut dan siku tidak lagi menyentak | `lembut.gd` (`_lutut`, `_ik`, lantai lunak), `raih.gd` (`_lengan`, `_luwes`) | selesai, tes `tests/mulus` (hentakan terbesar 103 jadi 34) |
+| Perjalanan: satu jalan dari gang sampai legenda | aturannya `scripts/jalan.gd`, layarnya `scripts/layar/jalan.gd`, kartu di `beranda.gd` | selesai, tes `tests/jalan` |
 
 ## Urutan berikutnya
 1. APK 1.0.1 (kode 19) dikirim ke pemilik untuk dicoba. Rilis publik menunggu izinnya.
@@ -55,7 +57,7 @@ Tiap bagian yang selesai langsung dicatat di tabel ini dan dicentang di RENCANA.
 Perlu Godot 4.5.1. Isi `GODOT` dengan letaknya, lalu:
 ```
 tools/uji/tes.sh jauh jaga lancar atur otak tapak mulus tangan komentar ulangan
-tools/uji/tes.sh aksi aturan gaya tes berdua latihan bursa pembuka padan
+tools/uji/tes.sh aksi aturan gaya tes berdua latihan bursa pembuka padan jalan
 tools/uji/macet.sh 1
 tools/uji/mabar.sh 0      # selesai dulu, baru mabar.sh 1
 R=1920x864 tools/uji/menu.sh beranda vs susunan

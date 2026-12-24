@@ -57,6 +57,8 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 - [x] Kursor langsung pindah ke penerima umpan, dan ia menjemput bolanya
 - [x] Letak tombol seperti game bola lain
 - [x] Kamera hanya diubah dari Pengaturan
+- [x] Lutut tidak pernah menekuk ke belakang; kaki mendarat empuk; lengan tidak terlempar saat berganti lawan
+- [x] Perjalanan: 42 perhentian di 6 wilayah (belajar, tantangan, latihan, piala), hadiah tiap wilayah, dan "Berikutnya" di papan hasil. Menu utama menunjukkan harus lanjut ke mana
 
 ## Tidak dibuat (sudah disampaikan)
 Liga dan teman online, uang asli, premium pass, mata uang kedua, gaji pemain, chemistry, wajah dari PES atau pemain asli, merek asli, pindai wajah dari foto.

@@ -32,7 +32,7 @@ const LAPANGAN_NAMA := {"gang": "Gang sore", "gang_malam": "Gang malam", "gor": 
 const LATAR := preload("res://assets/menu/latar.jpg")
 const Panggung = preload("res://scripts/panggung.gd")
 const Skuad = preload("res://scripts/skuad.gd")
-const LAYAR := {"beranda": preload("res://scripts/layar/beranda.gd"), "vs": preload("res://scripts/layar/vs.gd"), "susunan": preload("res://scripts/layar/susunan.gd"),
+const LAYAR := {"jalan": preload("res://scripts/layar/jalan.gd"), "beranda": preload("res://scripts/layar/beranda.gd"), "vs": preload("res://scripts/layar/vs.gd"), "susunan": preload("res://scripts/layar/susunan.gd"),
 	"karier": preload("res://scripts/layar/turnamen.gd"), "latihan": preload("res://scripts/layar/latihan.gd"), "transfer": preload("res://scripts/layar/transfer.gd"), "toko": preload("res://scripts/layar/toko.gd"), "mabar": preload("res://scripts/layar/mabar.gd"), "lemari": preload("res://scripts/layar/lemari.gd"), "tim": preload("res://scripts/layar/tim.gd"), "orang": preload("res://scripts/layar/orang.gd"),
 	"atur": preload("res://scripts/layar/atur.gd"), "kontrol": preload("res://scripts/layar/kontrol.gd"),
 	"stik": preload("res://scripts/layar/stik.gd"), "grafis": preload("res://scripts/layar/grafis.gd")}
@@ -70,6 +70,7 @@ var _cam: Camera3D = null
 var _putar := 0.0
 var _seret := 0.0
 var _last_screen := "beranda"
+var _dari_jalan := false      # tantangan, latihan, atau piala dibuka dari Perjalanan, jadi pulangnya ke sana
 
 func _ready() -> void:
 	get_tree().quit_on_go_back = false
@@ -253,6 +254,10 @@ func show_screen(n: String) -> void:
 		_match.queue_free()
 		_match = null
 	var baru := n != _last_screen or _screen == null
+	if n == "beranda":
+		_dari_jalan = false
+		var j: Script = LAYAR["jalan"]
+		j.set("_kini", -1)
 	_last_screen = n
 	_ensure_bg()
 	_buka_lapangan(n in ["kamera", "tombol"])
@@ -484,7 +489,7 @@ func _main_babak(i: int, extra := {}) -> void:
 	var me := Data.tim_laga(Data.tim)
 	var opp := _siapkan_lawan(me, Data.tim_laga(_lawan_babak(i)))
 	var cfg := {"mode": "laga", "tim": [me, opp], "lapangan": Jenjang.lapangan(i), "babak": i, "babak_detik": float(b["detik"]),
-		"kembali": "latihan", "judul": "Tantangan: " + String(b["nama"]), "hasil_cb": _hasil_babak.bind(i)}
+		"kembali": "jalan" if _dari_jalan else "latihan", "judul": "Tantangan: " + String(b["nama"]), "hasil_cb": _hasil_babak.bind(i)}
 	cfg.merge(extra, true)
 	start_match(cfg)
 
@@ -534,7 +539,7 @@ func vs_simpan() -> void:
 	Settings.save_settings()
 
 func vs_asal() -> String:
-	return {"bebas": "beranda", "karier": "karier", "babak": "latihan"}[vs["jenis"]]
+	return {"bebas": "beranda", "karier": "karier", "babak": "jalan" if _dari_jalan else "latihan"}[vs["jenis"]]
 
 func vs_judul() -> String:
 	match vs["jenis"]:

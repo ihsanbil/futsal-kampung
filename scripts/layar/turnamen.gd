@@ -9,7 +9,7 @@ static var _kini := 0
 func isi() -> void:
 	var k: Dictionary = Data.karier
 	var t := int(k["tingkat"])
-	kepala("Turnamen", String(Data.TINGKAT[t - 1]["nama"]))
+	kepala("Turnamen", String(Data.TINGKAT[t - 1]["nama"]), null, "jalan" if app._dari_jalan else "beranda")
 	tab(["Bagan", "Klasemen", "Pencetak gol", "Pilih piala"], _kini, func(i: int) -> void:
 		_kini = i
 		ulang())

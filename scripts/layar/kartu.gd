@@ -12,6 +12,8 @@ var besar := false             # kartu Main: gambar dua pemain dan VS
 var panas := false             # kartu bernuansa jingga
 var miring := 14.0
 var ukuran_gambar := 104.0
+var huruf := 28                # besar huruf judul
+var isi_batang := -1.0         # 0 sampai 1: batang kemajuan di bawah
 
 func _ready() -> void:
 	focus_mode = Control.FOCUS_NONE
@@ -31,11 +33,11 @@ func _ready() -> void:
 
 func _draw() -> void:
 	var x := miring + 24.0
-	var u := 32 if besar else 28
+	var u := 32 if besar else huruf
 	var y := 42.0 if besar else 38.0
 	if gambar != null:
 		var r := gambar.get_size() * (ukuran_gambar / gambar.get_size().y)
-		draw_texture_rect(gambar, Rect2(Vector2(size.x - miring - r.x - 20, (size.y - r.y) * 0.5), r), false)
+		draw_texture_rect(gambar, Rect2(Vector2(size.x - miring - r.x - 20, (size.y - r.y) * 0.5 + (12.0 if pita != "" else 0.0)), r), false)
 	for b in judul:
 		draw_string(UI.JUDUL, Vector2(x, y), String(b).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, u, UI.KAIN)
 		x -= miring * u / size.y
@@ -43,6 +45,10 @@ func _draw() -> void:
 	draw_string(UI.badan(500), Vector2(x, y - 5), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, UI.SAMAR)
 	if besar:
 		_dua_pemain()
+	if isi_batang >= 0.0:
+		var bt := Rect2(miring * 0.4 + 24.0, size.y - 24.0, size.x - miring - ukuran_gambar - 56.0, 7.0)
+		draw_rect(bt, Color(UI.GARIS, 0.6))
+		draw_rect(Rect2(bt.position, Vector2(bt.size.x * isi_batang, 7.0)), UI.EMAS)
 	if pita != "":
 		var f := UI.JUDUL
 		var lb := f.get_string_size(pita, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 22

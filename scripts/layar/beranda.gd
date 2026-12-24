@@ -3,6 +3,7 @@ extends "res://scripts/layar/dasar.gd"
 
 const LogoGame = preload("res://scripts/logo_game.gd")
 const Kartu = preload("res://scripts/layar/kartu.gd")
+const Jalan = preload("res://scripts/jalan.gd")
 const G := "res://assets/menu/%s.png"
 
 func _kartu(r: Rect2, isi_: Dictionary, tekan: Callable) -> Button:
@@ -18,19 +19,22 @@ func isi() -> void:
 	var lg := LogoGame.new()
 	taruh(lg, Vector2(TEPI, 14), Vector2(392, 140))
 	var y := 166.0
-	var ber: Dictionary = app._lawan_karier()
+	var ber := Jalan.berikut()
+	var wil: int = ber[0] if not ber.is_empty() else 4
 	_kartu(Rect2(TEPI, y, 330, 268), {"judul": ["Main"], "sub": "Lawan komputer atau teman", "besar": true, "pita": "SATU LAYAR"}, func() -> void: app.buka_vs())
-	_kartu(Rect2(TEPI + 340, y, 312, 128), {"judul": ["Turnamen"], "sub": ("Lawan " + String(ber["nama"])) if not ber.is_empty() else "Piala berikutnya", "gambar": load(G % ("piala%d" % (int(Data.karier.get("tingkat", 1)) - 1))), "miring": 10.0}, app.show_screen.bind("karier"))
-	_kartu(Rect2(TEPI + 340, y + 140, 312, 128), {"judul": ["Mabar WiFi"], "sub": "Tiap orang pakai HP sendiri", "panas": true, "gambar": null, "miring": 10.0}, app.show_screen.bind("mabar"))
+	_kartu(Rect2(TEPI + 340, y, 312, 128), {"judul": ["Perjalanan"], "sub": Jalan.nama_berikut(), "gambar": load(G % ("piala%d" % mini(wil, 4))), "miring": 10.0, "panas": true,
+		"isi_batang": Jalan.persen(), "ukuran_gambar": 86.0, "pita": "LANJUT" if Jalan.persen() > 0.0 else "MULAI DI SINI", "pita_warna": UI.EMAS}, app.show_screen.bind("jalan"))
+	_kartu(Rect2(TEPI + 340, y + 140, 312, 128), {"judul": ["Mabar WiFi"], "sub": "Tiap orang pakai HP sendiri", "gambar": null, "miring": 10.0}, app.show_screen.bind("mabar"))
 	_kartu(Rect2(TEPI, y + 280, 321, 122), {"judul": ["Tim saya"], "sub": "Seragam dan pemain", "gambar": load(G % "seragam"), "miring": 0.0, "ukuran_gambar": 96.0}, app.show_screen.bind("tim"))
 	_kartu(Rect2(TEPI + 333, y + 280, 308, 122), {"judul": ["Latihan"], "sub": "Asah, lalu tantangan", "gambar": load(G % "kerucut"), "miring": 0.0, "ukuran_gambar": 96.0}, app.show_screen.bind("latihan"))
 	var siap := 0
 	Data.segarkan_misi()
 	for m in Data.misi.get("daftar", []):
 		siap += int(not m["diambil"] and int(m["progres"]) >= int(m["target"]))
-	_kartu(Rect2(TEPI, y + 414, 232, 62), {"judul": ["Misi dan toko"], "panas": true, "miring": 0.0, "pita": "%d HADIAH" % siap if siap > 0 else "", "pita_warna": UI.EMAS}, app.show_screen.bind("toko"))
-	_kartu(Rect2(TEPI + 244, y + 414, 166, 62), {"judul": ["Transfer"], "miring": 0.0}, app.show_screen.bind("transfer"))
-	_kartu(Rect2(TEPI + 422, y + 414, 219, 62), {"judul": ["Lemari piala"], "miring": 0.0}, app.show_screen.bind("lemari"))
+	_kartu(Rect2(TEPI, y + 414, 194, 62), {"judul": ["Misi & toko"], "huruf": 25, "miring": 0.0, "pita": "%d HADIAH" % siap if siap > 0 else "", "pita_warna": UI.EMAS}, app.show_screen.bind("toko"))
+	_kartu(Rect2(TEPI + 204, y + 414, 157, 62), {"judul": ["Turnamen"], "huruf": 25, "miring": 0.0}, app.show_screen.bind("karier"))
+	_kartu(Rect2(TEPI + 371, y + 414, 150, 62), {"judul": ["Transfer"], "huruf": 25, "miring": 0.0}, app.show_screen.bind("transfer"))
+	_kartu(Rect2(TEPI + 531, y + 414, 110, 62), {"judul": ["Piala"], "huruf": 25, "miring": 0.0}, app.show_screen.bind("lemari"))
 	_profil()
 	var kaki := baris(12)
 	kaki.add_child(tulisan("Bilhaqtech", 16, UI.SAMAR))

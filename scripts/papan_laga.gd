@@ -2,6 +2,7 @@ extends "res://scripts/layar/dasar.gd"
 ## Papan di atas lapangan selama laga: jeda, turun minum, dan hasil akhir. Skor di atas, statistik di kiri,
 ## pergantian pemain atau pemain terbaik di tengah, tombol dan hadiah di kanan.
 
+const Jalan = preload("res://scripts/jalan.gd")
 const Skuad = preload("res://scripts/skuad.gd")
 const Potret = preload("res://scripts/potret.gd")
 const Panggung = preload("res://scripts/panggung.gd")
@@ -513,7 +514,7 @@ func _hadiah(r: Rect2) -> Control:
 		var u := UI.button("Main lagi", Color.WHITE, Vector2(0, 46), 18)
 		u.pressed.connect(m._restart)
 		v.add_child(u)
-	v.add_child(tombol_utama("Lanjut", "", m._lanjut, 66))
+	v.add_child(tombol_utama("Lanjut", "Berikutnya: " + Jalan.nama_berikut() if m.cfg.get("kembali", "") == "jalan" else "", m._lanjut, 66))
 	return v.get_parent()
 
 func _xp(v: Control, x: Dictionary) -> void:

@@ -41,9 +41,14 @@ langsung 1.0 dan berisi layar-layar itu. Kalau gambarnya tidak ada di percakapan
 | Gerak semulus FC/eFootball: niat lari berganti bertahap, belok lewat langkah, kawan tidak mengerumuni bola | `player.gd` (`_mau`, `HALUS_*`, `PUTAR_*`, `membumi`), `match.gd` (`go_to`), `otak.gd` (`_beri_ruang`), `padan.gd` (`meleset`), `lembut.gd` (`_momentum`, `_angkat`) | selesai, tes `padan`, `mulus`, `tapak`, `periksa` |
 | Gambar tidak pecah: penghalus tepi dilepas paling akhir, pemain dari jauh lebih rapat, rambut kena cahaya, bentuk penuh di Tinggi dan Ultra, Ultra digambar lebih besar dari layar | `lancar.gd` (`TANGGA`, `RAPAT`), `rupa.gd` (`MUTU`, `hemat`), `tools/bake_jauh.gd` (`_buang_tertutup`), `kain.gdshaderinc`, `rambut.gdshader`, `lantai.gdshader` | selesai, belum dicoba di HP pemilik |
 | Perjalanan: satu jalan dari gang sampai legenda | aturannya `scripts/jalan.gd`, layarnya `scripts/layar/jalan.gd`, kartu di `beranda.gd` | selesai, tes `tests/jalan` |
+| Bentuk badan atletis dan simetris menurut ukuran dari pemilik | ukurannya di `tools/proporsi.json`, dibentuk `tools/bikin_pemain.py` (`proporsi`, `sikap_a`, `pindah`); sikap berdiri `tools/bake_gerakan.gd` (`_santai`, `_tegakkan`) | selesai, difoto dari 4 sisi |
+| Bahu berisi dan lengan tidak terpelintir saat tangan diangkat | tulang bantu `otot_*`, diputar `scripts/otot.gd` (harus pengubah kerangka terakhir) | selesai, tes `tapak` |
+| Nomor, nama, logo, dan sponsor menyatu dengan kain | `scripts/cetak.gd`, `shaders/cetak.gdshaderinc` | selesai, difoto |
+
+Sesudah `pemain.glb` berubah: impor, jalankan `tools/bake_gerakan.tscn` (kalau kerangkanya berubah), lalu `tools/bake_jauh.tscn`.
 
 ## Urutan berikutnya
-1. APK 1.0.1 (kode 19) dikirim ke pemilik untuk dicoba. Rilis publik menunggu izinnya.
+1. APK 1.0.2 (kode 21) dikirim ke pemilik untuk dicoba. Rilis publik menunggu izinnya.
 2. Contoh foto wajah baru sudah dikirim ke pemilik; ubah kalau ada masukan.
 3. Belum dikerjakan: dokumen teknis grafis (ditunda).
 

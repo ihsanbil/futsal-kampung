@@ -25,9 +25,11 @@ vec3 warna_kain(vec3 dasar, vec3 hias, int bagian, int motif, vec3 diam, float p
 	hias = angkat_hitam(hias);
 	float ax = abs(diam.x);
 	if (bagian == 0) {
-		float badan = 1.0 - tepi(0.215, ax);
+		float badan = 1.0 - tepi(diam.y > 1.33 ? 0.158 : (motif == 1 ? 0.2035 : 0.200), ax);      // garis tegak berhenti tepat di batas garisnya
 		if (motif == 1) {
-			c = mix(c, hias, garis_tepi(diam.x * 11.0 + 0.25) * badan);
+			// punggung polos di tempat nomor, seperti jersey bergaris sungguhan
+			float punggung = (1.0 - tepi(0.166, ax)) * tepi(1.155, diam.y) * (1.0 - tepi(1.452, diam.y)) * step(diam.z, 0.0);
+			c = mix(c, hias, garis_tepi(diam.x * 11.0 + 0.25) * badan * (1.0 - punggung));
 		} else if (motif == 2) {
 			float s = diam.y - 1.24 - diam.x * 1.15 * sign(diam.z + 0.01);
 			c = mix(c, hias, tepi(abs(s), 0.055) * badan);
@@ -70,19 +72,19 @@ vec3 warna_kain(vec3 dasar, vec3 hias, int bagian, int motif, vec3 diam, float p
 			c = mix(c, hias, tepi(abs(diam.y - 1.27), 0.045) * badan);
 		}
 		if (motif != 5) {
-			c = mix(c, hias, max(tepi(0.352, ax), tepi(0.6, pola)));      // ujung lengan dan kerah
+			c = mix(c, hias, max(tepi(0.327, ax), tepi(0.6, pola)));      // ujung lengan dan kerah
 		}
 		c *= 1.0 - 0.22 * smoothstep(0.06, 0.0, abs(pola - 0.58));
 	} else if (bagian == 1) {
 		if (motif == 0) {
 			c = mix(c, hias, tepi(0.12, ax) * tepi(abs(diam.z + 0.005), 0.016));
 		}
-		c *= 1.0 - 0.18 * tepi(diam.y, 0.652) * tepi(0.647, diam.y);     // jahitan kelim
+		c *= 1.0 - 0.18 * tepi(diam.y, 0.708) * tepi(0.703, diam.y);     // jahitan kelim
 	} else if (bagian == 2) {
 		if (motif == 0) {
-			c = mix(c, hias, tepi(0.405, diam.y));
+			c = mix(c, hias, tepi(0.382, diam.y));
 		} else if (motif == 2) {
-			c = mix(c, hias, tepi(0.355, diam.y) * (1.0 - garis_tepi(diam.y * 36.0)));      // berlapis cincin
+			c = mix(c, hias, tepi(0.332, diam.y) * (1.0 - garis_tepi(diam.y * 36.0)));      // berlapis cincin
 		}
 	} else if (motif == 1) {
 		// penyangga lutut: cincin di tempurung, dan pita di tepi atas dan bawah
@@ -91,8 +93,8 @@ vec3 warna_kain(vec3 dasar, vec3 hias, int bagian, int motif, vec3 diam, float p
 	} else if (motif == 2) {
 		// telapak karet pucat, tali pergelangan gelap, garis jari
 		c = mix(c, hias, tepi(0.45, pola));
-		c = mix(c, vec3(0.03), step(ax, 0.765) * step(0.735, ax));
-		c *= 1.0 - 0.45 * step(0.80, ax) * smoothstep(0.35, 0.5, abs(fract(ax * 30.0) - 0.5)) * step(pola, 0.45);
+		c = mix(c, vec3(0.03), step(ax, 0.740) * step(0.710, ax));
+		c *= 1.0 - 0.45 * step(0.775, ax) * smoothstep(0.35, 0.5, abs(fract(ax * 30.0) - 0.5)) * step(pola, 0.45);
 	} else if (motif == 3) {
 		c *= 0.86 + 0.14 * smoothstep(0.0, 0.25, fract((diam.y * 1.0 + diam.z * 0.35 + diam.x * 0.2) * 55.0));      // lilitan
 	} else if (motif == 4) {

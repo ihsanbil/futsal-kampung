@@ -9,6 +9,7 @@ const PapanTaktik = preload("res://scripts/papan_taktik.gd")
 const Pemain = preload("res://scripts/player.gd")
 const Enam = preload("res://scripts/layar/enam.gd")
 const MOTIF := preload("res://shaders/motif.gdshader")
+const Cetak = preload("res://scripts/cetak.gd")
 const TAB := ["Logo", "Seragam", "Pemain", "Latih", "Jurus", "Gocekan", "Taktik"]
 const BAGIAN := [["utama", "Utama"], ["aksen", "Motif"], ["celana", "Celana"], ["kaos", "Kaus kaki"]]
 
@@ -229,7 +230,7 @@ func _kanan_seragam() -> void:
 		hs["huruf"] = i
 		ulang(), 62)
 	for i in 3:
-		(b.get_child(i) as Button).add_theme_font_override("font", Pemain.HURUF[i])
+		(b.get_child(i) as Button).add_theme_font_override("font", Cetak.HURUF[i])
 		(b.get_child(i) as Button).add_theme_font_size_override("font_size", 30)
 	v.add_child(b)
 	_anak(v, "Tulisan di dada")

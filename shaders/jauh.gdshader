@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode cull_disabled;
 #include "res://shaders/warna.gdshaderinc"
 #include "res://shaders/kain.gdshaderinc"
+#include "res://shaders/cetak.gdshaderinc"
 
 uniform sampler2D lipatan : hint_normal, filter_linear_mipmap;
 uniform sampler2D kulit_a : source_color, filter_linear_mipmap;
@@ -47,6 +48,9 @@ void fragment() {
 	if (jenis == 1) {
 		int bagian = int(ciri.y + 0.5);
 		c = warna_kain(w, lurus4(aksen[i]).rgb, bagian, int(ciri.z + 0.5), diam, COLOR.a);
+		if (bagian == 0) {
+			c = cetak_kain(c, diam);
+		}
 		if (bagian < 2) {
 			vec3 n = texture(lipatan, UV).rgb;
 			NORMAL_MAP = n;

@@ -3,6 +3,7 @@ extends RefCounted
 ## dan apa yang dilakukan pembawa bola (tembak, oper, terobos, giring).
 ## Kekuatan tim mengubah kecepatan berpikir dan ketelitian, bukan peluang undian.
 
+var _kedua := [null, null]      # orang kedua yang sedang ikut menekan, per tim: jangan gampang berganti orang
 var m                              # match.gd
 var _tugas := [{}, {}]             # pemain -> titik jaga, dihitung ulang beberapa kali per detik
 var _tugas_t := [0.0, 0.0]
@@ -183,16 +184,30 @@ func pengejar(t: int) -> Array:
 		return out
 	var best = null
 	var bd: float = 14.0 if m.bantu_tekan[t] else 9.0
+	var bn := INF
 	for p in m.team_players[t]:
 		if p.role == 0 or p == satu or m.dikendali(p) or p.stun > 0.3:
 			continue
-		var d: float = m.flat_dist(p.global_position, b)
-		if d < bd:
-			bd = d
+		if m.flat_dist(p.global_position, b) > bd:
+			continue
+		# yang paling cepat memotong jalan penggiring, bukan yang sekarang kebetulan paling dekat tapi tertinggal di belakangnya
+		var d: float = m.flat_dist(p.global_position, _nanti(c, p)) - (0.8 if _kedua[t] == p else 0.0)
+		if d < bn:
+			bn = d
 			best = p
+	_kedua[t] = best
 	if best != null:
 		out.append(best)
 	return out
+
+## Tempat penggiring akan berada saat pemain ini sampai. Yang baru menerima bola dianggap akan maju ke gawang.
+func _nanti(c, p) -> Vector3:
+	var b: Vector3 = m.ball.global_position
+	var maju: Vector3 = gawang(p.team) - b
+	maju.y = 0
+	var laju := Vector3(c.velocity.x, 0, c.velocity.z).lerp(maju.normalized() * 4.0, clampf(1.0 - c.flat_speed() / 3.0, 0.0, 1.0))
+	var db: float = m.flat_dist(p.global_position, b)
+	return b + laju * clampf(db / p.sprint_speed, 0.18 if db < 2.0 else 0.3, 1.1)
 
 ## Menyerang: bentuk dasar, lalu tiap pemain bergeser ke ruang yang kosong.
 func _serang(p) -> Vector3:
@@ -422,7 +437,7 @@ func _tekan(p, urut := 0) -> void:
 		if sisi.dot(p.global_position - b) < 0.0:
 			sisi = -sisi
 		# masih jauh: memotong ke tempat penggiring akan berada, bukan mengejar dari belakang
-		sasaran = b + (ke_gol * 0.35 + sisi).normalized() * 0.95 + Vector3(c.velocity.x, 0, c.velocity.z) * clampf(db / p.sprint_speed, 0.18, 0.9)
+		sasaran = _nanti(c, p) + (ke_gol * 0.35 + sisi).normalized() * 0.95
 	m.go_to(p, sasaran, 1.0, db > 2.6)
 	if m.state != "play" or p.tackle_cool > 0.0 or p.stun > 0.0:
 		return

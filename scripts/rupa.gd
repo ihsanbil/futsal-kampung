@@ -2,10 +2,12 @@ extends Node
 ## Rupa pemain: kulit, wajah, rambut, seragam, sepatu, lalu hidupnya: kedip, ekspresi, dan kain yang tertinggal
 ## dari badan. Dipakai di laga dan di menu; satu simpul per model, dipasang oleh dandani().
 
+const Otot = preload("res://scripts/otot.gd")
 const KAIN := preload("res://shaders/kain.gdshader")
 const KULIT := preload("res://shaders/kulit.gdshader")
 const HELAI := preload("res://shaders/rambut.gdshader")
 const POLOS := preload("res://shaders/polos.gdshader")
+const Cetak = preload("res://scripts/cetak.gd")
 const JAUH := preload("res://shaders/jauh.gdshader")
 const POTONG := preload("res://assets/jauh.res")      # tools/bake_jauh.gd
 const RAMBUT_3D := preload("res://assets/rambut.glb")
@@ -102,6 +104,7 @@ var _dari_jauh := false
 var _goyang: Array[ShaderMaterial] = []      # bahan jersey milik pemain ini sendiri, untuk ayunan kain
 var _goyang_rambut: ShaderMaterial = null
 var _ayun := Vector4.ZERO
+var _cetak := {}
 
 static func _bahan(kunci: String, sh: Shader, isi: Dictionary) -> ShaderMaterial:
 	if not _mat.has(kunci):
@@ -208,12 +211,17 @@ static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
 			m3.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var sk: Skeleton3D = root.find_children("*", "Skeleton3D", true, false)[0]
 	_pasang_rambut(sk, gaya, warna_rambut)
+	if not sk.has_node("Otot"):
+		var o := Otot.new()
+		o.name = "Otot"
+		sk.add_child(o)
 	var r: Node = root.get_node_or_null("Rupa")
 	if r == null:
 		r = new()
 		r.name = "Rupa"
 		root.add_child(r)
 	r._siapkan(root, benih, tampil)
+	r.tulisi(w)
 
 ## Pemain acak: kebanyakan bersih, sebagian berkumis atau brewok tipis.
 static func jambang_asal(benih: int) -> int:
@@ -434,6 +442,19 @@ func _ganti(jauh: bool) -> void:
 	for m in _bagian:
 		m.layers = 0 if jauh else 1      # bukan visible: kaus kaki dan sepatu memakainya untuk dandanan
 
+## Cetak nomor, nama, tulisan dada, dan logo di kain; w seperti untuk dandani().
+func tulisi(w: Dictionary) -> void:
+	_cetak = Cetak.isi(w)
+	for m in _goyang:
+		if int(m.get_shader_parameter("bagian")) == 0:
+			_isi_cetak(m)
+	if _jauh != null:
+		_isi_cetak(_jauh.material_override)
+
+func _isi_cetak(m: ShaderMaterial) -> void:
+	for k: String in _cetak:
+		m.set_shader_parameter(k, _cetak[k])
+
 func _gabung() -> MeshInstance3D:
 	_mutu_ini = _mutu()
 	var kunci := _mutu_ini + " "
@@ -484,6 +505,7 @@ func _gabung() -> MeshInstance3D:
 	mat.shader = JAUH
 	for it in [["lipatan", T_LIPAT], ["kulit_a", T_KULIT_A], ["kulit_b", T_KULIT_B], ["jambang", T_JAMBANG], ["sepatu", T_SEPATU], ["mata", T_MATA], ["warna", warna], ["aksen", aksen], ["bahan", ciri]]:
 		mat.set_shader_parameter(it[0], it[1])
+	_isi_cetak(mat)
 	var m := MeshInstance3D.new()
 	m.name = "Jauh"
 	m.mesh = _jaring_jauh[kunci]

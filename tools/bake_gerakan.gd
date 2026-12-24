@@ -14,10 +14,10 @@ extends SceneTree
 ## Huruf L/l = kiri, R/r = kanan.
 
 const FPS := 30.0
-const ANK := 0.078        # tinggi pergelangan saat telapak rata di lantai
-const HIP_Y := 0.991
-const THIGH := 0.4522
-const CALF := 0.4609
+# ukuran kaki dibaca dari kerangka model (tools/proporsi.json)
+var ANK := 0.0        # tinggi pergelangan saat telapak rata di lantai
+var THIGH := 0.0
+var CALF := 0.0
 const OUT := "res://assets/gerakan.res"
 
 const DASAR := {
@@ -58,6 +58,10 @@ func _init() -> void:
 	for i in sk.get_bone_count():
 		rest[sk.get_bone_name(i)] = sk.get_bone_global_rest(i)
 		idx[sk.get_bone_name(i)] = i
+	ANK = rest["foot_l"].origin.y
+	THIGH = rest["thigh_l"].origin.distance_to(rest["calf_l"].origin)
+	CALF = rest["calf_l"].origin.distance_to(rest["foot_l"].origin)
+	_rentangkan()
 	var rekaman: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/rekaman.json"))
 	var lib := AnimationLibrary.new()
 	for c in _klip() + _klip_gaya() + _klip_laga() + [{"nama": "joging", "ulang": true}, {"nama": "rem_ka"}, {"nama": "rem_ki"}]:
@@ -66,6 +70,17 @@ func _init() -> void:
 			var isi: Array = rekaman[c["dari"]]["bingkai"]
 			c["rekam"] = isi
 			c["durasi"] = (isi.size() - 1) / FPS
+			var cepat := PackedFloat32Array()
+			cepat.resize(isi.size())
+			cepat.fill({"joging": 3.0, "lari": 5.0, "sprint": 6.0}.get(c["nama"], 0.0))
+			# lantainya dulu, karena panjang kaki dihitung dari pergelangan yang sudah menapak
+			var tapak := 9.0
+			for b in isi:
+				var g0 := _kerangka_rekam(b, c)
+				tapak = minf(tapak, minf(g0["ball_l"].origin.y, g0["ball_r"].origin.y))
+			c["lantai"] = tapak - rest["ball_l"].origin.y
+			_luruskan(isi, c, c["ulang"], cepat, false)
+			c["lantai"] = 0.0
 			# ujung kaki terendah tepat menyentuh lantai
 			var dasar := 9.0
 			for b in isi:
@@ -83,11 +98,38 @@ func _init() -> void:
 				var g := _kerangka(_di(c["kunci"], u[1]), c.get("fk", false))
 				print("KENA %s %.2f: ujung kanan %.2v, ujung kiri %.2v, lutut kanan %.2v, panggul %.2v, kepala %.2v" % [u[0], u[1], g["ball_r"].origin, g["ball_l"].origin, g["calf_r"].origin, g["pelvis"].origin, g["Head"].origin])
 	var err := ResourceSaver.save(lib, OUT, ResourceSaver.FLAG_COMPRESS)
+	for k in _miring:
+		var u := [[], [], [], []]
+		for q in _miring[k]:
+			for i in 4:
+				u[i].append(absf(q[i]) if i % 2 == 0 else q[i])
+		for i in 4:
+			u[i].sort()
+		var tg := int(u[0].size() / 2.0)
+		var p := int(u[0].size() * 0.95)
+		print("BADAN %-13s miring samping %.1f/%.1f -> %.1f/%.1f   condong depan %.1f/%.1f -> %.1f/%.1f (tengah/95%%)" % [k, u[0][tg], u[0][p], u[2][tg], u[2][p], u[1][tg], u[1][p], u[3][tg], u[3][p]])
 	print("GERAKAN: ", lib.get_animation_list().size(), " klip, simpan ", error_string(err))
 	m.free()
 	quit(0 if err == OK else 1)
 
 # ------------------------------------------------------------------ matematika tulang
+## Kerangka model diikat dalam sikap A (lengan turun, siku sedikit menekuk). Hitungan di sini memakai lengan terentang lurus ke
+## samping, jadi lengannya dibuka dulu; panjang tulang tetap.
+func _rentangkan() -> void:
+	var asal := rest.duplicate()
+	for s in ["l", "r"]:
+		var x := Vector3(1.0 if s == "l" else -1.0, 0, 0)
+		var a: Vector3 = asal["upperarm_" + s].origin
+		var b: Vector3 = asal["lowerarm_" + s].origin
+		var c: Vector3 = asal["hand_" + s].origin
+		var q1 := Basis(Quaternion((b - a).normalized(), x))
+		var q2 := Basis(Quaternion((c - b).normalized(), x))
+		var b2 := a + x * a.distance_to(b)
+		rest["upperarm_" + s] = Transform3D(q1 * asal["upperarm_" + s].basis, a)
+		for n: String in asal:
+			if n.ends_with("_" + s) and n.get_slice("_", 0) in ["lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky"]:
+				rest[n] = Transform3D(q2 * asal[n].basis, b2 + q2 * (asal[n].origin - b))
+
 static func _rot(pitch: float, yaw: float, roll: float) -> Basis:
 	return Basis(Vector3.UP, deg_to_rad(yaw)) * Basis(Vector3.RIGHT, deg_to_rad(pitch)) * Basis(Vector3.BACK, deg_to_rad(-roll))
 
@@ -138,9 +180,9 @@ func _kerangka(P: Dictionary, fk: bool) -> Dictionary:
 		var h: float = P[s + "_h"]
 		var a: float = P[s + "_a"]
 		# bahu ikut terangkat saat lengan naik
-		var up := clampf((maxf(absf(h), a) - 60.0) / 120.0, 0.0, 1.0)
+		var up := clampf((maxf(absf(h), a) - 50.0) / 120.0, 0.0, 1.0)
 		var cl: String = "clavicle_" + s
-		var cb := chest * Basis(Vector3.BACK, deg_to_rad(sg * up * 26.0)) * Basis(Vector3.UP, deg_to_rad(-sg * clampf(h, -40.0, 90.0) * 0.12))
+		var cb := chest * Basis(Vector3.BACK, deg_to_rad(sg * up * 36.0)) * Basis(Vector3.UP, deg_to_rad(-sg * clampf(h, -40.0, 90.0) * 0.12))
 		var co: Vector3 = ch_o + chest * (rest[cl].origin - rest["spine_03"].origin)
 		G[cl] = Transform3D(cb * rest[cl].basis, co)
 		var uo: Vector3 = co + cb * (rest["upperarm_" + s].origin - rest[cl].origin)
@@ -240,11 +282,15 @@ func _rata_kepala(c: Dictionary) -> Basis:
 		_rata[k] = Basis(a.normalized())
 	return _rata[k]
 
+## Sendi paha pada kerangka alat rekam terletak terlalu ke depan: orang yang berdiri tegak pun kakinya terbaca 13 cm di belakang
+## panggul, sehingga pemain tampak condong dan setengah jongkok. Panggul digeser ke tempat yang seharusnya.
+const PINGGUL_MUNDUR := -0.075
+
 func _kerangka_rekam(b: Dictionary, c: Dictionary) -> Dictionary:
 	var G := {}
 	var pel := _q(b["R_root"])
 	var pinggul: Vector3 = (rest["thigh_l"].origin + rest["thigh_r"].origin) * 0.5 - rest["pelvis"].origin
-	var o := Vector3(b["xz"][0], b["y"][0] - float(c.get("rendah", 0.0)) - float(c.get("lantai", 0.0)), b["xz"][1]) - pel * pinggul
+	var o := Vector3(b["xz"][0], b["y"][0] + float(b.get("angkat", 0.0)) - float(c.get("rendah", 0.0)) - float(c.get("lantai", 0.0)), b["xz"][1]) + pel * Vector3(0, 0, PINGGUL_MUNDUR) - pel * pinggul
 	G["pelvis"] = Transform3D(pel * rest["pelvis"].basis, o)
 	var prev := "pelvis"
 	var pb := pel
@@ -456,6 +502,10 @@ func _bake_bebas() -> Animation:
 			jenis.append(int(kl[3].get("siaga", 0)))
 			c["nama"] = "%s%s" % [kl[0], cermin]
 			c["rekam"] = isi
+			var cepat := PackedFloat32Array()
+			for b in isi:
+				cepat.append(Vector2(b["laju"].x, b["laju"].y).length())
+			_luruskan(isi, c, false, cepat, jenis[-1] == 1)
 			if not cermin:
 				datar.append(_datarkan(isi, c))
 			for q in 2:
@@ -474,6 +524,7 @@ func _bake_bebas() -> Animation:
 				c["panjang"] = bentang
 				c["lebar"] = lebar
 				var G := _kerangka_rekam(b, c)
+				_luruskan_badan(G, Vector2(v.x, v.y).length(), jenis[-1] == 1)
 				_kunci_pose(a, tr, lastq, float(n) / FPS, G)
 				laju.append(Vector3(v.x * lebar, v.y * bentang, v.z))
 				kaki[0].append(G["ball_l"].origin)
@@ -593,7 +644,218 @@ func _ciri(a: Animation, batas: PackedInt32Array, laju: PackedVector3Array, kaki
 		cepat = maxf(cepat, Vector2(v.x, v.y).length())
 	print("BEBAS: %d bingkai, %d potongan, laju tertinggi %.1f" % [n, batas.size() - 1, cepat])
 
+## Orang yang direkam lebih pendek kakinya, jadi pemain ikut setengah jongkok. Panggul dinaikkan sampai kaki tumpunya
+## selurus orang sungguhan: hampir lurus saat berdiri dan berjalan, menekuk secukupnya saat berlari.
+func _luruskan(isi: Array, c: Dictionary, ulang: bool, laju: PackedFloat32Array, siaga: bool) -> void:
+	var n := isi.size()
+	var boleh := PackedFloat32Array()
+	for f in n:
+		isi[f].erase("angkat")
+		var g := _kerangka_rekam(isi[f], c)
+		var h := 0.12
+		var lurus := lerpf(lerpf(0.9975, 0.993, smoothstep(0.2, 1.2, laju[f])), 0.968, smoothstep(1.6, 4.2, laju[f]))
+		if siaga:
+			lurus = 0.945
+		elif c["nama"] in ["giring", "mundur", "geser_ki", "geser_ka", "rem_ka", "rem_ki"]:
+			lurus = 0.955
+		for s in ["l", "r"]:
+			var paha: Vector3 = g["thigh_" + s].origin
+			var ank: Vector3 = g["foot_" + s].origin
+			var r := (THIGH + CALF) * (lurus if ank.y < ANK + 0.035 else 0.992)
+			var d := Vector2(paha.x - ank.x, paha.z - ank.z).length()
+			h = minf(h, sqrt(maxf(r * r - d * d, 0.0)) - (paha.y - ank.y))
+		boleh.append(maxf(h, -0.25))      # kaki orang yang direkam bisa lebih pendek atau lebih panjang daripada pemain
+	var sempit := PackedFloat32Array()
+	for f in n:
+		var m := 9.0
+		for k in range(-4, 5):
+			m = minf(m, boleh[posmod(f + k, n) if ulang else clampi(f + k, 0, n - 1)])
+		sempit.append(m)
+	for f in n:
+		var r := 0.0
+		for k in range(-4, 5):
+			r += sempit[posmod(f + k, n) if ulang else clampi(f + k, 0, n - 1)] / 9.0
+		isi[f]["angkat"] = r
+
+## Dada dibuka, punggung atas dan leher ditegakkan, di semua klip: kerangka model dan orang yang direkam sama-sama agak
+## membungkuk dengan kepala maju. Arah pandang kepala dan letak tangan tidak berubah; lengan dihitung ulang dari bahu baru.
+## Badan orang yang direkam sering miring ke samping atau terlalu condong. Kemiringannya dibatasi halus menurut lajunya:
+## berdiri dan berjalan hampir tegak, berlari condong secukupnya, kuda-kuda bertahan boleh lebih merunduk.
+var _miring := {}
+
+## Sikap diam dibuat sama kiri dan kanan: tiap tulang dirata-ratakan dengan cerminan tulang di seberangnya, lalu disusun ulang
+## dari panggul supaya panjang tulang tetap. bobot 1 = persis sama; sedikit sisa membuat badannya tetap hidup.
+func _setangkup(G: Dictionary, bobot: float, kaki: bool) -> void:
+	if bobot <= 0.001:
+		return
+	var cermin := Basis.from_scale(Vector3(-1, 1, 1))
+	var arah := {}
+	for n: String in G:
+		arah[n] = (G[n].basis * rest[n].basis.inverse()).orthonormalized()
+	var dasar := minf(G["ball_l"].origin.y, G["ball_r"].origin.y)
+	var urut := G.keys()
+	urut.sort_custom(func(a, b): return idx[a] < idx[b])
+	for n: String in urut:
+		var bawah: bool = n == "pelvis" or n.get_slice("_", 0) in ["thigh", "calf", "foot", "ball"]
+		if bawah and not kaki:
+			continue
+		var lawan := n
+		if n.ends_with("_l"):
+			lawan = n.trim_suffix("_l") + "_r"
+		elif n.ends_with("_r"):
+			lawan = n.trim_suffix("_r") + "_l"
+		var c: Basis = cermin * arah[lawan] * cermin
+		var b := Basis(Quaternion(arah[n]).slerp(Quaternion(c.orthonormalized()), 0.5 * bobot))
+		var o: Vector3 = G[n].origin
+		if n == "pelvis":
+			o.x *= 1.0 - bobot
+		else:
+			var induk := sk.get_bone_name(sk.get_bone_parent(idx[n]))
+			o = G[induk].origin + (G[induk].basis * rest[induk].basis.inverse()) * (rest[n].origin - rest[induk].origin)
+		G[n] = Transform3D(b * rest[n].basis, o)
+	if kaki:
+		var naik := dasar - minf(G["ball_l"].origin.y, G["ball_r"].origin.y)
+		for n: String in G:
+			G[n].origin.y += naik
+
+## Berdiri santai seperti orang sungguhan: badan tepat di atas panggul, mata kaki tepat di bawah panggul dan lutut searah telapak,
+## lengan jatuh di samping badan (rekamannya condong ke belakang, kakinya tertinggal, dan lengan bawahnya mencuat ke luar).
+var _awal_santai := {}
+
+func _santai(G: Dictionary, nama: String) -> void:
+	var atas := []
+	for n: String in G:
+		if not n.get_slice("_", 0) in ["thigh", "calf", "foot", "ball"]:
+			atas.append(n)
+	var pg: Vector3 = (G["thigh_l"].origin + G["thigh_r"].origin) * 0.5
+	var v: Vector3 = G["neck_01"].origin - pg
+	_putar_ruas(G, atas, pg, Basis(Vector3.RIGHT, deg_to_rad(1.5 - rad_to_deg(atan2(v.z, v.y)))))
+	if not _awal_santai.has(nama):
+		_awal_santai[nama] = pg.z
+	for n: String in G:      # panggul tepat di tengah, goyangan kecilnya tetap
+		G[n].origin.z -= _awal_santai[nama]
+	for s in ["l", "r"]:
+		var sg := 1.0 if s == "l" else -1.0
+		var geser: Vector3 = Vector3(sg * (0.108 if nama == "diam" else 0.140), G["foot_" + s].origin.y, rest["foot_" + s].origin.z) - G["foot_" + s].origin
+		G["foot_" + s].origin += geser
+		G["ball_" + s].origin += geser
+		if nama == "diam":
+			_arahkan(G, "upperarm_" + s, "lowerarm_" + s, ["upperarm_" + s, "lowerarm_" + s, "hand_" + s], Vector3(sg * 0.185, -0.982, -0.035))
+			_arahkan(G, "lowerarm_" + s, "hand_" + s, ["lowerarm_" + s, "hand_" + s], Vector3(sg * 0.035, -0.955, 0.270))
+	_tegak_kaki(G, 7.0)
+
+## Tulang diputar sependek mungkin sampai menghadap ke arah yang diminta; sedikit ayunan aslinya disisakan.
+func _arahkan(G: Dictionary, dari: String, ke: String, ikut: Array, arah: Vector3) -> void:
+	var a: Vector3 = (G[ke].origin - G[dari].origin).normalized()
+	var ada := []
+	for n: String in ikut:
+		if G.has(n):
+			ada.append(n)
+	_putar_ruas(G, ada, G[dari].origin, Basis(Quaternion.IDENTITY.slerp(Quaternion(a, arah.normalized()), 0.92)))
+
+## Berdiri santai: panggul dinaikkan sampai lutut hanya menekuk sebesar `tekuk` derajat, telapak tetap di tempatnya.
+func _tegak_kaki(G: Dictionary, tekuk: float) -> void:
+	var r := sqrt(THIGH * THIGH + CALF * CALF + 2.0 * THIGH * CALF * cos(deg_to_rad(tekuk)))
+	var naik := 9.0
+	for s in ["l", "r"]:
+		var v: Vector3 = G["foot_" + s].origin - G["thigh_" + s].origin
+		naik = minf(naik, sqrt(maxf(r * r - v.x * v.x - v.z * v.z, 0.0)) + v.y)
+	for n: String in G:
+		if not n.get_slice("_", 0) in ["thigh", "calf", "foot", "ball"]:
+			G[n].origin.y += naik
+	for s in ["l", "r"]:
+		var hip: Vector3 = G["thigh_" + s].origin + Vector3(0, naik, 0)
+		var ank: Vector3 = G["foot_" + s].origin
+		var lama: Vector3 = G["foot_" + s].basis * rest["foot_" + s].basis.inverse() * Vector3.BACK      # lutut searah telapak
+		var u := (ank - hip).normalized()
+		var L := (ank - hip).length()
+		var lut := (lama - u * lama.dot(u)).normalized()
+		var ca := clampf((THIGH * THIGH + L * L - CALF * CALF) / (2.0 * THIGH * L), -1.0, 1.0)
+		var k1 := u * ca + lut * sqrt(1.0 - ca * ca)
+		var ko := hip + k1 * THIGH
+		var k2 := (ank - ko).normalized()
+		var p1 := (lut - k1 * lut.dot(k1)).normalized()
+		G["thigh_" + s] = Transform3D(_aim("thigh_" + s, "calf_" + s, Vector3.BACK, k1, p1), hip)
+		G["calf_" + s] = Transform3D(_aim("calf_" + s, "foot_" + s, Vector3.BACK, k2, (p1 * k1.dot(k2) - k1 * p1.dot(k2)).normalized()), ko)
+
+func _luruskan_badan(G: Dictionary, laju: float, siaga: bool) -> void:
+	var v: Vector3 = G["neck_01"].origin - G["pelvis"].origin
+	var samping := rad_to_deg(atan2(v.x, v.y))
+	var depan := rad_to_deg(atan2(v.z, v.y))
+	var lari := smoothstep(1.5, 4.5, laju)
+	var maks_s := lerpf(1.5, 4.0, lari)
+	var tengah := lerpf(3.0, 9.0, lari) + (9.0 if siaga else 0.0)
+	var maks_d := lerpf(3.0, 5.0, lari)
+	var ds := maks_s * tanh(samping / maks_s) - samping
+	var dd := tengah + maks_d * tanh((depan - tengah) / maks_d) - depan
+	var kepala: Basis = G["Head"].basis
+	var ikut := ["spine_01", "spine_02", "spine_03", "neck_01", "Head"]
+	for s in ["_l", "_r"]:
+		ikut.append_array(["clavicle" + s, "upperarm" + s, "lowerarm" + s, "hand" + s])
+	# panggul ikut ditegakkan dengan poros kedua sendi paha (kaki tidak bergeser); kalau hanya punggungnya, perut jadi membusung
+	var poros: Vector3 = (G["thigh_l"].origin - G["thigh_r"].origin).normalized()
+	_putar_ruas(G, ["pelvis"] + ikut, (G["thigh_l"].origin + G["thigh_r"].origin) * 0.5, Basis(poros, deg_to_rad(dd * 0.75)))
+	dd *= 0.25
+	for i in 3:      # dibagi rata di tiga ruas punggung; ruas atas berpengaruh lebih kecil, jadi putarannya sedikit dilebihkan
+		_putar_ruas(G, ikut.slice(i), G[ikut[i]].origin, Basis(Vector3.RIGHT, deg_to_rad(dd * 0.47)) * Basis(Vector3.BACK, deg_to_rad(-ds * 0.47)))
+	# garis bahu dan kepala ikut didatarkan
+	var dada: Basis = (G["spine_03"].basis * rest["spine_03"].basis.inverse()).orthonormalized()
+	var rol := rad_to_deg(asin(clampf(dada.x.y, -1.0, 1.0)))
+	_putar_ruas(G, ikut.slice(2), G["spine_03"].origin, Basis(dada.z.normalized(), deg_to_rad(maks_s * tanh(rol / maks_s) - rol)))
+	var kp: Basis = (kepala * rest["Head"].basis.inverse()).orthonormalized()
+	rol = rad_to_deg(asin(clampf(kp.x.y, -1.0, 1.0)))
+	G["Head"].basis = Basis(kp.z.normalized(), deg_to_rad(maks_s * tanh(rol / maks_s) - rol)) * kepala
+	if siaga or laju < 1.5:
+		_setangkup(G, 0.85 * (1.0 - smoothstep(0.4, 1.5, laju)), false)
+	var h: Vector3 = G["neck_01"].origin - G["pelvis"].origin
+	var k := "%s %s" % ["siaga" if siaga else "biasa", "diam" if laju < 0.3 else ("jalan" if laju < 1.8 else ("joging" if laju < 4.0 else "lari"))]
+	if not _miring.has(k):
+		_miring[k] = []
+	_miring[k].append([samping, depan, rad_to_deg(atan2(h.x, h.y)), rad_to_deg(atan2(h.z, h.y))])
+
+const TEGAK := {"spine_02": 1.5, "spine_03": 2.0, "neck_01": 4.0}
+const BAHU_BUKA := 2.0
+
+func _tegakkan(G: Dictionary) -> void:
+	var tangan := {}
+	for s in ["l", "r"]:
+		tangan[s] = [G["hand_" + s], G["lowerarm_" + s].origin, G["upperarm_" + s]]
+	var kepala: Basis = G["Head"].basis
+	var ikut := ["spine_02", "spine_03", "neck_01", "Head", "clavicle_l", "clavicle_r", "upperarm_l", "upperarm_r"]
+	for ruas in ["spine_02", "spine_03", "neck_01"]:
+		var kanan: Vector3 = (G[ruas].basis * rest[ruas].basis.inverse()).orthonormalized().x
+		_putar_ruas(G, ikut.slice(ikut.find(ruas), 4 if ruas == "neck_01" else ikut.size()), G[ruas].origin, Basis(kanan, deg_to_rad(-TEGAK[ruas])))
+	G["Head"].basis = kepala
+	var atas: Vector3 = (G["spine_03"].basis * rest["spine_03"].basis.inverse()).orthonormalized().y
+	for s in ["l", "r"]:
+		var sg := 1.0 if s == "l" else -1.0
+		_putar_ruas(G, ["clavicle_" + s, "upperarm_" + s], G["clavicle_" + s].origin, Basis(atas, deg_to_rad(sg * BAHU_BUKA)))
+		var bahu: Vector3 = G["upperarm_" + s].origin
+		var tujuan: Vector3 = tangan[s][0].origin
+		var siku: Vector3 = tangan[s][1]
+		var a: float = (rest["lowerarm_" + s].origin - rest["upperarm_" + s].origin).length()
+		var b: float = (rest["hand_" + s].origin - rest["lowerarm_" + s].origin).length()
+		var v := tujuan - bahu
+		var L := clampf(v.length(), absf(a - b) + 0.01, (a + b) * 0.9995)
+		var u := v.normalized()
+		var tekuk := siku - bahu
+		tekuk = (tekuk - u * tekuk.dot(u)).normalized()
+		var ca := clampf((a * a + L * L - b * b) / (2.0 * a * L), -1.0, 1.0)
+		var siku2: Vector3 = bahu + (u * ca + tekuk * sqrt(1.0 - ca * ca)) * a
+		var ujung := bahu + u * L
+		var lama_a: Vector3 = G["lowerarm_" + s].origin
+		# putaran terkecil dari arah lama ke arah baru, jadi puntiran lengan tetap
+		var d_lama: Vector3 = (siku - (tangan[s][2] as Transform3D).origin).normalized()
+		G["upperarm_" + s] = Transform3D(Basis(Quaternion(d_lama, (siku2 - bahu).normalized())) * tangan[s][2].basis, bahu)
+		G["lowerarm_" + s] = Transform3D(Basis(Quaternion((tujuan - lama_a).normalized(), (ujung - siku2).normalized())) * G["lowerarm_" + s].basis, siku2)
+		G["hand_" + s].origin = ujung
+
+func _putar_ruas(G: Dictionary, tulang: Array, poros: Vector3, b: Basis) -> void:
+	for n in tulang:
+		G[n] = Transform3D(b * G[n].basis, poros + b * (G[n].origin - poros))
+
 func _kunci_pose(a: Animation, tr: Dictionary, lastq: Dictionary, t: float, G: Dictionary) -> void:
+	_tegakkan(G)
 	for b in G:
 		var par := sk.get_bone_parent(idx[b])
 		var pn := sk.get_bone_name(par)
@@ -631,9 +893,13 @@ func _bake(c: Dictionary) -> Animation:
 		var G := {}
 		if c.has("rekam"):
 			G = _kerangka_rekam(c["rekam"][(f % n) if loop else f], c)
+			_luruskan_badan(G, float({"jalan": 1.5, "joging": 3.0, "lari": 4.5, "sprint": 6.0, "giring": 3.0}.get(c["nama"], 0.0)), String(c["nama"]).begins_with("geser"))
 		else:
 			var P: Dictionary = c["fungsi"].call(tt / dur) if c.has("fungsi") else _di(c["kunci"], tt)
 			G = _kerangka(P, fk)
+		_setangkup(G, float({"diam": 0.92, "pinggang": 0.92, "siaga": 0.85, "kiper_siaga": 0.85}.get(c["nama"], 0.0)), true)
+		if c["nama"] in ["diam", "pinggang"]:
+			_santai(G, c["nama"])
 		_kunci_pose(a, tr, lastq, t, G)
 	return a
 
@@ -761,7 +1027,7 @@ static func _injak(t: float) -> Dictionary:
 static func _pinggang(t: float) -> Dictionary:
 	var a := sin(TAU * t)
 	var n := sin(TAU * t * 2.0 + 0.8)
-	return _isi({"px": 0.055 * a, "py": -0.04 - 0.012 * absf(a), "pr": 5.0 * a, "pw": 6.0, "sr": -5.0 * a, "sp": 4.0 + 1.5 * n, "sw": -4.0,
+	return _isi({"px": 0.05 * a, "py": -0.012 - 0.006 * absf(a), "pr": 4.0 * a, "pw": 6.0, "sr": -5.0 * a, "sp": 4.0 + 1.5 * n, "sw": -4.0,
 		"L_x": 0.18, "L_z": 0.08, "R_x": -0.17, "R_z": -0.05, "L_w": 20.0, "R_w": 24.0, "hw": 16.0 * sin(TAU * t + 2.2), "hp": 1.0 + 2.0 * n,
 		"l_h": -20.0, "r_h": -22.0, "l_a": 46.0 + n, "r_a": 46.0 + n, "l_e": 98.0, "r_e": 96.0, "l_t": 66.0, "r_t": 66.0})
 

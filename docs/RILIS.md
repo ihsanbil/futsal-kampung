@@ -1,6 +1,14 @@
 Unduh file APK di bawah, lalu pasang di HP atau tablet Android (7.0 ke atas, RAM 4 GB ke atas). Bisa langsung menimpa versi lama, progres tetap ada.
 
-**Baru di 1.0.1**
+**Baru di 1.0.2**
+
+- Badan pemain dibentuk ulang: tegak, simetris, dan berotot seperti atlet futsal
+- Bahu, siku, dan ketiak tetap berisi saat tangan diangkat
+- Celana menyatu dengan paha, nomor dan nama menyatu dengan kaus
+- Lengan rileks saat berdiri
+- Teman yang diminta menekan sekarang memotong jalan lawan
+
+**Dari 1.0.1**
 
 - Perjalanan: satu jalan dari gang sampai legenda, berisi latihan, tantangan, dan piala
 - Gerakan pemain jauh lebih luwes: lari, rem, belok, dribel, dan rebutan

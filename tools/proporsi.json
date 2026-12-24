@@ -1,0 +1,20 @@
+{
+  "satuan": "meter, Y ke atas, Z ke depan, titik nol di lantai",
+  "kepala": {"puncak_y": 1.76, "dagu_y": 1.54, "pusat_z": 0.021},
+  "leher": {"dasar_y": 1.48, "lebar": 0.114, "tebal": 0.118},
+  "badan": {
+    "bahu_dalam_y": 1.47, "dada_y": 1.32, "dada_lebar": 0.34, "dada_tebal": 0.235,
+    "pusar_y": 1.10, "pinggang_lebar": 0.27, "pinggang_tebal": 0.195,
+    "pinggul_lebar": 0.315, "pinggul_tebal": 0.225, "panggul_y": 0.92, "selangkangan_y": 0.88
+  },
+  "lengan": {
+    "bahu": [0.205, 1.425, -0.015], "siku": [0.405, 1.168, -0.035], "pergelangan": [0.568, 0.958, -0.015],
+    "tangan_panjang": 0.182, "bisep": 0.105, "siku_tebal": 0.084, "lengan_bawah": 0.092, "pergelangan_tebal": [0.042, 0.058]
+  },
+  "kaki": {
+    "pinggul": [0.095, 0.895, 0.0], "lutut": [0.098, 0.46, 0.022], "mata_kaki": [0.10, 0.08, -0.01],
+    "paha_atas": 0.172, "paha_tengah": 0.155, "lutut_tebal": 0.112, "betis_y": 0.32, "betis": 0.118, "mata_kaki_tebal": 0.072,
+    "tumit_z": -0.065, "ujung_z": 0.20, "telapak_lebar": 0.098
+  },
+  "baju": {"ujung_celana_y": 0.66, "ujung_kaus_kaki_y": 0.35, "ujung_kaus_y": 0.90}
+}

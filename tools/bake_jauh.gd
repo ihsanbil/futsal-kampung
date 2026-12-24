@@ -92,13 +92,15 @@ func _potong(mesh: ArrayMesh, nama: String, wajah: Array) -> Array:
 		var a := mesh.surface_get_arrays(i)
 		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 		var besar := nama.begins_with("Badan") or nama.begins_with("Sepatu")
-		var tuju: int = (RAPI if _rapi else PALING).get(nama, idx.size() / ((14 if _rapi else 30) if besar else (7 if _rapi and not nama.begins_with("Telapak") else 9)))      # lapisan tipis tetap rapat supaya kulit tidak menembus
+		var tuju: int = (RAPI if _rapi else PALING).get(nama, idx.size() / ((24 if _rapi else 54) if besar else (7 if _rapi and nama.get_slice("_", 0) not in ["Telapak", "Sarung", "Kaus", "Handuk"] else 9)))      # lapisan tipis tetap rapat supaya kulit tidak menembus
 		if mesh.surface_get_material(i).resource_name == "Celana":
-			tuju = idx.size() / 6      # paha di bawahnya mudah menembus
+			tuju = idx.size() / (9 if _rapi else 12)      # paha di bawahnya mudah menembus
+		if _penuh:      # lekuk kaus dan kulit yang sangat rapat hanya perlu di menu
+			tuju = idx.size() * (0.13 if nama.begins_with("Badan") else 0.2)
 		var im := ImporterMesh.new()
 		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a)
 		im.generate_lods(60.0, 0.0, [])
-		for l in (0 if _penuh else im.get_surface_lod_count(0)):
+		for l in (0 if _penuh and idx.size() < 18000 else im.get_surface_lod_count(0)):
 			var li := im.get_surface_lod_indices(0, l)
 			if li.size() / 3 >= tuju:
 				idx = li

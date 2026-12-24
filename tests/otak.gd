@@ -53,12 +53,14 @@ func _ready() -> void:
 	_laga()
 	Settings.ganti_otomatis = 0
 	var awal
-	var menekan := [0.0, 0.0]      # rata-rata jarak dua teman terdekat ke bola: tanpa dan dengan diminta
-	for ke in 12:      # enam tempat, masing-masing tanpa lalu dengan diminta
+	var jejak := [[], []]      # jarak orang kedua terdekat ke bola tiap langkah, selama lawan masih membawa bola: tanpa dan dengan diminta
+	var menekan := [0.0, 0.0]
+	var n := 0
+	for ke in 36:      # enam tempat, tiga kali, masing-masing tanpa lalu dengan diminta
 		var minta := ke % 2
 		_laga()
 		m.rng.seed = 20 + ke / 2
-		await _dibawa_lawan(Vector3(-2.0 + (ke / 2) * 1.5, 0, [3.0, -5.0, 0.0][(ke / 2) % 3]))
+		await _dibawa_lawan(Vector3(-2.0 + ((ke / 2) % 6) * 1.5, 0, [3.0, -5.0, 0.0][(ke / 2) % 3]))
 		awal = m.human
 		if minta == 1:
 			m._on_press("p_tembak")      # kotak ditahan: teman ikut menekan
@@ -67,17 +69,22 @@ func _ready() -> void:
 		await get_tree().physics_frame
 		if m.otak.pengejar(0).size() != 1 + minta:
 			_cek(false, "%d orang ditugasi menekan" % (1 + minta))
+		jejak[minta] = []
 		for i in 80:
 			await get_tree().physics_frame
-			if m.ball.holder != null and m.ball.holder.team == 1:
-				var d: Array = m.team_players[0].filter(func(p) -> bool: return p.role != 0).map(func(p) -> float: return m.flat_dist(p.global_position, m.ball.global_position))
-				d.sort()
-				menekan[minta] += d[1] / 80.0 / 6.0
-			else:
-				menekan[minta] += 1.0 / 80.0 / 6.0      # sudah terebut
+			if m.ball.holder == null or m.ball.holder.team != 1:
+				break
+			var d: Array = m.team_players[0].filter(func(p) -> bool: return p.role != 0).map(func(p) -> float: return m.flat_dist(p.global_position, m.ball.global_position))
+			d.sort()
+			jejak[minta].append(d[1])
+		if minta == 1:      # dibandingkan di tempat dan saat yang sama; setengah detik pertama semua baru mulai berlari
+			for i in range(30, mini(jejak[0].size(), jejak[1].size())):
+				menekan[0] += jejak[0][i]
+				menekan[1] += jejak[1][i]
+				n += 1
 		if m.human != awal and not m.has_possession(0) and m.ball.last_team != 0:
 			_cek(false, "ganti otomatis dimatikan: kendali tetap")
-	_cek(menekan[1] < menekan[0] - 0.2, "orang kedua lebih dekat saat diminta: %.1f m, tanpa diminta %.1f m" % [menekan[1], menekan[0]])
+	_cek(n > 200 and menekan[1] / n < menekan[0] / n - 0.2, "orang kedua lebih dekat saat diminta: %.2f m, tanpa diminta %.2f m (%d langkah)" % [menekan[1] / n, menekan[0] / n, n])
 	Settings.ganti_otomatis = 1
 	for f in Taktik.FORMASI:
 		_laga({"formasi": f, "tekanan": 2, "garis": 2, "tempo": 2})

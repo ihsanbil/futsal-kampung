@@ -68,5 +68,17 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 - [x] Kawan tidak menumpuk di dekat bola
 - [x] Perjalanan: 42 perhentian di 6 wilayah (belajar, tantangan, latihan, piala), hadiah tiap wilayah, dan "Berikutnya" di papan hasil. Menu utama menunjukkan harus lanjut ke mana
 
+## 1.0.2: bentuk badan
+- [x] Tinggi 1,76 m, delapan kepala; letak sendi, lebar, dan tebal badan mengikuti ukuran dari pemilik
+- [x] Kiri dan kanan sama, badan tegak, bahu landai, pinggang mengecil, paha dan betis berotot
+- [x] Lutut dan mata kaki segaris dari depan dan samping; telapak tetap menapak saat lari
+- [x] Lengan rileks saat berdiri; siku berlekuk
+- [x] Bahu tetap berisi dan lengan tidak terpelintir saat tangan diangkat
+- [x] Celana dan paha menyatu, tidak saling menembus saat lari dan jongkok
+- [x] Nomor, nama, logo, dan sponsor menyatu dengan lipatan kaus
+- [x] Lengan panjang, sarung tangan, deker, rompi, dan badan gempal atau ramping mengikuti bentuk baru
+- [x] Teman kedua yang diminta menekan memotong jalan penggiring, bukan mengejar dari belakang
+- Beda dari ukuran pemilik: ujung kaus 0,90 m (diminta 0,84), karena di bawah itu celana menembus kaus saat jongkok; lebar bahu dengan kaus sekitar 0,51 m (diminta 0,46), karena sendi bahunya sendiri sudah 0,41 m
+
 ## Tidak dibuat (sudah disampaikan)
 Liga dan teman online, uang asli, premium pass, mata uang kedua, gaji pemain, chemistry, wajah dari PES atau pemain asli, merek asli, pindai wajah dari foto.

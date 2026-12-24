@@ -37,6 +37,10 @@ for m_, a in tiga(.68).items():
     for w_, c in tiga(.45).items():
         V += a * c * target(MD + "universal-male-young-%smuscle-%sweight" % (m_, w_))
 V += .16 * target(MD + "height/male-young-averagemuscle-averageweight-maxheight") + target(MD + "proportions/male-young-averagemuscle-averageweight-idealproportions")
+# otot pemain futsal: bahu, lengan, dada, punggung, paha, dan betis lebih berbentuk; pergelangan lebih ramping
+for n_, a in (("arms/*-upperarm-muscle-incr", .7), ("arms/*-upperarm-shoulder-muscle-incr", .1), ("arms/*-lowerarm-muscle-incr", .85), ("legs/*-upperleg-muscle-incr", 1.0), ("legs/*-lowerleg-muscle-incr", .55)):
+    for s_ in "lr": V += a * target(n_.replace("*", s_))
+V += .35 * target("torso/torso-muscle-pectoral-incr") + .30 * target("torso/torso-muscle-dorsi-incr") + .35 * target("feet/measure-ankle-circ-decr") + .25 * target("hands/measure-wrist-circ-decr")
 RAS = {r: target(MD + r + "-male-young") for r in ("asian", "caucasian", "african")}
 V += .6 * RAS["asian"] + .25 * RAS["caucasian"] + .15 * RAS["african"]
 
@@ -46,9 +50,21 @@ def akses(i):
     a = G["accessors"][i]; v = G["bufferViews"][a["bufferView"]]; t = {5126: "<f4", 5123: "<u2", 5125: "<u4", 5121: "u1"}[a["componentType"]]
     c = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}[a["type"]]
     return np.frombuffer(raw, t, a["count"] * c, OFF + v.get("byteOffset", 0) + a.get("byteOffset", 0)).reshape(-1, c)
-SK = G["skins"][0]; TULANG = [G["nodes"][i]["name"] for i in SK["joints"]]; IX = {n: i for i, n in enumerate(TULANG)}
+OTOT = ("otot_bahu_l", "otot_bahu_r", "otot_atas_l", "otot_atas_r", "otot_tengah_l", "otot_tengah_r")      # tulang bantu buatan skrip ini sendiri; tidak ikut dibaca ulang
+SK = G["skins"][0]; SK["joints"] = [i for i in SK["joints"] if G["nodes"][i]["name"] not in OTOT]; TULANG = [G["nodes"][i]["name"] for i in SK["joints"]]; IX = {n: i for i, n in enumerate(TULANG)}
 IBM = akses(SK["inverseBindMatrices"]).copy()
+if "dasar" in SK.get("extras", {}): IBM = np.array(SK["extras"]["dasar"], float).reshape(-1, 16)      # GLB yang sudah diproporsikan menyimpan kerangka asalnya
+# bahu kerangka lama selebar 59 cm dari ujung ke ujung; sendinya dirapatkan ke ukuran orang sungguhan, lengan ikut bergeser
+BAHU = .200
+for s_, sg_ in (("_l", 1), ("_r", -1)):
+    ind = np.linalg.inv(IBM[IX["clavicle" + s_]].reshape(4, 4).T); d_ = np.array([sg_ * BAHU - np.linalg.inv(IBM[IX["upperarm" + s_]].reshape(4, 4).T)[0, 3], 0, 0])
+    simpul_ = G["nodes"][SK["joints"][IX["upperarm" + s_]]]; simpul_["translation"] = [float(x) for x in np.array(simpul_["translation"]) + np.linalg.inv(ind[:3, :3]) @ d_]
+    for n_, i_ in IX.items():
+        if n_.endswith(s_) and n_.split("_")[0] in ("upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky"):
+            g_ = np.eye(4); g_[:3, 3] = -d_; IBM[i_] = (IBM[i_].reshape(4, 4).T @ g_).T.ravel()
 REST = {n: np.linalg.inv(IBM[i].reshape(4, 4).T)[:3, 3] for n, i in IX.items()}
+SEMPIT = target("torso/measure-shoulder-dist-decr"); jb_ = meta["joints"]["upperarm01.L____head"]; k_ = TINGGI / np.ptp(V[:13380, 1]); a_ = (V[jb_].mean(0)[0] * k_ - BAHU) / (-SEMPIT[jb_].mean(0)[0] * k_)
+print("bahu dirapatkan", round(float(a_), 2), "dari", round(float(V[jb_].mean(0)[0] * k_), 3)); V += a_ * SEMPIT
 
 def nama_q(n):
     s = "_l" if n.endswith(".L") else ("_r" if n.endswith(".R") else ""); b = n[:-2] if s else n
@@ -116,6 +132,19 @@ MORF["bibir"] = 1.4 * wajah(dua(("mouth/mouth-upperlip-volume", "incr", "decr"),
 ta = hl(.012, .022, dm) * hl(eL[1] + .004, eL[1] + .014, B[:, 1]) * (1 - hl(eL[1] + .045, eL[1] + .07, B[:, 1])) * hl(eL[2] - .05, eL[2] - .02, B[:, 2])
 MORF["alis"] = .8 * dua(("eyebrows/eyebrows-trans", "forward", "backward"), ("eyebrows/eyebrows-trans", "down", "up"), ("eyebrows/eyebrows-angle", "down", "up")) * ta[:, None]
 MORF = {k: v * K for k, v in MORF.items()}
+IBM_DASAR = IBM.copy()
+
+# ------------------------------------------------------------------ proporsi (tools/proporsi.json)
+# Badan dan baju dibentuk dalam ukuran asal, lalu di akhir semuanya dipetakan ke ukuran di berkas itu bersama kerangkanya.
+from scipy.interpolate import PchipInterpolator
+UK = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "proporsi.json")))
+def kurva(x, y):      # mulus dan tidak bergelombang; di luar ujungnya lurus mengikuti kemiringan terakhir
+    f = PchipInterpolator(x, y); x, y = np.array(x, float), np.array(y, float); a, b_ = (y[1] - y[0]) / (x[1] - x[0]), (y[-1] - y[-2]) / (x[-1] - x[-2])
+    return lambda v: np.where(v < x[0], y[0] + (v - x[0]) * a, np.where(v > x[-1], y[-1] + (v - x[-1]) * b_, f(np.clip(v, x[0], x[-1]))))
+uB, uL, uK, uJ = UK["badan"], UK["lengan"], UK["kaki"], UK["baju"]; DAGU, PUNCAK = 1.588, TINGGI; SKEP = (UK["kepala"]["puncak_y"] - UK["kepala"]["dagu_y"]) / (PUNCAK - DAGU)
+KY = kurva([0, .078, .385, .539, .876, .903, 1.15, 1.355, 1.456, 1.53, DAGU, PUNCAK], [0, uK["mata_kaki"][1], uK["betis_y"], uK["lutut"][1], uB["selangkangan_y"] - .010, uB["selangkangan_y"] + .002, uB["pusar_y"], uB["dada_y"], uL["bahu"][1], UK["leher"]["dasar_y"], UK["kepala"]["dagu_y"], UK["kepala"]["puncak_y"]])
+def balik_y(v): y = np.linspace(0, TINGGI, 20001); return float(np.interp(v, KY(y), y))
+CELANA_Y, KAUSKAKI_Y, KAUS_Y = (balik_y(uJ[k]) for k in ("ujung_celana_y", "ujung_kaus_kaki_y", "ujung_kaus_y")); print("dalam ukuran asal: ujung celana %.3f, ujung kaus kaki %.3f" % (CELANA_Y, KAUSKAKI_Y))
 print("geseran muka (mm)", {k: round(1000 * float(np.linalg.norm(v, axis=1).max()), 1) for k, v in MORF.items()})
 
 # ------------------------------------------------------------------ ukuran badan: geseran titik badan dasar, dipindah ke baju lewat titik terdekat
@@ -166,6 +195,19 @@ def iris(d, nilai):
             if (S_[i] > 0 > S_[j]) or (S_[i] < 0 < S_[j]): x, y = tengah(i, j, a, b); p.append(x); q.append(y)
         for k in range(1, len(p) - 1): T2.append((p[0], p[k], p[k + 1])); U2.append((q[0], q[k], q[k + 1]))
     return dict(d, X=np.array(X), W=np.array(Wt), uv=np.array(uv), T=np.array(T2), TU=np.array(U2))
+def haluskan(d):
+    """Satu kali pembagian Loop: tiap segitiga jadi empat dan lekuknya membulat; tepi terbuka tetap di garis tepinya."""
+    T, U = d["T"], d["TU"]; ada = np.unique(T); ke = np.full(len(d["X"]), -1); ke[ada] = np.arange(len(ada)); T = ke[T]; A = np.c_[d["X"][ada], d["W"][ada]]; n_ = len(ada)
+    s = np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1); e, inv, cn = np.unique(s, axis=0, return_inverse=True, return_counts=True); inv = inv.reshape(-1); m_ = len(T)
+    lawan = np.zeros((len(e), A.shape[1])); np.add.at(lawan, inv, A[np.concatenate([T[:, 2], T[:, 0], T[:, 1]])]); buka = cn == 1
+    tg = A[e].mean(1); E = np.where(buka[:, None], tg, .75 * tg + .125 * lawan)
+    val = np.bincount(e.ravel(), minlength=n_); jml = np.zeros_like(A); np.add.at(jml, e[:, 0], A[e[:, 1]]); np.add.at(jml, e[:, 1], A[e[:, 0]])
+    be = np.where(val == 3, 3 / 16, 3 / (8 * np.maximum(val, 1)))[:, None]; V2 = A * (1 - val[:, None] * be) + jml * be
+    eb = e[buka]; jb_ = np.zeros_like(A); nb_ = np.bincount(eb.ravel(), minlength=n_); np.add.at(jb_, eb[:, 0], A[eb[:, 1]]); np.add.at(jb_, eb[:, 1], A[eb[:, 0]]); tp_ = nb_ == 2; V2[tp_] = .75 * A[tp_] + .125 * jb_[tp_]; V2[(nb_ > 0) & ~tp_] = A[(nb_ > 0) & ~tp_]
+    a, b, c = T.T; ab, bc, ca = (inv[k * m_:(k + 1) * m_] + n_ for k in range(3)); T2 = np.concatenate([np.c_[a, ab, ca], np.c_[b, bc, ab], np.c_[c, ca, bc], np.c_[ab, bc, ca]])
+    su = np.sort(np.concatenate([U[:, [0, 1]], U[:, [1, 2]], U[:, [2, 0]]]), 1); eu, iu = np.unique(su, axis=0, return_inverse=True); iu = iu.reshape(-1); nu = len(d["uv"]); a, b, c = U.T; ab, bc, ca = (iu[k * m_:(k + 1) * m_] + nu for k in range(3))
+    U2 = np.concatenate([np.c_[a, ab, ca], np.c_[b, bc, ab], np.c_[c, ca, bc], np.c_[ab, bc, ca]]); H = np.concatenate([V2, E])
+    return dict(X=H[:, :3], W=N1(H[:, 3:]), T=T2, uv=np.concatenate([d["uv"], d["uv"][eu].mean(1)]), TU=U2)
 def tri(d): d["T"] = segitiga(d["F"]); d["TU"] = segitiga(d["U"]); ok = (d["T"][:, 0] != d["T"][:, 1]) & (d["T"][:, 1] != d["T"][:, 2]) & (d["T"][:, 0] != d["T"][:, 2]); d["T"], d["TU"] = d["T"][ok], d["TU"][ok]; return d
 
 baju = pasang(tempel("outfit_male_casualsuit06")); pl = pulau(baju["F"], len(baju["X"])); bagian = {}
@@ -174,29 +216,176 @@ for r_ in np.unique(pl[baju["F"][:, 0]]):
     bagian[r_] = "atas" if y[:, 1].max() > 1.3 else "bawah"
 muka_atas = np.array([bagian[pl[f[0]]] == "atas" for f in baju["F"]])
 jersey, celana = tri(potong(baju, muka_atas)), tri(potong(baju, ~muka_atas))
+import trimesh
+def setangkup(d):
+    """Baju bawaannya melar sebelah sampai 3 cm. Tiap titik dirata-ratakan dengan permukaan cerminannya sampai kiri dan kanan sama."""
+    tukar = np.array([IX[n[:-2] + {"_l": "_r", "_r": "_l"}[n[-2:]]] if n[-2:] in ("_l", "_r") else IX[n] for n in TULANG]); c_ = np.array([-1., 1, 1]); X = d["X"].copy(); W_ = d["W"].copy(); T = d["T"]; ada = np.unique(T)
+    for _ in range(5):
+        tm_ = trimesh.Trimesh(X, T, process=False); dk, _j, f_ = trimesh.proximity.closest_point(tm_, X[ada] * c_); bc = trimesh.triangles.points_to_barycentric(X[T[f_]], dk)
+        W_[ada] = N1(.5 * (W_[ada] + np.einsum("vk,vkb->vb", np.clip(bc, 0, 1), W_[T[f_]])[:, tukar])); X[ada] = .5 * (X[ada] + dk * c_)
+    return dict(d, X=X, W=W_)
+jersey, celana = setangkup(jersey), setangkup(celana)
+import scipy.ndimage as nd, scipy.sparse as sp
+def bahu_landai(d):
+    """Garis leher ke bahu: kain di atas sendi lebih ikut tulang selangka, dan ujung bahunya ditipiskan supaya tidak menggembung saat lengan turun."""
+    # lipatan dalam di ujung lengan dibuang: tinggal satu lapis kain yang bersih
+    d = iris(d, .333 - np.abs(d["X"][:, 0])); X = d["X"]; T = d["T"]; pt_ = X[T].mean(1); no_ = np.cross(X[T[:, 1]] - X[T[:, 0]], X[T[:, 2]] - X[T[:, 0]])
+    dlm = (np.abs(pt_[:, 0]) > .27) & ((no_[:, 1] * (pt_[:, 1] - 1.449) + no_[:, 2] * (pt_[:, 2] - .013)) < 0); print("lapis dalam lengan baju dibuang", int(dlm.sum()), "segitiga"); d = dict(d, T=T[~dlm], TU=d["TU"][~dlm])
+    X = X.copy(); ax = np.abs(X[:, 0]); X[:, 0] = np.where(ax > .29, np.sign(X[:, 0]) * (.29 + (ax - .29) * 1.45), X[:, 0])
+    W_ = d["W"].copy(); ax = np.abs(X[:, 0]); yj = REST["upperarm_l"][1]; naik_ = hl(yj - .03, yj + .03, X[:, 1])
+    for s_, sg_ in (("_l", 1), ("_r", -1)):
+        m_ = (X[:, 0] * sg_ > 0) * naik_; u, c = IX["upperarm" + s_], IX["clavicle" + s_]; ambil = W_[:, u] * m_ * .92 * (1 - hl(BAHU - .050, BAHU + .045, ax)); W_[:, u] -= ambil; W_[:, c] += ambil
+    # tinggi garis bahu yang dituju di tiap jarak dari tengah (diukur dari gambar patokan): membulat dari kerah sampai ujung lengan
+    kx = np.array([.080, .100, .120, .140, .160, .180, .200, .220, .245, .280, .320, .360]); ky = np.array([1.560, 1.551, 1.542, 1.532, 1.521, 1.509, 1.498, 1.491, 1.489, 1.494, 1.499, 1.500])
+    pakai_ = np.unique(d["T"]); pt = np.arange(.07, .36, .005); at_ = [X[pakai_][(np.abs(ax[pakai_] - x_) < .009) & (X[pakai_][:, 1] > yj), 1] for x_ in pt]
+    ada_ = np.array([len(a_) > 0 for a_ in at_]); at_ = np.interp(pt, pt[ada_], [a_.max() for a_ in at_ if len(a_)]); at_ = nd.gaussian_filter1d(at_, 1.5, mode="nearest")
+    f_ = (np.interp(ax, kx, ky) - yj) / (np.interp(ax, pt, at_) - yj); f_ = 1 + (f_ - 1) * hl(.075, .095, ax); X[:, 1] = np.where(X[:, 1] > yj, yj + (X[:, 1] - yj) * f_, X[:, 1])
+    # lengan baju dibulatkan di sekeliling tulang: sisi belakangnya aslinya 2 cm lebih tebal dan jadi benjolan di bahu saat lengan berputar
+    cy, cz = 1.449, .013; dy, dz = X[:, 1] - cy, X[:, 2] - cz; r = np.maximum(np.hypot(dy, dz), 1e-6); bawah = np.clip(-dy / r, 0, 1); s_ = hl(.180 + .085 * bawah, .240 + .085 * bawah, ax) * (X[:, 1] > 1.33)
+    ry, rz = .0400 + .0115 * hl(.22, .30, ax) + .0060 * hl(.27, .34, ax), .047 + .006 * hl(.22, .29, ax) + .0140 * hl(.26, .33, ax); tuju = 1 / np.sqrt((dy / r / ry) ** 2 + (dz / r / rz) ** 2); f = 1 + (np.minimum(tuju / r, 1.08) - 1) * s_ * .9; X[:, 1], X[:, 2] = cy + dy * f, cz + dz * f
+    return dict(d, X=X, W=N1(W_))
+jersey = bahu_landai(jersey)
+def anatomi(X, W_):
+    """Bentuk yang hilang di model dasar: ujung tulang siku dan lipatan dalamnya, tempurung lutut, betis yang tidak berlebihan. Bobot sendi ikut dirapikan
+    supaya siku dan lutut benar-benar menyudut saat ditekuk, bukan melengkung seperti selang."""
+    X, W_ = X.copy(), W_.copy(); gs = lambda *q: np.exp(-sum(((a - b) / c) ** 2 for a, b, c in q))
+    for s_, sg_ in (("_l", 1), ("_r", -1)):
+        e = REST["lowerarm" + s_]; u, l = IX["upperarm" + s_], IX["lowerarm" + s_]; m = (X[:, 0] * sg_ > .30) & (X[:, 1] > 1.2)
+        t = X[:, 0] * sg_ - abs(e[0]); r = X[:, 1:] - e[1:]; bl = np.clip(-r[:, 1] / .034, -1, 1)      # +1 sisi luar (tulang siku), -1 sisi dalam (lipatan)
+        pus = np.interp(bl, [-1, 0, 1], [.004, -.006, -.026]); leb = np.interp(bl, [-1, 0, 1], [.013, .022, .022]); jm = W_[:, u] + W_[:, l]; k = hl(pus - leb, pus + leb, t)
+        W_[m, l] = (jm * k)[m]; W_[m, u] = (jm * (1 - k))[m]
+        q = m & (np.abs(t) < .16); d = np.zeros_like(X)
+        d[:, 2] -= .011 * gs((t, -.010, .017), (r[:, 0], -.002, .017)) * hl(.0, .02, -r[:, 1])      # tulang siku
+        d[:, 2] += .0035 * gs((t, .030, .016), (r[:, 0], 0, .022)) * hl(.0, .02, -r[:, 1]) + .003 * gs((t, -.045, .016), (r[:, 0], 0, .022)) * hl(.0, .02, -r[:, 1])      # cekung di kedua sisinya
+        d[:, 2] -= .004 * gs((t, .002, .010)) * hl(.0, .02, r[:, 1])      # lipatan dalam
+        X[q] += d[q]
+        # kaki: betis dirampingkan terhadap sumbu tulangnya, tempurung lutut dan cekungan di bawahnya
+        kn, an = REST["calf" + s_], REST["foot" + s_]; m = (X[:, 0] * sg_ > .02) & (X[:, 1] < .62) & (X[:, 1] > .09); f = np.clip((kn[1] - X[:, 1]) / (kn[1] - an[1]), 0, 1); c = kn[None] + (an - kn)[None] * f[:, None]
+        g_ = hl(.60, .47, X[:, 1]) * hl(.13, .27, X[:, 1]); o = X - c; o[:, 0] *= 1 - BETIS[0] * g_; o[:, 2] *= 1 - np.where(o[:, 2] < 0, BETIS[1], BETIS[2]) * g_; Y = c + o
+        X[m, 0], X[m, 2] = Y[m, 0], Y[m, 2]; dx = X[:, 0] - kn[0]; dp = hl(.0, .02, X[:, 2] - kn[2]); z = np.zeros(len(X))
+        z += .0065 * gs((X[:, 1], kn[1] + .014, .024), (dx, 0, .024)) * dp - .0035 * gs((X[:, 1], kn[1] - .030, .013), (dx, 0, .030)) * dp + .0035 * gs((X[:, 1], kn[1] - .062, .015), (dx, 0, .018)) * dp
+        q = (X[:, 0] * sg_ > .02) & (np.abs(X[:, 1] - kn[1]) < .14); X[q, 2] += z[q]
+        # tungkai bawah model dasar melengkung ke belakang: digeser supaya paha, lutut, dan mata kaki segaris dari samping
+        q = (X[:, 0] * sg_ > .0) & (np.abs(X[:, 0]) < .30) & (X[:, 1] < .92); X[q, 2] += np.interp(X[q, 1], [.075, .16, .30, .44, .52, .60, .70, .82, .92], [0, .004, .012, .017, .013, .003, -.005, -.004, 0])
+    return X, W_
+BETIS = (.05, .10, .03)
+B, W = anatomi(B, W)
 badan = dict(X=B, W=W, uv=UV0, F=FV, U=FU); normB = normal(B, segitiga(FV[:]))
 
 
 # ------------------------------------------------------------------ pola futsal
 def longgar(d, f): d["X"] = d["X"] + normal(d["X"], d["T"]) * f(d["X"])[:, None]; return d
-celana = iris(celana, celana["X"][:, 1] - .635)
+celana = iris(celana, celana["X"][:, 1] - CELANA_Y)
 def lebar(X):     # celana futsal melebar ke bawah, tapi tidak menembus paha sebelah
     Y = X.copy(); s = np.sign(X[:, 0]); r = X - np.c_[s * .098, X[:, 1], np.full(len(X), .002)]; t = 1 - hl(.62, .98, X[:, 1])
     luar = np.where(r[:, 0] * s > 0, .32, .06); Y[:, 0] += r[:, 0] * luar * t; Y[:, 2] += r[:, 2] * .26 * t; return Y
 celana["X"] = lebar(celana["X"])
-jersey = longgar(jersey, lambda X: .004 + .010 * (1 - hl(1.0, 1.32, X[:, 1])) * (np.abs(X[:, 0]) < .24) + .006 * hl(.26, .36, np.abs(X[:, 0])))
+# pinggul celana selonggar ujung jersey, jadi keduanya menyambung; yang tertutup jersey tetap rapat
+celana = longgar(celana, lambda X: .004 * hl(.985, .93, X[:, 1]) * hl(.70, .84, X[:, 1])); celana["X"][:, 0] *= 1 - .025 * hl(.84, .91, celana["X"][:, 1])
+jersey = longgar(jersey, lambda X: .004 + .007 * (1 - hl(1.0, 1.32, X[:, 1])) * (np.abs(X[:, 0]) < .215) + .004 * hl(.27, .34, np.abs(X[:, 0])))
 kaki = tri(potong(badan, (np.abs(B[FV][:, :, 0]) < .3).all(1) & (B[FV][:, :, 1] < .5).all(1)))
-kaus = iris(dict(kaki, X=B + normB * .0035), .445 - B[:, 1])
-kaus = iris(kaus, kaus["X"][:, 1] - .05)
+kaus = iris(dict(kaki, X=B + normB * (-.004 + .0075 * hl(.078, .112, B[:, 1]))[:, None]), KAUSKAKI_Y - B[:, 1])      # di dalam sepatu dikecilkan supaya tidak menembus
+kaus = haluskan(kaus); kaus = iris(kaus, kaus["X"][:, 1] - .082 - .040 * hl(.012, .035, kaus["X"][:, 2]))      # telapaknya tertutup sepatu
+nk_ = normB[cKDTree(B[:nB]).query(kaus["X"])[1]]; kaus["X"] = kaus["X"] + nk_ * (.0025 * hl(KAUSKAKI_Y - .041, KAUSKAKI_Y - .035, kaus["X"][:, 1]))[:, None]      # karet di ujung atas lebih tebal
+def jahit(d):      # potongan kain yang bertemu di jahitan disatukan titiknya, jadi tidak ada celah dan bayangannya menyambung
+    ada = np.unique(d["T"]); ps = cKDTree(d["X"][ada]).query_pairs(.0012, output_type="ndarray"); ke = np.arange(len(d["X"]))
+    for a_, b_ in np.sort(ada[ps], 1)[np.argsort(np.sort(ada[ps], 1)[:, 0])]: ke[b_] = min(ke[b_], ke[a_])
+    T = ke[d["T"]]; ok = (T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2]); print("jahit", len(ps), "pasang,", int((~ok).sum()), "segitiga hilang"); return dict(d, T=T[ok], TU=d["TU"][ok])
+def jatuh(d):
+    """Ujung bawah kaus aslinya berkaret dan menggembung. Dipotong di atas lipatannya, lalu kainnya dijatuhkan lurus sampai sedikit di luar celana."""
+    dalam = 1.15; X = d["X"]; sd = lambda X: np.arctan2(X[:, 0], X[:, 2] - .012); jr = lambda X: np.hypot(X[:, 0], X[:, 2] - .012)
+    ujung = lambda a: .966 - .016 * np.cos(a); d = iris(d, X[:, 1] - ujung(sd(X)) - .020); X = d["X"].copy(); a, r = sd(X), jr(X); bn = np.linspace(-np.pi, np.pi, 73)
+    def keliling(P, y0, y1, luar):      # jari-jari per sudut, dibuat setangkup dan mulus
+        q = (P[:, 1] > y0) & (P[:, 1] < y1); a_, r_ = sd(P[q]), jr(P[q]); v = np.array([np.percentile(r_[np.abs((a_ - b_ + np.pi) % (2 * np.pi) - np.pi) < .22], luar) for b_ in bn]); v = .5 * (v + v[::-1]); v = nd.gaussian_filter1d(v[:-1], 2.0, mode="wrap"); return np.r_[v, v[0]]
+    pa = np.unique(d["T"]); atas = keliling(X[pa], dalam - .03, dalam + .03, 60); bawah = np.maximum(keliling(celana["X"][np.unique(celana["T"])], min(.930, KAUS_Y - .02), .995, 95) + .012 + .012 * np.clip(-np.cos(bn), 0, 1), atas * .935)
+    y0 = ujung(a) + .020; t = np.clip((dalam - X[:, 1]) / (dalam - y0), 0, 1); yb = KAUS_Y; X[:, 1] = np.where(X[:, 1] < dalam, dalam - t * (dalam - yb), X[:, 1]); tuju = np.interp(a, bn, atas) * (1 - t ** 1.2) + np.interp(a, bn, bawah) * t ** 1.2
+    r2 = r + (tuju - r) * hl(0, .45, t); X[:, 0], X[:, 2] = r2 * np.sin(a), .012 + r2 * np.cos(a)
+    global KELILING; KELILING = (bn, atas, bawah, dalam, yb); return dict(d, X=X)
+jersey = jatuh(jersey)
+jersey, celana = haluskan(jahit(jersey)), haluskan(jahit(celana))
+def ratakan(d, kuat, kali, titik=False):
+    """Bobot sendi (dan letak titik bila diminta) dirata-ratakan dengan tetangganya di permukaan kain, sebesar `kuat` per titik."""
+    T = d["T"]; e = np.unique(np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1), axis=0); n_ = len(d["X"]); A_ = sp.coo_matrix((np.ones(2 * len(e)), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (n_, n_)).tocsr()
+    A_ = sp.diags(1 / np.maximum(np.asarray(A_.sum(1)).ravel(), 1)) @ A_; X, W_ = d["X"].copy(), d["W"].copy(); ada = np.zeros(n_, bool); ada[T] = True; k = (kuat * ada)[:, None]
+    for _ in range(kali):
+        W_ += (A_ @ W_ - W_) * k
+        if titik: X += (A_ @ X - X) * k * .5
+    return dict(d, X=X, W=N1(W_))
+def urai(d):
+    """Lipatan lama yang tertindih di perut diurai sampai titiknya tersebar rata, tetap menempel di bentuk kaus yang jatuh lurus; lalu ujungnya bergerak bersama celana."""
+    bn, atas, bawah, dalam, yb = KELILING; T = d["T"]; e = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]); es, cn = np.unique(np.sort(e, 1), axis=0, return_counts=True); n_ = len(d["X"])
+    tepi_ = np.zeros(n_, bool); tepi_[es[cn == 1]] = True; A_ = sp.coo_matrix((np.ones(2 * len(es)), (np.r_[es[:, 0], es[:, 1]], np.r_[es[:, 1], es[:, 0]])), (n_, n_)).tocsr(); A_ = sp.diags(1 / np.maximum(np.asarray(A_.sum(1)).ravel(), 1)) @ A_
+    X = d["X"].copy(); ada = np.zeros(n_, bool); ada[T] = True; k = (.7 * hl(1.17, 1.09, X[:, 1]) * ada * ~tepi_)[:, None]; bebas = k[:, 0] > 0
+    for _ in range(400):
+        X += (A_ @ X - X) * k; a, r = np.arctan2(X[:, 0], X[:, 2] - .012), np.hypot(X[:, 0], X[:, 2] - .012); t = np.clip((dalam - X[:, 1]) / (dalam - yb), 0, 1)
+        r2 = r + (np.interp(a, bn, atas) * (1 - t ** 1.2) + np.interp(a, bn, bawah) * t ** 1.2 - r) * hl(0, .45, t); X[bebas, 0], X[bebas, 2] = (r2 * np.sin(a))[bebas], (.012 + r2 * np.cos(a))[bebas]
+    a, t = np.arctan2(X[:, 0], X[:, 2] - .012), np.clip((dalam - X[:, 1]) / (dalam - yb), 0, 1); l_ = 1 + .028 * np.sin(5 * np.abs(a) + .6) * np.sin(np.abs(a)) * hl(.35, 1, t); X[:, 0] *= l_; X[:, 2] = .012 + (X[:, 2] - .012) * l_      # lipatan lembut, sama kiri dan kanan
+    ax = np.abs(X[:, 0]); X[:, 0] *= 1 - .050 * hl(1.30, 1.14, X[:, 1]) * hl(.96, 1.10, X[:, 1]) + .035 * hl(1.22, 1.32, X[:, 1]) * hl(1.45, 1.38, X[:, 1]) * (1 - hl(.185, .215, ax)); dp_ = X[:, 2] > .012; X[:, 2] = .012 + (X[:, 2] - .012) * (1 - np.where(dp_, .17, .05) * hl(1.34, 1.14, X[:, 1]) * hl(.93, 1.06, X[:, 1]))      # dada lebar, pinggang ramping
+    pc = np.unique(celana["T"]); k = hl(1.10, .98, X[:, 1])[:, None]; dk = cKDTree(celana["X"][pc]).query(X, k=90); bt = np.exp(-(dk[0] ** 2 - dk[0][:, :1] ** 2) / .032 ** 2); wc = np.einsum("vk,vkb->vb", bt / bt.sum(1, keepdims=True), celana["W"][pc][dk[1]])
+    return dict(d, X=X, W=N1(d["W"] * (1 - k) + wc * k))
+celana = ratakan(celana, .9 * hl(.075, .03, np.abs(celana["X"][:, 0])) * hl(.80, .85, celana["X"][:, 1]), 25, True)
+def kaki_celana(d):
+    """Pipa celana mengikuti bentuk paha: rapat di depan (kain menempel di paha yang terangkat), longgar di belakang dan sisi luar (menjuntai)."""
+    X = d["X"].copy(); bn = np.linspace(-np.pi, np.pi, 49); yy = np.arange(.60, .94, .02); kulit_ = B[:nB]
+    for sg_ in (1, -1):
+        pus = lambda y: np.c_[sg_ * np.interp(y, [.60, .90], [.110, .098]), np.interp(y, [.60, .90], [.004, -.004])]
+        q = (kulit_[:, 0] * sg_ > .0) & (np.abs(kulit_[:, 0]) < .27) & (kulit_[:, 1] > .55) & (kulit_[:, 1] < .95); P = kulit_[q]; o = P[:, [0, 2]] - pus(P[:, 1]); a_, r_ = np.arctan2(o[:, 0] * sg_, o[:, 1]), np.hypot(o[:, 0], o[:, 1]); tb = np.zeros((len(yy), len(bn)))
+        for i, y in enumerate(yy):
+            w = np.exp(-((P[:, 1] - y) / .016) ** 2)[None] * np.exp(-((((a_[None] - bn[:, None]) + np.pi) % (2 * np.pi) - np.pi) / .20) ** 2); tb[i] = (w * r_[None]).sum(1) / np.maximum(w.sum(1), 1e-9)
+        m = (X[:, 0] * sg_ > 1e-4) & (X[:, 1] < .94); Y = X[m]; c = pus(Y[:, 1]); o = Y[:, [0, 2]] - c; a, r = np.arctan2(o[:, 0] * sg_, o[:, 1]), np.hypot(o[:, 0], o[:, 1]); t = hl(.87, CELANA_Y - .015, Y[:, 1])
+        dasar_ = nd.map_coordinates(tb, [np.clip((Y[:, 1] - yy[0]) / .02, 0, len(yy) - 1), (a + np.pi) / (2 * np.pi) * 48], order=1, mode="nearest")      # a: 0 depan, +90 sisi luar, 180 belakang, -90 sisi dalam
+        longgar_ = .008 + .018 * t * np.clip(-np.cos(a), 0, 1) + .010 * t * np.clip(np.sin(a), 0, 1) ** 1.5 + .004 * t * np.clip(-np.sin(a), 0, 1); lipit = .0030 * t * np.sin(6 * a + .9 + 2.5 * t) * np.clip(1.15 - np.cos(a), 0, 1)
+        dasar_ = dasar_ - .013 * np.clip(np.sin(a), 0, 1) * hl(CELANA_Y + .02, CELANA_Y + .09, Y[:, 1]); tuju = dasar_ + longgar_ + lipit; k = hl(.93, .80, Y[:, 1])      # sisi luar pinggul diratakan, kulitnya tidak ada di sini; r2 = r + (tuju - r) * k; Y[:, 0] = c[:, 0] + sg_ * r2 * np.sin(a); Y[:, 2] = c[:, 1] + r2 * np.cos(a)
+        Y[:, 0] = sg_ * np.maximum(Y[:, 0] * sg_, np.minimum(.003, np.abs(X[m, 0]))); X[m] = Y
+    return dict(d, X=X)
+def lipat(d, pilih, masuk=.0032, naik_=.011):
+    """Ujung kain dilipat ke dalam, jadi kelihatan tebal seperti jahitan sungguhan, bukan kertas."""
+    T, U, X = d["T"], d["TU"], d["X"]; es = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]); eu = np.concatenate([U[:, [0, 1]], U[:, [1, 2]], U[:, [2, 0]]]); _, iv, cn = np.unique(np.sort(es, 1), axis=0, return_inverse=True, return_counts=True)
+    b = (cn[iv.reshape(-1)] == 1) & pilih(X[es].mean(1)); es, eu = es[b], eu[b]; v = np.unique(es); ke = np.full(len(X), -1); ke[v] = np.arange(len(v)); n_ = normal(X, T)[v]; arah_ = np.zeros((len(X), 3)); cn_ = np.zeros(len(X))
+    ps = X[T[b.nonzero()[0] % len(T)]].mean(1) - X[es].mean(1)
+    for k in (0, 1): np.add.at(arah_, es[:, k], ps); np.add.at(cn_, es[:, k], 1)
+    ar = N(arah_[v]); R1 = X[v] - n_ * masuk; R2 = R1 + ar * naik_; n0 = len(X); m_ = len(v); i, j_ = es.T; a1, b1 = n0 + ke[i], n0 + ke[j_]; a2, b2 = a1 + m_, b1 + m_; ui, uj = eu.T
+    T2 = np.concatenate([T, np.c_[j_, i, a1], np.c_[j_, a1, b1], np.c_[b1, a1, a2], np.c_[b1, a2, b2]]); U2 = np.concatenate([U, np.c_[uj, ui, ui], np.c_[uj, ui, uj], np.c_[uj, ui, ui], np.c_[uj, ui, uj]])
+    return dict(d, X=np.concatenate([X, R1, R2]), W=np.concatenate([d["W"], d["W"][v], d["W"][v]]), T=T2, TU=U2)
+asal_ = np.sign(celana["X"][:, 0]) * (np.abs(celana["X"][:, 0]) > .002); celana = kaki_celana(celana)
+for _ in range(4):      # sisi dalam paha dihaluskan; kiri dan kanan tidak boleh melewati garis tengah
+    celana = ratakan(celana, .8 * hl(.065, .035, np.abs(celana["X"][:, 0])) * hl(CELANA_Y + .005, CELANA_Y + .045, celana["X"][:, 1]) * hl(.95, .90, celana["X"][:, 1]), 6, True); q = (asal_ != 0) & (celana["X"][:, 1] < .87); celana["X"][q, 0] = asal_[q] * np.maximum(celana["X"][q, 0] * asal_[q], .003)
+jersey = urai(jersey); jersey = ratakan(jersey, .9 * hl(1.20, 1.10, jersey["X"][:, 1]), 40)
+def empat(d):
+    """GLB hanya menyimpan 4 tulang per titik. Di perut ada 6, dan yang terbuang membuat garis patah: tulang punggung atas dilebur ke bawah sebelum tulang paha mulai ikut."""
+    W_ = d["W"].copy(); y = d["X"][:, 1]; a = hl(1.24, 1.10, y); b = 1 - hl(1.10, .945, y); p_, s1 = IX["pelvis"], IX["spine_01"]
+    for n_ in ("spine_02", "spine_03"): v = W_[:, IX[n_]] * a; W_[:, IX[n_]] -= v; W_[:, s1] += v
+    for n_ in ("thigh_l", "thigh_r", "calf_l", "calf_r"): v = W_[:, IX[n_]] * b * (y < 1.25); W_[:, IX[n_]] -= v; W_[:, p_] += v
+    q = np.sort(W_[y < 1.25], 1)[:, :-4].sum(1); print("bobot kelima dst di perut: terbesar", q.max().round(4)); return dict(d, W=N1(W_))
+jersey = empat(jersey)
+celana = lipat(celana, lambda P: P[:, 1] < CELANA_Y + .045)      # ujung kaus tidak dilipat: bagian dalamnya tidak pernah kelihatan
 sepatu = pasang(tempel("shoes_shoes05")); pl = pulau(sepatu["F"], len(sepatu["X"]))
 for r_ in np.unique(pl[sepatu["F"][:, 0]]): print("pulau sepatu", (pl == r_).sum(), sepatu["X"][pl == r_].min(0).round(3), sepatu["X"][pl == r_].max(0).round(3))
 rajut = np.array([sepatu["X"][pl == pl[f_[0]]][:, 1].max() > .15 for f_ in sepatu["F"]]); sepatu = tri(potong(sepatu, ~rajut)); y = sepatu["X"][:, 1]; y0 = y.min(); print("sepatu dasar", y0.round(4), "atas", y.max().round(3))
 sepatu["X"][:, 1] = np.where(y < .1, .002 + (y - y0) * (.1 - .002) / (.1 - y0), y)
 kepala = iris(tri(potong(badan, (B[FV][:, :, 1] > 1.30).all(1) & (np.abs(B[FV][:, :, 0]) < .22).all(1))), B[:, 1] - 1.40)
-lengan = iris(tri(potong(badan, (np.abs(B[FV][:, :, 0]) > .2).all(1) & (B[FV][:, :, 1] > 1.2).all(1))), np.abs(B[:, 0]) - .27)
-paha = iris(tri(potong(badan, (np.abs(B[FV][:, :, 0]) < .3).all(1) & (B[FV][:, :, 1] < .9).all(1))), .76 - B[:, 1])
-paha = iris(paha, paha["X"][:, 1] - .42)
-paha["X"] = paha["X"] - normal(paha["X"], paha["T"]) * (.016 * hl(.60, .67, paha["X"][:, 1]))[:, None]      # di balik celana dikecilkan supaya tidak menembus
+kepala = iris(kepala, np.maximum(.090 - np.abs(kepala["X"][:, 0]), kepala["X"][:, 1] - 1.60)); kepala["X"][:, 1] -= .016 * hl(.060, .085, np.abs(kepala["X"][:, 0])) * (1 - hl(1.56, 1.59, kepala["X"][:, 1]))      # bahu di balik kaus tidak perlu kulit
+lengan = iris(tri(potong(badan, (np.abs(B[FV][:, :, 0]) > .18).all(1) & (B[FV][:, :, 1] > 1.2).all(1))), np.abs(B[:, 0]) - .285)
+nl_ = normB[cKDTree(B[:nB]).query(lengan["X"])[1]]; lengan["X"] = lengan["X"] - nl_ * (.006 * (1 - hl(.335, .352, np.abs(lengan["X"][:, 0]))))[:, None]      # di dalam lubang lengan baju kulitnya dirampingkan sedikit supaya tidak menembus
+paha = iris(tri(potong(badan, (np.abs(B[FV][:, :, 0]) < .3).all(1) & (B[FV][:, :, 1] < .9).all(1))), CELANA_Y + .075 - B[:, 1])
+paha = iris(paha, paha["X"][:, 1] - KAUSKAKI_Y + .025)
+paha["X"] = paha["X"] - normal(paha["X"], paha["T"]) * (.016 * hl(CELANA_Y + .006, CELANA_Y + .050, paha["X"][:, 1]))[:, None]      # di balik celana dikecilkan supaya tidak menembus
+def haluskan_sebagian(d, pilih):
+    """Seperti haluskan, tapi hanya sisi yang dipilih; muka di perbatasan dibelah menyesuaikan, jadi tidak ada celah. Tangan sudah rapat segitiganya."""
+    T, U = d["T"], d["TU"]; ada = np.unique(T); ke = np.full(len(d["X"]), -1); ke[ada] = np.arange(len(ada)); T = ke[T]; d0 = dict(d, X=d["X"][ada], W=d["W"][ada], T=T); H = haluskan(d0); n_, m_, nu = len(ada), len(T), len(d["uv"])
+    tg = H["T"][3 * m_:]; tu = H["TU"][3 * m_:]; s = [T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]; tanda = np.stack([pilih(d0["X"][q].mean(1)) for q in s], 1); X, W_ = H["X"].copy(), H["W"].copy(); kena = np.zeros(n_, bool)
+    for k in range(3): kena[s[k][tanda[:, k]]] = True
+    X[:n_][~kena] = d0["X"][~kena]; W_[:n_][~kena] = d0["W"][~kena]; T2, U2 = [], []
+    for t, u, a, b, q in zip(T, U, tg, tu, tanda):      # a, b: titik tengah sisi 01, 12, 20
+        k = int(q.sum())
+        if k == 3: r = [((t[0], a[0], a[2]), (u[0], b[0], b[2])), ((t[1], a[1], a[0]), (u[1], b[1], b[0])), ((t[2], a[2], a[1]), (u[2], b[2], b[1])), (tuple(a), tuple(b))]
+        elif k == 0: r = [(tuple(t), tuple(u))]
+        else:
+            z = int(np.argmax(q)) if k == 1 else (int(np.argmin(q)) + 1) % 3; t, u, a, b = (np.roll(v, -z) for v in (t, u, a, b))
+            r = [((t[0], a[0], t[2]), (u[0], b[0], u[2])), ((a[0], t[1], t[2]), (b[0], u[1], u[2]))] if k == 1 else [((a[0], t[1], a[1]), (b[0], u[1], b[1])), ((t[0], a[0], a[1]), (u[0], b[0], b[1])), ((t[0], a[1], t[2]), (u[0], b[1], u[2]))]
+        for x, y in r: T2.append(x); U2.append(y)
+    print("lengan dihaluskan di siku:", m_, "->", len(T2), "segitiga"); return dict(d, X=X, W=W_, T=np.array(T2), TU=np.array(U2), uv=H["uv"])
+lengan = haluskan_sebagian(lengan, lambda P: np.abs(P[:, 0]) < .575)
 def ringan(d, sisa):
     """Kurangi segitiga; tiap sudut baru mengambil uv dan bobot dari titik lama terdekat di pulau uv yang sama."""
     import fast_simplification as fs
@@ -207,7 +396,7 @@ def ringan(d, sisa):
     for p_ in np.unique(pl2):
         q = pt == p_; tv, tu = d["T"][q].ravel(), d["TU"][q].ravel(); m_ = pl2 == p_; TU2[m_] = tu[cKDTree(d["X"][tv]).query(X2[T2[m_]].reshape(-1, 3))[1]].reshape(-1, 3)
     return dict(d, X=X2, W=d["W"][pakai][cKDTree(X).query(X2)[1]], T=T2.astype(int), TU=TU2)
-lengan = ringan(lengan, .42)
+lengan["X"] = lengan["X"] - normal(lengan["X"], lengan["T"]) * (.020 * (1 - hl(.300, .337, np.abs(lengan["X"][:, 0]))))[:, None]      # di dalam lengan baju dikecilkan
 # ------------------------------------------------------------------ perlengkapan, semuanya dari permukaan badan sendiri supaya ikut bergerak
 def lapis(pilih, tebal, *batas):      # selubung tipis di atas kulit
     d = tri(potong(badan, pilih(B[FV]).all(1))); t = tebal(B) if callable(tebal) else tebal
@@ -215,7 +404,7 @@ def lapis(pilih, tebal, *batas):      # selubung tipis di atas kulit
     for f in batas: d = iris(d, f(d["X"]))
     return d
 KAKI = lambda F: (np.abs(F[..., 0]) < .3) & (F[..., 1] < .62)
-betis = lapis(KAKI, 0, lambda X: .43 - X[:, 1], lambda X: X[:, 1] - .12)
+betis = lapis(KAKI, 0, lambda X: KAUSKAKI_Y - .015 - X[:, 1], lambda X: X[:, 1] - .12)
 telapak = lapis(KAKI, 0, lambda X: .12 - X[:, 1])
 naik = .013
 telapak_sandal = dict(telapak); tx = telapak["X"]; dipakai = np.unique(telapak["T"]); ph = cKDTree(tx[dipakai][:, [0, 2]])
@@ -224,9 +413,9 @@ telapak_sandal["X"] = tx - np.c_[0 * tx[:, :1], rongga * (1 - hl(.0, .06, tx[:, 
 kaus_pendek = lapis(KAKI, .0035, lambda X: .185 - X[:, 1], lambda X: X[:, 1] - .05)
 perban = lapis(KAKI, .0030, lambda X: .165 - X[:, 1], lambda X: X[:, 2] * 1.0 + .62 * X[:, 1] + .01, lambda X: .10 - X[:, 2])
 lutut = lapis(KAKI, .0055, lambda X: .575 - X[:, 1], lambda X: X[:, 1] - .425)
-gelang = lapis(lambda F: F[..., 0] > .55, .0045, lambda X: X[:, 0] - .690, lambda X: .752 - X[:, 0])
-sarung = lapis(lambda F: np.abs(F[..., 0]) > .60, lambda X: .0045 - .001 * hl(.86, .90, np.abs(X[:, 0])), lambda X: np.abs(X[:, 0]) - .700)
-lengan_panjang = lapis(lambda F: (np.abs(F[..., 0]) > .30) & (F[..., 1] > 1.2), lambda X: .0065 + .004 * (1 - hl(.40, .60, np.abs(X[:, 0]))), lambda X: np.abs(X[:, 0]) - .345, lambda X: .735 - np.abs(X[:, 0]))
+gelang = lapis(lambda F: F[..., 0] > .525, .0045, lambda X: X[:, 0] - .665, lambda X: .727 - X[:, 0])
+sarung = lapis(lambda F: np.abs(F[..., 0]) > .575, lambda X: .0045 - .001 * hl(.835, .875, np.abs(X[:, 0])), lambda X: np.abs(X[:, 0]) - .675)
+lengan_panjang = lapis(lambda F: (np.abs(F[..., 0]) > .275) & (F[..., 1] > 1.2), lambda X: .0030 + .0040 * hl(.345, .400, np.abs(X[:, 0])), lambda X: np.abs(X[:, 0]) - .290, lambda X: .710 - np.abs(X[:, 0]))
 alis_y = eL[1]
 bandana = lapis(lambda F: (F[..., 1] > alis_y) & (np.abs(F[..., 0]) < .2), .0060, lambda X: X[:, 1] - (alis_y + .030 - .10 * np.maximum(-(X[:, 2] - .02), 0)), lambda X: alis_y + .084 - .10 * np.maximum(-(X[:, 2] - .02), 0) - X[:, 1])
 def pita(titik, arah, lebar, tebal, W_, tutup=True):
@@ -325,7 +514,7 @@ def kepala_penuh(D):  # geseran untuk titik hasil irisan ikut nol di leher bawah
     return np.r_[D, np.zeros((len(kepala["X"]) - len(D), 3))]
 MK = {k: kepala_penuh(v) for k, v in MORF.items()}
 nk = normal(kepala["X"], kepala["T"]); nk[:len(normB)] = np.where((B[:, 1] > 1.42)[:, None], normB, nk[:len(normB)])
-npaha = normal(paha["X"], paha["T"]); npaha[:len(normB)] = np.where((B[:, 1] < .60)[:, None], normB, npaha[:len(normB)]); npaha[len(normB):] = N(normB[cKDTree(B[:nB]).query(paha["X"][len(normB):])[1]])
+paha = haluskan(paha); npaha = normal(paha["X"], paha["T"]); b_ = paha["X"][:, 1] < KAUSKAKI_Y + .015; npaha[b_] = N(normB[cKDTree(B[:nB]).query(paha["X"][b_])[1]])      # sambungan ke betis tidak terlihat
 hasil = {"kepala": jadi(kepala, MK), "lengan": jadi(lengan), "paha": jadi(paha, None, npaha), "Jersey": jadi(jersey), "Celana": jadi(celana), "Kaos kaki": jadi(kaus), "Sepatu": jadi(sepatu), "Mata": jadi(mata),
          "Bulu": jadi(bulu, {k: np.einsum("vk,vkj->vj", bulu["q"], v[bulu["r"]]) for k, v in MORF.items()}), "Gigi": jadi(gigi, {k: np.einsum("vk,vkj->vj", gigi["q"], v[gigi["r"]]) for k, v in MORF.items()})}
 hasil.update({"betis": jadi(betis), "telapak": jadi(telapak), "telapak_sandal": jadi(telapak_sandal)})
@@ -346,7 +535,7 @@ for k, o in hasil.items():
         C[:, 0], C[:, 1], C[:, 2] = ao, tp, np.clip(minyak, 0, 1)
     elif k in ("Jersey", "Celana", "Kaos kaki"):
         C[:, 0] = np.clip(P[:, 2] * 2.5 + .5, 0, 1); C[:, 1] = ao; y = P[:, 1]
-        C[:, 2] = {"Jersey": np.maximum(1 - hl(.95, 1.28, y), .8 * hl(.24, .38, np.abs(P[:, 0]))), "Celana": 1 - hl(.63, .92, y), "Kaos kaki": 0 * y}[k]
+        C[:, 2] = {"Jersey": np.maximum(1 - hl(.95, 1.28, y), .8 * hl(.215, .355, np.abs(P[:, 0]))), "Celana": 1 - hl(CELANA_Y - .02, .92, y), "Kaos kaki": 0 * y}[k]
         if k == "Jersey":      # jarak dari tepi leher, untuk kerah
             e_ = np.sort(np.concatenate([jersey["T"][:, [0, 1]], jersey["T"][:, [1, 2]], jersey["T"][:, [2, 0]]]), 1); e_, n_ = np.unique(e_, axis=0, return_counts=True); q_ = jersey["X"][np.unique(e_[n_ == 1])]; q_ = q_[(q_[:, 1] > 1.4) & (np.abs(q_[:, 0]) < .16)]
             C[:, 3] = 1 - np.clip(cKDTree(q_).query(P)[0] / .05, 0, 1); print("tepi leher", len(q_), q_.min(0).round(3), q_.max(0).round(3), "punggung z", P[(np.abs(P[:, 0]) < .1) & (np.abs(P[:, 1] - 1.3) < .05), 2].min().round(3))
@@ -357,6 +546,87 @@ for k, o in hasil.items():
         elif k in ("Sandal", "Handuk"): C[:, 3] = ALAT[k]["pola"][o["asal"]]
     else: C[:, 0] = ao
     o["C"] = C
+
+# ------------------------------------------------------------------ petakan ke proporsi: letak titik, arah permukaan, dan kerangka
+KEL = {"lengan": ("upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky"), "kaki": ("thigh", "calf", "foot", "ball"), "kepala": ("Head",)}
+kol = lambda k, s_=None: [i for n_, i in IX.items() if n_.split("_")[0] in KEL[k] and (s_ is None or n_.endswith(s_))]
+bh, sk_, pg_ = (np.array(uL[k]) for k in ("bahu", "siku", "pergelangan")); LA, LB = np.linalg.norm(sk_ - bh), np.linalg.norm(pg_ - sk_)
+# tubuh: skala lebar, tengah dan tebal menurut tinggi (kolom kiri = ukuran asal)
+bx_ = kurva([.80, .95, 1.15, 1.33, 1.40, 1.456, 1.53, 1.58], [.88, uB["pinggul_lebar"] / .353, uB["pinggang_lebar"] / .287, uB["dada_lebar"] / .365, .985, bh[0] / BAHU, 1.0, UK["leher"]["lebar"] / .118])
+bz0 = kurva([.85, .985, 1.15, 1.355, 1.456, 1.53, 1.57], [.014, .011, .035, .0285, .011, .016, .030]); bz1 = kurva([.85, .985, 1.15, 1.355, 1.456, 1.53, 1.57], [.010, .004, .010, 0, -.0195, -.012, .003])
+bzk = kurva([.85, .985, 1.15, 1.355, 1.456, 1.53, 1.57], [1.0, uB["pinggul_tebal"] / .2175, uB["pinggang_tebal"] / .187, uB["dada_tebal"] / .243, .95, .96, UK["leher"]["tebal"] / .122])
+def peta_badan(X): y = X[:, 1]; return np.c_[X[:, 0] * bx_(y), KY(y), bz1(y) + bzk(y) * (X[:, 2] - bz0(y))]
+def peta_kepala(X): return np.c_[X[:, 0] * SKEP, UK["kepala"]["dagu_y"] + SKEP * (X[:, 1] - DAGU), UK["kepala"]["pusat_z"] + SKEP * (X[:, 2] - .049)]
+Yk = [.04, .15, .34, .42, .54, .66, .74, .90]; hx, lx, mx = uK["pinggul"], uK["lutut"], uK["mata_kaki"]
+kx0, kz0 = kurva(Yk, [.1175, .1295, .1300, .1310, .1200, .1000, .1055, .0980]), kurva(Yk, [-.026, -.029, -.028, -.0265, -.005, .005, .009, .014])
+kx1, kz1 = kurva(Yk, [mx[0], mx[0], mx[0] + .002, mx[0] + .003, lx[0], lx[0] - .003, hx[0] - .002, hx[0] - .003]), kurva(Yk, [mx[2], mx[2] - .001, -.002, .002, lx[2] + .004, .027, .024, .010])
+kxk, kzk = kurva(Yk, [uK["telapak_lebar"] / .1, uK["mata_kaki_tebal"] / .053, uK["betis"] / .118, uK["betis"] / .130, uK["lutut_tebal"] / .108, .98, uK["paha_tengah"] / .172, uK["paha_atas"] / .185]), kurva(Yk, [.951, uK["mata_kaki_tebal"] / .077, uK["betis"] / .134, uK["betis"] / .137, uK["lutut_tebal"] / .122, .94, uK["paha_tengah"] / .180, .97])
+def peta_kaki(X, sg):
+    x, y, z = X[:, 0] * sg, X[:, 1], X[:, 2]; a, b_ = kx0(y), kx1(y); dalam = np.minimum(kxk(y), b_ / a); r = x - a; t = hl(-.02, .02, r); Q = np.c_[sg * (b_ + r * (dalam * (1 - t) + kxk(y) * t)), KY(y), kz1(y) + kzk(y) * (z - kz0(y))]
+    f = hl(.16, .09, y); Q[:, 2] = Q[:, 2] * (1 - f) + f * (uK["tumit_z"] + (uK["ujung_z"] - uK["tumit_z"]) / .2787 * (z + .0938)); return Q
+ax1 = kurva([BAHU, .463, .737, .9445], [bh[0], bh[0] + LA, bh[0] + LA + LB, bh[0] + LA + LB + uL["tangan_panjang"]]); ay0, az0 = kurva([BAHU, .463, .737], [1.456, 1.451, 1.451]), kurva([BAHU, .463, .737], [.016, .009, .014])
+XL = [.16, .22, .325, .46, .535, .715, .80]; aky, akz = kurva(XL, [1.0, .97, uL["bisep"] / .118, uL["siku_tebal"] / .0925, uL["lengan_bawah"] / .096, uL["pergelangan_tebal"][0] / .041, .93]), kurva(XL, [.97, .94, uL["bisep"] / .122, uL["siku_tebal"] / .0925, uL["lengan_bawah"] / .088, uL["pergelangan_tebal"][1] / .0535, .93])
+def peta_lengan(X, sg): x = X[:, 0] * sg; ke = np.where(x < BAHU, bh[0] + (x - BAHU), ax1(x)); g_ = np.where(x > .737, .737, x); return np.c_[sg * ke, bh[1] + aky(x) * (X[:, 1] - ay0(g_)), bh[2] + akz(x) * (X[:, 2] - az0(g_))]
+def proporsi(X, W_):
+    """Ukuran asal -> ukuran proporsi.json, lengan masih terentang."""
+    lg, kp = {s_: W_[:, kol("lengan", s_)].sum(1) for s_ in ("_l", "_r")}, W_[:, kol("kepala")].sum(1); kk = {s_: W_[:, kol("kaki", s_)].sum(1) for s_ in ("_l", "_r")}
+    P = peta_badan(X) * (1 - kp - sum(lg.values()) - sum(kk.values()))[:, None] + peta_kepala(X) * kp[:, None]
+    for s_, sg in (("_l", 1), ("_r", -1)): P += peta_lengan(X, sg) * lg[s_][:, None] + peta_kaki(X, sg) * kk[s_][:, None]
+    return P
+# sikap A: lengan diturunkan dari bahu, siku sedikit menekuk. Memakai kuaternion ganda supaya bahu tidak kempis.
+def ku(a, b_): a, b_ = N(np.array(a, float)), N(np.array(b_, float)); return N(np.r_[1 + a @ b_, np.cross(a, b_)])
+def kali(p, q): w, v, w2, v2 = p[..., :1], p[..., 1:], q[..., :1], q[..., 1:]; return np.concatenate([w * w2 - (v * v2).sum(-1, keepdims=True), w * v2 + w2 * v + np.cross(v, v2)], -1)
+def putar_ku(q, v): return v + 2 * np.cross(q[..., 1:], np.cross(q[..., 1:], v) + q[..., :1] * v)
+def dua_ku(q, pusat, ke): t = np.r_[0, np.array(ke) - putar_ku(q, np.array(pusat))]; return q, .5 * kali(t, q)
+SIKAP = {}
+for s_, sg in (("_l", 1), ("_r", -1)):
+    m_ = np.array([sg, 1, 1]); a, b_, c = bh * m_, sk_ * m_, pg_ * m_; T1 = a + [sg * LA, 0, 0]
+    SIKAP["upperarm" + s_] = dua_ku(ku([sg, 0, 0], b_ - a), a, a); SIKAP["lowerarm" + s_] = dua_ku(ku([sg, 0, 0], c - b_), T1, b_)
+def sikap_a(P, W_):
+    r, d = np.zeros((len(P), 4)), np.zeros((len(P), 4)); sisa = np.ones(len(P))
+    for n_, (q, e) in SIKAP.items():
+        w = W_[:, IX[n_]] if n_[:5] == "upper" else W_[:, [i for i in kol("lengan", n_[-2:]) if i != IX["upperarm" + n_[-2:]]]].sum(1); r += w[:, None] * q; d += w[:, None] * e; sisa -= w
+    r[:, 0] += sisa; l_ = np.linalg.norm(r, axis=1, keepdims=True); r, d = r / l_, d / l_; k = r * [1, -1, -1, -1]; return putar_ku(r, P) + 2 * kali(d, k)[:, 1:], r
+def pindah(o, kulit=True):
+    P = o["P"]; h = dict(o); h.setdefault("P0", P)
+    if not kulit: h["P"] = peta_kepala(P); return h
+    f = lambda X: sikap_a(proporsi(X, o["W"]), o["W"]); h["P"], q = f(P)
+    kn, inv = np.unique(P.round(6), axis=0, return_inverse=True); inv = inv.reshape(-1); T = inv[o["T"]]; Q = np.zeros((len(kn), 3)); Q[inv] = h["P"]
+    n0, n1 = normal(kn, T)[inv], normal(Q, T)[inv]; h["N"] = N(putar_ku(q, o["N"]) + n1 - putar_ku(q, n0))
+    if "M" in o: h["M"] = {k: (f(P + a)[0] - h["P"], b_) for k, (a, b_) in o["M"].items()}
+    # engsel pinggul di proporsi ini lebih rendah: kain dan kulit di atasnya ikut panggul, bukan paha
+    y = h["P"][:, 1]; W2 = o["W"].copy(); b_ = 1 - hl(uK["pinggul"][1] + .015, uK["pinggul"][1] + .115, y)
+    for n_ in ("thigh_l", "thigh_r"): v = W2[:, IX[n_]] * (1 - b_); W2[:, IX[n_]] -= v; W2[:, IX["pelvis"]] += v
+    # otot bahu: kulit di antara badan dan lengan atas ikut tulang yang berputar setengahnya, jadi isinya tidak kempis saat lengan diangkat
+    O2 = np.zeros((len(W2), 6))
+    for k, s_ in enumerate(("_l", "_r")):
+        ln = np.array([n.endswith(s_) and n.split("_")[0] in ("upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky") for n in TULANG]); t0 = W2[:, ln].sum(1); X = h["P0"]
+        # porsi lengan di sekitar sendi dari satu rumus halus untuk kulit, kaus, dan lengan panjang: tidak ada lapisan yang saling menembus
+        x, y, z = X[:, 0] * (1 if k == 0 else -1), X[:, 1], X[:, 2]; c_ = .206 + .034 * hl(1.43, 1.36, y) + .055 * hl(1.37, 1.28, y); d_ = .080 + .030 * hl(.02, .07, z) * hl(1.50, 1.44, y); e_ = .080 + .030 * hl(1.43, 1.38, y)
+        t = np.where(x < c_, .5 * np.clip((x - c_ + d_) / d_, 0, 1) ** 2, 1 - .5 * np.clip((c_ + e_ - x) / e_, 0, 1) ** 2); dekat = (x > .04) & (x < .34) & (y > 1.2); t = np.where(dekat, t, t0)
+        kos = (t0 < 1e-6) & (t > 0); W2[kos, IX["upperarm" + s_]] = 1; pen = (t0 > 1 - 1e-6) & (t < 1); W2[pen, IX["clavicle" + s_]] = 1
+        W2[:, ln] *= (t / np.where(kos, 1, np.maximum(t0, 1e-9)))[:, None]; W2[:, ~ln] *= ((1 - t) / np.where(pen, 1, np.maximum(1 - t0, 1e-9)))[:, None]
+        O2[:, k] = 2 * t * (1 - t); W2[:, ln] *= t[:, None]
+        b_ = t > 0; W2[np.ix_(b_, ~ln)] *= (1 - t[b_])[:, None]
+        # sepanjang lengan atas puntirannya bertahap: di dekat bahu dibatasi, di dekat siku penuh
+        v = np.clip((x - .300) / .145, 0, 1); i = IX["upperarm" + s_]; u = W2[:, i].copy(); W2[:, i] = u * v * v; O2[:, 4 + k] = u * 2 * v * (1 - v); O2[:, 2 + k] = u * (1 - v) ** 2
+    h["W"] = np.concatenate([W2, O2], 1); return h
+IND = {n: np.linalg.inv(IBM_DASAR[i].reshape(4, 4).T) for n, i in IX.items()}; BARU = {}
+for n_, i in IX.items():
+    M_ = IND[n_].copy(); p = M_[None, :3, 3].copy(); w = np.eye(len(TULANG))[[i]]; b_, s_ = n_.split("_")[0], n_[-2:]; sg = -1 if s_ == "_r" else 1; tepat = {"thigh": "pinggul", "calf": "lutut", "foot": "mata_kaki"}
+    if n_ == "root": BARU[n_] = M_; continue
+    if b_ in KEL["lengan"]: P_, q = sikap_a(peta_lengan(p, sg), w); M_[:3, :3] = np.stack([putar_ku(q[0], M_[:3, k]) for k in range(3)], 1); M_[:3, 3] = P_[0]
+    elif b_ in tepat: M_[:3, 3] = np.array(uK[tepat[b_]]) * [sg, 1, 1]
+    elif b_ in KEL["kaki"]: M_[:3, 3] = peta_kaki(p, sg)[0]; M_[1, 3] = p[0, 1]      # tinggi sendi jari tetap: telapaknya tetap di lantai
+    elif b_ in KEL["kepala"]: M_[:3, 3] = peta_kepala(p)[0]
+    else:
+        M_[:3, 3] = peta_badan(p)[0]
+        if b_ == "pelvis": M_[1, 3] = uB["panggul_y"]; M_[2, 3] = 0
+        elif b_ == "clavicle": M_[1, 3] = uB["bahu_dalam_y"]
+        elif b_ == "neck": M_[1, 3] = UK["leher"]["dasar_y"] + .01
+    BARU[n_] = M_
+IBM = np.array([np.linalg.inv(BARU[n]).T.ravel() for n in TULANG])
+print("SENDI", {n: BARU[n][:3, 3].round(3).tolist() for n in ("pelvis", "spine_01", "spine_03", "neck_01", "Head", "clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "middle_04_leaf_l", "thigh_l", "calf_l", "foot_l", "ball_l")})
 
 # ------------------------------------------------------------------ tulis GLB
 class Tulis:
@@ -371,6 +641,11 @@ class Tulis:
         if n not in s.nm: s.nm[n] = len(s.mat); s.mat.append({"name": n, "pbrMetallicRoughness": {"metallicFactor": 0}})
         return s.nm[n]
     def prim(s, o, mat, kulit=True):
+        o = pindah(o, kulit)
+        if mat == "Jersey":      # arah permukaan di dekat ujung kaus diratakan: rompi digembungkan menurut arah ini, tepinya tidak boleh bergerigi
+            y = o["P"][:, 1]; kn, inv = np.unique(o["P"].round(6), axis=0, return_inverse=True); inv = inv.reshape(-1); n_ = np.zeros_like(kn); np.add.at(n_, inv, o["N"]); n_ = N(n_)
+            for _ in range(3): j_, ix = cKDTree(kn).query(kn, k=14); n_ = N((n_[ix] * np.exp(-(j_ / .014) ** 2)[..., None]).sum(1))
+            b_ = (1 - hl(y.min() + .015, y.min() + .060, y))[:, None]; o["N"] = N(o["N"] * (1 - b_) + n_[inv] * b_)
         A = {"POSITION": s.a(o["P"].astype("f"), "VEC3", True), "NORMAL": s.a(N(o["N"]).astype("f"), "VEC3"), "TEXCOORD_0": s.a(o["UV"].astype("f"), "VEC2")}
         if mat in ("Jersey", "Celana", "Kaos kaki") or mat in ALAT: A["TEXCOORD_1"] = s.a(o.get("P0", o["P"])[:, :2].astype("f"), "VEC2")
         if "C" in o: A["COLOR_0"] = s.a((np.clip(o["C"], 0, 1) * 255 + .5).astype("B"), "VEC4", norm=True)
@@ -396,11 +671,21 @@ def ubah(o, D):      # ukuran badan lain: geser titik menurut titik badan terdek
     return dict(o, P=P2, N=N(o["N"] + n1 - n0), P0=o["P"])
 G2 = Tulis(); nodes = [dict(n_) for n_ in G["nodes"]]
 lama = [i for i, n_ in enumerate(nodes) if "mesh" in n_]; rig = next(i for i, n_ in enumerate(nodes) if n_["name"] == "Rig")
-buang = set(lama); ganti = {}; baru = []
+buang = set(lama) | {i for i, n_ in enumerate(nodes) if n_["name"] in OTOT}; ganti = {}; baru = []
 for i, n_ in enumerate(nodes):
     if i not in buang: ganti[i] = len(baru); baru.append(n_)
+from scipy.spatial.transform import Rotation
+ortu = {c: i for i, n_ in enumerate(nodes) for c in n_.get("children", [])}
+for i_ in SK["joints"]:      # letak tulang di simpul mengikuti kerangka baru
+    n_ = nodes[i_]; o_ = nodes[ortu[i_]]["name"] if i_ in ortu else ""
+    if o_ in BARU: L4 = np.linalg.inv(BARU[o_]) @ BARU[n_["name"]]; n_["translation"] = [float(x) for x in L4[:3, 3]]; n_["rotation"] = [float(x) for x in Rotation.from_matrix(L4[:3, :3]).as_quat()]; n_.pop("scale", None)
 for n_ in baru:
     if "children" in n_: n_["children"] = [ganti[c] for c in n_["children"] if c in ganti]
+sendi_otot = []
+for o_, s_ in zip(OTOT, ("_l", "_r") * 3):      # letaknya sama dengan lengan atas, induknya selangka; diputar oleh scripts/otot.gd
+    a_ = next(n_ for n_ in baru if n_["name"] == "upperarm" + s_); c_ = next(n_ for n_ in baru if n_["name"] == "clavicle" + s_)
+    baru.append({"name": o_, "translation": a_["translation"], "rotation": a_["rotation"]}); c_["children"].append(len(baru) - 1); sendi_otot.append(len(baru) - 1)
+IBM = np.concatenate([IBM, IBM[[IX["upperarm_l"], IX["upperarm_r"]] * 3]])
 def simpul(nama, prims, morf=None):
     m_ = {"name": nama, "primitives": prims}
     if morf: m_["extras"] = {"targetNames": morf}; m_["weights"] = [0.0] * len(morf)
@@ -411,7 +696,7 @@ simpul("Kaus", [G2.prim(hasil["Kaos kaki"], "Kaos kaki")])
 simpul("Sepatu", [G2.prim(hasil["Sepatu"], "Sepatu")])
 simpul("Mata", [G2.prim(hasil["Mata"], "Mata")])
 simpul("Rinci", [G2.prim(hasil["Bulu"], "Bulu"), G2.prim(hasil["Gigi"], "Gigi")], list(MORF))
-skin = {"name": SK.get("name", "Rig"), "joints": [ganti[i] for i in SK["joints"]], "inverseBindMatrices": G2.a(IBM.astype("f"), "MAT4")}
+skin = {"name": SK.get("name", "Rig"), "joints": [ganti[i] for i in SK["joints"]] + sendi_otot, "inverseBindMatrices": G2.a(IBM.astype("f"), "MAT4"), "extras": {"dasar": [round(float(x), 7) for x in IBM_DASAR.ravel()]}}
 anim = []       # klip yang tersimpan di GLB (kepalan tangan) ikut dibawa
 for an in G.get("animations", []):
     sm = [{"input": G2.a(akses(x["input"]).ravel().copy(), "SCALAR"), "output": G2.a(akses(x["output"]).copy(), G["accessors"][x["output"]]["type"]), "interpolation": x.get("interpolation", "LINEAR")} for x in an["samplers"]]
@@ -499,8 +784,29 @@ for f, n_ in (("skin_young_asian_male.jpg", "kulit_a"), ("skin_young_african_mal
 rng = np.random.default_rng(4); pori = nd.gaussian_filter(rng.normal(size=(L_, L_)), .9, mode="wrap"); pori = -np.clip(pori / pori.std() - .6, 0, 2.5)
 h = (nd.gaussian_filter(lum, .8) - nd.gaussian_filter(lum, 9)) * 26 + pori * .22; h = nd.gaussian_filter(h, .5) * (1 - .7 * nd.gaussian_filter(nd.binary_dilation(d_kaki, iterations=10).astype("f"), 3)) * nd.gaussian_filter(pakai.astype("f"), 3)
 gx, gy = nd.sobel(h, 1) / 8, nd.sobel(h, 0) / 8; nn = N(np.dstack([-gx, gy, np.ones_like(h)])); Image.fromarray(((nn * .5 + .5) * 255 + .5).astype("u1")).save(T_ + "kulit_n.png")
-gambar("outfit_male_casualsuit06_normal.jpg").save(T_ + "kain_n.png")
-gambar("outfit_shoes05.jpg").save(T_ + "sepatu.jpg", quality=93); gambar("eyes_brown.png", "RGB", 512).save(T_ + "mata.jpg", quality=95)
+kn = np.asarray(gambar("outfit_male_casualsuit06_normal.jpg", "RGB"), "f"); hk = kn.shape[0]      # bahan celananya jeans: jahitan saku dan ikat pinggang dilebur, lipatan besarnya tetap
+isi_ = Image.new("L", (hk, hk)); from PIL import ImageDraw; dr_ = ImageDraw.Draw(isi_)
+for t_ in celana["TU"]: dr_.polygon([(float(u_) * hk, (1 - float(v_)) * hk) for u_, v_ in celana["uv"][t_]], fill=255, outline=255)
+mk_ = np.asarray(isi_, "f") / 255; bk_ = nd.gaussian_filter(mk_, hk / 150); lb_ = np.dstack([nd.gaussian_filter(kn[..., k] * mk_, hk / 150) / np.maximum(bk_, 1e-3) for k in range(3)])
+mk2 = nd.gaussian_filter(nd.binary_dilation(mk_ > .5, iterations=6).astype("f"), 2)[..., None]; kn = kn * (1 - mk2) + lb_ * mk2
+for d_ in (jersey, celana): [dr_.polygon([(float(u_) * hk, (1 - float(v_)) * hk) for u_, v_ in d_["uv"][t_]], fill=255, outline=255) for t_ in d_["TU"]]
+jrk = nd.distance_transform_edt(np.asarray(isi_) > 127); tp = hl(0, hk / 45, jrk)[..., None]      # di jahitan antar potongan lipatannya memudar, jadi terang-gelapnya menyambung
+Image.fromarray(np.clip(np.array([128., 128, 255]) * (1 - tp) + kn * tp, 0, 255).astype("u1")).save(T_ + "kain_n.png")
+# sepatu futsal rancangan sendiri, dilukis menurut letak titiknya di sepatu (bukan foto merek). Yang terang ikut warna pilihan pemain, yang gelap tetap karet.
+hs = hasil["Sepatu"]; ks = hs["P"][:, 0] > 0; Pk = hs["P"].copy(); Pk[:, 0] = np.abs(Pk[:, 0]); zb = np.linspace(Pk[:, 2].min(), Pk[:, 2].max(), 24)
+xt = np.array([(lambda q: (q.min() + q.max()) / 2)(Pk[np.abs(Pk[:, 2] - z_) < .012][:, 0]) for z_ in zb]); Pk[:, 0] -= np.interp(Pk[:, 2], zb, xt)
+rs, ads = raster(hs, np.c_[Pk, N(hs["N"])], L_); ax, y, z, ny = rs[..., 0], rs[..., 1], rs[..., 2], rs[..., 4]; halus_ = lambda a, b, x: hl(a, b, x)
+rng2 = np.random.default_rng(9); serat = nd.gaussian_filter(rng2.normal(size=(L_, L_)), 1.1); serat /= serat.std(); anyam = .5 + .5 * np.sin(z * 2600) * np.sin((y + ax) * 2600)
+c_ = .80 + .035 * serat + .05 * anyam * halus_(.035, .055, y)
+ujung_ = halus_(.128, .134, z - .35 * np.clip(y - .03, 0, 1)); tumit_ = 1 - halus_(-.052, -.046, z + .30 * (y - .05)); c_ = c_ * (1 - .16 * ujung_) * (1 - .30 * tumit_)      # pelindung ujung dan tumit
+for g_ in (z - .35 * np.clip(y - .03, 0, 1) - .131, z + .30 * (y - .05) + .049): c_ = c_ * (1 - .45 * np.exp(-(g_ / .0011) ** 2)) * (1 - .22 * np.exp(-((np.abs(g_) - .0042) / .0006) ** 2) * (np.sin(y * 3200 + ax * 3200) > -.2))      # sambungan dan jahitan
+sg_ = (y - .026) / .058; lb_ = .017 * (1 - .75 * np.clip(sg_, 0, 1)); gs_ = np.abs(z - (.004 + .050 * sg_ + .010 * np.where(sg_ > .5, 1, -1) * (1 - 2 * np.abs(np.mod(sg_, 1) - .5)))) - lb_; kilat_ = (1 - halus_(-.0006, .0006, gs_)) * (np.abs(ax) > .020) * halus_(.024, .026, y) * (1 - halus_(.082, .085, y))
+c_ = c_ * (1 - kilat_) + .085 * kilat_
+lidah = (1 - halus_(.0165, .0185, np.abs(ax))) * halus_(.030, .036, z) * (1 - halus_(.108, .114, z)) * (ny > .2); tali_ = np.clip(np.cos((z - .037) * 2 * np.pi / .0135) * 1.6, 0, 1) * (np.abs(ax) < .0165); c_ = c_ * (1 - lidah) + lidah * (.10 + tali_ * (.86 + .06 * np.sin((ax + z) * 5200)))
+kerah_ = halus_(.088, .092, y) * (z < .055); c_ = c_ * (1 - kerah_) + kerah_ * (.105 + .012 * serat)
+sol = 1 - halus_(.0205, .0220, y); garis_ = np.exp(-((y - .0245) / .0011) ** 2); alur = (np.abs(np.mod(z * 95 + 1.6 * np.abs(ax) * 40, 1) - .5) < .16) * (ny < -.5); c_ = c_ * (1 - sol) + sol * (.095 + .015 * serat * .5 - .05 * alur); c_ = c_ * (1 - .5 * garis_)
+c_ = np.clip(c_ * (.86 + .14 * halus_(.02, .06, y)), .02, 1); _, tdk = nd.distance_transform_edt(~ads, return_indices=True); c_ = c_[tdk[0], tdk[1]]
+Image.fromarray((np.clip(np.dstack([c_, c_, c_]), 0, 1) ** (1 / 2.2) * 255).astype("u1")).save(T_ + "sepatu.jpg", quality=93); gambar("eyes_brown.png", "RGB", 512).save(T_ + "mata.jpg", quality=95)
 gambar("eyelashes_eyelashes01.png", "RGBA", 512).save(T_ + "bulu.png"); gambar("teeth_teeth_base.png", "RGB", 512).save(T_ + "gigi.jpg", quality=92)
 for k in RAMBUT:     # warna rambut diatur di permainan; yang disimpan helai terang-gelapnya
     g_ = np.asarray(gambar("hair_%s.%s" % (k, "png" if os.path.exists(ARA + "textures/hair_%s.png" % k) else "jpg"), "RGBA", 1024), "f") / 255; l_ = g_[..., :3].mean(-1); m_ = g_[..., 3] > .5; a_, b_ = np.percentile(l_[m_], [2, 98]); l_ = np.clip((l_ - a_) / (b_ - a_), 0, 1) * .85 + .15

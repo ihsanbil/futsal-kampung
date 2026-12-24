@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode cull_disabled;
 #include "res://shaders/warna.gdshaderinc"
 #include "res://shaders/kain.gdshaderinc"
+#include "res://shaders/cetak.gdshaderinc"
 
 uniform sampler2D kain : filter_linear_mipmap, repeat_enable;   // r lipatan, g anyaman, b lipatan lembut
 uniform sampler2D lipatan : hint_normal, filter_linear_mipmap;
@@ -30,6 +31,9 @@ void vertex() {
 
 void fragment() {
 	vec3 c = warna_kain(lurus(warna), lurus(aksen), bagian, motif, diam, COLOR.a);
+	if (bagian == 0) {
+		c = cetak_kain(c, diam);
+	}
 	vec2 uv = vec2(diam.x + diam.z * 0.8 * sign(diam.x), diam.y) * 14.0;
 	c *= 0.93 + 0.14 * texture(kain, uv).g;
 	if (bagian == 2) {

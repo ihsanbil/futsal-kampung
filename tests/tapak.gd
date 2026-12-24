@@ -25,6 +25,11 @@ func _ready() -> void:
 	r.tulang = ["ball_l", "ball_r"]
 	p.lirik.get_parent().add_child(r)
 	var gagal := 0
+	# tulang bantu lengan harus dihitung paling akhir; kalau tidak, bahunya tertinggal satu bingkai atau kempis
+	var urut: Array = p.lembut.get_parent().get_children().filter(func(x) -> bool: return x is SkeletonModifier3D and x != r)
+	if urut.is_empty() or urut[-1].name != "Otot":
+		gagal += 1
+		print("GAGAL pengubah kerangka terakhir bukan Otot: ", urut)
 	for bawa in [false, true]:
 		for arah in ([Vector2(0, 1)] if bawa else [Vector2(0, 1), Vector2(1, 0), Vector2(0, -1), Vector2(0.7, 0.7), Vector2(0.7, -0.7)]):
 			for laju in ([1.4, 2.5, 3.5, 4.7, 6.4] if arah.y == 1.0 else [1.0, 2.2, 3.4]):

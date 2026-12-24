@@ -6,10 +6,12 @@ extends CanvasLayer
 signal kembali             # tombol B di menu
 
 const UI = preload("res://scripts/ui.gd")
+const Stik = preload("res://scripts/stik.gd")
 const GRUP := "pilihan"    # tombol dan kolom menu yang bisa dipilih
 
 var aktif := false
 var ps := false            # tombolnya bergambar silang, kotak, segitiga
+var tangkap := Callable()  # layar Atur sedang menunggu satu tombol untuk dijadikan fungsi baru
 var _alat := -1
 var _kotak := Rect2()      # tempat pilihan terakhir; menu sering ditata ulang dan pilihannya harus tetap
 var _bingkai := Control.new()
@@ -49,6 +51,18 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventJoypadButton and e.pressed or e is InputEventJoypadMotion and absf(e.axis_value) > 0.5 and (e.axis < JOY_AXIS_TRIGGER_LEFT or e.axis_value > 0.0):
 		if not aktif:
 			_nyala(e.device)
+		if tangkap.is_valid():
+			var n := ""
+			if e is InputEventJoypadButton:
+				n = Stik.TOMBOL.get(e.button_index, "")
+			elif e.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+				n = "RT" if e.axis == JOY_AXIS_TRIGGER_RIGHT else "LT"
+			if n != "":
+				var cb := tangkap
+				tangkap = Callable()
+				cb.call(n)
+			get_viewport().set_input_as_handled()
+			return
 		if e is InputEventJoypadButton and e.button_index == JOY_BUTTON_B and not menu().is_empty():
 			var f := get_viewport().gui_get_focus_owner()
 			if f is LineEdit and f.is_editing():
@@ -125,7 +139,7 @@ func lambang(ci: CanvasItem, tombol: String, c: Vector2, r: float) -> void:
 			"Y":
 				ci.draw_polyline(PackedVector2Array([c + Vector2(0, -q), c + Vector2(q, q * 0.75), c + Vector2(-q, q * 0.75), c + Vector2(0, -q)]), Color("6fd0a8"), 2.5, true)
 		return
-	var t: String = {"RB": "R1", "LB": "L1"}.get(tombol, tombol) if ps else tombol
+	var t: String = {"RB": "R1", "LB": "L1", "RT": "R2", "LT": "L2"}.get(tombol, tombol) if ps else tombol
 	var sz := int(r * (1.25 if t.length() == 1 else 0.95))
 	var f := UI.badan(800)
 	ci.draw_string(f, c + Vector2(-f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x * 0.5, sz * 0.36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color.WHITE)

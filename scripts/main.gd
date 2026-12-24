@@ -28,11 +28,19 @@ const PERAN := ["Kiper", "Fixo", "Ala kiri", "Ala kanan", "Pivo"]
 const LAPANGAN_NAMA := {"gang": "Gang sore", "gang_malam": "Gang malam", "gor": "GOR", "arena": "Arena nasional"}
 
 ## Layar yang sudah berdiri sendiri di scripts/layar.
-const LAYAR := {"atur": preload("res://scripts/layar/atur.gd"), "grafis": preload("res://scripts/layar/grafis.gd")}
-const TAB_ATUR := ["Permainan", "Tombol", "Grafis"]
+const LAYAR := {"atur": preload("res://scripts/layar/atur.gd"), "kontrol": preload("res://scripts/layar/kontrol.gd"),
+	"stik": preload("res://scripts/layar/stik.gd"), "grafis": preload("res://scripts/layar/grafis.gd")}
+const TAB_ATUR := ["Permainan", "Tombol", "Stik", "Grafis"]
+var stik_menunggu := ""      # fungsi stik yang sedang menunggu tombol barunya
 
 func buka_atur(i: int) -> void:
-	show_screen(["atur", "tombol", "grafis"][i])
+	show_screen(["atur", "kontrol", "stik", "grafis"][i])
+
+## Main bebas sebentar untuk merasakan tombolnya, lalu kembali ke layar pengaturannya.
+func coba_kontrol(kembali: String) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	start_match({"mode": "laga", "lapangan": "gang", "coba": true, "kembali": kembali, "babak_detik": 600.0, "tim": [Data.tim_laga(Data.tim), Data.tim_laga(Data.lawan(1, 2, rng))]})
 
 var _bg: Node3D = null
 var _bg_venue := ""
@@ -89,7 +97,7 @@ func _mundur() -> void:
 		if _match.state != "end":
 			_match.toggle_pause()
 	elif _last_screen != "beranda":
-		show_screen("atur" if _last_screen in ["kamera", "tombol", "taktik"] else "beranda")
+		show_screen({"kamera": "atur", "tombol": "kontrol"}.get(_last_screen, "beranda"))
 	else:
 		Data.simpan()
 		get_tree().quit()
@@ -1722,7 +1730,7 @@ func _scr_tombol() -> void:
 	_arahkan_kamera("kamera")
 	var t := TataTombol.new()
 	t.set_meta("diam", true)
-	t.selesai.connect(show_screen.bind("atur"))
+	t.selesai.connect(show_screen.bind("kontrol"))
 	_screen.add_child(t)
 
 func _scr_kamera() -> void:

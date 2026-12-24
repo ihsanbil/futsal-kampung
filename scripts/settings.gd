@@ -17,6 +17,10 @@ var penonton := 2        # 0 sedikit, 1 sedang, 2 ramai
 var halus_tepi := true
 var otomatis := true     # turun naik sendiri mengikuti kesanggupan HP (lancar.gd)
 var hemat_baterai := false      # menu cukup 30 fps
+var pad_tombol := {"oper": "A", "umpan": "B", "tembak": "X", "terobos": "Y", "lari": "RB", "gocek": "RT", "ganti": "LB"}
+var petunjuk_pad := true
+var tembus := 1.0        # terangnya tombol layar
+var stik_diam := false   # stik layar diam di tempatnya, tidak mengikuti jempol
 var ganti_otomatis := 1  # pindah pemain sendiri saat bertahan: 0 mati, 1 sedang, 2 cepat
 var pindahan := false
 var tangga := 0          # anak tangga terakhir lancar.gd
@@ -73,6 +77,12 @@ func load_settings() -> void:
 			besar[n] = clampf(v.z, 0.6, 1.8)
 			if v.x >= 0.0:
 				letak[n] = Vector2(clampf(v.x, 0.0, 1.0), clampf(v.y, 0.0, 1.0))
+	petunjuk_pad = bool(c.get_value("main", "petunjuk_pad", true))
+	stik_diam = bool(c.get_value("main", "stik_diam", false))
+	tembus = clampf(float(c.get_value("main", "tembus", 1.0)), 0.3, 1.0)
+	var pt = c.get_value("main", "pad_tombol", {})
+	if pt is Dictionary and pt.size() == pad_tombol.size() and pt.keys().all(func(x) -> bool: return pad_tombol.has(x)) and pt.values().all(func(x) -> bool: return x is String):
+		pad_tombol = pt
 	ganti_otomatis = clampi(int(c.get_value("main", "ganti_otomatis", 1)), 0, 2)
 	if c.has_section("grafis"):
 		for k in KUNCI_GRAFIS:
@@ -109,6 +119,8 @@ func save_settings() -> void:
 		var p: Vector2 = letak.get(n, Vector2(-1, -1))
 		c.set_value("tombol", n, Vector3(p.x, p.y, besar.get(n, 1.0)))
 	c.set_value("main", "ganti_otomatis", ganti_otomatis)
+	for k in ["petunjuk_pad", "stik_diam", "tembus", "pad_tombol"]:
+		c.set_value("main", k, get(k))
 	for k in KUNCI_GRAFIS:
 		c.set_value("grafis", k, get(k))
 	c.set_value("main", "kamera", kamera)

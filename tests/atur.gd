@@ -1,5 +1,6 @@
 extends Node
 ## Menu yang diisi pemain: mengetik nama saat keyboard HP mengubah ukuran layar, dan menata letak tombol laga.
+const h_stik = preload("res://scripts/stik.gd")
 const App = preload("res://scripts/main.gd")
 const Match = preload("res://scripts/match.gd")
 var salah := 0
@@ -95,6 +96,126 @@ func _pad_menu(app: Node) -> void:
 	_cek(app._last_screen == "beranda", "B di beranda tidak menutup game")
 	Pad._mati()
 
+## Semua pemain dipinggirkan, lalu bola diberikan ke pemain yang dipegang (0) atau ke lawan di dekatnya (1).
+func _atur_laga(m: Node, siapa: int, jarak := 3.0) -> void:
+	m.state = "play"
+	m.setpiece_taker = null
+	m._antre.clear()
+	m.pass_target = null
+	for p in m.players:
+		p.siap = false
+		p.stun = 0.0
+		p.tackle_cool = 0.0
+		p.kick_cool = 0.0
+		if p.role != 0:
+			p.taruh(Vector3(-14.0 + p.role * 2.0, 0, 8.6 if p.team == 0 else -8.6), Vector3(1, 0, 0))
+	m.human = m.role_of(0, 4)
+	m.human.taruh(Vector3.ZERO, Vector3(1, 0, 0))
+	var c = m.human if siapa == 0 else m.role_of(1, 4)
+	if siapa == 1:
+		c.taruh(Vector3(jarak, 0, 0), Vector3(-1, 0, 0))
+	m.ball.holder = null
+	m.ball.place(c.global_position + c.facing * 0.5)
+	m._give(c)
+
+func _maju(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+func _pad_pes(m: Node) -> void:
+	await _dorong(JOY_AXIS_LEFT_X, 0.0)
+	# O: makin lama ditahan makin jauh jatuhnya
+	var jauh := []
+	for tahan in [14, 42]:
+		_atur_laga(m, 0)
+		for r in [1, 2, 3]:
+			m.role_of(0, r).taruh(Vector3([0, 6.0, 9.0, 17.0][r], 0, [0, 3.0, -3.0, 1.0][r]), Vector3(1, 0, 0))
+		await _pencet(JOY_BUTTON_B)
+		await _maju(tahan)
+		_cek(m.isi[0] > 0.1, "O ditahan: bilah tenaga %.2f" % m.isi[0])
+		await _pencet(JOY_BUTTON_B, false)
+		var tinggi := 0.0
+		for i in 70:
+			await get_tree().physics_frame
+			tinggi = maxf(tinggi, m.ball.global_position.y)
+			if m.ball.holder == null and i > 25 and m.ball.global_position.y < 0.3:
+				break
+		jauh.append(m.ball.global_position.x)
+		_cek(tinggi > 0.8, "umpan jauh melambung %.1f m" % tinggi)
+	_cek(jauh[1] > jauh[0] + 4.0, "umpan ditahan lebih lama jatuh lebih jauh: %.1f lalu %.1f m" % jauh)
+	# X ditahan: mendatangi bola sendiri. R1+X lebih cepat
+	var lama := []
+	for lari in [false, true]:
+		_atur_laga(m, 1, 9.0)
+		m.role_of(1, 4).stun = 3.0
+		if lari:
+			await _pencet(JOY_BUTTON_RIGHT_SHOULDER)
+		await _pencet(JOY_BUTTON_A)
+		var n := 0
+		while n < 240 and m.ball.holder != null and m.ball.holder.team == 1 and m.flat_dist(m.human.global_position, m.ball.global_position) > 1.3:
+			await get_tree().physics_frame
+			n += 1
+		lama.append(m.human.global_position.length() / maxf(n, 1) * 60.0)
+		await _pencet(JOY_BUTTON_A, false)
+		await _pencet(JOY_BUTTON_RIGHT_SHOULDER, false)
+	_cek(lama[0] > 2.0 and lama[1] > lama[0] + 0.3, "X mengejar %.1f m/dtk, R1+X %.1f m/dtk" % lama)
+	# kotak: teman ikut menekan; segitiga: kiper maju
+	_atur_laga(m, 1, 9.0)
+	await _pencet(JOY_BUTTON_X)
+	await _maju(2)
+	_cek(m.bantu_tekan[0], "kotak ditahan: teman ikut menekan")
+	await _pencet(JOY_BUTTON_X, false)
+	await _maju(2)
+	_cek(not m.bantu_tekan[0], "kotak dilepas")
+	var gk: Node = m.gk_of(0)
+	var maju := []
+	for tekan in [false, true]:
+		_atur_laga(m, 1, 4.0)
+		gk.taruh(Vector3(-19.0, 0, 0), Vector3(1, 0, 0))
+		if tekan:
+			await _pencet(JOY_BUTTON_Y)
+		m.role_of(1, 4).stun = 2.0
+		await _maju(75)
+		maju.append(gk.global_position.x)
+		await _pencet(JOY_BUTTON_Y, false)
+	_cek(maju[1] > maju[0] + 1.5, "segitiga ditahan: kiper maju dari %.1f ke %.1f" % maju)
+	# L1 dan stik kanan mengganti pemain
+	_atur_laga(m, 1, 9.0)
+	var awal = m.human
+	await _pencet(JOY_BUTTON_LEFT_SHOULDER)
+	await _pencet(JOY_BUTTON_LEFT_SHOULDER, false)
+	_cek(m.human != awal, "L1 mengganti pemain")
+	_atur_laga(m, 1, 9.0)
+	m.role_of(0, 2).taruh(Vector3(0, 0, -7.0), Vector3(1, 0, 0))
+	m.role_of(0, 3).taruh(Vector3(0, 0, 7.0), Vector3(1, 0, 0))
+	var ke: Vector3 = m.ke_dunia(Vector2(0, -1))
+	await _dorong(JOY_AXIS_RIGHT_Y, -1.0)
+	await _dorong(JOY_AXIS_RIGHT_Y, 0.0)
+	_cek(m.human == m.role_of(0, 2 if ke.z < 0.0 else 3), "stik kanan ke atas: ganti ke pemain di atas")
+	# operan ditekan sebelum bola sampai: langsung dioper lagi
+	_atur_laga(m, 0)
+	m.role_of(0, 2).taruh(Vector3(7.0, 0, 2.0), Vector3(-1, 0, 0))
+	m.do_pass(m.human, Vector3(1, 0, 0.25), "biasa", m.role_of(0, 2))
+	await _maju(14)
+	await _pencet(JOY_BUTTON_A)
+	await _pencet(JOY_BUTTON_A, false)
+	var sentuh := false
+	for i in 70:
+		await _maju(1)
+		sentuh = sentuh or m._last_kicker == m.role_of(0, 2)
+	_cek(sentuh, "X sebelum bola sampai: satu sentuhan")
+	await _dorong(JOY_AXIS_LEFT_X, 1.0)
+	# tombol ditukar dari Atur
+	Settings.pad_tombol["oper"] = "B"
+	Settings.pad_tombol["umpan"] = "A"
+	_atur_laga(m, 0)
+	await _pencet(JOY_BUTTON_A)
+	_cek(m.isi_jenis[0] == "p_umpan" and m.isi[0] >= 0.0, "tombol yang ditukar di Atur dipakai di laga")
+	await _pencet(JOY_BUTTON_A, false)
+	Settings.pad_tombol = h_stik.awal()
+	await _maju(30)
+	_atur_laga(m, 0)
+
 func _pad(m: Node) -> void:
 	var h = m.hud
 	m.state = "play"
@@ -106,16 +227,20 @@ func _pad(m: Node) -> void:
 	await _dorong(JOY_AXIS_LEFT_X, 0.1)
 	_cek(not Pad.aktif and h.joy == Vector2.ZERO, "stik goyang sedikit diabaikan")
 	await _dorong(JOY_AXIS_LEFT_X, 1.0)
-	_cek(Pad.aktif and h.joy.x > 0.95 and h.btn_radius("oper") < 60.0, "stik kiri menggerakkan pemain, tombol layar mengecil")
+	_cek(Pad.aktif and h.joy.x > 0.95 and h.pakai_pad(), "stik kiri menggerakkan pemain, tombol layar berganti petunjuk")
 	await _pencet(JOY_BUTTON_RIGHT_SHOULDER)
-	_cek(h.is_down("lari"), "RB lari")
+	_cek(h.is_down("lari"), "R1 lari")
 	await _pencet(JOY_BUTTON_RIGHT_SHOULDER, false)
-	_cek(not h.is_down("lari"), "RB dilepas")
+	_cek(not h.is_down("lari"), "R1 dilepas")
 	m._give(m.human)
 	await _dorong(JOY_AXIS_RIGHT_Y, -1.0)
 	await _dorong(JOY_AXIS_RIGHT_Y, -0.9)
 	_cek(tekan.count("gocek_atas") == 1, "stik kanan gocek sekali: %s" % [tekan])
 	await _dorong(JOY_AXIS_RIGHT_Y, 0.0)
+	tekan.clear()
+	await _dorong(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	await _dorong(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	_cek(tekan == ["gocek"], "R2 diketuk: gocek %s" % [tekan])
 	await _pencet(JOY_BUTTON_START)
 	_cek(get_tree().paused and h.joy == Vector2.ZERO, "Start menjeda")
 	tekan.clear()
@@ -125,14 +250,16 @@ func _pad(m: Node) -> void:
 	await _pencet(JOY_BUTTON_START)
 	await _bingkai(2)
 	_cek(not get_tree().paused and h.joy.x > 0.95, "lanjut main, arah stik masih terbaca")
+	await _pad_pes(m)
+	m._give(m.human)
 	await _pencet(JOY_BUTTON_X)
-	_cek("tendang" in tekan and h.is_down("tendang"), "X menendang")
+	_cek(m.charge >= 0.0, "kotak mengisi tenaga tembakan")
 	var s := InputEventScreenTouch.new()
 	s.position = Vector2(640, 300)
 	s.pressed = true
 	Pad._input(s)
 	await _bingkai(2)
-	_cek(not Pad.aktif and h.joy == Vector2.ZERO and not h.is_down("tendang"), "layar disentuh, tombol layar kembali")
+	_cek(not Pad.aktif and h.joy == Vector2.ZERO and not h.pad1.ditekan("tembak"), "layar disentuh, tombol layar kembali")
 
 func _tombol(app: Node) -> void:
 	app.show_screen("tombol")

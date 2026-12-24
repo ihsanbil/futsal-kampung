@@ -8,6 +8,7 @@ const G := 9.8
 
 var m                       # match.gd
 var _bola_lalu := Vector3.ZERO
+var maju := [false, false]  # diminta orang yang memegang timnya: keluar menutup pembawa bola
 var _t := [{}, {}]          # keadaan tiap kiper: tembakan mana yang sedang dibaca
 
 func _init(laga) -> void:
@@ -101,6 +102,10 @@ func _satu(gk, t: int, dt: float) -> void:
 			gk.face_toward(b)
 			return
 	var sasaran := _tempat(b, gx, s)
+	if maju[t] and m.state == "play" and (ball.holder == null or ball.holder.team != t):
+		sasaran = b + (Vector3(gx, 0, 0) - b).normalized() * 1.1
+		sasaran.x = gx + s * clampf((sasaran.x - gx) * s, 0.5, 5.6)      # tetap di daerahnya, supaya boleh memakai tangan
+		sasaran.z = clampf(sasaran.z, -5.5, 5.5)
 	geser(gk, sasaran, 1.0, m.flat_dist(sasaran, gk.global_position) > 1.6)
 	gk.face_toward(b)
 

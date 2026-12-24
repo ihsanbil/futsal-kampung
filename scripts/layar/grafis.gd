@@ -9,7 +9,7 @@ var _menguji := false
 
 func isi() -> void:
 	kepala("Atur", "Grafis dan kelancaran")
-	tab(app.TAB_ATUR, 2, app.buka_atur)
+	tab(app.TAB_ATUR, 3, app.buka_atur)
 	var gl := not Jaga.vulkan
 	var v := panel(Rect2(TEPI, 152, 690, h - 172), "", {}, 7)
 	pilihan(v, "Mutu", Settings.GRAFIS + (["Sendiri"] if Settings.grafis == 4 else []), Settings.grafis, func(i: int) -> void:

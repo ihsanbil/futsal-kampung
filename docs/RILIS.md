@@ -4,6 +4,7 @@ Unduh file APK di bawah, lalu pasang di HP atau tablet Android (7.0 ke atas, RAM
 
 - Perjalanan: satu jalan dari gang sampai legenda, berisi latihan, tantangan, dan piala
 - Gerakan pemain jauh lebih luwes: lari, rem, belok, dribel, dan rebutan
+- Kiper menangkap bola tinggi dengan benar, dan semua pemain bersepatu
 - Kiper bisa kamu gerakkan begitu memegang bola
 - Aturan futsal: backpass tidak boleh ditangkap kiper, batas 4 detik, lawan mundur saat kick off
 - Setelah mengoper, kursor langsung pindah ke penerima bola

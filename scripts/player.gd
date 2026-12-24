@@ -974,13 +974,15 @@ func _atur_raih(dt: float) -> void:
 		if b.holder == null and datar > 1.5 and kick_cool <= 0.0:
 			var t := (ke.x * v.x + ke.z * v.z) / (datar * datar)
 			if t > -0.04 and t < 0.38:
-				t = maxf(t - 0.34 / datar, 0.0)
+				# bola tinggi disambut lebih jauh di depan muka, dengan badan tegak
+				var tinggi := smoothstep(1.15, 1.7, pos.y + v.y * t - 4.9 * t * t)
+				t = maxf(t - lerpf(0.34, 0.52, tinggi) / datar, 0.0)
 				var p := pos + v * t - Vector3(0, 4.9 * t * t, 0)
 				p.y = maxf(p.y, 0.11)
 				raih.titik = p
 				raih.kuat = 1.0
 				if Vector2(p.x - global_position.x, p.z - global_position.z).length() < 0.9:
-					jongkok = 1.0 - smoothstep(0.25, 0.95, p.y)
+					jongkok = 1.0 - smoothstep(0.25, 0.95, p.y) - 0.5 * tinggi
 	if dive_t > 0.0 or stun > 0.2:
 		jongkok = 0.0
 	lembut.jongkok = lerpf(lembut.jongkok, jongkok, 1.0 - exp(-dt * 16.0))

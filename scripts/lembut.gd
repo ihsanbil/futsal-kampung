@@ -120,7 +120,7 @@ func _rendahkan(sk: Skeleton3D, dt: float) -> void:
 		var dada := sk.get_bone_global_pose(_id[3])
 		dada.basis = Basis(Vector3.RIGHT, sin(_t) * lerpf(0.008, 0.045, napas)) * dada.basis
 		sk.set_bone_global_pose(_id[3], dada)
-	if _badan.length_squared() < 0.000004 and jongkok < 0.01:
+	if _badan.length_squared() < 0.000004 and absf(jongkok) < 0.01:
 		_badan = Vector3.ZERO
 		return
 	var pg := sk.get_bone_global_pose(_id[0])

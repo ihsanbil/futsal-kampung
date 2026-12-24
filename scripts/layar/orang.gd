@@ -312,7 +312,7 @@ func _acak_rupa() -> void:
 			_t["bandana"] = 0
 		2:
 			_t["badan"] = randi() % 3
-			_t["kaki"] = randi() % 4
+			_t["kaki"] = randi() % 2
 			for k in ["bandana", "gelang", "handuk"]:
 				_t[k] = int(randf() < 0.3)
 		3:

@@ -606,7 +606,7 @@ const TAMPIL_KAMU := [
 	{"kaki": 1, "rambut": 1, "lutut": 1},
 	{"kaki": 1, "badan": 1, "bandana": 1, "lutut": 1},
 	{"kaki": 1, "rambut": 3},
-	{"kaki": 2, "badan": 2, "rambut": 4},
+	{"kaki": 0, "badan": 2, "rambut": 4},
 	{"kaki": 0, "rambut": 1, "gelang": 1}]
 
 func tampil_tim(t: Dictionary) -> Array:
@@ -621,10 +621,12 @@ func tampil_tim(t: Dictionary) -> Array:
 		elif kamu and r < 5:
 			d = TAMPIL_KAMU[r].duplicate()
 		else:
-			# tim kampung tingkat bawah main seadanya; makin tinggi pialanya makin lengkap sepatunya
+			# semua bersepatu; tim kampung lebih sering berkaus kaki pendek
 			var a := absi(hash("%s-%d" % [t.get("nama", "") if not kamu else "kamu", r]))
-			d = {"kaki": [0, 1, 2, 1, 3, 1, 2, 0][a % 8] if tingkat <= 1 else ([0, 1, 0, 1, 2, 0, 1, 0][a % 8] if tingkat == 2 else (1 if a % 5 == 0 else 0)),
+			d = {"kaki": (1 if a % 8 in [1, 3, 5] else 0) if tingkat <= 2 else (1 if a % 5 == 0 else 0),
 				"badan": [0, 0, 1, 0, 2, 0][(a / 8) % 6], "lutut": int((a / 48) % 5 == 0), "gelang": int((a / 240) % 3 == 0), "bandana": int((a / 720) % 7 == 0)}
+		if int(d.get("kaki", 0)) > 1:      # simpanan lama: dulu sebagian pemain bawaannya nyeker
+			d["kaki"] = 0
 		daftar[r]["bawaan"] = d.duplicate()
 		for k in daftar[r].get("tampil", {}):
 			d[k] = int(daftar[r]["tampil"][k])

@@ -26,6 +26,7 @@ var _atas := Vector3.UP
 
 var _lawan := Vector3.ZERO
 var _mati := true
+var _rengkuh := 0.0             # 0 telapak terbuka menyambut, 1 memeluk bola
 var _pegas := []                # per lengan pemain lapangan, per sendi: [putaran tambahan yang sedang tampil, lajunya]
 
 func sibuk() -> bool:
@@ -63,6 +64,8 @@ func _process_modification_with_delta(dt: float) -> void:
 	var kiri := atas.cross(depan)
 	var b := G.affine_inverse() * titik
 	var pusat := bd.origin + atas * 0.1
+	_rengkuh = move_toward(_rengkuh, 1.0 if dekap else 0.0, dt * 6.0)
+	var rk := smoothstep(0.0, 1.0, _rengkuh)
 	for i in 2:
 		var sisi := kiri * (1.0 if i == 0 else -1.0)
 		var a := sk.get_bone_global_pose(_l[i][0])
@@ -74,10 +77,11 @@ func _process_modification_with_delta(dt: float) -> void:
 			continue
 		var ke := (b - pusat).normalized()
 		# mendekap: telapak di sisi dan bawah bola; menyambut: dua telapak di belakang bola, terbuka
-		var asal := (sisi * 0.86 - depan * 0.22 - atas * 0.46 if dekap else sisi * 0.72 - ke * 0.69).normalized()
-		var pergelangan := b + asal * GENGGAM - (depan * 0.05 if dekap else ke * 0.05)
-		var jari := (depan * 0.75 - sisi * 0.55 + atas * 0.1 if dekap else atas * 0.75 + ke * 0.55 - sisi * 0.2).normalized()
-		_lengan(sk, _l[i], pergelangan, _bingkai(jari, -asal) * (_l[i][3] as Basis), (sisi * 0.75 - atas * 0.75 - depan * 0.35).normalized(), w)
+		var asal := (sisi * 0.72 - ke * 0.69).lerp(sisi * 0.86 - depan * 0.22 - atas * 0.46, rk).normalized()
+		var pergelangan := b + asal * GENGGAM - (ke * 0.05).lerp(depan * 0.05, rk)
+		var jari := (atas * 0.75 + ke * 0.55 - sisi * 0.2).lerp(depan * 0.75 - sisi * 0.55 + atas * 0.1, rk).normalized()
+		var siku := (sisi * 0.75 - atas * 0.75 + depan * lerpf(-0.35, 0.75, smoothstep(0.1, 0.5, pergelangan.y - a.origin.y))).lerp(sisi * 0.5 - atas - depan * 0.1, rk)
+		_lengan(sk, _l[i], pergelangan, _bingkai(jari, -asal) * (_l[i][3] as Basis), siku.normalized(), w)
 	var Pi: Transform3D = (pemain as Node3D).get_global_transform_interpolated().affine_inverse() * G
 	dada = Pi * (bd.origin + atas * 0.07 + depan * 0.31)
 	var tk := sk.get_bone_global_pose(_l[1][2])

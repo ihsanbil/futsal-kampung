@@ -58,6 +58,8 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 - [x] Letak tombol seperti game bola lain
 - [x] Kamera hanya diubah dari Pengaturan
 - [x] Lutut tidak pernah menekuk ke belakang; kaki mendarat empuk; lengan tidak terlempar saat berganti lawan
+- [x] Bola tinggi ditangkap kiper dengan badan tegak dan tangan di depan muka, lalu ditarik ke dada
+- [x] Semua pemain bersepatu; nyeker dan sandal hanya kalau dipilih sendiri di Edit pemain
 - [x] Perjalanan: 42 perhentian di 6 wilayah (belajar, tantangan, latihan, piala), hadiah tiap wilayah, dan "Berikutnya" di papan hasil. Menu utama menunjukkan harus lanjut ke mana
 
 ## Tidak dibuat (sudah disampaikan)

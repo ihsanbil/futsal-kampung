@@ -30,6 +30,7 @@ var _diam_t := 0.0
 var _dipegang := false
 var _diayun := false
 var _geser := Vector3.ZERO
+var _turun := 0.0              # tinggi bola di atas dada saat ditangkap
 var _gelinding := 0.0
 
 func setup() -> void:
@@ -129,10 +130,13 @@ func _physics_process(dt: float) -> void:
 		var di: Vector3 = p.titik_pegang()
 		if not _dipegang or _diayun != p.siap:
 			_geser = (global_position - di).limit_length(1.4)
+			_turun = 0.0 if p.siap else maxf(_geser.y, 0.0)
 		_dipegang = true
 		_diayun = p.siap
 		_geser *= exp(-dt * (30.0 if p.siap else 9.0))
 		global_position = di + _geser
+		if _turun > 0.1 and _geser.y > 0.0:      # turun ke dada lewat depan muka, bukan menggesek muka
+			global_position += p.facing * _geser.y * (1.0 - minf(_geser.y / _turun, 1.0))
 		linear_velocity = Vector3.ZERO
 		return
 	freeze = false

@@ -33,6 +33,7 @@ langsung 1.0 dan berisi layar-layar itu. Kalau gambarnya tidak ada di percakapan
 | Gerak pemain dari rekaman orang asli (motion matching) | `scripts/padan.gd` memilih, `lembut.gd` menghaluskan, data `tools/ambil_gerak.py` lalu `tools/bake_gerakan.gd` | selesai, tes `padan`, `mulus`, `tapak` |
 | Kaki kena bola saat menggiring, menerima, menendang, merebut; tangan menahan lawan | `ball.gd` (`_pilih_sentuh`, `colek`), `player.gd` (`_atur_giring`, `_jemput`, `_atur_tahan`), `lembut.gd` | selesai, film `KAMERA=giring` dan `ikut` |
 | Tangan kiper mengejar, mendekap, dan melempar bola | `scripts/raih.gd`, `player.gd` (`_atur_raih`, `titik_pegang`) | selesai, film `KAMERA=sarung` |
+| Semua pemain bersepatu | `data.gd` (`tampil_tim`, `TAMPIL_KAMU`) | selesai, difilmkan |
 | Kiper bisa digerakkan, 4 detik, backpass, jarak kick off, kursor ikut penerima umpan | `match.gd` (`umpan_balik`, `langgar_kiper`, `hitung_kiper`, `_serahkan`, `_jemput_umpan`, `tempat_kickoff`) | selesai, tes `tests/aturan` |
 | Letak tombol seperti game bola lain, yang lama tetap bisa dipilih | `hud.gd` (`SUSUNAN`), `tata_tombol.gd` | selesai |
 | Lutut dan siku tidak lagi menyentak | `lembut.gd` (`_lutut`, `_ik`, lantai lunak), `raih.gd` (`_lengan`, `_luwes`) | selesai, tes `tests/mulus` (hentakan terbesar 103 jadi 34) |

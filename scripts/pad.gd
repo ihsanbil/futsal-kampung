@@ -76,7 +76,10 @@ func _nyala(alat: int) -> void:
 	aktif = true
 	_alat = alat
 	var n := Input.get_joy_name(alat).to_lower()
-	ps = ["ps3", "ps4", "ps5", "sony", "dualshock", "dualsense", "playstation"].any(func(x: String) -> bool: return n.contains(x))
+	ps = _ps(n)
+
+static func _ps(n: String) -> bool:
+	return ["ps3", "ps4", "ps5", "sony", "dualshock", "dualsense", "playstation"].any(func(x: String) -> bool: return n.contains(x))
 
 func _mati() -> void:
 	aktif = false
@@ -122,6 +125,10 @@ func _gambar() -> void:
 	_bingkai.draw_style_box(sb, (f.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, f.size)).grow(6.0))
 
 ## Gambar tombol stik: huruf seperti Xbox, atau lambang PlayStation.
+func nama_tombol(tombol: String, alat := -1) -> String:
+	var n := Input.get_joy_name(alat).to_lower() if alat >= 0 else ""
+	return {"A": "X", "B": "O", "X": "kotak", "Y": "segitiga"}.get(tombol, tombol) if (_ps(n) if alat >= 0 else ps) else tombol
+
 func lambang(ci: CanvasItem, tombol: String, c: Vector2, r: float) -> void:
 	var warna: Color = {"A": Color("3fae49"), "B": Color("d8343a"), "X": Color("2b7de0"), "Y": Color("e0a81c")}.get(tombol, Color("3b4454"))
 	ci.draw_circle(c, r, Color("11151d") if ps else warna, true, -1.0, true)

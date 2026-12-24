@@ -21,6 +21,7 @@ var pad_tombol := {"oper": "A", "umpan": "B", "tembak": "X", "terobos": "Y", "la
 var petunjuk_pad := true
 var tembus := 1.0        # terangnya tombol layar
 var stik_diam := false   # stik layar diam di tempatnya, tidak mengikuti jempol
+var vs := {}              # pilihan terakhir di layar VS
 var ganti_otomatis := 1  # pindah pemain sendiri saat bertahan: 0 mati, 1 sedang, 2 cepat
 var pindahan := false
 var tangga := 0          # anak tangga terakhir lancar.gd
@@ -63,6 +64,12 @@ func layar_hz() -> float:
 func pasang_fps(laga: bool) -> void:
 	Engine.max_fps = fps_batas if laga or not hemat_baterai else 30
 
+static func _vs_sah(v) -> Dictionary:
+	if not v is Dictionary or not v.get("kit") is Array or v["kit"].size() != 2:
+		return {}
+	return {"cara": clampi(int(v.get("cara", 0)), 0, 2), "kiri": clampi(int(v.get("kiri", 0)), 0, 40), "kanan": clampi(int(v.get("kanan", 1)), 0, 40), "kit": [clampi(int(v["kit"][0]), 0, 1), clampi(int(v["kit"][1]), 0, 1)],
+		"lapangan": v["lapangan"] if v.get("lapangan") in ["gang", "gang_malam", "gor", "arena"] else "gor", "gugur": bool(v.get("gugur", false))}
+
 func load_settings() -> void:
 	var c := ConfigFile.new()
 	if c.load(PATH) != OK:
@@ -83,6 +90,7 @@ func load_settings() -> void:
 	var pt = c.get_value("main", "pad_tombol", {})
 	if pt is Dictionary and pt.size() == pad_tombol.size() and pt.keys().all(func(x) -> bool: return pad_tombol.has(x)) and pt.values().all(func(x) -> bool: return x is String):
 		pad_tombol = pt
+	vs = _vs_sah(c.get_value("main", "vs", {}))
 	ganti_otomatis = clampi(int(c.get_value("main", "ganti_otomatis", 1)), 0, 2)
 	if c.has_section("grafis"):
 		for k in KUNCI_GRAFIS:
@@ -119,7 +127,7 @@ func save_settings() -> void:
 		var p: Vector2 = letak.get(n, Vector2(-1, -1))
 		c.set_value("tombol", n, Vector3(p.x, p.y, besar.get(n, 1.0)))
 	c.set_value("main", "ganti_otomatis", ganti_otomatis)
-	for k in ["petunjuk_pad", "stik_diam", "tembus", "pad_tombol"]:
+	for k in ["vs", "petunjuk_pad", "stik_diam", "tembus", "pad_tombol"]:
 		c.set_value("main", k, get(k))
 	for k in KUNCI_GRAFIS:
 		c.set_value("grafis", k, get(k))

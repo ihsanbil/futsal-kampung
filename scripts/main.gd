@@ -17,7 +17,6 @@ const Selebrasi = preload("res://scripts/selebrasi.gd")
 const PanelKamera = preload("res://scripts/panel_kamera.gd")
 const TataTombol = preload("res://scripts/tata_tombol.gd")
 const Gaya = preload("res://scripts/gaya.gd")
-const LogoGame = preload("res://scripts/logo_game.gd")
 const IconButton = preload("res://scripts/icon_button.gd")
 const Logo = preload("res://scripts/logo.gd")
 const UI = preload("res://scripts/ui.gd")
@@ -28,7 +27,11 @@ const PERAN := ["Kiper", "Fixo", "Ala kiri", "Ala kanan", "Pivo"]
 const LAPANGAN_NAMA := {"gang": "Gang sore", "gang_malam": "Gang malam", "gor": "GOR", "arena": "Arena nasional"}
 
 ## Layar yang sudah berdiri sendiri di scripts/layar.
-const LAYAR := {"atur": preload("res://scripts/layar/atur.gd"), "kontrol": preload("res://scripts/layar/kontrol.gd"),
+const LATAR := preload("res://assets/menu/latar.jpg")
+const Panggung = preload("res://scripts/panggung.gd")
+const Skuad = preload("res://scripts/skuad.gd")
+const LAYAR := {"beranda": preload("res://scripts/layar/beranda.gd"), "vs": preload("res://scripts/layar/vs.gd"), "susunan": preload("res://scripts/layar/susunan.gd"),
+	"atur": preload("res://scripts/layar/atur.gd"), "kontrol": preload("res://scripts/layar/kontrol.gd"),
 	"stik": preload("res://scripts/layar/stik.gd"), "grafis": preload("res://scripts/layar/grafis.gd")}
 const TAB_ATUR := ["Permainan", "Tombol", "Stik", "Grafis"]
 var stik_menunggu := ""      # fungsi stik yang sedang menunggu tombol barunya
@@ -43,7 +46,6 @@ func coba_kontrol(kembali: String) -> void:
 	start_match({"mode": "laga", "lapangan": "gang", "coba": true, "kembali": kembali, "babak_detik": 600.0, "tim": [Data.tim_laga(Data.tim), Data.tim_laga(Data.lawan(1, 2, rng))]})
 
 var _bg: Node3D = null
-var _bg_venue := ""
 var _bg_model: Node3D = null
 var _bg_bola: Node3D = null
 var _contoh := ""             # gocekan yang sedang dicontohkan pemain di latar
@@ -54,18 +56,17 @@ var _screen: Control = null
 var _match: Node = null
 var _toast_t := 0.0
 var _toast: Label = null
-var _cepat := {"lawan": 0, "lapangan": 0}
+## Laga yang sedang disiapkan di layar VS. jenis: bebas, karier, babak. cara: 0 lawan komputer, 1 lawan teman, 2 satu tim berdua.
+var vs := {"jenis": "bebas", "cara": 0, "kiri": 0, "kanan": 1, "kit": [0, 0], "tab": 0, "lapangan": "gor", "gugur": false, "siap2": false, "babak": -1}
+var _semua_tim := []
+var susunan_pilih := 4
 var _last_cfg := {}
 var _mabar := {"langkah": "", "jenis": 0, "lapangan": 0, "alamat": ""}
 var _mabar_cfg := {}
 var _tab_tim := 0
 var _orang := 4              # pemain yang sedang didandani di layar Tim
 var _bagian := "jersey"
-var _teman := []
 var _cam: Camera3D = null
-var _cam_dari := Transform3D()
-var _cam_ke := Transform3D()
-var _cam_t := 1.0
 var _putar := 0.0
 var _seret := 0.0
 var _last_screen := "beranda"
@@ -110,18 +111,13 @@ func _process(dt: float) -> void:
 	if _toast != null and _toast_t > 0.0:
 		_toast_t -= dt
 		_toast.modulate.a = clampf(_toast_t / 0.4, 0.0, 1.0)
-	if _cam != null and _match == null:
-		if _cam_t < 1.0:
-			_cam_t = minf(1.0, _cam_t + dt / 0.55)
-			_cam.transform = _cam_dari.interpolate_with(_cam_ke, 1.0 - pow(1.0 - _cam_t, 3.0))
+	if _panggung != null and _match == null and not _panggung.tokoh.is_empty():
 		_seret = lerpf(_seret, _putar, 1.0 - exp(-dt * 10.0))
-		_bg_model.rotation.y = deg_to_rad(-14.0) + _seret + _main_contoh(dt)
+		_panggung.tokoh[0]["model"].rotation.y = deg_to_rad(_panggung.tokoh[0]["yaw"]) + _seret + _main_contoh(dt)
 		_main_raya(dt)
-		for i in _jari.size():
-			var s := "genggam" if _contoh != "" and i == 0 else ("rapat" if i == 2 else "santai")
-			_jari[i].langkah(dt, s, s)
-		for n in get_tree().get_nodes_in_group("sisi_dekat"):
-			n.visible = _cam.global_position.z < 9.0
+		for i in _panggung.tokoh.size():
+			var s := "genggam" if _contoh != "" and i == 0 else "santai"
+			_panggung.tokoh[i]["jari"].langkah(dt, s, s)
 
 func _vs() -> Vector2:
 	return get_viewport().get_visible_rect().size
@@ -152,98 +148,61 @@ func _naikkan_kolom() -> void:
 			naik = maxf(0.0, get_viewport().gui_get_focus_owner().get_global_rect().end.y + 14.0 - (_vs().y - tinggi))
 	_layer.offset.y = -naik
 
-# ------------------------------------------------------------------ latar 3D
-## Tempat kamera menu per layar: [posisi, titik lihat]. Pemain berdiri di (0, 0, 0).
-const KAMERA := {
-	"beranda": [Vector3(-0.35, 1.35, 5.0), Vector3(-0.42, 1.02, 0)],
-	"tim": [Vector3(-0.75, 1.25, 4.3), Vector3(-0.98, 0.98, 0)],
-	"mabar": [Vector3(-0.75, 1.25, 4.3), Vector3(-0.98, 0.98, 0)],
-	"cepat": [Vector3(-0.75, 1.25, 4.3), Vector3(-0.98, 0.98, 0)],
-	"karier": [Vector3(4.5, 5.2, 9.5), Vector3(0, 0.6, -3.0)],
-	"latihan": [Vector3(-5.0, 2.6, 7.0), Vector3(-1.0, 0.8, -3.0)],
-	"atur": [Vector3(-0.75, 1.25, 4.3), Vector3(-0.98, 0.98, 0)],
-}
-
+# ------------------------------------------------------------------ latar dan pemain 3D
+## Latar semua layar satu gambar arena; pemainnya hidup di panggung.gd. Hanya pratinjau kamera yang memakai lapangan sungguhan.
+var _panggung: SubViewport = null
+var _gambar3d: TextureRect = null
 var _raya := ""            # selebrasi yang sedang diperagakan di menu
 var _raya_t := 0.0
-var _jari := []            # tangan pemain di latar
+
 func _ensure_bg() -> void:
-	var venue: String = Data.TINGKAT[clampi(int(Data.karier.get("tingkat", 1)), 1, 5) - 1]["lapangan"]
-	if _bg != null and _bg_venue == venue:
-		_paint_bg()
-		return
-	if _bg != null:
-		_bg.queue_free()
-	_bg = Node3D.new()
-	_bg.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	add_child(_bg)
-	_bg_venue = venue
-	Lapangan.warna_rumah = Data.warna(Data.tim.get("jersey", "c8102e"))
-	Lapangan.build(_bg, Settings.quality, venue)
-	Lancar.menu(get_viewport())
-	Lapangan.set_riuh(0.15)
-	_cam = Camera3D.new()
-	_cam.fov = 38.0
-	_bg.add_child(_cam)
-	_cam.transform = _transform_kamera("beranda")
-	_cam_ke = _cam.transform
-	_cam_t = 1.0
-	_cam.current = true
-	_bg_model = Pemain.MODEL.instantiate() as Node3D
-	_bg.add_child(_bg_model)
-	Pemain.pasang_gerakan(_bg_model).play("g/injak")
-	var bola := Bola.bentuk()
-	bola.position = Vector3(0.155, Bola.R, 0.33)
-	bola.rotation = Vector3(0.6, 0.4, 0.2)
-	_bg_model.add_child(bola)
-	_bg_bola = bola
-	_jari = [Tangan.new(_bg_model.find_children("*", "Skeleton3D", true, false)[0], 1)]
-	# dua teman di belakang
-	_teman = []
-	for d in [[Vector3(-1.25, 0, -1.9), 24.0, "g/diam", 0.4], [Vector3(1.35, 0, -2.3), -32.0, "g/pinggang", 1.1]]:
-		var m := Pemain.MODEL.instantiate() as Node3D
-		_bg.add_child(m)
-		m.position = d[0]
-		m.rotation.y = deg_to_rad(d[1])
-		var ap := Pemain.pasang_gerakan(m)
-		ap.play(d[2])
-		ap.seek(d[3], true)
-		_teman.append(m)
-		_jari.append(Tangan.new(m.find_children("*", "Skeleton3D", true, false)[0], 2 + _teman.size()))
-	if Bayang.perlu():
-		var by := Bayang.new()
-		_bg.add_child(by)
-		by.siapkan([_bg_model] + _teman, _bg_bola, venue)
-	_paint_bg()
+	if _panggung == null:
+		_panggung = Panggung.new()
+		add_child(_panggung)
+		Lancar.menu(get_viewport())
+	_panggung.ukur(_vs(), Vector2(get_window().size))
+	_panggung.kosongkan()
 
-func _transform_kamera(n: String) -> Transform3D:
-	if n == "kamera":      # pratinjau: persis kamera laga saat bola di tengah lapangan
-		var h := Kamera.hitung(Vector3.ZERO, Kamera.serong(1.0), 0.0, 20.0)
-		return Transform3D(Basis(), h[0]).looking_at(h[1], Vector3.UP)
-	var k: Array = KAMERA.get(n, KAMERA["beranda"])
-	return Transform3D(Basis(), k[0]).looking_at(k[1], Vector3.UP)
-
-func _arahkan_kamera(n: String) -> void:
-	var t := _transform_kamera(n)
-	if t.is_equal_approx(_cam_ke):
+func _buka_lapangan(buka: bool) -> void:
+	if not buka:
+		if _bg != null:
+			_bg.queue_free()
+			_bg = null
+			_cam = null
 		return
-	_cam_dari = _cam.transform
-	_cam_ke = t
-	_cam_t = 0.0
+	if _bg == null:
+		_bg = Node3D.new()
+		_bg.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(_bg)
+		Lapangan.warna_rumah = Data.warna(Data.tim.get("jersey", "c8102e"))
+		Lapangan.build(_bg, Settings.quality, "gor")
+		_cam = Camera3D.new()
+		_cam.fov = 38.0
+		_bg.add_child(_cam)
+		_cam.current = true
+	_atur_kamera()
 
-## Pemain di latar memakai seragam tim kamu, atau seragam lawan di layar tanding cepat.
-func _paint_bg(tim = null) -> void:
-	if _bg_model == null:
-		return
-	var t: Dictionary = tim if tim != null else Data.tim_laga(Data.tim)
-	# di layar Tim bagian Pemain, yang berdiri di depan adalah pemain yang sedang didandani
-	var depan := _orang if tim == null and _last_screen == "tim" and _tab_tim in [1, 5] else 4
-	Pemain.dandani(_bg_model, _kit(t, depan), int(t["benih"]) + depan)
-	_bg_model.get_node("Rupa").ekspresi = "ramah"
-	for i in _teman.size():
-		var r: int = [1, 2][i] if depan not in [1, 2] else [3, 4][i]
-		Pemain.dandani(_teman[i], _kit(t, r), int(t["benih"]) + r)
-		_teman[i].get_node("Rupa").ekspresi = "ramah"
+## Pratinjau: persis kamera laga saat bola di tengah lapangan.
+func _atur_kamera() -> void:
+	var h := Kamera.hitung(Vector3.ZERO, Kamera.serong(1.0), 0.0, 20.0)
+	_cam.transform = Transform3D(Basis(), h[0]).looking_at(h[1], Vector3.UP)
+
+## Pemain r dari tim t (hasil Data.tim_laga) di titik layar `kaki`, setinggi `tinggi`.
+func pajang(i: int, t: Dictionary, r: int, kaki: Vector2, tinggi: float, yaw := -14.0, klip := "g/injak", bola := true) -> void:
+	var m: Node3D = _panggung.pajang(i, _kit(t, r), benih_orang(t, r), kaki, tinggi, yaw, klip, bola)
+	if i == 0:
+		_bg_model = m
+		_bg_bola = _panggung.tokoh[0]["bola"]
+		_bg_bola.position = Vector3(0.155, Bola.R, 0.33)
+
+static func benih_orang(t: Dictionary, r: int) -> int:
+	return int(t["wajah"][r]) if r < (t.get("wajah", []) as Array).size() else int(t.get("benih", 0)) + r
+
+func _paint_bg() -> void:
+	# di layar Tim bagian Pemain, yang berdiri adalah pemain yang sedang didandani
+	var r := _orang if _last_screen == "tim" and _tab_tim in [1, 5] else 4
+	var vs := _vs()
+	pajang(0, Data.tim_laga(Data.tim), r, Vector2(vs.x - 270, vs.y - 34), 590.0)
 
 # ------------------------------------------------------------------ layar
 func _clear_screen() -> void:
@@ -254,6 +213,22 @@ func _clear_screen() -> void:
 	_screen = Control.new()
 	_screen.size = _vs()
 	_layer.add_child(_screen)
+	if _bg == null:
+		var lt := TextureRect.new()
+		lt.texture = LATAR
+		lt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		lt.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		lt.size = _vs()
+		lt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lt.set_meta("diam", true)
+		_screen.add_child(lt)
+		_gambar3d = TextureRect.new()
+		_gambar3d.texture = _panggung.get_texture()
+		_gambar3d.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_gambar3d.size = _vs()
+		_gambar3d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_gambar3d.set_meta("diam", true)
+		_screen.add_child(_gambar3d)
 	_toast = UI.label("", 26, UI.KAIN)
 	_toast.position = Vector2(0, _vs().y - 84)
 	_toast.size = Vector2(_vs().x, 40)
@@ -280,10 +255,8 @@ func show_screen(n: String) -> void:
 	var baru := n != _last_screen or _screen == null
 	_last_screen = n
 	_ensure_bg()
+	_buka_lapangan(n in ["kamera", "tombol"])
 	_clear_screen()
-	_arahkan_kamera(n)
-	for m in _teman:
-		m.visible = n in ["beranda", "karier", "latihan", "tantangan"]
 	if baru:
 		_putar = 0.0
 	if LAYAR.has(n):
@@ -294,13 +267,13 @@ func show_screen(n: String) -> void:
 			UI.masuk(l.get_children().filter(func(c: Node) -> bool: return c is Control and not c.has_meta("diam")))
 		_screen.add_child(_toast)
 		return
+	if _bg == null and n != "tim":
+		_paint_bg()
 	match n:
 		"karier":
 			_scr_karier()
 		"tantangan":
 			_scr_tantangan()
-		"cepat":
-			_scr_cepat()
 		"mabar":
 			_scr_mabar()
 		"kamera":
@@ -311,8 +284,6 @@ func show_screen(n: String) -> void:
 			_scr_latihan()
 		"tim":
 			_scr_tim()
-		_:
-			_scr_beranda()
 	if baru:
 		UI.masuk(_screen.get_children().filter(func(c: Node) -> bool: return c is Control and not c is TextureRect and not c.has_meta("diam")))
 	_screen.add_child(_toast)
@@ -422,33 +393,6 @@ func _lawan_karier() -> Dictionary:
 	var l: Dictionary = Data.karier["laga"][idx]
 	return Data.tim_karier(l["b"] if l["a"] == 0 else l["a"])
 
-# ------------------------------------------------------------------ beranda
-## Satu kata menu. Yang utama berdiri di bidang kuning miring.
-func _baris_menu(judul: String, utama: bool, cb: Callable) -> Button:
-	var b := Button.new()
-	b.focus_mode = Control.FOCUS_NONE
-	b.add_to_group("pilihan")
-	b.text = judul
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size = Vector2(300 if utama else 270, 74 if utama else 50)
-	b.add_theme_font_override("font", UI.JUDUL)
-	b.add_theme_font_size_override("font_size", 38 if utama else 25)
-	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(k, UI.TINTA if utama else (UI.KUNYIT if "pressed" in k else UI.KAIN))
-	if not utama:
-		b.add_theme_color_override("font_outline_color", Color(UI.TINTA, 0.85))
-		b.add_theme_constant_override("outline_size", 7)
-	var sb := UI.style(UI.KUNYIT if utama else Color(0, 0, 0, 0), 0, 0)
-	sb.content_margin_left = 22
-	if utama:
-		sb.skew = Vector2(0.14, 0)
-	for k in ["normal", "hover", "pressed", "hover_pressed"]:
-		b.add_theme_stylebox_override(k, sb)
-	b.pressed.connect(func() -> void:
-		Suara.main("klik", 0.5)
-		cb.call())
-	return b
-
 func _kit(t: Dictionary, r: int) -> Dictionary:
 	return {"Jersey": t["jersey"] if r > 0 else t["gk"], "Kaos kaki": t["kaos"] if r > 0 else t["gk"], "Celana": t["celana"] if r > 0 else t["gk"].darkened(0.35),
 		"Aksen": t["logo_warna"], "Motif": t["motif"] if r > 0 else 0, "Tampil": t["tampil"][r]}
@@ -457,86 +401,10 @@ func _wajah(t: Dictionary, r: int, s: float) -> Control:
 	var w := Potret.new()
 	w.custom_minimum_size = Vector2(s, s)
 	w.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	w.pasang(_kit(t, r), int(t["benih"]) + r)
+	w.pasang(_kit(t, r), benih_orang(t, r))
 	return w
 
-## Kanan atas: wajah kapten, nama tim, level, dan koin.
-func _kartu_profil() -> void:
-	var t: Dictionary = Data.tim_laga(Data.tim)
-	var h := _baris(14)
-	var v := _kolom(2)
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	var nm := UI.label(t["nama"], 22, UI.KAIN)
-	nm.add_theme_font_override("font", UI.badan(800))
-	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	v.add_child(nm)
-	var lv := _baris(10)
-	lv.alignment = BoxContainer.ALIGNMENT_END
-	lv.add_child(UI.label("Lv %d" % Data.level, 17, UI.KAIN))
-	var b := _batang(Data.isi_level(), UI.NYALA, 6)
-	b.custom_minimum_size.x = 90
-	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	lv.add_child(b)
-	lv.add_child(UI.coin_row(Data.koin, 20, UI.KUNYIT))
-	v.add_child(lv)
-	h.add_child(v)
-	h.add_child(_wajah(t, 4, 76))
-	_screen.add_child(h)
-	h.reset_size()
-	h.position = Vector2(_vs().x - 24 - h.get_combined_minimum_size().x, 18)
-
-var _misi_buka := false
-func _scr_beranda() -> void:
-	var vs := _vs()
-	_redupkan(0.8, 0.0)
-	var lg := LogoGame.new()
-	lg.size = Vector2(470, 190)
-	_taruh(lg, Vector2(36, 10))
-	var selesai: bool = Data.karier_selesai() or _lawan_karier().is_empty()
-	var v := _kolom(0)
-	v.add_child(_baris_menu("MAIN", true, func() -> void:
-		if selesai:
-			show_screen("karier")
-		else:
-			_main_karier()))
-	var sela := Control.new()
-	sela.custom_minimum_size.y = 8
-	v.add_child(sela)
-	for it in [["TURNAMEN", "karier"], ["MABAR", "mabar"], ["MAIN CEPAT", "cepat"], ["TANTANGAN", "tantangan"], ["LATIHAN", "latihan"], ["TIM SAYA", "tim"]]:
-		v.add_child(_baris_menu(it[0], false, show_screen.bind(it[1])))
-	_taruh(v, Vector2(50, 212))
-	_kartu_profil()
-	# kanan bawah: misi, pengaturan, keluar
-	var siap := false
-	Data.segarkan_misi()
-	for x in Data.misi.get("daftar", []):
-		siap = siap or (not x["diambil"] and int(x["progres"]) >= int(x["target"]))
-	var hb := _baris(12)
-	for it in [["bintang", UI.KUNYIT if siap else UI.KAIN], ["atur", UI.KAIN], ["keluar", UI.KAIN]]:
-		var ib := IconButton.new()
-		ib.kind = it[0]
-		ib.bg = it[1]
-		ib.custom_minimum_size = Vector2(66, 66)
-		ib.pressed.connect(func() -> void:
-			if it[0] == "bintang":
-				_misi_buka = not _misi_buka
-			if it[0] != "keluar":
-				show_screen("atur" if it[0] == "atur" else "beranda")
-			else:
-				Data.simpan()
-				get_tree().quit())
-		hb.add_child(ib)
-	_taruh(hb, vs - Vector2(24 + 66 * 3 + 24, 90))
-	var ol := _baris(12)
-	ol.add_child(UI.label("Bilhaqtech", 17, UI.KAIN))
-	ol.add_child(_sosmed(26, UI.KAIN, true))
-	_taruh(ol, Vector2(72, vs.y - 44))
-	if _misi_buka:
-		var mp := _misi_panel(300)
-		_taruh(mp, Vector2.ZERO)
-		mp.reset_size()
-		mp.position = vs - Vector2(24, 106) - mp.get_combined_minimum_size()
-
+# ------------------------------------------------------------------ beranda
 func _karier_status() -> String:
 	var f: String = Data.karier.get("fase", "grup")
 	match f:
@@ -670,7 +538,7 @@ func _scr_karier() -> void:
 			av.add_child(_paragraf(String(Data.GAYA[g]["saran"]), 19, UI.TINTA, lebar - 50))
 		var pb := UI.button("MAIN", UI.CABAI, Vector2(0, 76), 32)
 		pb.add_theme_font_override("font", UI.JUDUL)
-		pb.pressed.connect(func() -> void: _main_karier())
+		pb.pressed.connect(func() -> void: buka_vs("karier"))
 		av.add_child(pb)
 	right.add_child(_bagan())
 
@@ -907,7 +775,7 @@ func _scr_tantangan() -> void:
 	var go := UI.button("MAIN" if buka else "Terkunci", UI.CABAI if buka else UI.REDUP, Vector2(0, 72), 30)
 	go.add_theme_font_override("font", UI.JUDUL)
 	go.disabled = not buka
-	go.pressed.connect(func() -> void: _main_babak(_babak))
+	go.pressed.connect(func() -> void: buka_vs("babak", _babak))
 	v.add_child(go)
 	_taruh(p, Vector2(648, 96))
 
@@ -968,79 +836,118 @@ func _hasil_babak(res: Dictionary, i: int) -> Dictionary:
 	return {"judul": "Lulus!" if dapat[0] else "Gagal", "baris": ["%s   %d - %d" % [b["nama"], int(s[0]), int(s[1])]], "koin": koin, "xp": xp, "bintang": isi}
 
 # ------------------------------------------------------------------ tanding cepat
-func _daftar_lawan() -> Array:
-	var out := []
-	var rng := RandomNumberGenerator.new()
-	for t in range(1, Data.tingkat_terbuka + 1):
-		for i in 8:
-			rng.seed = t * 100 + i
-			out.append(Data.lawan(t, i, rng))
-	return out
+# ------------------------------------------------------------------ layar VS
+## Semua tim yang bisa dipilih: timmu, lalu 40 tim dari kelima turnamen.
+func semua_tim() -> Array:
+	if _semua_tim.is_empty():
+		var rng := RandomNumberGenerator.new()
+		for t in range(1, 6):
+			for i in 8:
+				rng.seed = t * 100 + i
+				_semua_tim.append(Skuad.lengkap(Data.lawan(t, i, rng)))
+	return [Data.tim] + _semua_tim
+
+func buka_vs(jenis := "bebas", babak := -1) -> void:
+	for k in Settings.vs:
+		vs[k] = Settings.vs[k]
+	vs["jenis"] = jenis
+	vs["babak"] = babak
+	vs["tab"] = 0
+	vs["siap2"] = false
+	if jenis != "bebas":
+		vs["kit"] = [0, 0]
+		if vs["cara"] == 1:
+			vs["cara"] = 0
+	_atur_kit(1)
+	show_screen("vs")
+
+func vs_simpan() -> void:
+	if vs["jenis"] == "bebas":
+		for k in ["cara", "kiri", "kanan", "kit", "lapangan", "gugur"]:
+			Settings.vs[k] = vs[k]
+	Settings.save_settings()
+
+func vs_asal() -> String:
+	return {"bebas": "beranda", "karier": "karier", "babak": "tantangan"}[vs["jenis"]]
+
+func vs_judul() -> String:
+	match vs["jenis"]:
+		"karier":
+			return _karier_status().get_slice(":", 0)
+		"babak":
+			return String(Jenjang.BABAK[vs["babak"]]["nama"])
+	return ""
+
+func vs_bisa_ganti(s: int) -> bool:
+	return vs["jenis"] == "bebas"
+
+func vs_asli(s: int) -> Dictionary:
+	if s == 0:
+		return semua_tim()[int(vs["kiri"])] if vs["jenis"] == "bebas" else Data.tim
+	match vs["jenis"]:
+		"karier":
+			return Skuad.lengkap(_lawan_karier())
+		"babak":
+			return Skuad.lengkap(_lawan_babak(vs["babak"]))
+	return semua_tim()[int(vs["kanan"])]
+
+func vs_tim(s: int) -> Dictionary:
+	return Data.tim_laga(Data.berseragam(vs_asli(s), int(vs["kit"][s])))
+
+func vs_lapangan() -> String:
+	match vs["jenis"]:
+		"karier":
+			return Data.TINGKAT[int(Data.karier["tingkat"]) - 1]["lapangan"]
+		"babak":
+			return Jenjang.lapangan(vs["babak"])
+	return vs["lapangan"]
+
+func vs_geser(s: int, d: int) -> void:
+	var k: String = ["kiri", "kanan"][s]
+	var lain: String = ["kanan", "kiri"][s]
+	var n := semua_tim().size()
+	vs[k] = wrapi(int(vs[k]) + d, 0, n)
+	if vs[k] == vs[lain]:
+		vs[k] = wrapi(int(vs[k]) + d, 0, n)
+	_atur_kit(s)
+
+## Warna yang mirip dibedakan sendiri: tim s memakai seragam satunya.
+func _atur_kit(s: int) -> void:
+	vs["kit"][s] = 0
+	if _beda_warna(vs_tim(0)["jersey"], vs_tim(1)["jersey"]) < 0.55:
+		vs["kit"][s] = 1
+
+## Alat yang dipegang [pemain 1, pemain 2]: -1 layar sentuh atau tidak ada. Dengan satu stik, stiknya untuk pemain 2.
+func alat_main(berdua: bool) -> Array:
+	var st := Input.get_connected_joypads()
+	if not berdua:
+		return [st[0] if not st.is_empty() and Pad.aktif else -1, -1]
+	return [st[0], st[1]] if st.size() > 1 else [-1, st[0] if st.size() == 1 else -1]
+
+## Mulai laga yang sudah disiapkan di layar VS dan susunan.
+func mulai_vs() -> void:
+	var a := vs_tim(0)
+	var b := vs_tim(1)
+	if _beda_warna(a["jersey"], b["jersey"]) < 0.45:
+		b = _siapkan_lawan(a, b)
+	var cfg := {"tim": [a, b]}
+	if vs["cara"] != 0:
+		cfg["berdua"] = {"tim2": 1 if vs["cara"] == 1 else 0, "alat": alat_main(true)}
+	match vs["jenis"]:
+		"karier":
+			_main_karier(cfg)
+			return
+		"babak":
+			_main_babak(vs["babak"], cfg)
+			return
+	if vs["cara"] == 1:
+		a["kekuatan"] = 0.7
+		b["kekuatan"] = 0.7
+	cfg.merge({"mode": "laga", "lapangan": vs["lapangan"], "gugur": vs["gugur"], "hasil_cb": _hasil_cepat, "kembali": "vs"})
+	start_match(cfg)
 
 func _daftar_lapangan() -> Array:
 	return ["gang", "gang_malam", "gor", "arena"]
-
-func _scr_cepat() -> void:
-	var lawan := _daftar_lawan()
-	var lap := _daftar_lapangan()
-	_cepat["lawan"] = clampi(int(_cepat["lawan"]), 0, lawan.size() - 1)
-	_cepat["lapangan"] = clampi(int(_cepat["lapangan"]), 0, lap.size() - 1)
-	var opp: Dictionary = lawan[_cepat["lawan"]]
-	_paint_bg(Data.tim_laga(opp))
-	_redupkan(0.5, 0.0)
-	_top_bar("Tanding cepat")
-	var p := UI.panel(UI.KAIN, 12, 22)
-	p.custom_minimum_size = Vector2(640, 0)
-	var v := _kolom(16)
-	p.add_child(v)
-	var pilih := _baris(14)
-	pilih.add_child(_tombol_ikon("kembali", UI.LANGIT, 64, func() -> void:
-		_cepat["lawan"] = (int(_cepat["lawan"]) - 1 + lawan.size()) % lawan.size()
-		show_screen("cepat")))
-	pilih.add_child(_logo(Data.tim_laga(opp), 96))
-	var nv := _kolom(2)
-	nv.alignment = BoxContainer.ALIGNMENT_CENTER
-	nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	nv.add_child(UI.label(String(opp["nama"]), 30))
-	nv.add_child(UI.label(String(Data.GAYA[opp["gaya"]]["nama"]), 20, UI.CABAI))
-	var kr := _baris(10)
-	kr.add_child(UI.label("Kekuatan", 17, Color(UI.TINTA, 0.7)))
-	var kb := _batang(Settings.kuat_lawan(float(opp["kekuatan"])), UI.CABAI, 12)
-	kb.custom_minimum_size.x = 170
-	kb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	kr.add_child(kb)
-	nv.add_child(kr)
-	pilih.add_child(nv)
-	pilih.add_child(_tombol_ikon("main", UI.LANGIT, 64, func() -> void:
-		_cepat["lawan"] = (int(_cepat["lawan"]) + 1) % lawan.size()
-		show_screen("cepat")))
-	v.add_child(pilih)
-	v.add_child(_paragraf(String(Data.GAYA[opp["gaya"]]["saran"]), 19, UI.TINTA, 590))
-	var lrow := _baris(12)
-	for i in lap.size():
-		var b := UI.button(LAPANGAN_NAMA[lap[i]], UI.KUNYIT if i == int(_cepat["lapangan"]) else Color.WHITE, Vector2(146, 60), 17)
-		b.pressed.connect(func() -> void:
-			_cepat["lapangan"] = i
-			show_screen("cepat"))
-		lrow.add_child(b)
-	v.add_child(lrow)
-	var sul := _baris(12)
-	for i in 3:
-		var b := UI.button(Settings.LEVEL[i], UI.KUNYIT if i == Settings.level else Color.WHITE, Vector2(198, 56), 18)
-		b.pressed.connect(func() -> void:
-			Settings.level = i
-			Settings.save_settings()
-			show_screen("cepat"))
-		sul.add_child(b)
-	v.add_child(sul)
-	var go := UI.button("MAIN", UI.CABAI, Vector2(0, 76), 32)
-	go.add_theme_font_override("font", UI.JUDUL)
-	go.pressed.connect(func() -> void:
-		var mine := Data.tim_laga(Data.tim)
-		var o2 := _siapkan_lawan(mine, Data.tim_laga(opp))
-		start_match({"mode": "laga", "tim": [mine, o2], "lapangan": lap[int(_cepat["lapangan"])], "hasil_cb": _hasil_cepat}))
-	v.add_child(go)
-	_taruh(p, Vector2(44, 116))
 
 func _hasil_cepat(res: Dictionary) -> Dictionary:
 	var xp := _catat_laga(res)
@@ -1159,7 +1066,7 @@ func _mulai_mabar() -> void:
 		mine = Mabar.rapikan(mine)
 		lain = _siapkan_lawan(mine, Mabar.teman_tim.duplicate(true))
 	else:
-		var semua := _daftar_lawan()
+		var semua: Array = semua_tim().slice(1, 1 + 8 * Data.tingkat_terbuka)
 		lain = _siapkan_lawan(mine, Data.tim_laga(semua[randi() % semua.size()]))
 	_mabar_cfg = {"mode": "laga", "tim": [mine, lain], "lapangan": _daftar_lapangan()[_mabar["lapangan"]], "babak_detik": Settings.half_minutes * 60.0, "tim_tamu": 1 if lawan_teman else 0}
 	Mabar.mulai_laga(_mabar_cfg)
@@ -1225,7 +1132,7 @@ func _main_latihan(jenis: String, extra := {}) -> void:
 	var me := Data.tim_laga(Data.tim)
 	var gk := Data.tim_laga(Data.lawan(1, 0, RandomNumberGenerator.new()))
 	gk = _siapkan_lawan(me, gk)
-	var cfg := {"mode": jenis, "tim": [me, gk], "lapangan": _bg_venue if _bg_venue != "" else "gang"}
+	var cfg := {"mode": jenis, "tim": [me, gk], "lapangan": "gor"}
 	cfg.merge(extra, true)
 	cfg["hasil_cb"] = func(res: Dictionary) -> Dictionary:
 		var skor: int = int(res["skor_latihan"])
@@ -1240,6 +1147,7 @@ func _main_latihan(jenis: String, extra := {}) -> void:
 # ------------------------------------------------------------------ tim saya
 func _scr_tim() -> void:
 	var vs := _vs()
+	_paint_bg()
 	_redupkan(0.5, 0.0)
 	# geser jari di sisi kanan untuk memutar pemain
 	var putar := Control.new()
@@ -1551,7 +1459,7 @@ func _peragakan(id: String) -> void:
 	_bg_bola.visible = id == "bola"
 	_bg_model.get_node("Rupa").ekspresi = "senang"
 	Pemain.find_anim(_bg_model).play("g/" + Selebrasi.DAFTAR[id]["klip"], 0.2)
-	_jari[0].mulai(id)
+	_panggung.tokoh[0]["jari"].mulai(id)
 
 ## Majukan peragaan selebrasi, lalu kembali berdiri menginjak bola.
 func _main_raya(dt: float) -> void:
@@ -1562,7 +1470,7 @@ func _main_raya(dt: float) -> void:
 		_bg_bola.position = Pemain.titik_lintas("juggling", fposmod(_raya_t, 2.7))
 	if _raya_t > (2.7 if _raya == "bola" else Pemain.GERAKAN.get_animation(Selebrasi.DAFTAR[_raya]["klip"]).length + 0.4) or _last_screen != "tim" or _tab_tim != 5:
 		_raya = ""
-		_jari[0].selesai()
+		_panggung.tokoh[0]["jari"].selesai()
 		_bg_bola.visible = true
 		_bg_bola.position = Vector3(0.155, Bola.R, 0.33)
 		_bg_model.get_node("Rupa").ekspresi = "ramah"
@@ -1727,7 +1635,6 @@ func _swatches(key: String) -> HBoxContainer:
 # ------------------------------------------------------------------ atur
 ## Menata tombol dengan latar lapangan dilihat dari kamera laga.
 func _scr_tombol() -> void:
-	_arahkan_kamera("kamera")
 	var t := TataTombol.new()
 	t.set_meta("diam", true)
 	t.selesai.connect(show_screen.bind("kontrol"))
@@ -1736,7 +1643,7 @@ func _scr_tombol() -> void:
 func _scr_kamera() -> void:
 	_top_bar("Kamera")
 	var p := PanelKamera.new()
-	p.berubah.connect(func() -> void: _arahkan_kamera("kamera"))
+	p.berubah.connect(func() -> void: _atur_kamera())
 	p.selesai.connect(show_screen.bind("atur"))
 	_taruh(p, Vector2(24, 100))
 
@@ -1784,13 +1691,12 @@ func start_match(cfg: Dictionary) -> void:
 		_layer = null
 		_screen = null
 		_toast = null
-	if _bg != null:
-		_bg.queue_free()
-		_bg = null
+	_buka_lapangan(false)
+	if _panggung != null:
+		_panggung.queue_free()
+		_panggung = null
 		_bg_model = null
-		_teman = []
-		_cam = null
-		_bg_venue = ""
+		_bg_bola = null
 	if _match != null:
 		_match.queue_free()
 	var m = Match.new(cfg)

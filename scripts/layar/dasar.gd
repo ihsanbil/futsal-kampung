@@ -29,6 +29,12 @@ func siapkan(aplikasi) -> void:
 func ulang() -> void:
 	app.show_screen(app._last_screen)
 
+## Pemain 3D digambar di urutan ini: di atas yang sudah ditambahkan, di bawah yang sesudahnya.
+func pemain_di_sini() -> void:
+	if app._gambar3d != null:
+		app._gambar3d.get_parent().remove_child(app._gambar3d)
+		add_child(app._gambar3d)
+
 # ------------------------------------------------------------------ susunan
 func taruh(c: Control, pos: Vector2, ukuran := Vector2.ZERO) -> Control:
 	c.position = pos
@@ -68,6 +74,20 @@ static func paragraf(t: String, ukuran := 17, col := UI.SAMAR) -> Label:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return l
+
+## Bilah isi 0 sampai 1.
+static func batang(isi_: float, col := UI.KUNYIT, tinggi := 6) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.max_value = 1.0
+	b.step = 0.0
+	b.value = isi_
+	b.show_percentage = false
+	b.custom_minimum_size = Vector2(0, tinggi)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_theme_stylebox_override("background", UI.style(Color(UI.GARIS, 0.45), 0, 0))
+	b.add_theme_stylebox_override("fill", UI.style(col, 0, 0))
+	return b
 
 static func garis() -> Control:
 	var c := ColorRect.new()

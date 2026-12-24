@@ -4,6 +4,7 @@ extends Node
 
 const PATH := "user://simpan.json"
 const Jenjang = preload("res://scripts/jenjang.gd")
+const Skuad = preload("res://scripts/skuad.gd")
 
 # warna jersey: 10 gratis, 6 dibuka dengan koin
 const PALETTE := ["c8102e", "1f5fd1", "f2b705", "1fa34a", "f4f4f4", "1b1b20", "ff7a00", "7b2fd0", "0fb5c9", "e83e8c",
@@ -81,6 +82,7 @@ func _ready() -> void:
 	muat()
 	if tim.is_empty():
 		tim = tim_awal()
+	Skuad.lengkap(tim)
 	if karier.is_empty():
 		mulai_karier(tingkat_terbuka)
 	segarkan_misi()
@@ -544,25 +546,27 @@ const TAMPIL_KAMU := [
 	{"kaki": 1, "badan": 1, "bandana": 1, "lutut": 1},
 	{"kaki": 1, "rambut": 3},
 	{"kaki": 2, "badan": 2, "rambut": 4},
-	{"kaki": 0, "rambut": 2, "gelang": 1}]
+	{"kaki": 0, "rambut": 1, "gelang": 1}]
 
 func tampil_tim(t: Dictionary) -> Array:
 	var out := []
 	var kamu: bool = t.get("id", "") == "kamu"
 	var tingkat := String(t.get("id", "ai5")).trim_prefix("ai").left(1).to_int()
 	var daftar: Array = t.get("pemain", [])
-	for r in 5:
+	for r in daftar.size():
 		var d := {}
-		if kamu:
+		if daftar[r].has("bawaan"):      # sudah pernah dipakai: dandanan ikut orangnya, bukan tempatnya
+			d = daftar[r]["bawaan"].duplicate()
+		elif kamu and r < 5:
 			d = TAMPIL_KAMU[r].duplicate()
-			if r < daftar.size():
-				for k in daftar[r].get("tampil", {}):
-					d[k] = int(daftar[r]["tampil"][k])
 		else:
 			# tim kampung tingkat bawah main seadanya; makin tinggi pialanya makin lengkap sepatunya
-			var a := absi(hash("%s-%d" % [t.get("nama", ""), r]))
+			var a := absi(hash("%s-%d" % [t.get("nama", "") if not kamu else "kamu", r]))
 			d = {"kaki": [0, 1, 2, 1, 3, 1, 2, 0][a % 8] if tingkat <= 1 else ([0, 1, 0, 1, 2, 0, 1, 0][a % 8] if tingkat == 2 else (1 if a % 5 == 0 else 0)),
 				"badan": [0, 0, 1, 0, 2, 0][(a / 8) % 6], "lutut": int((a / 48) % 5 == 0), "gelang": int((a / 240) % 3 == 0), "bandana": int((a / 720) % 7 == 0)}
+		daftar[r]["bawaan"] = d.duplicate()
+		for k in daftar[r].get("tampil", {}):
+			d[k] = int(daftar[r]["tampil"][k])
 		if r == 0:
 			d["sarung"] = 1
 			d["gelang"] = 0
@@ -585,9 +589,26 @@ func catat_rapor(nilai: Array, awal := 0) -> void:
 		r["terbaik"] = int(r.get("terbaik", 0)) + int(nilai[1] == awal + i)
 		tim["pemain"][i]["rapor"] = r
 
+## Tim yang sama memakai seragam kandang (0) atau tandang (1). Tim yang belum punya seragam tandang dibuatkan: putih, atau gelap kalau kandangnya sudah terang.
+func berseragam(t: Dictionary, kit: int) -> Dictionary:
+	if kit == 0:
+		return t
+	var o := t.duplicate()      # daftar pemainnya tetap yang sama
+	var td = t.get("tandang")
+	if td is Dictionary:
+		o.merge(td, true)
+	else:
+		var asal := warna(t.get("jersey", "c8102e"))
+		var terang := asal.get_luminance() > 0.45
+		o["jersey"] = "1b2333" if terang else "f4f4f4"
+		o["kaos"] = o["jersey"]
+		o["celana"] = String(t.get("jersey", "c8102e"))
+	return o
+
 ## Data tim untuk pertandingan (warna sebagai Color, daftar pemain).
 func tim_laga(t: Dictionary) -> Dictionary:
-	return {"nama": String(t.get("nama", "Tim")), "kode": String(t.get("kode", "TIM")),
+	Skuad.lengkap(t)
+	return {"id": String(t.get("id", "")), "wajah": t["pemain"].map(func(p: Dictionary) -> int: return int(p["wajah"])), "nama": String(t.get("nama", "Tim")), "kode": String(t.get("kode", "TIM")),
 		"jersey": warna(t.get("jersey", "c8102e")), "celana": warna(t.get("celana", "f4f4f4")),
 		"kaos": warna(t.get("kaos", t.get("jersey", "c8102e"))), "gk": warna(t.get("kiper", "1fa34a")),
 		"logo_bentuk": int(t.get("logo_bentuk", 0)), "logo_warna": warna(t.get("logo_warna", "f2b705")),
@@ -599,4 +620,4 @@ func mutu_teman(t: Dictionary) -> float:
 	var n := 0
 	for k in t.get("latih", {}):
 		n += int(t["latih"][k])
-	return minf(0.95, 0.55 + 0.018 * n)
+	return clampf(0.55 + 0.018 * n + (Skuad.rata(t) - 62) / 90.0, 0.3, 0.97)

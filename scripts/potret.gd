@@ -80,11 +80,13 @@ func _draw() -> void:
 
 static func lukis(ci: CanvasItem, r: Rect2, g: Texture2D, dasar: Color, lingkar: bool, garis: Color) -> void:
 	if not lingkar:
-		ci.draw_rect(r, dasar.darkened(0.25))
-		ci.draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.5)), Color(dasar, 0.6))
+		if dasar.a > 0.0:
+			ci.draw_rect(r, dasar.darkened(0.25))
+			ci.draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.5)), Color(dasar, 0.6))
 		if g != null:
 			ci.draw_texture_rect(g, r, false)
-		ci.draw_rect(r, garis, false, 2.0)
+		if garis.a > 0.0:
+			ci.draw_rect(r, garis, false, 2.0)
 		return
 	var c := r.get_center()
 	var j := minf(r.size.x, r.size.y) * 0.5

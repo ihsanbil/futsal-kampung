@@ -19,12 +19,17 @@ func _ready() -> void:
 	get_viewport().disable_3d = true
 	for l in OS.get_environment("LAYAR").split(","):
 		var a := l.split(":")
-		if a.size() > 1:
+		if a.size() > 1 and a[0] == "tim":
 			app._tab_tim = int(a[1])
+		if a[0] == "vs":
+			app.buka_vs(a[1] if a.size() > 1 and a[1] != "" else "bebas", 4)
+			if a.size() > 2:
+				app.vs["cara"] = int(a[2])
+				app.vs["tab"] = 1
 		app.show_screen(a[0])
 		if a[0] == "tombol" and a.size() > 1:      # contoh satu tombol dipilih
 			app._screen.find_children("*", "Control", true, false).filter(func(c: Node) -> bool: return c.get_script() == app.TataTombol)[0].pilih = "oper"
-		if a.size() > 2:
+		if a.size() > 2 and a[0] == "tim":
 			app._peragakan(a[2])      # contoh selebrasi, dipotret di tengah geraknya
 		await get_tree().create_timer(1.3).timeout
 		get_viewport().disable_3d = datar

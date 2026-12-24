@@ -3,6 +3,7 @@ name: Bangun APK
 on:
   push:
     branches: [main]
+    paths-ignore: ["web/**"]      # web tayang lewat Vercel, APK tidak perlu dirakit ulang
   workflow_dispatch:
 
 permissions:

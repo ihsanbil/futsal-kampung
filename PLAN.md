@@ -55,14 +55,14 @@ langsung 1.0 dan berisi layar-layar itu. Kalau gambarnya tidak ada di percakapan
 | Trailer 22 detik dari laga sungguhan, potongannya mengikuti ketukan musik | `web/aset/cuplikan.mp4`, sampulnya `cuplikan.jpg` | selesai, dikirim ke pemilik |
 | Tayangan ulang: pemain yang tadinya di luar kamera terekam patah-patah; gerak lambat antarfoto kini melengkung mulus | `player.gd` (`_process`), `ulangan.gd` (`memotret`, `_pasang`) | dibetulkan, tes `tests/ulangan` |
 | Bawah nomor punggung kadang ikut tercetak di dada | `cetak.gd` (`BATAS`), `shaders/cetak.gdshaderinc` | dibetulkan, tes `tests/jauh` |
-| Web resmi FUTSAL 27: trailer, galeri, main penalti, ganti warna seragam, unduh | folder `web/` (tanpa proses bangun) | pratinjau pribadi sudah dilihat pemilik; tayang di Vercel menunggu izin dan rilis 1.0.2 |
+| Web resmi FUTSAL 27: trailer, galeri, main penalti, ganti warna seragam, unduh | folder `web/` (tanpa proses bangun) | proyek Vercel `futsal27`, alamatnya futsal27.vercel.app; tayang sendiri tiap `main` berubah |
 
 Kalau klip `terbang_*` berubah, ukur lagi letak bahunya untuk `BAHU` dan `PANGGUL` di `kiper.gd`.
 Sesudah `pemain.glb` berubah: impor, jalankan `tools/bake_gerakan.tscn` (kalau kerangkanya berubah), lalu `tools/bake_jauh.tscn`.
 
 ## Urutan berikutnya
 1. APK 1.0.2 (kode 21): dirilis ke publik dengan izin pemilik (24 Des 2026).
-2. Web tayang di Vercel sesudah rilisnya muncul (izin sudah ada).
+2. Dengarkan tanggapan pemain soal 1.0.2 (suara, karier pemain, kelancaran di HP 4 GB).
 3. Ditunda: dokumen teknis grafis.
 
 Tiap bagian yang selesai langsung dicatat di tabel ini dan dicentang di RENCANA.

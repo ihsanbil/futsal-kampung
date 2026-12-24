@@ -108,10 +108,11 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 - [ ] Trailer
 - [ ] Tayang untuk umum (menunggu izin)
 
-## Karier pemain
-- [ ] Bikin pemain sendiri dan main hanya sebagai dia
-- [ ] Nilai tiap laga, kemampuan naik, dari cadangan ke pemain inti
-- [ ] Tawaran klub, musim, dan penghargaan
+## 1.0.2: karier pemain
+- [x] Bikin pemain sendiri (nama, nomor, posisi, wajah) dan main hanya sebagai dia
+- [x] Minta bola di kaki atau di depan; kawan mengoper kalau jalurnya terbuka
+- [x] Nilai tiap laga, tugas dari pelatih, kemampuan naik, dari cadangan ke andalan
+- [x] Tawaran klub, musim, penghargaan, panggilan timnas, dan pensiun
 
 ## Tidak dibuat (sudah disampaikan)
 Liga dan teman online, uang asli, premium pass, mata uang kedua, gaji pemain, chemistry, wajah dari PES atau pemain asli, merek asli, pindai wajah dari foto.

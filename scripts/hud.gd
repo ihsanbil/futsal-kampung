@@ -597,7 +597,7 @@ func _nama_kepala(kk: float) -> void:
 func _gambar_sorot(kk: float) -> void:
 	for s in _sorot:
 		var u: float = s["u"] / 0.9
-		var p: Vector2 = game.screen_pos(s["p"].global_position + Vector3(0, 2.1 + 0.5 * u, 0))
+		var p: Vector2 = game.screen_pos(s["p"].global_position + Vector3(0, 2.1 + 0.5 * u, 0)) - Vector2(0, 34.0 * kk if game.satu != null and s["p"] == game.human else 0.0)
 		var col: Color = s["col"]
 		col.a = clampf((1.0 - u) * 3.0, 0.0, 1.0)
 		var sz := int(26 * kk * (1.0 + 0.5 * maxf(0.0, 1.0 - u * 7.0)))
@@ -648,6 +648,8 @@ func _papan_skor(kk: float) -> void:
 			_tengah("%d:%02d" % [sisa / 60, sisa % 60], Vector2(px + 49.0 * kk, y + h + 26.0 * kk), int(15 * kk), Color.WHITE)
 	if game.cfg.has("babak"):
 		_syarat(kk, Vector2(24.0, y + h + (26.0 if game.kartu == null or game.kartu.sisa(0) + game.kartu.sisa(1) == 0 else 48.0) * kk))
+	if game.satu != null:
+		_nilai_satu(kk, Vector2(24.0, y + h + (26.0 if game.kartu == null or game.kartu.sisa(0) + game.kartu.sisa(1) == 0 else 48.0) * kk))
 	if game.pen_kicks[0] > 0:
 		_miring(x + 106 * kk, y + h, 118 * kk, 26 * kk, 8 * kk, UI.KUNYIT)
 		_tengah("Penalti %d-%d" % [game.pen[0], game.pen[1]], Vector2(x + 169 * kk, y + h + 13 * kk), int(14 * kk), Color("14202f"))
@@ -676,6 +678,20 @@ func _syarat(kk: float, pos: Vector2) -> void:
 		if m[1] > 1:
 			t += "  %d/%d" % [m[0], m[1]]
 		_text(t, c + Vector2(20, 6) * kk, int(16 * kk), UI.KUNYIT if beres else UI.KAIN)
+
+## Karier pemain: nilaimu sejauh ini dan tugas dari pelatih.
+func _nilai_satu(kk: float, pos: Vector2) -> void:
+	var t: Dictionary = game.satu.tugas
+	var n: float = game.satu.nilai()
+	var maju: int = mini(game.satu.maju(), int(t.get("sasaran", 0)))
+	var beres: bool = not t.is_empty() and maju >= int(t["sasaran"])
+	var teks: String = game.satu.Legenda.teks_tugas(t) if not t.is_empty() else ""
+	if not beres and int(t.get("sasaran", 1)) > 1:
+		teks += "  %d/%d" % [maju, int(t["sasaran"])]
+	var lb := maxf(150.0, UI.badan(700).get_string_size(teks, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 84.0)
+	_ci.draw_style_box(UI.style(Color(UI.TINTA, 0.62), int(10 * kk), 0), Rect2(pos - Vector2(6, 5) * kk, Vector2(lb, 44) * kk))
+	_tengah("%.1f" % n, pos + Vector2(26, 17) * kk, int(25 * kk), UI.DAUN if n >= 7.0 else (UI.CABAI if n < 5.6 else UI.KAIN))
+	_text(teks, pos + Vector2(60, 23) * kk, int(16 * kk), UI.KUNYIT if beres else UI.KAIN)
 
 func _peta(kk: float) -> void:
 	var pr := pause_rect()
@@ -737,14 +753,17 @@ func _petunjuk_pad(kk: float) -> void:
 			_bulat(c, 25.0 * sk, Color(UI.KUNYIT, 0.55))
 		Pad.lambang(_ci, Settings.pad_tombol[f], c, 17.0 * sk)
 		var geledek: bool = f == "tembak" and bertahan == 0 and game.geledek_siap(game.timku)
-		_tengah("GELEDEK" if geledek else PAD_TEKS[f][bertahan], c + Vector2(0, 27.0 * sk), int(12.0 * sk), UI.CABAI if geledek else Color(1, 1, 1, 0.85))
+		var teks: String = PAD_TEKS[f][bertahan]
+		if game.satu != null and game.ball.holder != game.human:
+			teks = ({"oper": "MINTA", "tembak": "MINTA", "umpan": "DEPAN", "terobos": "DEPAN", "ganti": "MINTA"} if bertahan == 0 else {"ganti": ""}).get(f, teks)
+		_tengah("GELEDEK" if geledek else teks, c + Vector2(0, 27.0 * sk), int(12.0 * sk), UI.CABAI if geledek else Color(1, 1, 1, 0.85))
 
 func _tombol(kk: float) -> void:
 	if pakai_pad():
 		if Settings.petunjuk_pad:
 			_petunjuk_pad(kk)
 		return
-	var bertahan: bool = game.human != null and game.ball.holder != game.human
+	var bertahan: bool = game.human != null and game.ball.holder != game.human and not (game.pass_target == game.human and game.state == "play")
 	var siap: bool = game.geledek_siap(game.timku)
 	var rebut: String = game.nilai_rebut(game.human) if bertahan else ""
 	var penalti: bool = game.sedang_penalti()
@@ -763,9 +782,17 @@ func _tombol(kk: float) -> void:
 		var fg := Color.WHITE
 		var nyala := 0.0      # seberapa tombol berwarna; biasanya kaca bening
 		var teks: String = BERTAHAN[n][1] if bertahan and BERTAHAN.has(n) else b["teks"]
+		if bertahan and game.satu != null:
+			if game.satu.bisa_minta():
+				teks = {"oper": "MINTA", "tendang": "MINTA", "terobos": "KE DEPAN"}.get(n, teks)
+				nyala = 0.6 if n == "oper" or game.satu.diminta() and n != "lari" else 0.0
+			elif n == "oper":
+				teks = "BANTU"
 		if bertahan and (n == "tendang" or n == "terobos"):
 			# tombol memberi tahu kapan rebutan akan berhasil, jadi gagal selalu ada sebabnya
-			if n == "tendang" and rebut in ["bersih", "colek"]:
+			if game.satu != null and game.satu.bisa_minta():
+				pass
+			elif n == "tendang" and rebut in ["bersih", "colek"]:
 				col = UI.KUNYIT if rebut == "bersih" else Color("f07a1a")
 				nyala = 0.85
 				_cincin(c, r + (9.0 + 4.0 * sin(_clock * 16.0)) * kk, Color(1, 1, 1, 0.9), 5.0 * kk)

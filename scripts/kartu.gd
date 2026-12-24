@@ -255,6 +255,8 @@ func langkah_tamu() -> void:
 # ------------------------------------------------------------------ keluar dan masuk
 func _usir(p) -> void:
 	var t: int = p.team
+	if m.satu != null and p == m.satu.aku:
+		m.satu.diusir()
 	if p.role == 0:
 		# kiper dikeluarkan: kiper cadangan masuk, dan satu pemain lapangan yang mengalah
 		m.tukar_urutan(t, 0, m.saran_ganti(t, 0))
@@ -262,6 +264,8 @@ func _usir(p) -> void:
 		if m.team_players[t].size() <= PALING_SEDIKIT:
 			return
 		p = m.role_atau(t, 4)
+		if m.satu != null and p == m.satu.aku:      # pemain karier tidak ikut ditarik
+			p = m.role_atau(t, 3 if p.role != 3 else 2)
 	elif m.team_players[t].size() <= PALING_SEDIKIT:
 		m.tukar_urutan(t, p.role, m.saran_ganti(t, p.role))
 		m.pasang_susunan(t)

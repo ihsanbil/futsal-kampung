@@ -18,6 +18,7 @@ const PapanLaga = preload("res://scripts/papan_laga.gd")
 const Skuad = preload("res://scripts/skuad.gd")
 const UI = preload("res://scripts/ui.gd")
 const Otak = preload("res://scripts/otak.gd")
+const SatuOrang = preload("res://scripts/satu_orang.gd")
 const Kiper = preload("res://scripts/kiper.gd")
 const Jenjang = preload("res://scripts/jenjang.gd")
 const Bayang = preload("res://scripts/bayang.gd")
@@ -75,6 +76,7 @@ var orang2 = null             # tuan rumah: pemain yang sedang dikendalikan tema
 var tim2 := -1                # tim yang dipegang teman; sama dengan timku bila satu tim
 var charge2 := -1.0
 var berdua := false           # dua orang di HP ini: orang kedua memakai stik
+var satu = null               # karier pemain: hanya satu orang yang dikendalikan, lihat satu_orang.gd
 var skuad := [[], []]         # sepuluh pemain tiap tim, urutan sebelum ada pergantian
 var segar := [[], []]         # tenaga tiap pemain 0..1, urut seperti teams[t]["pemain"]
 var kuasa := [0.0, 0.0]       # detik menguasai bola
@@ -210,6 +212,9 @@ func _ready() -> void:
 		by.siapkan((semua + (wasit.orang if wasit != null else [])).map(func(p) -> Node3D: return p.model), ball, String(cfg.get("lapangan", "arena")))
 	_siapkan_mabar()
 	_siapkan_berdua()
+	if cfg.has("satu"):
+		satu = SatuOrang.new(self)
+		satu.mulai()
 	if mode == "laga" and (not auto or cfg.has("ulangan")):
 		ulangan = Ulangan.new(self)
 		komentar = Komentar.new()
@@ -252,7 +257,7 @@ func _ready() -> void:
 			state = "play"
 		_:
 			if jar != "tamu":
-				start_kickoff(0)
+				start_kickoff(half - 1)
 	_update_camera(100.0)
 	if not cfg.has("masuk"):
 		buka_suara()
@@ -312,6 +317,8 @@ func susun_tim() -> void:
 
 ## Pemain yang keluar tidak bisa dikendalikan lagi: kendali pindah ke kawan terdekat dengan bola.
 func lepas_kendali(p) -> void:
+	if satu != null:
+		return
 	if p == human:
 		human = null
 		switch_player()
@@ -383,7 +390,7 @@ func pasang_susunan(t: int) -> void:
 ## Pelatih komputer: yang paling lelah diganti cadangan seposisi.
 func _ganti_lelah(t: int) -> void:
 	for r in range(1, 5):
-		if segar[t][r] > 0.66 or role_of(t, r) == null:
+		if segar[t][r] > 0.66 or role_of(t, r) == null or satu != null and role_of(t, r) == satu.aku:
 			continue
 		var j := saran_ganti(t, r)
 		if j >= 0:
@@ -622,7 +629,7 @@ func _kendali(dt: float) -> void:
 
 ## Bola sampai ke p: siapa pun yang memegang timnya langsung mengendalikan p. Kalau dua orang satu tim, yang terdekat.
 func _pegang_kendali(p) -> void:
-	if auto or p == null or dikendali(p) or (p.role == 0 and (mode != "laga" or ball.holder != p)):
+	if auto or satu != null or p == null or dikendali(p) or (p.role == 0 and (mode != "laga" or ball.holder != p)):
 		return
 	var aku: bool = human != null and p.team == timku
 	var dia: bool = orang2 != null and p.team == tim2
@@ -640,7 +647,7 @@ func _pegang_kendali(p) -> void:
 
 ## Arah stik orang yang memegang tim t, atau null bila tim itu milik komputer.
 func stik_kiper(t: int):
-	if auto or hud == null:
+	if auto or satu != null or hud == null:
 		return null
 	if t == timku:
 		return arah_stik()
@@ -847,6 +854,8 @@ func no_punggung(p) -> int:
 
 ## Penendang bebas dan penalti: nomor pilihan pelatih, atau yang tembakannya terbaik.
 func _penendang(t: int):
+	if satu != null and t == 0 and cfg["satu"].get("penendang", false) and not satu.aku.keluar:
+		return satu.aku
 	var no: int = taktik(t, "penendang")
 	var baik = null
 	for p in team_players[t]:
@@ -864,7 +873,7 @@ func sedang_penalti() -> bool:
 
 ## Lawan menendang dari titik penalti atau 10 meter: pemain memegang kipernya.
 func kiperku_dijajal() -> bool:
-	if auto or mode == "penalti" or not sedang_penalti():
+	if auto or satu != null or mode == "penalti" or not sedang_penalti():
 		return false
 	if setpiece_taker != null:
 		return setpiece_taker.team != timku
@@ -1419,7 +1428,7 @@ func turunkan_bola(gk) -> void:
 
 ## Setelah mengoper, kendali langsung pindah ke penerimanya.
 func _serahkan(dari, ke) -> void:
-	if mode != "laga" or auto or ke == null or ke.role == 0 or dikendali(ke) or not dikendali(dari):
+	if mode != "laga" or auto or satu != null or ke == null or ke.role == 0 or dikendali(ke) or not dikendali(dari):
 		return
 	dari.move_dir = Vector3.ZERO
 	dari.sprinting = false
@@ -1646,6 +1655,8 @@ func _finish() -> void:
 	var res := {"timku": timku, "mode": mode, "skor": score.duplicate(), "pen": pen.duplicate() if pen_kicks[0] > 0 else null,
 		"stats": stats.duplicate(), "skor_latihan": drill_score, "nilai": nilai_akhir, "rapor": nilai_tim(0) if mode == "laga" else [], "rapor2": nilai_tim(1) if mode == "laga" else [],
 		"terbaik": [semua[nilai_akhir[1]].team, semua[nilai_akhir[1]].no_skuad] if mode == "laga" else [-1, -1], "catatan": catatan.duplicate(true), "gol": daftar_gol.duplicate(), "kuasa": kuasa.duplicate()}
+	if satu != null:
+		res["aku"] = satu.hasil()
 	var info := {}
 	var cb = cfg.get("hasil_cb")
 	if cb is Callable and (cb as Callable).is_valid():
@@ -1675,7 +1686,7 @@ func _on_press(n: String) -> void:
 			isi_jenis[0] = n
 		Mabar.kirim_tombol(n, true)
 		return
-	if human == null or get_tree().paused:
+	if human == null or get_tree().paused or satu != null and satu.usai:
 		return
 	if n in ["oper", "p_oper", "p_umpan", "p_terobos", "p_lambung"] and state == "setpiece" and is_locked(human) and _jenis_mati in ["penalti", "sepuluh"]:
 		return
@@ -1693,6 +1704,8 @@ func _on_press(n: String) -> void:
 				charge = 0.0
 			elif _umpan_untukku():
 				charge = 0.0
+			elif satu != null and satu.bisa_minta():
+				satu.minta(false)
 			elif not is_locked(human) and not salto_langsung(human, 0.62):
 				try_tackle(human, false)
 		"oper":
@@ -1702,6 +1715,9 @@ func _on_press(n: String) -> void:
 				do_pass(human, aim_dir(human), "biasa")
 			elif _umpan_untukku():
 				_siap[_kend] = {"n": "p_oper", "isi": 0.0, "t": _t}
+			elif satu != null:
+				if not satu.minta(false):
+					tahan[0]["bantu"] = true      # lawan yang membawa bola: panggil kawan ikut menekan
 			elif mode in ["laga", "oper", "rondo", "tutorial", "santai"]:
 				switch_player()
 		"gocek":
@@ -1714,6 +1730,8 @@ func _on_press(n: String) -> void:
 			if has and state == "play":
 				_gocek_tombol(human, n.trim_prefix("gocek_"))
 		"terobos":
+			if not has and satu != null and satu.minta(true):
+				return
 			if not has and not is_locked(human) and state == "play" and mode in ["laga", "santai"] and not _umpan_untukku():
 				slide(human)
 
@@ -1748,6 +1766,9 @@ func _on_release(n: String, lama: float) -> void:
 		_pad_lepas(n, lama)
 		return
 	match n:
+		"oper":
+			if satu != null:
+				tahan[0].erase("bantu")
 		"tendang":
 			if charge >= 0.0 and ball.holder == human:
 				shoot(human, charge)
@@ -1773,7 +1794,7 @@ var _siap := [{}, {}]          # ditekan sebelum bolanya sampai: dijalankan begi
 func _menunggu_bola() -> bool:
 	if state != "play" or ball.holder != null or ball.in_hands:
 		return false
-	return pass_target != null and pass_target.team == timku or flat_dist(human.global_position, ball.global_position) < 2.2
+	return pass_target != null and (pass_target == human if satu != null else pass_target.team == timku) or flat_dist(human.global_position, ball.global_position) < 2.2
 
 ## Operan kawan sedang menuju pemain yang dipegang: tombolnya disimpan dan dijalankan sekali sentuh.
 func _umpan_untukku() -> bool:
@@ -1791,6 +1812,8 @@ func _pad_tekan(n: String, has: bool) -> void:
 				pass
 			elif tunggu:
 				charge = 0.0
+			elif satu != null and satu.minta(false):
+				pass
 			else:
 				tahan[_kend]["bantu"] = true
 		"p_oper":
@@ -1800,6 +1823,8 @@ func _pad_tekan(n: String, has: bool) -> void:
 				do_pass(human, aim_dir(human), "biasa")
 			elif tunggu:
 				_siap[_kend] = {"n": n, "isi": 0.0, "t": _t}
+			elif satu != null and satu.minta(false):
+				pass
 			else:
 				tahan[_kend]["tekan"] = true
 		"p_umpan", "p_terobos", "p_lambung":
@@ -1808,6 +1833,8 @@ func _pad_tekan(n: String, has: bool) -> void:
 			if has or tunggu:
 				isi[_kend] = 0.0
 				isi_jenis[_kend] = n
+			elif satu != null and satu.minta(true):
+				pass
 			elif n == "p_umpan":
 				if not is_locked(human) and state == "play" and mode == "laga" and not has_possession(timku):
 					slide(human)
@@ -1841,7 +1868,7 @@ func _pad_lepas(n: String, lama: float) -> void:
 		"p_kuda":
 			tahan[_kend].erase("kuda")
 		"p_arah":
-			if mode == "laga" and ball.holder != human:
+			if mode == "laga" and satu == null and ball.holder != human:
 				var v := Vector2.from_angle(lama * TAU)
 				switch_player(ke_dunia(v) if jar != "tuan" or _kend == 0 else Vector3(v.x, 0, v.y))
 
@@ -1966,6 +1993,9 @@ func _keyboard_dir() -> Vector3:
 
 ## ke: arah dunia yang ditunjuk stik kanan; kosong berarti yang paling berguna mengejar bola.
 func switch_player(ke := Vector3.ZERO) -> void:
+	if satu != null:
+		satu.minta(false)
+		return
 	var best = null
 	var bd := 999.0
 	var s := attack_sign(timku)
@@ -1999,7 +2029,7 @@ var _ganti_t := [0.0, 0.0]        # sejak pergantian terakhir: aku, teman
 func _ganti_sendiri(dt: float, dir: Vector3) -> void:
 	_ganti_t[_kend] += dt
 	var cara: int = Settings.ganti_otomatis if _kend == 0 or berdua else 1
-	if cara == 0 or mode != "laga" or state != "play" or human.stun > 0.0 or human.slide_t > 0.0 or has_possession(timku):
+	if cara == 0 or satu != null or mode != "laga" or state != "play" or human.stun > 0.0 or human.slide_t > 0.0 or has_possession(timku):
 		return
 	if _ganti_t[_kend] < (1.3 if cara == 1 else 0.7) or otak.mengejar(human):
 		return
@@ -2014,7 +2044,10 @@ func _ganti_sendiri(dt: float, dir: Vector3) -> void:
 		titip[_kend] = human
 
 func _human_control(dt: float) -> void:
-	if human == null:
+	if human == null or satu != null and satu.usai:
+		return
+	if satu != null and state.begins_with("adu") and human != setpiece_taker:
+		human.move_dir = Vector3.ZERO
 		return
 	if human.role == 0 and mode == "laga" and ball.holder != human and not is_locked(human):
 		# kiper sudah melepas bola: kendali kembali ke pemain lapangan
@@ -2040,6 +2073,8 @@ func _human_control(dt: float) -> void:
 	elif _pad_bertahan(dir):
 		pass
 	elif _jemput_umpan(dir):
+		pass
+	elif satu != null and satu.jalan_sendiri(dir, dt):
 		pass
 	elif titip[_kend] == human and dir.length() < 0.2 and state == "play" and not has_possession(timku) and ball.holder != null:
 		otak.tempel(human)
@@ -2988,6 +3023,8 @@ func _physics_process(dt: float) -> void:
 		_geledek_t -= dt
 		if ball.holder == null and int(_t * 60.0) % 2 == 0:
 			Efek.geledek(self, ball.global_position)
+	if satu != null:
+		satu.langkah(dt)
 	if kartu != null:
 		kartu.jalan_keluar()
 		if state != "ulang":
@@ -3234,6 +3271,8 @@ func _update_camera(dt: float) -> void:
 		liat = Vector3(15.5, 0.4, cam_focus.z * 0.25)
 		fov = 40.0
 	else:
+		if satu != null:
+			b = satu.fokus(b)
 		var v: Vector3 = ball.kecepatan()
 		v.y = 0
 		var depan := v.limit_length(12.0) * 0.16
@@ -3255,6 +3294,8 @@ func _update_camera(dt: float) -> void:
 		liat = h[1]
 		fov = h[2]
 		laju = 9.0
+		if satu != null:
+			pos = liat + (pos - liat) * satu.lebar()
 		if mode == "oper":
 			pos += Vector3(0, 1.6, 2.2)
 	var k := 1.0 - exp(-dt * laju)
@@ -3277,6 +3318,8 @@ func _update_markers() -> void:
 		var hp := _pos(human)
 		marker_tri.global_position = hp + Vector3(0, 2.25 + 0.07 * sin(_t * 5.0), 0)
 		marker_ring.global_position = hp + Vector3(0, 0.05, 0)
+	if satu != null:
+		satu.gambar()
 	if not _tanda2.is_empty():
 		var ada: bool = orang2 != null and not state in ["end", "goal", "ulang", "half", "kartu"]
 		_tanda2[0].visible = ada
@@ -3350,7 +3393,7 @@ func _babak2() -> void:
 		for t in 2:
 			for i in segar[t].size():
 				segar[t][i] = minf(1.0, segar[t][i] + 0.10)
-			if auto or not (t == timku or orang2 != null and t == tim2):
+			if auto or satu != null or not (t == timku or orang2 != null and t == tim2):
 				_ganti_lelah(t)
 		start_kickoff(1)
 		_komentari("babak2"))

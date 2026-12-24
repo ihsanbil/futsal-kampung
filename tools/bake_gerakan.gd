@@ -1102,6 +1102,11 @@ static func _pesawat(t: float) -> Dictionary:
 	var a := sin(TAU * t)
 	return _isi({"sr": 12.0 * a, "sp": 4.0, "l_h": 0.0, "r_h": 0.0, "l_a": 92.0 - 12.0 * a, "r_a": 92.0 + 12.0 * a, "l_e": 8.0, "r_e": 8.0, "l_t": 0.0, "r_t": 0.0, "hp": -10.0})
 
+## Minta bola: tangan kanan diangkat tinggi dan digoyang (lapisan lengan).
+static func _minta(t: float) -> Dictionary:
+	var a := sin(TAU * t)
+	return _isi({"l_h": 20.0, "l_a": 16.0, "l_e": 58.0, "l_t": 10.0, "r_h": 164.0 + 5.0 * a, "r_a": 14.0 + 7.0 * a, "r_e": 14.0 + 6.0 * a, "r_t": 34.0})
+
 ## Kiper memeluk bola di dada (lapisan lengan).
 static func _pegang(_t: float) -> Dictionary:
 	return _isi({"l_h": 34.0, "r_h": 34.0, "l_a": 12.0, "r_a": 12.0, "l_e": 88.0, "r_e": 88.0, "l_t": 34.0, "r_t": 34.0})
@@ -1779,6 +1784,7 @@ func _klip() -> Array:
 		{"nama": "joget", "durasi": 1.6, "ulang": true, "fungsi": _joget},
 		{"nama": "sorak", "durasi": 0.6, "ulang": true, "fungsi": _sorak},
 		{"nama": "pesawat", "durasi": 1.6, "ulang": true, "fungsi": _pesawat},
+		{"nama": "minta", "durasi": 0.7, "ulang": true, "fungsi": _minta},
 		{"nama": "pegang", "durasi": 0.2, "ulang": true, "fungsi": _pegang},
 		{"nama": "tembak", "durasi": 0.72, "kunci": _k_tembak()},
 		{"nama": "oper", "durasi": 0.5, "kunci": _k_oper()},

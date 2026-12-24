@@ -522,6 +522,8 @@ func _nilai_oper(p, k, titik: Vector3) -> float:
 	return aman * (peluang(titik, p.team).x * 1.05 + clampf(maju, -6.0, 10.0) * 0.016 + 0.1)
 
 func pembawa(p) -> void:
+	if m.satu != null and m.satu.layani(p):
+		return
 	var t: int = p.team
 	var s: float = m.attack_sign(t)
 	var pos: Vector3 = p.global_position
@@ -555,7 +557,7 @@ func pembawa(p) -> void:
 				best = k
 				jenis = "biasa"
 			continue
-		var n: float = _nilai_oper(p, k, kp) + m.rng.randfn(0.0, kabur * 0.6)
+		var n: float = _nilai_oper(p, k, kp) * (m.satu.bobot(k) if m.satu != null else 1.0) + m.rng.randfn(0.0, kabur * 0.6)
 		if n > no:
 			no = n
 			best = k
@@ -661,7 +663,7 @@ func bola_mati(p) -> void:
 	for k in m.team_players[p.team]:
 		if k == p or k.role == 0:
 			continue
-		var n: float = _nilai_oper(p, k, k.global_position) + m.rng.randf() * 0.08 + (0.22 if k == tuju else 0.0)
+		var n: float = _nilai_oper(p, k, k.global_position) + m.rng.randf() * 0.08 + (0.22 if k == tuju else 0.0) + _diminta(k) * 0.4
 		if n > bs:
 			bs = n
 			best = k
@@ -680,8 +682,12 @@ func sasaran_kiper(gk, aman := 0.0):
 		var jalur: float = m.lane_free(gk.global_position, kp, gk.team)
 		if jalur < aman or m.openness(kp, gk.team) < aman * 1.3:
 			continue
-		var n: float = minf(m.openness(kp, gk.team), 5.0) + minf(jalur, 3.0) - absf(m.flat_dist(gk.global_position, kp) - 9.0) * 0.15
+		var n: float = minf(m.openness(kp, gk.team), 5.0) + minf(jalur, 3.0) - absf(m.flat_dist(gk.global_position, kp) - 9.0) * 0.15 + _diminta(k) * 3.0
 		if n > bs:
 			bs = n
 			best = k
 	return best
+
+## 1 kalau k pemain karier yang sedang minta bola.
+func _diminta(k) -> float:
+	return 1.0 if m.satu != null and k == m.satu.aku and m.satu.diminta() else 0.0

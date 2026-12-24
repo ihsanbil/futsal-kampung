@@ -79,6 +79,7 @@ var runtun := 0              # menang beruntun
 var jurus := []              # yang sedang dipasang
 var klub := {}               # riwayat, rekor, piala: lihat klub.gd
 var bintang := {}            # "0".."29" -> 1 sampai 3
+var legenda := {}            # karier satu pemain: lihat legenda.gd
 
 func _ready() -> void:
 	muat()
@@ -541,7 +542,7 @@ func simpan() -> void:
 		return
 	f.store_string(JSON.stringify({"tim": tim, "koin": koin, "karier": karier, "misi": misi, "rekor": rekor,
 		"warna_terbuka": warna_terbuka, "tingkat_terbuka": tingkat_terbuka, "juara": juara,
-		"level": level, "xp": xp, "runtun": runtun, "jurus": jurus, "bintang": bintang, "klub": klub}))
+		"level": level, "xp": xp, "runtun": runtun, "jurus": jurus, "bintang": bintang, "klub": klub, "legenda": legenda}))
 
 func muat() -> void:
 	if not FileAccess.file_exists(PATH):
@@ -567,6 +568,7 @@ func muat() -> void:
 	runtun = int(d.get("runtun", 0))
 	jurus = d.get("jurus", []).filter(func(j) -> bool: return Jenjang.JURUS.has(j)).slice(0, Jenjang.petak(level))
 	klub = d.get("klub", {})
+	legenda = preload("res://scripts/legenda.gd").rapikan(d.get("legenda", {}))
 	bintang = {}
 	for k in d.get("bintang", {}):
 		bintang[k] = int(d["bintang"][k])

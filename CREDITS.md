@@ -22,8 +22,8 @@
 Semua bahannya rekaman CC0 1.0 (domain publik), dirakit dengan `tools/bikin_suara.py` dan `tools/bikin_musik.py`:
 
 - Alat musik: Versilian Community Sample Library (https://github.com/sgossner/VCSL) dan VSCO 2 Community Edition (https://github.com/sgossner/VSCO-2-CE), Versilian Studios
-- Tendangan, bola, dan badan dari freesound.org: 515908 (padpad), 521825 (purchasing102), 816823 (Luisa_Sanchez), 543179 (1skyland), 514989 (ToastHatter), 504617 (NeoSpica), 514640, 543167, 445673, 346694, 395331, 264378
-- Penonton dari freesound.org: 829456 (Philipp Feit), 528799 (D.jones), 494362 (Sandermotions), 324892, 264291 (joedeshon), 484513 (neilraouf), 488472 (IENBA), 678540
+- Tendangan, bola, dan badan dari freesound.org: 515908 (padpad), 521825 (purchasing102), 816823 (Luisa_Sanchez), 543179 (1skyland), 514989 (ToastHatter), 504617 (NeoSpica), 514640, 543167 (1skyland), 445673 (CrownieYT), 346694 (deleted_user_2104797), 395331 (ihitokage), 264378 (HowardV)
+- Penonton dari freesound.org: 829456 (Philipp Feit), 528799 (D.jones), 494362 (Sandermotions), 324892 (deleted_user_2104797), 264291 (joedeshon), 484513 (neilraouf), 488472 (IENBA), 678540 (mglennsound)
 - Dari opengameart.org: "100 CC0 metal and wood SFX" (rubberduck), "Footsteps" (GboxMikeFozzy), "Applause in a large hall or church" (eXpl0it3r)
 - Decit sepatu dan desir jaring dibuat dengan sintesis
 

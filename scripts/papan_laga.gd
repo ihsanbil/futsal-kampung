@@ -155,11 +155,11 @@ func _susun() -> void:
 	var lt_ := w - x * 2.0 - lk * 2.0 - 32.0
 	if laga and jenis == "hasil" and not info.has("baris_latihan"):
 		_stat(Rect2(x, y, lk, tinggi))
-		_tengah_ = _hasil_tengah(Rect2(x + lk + 16, y, lt_, tinggi))
+		_tengah_ = _hasil_tengah(Rect2(x + lk + 16, y, lt_, tinggi)) if m.satu == null or tab_hasil == 1 else _aku(Rect2(x + lk + 16, y, lt_, tinggi))
 		_kanan_ = _hadiah(Rect2(w - x - lk, y, lk, tinggi))
 	elif laga and m.jar == "":
 		_stat(Rect2(x, y, lk, tinggi))
-		_tengah_ = _ganti(Rect2(x + lk + 16, y, lt_, tinggi))
+		_tengah_ = _ganti(Rect2(x + lk + 16, y, lt_, tinggi)) if m.satu == null else _aku(Rect2(x + lk + 16, y, lt_, tinggi))
 		_kanan_ = _menu(Rect2(w - x - lk, y, lk, tinggi))
 	elif jenis == "hasil":
 		_tengah_ = _hadiah(Rect2((w - 480) * 0.5, y, 480, 0))
@@ -352,12 +352,12 @@ func _menu(r: Rect2) -> Control:
 	if m.jar != "":
 		v.add_child(tulisan("Laga tetap berjalan", 17, UI.SAMAR))
 	v.add_child(tombol_utama("Lanjut" if jenis != "turun" else "Mulai babak 2", "", m.lanjutkan, 72))
-	if m.mode == "laga" and m.jar == "":
+	if m.mode == "laga" and m.jar == "" and m.satu == null:
 		isi_.append(["Taktik", m._atur_taktik])
 	if jenis == "turun" and m.ulangan != null and m.ulangan.simpanan.size() > 0:
 		isi_.append(["Tayangan ulang gol", m.putar_semua])
 	isi_.append_array([["Kamera", m._atur_kamera], ["Letak tombol", m._atur_tombol]])
-	if m.jar == "" and jenis == "jeda":
+	if m.jar == "" and jenis == "jeda" and m.satu == null:
 		isi_.append(["Mulai ulang", m._restart])
 	for it in isi_:
 		var b := UI.button(it[0], Color.WHITE, Vector2(0, 50), 19)
@@ -368,6 +368,79 @@ func _menu(r: Rect2) -> Control:
 	k.pressed.connect(m._quit)
 	v.add_child(k)
 	return v.get_parent()
+
+# ------------------------------------------------------------------ karier pemain
+## Penampilanmu di laga ini: nilai, hitungan, dan tugas pelatih.
+func _aku(r: Rect2) -> Control:
+	var akar := Control.new()
+	akar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	taruh(akar, Vector2.ZERO, size)
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", Kaca.buat({"tepi": UI.KUNYIT, "tebal": 2.0, "pijar": 5.0, "sudut": [16.0, 16.0, 16.0, 16.0]}).isian(18, 14))
+	p.position = r.position
+	p.custom_minimum_size = r.size
+	p.size = r.size
+	akar.add_child(p)
+	var v := kolom(8)
+	p.add_child(v)
+	if jenis == "hasil":
+		var t := baris(8)
+		for i in 2:
+			var b := UI.button(["Penampilanmu", "Nilai pemain"][i], UI.KUNYIT if i == 0 else Color.WHITE, Vector2(160, 40), 17)
+			b.pressed.connect(func() -> void:
+				tab_hasil = i
+				_susun())
+			t.add_child(b)
+		v.add_child(t)
+	var o = m.satu.aku
+	v.add_child(sela(0, r.size.y * (0.05 if jenis == "hasil" else 0.02)))
+	v.add_child(tulisan(m.teams[0]["nama"], 17, UI.SAMAR))
+	v.add_child(tulisan("%d  %s" % [o.number, String(o.nama).to_upper()], 34, UI.KAIN, true))
+	v.add_child(tulisan(Skuad.PERAN[o.role], 18, UI.KUNYIT))
+	var nb := baris(12)
+	var kn := PanelContainer.new()
+	var n: float = m.satu.nilai()
+	kn.add_theme_stylebox_override("panel", Kaca.buat({"tepi": UI.DAUN if n >= 7.0 else UI.KUNYIT, "tebal": 2.5, "pijar": 7.0}).isian(16, 4))
+	var angka := tulisan("%.1f" % n, 44, UI.KAIN, true)
+	kn.add_child(angka)
+	if jenis == "hasil":
+		_hitung.append([func(u: float) -> void: angka.text = "%.1f" % lerpf(5.0, n, u), 0.2, 0.8])
+	nb.add_child(kn)
+	nb.add_child(tulisan("nilai", 20, UI.SAMAR))
+	v.add_child(nb)
+	v.add_child(sela(0, 4))
+	var g := GridContainer.new()
+	g.columns = 3
+	g.add_theme_constant_override("h_separation", 24)
+	g.add_theme_constant_override("v_separation", 8)
+	for it in [["gol", "Gol"], ["umpan_gol", "Umpan gol"], ["ke_gawang", "Tembakan"], ["oper", "Operan"], ["kecele", "Gocekan"], ["rebut", "Rebutan"]]:
+		var k := kolom(-3)
+		k.add_child(tulisan(str(m.rapor.berapa(o, it[0])), 26, UI.KAIN, true))
+		k.add_child(tulisan(it[1], 14, UI.SAMAR))
+		g.add_child(k)
+	v.add_child(g)
+	v.add_child(sela())
+	if not m.satu.tugas.is_empty():
+		var maju: int = m.satu.maju()
+		var sasaran := int(m.satu.tugas["sasaran"])
+		v.add_child(tulisan("Tugas dari pelatih", 15, UI.SAMAR))
+		var b := baris(10)
+		b.add_child(tulisan(m.satu.Legenda.teks_tugas(m.satu.tugas), 20, UI.DAUN if maju >= sasaran else UI.KAIN))
+		b.add_child(tulisan("Selesai" if maju >= sasaran else ("Belum" if jenis == "hasil" and sasaran == 1 else "%d/%d" % [maju, sasaran]), 18, UI.DAUN if maju >= sasaran else UI.SAMAR))
+		v.add_child(b)
+	# kamu berdiri di kanan panel
+	_panggung_ = Panggung.new()
+	akar.add_child(_panggung_)
+	_panggung_.ukur(size, Vector2(get_window().size))
+	var gb := TextureRect.new()
+	gb.texture = _panggung_.get_texture()
+	gb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	gb.size = size
+	gb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	akar.add_child(gb)
+	var tg := minf(r.size.y * 1.04, r.size.x * 0.98)
+	_panggung_.pajang(0, o.kit, o.benih, Vector2(r.end.x - tg * 0.27, r.end.y - 10), tg, -14.0, "g/pinggang", false)
+	return akar
 
 # ------------------------------------------------------------------ hasil akhir
 func _hasil_tengah(r: Rect2) -> Control:
@@ -386,7 +459,7 @@ func _hasil_tengah(r: Rect2) -> Control:
 		return akar
 	var t := baris(8)
 	for i in 2:
-		var b := UI.button(["Pemain terbaik", "Nilai pemain"][i], UI.KUNYIT if i == tab_hasil else Color.WHITE, Vector2(160, 40), 17)
+		var b := UI.button(["Pemain terbaik" if m.satu == null else "Penampilanmu", "Nilai pemain"][i], UI.KUNYIT if i == tab_hasil else Color.WHITE, Vector2(160, 40), 17)
 		b.pressed.connect(func() -> void:
 			tab_hasil = i
 			_susun())
@@ -495,6 +568,8 @@ func _hadiah(r: Rect2) -> Control:
 		v.add_child(l)
 	if info.has("xp"):
 		_xp(v, info["xp"])
+	if info.has("legenda"):
+		_kepercayaan(v, info["legenda"])
 	if int(info.get("koin", 0)) > 0:
 		var b := baris(10)
 		var kn := UI.coin_row(0, 30, UI.EMAS)
@@ -528,6 +603,30 @@ func _hadiah(r: Rect2) -> Control:
 		v.add_child(u)
 	v.add_child(tombol_utama("Lanjut", "Berikutnya: " + Jalan.nama_berikut() if m.cfg.get("kembali", "") == "jalan" else "", m._lanjut, 66))
 	return v.get_parent()
+
+## Karier pemain: kepercayaan pelatih sebelum dan sesudah laga, lalu poin latihan.
+func _kepercayaan(v: Control, x: Dictionary) -> void:
+	var L = m.satu.Legenda
+	var naik: bool = int(x["status"]) > int(x["status0"])
+	var a := baris(6)
+	a.add_child(tulisan("Kepercayaan pelatih", 17, UI.SAMAR))
+	a.add_child(sela())
+	var st := tulisan(L.STATUS[int(x["status0"])], 19, UI.KAIN, true)
+	a.add_child(st)
+	v.add_child(a)
+	var b := batang(float(x["percaya0"]) / 100.0, UI.DAUN if float(x["percaya"]) >= float(x["percaya0"]) else UI.CABAI, 12)
+	v.add_child(b)
+	_hitung.append([func(u: float) -> void:
+		b.value = lerpf(float(x["percaya0"]), float(x["percaya"]), u) / 100.0
+		if u >= 1.0:
+			st.text = L.STATUS[int(x["status"])]
+			if naik:
+				st.add_theme_color_override("font_color", UI.DAUN), 0.4, 1.2])
+	var c := baris(6)
+	c.add_child(tulisan("Poin latihan", 17, UI.SAMAR))
+	c.add_child(sela())
+	c.add_child(tulisan("+%d" % int(x["poin"]), 24, UI.KUNYIT, true))
+	v.add_child(c)
 
 func _xp(v: Control, x: Dictionary) -> void:
 	var naik: bool = int(x["level1"]) > int(x["level0"])

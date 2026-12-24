@@ -12,6 +12,7 @@ var besar := false             # kartu Main: gambar dua pemain dan VS
 var panas := false             # kartu bernuansa jingga
 var miring := 14.0
 var ukuran_gambar := 104.0
+var rendah := false            # gambar di pojok bawah, supaya tidak menimpa tulisan di kartu sempit
 var huruf := 28                # besar huruf judul
 var isi_batang := -1.0         # 0 sampai 1: batang kemajuan di bawah
 
@@ -37,7 +38,7 @@ func _draw() -> void:
 	var y := 42.0 if besar else 38.0
 	if gambar != null:
 		var r := gambar.get_size() * (ukuran_gambar / gambar.get_size().y)
-		draw_texture_rect(gambar, Rect2(Vector2(size.x - miring - r.x - 20, (size.y - r.y) * 0.5 + (12.0 if pita != "" else 0.0)), r), false)
+		draw_texture_rect(gambar, Rect2(Vector2(size.x - miring - r.x - 20, size.y - r.y - 8.0 if rendah else (size.y - r.y) * 0.5 + (12.0 if pita != "" else 0.0)), r), false)
 	for b in judul:
 		draw_string(UI.JUDUL, Vector2(x, y), String(b).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, u, UI.KAIN)
 		x -= miring * u / size.y

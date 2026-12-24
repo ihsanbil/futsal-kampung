@@ -23,6 +23,8 @@ func _ready() -> void:
 		var a := l.split(":")
 		if a.size() > 1 and App.LAYAR.has(a[0]) and "_kini" in App.LAYAR[a[0]]:
 			App.LAYAR[a[0]].set("_bab" if a[0] == "orang" else "_kini", int(a[1]))
+		if a[0] == "legenda":      # legenda:0..3 halaman; :4 cadangan di pekan pertama, :5 akhir musim, :6 pensiun
+			_contoh_karier(int(a[1]) if a.size() > 1 else 0)
 		if a[0] == "vs":
 			app.buka_vs(a[1] if a.size() > 1 and a[1] != "" else "bebas", 4)
 			if a.size() > 2:
@@ -70,3 +72,26 @@ func _contoh() -> void:
 		Data.Klub.catat({"skor": s, "pen": null}, Data.tim_laga(lawan), "Liga kelurahan, " + String(l["fase"]))
 		Data.hasil_karier(s[0], s[1], null, [rapor, []])
 		Data.Klub.cek_target(Data.karier, s)
+
+## Karier satu pemain yang sudah berjalan beberapa musim.
+func _contoh_karier(h: int) -> void:
+	const L = preload("res://scripts/legenda.gd")
+	seed(12)
+	L.baru({"nama": "Rangga", "marga": "", "nomor": 10, "posisi": 4}, 3)
+	var r := RandomNumberGenerator.new()
+	r.seed = 4
+	var musim: int = 1 if h == 4 else 2
+	for x in 300:
+		if L.berikut().is_empty():
+			if h >= 5 and (h == 5 or int(L.aku()["umur"]) >= 36) and int(Data.legenda["musim"]) >= 2:
+				break
+			L.pilih(0 if not (Data.legenda["tawaran"] as Array).is_empty() else -1)
+			continue
+		if int(Data.legenda["musim"]) >= musim and h < 5 and int(L.berikut()["ronde"]) >= (1 if h == 4 else 5):
+			break
+		var g := r.randi_range(0, 2)
+		L.catat({"skor": [g + 1, r.randi_range(0, 2)], "pen": [4, 3], "rapor": [{"nama": L.aku()["nama"], "nomor": 10, "gol": g, "umpan": 1}], "rapor2": [],
+			"aku": {"nilai": 6.4 + g + r.randf(), "gol": g, "umpan": 1, "terbaik": int(g > 1), "tugas": 1, "kuning": 0, "merah": 0}})
+	if h == 6:
+		L.pensiun()
+	load("res://scripts/layar/legenda.gd").set("_halaman", h if h < 4 else 0)

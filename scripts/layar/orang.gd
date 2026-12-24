@@ -14,16 +14,16 @@ var _t: Dictionary          # tampil pemain ini
 var _p: Dictionary
 
 func isi() -> void:
-	_p = Data.tim["pemain"][app._orang]
+	_p = app.tim_dandan()["pemain"][app.i_dandan()]
 	if not _p.has("tampil"):
 		_p["tampil"] = {}
 	_t = _p["tampil"]
-	kepala("Ubah penampilan", "%s, nomor %d" % [_p["nama"], int(_p["nomor"])], null, "tim")
+	kepala("Ubah penampilan", "%s, nomor %d" % [_p["nama"], int(_p["nomor"])], null, app.asal_dandan())
 	tab(TAB_ORANG, _bab, func(i: int) -> void:
 		_bab = i
 		Data.simpan()
 		ulang())
-	_model(app._orang, TEPI + 420, w - TEPI - 360, Data.tim_laga(Data.tim))
+	_model(app.i_dandan(), TEPI + 420, w - TEPI - 360, Data.tim_laga(app.tim_dandan()))
 	var kiri := panel(Rect2(TEPI, 150, 420, h - 150 - 24), "", {}, 8)
 	var kanan := panel(Rect2(w - TEPI - 360, 150, 360, h - 150 - 118), "", {}, 8)
 	match _bab:
@@ -33,7 +33,7 @@ func isi() -> void:
 		3: _alat(kiri, kanan)
 		4: _raya(kiri, kanan)
 	var k := baris(10)
-	for it in [["Acak", Color.WHITE, _acak_rupa], ["Selesai", UI.KUNYIT, func() -> void: app.show_screen("tim")]]:
+	for it in [["Acak", Color.WHITE, _acak_rupa], ["Selesai", UI.KUNYIT, func() -> void: app.show_screen(app.asal_dandan())]]:
 		var b := UI.button(it[0], it[1], Vector2(0, 64), 21)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(it[2])
@@ -71,9 +71,9 @@ func _petak_wajah(v: Node, kunci: String, banyak: int, kolom_: int, nama: Array,
 	g.add_theme_constant_override("h_separation", 7)
 	g.add_theme_constant_override("v_separation", 7)
 	var lb := (386.0 - 7.0 * (kolom_ - 1)) / kolom_
-	var tl := Data.tim_laga(Data.tim)
+	var tl := Data.tim_laga(app.tim_dandan())
 	for i in banyak:
-		var kit: Dictionary = app._kit(tl, app._orang).duplicate()
+		var kit: Dictionary = app._kit(tl, app.i_dandan()).duplicate()
 		var tm: Dictionary = (kit["Tampil"] as Dictionary).duplicate()
 		tm[kunci] = i
 		tm["bandana"] = 0
@@ -87,7 +87,7 @@ func _petak_wajah(v: Node, kunci: String, banyak: int, kolom_: int, nama: Array,
 		f.latar = Color("22394f")
 		f.tepi = UI.GARIS
 		f.dekat = kunci == "muka"
-		f.pasang(kit, app.benih_orang(tl, app._orang))
+		f.pasang(kit, app.benih_orang(tl, app.i_dandan()))
 		f.size = Vector2(lb - 10, lb - 10)
 		f.position = Vector2(5, 5)
 		f.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -140,7 +140,7 @@ func _wajah(kiri: Node, kanan: Node) -> void:
 	gulir.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_anak_judul(kiri, "Pilih wajah")
 	kiri.add_child(gulir)
-	var benih: int = app.benih_orang(Data.tim_laga(Data.tim), app._orang)
+	var benih: int = app.benih_orang(Data.tim_laga(app.tim_dandan()), app.i_dandan())
 	var kini := _ambil("muka")
 	_petak_wajah(gulir, "muka", Rupa.WAJAH.size(), 4, [], (benih * 7) % Rupa.WAJAH.size() if kini < 0 else kini)
 	_anak_judul(kanan, "Warna kulit")
@@ -190,7 +190,7 @@ func _rambut(kiri: Node, kanan: Node) -> void:
 	g.add_theme_constant_override("v_separation", 8)
 	var kini := _ambil("jambang")
 	if kini < 0:
-		kini = Rupa.jambang_asal(app.benih_orang(Data.tim_laga(Data.tim), app._orang))
+		kini = Rupa.jambang_asal(app.benih_orang(Data.tim_laga(app.tim_dandan()), app.i_dandan()))
 	for i in Rupa.JAMBANG.size():
 		var b := _kotak_pilih(i == kini, Vector2(158, 62), func() -> void: _pakai("jambang", i))
 		b.text = Rupa.JAMBANG[i][0]
@@ -258,7 +258,7 @@ func _badan_kanan(kanan: Node) -> void:
 			var n := int(_p["nomor"])
 			while true:
 				n = wrapi(n + s, 1, 100)
-				if not (Data.tim["pemain"] as Array).any(func(q: Dictionary) -> bool: return q != _p and int(q["nomor"]) == n):
+				if not (app.tim_dandan()["pemain"] as Array).any(func(q: Dictionary) -> bool: return q != _p and int(q["nomor"]) == n):
 					break
 			_p["nomor"] = n
 			ulang())
@@ -273,7 +273,7 @@ func _badan_kanan(kanan: Node) -> void:
 # ------------------------------------------------------------------ selebrasi
 func _raya(kiri: Node, kanan: Node) -> void:
 	_anak_judul(kiri, "Selebrasi gol")
-	if app._orang == 0:
+	if app.i_dandan() == 0:
 		kiri.add_child(paragraf("Kiper merayakan gol di gawangnya sendiri."))
 		return
 	var kini := String(_p.get("selebrasi", ""))
@@ -320,7 +320,7 @@ func _acak_rupa() -> void:
 			_t["sepatu2"] = randi() % Toko.SEPATU_AWAL
 			_t["pola"] = randi() % Rupa.POLA_SEPATU.size()
 		4:
-			if app._orang > 0:
+			if app.i_dandan() > 0:
 				_p["selebrasi"] = Selebrasi.DAFTAR.keys().pick_random()
 	Data.simpan()
 	ulang()

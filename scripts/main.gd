@@ -4,6 +4,7 @@ extends Node
 
 const Jenjang = preload("res://scripts/jenjang.gd")
 const Klub = preload("res://scripts/klub.gd")
+const Legenda = preload("res://scripts/legenda.gd")
 const Match = preload("res://scripts/match.gd")
 const Masuk = preload("res://scripts/masuk.gd")
 const Pemain = preload("res://scripts/player.gd")
@@ -33,7 +34,7 @@ const LATAR := preload("res://assets/menu/latar.jpg")
 const Panggung = preload("res://scripts/panggung.gd")
 const Skuad = preload("res://scripts/skuad.gd")
 const LAYAR := {"jalan": preload("res://scripts/layar/jalan.gd"), "beranda": preload("res://scripts/layar/beranda.gd"), "vs": preload("res://scripts/layar/vs.gd"), "susunan": preload("res://scripts/layar/susunan.gd"),
-	"karier": preload("res://scripts/layar/turnamen.gd"), "latihan": preload("res://scripts/layar/latihan.gd"), "transfer": preload("res://scripts/layar/transfer.gd"), "toko": preload("res://scripts/layar/toko.gd"), "mabar": preload("res://scripts/layar/mabar.gd"), "lemari": preload("res://scripts/layar/lemari.gd"), "tim": preload("res://scripts/layar/tim.gd"), "orang": preload("res://scripts/layar/orang.gd"),
+	"karier": preload("res://scripts/layar/turnamen.gd"), "latihan": preload("res://scripts/layar/latihan.gd"), "transfer": preload("res://scripts/layar/transfer.gd"), "toko": preload("res://scripts/layar/toko.gd"), "mabar": preload("res://scripts/layar/mabar.gd"), "lemari": preload("res://scripts/layar/lemari.gd"), "legenda": preload("res://scripts/layar/legenda.gd"), "legenda_baru": preload("res://scripts/layar/legenda_baru.gd"), "tim": preload("res://scripts/layar/tim.gd"), "orang": preload("res://scripts/layar/orang.gd"),
 	"atur": preload("res://scripts/layar/atur.gd"), "kontrol": preload("res://scripts/layar/kontrol.gd"),
 	"stik": preload("res://scripts/layar/stik.gd"), "grafis": preload("res://scripts/layar/grafis.gd"), "bunyi": preload("res://scripts/layar/bunyi.gd")}
 const TAB_ATUR := ["Permainan", "Tombol", "Stik", "Grafis", "Suara"]
@@ -66,6 +67,7 @@ var _last_cfg := {}
 var _mabar := {"langkah": "", "jenis": 0, "lapangan": 0, "alamat": ""}
 var _mabar_cfg := {}
 var _orang := 4              # pemain yang sedang didandani di layar Tim
+var dandan := {}             # {"tim", "i", "ke"}: pemain karier yang sedang didandani; kosong berarti pemain timmu
 var _cam: Camera3D = null
 var _putar := 0.0
 var _seret := 0.0
@@ -94,12 +96,26 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		_mundur()
 
+## Pemain yang sedang didandani di layar Ubah penampilan: dari timmu, atau pemain kariermu.
+func tim_dandan() -> Dictionary:
+	return dandan["tim"] if not dandan.is_empty() else Data.tim
+
+func i_dandan() -> int:
+	return int(dandan["i"]) if not dandan.is_empty() else _orang
+
+func asal_dandan() -> String:
+	return String(dandan.get("ke", "tim"))
+
+func buka_dandan(tim: Dictionary, i: int, ke: String) -> void:
+	dandan = {"tim": tim, "i": i, "ke": ke}
+	show_screen("orang")
+
 func _mundur() -> void:
 	if _match != null:
 		if _match.state != "end":
 			_match.toggle_pause()
 	elif _last_screen != "beranda":
-		show_screen({"kamera": "atur", "tombol": "kontrol", "orang": "tim"}.get(_last_screen, "beranda"))
+		show_screen({"kamera": "atur", "tombol": "kontrol", "orang": asal_dandan()}.get(_last_screen, "beranda"))
 	else:
 		Data.simpan()
 		get_tree().quit()
@@ -259,6 +275,8 @@ func show_screen(n: String) -> void:
 		_dari_jalan = false
 		var j: Script = LAYAR["jalan"]
 		j.set("_kini", -1)
+	if n != "orang":
+		dandan = {}
 	_last_screen = n
 	_ensure_bg()
 	_buka_lapangan(n in ["kamera", "tombol"])
@@ -506,6 +524,43 @@ func _hasil_babak(res: Dictionary, i: int) -> Dictionary:
 	for k in 3:
 		isi.append([Jenjang.teks(b["syarat"][k]), dapat[k]])
 	return {"judul": "Lulus!" if dapat[0] else "Gagal", "baris": ["%s   %d - %d" % [b["nama"], int(s[0]), int(s[1])]], "koin": koin, "xp": xp, "bintang": isi, "runtun": Data.runtun}
+
+# ------------------------------------------------------------------ karier pemain
+func buka_legenda() -> void:
+	show_screen("legenda" if Legenda.ada() else "legenda_baru")
+
+func main_legenda() -> void:
+	var l := Legenda.berikut()
+	if l.is_empty() or Legenda.diskors():
+		return
+	var tn := Legenda.di_timnas()
+	var me := Data.tim_laga(Legenda.timnas() if tn else Legenda.timku())
+	var asli := Legenda.lawan_berikut()
+	var opp := Data.tim_laga(asli)
+	if _beda_warna(me["jersey"], opp["jersey"]) < 0.55:
+		opp = _siapkan_lawan(me, Data.tim_laga(Data.berseragam(asli, 1)))
+	var awal := Legenda.sejak_awal()
+	var satu := {"peran": int(Legenda.aku()["posisi"]), "mulai": 1 if awal else 2, "tugas": Data.legenda["tugas"], "percaya": float(Data.legenda["percaya"]), "penendang": Legenda.status() >= 3}
+	if not awal:
+		satu.merge(Legenda.babak_satu(me, opp))
+	start_match({"mode": "laga", "tim": [me, opp], "lapangan": Legenda.lapangan(), "gugur": tn or l["fase"] != "liga", "karier": true, "langsung": not awal, "satu": satu,
+		"judul": "%s, %s" % ["Timnas" if tn else String(Data.TINGKAT[int(Data.legenda["tingkat"]) - 1]["nama"]), Legenda.nama_fase(l).to_lower()], "hasil_cb": _hasil_legenda, "kembali": "legenda"})
+
+func _hasil_legenda(res: Dictionary) -> Dictionary:
+	var st: Dictionary = res["stats"]
+	for k in ["gol", "gol_jauh", "oper", "rebut", "juggling", "gaya", "salto"]:
+		Data.catat(k, int(st.get(k, 0)))
+	var s: Array = res["skor"]
+	var menang := _judul(res) == "Menang!"
+	if menang:
+		Data.catat("menang", 1)
+	var a: Dictionary = res["aku"]
+	var naik := Legenda.catat(res)
+	var xp := Data.tambah_xp(roundi(Jenjang.xp_laga(menang, s, st, float(_match.teams[1].get("kekuatan", 0.3)), 0) * 0.8) + 25 * int(a["terbaik"]))
+	var koin := 15 + 10 * int(a["gol"]) + 10 * int(a["umpan"]) + maxi(0, roundi((float(a["nilai"]) - 6.0) * 12.0)) + (25 if menang else 0)
+	Data.koin += koin
+	Data.simpan()
+	return {"judul": _judul(res), "baris": [""], "koin": koin, "xp": xp, "legenda": naik}
 
 # ------------------------------------------------------------------ tanding cepat
 # ------------------------------------------------------------------ layar VS
@@ -844,7 +899,7 @@ func start_match(cfg: Dictionary) -> void:
 	if _match != null:
 		_match.queue_free()
 	var masuk = null
-	if cfg.get("mode", "laga") == "laga" and not cfg.has("coba") and not cfg.has("jaringan") and not cfg.has("ulang") and not cfg.get("auto", false):
+	if cfg.get("mode", "laga") == "laga" and not cfg.has("coba") and not cfg.has("jaringan") and not cfg.has("ulang") and not cfg.get("auto", false) and not cfg.get("langsung", false):
 		cfg["masuk"] = true
 		Suara.musik("masuk")
 		masuk = Masuk.new()

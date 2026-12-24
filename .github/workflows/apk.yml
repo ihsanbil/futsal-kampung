@@ -94,8 +94,9 @@ jobs:
           timeout 60 godot --headless --fixed-fps 60 --path . res://tests/bursa.tscn 2>&1 | tee bursa.log
           timeout 60 godot --headless --fixed-fps 60 --path . res://tests/pembuka.tscn 2>&1 | tee pembuka.log
           timeout 60 godot --headless --fixed-fps 60 --path . res://tests/jalan.tscn 2>&1 | tee jalan.log
+          timeout 240 godot --headless --fixed-fps 60 --path . res://tests/legenda.tscn 2>&1 | tee legenda.log
           BAGIAN=0 timeout 120 godot --headless --fixed-fps 60 --path . res://tests/macet.tscn 2>&1 | tee macet.log
-          if grep -E "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|Invalid get|Invalid set|Cannot call|Nonexistent function" tes.log aturan.log ulangan.log komentar.log atur.log jaga.log jauh.log otak.log berdua.log latihan.log bursa.log pembuka.log jalan.log macet.log; then
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|Invalid get|Invalid set|Cannot call|Nonexistent function" tes.log aturan.log ulangan.log komentar.log atur.log jaga.log jauh.log otak.log berdua.log latihan.log bursa.log pembuka.log jalan.log legenda.log macet.log; then
             echo "Ada kesalahan skrip"; exit 1
           fi
           grep -q "TES: SELESAI" tes.log
@@ -105,6 +106,7 @@ jobs:
           grep -q "LATIHAN: selesai, salah 0" latihan.log
           grep -q "PEMBUKA: SELESAI, salah 0" pembuka.log
           grep -q "JALAN: selesai, salah 0" jalan.log
+          grep -q "LEGENDA: LULUS" legenda.log
           grep -q "BURSA: selesai, salah 0" bursa.log
           grep -q "MACET: SELESAI" macet.log
 

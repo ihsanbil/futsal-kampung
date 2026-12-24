@@ -2,6 +2,8 @@ Unduh file APK di bawah, lalu pasang di HP atau tablet Android (7.0 ke atas, RAM
 
 **Baru di 1.0.2**
 
+- Karier pemain: buat pemainmu sendiri, mulai dari tim RT, dan main hanya sebagai dia. Minta bola, kejar nilai bagus, rebut kepercayaan pelatih, lalu dilirik klub besar sampai timnas
+
 - Badan pemain dibentuk ulang: tegak, simetris, dan berotot seperti atlet futsal
 - Bahu, siku, dan ketiak tetap berisi saat tangan diangkat
 - Celana menyatu dengan paha, nomor dan nama menyatu dengan kaus

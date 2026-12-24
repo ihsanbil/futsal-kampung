@@ -11,6 +11,7 @@ Dibuat oleh **Bilhaqtech**. TikTok, Instagram, YouTube: **Bilhaqtv**
 ## Isi game
 
 - Lawan komputer, lawan teman satu layar pakai stik, atau berdua satu tim
+- Karier pemain: buat satu pemain, main hanya sebagai dia, dari cadangan tim RT sampai timnas
 - Mabar dua HP lewat WiFi atau hotspot, tanpa internet
 - Turnamen 5 piala dengan bagan, klasemen, dan target klub
 - Susunan pemain, formasi, taktik bola mati, dan pergantian saat jeda

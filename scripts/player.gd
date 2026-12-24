@@ -145,7 +145,7 @@ var padan := Padan.new()
 var _niat := Vector3.ZERO  # kecepatan yang dituju, dan arah badan yang dituju
 var _niat_arah := Vector3.ZERO
 var _hadap_ada := false
-var lapis_lengan := ""     # "pesawat" atau "pegang" atau kosong
+var lapis_lengan := ""     # "pesawat", "pegang", "minta" (angkat tangan), atau kosong
 var tegang := 0.0          # 0 santai, 1 kuda-kuda
 var _bt: AnimationNodeBlendTree
 var _slot := 0
@@ -778,6 +778,8 @@ func _sikap_tangan() -> Array:
 		return ["peluk", "peluk"]
 	if lapis_lengan == "pesawat":
 		return ["rapat", "rapat"]
+	if lapis_lengan == "minta":
+		return ["genggam", "buka"]
 	if slide_t > 0.0 or stun > 0.5:
 		return ["buka", "buka"]
 	if role == 0 and tegang > 0.45:

@@ -4,6 +4,7 @@ extends "res://scripts/layar/dasar.gd"
 const LogoGame = preload("res://scripts/logo_game.gd")
 const Kartu = preload("res://scripts/layar/kartu.gd")
 const Jalan = preload("res://scripts/jalan.gd")
+const Legenda = preload("res://scripts/legenda.gd")
 const G := "res://assets/menu/%s.png"
 
 func _kartu(r: Rect2, isi_: Dictionary, tekan: Callable) -> Button:
@@ -24,9 +25,10 @@ func isi() -> void:
 	_kartu(Rect2(TEPI, y, 330, 268), {"judul": ["Main"], "sub": "Lawan komputer atau teman", "besar": true, "pita": "SATU LAYAR"}, func() -> void: app.buka_vs())
 	_kartu(Rect2(TEPI + 340, y, 312, 128), {"judul": ["Perjalanan"], "sub": Jalan.nama_berikut(), "gambar": load(G % ("piala%d" % mini(wil, 4))), "miring": 10.0, "panas": true,
 		"isi_batang": Jalan.persen(), "ukuran_gambar": 86.0, "pita": "LANJUT" if Jalan.persen() > 0.0 else "MULAI DI SINI", "pita_warna": UI.EMAS}, app.show_screen.bind("jalan"))
-	_kartu(Rect2(TEPI + 340, y + 140, 312, 128), {"judul": ["Mabar WiFi"], "sub": "Tiap orang pakai HP sendiri", "gambar": null, "miring": 10.0}, app.show_screen.bind("mabar"))
-	_kartu(Rect2(TEPI, y + 280, 321, 122), {"judul": ["Tim saya"], "sub": "Seragam dan pemain", "gambar": load(G % "seragam"), "miring": 0.0, "ukuran_gambar": 96.0}, app.show_screen.bind("tim"))
-	_kartu(Rect2(TEPI + 333, y + 280, 308, 122), {"judul": ["Latihan"], "sub": "Asah, lalu tantangan", "gambar": load(G % "kerucut"), "miring": 0.0, "ukuran_gambar": 96.0}, app.show_screen.bind("latihan"))
+	_karier(Rect2(TEPI + 340, y + 140, 312, 128))
+	_kartu(Rect2(TEPI, y + 280, 206, 122), {"judul": ["Tim saya"], "sub": "Seragam dan pemain", "gambar": load(G % "seragam"), "miring": 0.0, "ukuran_gambar": 46.0, "rendah": true}, app.show_screen.bind("tim"))
+	_kartu(Rect2(TEPI + 217, y + 280, 206, 122), {"judul": ["Latihan"], "sub": "Asah, lalu tantangan", "gambar": load(G % "kerucut"), "miring": 0.0, "ukuran_gambar": 46.0, "rendah": true}, app.show_screen.bind("latihan"))
+	_kartu(Rect2(TEPI + 434, y + 280, 207, 122), {"judul": ["Mabar WiFi"], "sub": "Tiap orang pakai HP", "gambar": null, "miring": 0.0}, app.show_screen.bind("mabar"))
 	var siap := 0
 	Data.segarkan_misi()
 	for m in Data.misi.get("daftar", []):
@@ -43,6 +45,20 @@ func isi() -> void:
 	kaki.reset_size()
 	kaki.position = Vector2(w - TEPI - kaki.get_combined_minimum_size().x, h - 36)
 	petunjuk([["A", "Pilih"], ["B", "Kembali"]])
+
+## Karier satu pemain: wajah pemainmu, klubnya, dan lawan berikutnya.
+func _karier(r: Rect2) -> void:
+	var ada := Legenda.ada()
+	var sub := "Jadi satu pemain, dari kampung"
+	if ada:
+		var l := Legenda.berikut()
+		sub = "%s, %s" % [Legenda.aku()["nama"], Legenda.timku()["nama"] if not l.is_empty() else "musim selesai"]
+	var k := _kartu(r, {"judul": ["Karier pemain"], "sub": sub, "gambar": null, "miring": 10.0, "panas": not ada, "pita": "" if ada else "BARU", "pita_warna": UI.DAUN}, app.buka_legenda)
+	if ada:
+		var f: Control = app._wajah(Data.tim_laga(Legenda.timku()), int(Legenda.aku()["posisi"]), 62)
+		f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		f.position = Vector2(r.size.x - 90, 58)
+		k.add_child(f)
 
 func _profil() -> void:
 	var p := PanelContainer.new()

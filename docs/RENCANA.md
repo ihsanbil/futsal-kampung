@@ -117,13 +117,42 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 - [x] Pengumuman dari panel tampil sebagai modal di semua halaman yang terbuka
 - [x] Jumlah unduhan yang berubah langsung, satu perangkat dihitung sekali
 - [x] Kolom saran dan kritik yang langsung tayang, dengan balasan dari pembuat; papan donatur ikut langsung berubah
-- [ ] Donasi dibuka: menunggu akun Saweria pemilik
+- [x] Donasi dibuka lewat Saweria
 
 ## 1.0.2: karier pemain
 - [x] Bikin pemain sendiri (nama, nomor, posisi, wajah) dan main hanya sebagai dia
 - [x] Minta bola di kaki atau di depan; kawan mengoper kalau jalurnya terbuka
 - [x] Nilai tiap laga, tugas dari pelatih, kemampuan naik, dari cadangan ke andalan
 - [x] Tawaran klub, musim, penghargaan, panggilan timnas, dan pensiun
+
+## Versi PC (Windows): RENCANA, belum dikerjakan
+Ditulis 25 Desember 2026, menunggu persetujuan pemilik. Satu proyek dan satu nomor versi untuk HP dan PC, jadi perbaikan gamenya otomatis ikut di keduanya.
+
+Yang sudah ada: gerak WASD/panah, J tendang, K oper, L terobos, I dan Y/H/U/O gocek, Shift lari, Esc jeda (`hud.gd`); stik PS/Xbox penuh; tetikus di menu; cahaya tambahan untuk PC (`field.gd` `_mutu_pc`), belum pernah dipakai pemain; gambar format PC sudah ikut diimpor.
+
+**Tahap 1, enak dimainkan pakai papan ketik**
+- [ ] Rakitan Windows 64-bit; tes otomatis di mesin Windows GitHub bahwa gamenya terbuka
+- [ ] Tombol layar sentuh hilang saat memakai papan ketik, muncul lagi kalau layarnya disentuh
+- [ ] Semua menu bisa dijalankan dengan panah, Enter, dan Esc (sekarang baru lewat stik atau tetikus)
+- [ ] Petunjuk tombol ikut alat yang dipakai (papan ketik, PS, Xbox); kalimat "ketuk/geser/sentuh" ikut diganti, termasuk di tutorial
+- [ ] Tombol papan ketik bisa diubah sendiri di layar Kontrol
+- [ ] Layar penuh (F11), jendela, pilihan resolusi, dan layar lebar 21:9
+
+**Tahap 2, gambar PC**
+- [ ] Rendah (OpenGL, laptop lama), Sedang, Tinggi, Ultra (Forward+: bayangan sudut, pantulan, kabut lampu)
+- [ ] Bayangan lebih tajam, kerumunan lebih rapat, tekstur ukuran penuh, fps mengikuti layar (60/120/144)
+- [ ] Setelan awal dipilih sendiri dari kartu grafisnya; kalau gagal dibuka, bukaan berikutnya turun ke yang aman
+
+**Tahap 3, main bareng**
+- [ ] Berdua di satu PC: papan ketik + stik, atau dua stik
+- [ ] Mabar satu WiFi antara PC dan HP
+
+**Tahap 4, dibagikan**
+- [ ] Satu berkas pemasang (`FUTSAL-27-Setup.exe`) dengan ikon dan pintasan desktop
+- [ ] Rilis GitHub berisi dua berkas: APK dan pemasang Windows
+- [ ] Web: tombol Unduh memilih sendiri menurut perangkatnya, spesifikasi PC, jumlah unduhan tetap digabung
+
+Batasnya: progres PC dan HP terpisah (belum ada akun). Pemasang tanpa sertifikat berbayar akan memunculkan peringatan biru Windows "Windows protected your PC". Kelancaran dan rupa Ultra tidak bisa diukur di sini karena mesinnya tanpa kartu grafis, jadi butuh dicoba di PC sungguhan sebelum rilis. Mac dan Linux menyusul kalau ada yang minta.
 
 ## Tidak dibuat (sudah disampaikan)
 Liga dan teman online, uang asli, premium pass, mata uang kedua, gaji pemain, chemistry, wajah dari PES atau pemain asli, merek asli, pindai wajah dari foto.

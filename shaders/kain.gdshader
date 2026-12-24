@@ -46,8 +46,8 @@ void fragment() {
 	ALBEDO = c;
 	AO = COLOR.g;
 	AO_LIGHT_AFFECT = 0.3;
-	ROUGHNESS = bagian == 3 && (motif == 2 || motif == 5) ? 0.5 : mix(0.72, 0.36, kilap);
-	SPECULAR = 0.3 + 0.2 * kilap;
+	ROUGHNESS = bagian == 3 && (motif == 2 || motif == 5) ? 0.5 : mix(0.72, 0.5, kilap);
+	SPECULAR = 0.3 + 0.08 * kilap;
 	ALBEDO = balik(ALBEDO);
 }
 

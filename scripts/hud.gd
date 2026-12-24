@@ -68,7 +68,7 @@ func ada_gocek() -> bool:
 	return _boleh_gocek(game.human if game != null else null)
 
 func _boleh_gocek(p) -> bool:
-	return p != null and game.mode in ["laga", "oper"] and game.ball.holder == p and not game.sedang_penalti()
+	return p != null and game.mode in ["laga", "oper", "giring", "rondo", "gocek", "santai", "tutorial"] and game.ball.holder == p and not game.sedang_penalti()
 
 ## Tulisan kecil yang melayang di atas seorang pemain.
 func sorot(t: String, p, col: Color) -> void:
@@ -686,7 +686,7 @@ func _peta(kk: float) -> void:
 	for q in [Vector2(-9, -9), Vector2(1, -9)]:
 		_bulat(kc + q * kk, 4.6 * kk, Color.WHITE)
 	_ci.draw_colored_polygon(PackedVector2Array([kc + Vector2(6, 1) * kk, kc + Vector2(14, -4) * kk, kc + Vector2(14, 10) * kk, kc + Vector2(6, 5) * kk]), Color.WHITE)
-	if game.practice and game.mode != "oper":
+	if game.practice and not game.mode in ["oper", "rondo", "santai"]:
 		return
 	var mm := Rect2(size.x - 206.0 * kk, 16, 188.0 * kk, 96.0 * kk)
 	_kaca(mm, 6 * kk, Color(0.10, 0.14, 0.20, 0.5))

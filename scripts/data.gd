@@ -60,8 +60,8 @@ const MISI_POOL := [
 	{"id": "gaya", "teks": "Pakai %d gaya: elastico, roulette, atau pelangi", "target": [3, 6], "hadiah": 80},
 	{"id": "salto", "teks": "Cetak %d gol salto", "target": [1, 1], "hadiah": 200},
 	{"id": "nirbobol", "teks": "Menang tanpa kebobolan %d kali", "target": [1, 1], "hadiah": 150},
-	{"id": "latihan_tembak", "teks": "Dapat skor %d di latihan menembak", "target": [8, 12], "hadiah": 90},
-	{"id": "latihan_oper", "teks": "Dapat %d operan di latihan mengoper", "target": [8, 12], "hadiah": 90},
+	{"id": "latihan_tembak", "teks": "Dapat %d poin di tembak sasaran", "target": [8, 12], "hadiah": 90},
+	{"id": "latihan_rondo", "teks": "Dapat %d operan di kucing-kucingan", "target": [8, 12], "hadiah": 90},
 	{"id": "latihan_penalti", "teks": "Cetak %d gol di latihan penalti", "target": [3, 4], "hadiah": 90},
 ]
 
@@ -484,12 +484,54 @@ func ambil_misi(i: int) -> int:
 	simpan()
 	return int(m["hadiah"])
 
-func rekor_latihan(jenis: String, skor: int) -> int:
+## Latihan selesai: poin, huruf nilai, hadiah yang hanya sekali untuk tiap nilai, dan kemampuan yang naik.
+func hasil_latihan(jenis: String, skor: int, sulit: int) -> Dictionary:
+	const L = preload("res://scripts/latihan.gd")
+	catat("latihan_" + jenis, skor)
 	rekor[jenis] = maxi(int(rekor.get(jenis, 0)), skor)
-	var bonus := skor * 5
-	koin += bonus
+	if not klub.has("latih"):
+		klub["latih"] = {}
+	var c: Dictionary = klub["latih"].get(jenis, {})
+	klub["latih"][jenis] = c
+	c["main"] = int(c.get("main", 0)) + 1
+	var out := {"judul": "Selesai", "baris": [], "koin": 0}
+	if not L.JENIS.has(jenis):      # tutorial dan main bebas
+		if jenis == "tutorial" and not c.has("poin") and skor >= 5:
+			c["poin"] = skor
+			out["koin"] = 100
+			out["baris"].append("Kamu siap main!")
+		koin += int(out["koin"])
+		simpan()
+		return out
+	var p := L.poin(skor, sulit)
+	var h := L.huruf(jenis, p)
+	var n := L.HURUF.find(h) + 1
+	var lama := int(c.get("poin", -1))
+	out["huruf"] = h
+	out["poin"] = p
+	out["baris"].append("%d %s, %s" % [skor, L.JENIS[jenis]["satuan"], L.TINGKAT[sulit].to_lower()])
+	out["baris"].append("Rekor baru!" if p > lama else "Rekor %d" % lama)
+	if p > lama:
+		c["poin"] = p
+		c["huruf"] = h
+		c["sulit"] = sulit
+	for i in range(int(c.get("hadiah", 0)), n):
+		out["koin"] += int(L.HADIAH[i])
+	c["hadiah"] = maxi(int(c.get("hadiah", 0)), n)
+	out["koin"] += skor * 2
+	var naik := maxi(0, n - 2)      # A satu kali, S sekali lagi
+	var tambah := naik - int(c.get("naik", 0))
+	if tambah > 0:
+		c["naik"] = naik
+		for i in 5:
+			var m: Dictionary = tim["pemain"][i]["mampu"]
+			for k in L.JENIS[jenis]["naik"]:
+				m[k] = mini(99, int(m[k]) + tambah)
+		out["baris"].append("%s +%d untuk pemain inti" % [" dan ".join((L.JENIS[jenis]["naik"] as Array).map(func(x: String) -> String: return Skuad.MAMPU[x])), tambah])
+	koin += int(out["koin"])
 	simpan()
-	return bonus
+	out["xp"] = tambah_xp(10 + mini(60, skor * 3))
+	return out
 
 # ------------------------------------------------------------------ simpan dan muat
 func simpan() -> void:
@@ -606,6 +648,8 @@ func catat_rapor(rapor: Array, terbaik := -1) -> void:
 			r["nilai"] = float(r.get("nilai", 0.0)) + float(x["nilai"])
 			r["terbaik"] = int(r.get("terbaik", 0)) + int(terbaik == int(x["i"]))
 			p["rapor"] = r
+			if preload("res://scripts/bursa.gd").tumbuh(p, float(x["nilai"])):
+				p["naik"] = int(p.get("naik", 0)) + 1
 			break
 
 ## Tim yang sama memakai seragam kandang (0) atau tandang (1). Tim yang belum punya seragam tandang dibuatkan: putih, atau gelap kalau kandangnya sudah terang.

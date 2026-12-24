@@ -76,11 +76,11 @@ static func lengkap(t: Dictionary) -> Dictionary:
 	var kamu: bool = t.get("id", "") == "kamu"
 	var id := String(t.get("id", t.get("nama", "")))
 	var mutu := 0.36 if kamu else float(t.get("kekuatan", 0.5))
-	for i in 10:
+	for i in maxi(10, d.size()) if not kamu or d.size() < 8 else d.size():
 		if i < d.size() and d[i].has("mampu") and d[i].has("wajah"):
 			continue
 		var inti := i < 5
-		var posisi: int = i if inti else POSISI_CADANGAN[i - 5]
+		var posisi: int = i if inti else POSISI_CADANGAN[(i - 5) % 5]
 		var b := buat("%s/%d" % [id, i], posisi, mutu if inti else mutu - 0.13, d.map(func(x: Dictionary) -> String: return String(x.get("nama", ""))))
 		if i < d.size():
 			for k in b:
@@ -92,7 +92,22 @@ static func lengkap(t: Dictionary) -> Dictionary:
 			while d.any(func(x: Dictionary) -> bool: return int(x.get("nomor", 0)) == b["nomor"]):
 				b["nomor"] += 1
 			d.append(b)
+	if id.begins_with("ai"):
+		_pengganti(id, d, mutu)
 	return t
+
+## Pemain yang sudah kamu beli digantikan orang baru di tim asalnya.
+static func _pengganti(id: String, d: Array, mutu: float) -> void:
+	var pindah: Dictionary = Data.klub.get("bursa", {}).get("pindah", {})
+	if pindah.is_empty():
+		return
+	for i in d.size():
+		var n := int(pindah.get("%s/%d" % [id, i], 0))
+		if n > 0 and int(d[i].get("ganti", 0)) != n:
+			var b := buat("%s/%d/baru%d" % [id, i, n], int(d[i]["posisi"]), mutu - (0.05 if i < 5 else 0.13), d.map(func(x: Dictionary) -> String: return String(x["nama"])))
+			b["nomor"] = d[i]["nomor"]
+			b["ganti"] = n
+			d[i] = b
 
 static func rata(t: Dictionary) -> int:
 	var n := 0.0

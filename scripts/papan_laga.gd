@@ -6,6 +6,8 @@ const Skuad = preload("res://scripts/skuad.gd")
 const Potret = preload("res://scripts/potret.gd")
 const Panggung = preload("res://scripts/panggung.gd")
 const Piala = preload("res://scripts/piala.gd")
+const Latihan = preload("res://scripts/latihan.gd")
+const LayarLatihan = preload("res://scripts/layar/latihan.gd")
 const STAT := [["Tembakan (ke gawang)", "tembak", "ke_gawang"], ["Operan sampai", "oper_sampai", "oper"], ["Gocekan berhasil", "kecele", ""], ["Rebutan", "rebut_semua", ""],
 	["Penyelamatan", "tepis_semua", ""], ["Tendangan sudut", "sudut", ""], ["Pelanggaran", "langgar", ""]]
 
@@ -112,7 +114,7 @@ func _ready() -> void:
 	h = size.y
 	_tim = m.timku
 	_susun()
-	UI.masuk([_tengah_, _kanan_], Vector2(0, 40))
+	UI.masuk([_tengah_, _kanan_].filter(func(c) -> bool: return c != null), Vector2(0, 40))
 
 func _susun() -> void:
 	for c in get_children():
@@ -140,7 +142,7 @@ func _susun() -> void:
 		var ls := minf(860.0, w - 160.0)
 		taruh(s, Vector2((w - ls) * 0.5, 22), Vector2(ls, 134))
 	else:
-		var j := tulisan({"tembak": "MENEMBAK", "penalti": "PENALTI", "oper": "MENGOPER"}.get(m.mode, "LATIHAN"), 44, UI.KAIN, true)
+		var j := tulisan(String(Latihan.JENIS.get(m.mode, {}).get("nama", {"tutorial": "Belajar main", "santai": "Main bebas"}.get(m.mode, "Latihan"))).to_upper(), 44, UI.KAIN, true)
 		taruh(j, Vector2(0, 60), Vector2(w, 60))
 		j.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var x := maxf(TEPI, (w - 1440.0) * 0.5)
@@ -458,6 +460,20 @@ func _daftar_nilai(v: Control) -> void:
 
 func _hadiah(r: Rect2) -> Control:
 	var v := panel(r, "Hadiah" if m.mode == "laga" else "", {}, 9)
+	if info.has("huruf"):
+		var a := baris(16)
+		a.alignment = BoxContainer.ALIGNMENT_CENTER
+		var l := LayarLatihan.Lencana.new()
+		l.huruf = info["huruf"]
+		l.custom_minimum_size = Vector2(120, 120)
+		a.add_child(l)
+		var p := tulisan("0", 50, UI.KAIN, true)
+		p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		p.custom_minimum_size.x = 130
+		var n: int = info["poin"]
+		_hitung.append([func(u: float) -> void: p.text = str(roundi(n * u)), 0.2, 0.9])
+		a.add_child(p)
+		v.add_child(a)
 	var isi_: Array = info.get("baris", [])
 	for i in range(0 if m.mode != "laga" else 1, isi_.size()):
 		if String(isi_[i]).begins_with("Adu penalti"):

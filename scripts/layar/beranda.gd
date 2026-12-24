@@ -28,8 +28,9 @@ func isi() -> void:
 	Data.segarkan_misi()
 	for m in Data.misi.get("daftar", []):
 		siap += int(not m["diambil"] and int(m["progres"]) >= int(m["target"]))
-	_kartu(Rect2(TEPI, y + 414, 321, 62), {"judul": ["Misi dan toko"], "panas": true, "miring": 0.0, "pita": "%d HADIAH" % siap if siap > 0 else "", "pita_warna": UI.EMAS}, app.show_screen.bind("toko"))
-	_kartu(Rect2(TEPI + 333, y + 414, 308, 62), {"judul": ["Lemari piala"], "miring": 0.0}, app.show_screen.bind("lemari"))
+	_kartu(Rect2(TEPI, y + 414, 232, 62), {"judul": ["Misi dan toko"], "panas": true, "miring": 0.0, "pita": "%d HADIAH" % siap if siap > 0 else "", "pita_warna": UI.EMAS}, app.show_screen.bind("toko"))
+	_kartu(Rect2(TEPI + 244, y + 414, 166, 62), {"judul": ["Transfer"], "miring": 0.0}, app.show_screen.bind("transfer"))
+	_kartu(Rect2(TEPI + 422, y + 414, 219, 62), {"judul": ["Lemari piala"], "miring": 0.0}, app.show_screen.bind("lemari"))
 	_profil()
 	var kaki := baris(12)
 	kaki.add_child(tulisan("Bilhaqtech", 16, UI.SAMAR))

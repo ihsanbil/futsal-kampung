@@ -132,8 +132,11 @@ func _letakkan() -> void:
 			k.position = tempat(i) - Vector2(KW, KH) * 0.5
 			k.position = k.position.clamp(Vector2(0, 0), size - Vector2(KW, KH * 2 + 40))
 		else:
-			var jarak := (size.x - KW * 5.0) / 4.0
-			k.position = Vector2((KW + jarak) * (i - 5), size.y - KH)
+			# lebih dari lima cadangan: kartunya mengecil supaya tetap satu baris
+			var n := maxi(5, _tombol.size() - 5)
+			var u := minf(1.0, size.x / (n * (KW + 6.0)))
+			k.scale = Vector2(u, u)
+			k.position = Vector2((size.x - KW * u) / (n - 1) * (i - 5), size.y - KH * (1.0 + u) * 0.5)
 
 func atur_formasi(f: String) -> void:
 	formasi = f

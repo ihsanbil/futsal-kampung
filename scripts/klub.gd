@@ -63,6 +63,8 @@ static func catat(res: Dictionary, lawan: Dictionary, acara: String) -> void:
 	var baris := {"lawan": logo, "skor": [a, b], "hasil": hasil, "acara": acara}
 	if res.get("pen") != null:
 		baris["pen"] = [int(res["pen"][0]), int(res["pen"][1])]
+	if hasil == "M" and String(lawan.get("id", "")).begins_with("ai"):
+		preload("res://scripts/bursa.gd").data()["kalah"][lawan["id"]] = 1
 	var r: Array = Data.klub["riwayat"]
 	r.push_front(baris)
 	r.resize(mini(r.size(), 20))

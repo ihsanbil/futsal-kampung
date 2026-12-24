@@ -59,7 +59,7 @@ void fragment() {
 			c *= 0.4;
 		}
 		AO = COLOR.g;
-		ROUGHNESS = mix(0.72, 0.36, ciri.w);
+		ROUGHNESS = mix(0.72, 0.5, ciri.w);
 	} else if (jenis == 0) {
 		c = mix(lurus4(texture(kulit_a, UV)).rgb, lurus4(texture(kulit_b, UV)).rgb, ciri.w) * w;
 		c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.92);

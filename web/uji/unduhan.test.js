@@ -1,0 +1,104 @@
+// Hitungan unduhan: satu perangkat sekali, bot tidak ikut, dan tombolnya selalu sampai ke berkasnya.
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { createTestHarness } from 'wrangler';
+import { BAWAAN } from '../server/atur.js';
+import { alamatApk, layak, TERBARU, tipe, versiDari } from '../server/unduhan.js';
+
+const RUMAH = 'https://web.uji', APK = 'https://github.com/ihsanbil/futsal-kampung/releases/download/v9.8.7/futsal-27-9.8.7.apk';
+const server = createTestHarness({ root: fileURLToPath(new URL('..', import.meta.url)), workers: [{ configPath: 'wrangler.jsonc' }] });
+let gudang;
+before(async () => { await server.listen(); gudang = (await server.getWorker().getEnv()).GUDANG.getByName('utama'); await gudang.simpanVersi('9.8.7', Date.now()); });
+after(() => server.close());
+
+const CHROME = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36';
+const DALAM = (hp) => `Mozilla/5.0 (Linux; Android 14; ${hp} Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/143.0.0.0 Mobile Safari/537.36 Barcelona 400.0`;
+const unduh = (ip, { ua = CHROME, hp = 'SM-A155F', situs = 'same-origin', kue, lain = {} } = {}) => server.fetch(RUMAH + '/api/unduh', { redirect: 'manual', headers: {
+  'cf-connecting-ip': ip, 'user-agent': ua, ...(hp ? { 'sec-ch-ua-model': `"${hp}"` } : {}), ...(situs ? { 'sec-fetch-site': situs } : {}), ...(kue ? { cookie: kue } : {}), ...lain } });
+const jumlah = async () => (await (await server.fetch(RUMAH + '/api/halaman')).json()).unduhan;
+const kueDari = (r) => r.headers.get('set-cookie')?.split(';')[0];
+
+test('satu perangkat dihitung sekali, biar diulang, ganti jaringan, atau hapus kue', async () => {
+  const r = await unduh('10.0.0.1'), kue = kueDari(r);
+  assert.equal(r.status, 302);
+  assert.equal(r.headers.get('location'), APK);
+  for (const s of ['HttpOnly', 'Secure', 'SameSite=Lax', '__Host-']) assert.ok(r.headers.get('set-cookie').includes(s), s);
+  assert.equal(await jumlah(), 1);
+  await unduh('10.0.0.1', { kue });                                                // diulang
+  await unduh('10.0.0.2', { kue });                                                // pindah dari WiFi ke paket data
+  await unduh('10.0.0.1');                                                         // kue dihapus atau jendela samaran
+  await unduh('10.0.0.1', { ua: DALAM('SM-A155F'), hp: '' });                      // dibuka lagi dari peramban di dalam Threads
+  await unduh('10.0.0.1', { kue: '__Host-hp=' + 'a'.repeat(22) });                 // kue karangan
+  assert.equal(await jumlah(), 1);
+  assert.equal(kueDari(await unduh('10.0.0.1')), undefined);
+});
+
+test('perangkat lain di WiFi yang sama ikut dihitung, tapi satu alamat paling banyak lima sehari', async () => {
+  const awal = await jumlah();
+  await unduh('10.0.0.1', { hp: 'Redmi Note 13' });
+  assert.equal(await jumlah(), awal + 1);
+  const r = await Promise.all(Array.from({ length: 30 }, (_, n) => unduh('10.0.5.5', { hp: `PALSU-${n}` })));
+  assert.ok(r.every((x) => x.status === 302 && x.headers.get('location') === APK));
+  assert.equal(await jumlah(), awal + 6);
+  await Promise.all(Array.from({ length: 20 }, () => unduh('10.0.5.6')));          // ditekan berkali-kali bersamaan
+  assert.equal(await jumlah(), awal + 7);
+});
+
+test('bot, tautan dari luar, dan pusat data tetap diteruskan tapi tidak dihitung', async () => {
+  const awal = await jumlah();
+  const semua = [{ ua: 'curl/8.5.0' }, { ua: '' }, { ua: 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' }, { ua: 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)' },
+    { ua: CHROME.replace('Chrome', 'HeadlessChrome') }, { situs: 'cross-site' }, { situs: 'none' }, { situs: '' }, { situs: '', lain: { referer: 'https://jahat.uji/' } }, { lain: { 'sec-purpose': 'prefetch' } }];
+  for (const [n, o] of semua.entries()) { const r = await unduh(`10.2.0.${n}`, o); assert.equal(r.headers.get('location'), APK); assert.equal(r.headers.get('set-cookie'), null, JSON.stringify(o)); }
+  assert.equal(await jumlah(), awal);
+  await unduh('10.2.1.1', { situs: '', lain: { referer: RUMAH + '/' } });          // peramban lama tanpa Sec-Fetch-Site
+  assert.equal(await jumlah(), awal + 1);
+  const kepala = new Headers({ 'user-agent': CHROME, 'sec-fetch-site': 'same-origin' });
+  for (const o of ['Amazon.com, Inc.', 'DigitalOcean, LLC', 'Google Cloud', 'OVH SAS', 'Hetzner Online GmbH']) assert.equal(layak(kepala, { asOrganization: o }, 'web.uji'), false, o);
+  for (const o of ['PT Telekomunikasi Selular', 'PT XL Axiata', 'Biznet Networks', 'Cloudflare, Inc.', undefined]) assert.equal(layak(kepala, { asOrganization: o }, 'web.uji'), true, o);
+  assert.equal(layak(new Headers({ 'user-agent': DALAM('CUBOT NOTE 21'), 'sec-fetch-site': 'same-origin' }), {}, 'web.uji'), true);
+});
+
+test('setelah 30 hari sidik alamatnya dilupakan, kuenya tetap diingat', async () => {
+  const kini = Date.now(), awal = await jumlah(), hitung = (kue, hari) => gudang.hitungUnduhan(kue, '10.3.0.1', 'HP', kini + hari * 86_400_000);
+  assert.equal(await hitung('kue-a', 0), true);
+  assert.equal(await hitung('kue-b', 29), false);
+  assert.equal(await hitung('kue-a', 31), false);
+  assert.equal(await hitung('kue-b', 31), true);
+  assert.equal(await jumlah(), awal + 2);
+});
+
+test('hitungan baru langsung sampai ke halaman yang terbuka', async () => {
+  const r = await server.fetch(RUMAH + '/api/langsung', { headers: { upgrade: 'websocket', origin: RUMAH, 'cf-connecting-ip': '10.4.0.9' } }), kabar = [];
+  r.webSocket.addEventListener('message', (e) => kabar.push(JSON.parse(e.data)));
+  r.webSocket.accept();
+  const awal = await jumlah();
+  await unduh('10.4.0.1');
+  for (let i = 0; i < 100 && !kabar.some((k) => k.jenis === 'unduhan'); i++) await new Promise((l) => setTimeout(l, 20));
+  assert.equal(kabar.find((k) => k.jenis === 'awal').unduhan, awal);
+  assert.equal(kabar.find((k) => k.jenis === 'unduhan').unduhan, awal + 1);
+  r.webSocket.close();
+});
+
+test('tujuannya: tautan dari panel, versi terbaru, atau halaman rilis', async () => {
+  const atur = structuredClone(BAWAAN);
+  atur.unduh = 'https://contoh.uji/game.apk';
+  await gudang.simpanAtur(atur);
+  assert.equal((await unduh('10.5.0.1')).headers.get('location'), 'https://contoh.uji/game.apk');
+  await gudang.simpanAtur(BAWAAN);
+  await gudang.simpanVersi('', Date.now());
+  assert.equal((await unduh('10.5.0.2')).headers.get('location'), TERBARU);
+  await gudang.simpanVersi('9.8.7', Date.now());
+  assert.equal(versiDari('https://github.com/ihsanbil/futsal-kampung/releases/tag/v1.0.2'), '1.0.2');
+  for (const s of [null, '', 'https://github.com/login', 'https://github.com/a/b/releases/tag/v1.0.2/../x']) assert.equal(versiDari(s), '');
+  for (const s of ['', undefined, '1.0', '1.0.2/../../x']) assert.equal(alamatApk(s), TERBARU);
+});
+
+test('tipe HP sama dari Chrome dan dari peramban di dalam aplikasi', () => {
+  const k = (ua, hp) => tipe(new Headers({ 'user-agent': ua, ...(hp ? { 'sec-ch-ua-model': hp } : {}) }));
+  assert.equal(k(CHROME, '"SM-A155F"'), 'SM-A155F');
+  assert.equal(k(DALAM('SM-A155F')), 'SM-A155F');
+  assert.equal(k('Mozilla/5.0 (Linux; U; Android 9; id-id; Redmi Note 8 Build/PKQ1) AppleWebKit/537.36'), 'REDMI NOTE 8');
+  assert.equal(k(CHROME), 'ANDROID');
+  assert.equal(k('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', '""'), 'WINDOWS');
+});

@@ -76,6 +76,14 @@ ol,ul{list-style:none}
 .kotak-gawang{position:relative;display:grid;justify-items:center;gap:22px;padding:0 24px clamp(90px,11vw,150px);text-align:center}
 .kotak-gawang h1{margin-top:clamp(-120px,-8vw,-54px);width:min(600px,100%);z-index:1}
 .janji{width:100%;margin-inline:auto;font-size:clamp(21px,2.200vw,28px);line-height:1.35;max-width:34ch}
+/* papan angka lipat seperti papan skor di pinggir lapangan */
+#hitungan{display:flex;align-items:center;gap:12px;font-weight:700;font-size:20px}
+#angka{display:flex;gap:3px}
+#angka b{position:relative;display:grid;place-items:center;width:34px;height:46px;background:var(--tinta);color:var(--kain);font:400 28px/1 var(--judul)}
+#angka b::after{content:"";position:absolute;inset:50% 0 auto;height:2px;margin-top:-1px;background:#000}
+#angka i{align-self:end;font:400 28px/1 var(--judul)}
+#angka .balik{animation:balik .5s cubic-bezier(.3,.7,.3,1) both}
+@keyframes balik{from{transform:perspective(160px) rotateX(-90deg)}60%{transform:perspective(160px) rotateX(14deg)}}
 .bekal{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 26px;font-weight:700}
 .bekal li{display:flex;align-items:center;gap:7px}
 .bekal .ik{width:24px;height:24px}

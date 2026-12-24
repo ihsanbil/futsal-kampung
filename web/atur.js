@@ -5,7 +5,7 @@
   const bawaan = new Map($$('[data-teks]').map((e) => [e, e.textContent]));
   const pratinjau = parent !== self && location.search === '?pratinjau';
 
-  const terapkan = ({ atur, papan }) => {
+  const terapkan = ({ atur, papan, unduhan }) => {
     for (const [e, asal] of bawaan) {
       const t = atur.teks[e.dataset.teks] ?? asal;
       e.textContent = t;
@@ -18,7 +18,7 @@
     document.querySelector('#umum').hidden = !tampil || !teks;
     kata.textContent = teks;
     if (tautan) { const a = document.createElement('a'); a.href = tautan; a.textContent = teks; kata.replaceChildren(a); }
-    document.dispatchEvent(new CustomEvent('atur', { detail: { atur, papan, pratinjau } }));
+    document.dispatchEvent(new CustomEvent('atur', { detail: { atur, papan, unduhan, pratinjau } }));
   };
 
   if (pratinjau) {

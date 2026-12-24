@@ -17,11 +17,28 @@ const TENANG = matchMedia('(prefers-reduced-motion: reduce)').matches;
   menu.addEventListener('click', () => buka(false));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') buka(false); });
 
-  // --- unduhan: mengikuti rilis terbaru, kecuali tautannya ditentukan dari panel admin
+  // --- unduhan: lewat server supaya terhitung, lalu diteruskan ke APK terbaru. Kalau servernya tidak menjawab, langsung ke GitHub.
   const RILIS = $('[data-unduh]').href;
-  let apkBaru = '', apkPanel = '';
-  const arah = () => document.querySelectorAll('[data-unduh]').forEach((a) => { a.href = apkPanel || apkBaru || RILIS; });
-  document.addEventListener('atur', (e) => { apkPanel = e.detail.atur.unduh; arah(); });
+  let apkBaru = '', lewatServer = false;
+  const arah = () => document.querySelectorAll('[data-unduh]').forEach((a) => { a.href = lewatServer ? 'api/unduh' : apkBaru || RILIS; });
+  document.addEventListener('atur', (e) => { lewatServer = true; tampilHitungan = e.detail.atur.hitungan !== false; arah(); tulisHitungan(e.detail.unduhan); });
+
+  // --- papan angka unduhan: angkanya dibalik satu-satu kalau ada yang baru mengunduh
+  let hitungan = 0, tampilHitungan = true;
+  const tulisHitungan = (n) => {
+    if (Number.isInteger(n)) hitungan = n;
+    $('#hitungan').hidden = !tampilHitungan || !hitungan;
+    const kata = hitungan.toLocaleString('id-ID'), wadah = $('#angka'), lama = [...wadah.children].map((e) => e.textContent).join('');
+    if (kata === lama) return;
+    $('#hitungan .sembunyi').textContent = kata;
+    wadah.replaceChildren(...[...kata].map((h, i) => {
+      const e = document.createElement(h === '.' ? 'i' : 'b');
+      e.textContent = h;
+      if (lama && lama.at(i - kata.length) !== h) e.className = 'balik';
+      return e;
+    }));
+  };
+  document.addEventListener('kabar', (e) => tulisHitungan(e.detail.unduhan));
   const isi = (s, v) => document.querySelectorAll(s).forEach((e) => { e.textContent = v; });
   fetch('https://api.github.com/repos/ihsanbil/futsal-kampung/releases/latest').then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((r) => {
     const apk = r.assets.find((a) => a.name.endsWith('.apk'));

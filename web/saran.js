@@ -1,5 +1,4 @@
-// Kolom saran dan kritik. Komentar baru, balasan, dan papan donatur datang sendiri lewat sambungan langsung (WebSocket).
-// Sambungannya baru dibuka saat bagian ini mulai dekat, dan disambung lagi sendiri kalau putus. Kalau jaringannya menolak WebSocket, komentar diambil tiap 15 detik.
+// Kolom saran dan kritik. Komentar baru dan balasan datang sendiri lewat langsung.js.
 {
   const $ = (s) => document.querySelector(s);
   const JENIS = { saran: { ikon: 'lightbulb', nama: 'Saran' }, kritik: { ikon: 'megaphone', nama: 'Kritik' } };
@@ -68,34 +67,12 @@
     tombol.disabled = false;
   };
 
-  // --- sambungan langsung
-  let kabel = null, gagal = 0, jamSambung, dekat = false;
-  const kabar = (d) => {
+  document.addEventListener('kabar', ({ detail: d }) => {
     if (d.jenis === 'awal') terbaru(d);
     if (d.jenis === 'komentar' && pasang(d.komentar, true)) $('#s-kabar').textContent = `Komentar baru dari ${d.komentar.nama}`;
     if (d.jenis === 'hapus') buang(d.id);
-    if (d.papan) document.dispatchEvent(new CustomEvent('papan', { detail: d.papan }));
     rapikan();
-  };
-  const ambil = () => fetch('api/komentar').then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then(terbaru).catch(() => { /* dicoba lagi nanti */ });
-  const sambung = () => {
-    clearTimeout(jamSambung);
-    if (kabel || !dekat || document.hidden) return;
-    try { kabel = new WebSocket(new URL('api/langsung', location.href).href.replace(/^http/, 'ws')); } catch { return; }
-    const ini = kabel;
-    ini.onmessage = (e) => { if (e.data !== 'pong') { gagal = 0; kabar(JSON.parse(e.data)); } };
-    ini.onclose = () => {
-      if (kabel !== ini) return;
-      kabel = null;
-      if (++gagal > 2) ambil();
-      jamSambung = setTimeout(sambung, gagal > 2 ? 15_000 : 1000 * gagal + Math.random() * 1000);
-    };
-  };
-  setInterval(() => { if (kabel?.readyState === 1 && !document.hidden) kabel.send('ping'); }, 45_000);
-  document.addEventListener('visibilitychange', sambung);
-  addEventListener('online', sambung);
-  const intai = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { dekat = true; intai.disconnect(); sambung(); } }, { rootMargin: '100% 0px' });
-  document.querySelectorAll('#donatur, #saran').forEach((b) => intai.observe(b));
+  });
 
   // --- menulis
   nama.value = Simpan.baca('nama', '');

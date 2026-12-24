@@ -23,12 +23,12 @@
   ];
   const WARNA = [['c8102e', 'Merah'], ['1f5fd1', 'Biru'], ['f2b705', 'Kuning'], ['1fa34a', 'Hijau'], ['f4f4f4', 'Putih'], ['1b1b20', 'Hitam'], ['ff7a00', 'Jingga'], ['7b2fd0', 'Ungu'], ['0fb5c9', 'Toska'], ['e83e8c', 'Merah muda']];
   const SOSIAL = [{ ikon: 'tiktok', nama: 'TikTok' }, { ikon: 'instagram', nama: 'Instagram' }, { ikon: 'youtube', nama: 'YouTube' }, { ikon: 'github', nama: 'GitHub' }];
-  const KHUSUS = { janji: 'Kalimat pembuka', 'tombol-unduh': 'Tombol unduh', 'bekal-android': 'Android', 'bekal-ram': 'RAM', 'syarat-catatan': 'Catatan syarat HP', 'syarat-judul': 'Judul syarat HP', 'tombol-donasi': 'Tombol donasi', 'donasi-alasan': 'Alasan donasi', pembuat: 'Pembuat' };
+  const KHUSUS = { janji: 'Kalimat pembuka', 'tombol-unduh': 'Tombol unduh', 'bekal-android': 'Android', 'bekal-ram': 'RAM', 'syarat-catatan': 'Catatan syarat HP', 'syarat-judul': 'Judul syarat HP', 'tombol-donasi': 'Tombol donasi', 'donasi-alasan': 'Alasan donasi', 'hitungan-kata': 'Kata setelah jumlah unduhan', pembuat: 'Pembuat' };
   const namaTeks = (k, asal) => KHUSUS[k] ?? (/^mode-(\w+)-isi$/.test(k) || /^langkah-\d-isi$/.test(k) ? 'Penjelasannya'
     : /^mode-/.test(k) ? `Mode ${asal}` : /^langkah-(\d)$/.test(k) ? `Langkah ${k.slice(-1)}` : /^tempat-/.test(k) ? `Lapangan ${k.slice(-1)}`
     : /-judul$/.test(k) ? 'Judul' : /-isi$/.test(k) ? 'Keterangan' : /-(minimal|lancar)$/.test(k) ? k.replace('ram', 'RAM').replace(/^\w/, (h) => h.toUpperCase()).replace('-', ' ') : k);
 
-  let data = null, asli = null, kini = null, teksAsal = [], tab = 'ringkasan', unduhan = null, bingkai = null, terbuka = new Set(), balas = null;
+  let data = null, asli = null, kini = null, teksAsal = [], tab = 'ringkasan', bingkai = null, terbuka = new Set(), balas = null;
 
   // --- kabar singkat dan panggilan ke server
   let jam;
@@ -86,10 +86,6 @@
     if (matchMedia('(min-width:1181px)').matches) pasangBingkai();
     gambar();
     dengarkan();
-    if (unduhan === null) fetch('https://api.github.com/repos/ihsanbil/futsal-kampung/releases?per_page=100').then((x) => (x.ok ? x.json() : [])).then((l) => {
-      unduhan = l.reduce((n, x) => n + x.assets.reduce((m, a) => m + (a.name.endsWith('.apk') ? a.download_count : 0), 0), 0);
-      const u = $('#jumlah-unduhan'); if (u) u.textContent = unduhan.toLocaleString('id-ID');
-    }).catch(() => {});
   }
 
   // --- kabar langsung: komentar dan donasi baru muncul di panel tanpa dimuat ulang
@@ -98,7 +94,7 @@
   const segarkan = async () => {
     const r = await panggil('');
     if (!r.ok) return;
-    for (const k of ['donasi', 'papan', 'komentar', 'jumlahKomentar']) data[k] = r[k];
+    for (const k of ['donasi', 'papan', 'komentar', 'jumlahKomentar', 'unduhan']) data[k] = r[k];
     if (sedangMengetik()) tertunda = true; else if (['ringkasan', 'donatur', 'komentar'].includes(tab)) gambar();
   };
   const dengarkan = () => {
@@ -112,7 +108,7 @@
 
   // --- pratinjau
   const kirim = (isi) => bingkai?.contentWindow?.postMessage(isi, location.origin);
-  const perbarui = () => { if (kini) kirim({ atur: kini, papan: { ...data.papan, urutan: data.papan.urutan.slice(0, kini.donasi.baris) } }); };
+  const perbarui = () => { if (kini) kirim({ atur: kini, unduhan: data.unduhan, papan: { ...data.papan, urutan: data.papan.urutan.slice(0, kini.donasi.baris) } }); };
   const pasangBingkai = () => {
     if (bingkai) return;
     bingkai = document.createElement('iframe');
@@ -181,7 +177,7 @@
           <li>${ikon('heart')}<b>${rupiah(data.papan.total)}</b><span>donasi terkumpul</span></li>
           <li>${ikon('users')}<b>${data.papan.orang}</b><span>donatur</span></li>
           <li>${ikon('chat-circle-text')}<b>${data.jumlahKomentar.toLocaleString('id-ID')}</b><span>komentar</span></li>
-          <li>${ikon('download-simple')}<b id="jumlah-unduhan">${unduhan === null ? '…' : unduhan.toLocaleString('id-ID')}</b><span>unduhan APK</span></li></ul></section>
+          <li>${ikon('download-simple')}<b id="jumlah-unduhan">${data.unduhan.toLocaleString('id-ID')}</b><span>perangkat mengunduh</span></li></ul></section>
         ${langkah.every((l) => l[0]) ? '' : `<section><h2>Membuka donasi</h2><ol class="langkah">${langkah.map(([s, n, t]) => `<li class="${s ? 'sudah' : ''}">${s ? ikon('check-circle') : '<i></i>'}${n}<span class="sembunyi">${s ? 'sudah' : 'belum'}</span>${s ? '' : `<button data-ke-tab="donasi">${t}</button>`}</li>`).join('')}</ol></section>`}`;
     },
     donasi() {
@@ -228,7 +224,7 @@
         return `<div class="teks"><span><label for="x-${kunci}">${n}</label><button type="button" class="alat" data-asal="${kunci}" ${v === asal ? 'hidden' : ''} aria-label="Kembalikan ${n}" title="Kembalikan">${ikon('arrow-counter-clockwise')}</button></span>${asal.length > 48 ? `<textarea id="x-${kunci}" data-teks="${kunci}" maxlength="500">${aman(v)}</textarea>` : `<input id="x-${kunci}" data-teks="${kunci}" maxlength="120" value="${aman(v)}">`}</div>`;
       }).join('');
       const lain = {
-        pembuka: () => isian('unduh', 'Tautan unduh', 'inputmode="url" placeholder="Kosong: rilis terbaru di GitHub" autocomplete="off"'),
+        pembuka: () => isian('unduh', 'Tautan unduh', 'inputmode="url" placeholder="Kosong: rilis terbaru di GitHub" autocomplete="off"') + sakelar('hitungan', 'Tampilkan jumlah unduhan'),
         penalti: () => pilih('penalti.lapangan', 'Lapangan awal', [['arena', 'Arena'], ['gor', 'GOR'], ['gang', 'Gang sore'], ['gang_malam', 'Gang malam']]) + pilih('penalti.kiper', 'Kiper awal', [[0, 'Mudah'], [1, 'Normal'], [2, 'Sulit']]),
         seragam: () => pilihWarna('seragam.kaus', 'Kaus awal') + pilihWarna('seragam.celana', 'Celana awal') + pilihWarna('seragam.aksen', 'Aksen awal') + pilih('seragam.motif', 'Motif awal', [[0, 'Polos'], [1, 'Garis'], [2, 'Selempang'], [9, 'Kilat']]),
         kaki: () => SOSIAL.map(({ ikon: k, nama: n }) => `<div class="kolom"><div class="berikon">${ikon(k)}<input data-isi="sosial.${k}" aria-label="${n}" inputmode="url" placeholder="Kosong: disembunyikan" autocomplete="off" value="${aman(kini.sosial[k])}"></div>${salahDi('sosial.' + k)}</div>`).join(''),

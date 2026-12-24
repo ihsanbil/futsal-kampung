@@ -3,6 +3,7 @@ import { ambilKunci, saring } from './atur.js';
 import { catatan, rapikan, sah } from './donasi.js';
 import { balasan, periksa } from './komentar.js';
 import { asalSama, dariSini, isi, jaga, jawab, keluar, masuk } from './pintu.js';
+import { alamatApk, kueBaru, kueDari, layak, sidikKue, TERBARU, tipe, tulisKue, versiDari } from './unduhan.js';
 export { Gudang } from './gudang.js';
 
 /** Dipanggil Saweria setiap ada donasi. */
@@ -65,6 +66,28 @@ async function langsung(req, env, gudang) {
   return gudang.fetch(req);
 }
 
+/** Versi terbaru di GitHub, dicek paling sering tiap 10 menit. Kalau GitHub tidak menjawab, dipakai yang terakhir diketahui. */
+async function versiTerbaru(gudang, { versi, dicek }) {
+  if (Date.now() - dicek < 10 * 60_000) return versi;
+  const baru = await fetch(TERBARU, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(3000) }).then((r) => versiDari(r.headers.get('location'))).catch(() => '');
+  await gudang.simpanVersi(baru || versi, Date.now());
+  return baru || versi;
+}
+
+/** Tombol unduh: hitung perangkatnya sekali, lalu teruskan ke APK. Apa pun yang terjadi, orangnya tetap sampai ke berkasnya. */
+async function unduh(req, env, gudang) {
+  const kepala = new Headers({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', Location: TERBARU });
+  try {
+    const tujuan = await gudang.tujuan();
+    kepala.set('Location', tujuan.tautan || alamatApk(await versiTerbaru(gudang, tujuan)));
+    if (layak(req.headers, req.cf, new URL(req.url).host)) {
+      const token = kueDari(req.headers) || kueBaru();
+      if (await gudang.hitungUnduhan(sidikKue(token), req.headers.get('cf-connecting-ip') ?? '-', tipe(req.headers), Date.now())) kepala.set('Set-Cookie', tulisKue(token));
+    }
+  } catch (e) { console.error(JSON.stringify({ kejadian: 'gagal', rute: 'unduh', sebab: e.message })); }
+  return new Response(null, { status: 302, headers: kepala });
+}
+
 const bacaKomentar = async (req, env, gudang) => jawab(200, await gudang.komentar(nomor(new URL(req.url).searchParams.get('sebelum')) || undefined));
 
 async function kirimKomentar(req, env, gudang) {
@@ -101,6 +124,8 @@ const TERBUKA = {
   'GET /api/halaman': async (req, env, gudang) => jawab(200, await gudang.halaman()),
   'POST /api/saweria': saweria,
   'GET /api/langsung': langsung,
+  'GET /api/kabar': async (req, env, gudang) => jawab(200, await gudang.kabarAwal()),
+  'GET /api/unduh': unduh,
   'GET /api/komentar': bacaKomentar,
   'POST /api/komentar': kirimKomentar,
   'POST /api/admin/masuk': masuk,

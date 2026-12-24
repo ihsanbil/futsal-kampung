@@ -10,6 +10,7 @@ import { createHash, randomBytes } from 'node:crypto';
 const JATAH = 5, TAHAN = 15 * 60_000;            // salah sandi lima kali: tunggu 15 menit
 const RENTANG = 10 * 60_000, SEORANG = 5, SEMUA = 200;   // komentar per 10 menit: dari satu alamat, dan dari semua orang
 const SAMBUNG_SEORANG = 12, SAMBUNG_SEMUA = 3000;
+const INGAT = 30 * 24 * 3600_000, SEHARI = 24 * 3600_000, SEALAMAT = 5;   // unduhan: sidik alamat diingat 30 hari; satu alamat paling banyak 5 perangkat baru sehari
 const PANEL = 200;                               // komentar terbaru yang ditampilkan di panel
 const umum = ({ id, nama, isi, jenis, waktu, balasan }) => ({ id, nama, isi, jenis, waktu, balasan });
 
@@ -27,7 +28,11 @@ export class Gudang extends DurableObject {
       CREATE TABLE IF NOT EXISTS komentar (
         id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT NOT NULL, isi TEXT NOT NULL, jenis TEXT NOT NULL CHECK (jenis IN ('saran', 'kritik')), waktu TEXT NOT NULL,
         balasan TEXT NOT NULL DEFAULT '', sembunyi INTEGER NOT NULL DEFAULT 0);
-      CREATE TABLE IF NOT EXISTS laju (sidik TEXT NOT NULL, waktu INTEGER NOT NULL);`);
+      CREATE TABLE IF NOT EXISTS laju (sidik TEXT NOT NULL, waktu INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS perangkat (kue TEXT PRIMARY KEY, hp TEXT, alamat TEXT, waktu INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS perangkat_hp ON perangkat (hp) WHERE hp IS NOT NULL;
+      CREATE INDEX IF NOT EXISTS perangkat_alamat ON perangkat (alamat, waktu) WHERE alamat IS NOT NULL;
+      CREATE INDEX IF NOT EXISTS perangkat_waktu ON perangkat (waktu) WHERE alamat IS NOT NULL;`);
     this.mulaiSeribu();
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));   // dijawab tanpa membangunkan gudang
   }
@@ -49,10 +54,10 @@ export class Gudang extends DurableObject {
   // --- halaman dan setelan
   setelan() { const a = this.baca('atur'); return a ? saring(a).atur : BAWAAN; }
   halaman() {
-    if (!this.halamanKini) { const atur = this.setelan(); this.halamanKini = { atur, papan: papan(this.donasi(), atur.donasi.baris) }; }
+    if (!this.halamanKini) { const atur = this.setelan(); this.halamanKini = { atur, papan: papan(this.donasi(), atur.donasi.baris), unduhan: this.unduhan() }; }
     return this.halamanKini;
   }
-  panel() { const donasi = this.donasi(); return { atur: this.setelan(), donasi, papan: papan(donasi), kunci: Boolean(this.kunci()), ...this.komentarPanel() }; }
+  panel() { const donasi = this.donasi(); return { atur: this.setelan(), donasi, papan: papan(donasi), kunci: Boolean(this.kunci()), unduhan: this.unduhan(), ...this.komentarPanel() }; }
   simpanAtur(atur) { this.tulis('atur', atur); }
   /** Stream key Saweria. Dipakai server saja, tidak pernah dikirim ke peramban. */
   kunci() { return this.baca('kunci') ?? ''; }
@@ -81,6 +86,23 @@ export class Gudang extends DurableObject {
     return true;
   }
 
+  // --- unduhan
+  unduhan() { return this.baca('unduhan') ?? 0; }
+  /** true kalau perangkat ini baru, jadi hitungannya naik satu. `kue` sudah berupa sidik; alamat dan tipe HP disimpan sebagai sidik dan dilupakan setelah 30 hari. */
+  hitungUnduhan(kue, ip, tipe, sekarang) {
+    this.jalankan('UPDATE perangkat SET hp = NULL, alamat = NULL WHERE alamat IS NOT NULL AND waktu <= ?', sekarang - INGAT);
+    const alamat = this.sidik(ip), hp = createHash('sha256').update(`${alamat} ${tipe}`).digest('base64url');
+    if (this.jalankan('SELECT 1 FROM perangkat WHERE kue = ?', kue).length || this.jalankan('SELECT 1 FROM perangkat WHERE hp = ? LIMIT 1', hp).length) return false;
+    if (this.jalankan('SELECT COUNT(*) AS n FROM perangkat WHERE alamat = ? AND waktu > ?', alamat, sekarang - SEHARI)[0].n >= SEALAMAT) return false;
+    this.jalankan('INSERT INTO perangkat (kue, hp, alamat, waktu) VALUES (?, ?, ?, ?)', kue, hp, alamat, sekarang);
+    this.tulis('unduhan', this.unduhan() + 1);
+    this.siarkan({ jenis: 'unduhan', unduhan: this.unduhan() });
+    return true;
+  }
+  /** Tujuan tombol unduh: tautan dari panel kalau diisi, dan versi terbaru yang terakhir diketahui. */
+  tujuan() { return { tautan: this.halaman().atur.unduh, ...(this.baca('versi') ?? { versi: '', dicek: 0 }) }; }
+  simpanVersi(versi, dicek) { this.tulis('versi', { versi, dicek }); }
+
   // --- komentar
   /** Komentar yang tampil, terbaru dulu. `lagi`: masih ada yang lebih lama. */
   komentar(sebelum = Number.MAX_SAFE_INTEGER) {
@@ -93,7 +115,7 @@ export class Gudang extends DurableObject {
       jumlahKomentar: this.jalankan('SELECT COUNT(*) AS n FROM komentar')[0].n,
     };
   }
-  /** Sidik alamat pengirim, hanya untuk membatasi laju. Diacak dengan garam milik gudang ini dan dibuang setelah 10 menit. IPv6 dihitung per rumah (/64). */
+  /** Sidik alamat internet, bukan alamatnya. Diacak dengan garam milik gudang ini. IPv6 dihitung per rumah (/64). */
   sidik(ip) {
     let garam = this.baca('garam');
     if (!garam) this.tulis('garam', garam = randomBytes(16).toString('hex'));
@@ -125,12 +147,13 @@ export class Gudang extends DurableObject {
   }
 
   // --- sambungan langsung ke halaman yang sedang terbuka
+  kabarAwal() { return { jenis: 'awal', papan: this.halaman().papan, unduhan: this.unduhan(), ...this.komentar() }; }
   fetch(req) {
     const sidik = this.sidik(req.headers.get('cf-connecting-ip') ?? '-');
     if (this.ctx.getWebSockets(sidik).length >= SAMBUNG_SEORANG || this.ctx.getWebSockets().length >= SAMBUNG_SEMUA) return new Response('Penuh', { status: 429 });
     const [tamu, sini] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(sini, [sidik]);
-    sini.send(JSON.stringify({ jenis: 'awal', papan: this.halaman().papan, ...this.komentar() }));
+    sini.send(JSON.stringify(this.kabarAwal()));
     return new Response(null, { status: 101, webSocket: tamu });
   }
   siarkan(kabar) {

@@ -69,5 +69,5 @@
   };
   pasang({ status: 'segera', tautan: '', jumlah: [1000, 5000, 10000, 25000, 50000, 100000], baris: 10, total: true }, { orang: 0, total: 0, urutan: [] });
   document.addEventListener('atur', (e) => pasang(e.detail.atur.donasi, e.detail.papan));
-  document.addEventListener('papan', (e) => pasangPapan(e.detail, setelan.baris, setelan.total));      // donasi baru, langsung dari server
+  document.addEventListener('kabar', (e) => { if (e.detail.papan) pasangPapan(e.detail.papan, setelan.baris, setelan.total); });      // donasi baru, langsung dari server
 }

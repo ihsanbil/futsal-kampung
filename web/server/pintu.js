@@ -14,12 +14,11 @@ const sama = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.
 const tokenDari = (req) => new RegExp(`(?:^|;\\s*)${KUE}=([\\w-]{43})(?:;|$)`).exec(req.headers.get('cookie') ?? '')?.[1];
 const tanpaSandi = (env) => ((env.ADMIN_SANDI ?? '').length >= MINIMAL ? null : jawab(503, { sebab: 'sandi', pesan: 'Sandi admin belum dipasang di Cloudflare' }));
 
-/** Permintaan yang mengubah sesuatu harus datang dari halaman web ini sendiri. */
-const dariSini = (req) => {
-  let asal = '';
-  try { asal = new URL(req.headers.get('origin')).host; } catch { return false; }
-  return asal === new URL(req.url).host && (req.headers.get('sec-fetch-site') ?? 'same-origin') === 'same-origin';
+export const asalSama = (req) => {
+  try { return new URL(req.headers.get('origin')).host === new URL(req.url).host; } catch { return false; }
 };
+/** Permintaan yang mengubah sesuatu harus datang dari halaman web ini sendiri. */
+export const dariSini = (req) => asalSama(req) && (req.headers.get('sec-fetch-site') ?? 'same-origin') === 'same-origin';
 
 /** Isi kiriman JSON, paling besar 100 KB. */
 export async function isi(req) {

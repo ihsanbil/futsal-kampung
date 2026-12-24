@@ -3,7 +3,8 @@
   const $ = (s) => document.querySelector(s);
   const rupiah = (n) => 'Rp' + n.toLocaleString('id-ID');
   const singkat = (n) => (n >= 1e6 ? `${(n / 1e6).toLocaleString('id-ID')} juta` : `${(n / 1000).toLocaleString('id-ID')} ribu`);
-  let urutan = [], buka = false;
+  const MINIMAL = 1000;
+  let urutan = [], buka = false, setelan = { baris: 10, total: true };
 
   const baris = (no, o, kelas = '') => {
     const tr = document.createElement('tr');
@@ -26,7 +27,14 @@
   };
 
   // --- modal: contoh baris di papan mengikuti nama dan jumlah yang diisi
-  const nama = $('#d-nama'), jumlah = $('#d-jumlah');
+  const nama = $('#d-nama'), jumlah = $('#d-jumlah'), lanjut = $('#d-lanjut');
+  const tombol = () => {
+    const siap = buka && angka() >= MINIMAL;
+    if (siap) lanjut.href = buka; else lanjut.removeAttribute('href');
+    if (siap) lanjut.removeAttribute('aria-disabled'); else lanjut.setAttribute('aria-disabled', 'true');
+    lanjut.querySelector('span').textContent = siap ? 'Lanjut ke Saweria' : buka ? `Minimal ${rupiah(MINIMAL)}` : 'Segera dibuka';
+    lanjut.querySelector('svg').toggleAttribute('hidden', !siap);
+  };
   const angka = () => Number(jumlah.value.replace(/\D/g, '')) || 0;
   const contoh = () => {
     const n = angka(), aku = nama.value.trim();
@@ -35,6 +43,7 @@
     const no = urutan.filter((o) => o !== lama && o.jumlah >= total).length + 1;
     $('#d-contoh').replaceChildren(baris(no, { nama: aku || 'Namamu', jumlah: total }, 'kamu'));
     document.querySelectorAll('#d-pilih .pil').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.n === n));
+    tombol();
   };
   const isiJumlah = (n) => { jumlah.value = n ? n.toLocaleString('id-ID') : ''; contoh(); };
   $('#d-pilih').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) isiJumlah(+b.dataset.n); });
@@ -42,27 +51,23 @@
   nama.addEventListener('input', contoh);
   nama.value = Simpan.baca('nama', '');
 
-  const lanjut = $('#d-lanjut');
-  lanjut.addEventListener('click', () => { if (buka) Simpan.tulis('nama', nama.value.trim()); });
+  lanjut.addEventListener('click', (e) => { if (!lanjut.href) { e.preventDefault(); jumlah.focus(); } else Simpan.tulis('nama', nama.value.trim()); });
   const kotak = $('#donasi');
   document.querySelectorAll('[data-donasi]').forEach((b) => { b.onclick = () => { contoh(); kotak.showModal(); }; });
   kotak.addEventListener('click', (e) => { if (e.target === kotak) kotak.close(); });
   $('#donasi .tutup').onclick = () => kotak.close();
 
   const pasang = (d, papan) => {
-    buka = d.status === 'buka' && Boolean(d.tautan);
+    buka = d.status === 'buka' && d.tautan;
+    setelan = d;
     document.querySelectorAll('[data-donasi]').forEach((b) => { b.hidden = d.status === 'sembunyi'; });
     pasangPapan(papan, d.baris, d.total);
     document.querySelectorAll('#d-pilih .pil').forEach((b) => b.remove());
     $('#d-pilih').insertAdjacentHTML('beforeend', d.jumlah.map((n) => `<button type="button" class="pil" data-n="${n}">${singkat(n)}</button>`).join(''));
-    isiJumlah(angka() || d.jumlah[Math.min(1, d.jumlah.length - 1)]);
-    if (buka) lanjut.href = d.tautan; else lanjut.removeAttribute('href');
-    lanjut.toggleAttribute('aria-disabled', !buka);
-    if (!buka) lanjut.setAttribute('aria-disabled', 'true');
-    lanjut.querySelector('span').textContent = buka ? 'Lanjut ke Saweria' : 'Segera dibuka';
-    lanjut.querySelector('svg').toggleAttribute('hidden', !buka);
+    isiJumlah(angka() || d.jumlah[Math.min(2, d.jumlah.length - 1)]);
     $('#d-catat').textContent = buka ? 'Isi nama dan jumlah yang sama di Saweria. Namamu tertulis di papan setelah lunas.' : '';
   };
-  pasang({ status: 'segera', tautan: '', jumlah: [5000, 10000, 25000, 50000, 100000, 200000], baris: 10, total: true }, { orang: 0, total: 0, urutan: [] });
+  pasang({ status: 'segera', tautan: '', jumlah: [1000, 5000, 10000, 25000, 50000, 100000], baris: 10, total: true }, { orang: 0, total: 0, urutan: [] });
   document.addEventListener('atur', (e) => pasang(e.detail.atur.donasi, e.detail.papan));
+  document.addEventListener('papan', (e) => pasangPapan(e.detail, setelan.baris, setelan.total));      // donasi baru, langsung dari server
 }

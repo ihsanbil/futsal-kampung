@@ -59,7 +59,9 @@ langsung 1.0 dan berisi layar-layar itu. Kalau gambarnya tidak ada di percakapan
 | Donasi di web: menu, modal, dan papan donatur yang terisi sendiri dari Saweria | halaman `web/donasi.js`; server `web/server/index.js`, aturannya `web/server/donasi.js`, datanya `web/server/gudang.js` | kode selesai, diuji; **belum dibuka**, lihat "Menayangkan web di Cloudflare" |
 | Panel admin `/admin`: donasi, kunci Saweria, donatur, teks, bagian yang tampil, pengumuman, media sosial, tautan unduh, pilihan awal penalti dan seragam, dengan pratinjau langsung | layar `web/admin/`; pintu `web/server/pintu.js`, penyaring setelan `web/server/atur.js`; dipasang di halaman oleh `web/atur.js` | kode selesai; tes server (mesin Cloudflare asli) dan tes peramban lulus; terbuka di haqstudio.my.id/admin |
 | Logo Haq Studio di kepala, kaki, tab peramban, dan panel web; kepala dan kaki halaman jadi biru malam (`--malam`) supaya menyatu dengan logo, trailer, dan logo FUTSAL 27 | vektornya dibuat `tools/web/haq.py` ke `web/aset/haq.svg` dan `haq-ikon.svg` | selesai |
-| Menu atas web hanya yang penting: Cara pasang, Donatur, Unduh, Donasi (permintaan pemilik, 24 Des 2026); penalti, gocekan, dan seragam tetap ada di halaman | `web/index.html` | selesai |
+| Saran dan kritik di web, realtime: komentar, balasan "Haq Studio", dan papan donatur sampai ke semua halaman yang terbuka lewat WebSocket. Tautan, nomor HP, promosi judi, kata kasar, dan nama pembuat ditolak; paling banyak 5 komentar per 10 menit dari satu alamat. Diurus di `/admin` tab Komentar | `web/saran.js`, `web/server/komentar.js`, `web/server/gudang.js`, `web/admin/` | selesai; tes di `web/uji/komentar.test.js` |
+| Donasi mulai Rp1.000 dan alasannya tertulis: untuk mengembangkan fitur berikutnya | `web/donasi.js`, `web/index.html` | selesai; donasi sungguhan pertama (Rp1.000) masuk papan sendiri, 25 Des 2026 |
+| Menu atas web hanya yang penting: Cara pasang, Donatur, Saran, Unduh, Donasi (permintaan pemilik, 24 Des 2026); penalti, gocekan, dan seragam tetap ada di halaman | `web/index.html` | selesai |
 | Web pindah dari Vercel ke Cloudflare, domain haqstudio.my.id (24 Des 2026) | `web/wrangler.jsonc`, `web/_headers`, `web/.assetsignore` (daftar berkas yang boleh tayang) | selesai, tayang di haqstudio.my.id |
 | Ikon di web dan panel (suara, unduh, menu, media sosial, syarat HP, medali) menggantikan teks | disisipkan `tools/web/ikon.py` ke dua berkas HTML; jalankan lagi kalau menambah ikon | selesai |
 
@@ -71,7 +73,8 @@ Kenapa di sini: paket gratis Vercel hanya untuk nonkomersial dan meminta donasi 
 - Tayang sendiri: tiap perubahan `web/` di `main` dirakit Cloudflare (Workers Builds, proyek `futsal27`, root directory `web`). Domainnya diatur di `routes` pada `web/wrangler.jsonc`.
 - Sandi panel: rahasia `ADMIN_SANDI` di dasbor Cloudflare, dipasang pemilik (24 Des 2026). Tidak pernah ditulis di chat atau repo.
 - futsal27.vercel.app hanya mengalihkan ke haqstudio.my.id (`web/vercel.json`), supaya tautan yang sudah tersebar tetap hidup.
-- Sisa untuk pemilik, di `/admin` tab Donasi: alamat Saweria, kunci, pasang webhook, status "Dibuka". Coba satu donasi kecil sungguhan sebelum diumumkan, karena cara Saweria menandatangani kiriman dibaca dari dua paket komunitas, bukan dokumen resminya.
+- Saweria sudah tersambung dan terbukti dengan donasi sungguhan (25 Des 2026).
+- Komentar tidak menyimpan alamat internet pengirimnya; untuk membatasi laju dipakai sidik acak yang dibuang setelah 10 menit.
 
 Data ada di satu Durable Object (SQLite) bernama `utama`, dibuat sendiri saat pertama dipakai. Gudang Blob `futsal27-data` di Vercel kosong dan tidak dipakai.
 Mencoba di komputer sendiri: `cd web && npm install && npm run lokal`, buka `http://localhost:8127/admin`. Tes: `npm test`.

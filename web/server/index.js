@@ -1,7 +1,8 @@
 // Server web Futsal 27 di Cloudflare. Berkas halaman dikirim langsung oleh Cloudflare; yang lewat sini hanya /api/.
 import { ambilKunci, saring } from './atur.js';
 import { catatan, rapikan, sah } from './donasi.js';
-import { isi, jaga, jawab, keluar, masuk } from './pintu.js';
+import { balasan, periksa } from './komentar.js';
+import { asalSama, dariSini, isi, jaga, jawab, keluar, masuk } from './pintu.js';
 export { Gudang } from './gudang.js';
 
 /** Dipanggil Saweria setiap ada donasi. */
@@ -57,9 +58,51 @@ async function urusDonatur(req, env, gudang) {
   return jawab(200, { donasi, papan });
 }
 
+/** Sambungan yang mengabarkan komentar baru dan papan donatur ke halaman yang sedang terbuka. */
+async function langsung(req, env, gudang) {
+  if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return jawab(426, { pesan: 'Hanya untuk WebSocket' });
+  if (!asalSama(req)) return jawab(403, { pesan: 'Ditolak' });
+  return gudang.fetch(req);
+}
+
+const bacaKomentar = async (req, env, gudang) => jawab(200, await gudang.komentar(nomor(new URL(req.url).searchParams.get('sebelum')) || undefined));
+
+async function kirimKomentar(req, env, gudang) {
+  if (!dariSini(req)) return jawab(403, { pesan: 'Ditolak' });
+  const d = await isi(req);
+  if (!d) return jawab(400, { pesan: 'Kirimannya rusak' });
+  const { komentar, salah } = periksa(d);
+  if (salah) return jawab(422, { pesan: salah });
+  const r = await gudang.kirimKomentar(komentar, req.headers.get('cf-connecting-ip') ?? '-', Date.now());
+  if (r.tutup) return jawab(403, { pesan: 'Kolom komentarnya sedang ditutup.' });
+  if (r.ganda) return jawab(409, { pesan: 'Komentar itu sudah terkirim.' });
+  if (r.tunggu) return jawab(429, { pesan: `Pelan-pelan. Bisa kirim lagi ${Math.ceil(r.tunggu / 60_000)} menit lagi.` });
+  return jawab(201, { komentar: r.komentar });
+}
+
+async function urusKomentar(req, env, gudang) {
+  const d = await isi(req);
+  if (!d) return jawab(400, { pesan: 'Kirimannya rusak' });
+  const id = nomor(d.id);
+  let ada;
+  if (d.aksi === 'balas') {
+    const b = balasan(d.isi);
+    if (b === null) return jawab(422, { pesan: 'Balasannya kepanjangan. Paling banyak 500 huruf.' });
+    ada = await gudang.ubahKomentar(id, b, null);
+  } else if (d.aksi === 'sembunyi' && typeof d.sembunyi === 'boolean') ada = await gudang.ubahKomentar(id, null, d.sembunyi);
+  else if (d.aksi === 'hapus') ada = await gudang.hapusKomentar(id);
+  else return jawab(422, { pesan: 'Perintahnya tidak dikenal' });
+  return ada ? jawab(200, await gudang.komentarPanel()) : jawab(422, { pesan: 'Komentarnya sudah tidak ada' });
+}
+
+const nomor = (v) => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? n : 0; };
+
 const TERBUKA = {
   'GET /api/halaman': async (req, env, gudang) => jawab(200, await gudang.halaman()),
   'POST /api/saweria': saweria,
+  'GET /api/langsung': langsung,
+  'GET /api/komentar': bacaKomentar,
+  'POST /api/komentar': kirimKomentar,
   'POST /api/admin/masuk': masuk,
 };
 const DIJAGA = {
@@ -67,6 +110,8 @@ const DIJAGA = {
   'PUT /api/admin': simpanAtur,
   'PUT /api/admin/kunci': simpanKunci,
   'POST /api/admin/donatur': urusDonatur,
+  'GET /api/admin/komentar': async (req, env, gudang) => jawab(200, await gudang.komentarPanel()),
+  'POST /api/admin/komentar': urusKomentar,
   'DELETE /api/admin/masuk': keluar,
 };
 

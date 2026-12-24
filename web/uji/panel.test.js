@@ -21,7 +21,7 @@ const minta = (cara, jalan, isi, { kue, asal = RUMAH, ip = `10.0.0.${++urut}`, j
 });
 const coba = (sandi, ip) => minta('POST', '/api/admin/masuk', { sandi }, { ip });
 const masukkan = async () => (await coba(SANDI)).headers.get('set-cookie').split(';')[0];
-const PINTU = [['GET', '/api/admin'], ['PUT', '/api/admin', {}], ['POST', '/api/admin/donatur', {}], ['PUT', '/api/admin/kunci', {}], ['DELETE', '/api/admin/masuk']];
+const PINTU = [['GET', '/api/admin'], ['PUT', '/api/admin', {}], ['POST', '/api/admin/donatur', {}], ['PUT', '/api/admin/kunci', {}], ['GET', '/api/admin/komentar'], ['POST', '/api/admin/komentar', {}], ['DELETE', '/api/admin/masuk']];
 const DONASI = { version: '1', id: 'a1b2c3d4-0000-4000-8000-000000000001', type: 'donation', amount_raw: 25000, donator_name: 'Budi', donator_email: 'budi@example.com', created_at: '2027-01-02T03:04:05Z' };
 const cap = (d, k = 'kunci-saweria-uji') => createHmac('sha256', k).update(d.version + d.id + d.amount_raw + d.donator_name + d.donator_email).digest('hex');
 const kirim = (isi, tanda) => server.fetch(RUMAH + '/api/saweria', { method: 'POST', body: typeof isi === 'string' ? isi : JSON.stringify(isi), headers: tanda ? { 'Saweria-Callback-Signature': tanda } : {} });
@@ -40,8 +40,8 @@ test('semua pintu panel tertutup tanpa masuk, dengan kue palsu, dan dengan kue k
 
 test('berkas halaman tayang dengan kepala pengaman, berkas server tidak', async () => {
   const buka = (jalan) => server.fetch(RUMAH + jalan);
-  for (const jalan of ['/', '/gaya.css', '/atur.js', '/aset/ikon.png', '/admin/', '/admin/panel.js']) assert.equal((await buka(jalan)).status, 200, jalan);
-  for (const jalan of ['/server/index.js', '/server/pintu.js', '/uji/panel.test.js', '/wrangler.jsonc', '/package.json', '/node_modules/wrangler/package.json', '/_headers', '/.assetsignore', '/.dev.vars', '/vercel.json']) assert.equal((await buka(jalan)).status, 404, jalan);
+  for (const jalan of ['/', '/gaya.css', '/atur.js', '/saran.js', '/aset/ikon.png', '/admin/', '/admin/panel.js']) assert.equal((await buka(jalan)).status, 200, jalan);
+  for (const jalan of ['/server/index.js', '/server/pintu.js', '/server/komentar.js', '/uji/komentar.test.js', '/uji/panel.test.js', '/wrangler.jsonc', '/package.json', '/node_modules/wrangler/package.json', '/_headers', '/.assetsignore', '/.dev.vars', '/vercel.json']) assert.equal((await buka(jalan)).status, 404, jalan);
   assert.equal((await buka('/')).headers.get('x-frame-options'), 'SAMEORIGIN');
   assert.match((await buka('/admin/')).headers.get('content-security-policy'), /default-src 'none'.*frame-ancestors 'none'/);
   assert.match((await buka('/admin/panel.js')).headers.get('x-robots-tag'), /noindex/);

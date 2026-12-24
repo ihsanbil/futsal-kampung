@@ -18,7 +18,7 @@ h2{font-size:clamp(34px,4.600vw,60px)}
 h3{font-size:clamp(22px,2.200vw,28px)}
 p{max-width:62ch;text-wrap:pretty}
 a{color:inherit;text-underline-offset:3px}
-button,input{font:inherit;color:inherit}
+button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;padding:0}
 img,video,canvas{display:block;max-width:100%}
 img{height:auto}
@@ -190,6 +190,37 @@ legend{padding:0;margin-bottom:8px;font-weight:700}
 .papan-tulis .kamu td{color:#f6d271}
 .papan-tulis p{padding:14px 6px 0;max-width:none}
 
+/* saran dan kritik: lembar kertas yang ditempel di semen */
+.saran{padding-bottom:clamp(80px,9vw,130px)}
+.saran .isi{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.200fr);gap:40px clamp(30px,5vw,80px);align-items:start}
+#s-form{display:grid;gap:8px;position:sticky;top:90px}
+#s-form>p:first-of-type{margin:8px 0 8px}
+#s-form fieldset{display:flex;gap:8px;margin-bottom:8px}
+#s-form fieldset label{position:relative;display:flex;align-items:center;gap:9px;cursor:pointer}
+#s-form [type=radio]{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+#s-form .pil:has(:checked){background:var(--tinta);color:var(--kain)}
+#s-form .pil:has(:focus-visible){outline:4px solid var(--tinta);outline-offset:3px}
+#s-form>label{font-weight:700}
+#s-isi,#s-nama{width:100%;padding:11px 14px;border:2px solid var(--tinta);background:var(--kain);border-radius:0;font:inherit;color:inherit}
+#s-isi{resize:vertical;min-height:124px;line-height:1.4}
+#s-sisa:empty,.salah:empty{display:none}
+.salah{color:var(--merah);font-weight:700}
+#s-form .unduh{justify-self:start;margin-top:10px}
+#s-form .unduh:disabled{background:#5d564c;box-shadow:0 5px 0 #3b362f;cursor:default}
+#s-daftar{display:grid;gap:14px}
+#s-daftar>li{padding:16px 20px 18px;background:var(--kain);box-shadow:0 8px 12px -9px #1d181480;overflow-wrap:anywhere}
+.dari{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;max-width:none}
+.dari b{font-size:19px}
+.dari time{font-size:15px;font-weight:500}
+.jenis{display:flex;align-items:center;gap:6px;margin-left:auto;font-size:15px;font-weight:700}
+.jenis.saran{padding:0;color:#1c5a37}.jenis.kritik{color:var(--merah)}
+.kata{margin-top:4px;white-space:pre-line;font-weight:500}
+.balasan{margin-top:14px;padding:12px 0 0 18px;border-left:4px solid var(--cat);padding-top:0}
+.balasan .dari{gap:9px}
+#s-daftar .baru{animation:tempel .45s cubic-bezier(.2,.9,.3,1) both}
+@keyframes tempel{from{opacity:0;translate:0 -18px;rotate:-1.200deg}}
+#s-lama{margin-top:18px}
+
 /* kaki */
 footer{background:var(--malam);color:#fff;padding:30px 0 34px}
 footer .isi{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:center}
@@ -211,6 +242,7 @@ dialog{border:0;padding:0;background:none;color:inherit;max-width:none;max-heigh
 #donasi::after{inset:auto -100vw 9px;transform:rotate(1.200deg)}
 #donasi h2{color:var(--merah);font-size:44px;margin-bottom:4px}
 #donasi label,#donasi legend{font-weight:700}
+#donasi h2+p{margin:-4px 0 6px}
 #donasi input{width:100%;height:50px;padding:0 14px;border:2px solid var(--tinta);background:#fff;border-radius:0}
 #d-pilih{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
 #d-pilih legend{grid-column:1/-1}
@@ -239,10 +271,10 @@ dialog{border:0;padding:0;background:none;color:inherit;max-width:none;max-heigh
   .nama-gocek h3{align-self:center}.nama-gocek p{grid-column:1/-1;grid-row:2}
   .lingkar{margin-top:34px}
   #g-daftar{display:grid;grid-auto-flow:column;grid-template-rows:repeat(4,auto);grid-auto-columns:max-content;gap:2px 10px;margin:22px calc(var(--tepi)*-1) 0;padding:0 var(--tepi) 10px;overflow-x:auto}
-  .mode,.seragam,.pasang,.donatur .isi{grid-template-columns:minmax(0,1fr)}
+  .mode,.seragam,.pasang,.donatur .isi,.saran .isi{grid-template-columns:minmax(0,1fr)}
   .ganti{display:contents}.ganti h2,.ganti p{order:-2}.berdiri{order:-1}
   #pemain{height:min(66vh,560px)}
-  .ajakan{position:static}
+  .ajakan,#s-form{position:static}
 }
 @media (max-width:600px){
   body{font-size:17px;background-size:760px}

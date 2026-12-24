@@ -114,6 +114,7 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 - [x] Ikon menggantikan teks yang tidak perlu
 - [x] Logo Haq Studio dipasang di web dan panel
 - [x] Web pindah ke Cloudflare dengan domain haqstudio.my.id
+- [x] Kolom saran dan kritik yang langsung tayang, dengan balasan dari pembuat; papan donatur ikut langsung berubah
 - [ ] Donasi dibuka: menunggu akun Saweria pemilik
 
 ## 1.0.2: karier pemain

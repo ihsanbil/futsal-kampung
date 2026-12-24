@@ -4,7 +4,7 @@
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {
-    "test": "node --test uji/donasi.test.js uji/panel.test.js",
+    "test": "node --test uji/donasi.test.js uji/panel.test.js uji/komentar.test.js",
     "lokal": "wrangler dev --port 8127 --var ADMIN_SANDI:sandi-percobaan",
     "tayang": "wrangler deploy"
   },

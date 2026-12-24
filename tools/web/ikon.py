@@ -16,7 +16,7 @@ def ambil(n):
     assert isi and '<script' not in isi, n
     return k, isi
 
-for berkas, naskah in (('web/index.html', ['web/index.html', 'web/utama.js', 'web/penalti.js', 'web/gocekan.js', 'web/seragam.js', 'web/donasi.js', 'web/atur.js']), ('web/admin/index.html', ['web/admin/index.html', 'web/admin/panel.js'])):
+for berkas, naskah in (('web/index.html', ['web/index.html', 'web/utama.js', 'web/penalti.js', 'web/gocekan.js', 'web/seragam.js', 'web/donasi.js', 'web/saran.js', 'web/atur.js']), ('web/admin/index.html', ['web/admin/index.html', 'web/admin/panel.js'])):
     if not os.path.exists(berkas): continue
     s = open(berkas).read()
     luar = re.sub(r'<!-- ikon -->.*?<!-- /ikon -->', '', s, flags=re.S)

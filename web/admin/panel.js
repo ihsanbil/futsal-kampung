@@ -18,16 +18,17 @@
     { id: 'seragam', ikon: 't-shirt', nama: 'Seragam' },
     { id: 'pasang', ikon: 'device-mobile', nama: 'Cara pasang' },
     { id: 'donatur', ikon: 'trophy', nama: 'Papan donatur' },
+    { id: 'saran', ikon: 'chat-circle-text', nama: 'Saran dan kritik' },
     { id: 'kaki', ikon: 'user', nama: 'Bagian bawah', ke: 'footer' },
   ];
   const WARNA = [['c8102e', 'Merah'], ['1f5fd1', 'Biru'], ['f2b705', 'Kuning'], ['1fa34a', 'Hijau'], ['f4f4f4', 'Putih'], ['1b1b20', 'Hitam'], ['ff7a00', 'Jingga'], ['7b2fd0', 'Ungu'], ['0fb5c9', 'Toska'], ['e83e8c', 'Merah muda']];
   const SOSIAL = [{ ikon: 'tiktok', nama: 'TikTok' }, { ikon: 'instagram', nama: 'Instagram' }, { ikon: 'youtube', nama: 'YouTube' }, { ikon: 'github', nama: 'GitHub' }];
-  const KHUSUS = { janji: 'Kalimat pembuka', 'tombol-unduh': 'Tombol unduh', 'bekal-android': 'Android', 'bekal-ram': 'RAM', 'syarat-catatan': 'Catatan syarat HP', 'syarat-judul': 'Judul syarat HP', 'tombol-donasi': 'Tombol donasi', pembuat: 'Pembuat' };
+  const KHUSUS = { janji: 'Kalimat pembuka', 'tombol-unduh': 'Tombol unduh', 'bekal-android': 'Android', 'bekal-ram': 'RAM', 'syarat-catatan': 'Catatan syarat HP', 'syarat-judul': 'Judul syarat HP', 'tombol-donasi': 'Tombol donasi', 'donasi-alasan': 'Alasan donasi', pembuat: 'Pembuat' };
   const namaTeks = (k, asal) => KHUSUS[k] ?? (/^mode-(\w+)-isi$/.test(k) || /^langkah-\d-isi$/.test(k) ? 'Penjelasannya'
     : /^mode-/.test(k) ? `Mode ${asal}` : /^langkah-(\d)$/.test(k) ? `Langkah ${k.slice(-1)}` : /^tempat-/.test(k) ? `Lapangan ${k.slice(-1)}`
     : /-judul$/.test(k) ? 'Judul' : /-isi$/.test(k) ? 'Keterangan' : /-(minimal|lancar)$/.test(k) ? k.replace('ram', 'RAM').replace(/^\w/, (h) => h.toUpperCase()).replace('-', ' ') : k);
 
-  let data = null, asli = null, kini = null, teksAsal = [], tab = 'ringkasan', unduhan = null, bingkai = null, terbuka = new Set();
+  let data = null, asli = null, kini = null, teksAsal = [], tab = 'ringkasan', unduhan = null, bingkai = null, terbuka = new Set(), balas = null;
 
   // --- kabar singkat dan panggilan ke server
   let jam;
@@ -76,7 +77,7 @@
       const h = new DOMParser().parseFromString(await (await fetch('/')).text(), 'text/html');
       const sudah = new Set();
       teksAsal = $$('[data-teks]', h).filter((e) => !sudah.has(e.dataset.teks) && sudah.add(e.dataset.teks)).map((e) => ({
-        kunci: e.dataset.teks, asal: e.textContent, bagian: e.closest('[data-bagian]')?.dataset.bagian ?? (e.closest('footer') ? 'kaki' : 'pembuka'),
+        kunci: e.dataset.teks, asal: e.textContent, bagian: e.closest('[data-bagian]')?.dataset.bagian ?? (e.closest('#donasi') && 'donatur') ?? (e.closest('footer') ? 'kaki' : 'pembuka'),
       }));
     }
     $('#masuk').hidden = true;
@@ -84,11 +85,30 @@
     $$('.hanya-panel').forEach((e) => { e.hidden = false; });
     if (matchMedia('(min-width:1181px)').matches) pasangBingkai();
     gambar();
+    dengarkan();
     if (unduhan === null) fetch('https://api.github.com/repos/ihsanbil/futsal-kampung/releases?per_page=100').then((x) => (x.ok ? x.json() : [])).then((l) => {
       unduhan = l.reduce((n, x) => n + x.assets.reduce((m, a) => m + (a.name.endsWith('.apk') ? a.download_count : 0), 0), 0);
       const u = $('#jumlah-unduhan'); if (u) u.textContent = unduhan.toLocaleString('id-ID');
     }).catch(() => {});
   }
+
+  // --- kabar langsung: komentar dan donasi baru muncul di panel tanpa dimuat ulang
+  let kabel = null, jamSegar, tertunda = false;
+  const sedangMengetik = () => $('#isi').contains(document.activeElement) && document.activeElement.matches('input,textarea');
+  const segarkan = async () => {
+    const r = await panggil('');
+    if (!r.ok) return;
+    for (const k of ['donasi', 'papan', 'komentar', 'jumlahKomentar']) data[k] = r[k];
+    if (sedangMengetik()) tertunda = true; else if (['ringkasan', 'donatur', 'komentar'].includes(tab)) gambar();
+  };
+  const dengarkan = () => {
+    if (kabel || !data || $('#panel').hidden) return;
+    kabel = new WebSocket(location.origin.replace(/^http/, 'ws') + '/api/langsung');
+    kabel.onmessage = (e) => { if (e.data === 'pong') return; if (JSON.parse(e.data).jenis === 'awal') return; clearTimeout(jamSegar); jamSegar = setTimeout(segarkan, 400); };
+    kabel.onclose = () => { kabel = null; setTimeout(() => { if (data && !$('#panel').hidden) { segarkan(); dengarkan(); } }, 5000); };
+  };
+  setInterval(() => { if (kabel?.readyState === 1) kabel.send('ping'); }, 45_000);
+  $('#isi').addEventListener('focusout', () => setTimeout(() => { if (tertunda && !sedangMengetik()) { tertunda = false; if (['ringkasan', 'donatur', 'komentar'].includes(tab)) gambar(); } }, 150));
 
   // --- pratinjau
   const kirim = (isi) => bingkai?.contentWindow?.postMessage(isi, location.origin);
@@ -116,6 +136,7 @@
 
   $('#isi').addEventListener('input', (e) => {
     const t = e.target;
+    if (t.id === 'f-balas') { balas.isi = t.value; return; }
     if (t.dataset.isi) {
       tulis(t.dataset.isi, t.type === 'checkbox' ? t.checked : t.dataset.jenis === 'number' ? Number(t.value) : t.value);
       const s = $(`[data-salah="${t.dataset.isi}"]`);
@@ -159,6 +180,7 @@
       return `<section><h1>Ringkasan</h1><ul class="angka">
           <li>${ikon('heart')}<b>${rupiah(data.papan.total)}</b><span>donasi terkumpul</span></li>
           <li>${ikon('users')}<b>${data.papan.orang}</b><span>donatur</span></li>
+          <li>${ikon('chat-circle-text')}<b>${data.jumlahKomentar.toLocaleString('id-ID')}</b><span>komentar</span></li>
           <li>${ikon('download-simple')}<b id="jumlah-unduhan">${unduhan === null ? '…' : unduhan.toLocaleString('id-ID')}</b><span>unduhan APK</span></li></ul></section>
         ${langkah.every((l) => l[0]) ? '' : `<section><h2>Membuka donasi</h2><ol class="langkah">${langkah.map(([s, n, t]) => `<li class="${s ? 'sudah' : ''}">${s ? ikon('check-circle') : '<i></i>'}${n}<span class="sembunyi">${s ? 'sudah' : 'belum'}</span>${s ? '' : `<button data-ke-tab="donasi">${t}</button>`}</li>`).join('')}</ol></section>`}`;
     },
@@ -188,6 +210,18 @@
             <span class="aksi"><button class="alat" data-aksi="nama" aria-label="Ganti nama ${aman(d.nama)}" title="Ganti nama">${ikon('pencil-simple')}</button><button class="alat" data-aksi="sembunyi" aria-label="${d.sembunyi ? 'Tampilkan' : 'Sembunyikan'} ${aman(d.nama)}" title="${d.sembunyi ? 'Tampilkan' : 'Sembunyikan'}">${d.sembunyi ? ikon('eye-slash') : ikon('eye')}</button>${d.langsung ? `<button class="alat" data-aksi="hapus" aria-label="Hapus ${aman(d.nama)}" title="Hapus">${ikon('trash')}</button>` : ''}</span></li>`).join('')}</ul>`
           : '<p>Belum ada donasi. Yang masuk lewat Saweria muncul sendiri di sini.</p>'}</section>`;
     },
+    komentar() {
+      const waktu = (w) => new Date(w).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      const tombol = (aksi, nama, i, k) => `<button class="alat" data-komentar="${aksi}" aria-label="${nama} komentar ${aman(k.nama)}" title="${nama}">${i}</button>`;
+      return `<section><h1>Komentar</h1>
+          ${data.komentar.length ? `<ul class="komentar">${data.komentar.map((k) => `<li class="${k.sembunyi ? 'tertutup' : ''}" data-id="${k.id}">
+            <div class="kepala-komentar">${k.jenis === 'kritik' ? ikon('megaphone') : ikon('lightbulb')}<span class="nama"><b>${aman(k.nama)}</b><small>${waktu(k.waktu)}, ${k.jenis}</small></span>
+              <span class="aksi">${tombol('balas', 'Balas', ikon('arrow-bend-up-left'), k)}${k.sembunyi ? tombol('sembunyi', 'Tampilkan', ikon('eye-slash'), k) : tombol('sembunyi', 'Sembunyikan', ikon('eye'), k)}${tombol('hapus', 'Hapus', ikon('trash'), k)}</span></div>
+            <p class="kata">${aman(k.isi)}</p>
+            ${balas?.id === k.id ? `<form class="membalas" id="balas"><label for="f-balas">Balasan sebagai Haq Studio</label><textarea id="f-balas" maxlength="500">${aman(balas.isi)}</textarea><div><button class="utama">Kirim</button><button type="button" class="alat" data-komentar="batal" aria-label="Batal membalas" title="Batal">${ikon('x')}</button></div></form>`
+              : k.balasan ? `<p class="kata balasan"><b>Haq Studio</b>\n${aman(k.balasan)}</p>` : ''}</li>`).join('')}</ul>${data.jumlahKomentar > data.komentar.length ? `<small>Yang tampil ${data.komentar.length} terbaru dari ${data.jumlahKomentar}.</small>` : ''}`
+          : '<p>Belum ada komentar. Yang baru langsung muncul di sini.</p>'}</section>`;
+    },
     halaman() {
       const teks = (b) => teksAsal.filter((t) => t.bagian === b).map(({ kunci, asal }) => {
         const v = kini.teks[kunci] ?? asal, n = aman(namaTeks(kunci, asal));
@@ -213,7 +247,7 @@
     perbarui();
   };
   const buka = (t) => { tab = t; gambar(); scrollTo(0, 0); };
-  $('nav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { document.body.classList.remove('intip'); $('#intip').innerHTML = ikon('eye'); buka(b.dataset.tab); if (tab !== 'halaman') kirim({ ke: tab === 'ringkasan' ? '#atas' : '#donatur' }); } });
+  $('nav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { document.body.classList.remove('intip'); $('#intip').innerHTML = ikon('eye'); buka(b.dataset.tab); if (tab !== 'halaman') kirim({ ke: { ringkasan: '#atas', komentar: '#saran' }[tab] ?? '#donatur' }); } });
   $('#isi').addEventListener('toggle', (e) => { const d = e.target; if (d.dataset?.id && d.tagName === 'DETAILS') { if (d.open) { terbuka.add(d.dataset.id); kirim({ ke: d.dataset.ke }); } else terbuka.delete(d.dataset.id); } }, true);
 
   // --- tombol di dalam layar
@@ -225,9 +259,26 @@
     gambar();
     kabar(kata);
   };
+  const urusKomentar = async (perintah, kata) => {
+    const r = await panggil('/komentar', 'POST', perintah);
+    if (!r.ok) { if (r.sebab !== 'masuk') kabar(r.pesan, true); return; }
+    data.komentar = r.komentar;
+    data.jumlahKomentar = r.jumlahKomentar;
+    if (perintah.aksi === 'balas') balas = null;
+    gambar();
+    kabar(kata);
+  };
   $('#isi').addEventListener('click', async (e) => {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.komentar) {
+      const k = data.komentar.find((x) => x.id === Number(b.closest('li').dataset.id)), aksi = b.dataset.komentar;
+      if (aksi === 'balas') { balas = { id: k.id, isi: k.balasan }; gambar(); $('#f-balas').focus(); }
+      if (aksi === 'batal') { balas = null; gambar(); }
+      if (aksi === 'sembunyi') urusKomentar({ aksi, id: k.id, sembunyi: !k.sembunyi }, k.sembunyi ? 'Ditampilkan' : 'Disembunyikan');
+      if (aksi === 'hapus' && confirm(`Hapus komentar ${k.nama}? Ini tidak bisa dibatalkan.`)) urusKomentar({ aksi, id: k.id }, 'Dihapus');
+      return;
+    }
     if (b.dataset.keTab) buka(b.dataset.keTab);
     if (b.dataset.asal) { const i = $(`[data-teks="${b.dataset.asal}"]`); i.value = teksAsal.find((t) => t.kunci === b.dataset.asal).asal; i.dispatchEvent(new Event('input', { bubbles: true })); i.focus(); }
     if (b.id === 'salin') { try { await navigator.clipboard.writeText(WEBHOOK); kabar('Tersalin'); } catch { $('#f-webhook').select(); } }
@@ -240,6 +291,7 @@
   $('#isi').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (e.target.id === 'tambah') urus({ aksi: 'tambah', nama: $('#t-nama').value, jumlah: Number($('#t-jumlah').value.replace(/\D/g, '')) }, 'Tercatat di papan');
+    if (e.target.id === 'balas') urusKomentar({ aksi: 'balas', id: balas.id, isi: balas.isi }, balas.isi.trim() ? 'Balasannya tayang' : 'Balasannya dihapus');
     if (e.target.id === 'kunci') {
       const r = await panggil('/kunci', 'PUT', { kunci: $('#f-kunci').value });
       if (!r.ok) { if (r.sebab !== 'masuk') kabar(r.pesan, true); return; }

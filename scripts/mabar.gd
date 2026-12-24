@@ -11,7 +11,6 @@ signal tombol(n: String, turun: bool, lama: float)
 signal potret(isi: PackedByteArray)
 signal kabar_masuk(t: float, jenis: String, isi: Array)
 
-const Rupa = preload("res://scripts/rupa.gd")
 const VERSI := 4
 const PORT := 24814             # laga
 const PORT_CARI := 24815        # pencarian ruang
@@ -280,7 +279,7 @@ static func rapikan(t: Dictionary) -> Dictionary:
 	for i in 5:
 		var d := {}
 		var asal = tampil[i] if tampil is Array and i < tampil.size() else {}
-		for k in Rupa.TAMPIL_KOSONG:
+		for k in load("res://scripts/rupa.gd").TAMPIL_KOSONG:      # dimuat saat perlu; Mabar sudah hidup sejak layar pembuka
 			if asal is Dictionary and asal.has(k):
 				d[k] = _angka(asal[k], -1, 100)
 		out["tampil"].append(d)

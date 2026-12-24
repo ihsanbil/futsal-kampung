@@ -27,6 +27,7 @@ langsung 1.0 dan berisi layar-layar itu. Kalau gambarnya tidak ada di percakapan
 | Taktik bola mati, penendang pilihan, kamera tendangan bebas | `scripts/taktik.gd` (`MATI`, `TEMPAT`), `match.gd` (`_susunan_mati`, `_penendang`, `_kamera_bebas`) | selesai, tes di `tests/aturan.tscn` |
 | Mabar WiFi (layar baru, wajah dan kemampuan ikut dikirim) | `layar/mabar.gd`, `Mabar.rapikan`, versi mabar 4 | selesai, tes `tools/uji/mabar.sh` |
 | Nama FUTSAL 27, ikon, papan, latar menu | `tools/bikin_ikon.py`, `tools/bikin_papan.py`, `assets/ikon/` | selesai |
+| Ikon, logo, layar pembuka dengan bilah pemuatan (gambar dari pemilik) | `tools/ikon_asli.jpg`, `logo_asli.jpg`, `muat_asli.jpg`, diolah `tools/bikin_ikon.py` dan `bikin_logo.py`; `scripts/pembuka.gd` (adegan pertama) | selesai, tes `tests/pembuka.tscn` |
 | Lemari piala, target, riwayat, pemain hebat | `layar/lemari.gd`, data di `scripts/klub.gd` | selesai |
 
 ## Urutan berikutnya
@@ -48,7 +49,7 @@ Tiap bagian yang selesai langsung dicatat di tabel ini dan dicentang di RENCANA.
 Perlu Godot 4.5.1. Isi `GODOT` dengan letaknya, lalu:
 ```
 tools/uji/tes.sh jauh jaga lancar atur otak tapak mulus tangan komentar ulangan
-tools/uji/tes.sh aksi aturan gaya tes berdua latihan bursa
+tools/uji/tes.sh aksi aturan gaya tes berdua latihan bursa pembuka
 tools/uji/macet.sh 1
 tools/uji/mabar.sh 0      # selesai dulu, baru mabar.sh 1
 R=1920x864 tools/uji/menu.sh beranda vs susunan

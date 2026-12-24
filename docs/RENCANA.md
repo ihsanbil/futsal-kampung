@@ -37,6 +37,7 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 - [x] Tim Saya: seragam kandang/tandang/kiper, 6 bentuk logo + gambar, 10 motif, sepatu dipilih, 3 gaya nomor, tulisan dada, celana dan kaus kaki bergaris, kain mengilap, acak, kembalikan awal; Latih, Jurus, Gocekan, Selebrasi tetap
 - [x] Edit pemain: sekitar 20 wajah buatan sendiri (MakeHuman CC0), kumis/jenggot, warna kulit, rambut lebih banyak + warnanya, perlengkapan, selebrasi. Contoh foto dikirim ke pemilik dulu
 - [x] Latihan: menembak dengan sasaran, penalti, giring zig-zag, belajar gocekan, main bebas, tutorial; nilai C sampai S, rekor, hadiah sekali tiap nilai; Tantangan jadi tab
+- [x] Ikon dan logo dari pemilik, layar pembuka dengan bilah pemuatan sungguhan
 - [x] Data pemain disiapkan untuk transfer: umur, posisi, nilai, klub
 
 ## 1.1

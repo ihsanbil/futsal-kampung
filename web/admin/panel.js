@@ -1,0 +1,254 @@
+// Panel admin. Setelan diubah di salinan (`kini`) dulu, terlihat langsung di pratinjau, dan baru tayang setelah disimpan.
+{
+  const $ = (s, d = document) => d.querySelector(s);
+  const $$ = (s, d = document) => [...d.querySelectorAll(s)];
+  const ikon = (n) => `<svg class="ik" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+  const aman = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const rupiah = (n) => 'Rp' + n.toLocaleString('id-ID');
+  const salinan = (o) => JSON.parse(JSON.stringify(o));
+  const sama = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const WEBHOOK = location.origin + '/api/saweria';
+
+  const BAGIAN = [
+    { id: 'pembuka', ikon: 'film-strip', nama: 'Pembuka', ke: '#atas' },
+    { id: 'tempat', ikon: 'soccer-ball', nama: 'Empat lapangan', ke: '.tempat' },
+    { id: 'penalti', ikon: 'game-controller', nama: 'Adu penalti' },
+    { id: 'gocekan', ikon: 'person-simple-run', nama: 'Gocekan' },
+    { id: 'mode', ikon: 'cards', nama: 'Yang bisa dimainkan' },
+    { id: 'seragam', ikon: 't-shirt', nama: 'Seragam' },
+    { id: 'pasang', ikon: 'device-mobile', nama: 'Cara pasang' },
+    { id: 'donatur', ikon: 'trophy', nama: 'Papan donatur' },
+    { id: 'kaki', ikon: 'user', nama: 'Bagian bawah', ke: 'footer' },
+  ];
+  const WARNA = [['c8102e', 'Merah'], ['1f5fd1', 'Biru'], ['f2b705', 'Kuning'], ['1fa34a', 'Hijau'], ['f4f4f4', 'Putih'], ['1b1b20', 'Hitam'], ['ff7a00', 'Jingga'], ['7b2fd0', 'Ungu'], ['0fb5c9', 'Toska'], ['e83e8c', 'Merah muda']];
+  const SOSIAL = [{ ikon: 'tiktok', nama: 'TikTok' }, { ikon: 'instagram', nama: 'Instagram' }, { ikon: 'youtube', nama: 'YouTube' }, { ikon: 'github', nama: 'GitHub' }];
+  const KHUSUS = { janji: 'Kalimat pembuka', 'tombol-unduh': 'Tombol unduh', 'bekal-android': 'Android', 'bekal-ram': 'RAM', 'syarat-catatan': 'Catatan syarat HP', 'syarat-judul': 'Judul syarat HP', 'tombol-donasi': 'Tombol donasi', pembuat: 'Pembuat' };
+  const namaTeks = (k, asal) => KHUSUS[k] ?? (/^mode-(\w+)-isi$/.test(k) || /^langkah-\d-isi$/.test(k) ? 'Penjelasannya'
+    : /^mode-/.test(k) ? `Mode ${asal}` : /^langkah-(\d)$/.test(k) ? `Langkah ${k.slice(-1)}` : /^tempat-/.test(k) ? `Lapangan ${k.slice(-1)}`
+    : /-judul$/.test(k) ? 'Judul' : /-isi$/.test(k) ? 'Keterangan' : /-(minimal|lancar)$/.test(k) ? k.replace('ram', 'RAM').replace(/^\w/, (h) => h.toUpperCase()).replace('-', ' ') : k);
+
+  let data = null, asli = null, kini = null, teksAsal = [], tab = 'ringkasan', unduhan = null, bingkai = null, terbuka = new Set();
+
+  // --- kabar singkat dan panggilan ke server
+  let jam;
+  const kabar = (kata, gagal = false) => { const k = $('#kabar'); k.textContent = kata; k.className = 'nyala' + (gagal ? ' gagal' : ''); clearTimeout(jam); jam = setTimeout(() => { k.className = gagal ? 'gagal' : ''; }, gagal ? 5000 : 2200); };
+  const panggil = async (jalan, cara = 'GET', isi) => {
+    let r, d = {};
+    try {
+      r = await fetch('/api/admin' + jalan, { method: cara, headers: isi ? { 'Content-Type': 'application/json' } : {}, body: isi ? JSON.stringify(isi) : undefined });
+      d = await r.json();
+    } catch { return { ok: false, status: r?.status ?? 0, pesan: 'Servernya tidak menjawab. Cek internetmu.' }; }
+    if (r.status === 401 && d.sebab === 'masuk') tampilMasuk(data ? 'Sesinya habis. Masuk lagi, perubahanmu masih ada.' : '');
+    return { ...d, ok: r.ok, status: r.status };
+  };
+
+  // --- masuk dan keluar
+  const tampilMasuk = (pesan = '') => {
+    $('#masuk').hidden = false;
+    $('#panel').hidden = true;
+    $('#simpan').hidden = true;
+    $$('.hanya-panel').forEach((e) => { e.hidden = true; });
+    $('#masuk .salah').textContent = pesan;
+    $('#sandi').focus();
+  };
+  $('#masuk').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const tombol = $('#masuk .utama');
+    tombol.disabled = true;
+    const r = await panggil('/masuk', 'POST', { sandi: $('#sandi').value });
+    tombol.disabled = false;
+    if (!r.ok) { $('#masuk .salah').textContent = r.pesan; $('#sandi').select(); return; }
+    $('#sandi').value = '';
+    mulai();
+  });
+  $('#lihat-sandi').onclick = () => { const s = $('#sandi'), buka = s.type === 'password'; s.type = buka ? 'text' : 'password'; $('#lihat-sandi').innerHTML = buka ? ikon('eye-slash') : ikon('eye'); };
+  $('#keluar').onclick = async () => { if (berubah() && !confirm('Perubahan yang belum disimpan akan hilang. Keluar?')) return; await panggil('/masuk', 'DELETE'); data = null; asli = kini = null; tampilMasuk(); };
+
+  async function mulai() {
+    const r = await panggil('');
+    if (r.sebab === 'sandi') { tampilMasuk('Sandinya belum dipasang. Di Vercel, buka Settings, Environment Variables, tambah ADMIN_SANDI (minimal 12 huruf), lalu tayangkan ulang.'); return; }
+    if (!r.ok) { if (r.sebab !== 'masuk') tampilMasuk(r.pesan); return; }
+    const lanjut = kini && berubah();
+    data = r;
+    asli = r.atur;
+    if (!lanjut) kini = salinan(asli);
+    if (!teksAsal.length) {
+      const h = new DOMParser().parseFromString(await (await fetch('/')).text(), 'text/html');
+      const sudah = new Set();
+      teksAsal = $$('[data-teks]', h).filter((e) => !sudah.has(e.dataset.teks) && sudah.add(e.dataset.teks)).map((e) => ({
+        kunci: e.dataset.teks, asal: e.textContent, bagian: e.closest('[data-bagian]')?.dataset.bagian ?? (e.closest('footer') ? 'kaki' : 'pembuka'),
+      }));
+    }
+    $('#masuk').hidden = true;
+    $('#panel').hidden = false;
+    $$('.hanya-panel').forEach((e) => { e.hidden = false; });
+    if (matchMedia('(min-width:1181px)').matches) pasangBingkai();
+    gambar();
+    if (unduhan === null) fetch('https://api.github.com/repos/ihsanbil/futsal-kampung/releases?per_page=100').then((x) => (x.ok ? x.json() : [])).then((l) => {
+      unduhan = l.reduce((n, x) => n + x.assets.reduce((m, a) => m + (a.name.endsWith('.apk') ? a.download_count : 0), 0), 0);
+      const u = $('#jumlah-unduhan'); if (u) u.textContent = unduhan.toLocaleString('id-ID');
+    }).catch(() => {});
+  }
+
+  // --- pratinjau
+  const kirim = (isi) => bingkai?.contentWindow?.postMessage(isi, location.origin);
+  const perbarui = () => { if (kini) kirim({ atur: kini, papan: { ...data.papan, urutan: data.papan.urutan.slice(0, kini.donasi.baris) } }); };
+  const pasangBingkai = () => {
+    if (bingkai) return;
+    bingkai = document.createElement('iframe');
+    bingkai.src = '/?pratinjau';
+    bingkai.title = 'Pratinjau web';
+    $('#hp').append(bingkai);
+  };
+  addEventListener('message', (e) => { if (e.origin === location.origin && e.source === bingkai?.contentWindow && e.data.siap) perbarui(); });
+  $('#intip').onclick = () => { pasangBingkai(); const b = document.body.classList.toggle('intip'); $('#intip').innerHTML = b ? ikon('eye-slash') : ikon('eye'); };
+
+  // --- isian: tiap isian menunjuk satu letak di setelan, misalnya donasi.tautan
+  const baca = (jalur) => jalur.split('.').reduce((o, k) => o?.[k], kini);
+  const tulis = (jalur, v) => { const k = jalur.split('.'), akhir = k.pop(); k.reduce((o, x) => o[x], kini)[akhir] = v; };
+  const berubah = () => kini && !sama(kini, asli);
+  const cekSimpan = () => { $('#simpan').hidden = !berubah(); };
+  const salahDi = (jalur) => `<p class="salah" role="alert" data-salah="${jalur}"></p>`;
+  const isian = (jalur, nama, lain = '') => `<div class="kolom"><label for="f-${jalur}">${nama}</label><input id="f-${jalur}" data-isi="${jalur}" value="${aman(baca(jalur) ?? '')}" ${lain}>${salahDi(jalur)}</div>`;
+  const sakelar = (jalur, nama) => `<label class="dengan-sakelar">${nama}<input type="checkbox" class="sakelar" data-isi="${jalur}" ${baca(jalur) ? 'checked' : ''}></label>`;
+  const pilih = (jalur, nama, daftar) => `<fieldset class="kolom"><legend class="sembunyi">${nama}</legend><b aria-hidden="true">${nama}</b><div class="pilih">${daftar.map(([v, n, i]) => `<label>${i ? ikon(i) : ''}${n}<input type="radio" name="${jalur}" data-isi="${jalur}" data-jenis="${typeof v}" value="${v}" ${baca(jalur) === v ? 'checked' : ''}></label>`).join('')}</div></fieldset>`;
+  const pilihWarna = (jalur, nama) => `<fieldset class="kolom"><legend class="sembunyi">${nama}</legend><b aria-hidden="true">${nama}</b><div class="pilih jarak">${WARNA.map(([w, n]) => `<label class="warna" style="--w:#${w}" title="${n}"><span class="sembunyi">${n}</span><input type="radio" name="${jalur}" data-isi="${jalur}" value="${w}" ${baca(jalur) === w ? 'checked' : ''}></label>`).join('')}</div></fieldset>`;
+
+  $('#isi').addEventListener('input', (e) => {
+    const t = e.target;
+    if (t.dataset.isi) {
+      tulis(t.dataset.isi, t.type === 'checkbox' ? t.checked : t.dataset.jenis === 'number' ? Number(t.value) : t.value);
+      const s = $(`[data-salah="${t.dataset.isi}"]`);
+      if (s) s.textContent = '';
+    } else if (t.dataset.teks) {
+      const { asal } = teksAsal.find((x) => x.kunci === t.dataset.teks);
+      if (t.value === asal) delete kini.teks[t.dataset.teks]; else kini.teks[t.dataset.teks] = t.value;
+      $(`[data-asal="${t.dataset.teks}"]`).hidden = t.value === asal;
+    } else if (t.dataset.rp !== undefined) {
+      const n = Number(t.value.replace(/\D/g, '')) || 0;
+      t.value = n ? n.toLocaleString('id-ID') : '';
+      if (t.closest('.jumlah')) kini.donasi.jumlah = $$('.jumlah input').map((x) => Number(x.value.replace(/\D/g, '')) || 0).filter(Boolean);
+    } else return;
+    cekSimpan();
+    perbarui();
+  });
+  $('#isi').addEventListener('focusin', (e) => { const b = e.target.closest('details'); if (b) kirim({ ke: b.dataset.ke }); });
+
+  $('#ya-simpan').onclick = async () => {
+    const tombol = $('#ya-simpan');
+    tombol.disabled = true;
+    const r = await panggil('', 'PUT', { atur: kini });
+    tombol.disabled = false;
+    if (r.ok) { asli = r.atur; kini = salinan(asli); gambar(); kabar('Tersimpan dan sudah tayang'); return; }
+    if (r.salah) {
+      const letak = Object.keys(r.salah)[0];
+      buka(letak.startsWith('donasi') ? 'donasi' : 'halaman');
+      for (const [k, v] of Object.entries(r.salah)) { const s = $(`[data-salah="${k}"]`); if (s) s.textContent = v; }
+      $(`[data-isi="${letak}"]`)?.focus();
+    }
+    if (r.sebab !== 'masuk') kabar(r.pesan, true);
+  };
+  $('#batal').onclick = () => { kini = salinan(asli); gambar(); };
+  addEventListener('beforeunload', (e) => { if (berubah()) e.preventDefault(); });
+
+  // --- layar
+  const LAYAR = {
+    ringkasan() {
+      const d = asli.donasi, dariSaweria = data.donasi.some((x) => !x.langsung);
+      const langkah = [[Boolean(d.tautan), 'Alamat halaman Saweria', 'Isi'], [data.kunci, 'Kunci Saweria', 'Isi'], [dariSaweria, 'Webhook dipasang di Saweria', 'Lihat'], [d.status === 'buka', 'Donasi dibuka', 'Buka']];
+      return `<section><h1>Ringkasan</h1><ul class="angka">
+          <li>${ikon('heart')}<b>${rupiah(data.papan.total)}</b><span>donasi terkumpul</span></li>
+          <li>${ikon('users')}<b>${data.papan.orang}</b><span>donatur</span></li>
+          <li>${ikon('download-simple')}<b id="jumlah-unduhan">${unduhan === null ? '…' : unduhan.toLocaleString('id-ID')}</b><span>unduhan APK</span></li></ul>
+        ${data.gudang ? '' : `<p class="pesan">${ikon('warning')}Penyimpanannya belum dibuat, jadi perubahan belum bisa disimpan.</p>`}</section>
+        ${langkah.every((l) => l[0]) ? '' : `<section><h2>Membuka donasi</h2><ol class="langkah">${langkah.map(([s, n, t]) => `<li class="${s ? 'sudah' : ''}">${s ? ikon('check-circle') : '<i></i>'}${n}<span class="sembunyi">${s ? 'sudah' : 'belum'}</span>${s ? '' : `<button data-ke-tab="donasi">${t}</button>`}</li>`).join('')}</ol></section>`}`;
+    },
+    donasi() {
+      const j = [...kini.donasi.jumlah, ...Array(6).fill('')].slice(0, 6);
+      return `<section><h1>Donasi</h1>
+          ${pilih('donasi.status', 'Tombol donasi', [['sembunyi', 'Sembunyi', 'eye-slash'], ['segera', 'Segera', 'lock-key'], ['buka', 'Dibuka', 'heart']])}
+          ${isian('donasi.tautan', 'Alamat halaman Saweria', 'inputmode="url" placeholder="https://saweria.co/nama" autocomplete="off"')}
+          <fieldset class="kolom"><legend class="sembunyi">Pilihan jumlah</legend><b aria-hidden="true">Pilihan jumlah (rupiah)</b><div class="jumlah">${j.map((n, i) => `<input data-rp inputmode="numeric" aria-label="Pilihan ${i + 1}" value="${n ? n.toLocaleString('id-ID') : ''}">`).join('')}</div>${salahDi('donasi.jumlah')}</fieldset>
+          ${pilih('donasi.baris', 'Baris di papan', [[5, '5'], [10, '10'], [20, '20']])}
+          ${sakelar('donasi.total', 'Tampilkan jumlah terkumpul')}</section>
+        <section><h2>Sambungan Saweria</h2>
+          <form id="kunci" class="kolom"><label for="f-kunci">Kunci</label>${data.kunci ? `<p class="cocok">${ikon('check-circle')}Sudah terisi</p>` : ''}
+            <div class="sebaris"><input id="f-kunci" type="password" autocomplete="off" placeholder="${data.kunci ? 'Tempel untuk mengganti' : 'Tempel alamat widget Alert'}"><button class="alat" aria-label="Simpan kunci" title="Simpan kunci">${ikon('floppy-disk')}</button></div>
+            <small>Alamatnya ada di Saweria, bagian Overlay, Alert. Setelah disimpan, kuncinya tidak bisa dibaca lagi dari sini.</small></form>
+          <div class="kolom"><label for="f-webhook">Webhook</label>
+            <div class="sebaris"><input id="f-webhook" readonly value="${aman(WEBHOOK)}"><button class="alat" id="salin" aria-label="Salin" title="Salin">${ikon('copy')}</button></div>
+            <small>Tempel di bagian Webhook di Saweria.</small></div></section>`;
+    },
+    donatur() {
+      const l = [...data.donasi].sort((a, b) => (a.waktu < b.waktu ? 1 : -1));
+      return `<section><h1>Donatur</h1>
+          <form class="tambah" id="tambah"><label for="t-nama">Donasi yang diterima langsung</label><input id="t-nama" maxlength="24" placeholder="Nama" required>
+            <input id="t-jumlah" aria-label="Jumlah" data-rp inputmode="numeric" placeholder="Rp" required>
+            <button class="alat" aria-label="Tambah" title="Tambah">${ikon('plus')}</button></form>
+          ${l.length ? `<ul class="donatur">${l.map((d) => `<li class="${d.sembunyi ? 'tertutup' : ''}" data-id="${aman(d.id)}"><span class="nama"><b>${aman(d.nama)}</b><small>${new Date(d.waktu).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}${d.langsung ? ', langsung' : ', Saweria'}</small></span><span class="rp">${rupiah(d.jumlah)}</span>
+            <span class="aksi"><button class="alat" data-aksi="nama" aria-label="Ganti nama ${aman(d.nama)}" title="Ganti nama">${ikon('pencil-simple')}</button><button class="alat" data-aksi="sembunyi" aria-label="${d.sembunyi ? 'Tampilkan' : 'Sembunyikan'} ${aman(d.nama)}" title="${d.sembunyi ? 'Tampilkan' : 'Sembunyikan'}">${d.sembunyi ? ikon('eye-slash') : ikon('eye')}</button>${d.langsung ? `<button class="alat" data-aksi="hapus" aria-label="Hapus ${aman(d.nama)}" title="Hapus">${ikon('trash')}</button>` : ''}</span></li>`).join('')}</ul>`
+          : '<p>Belum ada donasi. Yang masuk lewat Saweria muncul sendiri di sini.</p>'}</section>`;
+    },
+    halaman() {
+      const teks = (b) => teksAsal.filter((t) => t.bagian === b).map(({ kunci, asal }) => {
+        const v = kini.teks[kunci] ?? asal, n = aman(namaTeks(kunci, asal));
+        return `<div class="teks"><span><label for="x-${kunci}">${n}</label><button type="button" class="alat" data-asal="${kunci}" ${v === asal ? 'hidden' : ''} aria-label="Kembalikan ${n}" title="Kembalikan">${ikon('arrow-counter-clockwise')}</button></span>${asal.length > 48 ? `<textarea id="x-${kunci}" data-teks="${kunci}" maxlength="500">${aman(v)}</textarea>` : `<input id="x-${kunci}" data-teks="${kunci}" maxlength="120" value="${aman(v)}">`}</div>`;
+      }).join('');
+      const lain = {
+        pembuka: () => isian('unduh', 'Tautan unduh', 'inputmode="url" placeholder="Kosong: rilis terbaru di GitHub" autocomplete="off"'),
+        penalti: () => pilih('penalti.lapangan', 'Lapangan awal', [['arena', 'Arena'], ['gor', 'GOR'], ['gang', 'Gang sore'], ['gang_malam', 'Gang malam']]) + pilih('penalti.kiper', 'Kiper awal', [[0, 'Mudah'], [1, 'Normal'], [2, 'Sulit']]),
+        seragam: () => pilihWarna('seragam.kaus', 'Kaus awal') + pilihWarna('seragam.celana', 'Celana awal') + pilihWarna('seragam.aksen', 'Aksen awal') + pilih('seragam.motif', 'Motif awal', [[0, 'Polos'], [1, 'Garis'], [2, 'Selempang'], [9, 'Kilat']]),
+        kaki: () => SOSIAL.map(({ ikon: k, nama: n }) => `<div class="kolom"><div class="berikon">${ikon(k)}<input data-isi="sosial.${k}" aria-label="${n}" inputmode="url" placeholder="Kosong: disembunyikan" autocomplete="off" value="${aman(kini.sosial[k])}"></div>${salahDi('sosial.' + k)}</div>`).join(''),
+      };
+      return `<section><h1>Halaman</h1>
+          <div>${BAGIAN.map((b) => `<details data-id="${b.id}" data-ke="${b.ke ?? '#' + b.id}" ${terbuka.has(b.id) ? 'open' : ''}><summary>${ikon(b.ikon)}${b.nama}${b.id in kini.bagian ? `<input type="checkbox" class="sakelar" data-isi="bagian.${b.id}" aria-label="Tampilkan ${b.nama}" ${kini.bagian[b.id] ? 'checked' : ''}>` : ''}<svg class="ik buka" aria-hidden="true"><use href="#i-caret-down"/></svg></summary><div>${teks(b.id)}${lain[b.id]?.() ?? ''}</div></details>`).join('')}</div>
+          <small>Teks yang dikosongkan tidak ditampilkan.</small></section>
+        <section><div class="baris-kepala">${ikon('megaphone')}<h2>Pengumuman</h2><input type="checkbox" class="sakelar" data-isi="pengumuman.tampil" aria-label="Tampilkan pengumuman" ${kini.pengumuman.tampil ? 'checked' : ''}></div>
+          ${isian('pengumuman.teks', 'Isi', 'maxlength="160"')}${isian('pengumuman.tautan', 'Tautan', 'inputmode="url" placeholder="Boleh kosong" autocomplete="off"')}</section>`;
+    },
+  };
+  const gambar = () => {
+    $('#isi').innerHTML = LAYAR[tab]();
+    $$('nav button').forEach((b) => { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    cekSimpan();
+    perbarui();
+  };
+  const buka = (t) => { tab = t; gambar(); scrollTo(0, 0); };
+  $('nav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { document.body.classList.remove('intip'); $('#intip').innerHTML = ikon('eye'); buka(b.dataset.tab); if (tab !== 'halaman') kirim({ ke: tab === 'ringkasan' ? '#atas' : '#donatur' }); } });
+  $('#isi').addEventListener('toggle', (e) => { const d = e.target; if (d.dataset?.id && d.tagName === 'DETAILS') { if (d.open) { terbuka.add(d.dataset.id); kirim({ ke: d.dataset.ke }); } else terbuka.delete(d.dataset.id); } }, true);
+
+  // --- tombol di dalam layar
+  const urus = async (perintah, kata) => {
+    const r = await panggil('/donatur', 'POST', perintah);
+    if (!r.ok) { if (r.sebab !== 'masuk') kabar(r.pesan, true); return; }
+    data.donasi = r.donasi;
+    data.papan = r.papan;
+    gambar();
+    kabar(kata);
+  };
+  $('#isi').addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.keTab) buka(b.dataset.keTab);
+    if (b.dataset.asal) { const i = $(`[data-teks="${b.dataset.asal}"]`); i.value = teksAsal.find((t) => t.kunci === b.dataset.asal).asal; i.dispatchEvent(new Event('input', { bubbles: true })); i.focus(); }
+    if (b.id === 'salin') { try { await navigator.clipboard.writeText(WEBHOOK); kabar('Tersalin'); } catch { $('#f-webhook').select(); } }
+    const d = b.dataset.aksi && data.donasi.find((x) => x.id === b.closest('li').dataset.id);
+    if (!d) return;
+    if (b.dataset.aksi === 'sembunyi') urus({ aksi: 'ubah', id: d.id, sembunyi: !d.sembunyi }, d.sembunyi ? 'Ditampilkan' : 'Disembunyikan');
+    if (b.dataset.aksi === 'nama') { const n = prompt('Nama di papan', d.nama); if (n !== null && n.trim()) urus({ aksi: 'ubah', id: d.id, nama: n }, 'Namanya diganti'); }
+    if (b.dataset.aksi === 'hapus' && confirm(`Hapus donasi ${rupiah(d.jumlah)} dari ${d.nama}?`)) urus({ aksi: 'hapus', id: d.id }, 'Dihapus');
+  });
+  $('#isi').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (e.target.id === 'tambah') urus({ aksi: 'tambah', nama: $('#t-nama').value, jumlah: Number($('#t-jumlah').value.replace(/\D/g, '')) }, 'Tercatat di papan');
+    if (e.target.id === 'kunci') {
+      const r = await panggil('/kunci', 'PUT', { kunci: $('#f-kunci').value });
+      if (!r.ok) { if (r.sebab !== 'masuk') kabar(r.pesan, true); return; }
+      data.kunci = true;
+      gambar();
+      kabar('Kuncinya tersimpan');
+    }
+  });
+
+  mulai();
+}

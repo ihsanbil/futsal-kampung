@@ -139,8 +139,8 @@
     const rekor = Math.max(n, Simpan.baca('rekor', 0));
     Simpan.tulis('rekor', rekor);
     keadaan = 'tamat';
-    $('#hasil').innerHTML = `<strong>${n} dari 5</strong><p>${n === 5 ? 'Sempurna. Coba kiper yang lebih sulit.' : n >= 3 ? 'Bagus. Rekormu ' + rekor + ' dari 5.' : 'Kipernya menang. Bidik lebih ke pojok, geser lebih cepat.'}</p>
-      <div><button class="biasa" id="lagi">Main lagi</button><a class="unduh" data-unduh href="${$('[data-unduh]').href}">Unduh game lengkapnya</a></div>`;
+    $('#hasil').innerHTML = `<strong>${n} dari 5</strong><p>${n === 5 ? 'Sempurna. Coba kiper Sulit.' : n >= 3 ? 'Rekormu ' + rekor + ' dari 5.' : 'Bidik lebih ke pojok, geser lebih cepat.'}</p>
+      <div><button class="biasa ikon-saja" id="lagi" aria-label="Main lagi" title="Main lagi">${ikon('arrow-counter-clockwise')}</button><a class="unduh" data-unduh href="${$('[data-unduh]').href}">${ikon('download-simple')}Unduh</a></div>`;
     $('#hasil').hidden = false;
     $('#lagi').onclick = ulang;
     main('peluit_panjang', 0.5);
@@ -305,15 +305,22 @@
       b.className = 'pil';
       b.textContent = isi;
       b.setAttribute('aria-pressed', i === terpilih);
-      b.onclick = () => { f.querySelectorAll('.pil').forEach((q) => q.setAttribute('aria-pressed', q === b)); ganti(i); };
+      b.onclick = (e) => { if (e.isTrusted) disentuh = true; f.querySelectorAll('.pil').forEach((q) => q.setAttribute('aria-pressed', q === b)); ganti(i); };
       f.append(b);
     });
   };
+  let disentuh = false;                    // pilihan awal dari panel admin hanya berlaku selama pengunjung belum memilih sendiri
+  document.addEventListener('atur', (e) => {
+    const { lapangan, kiper: k } = e.detail.atur.penalti;
+    if (disentuh || skor.length) return;
+    $('#pilih-lapangan').querySelectorAll('.pil')[LAP.findIndex((l) => l[0] === lapangan)]?.click();
+    $('#pilih-kiper').querySelectorAll('.pil')[k]?.click();
+  });
   const pakai = (n) => { lap = n; if (!foto[n]) { foto[n] = muat(`aset/gawang-${n}.jpg`); foto[n].onload = gambar; } else if (peta) gambar(); };
   pil('#pilih-lapangan', LAP.map((l) => [l[1]]), 0, (i) => pakai(LAP[i][0]));
   pil('#pilih-kiper', LEVEL, 1, (i) => { level = i; if (skor.length) ulang(); });
   const tombolSuara = $('#suara');
-  const tulisSuara = () => { tombolSuara.textContent = bunyi ? 'Suara nyala' : 'Suara mati'; tombolSuara.setAttribute('aria-pressed', bunyi); };
+  const tulisSuara = () => pasangIkon(tombolSuara, bunyi ? ikon('speaker-high') : ikon('speaker-slash'), bunyi ? 'Matikan suara' : 'Nyalakan suara');
   tombolSuara.onclick = () => { bunyi = !bunyi; Simpan.tulis('suara', bunyi); if (!bunyi && omong) omong.pause(); tulisSuara(); };
   tulisSuara();
 

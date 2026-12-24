@@ -12,6 +12,7 @@
 - Komentator Gilang dibuat dengan ElevenLabs (https://elevenlabs.io), suara "Gilang - Punchy and Raspy". Dibuat dengan akun gratis: hanya untuk pemakaian nonkomersial.
 - Komentator kedua dibacakan mesin suara Supertonic 3 (Supertone Inc., kode berlisensi MIT, model Open RAIL-M) lewat sherpa-onnx (Apache 2.0), dari naskah tools/komentar/naskah.py.
 - Huruf judul: Bowlby One, Vernon Adams, SIL Open Font License 1.1 (assets/font/OFL-BowlbyOne.txt).
+- Ikon di web: Phosphor Icons, Copyright (c) 2023 Phosphor Icons, lisensi MIT. Lambang TikTok, Instagram, YouTube, dan GitHub: Simple Icons, CC0 1.0; mereknya milik masing-masing.
 - Huruf kapur di web: Kalam, Indian Type Foundry, SIL Open Font License 1.1. Huruf isi di web dan game: Barlow, Jeremy Tribby, SIL Open Font License 1.1.
 - Huruf isi: Plus Jakarta Sans, Tokotype, SIL Open Font License 1.1 (assets/font/OFL-PlusJakartaSans.txt).
 - Gerak jari tangan: Handcraft, Copyright (c) 2026 Kevin Ngo, lisensi MIT (assets/LISENSI-Handcraft.txt, https://github.com/kevintngo/handcraft).

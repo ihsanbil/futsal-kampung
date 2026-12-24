@@ -20,11 +20,13 @@ test('hanya kiriman bertanda tangan benar yang diterima', () => {
 test('pintu masuk menolak tanpa kunci, tanpa tanda, dan isi rusak', async () => {
   const kirim = (isi, h = {}) => POST(new Request('http://x/api/saweria', { method: 'POST', body: isi, headers: h })).then((r) => r.status);
   delete process.env.SAWERIA_STREAM_KEY;
-  assert.equal(await kirim(JSON.stringify(contoh)), 503);
+  assert.equal(await kirim(JSON.stringify(contoh), { 'Saweria-Callback-Signature': tanda(contoh, 'kunci') }), 503);
   process.env.SAWERIA_STREAM_KEY = 'kunci';
   assert.equal(await kirim(JSON.stringify(contoh)), 401);
-  assert.equal(await kirim('bukan json'), 400);
-  assert.equal(await kirim('null'), 401);
+  const palsu = { 'Saweria-Callback-Signature': '0'.repeat(64) };
+  assert.equal(await kirim(JSON.stringify(contoh), palsu), 401);
+  assert.equal(await kirim('bukan json', palsu), 400);
+  assert.equal(await kirim('null', palsu), 401);
   assert.equal(await kirim('x'.repeat(20001)), 413);
   const uji = { ...contoh, id: '00000000-0000-0000-0000-000000000000' };
   assert.equal(await kirim(JSON.stringify(uji), { 'Saweria-Callback-Signature': tanda(uji, 'kunci') }), 200);
@@ -60,7 +62,7 @@ test('empat donasi bersamaan tercatat semua, yang dikirim ulang tidak dobel', as
   let isi = null, versi = 0;
   const jeda = () => new Promise((r) => setTimeout(r, Math.random() * 8));
   const buku = {
-    async baca() { await jeda(); return { daftar: isi ?? [], etag: isi ? versi : null }; },
+    async baca() { await jeda(); return { isi, etag: isi ? versi : null }; },
     async simpan(d, etag) { await jeda(); if ((isi ? versi : null) !== etag) return false; isi = d; versi++; return true; },
   };
   const kirim = (n) => tambah({ id: `donasi-${n}`, nama: 'A', jumlah: 1, waktu: '' }, buku);

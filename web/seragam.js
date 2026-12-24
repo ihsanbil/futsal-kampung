@@ -94,6 +94,14 @@
     gambar();
   };
 
+  // warna awal dari panel admin, selama pengunjung belum mewarnai sendiri
+  document.addEventListener('atur', (e) => {
+    if (Simpan.baca('seragam', null) && !e.detail.pratinjau) return;
+    Object.assign(kini, e.detail.atur.seragam);
+    tombol();
+    if (mulai) gambar();
+  });
+
   // --- memutar: geser ke samping, meluncur sebentar setelah dilepas
   let pegang = null, laju = 0;
   kv.addEventListener('pointerdown', (e) => { pegang = [e.clientX, sudut, e.clientX]; laju = 0; kv.setPointerCapture(e.pointerId); });

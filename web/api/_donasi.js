@@ -31,10 +31,11 @@ export function catatan(d) {
   return { id: d.id, nama: rapikan(d.donator_name), jumlah, waktu: new Date(Number.isNaN(waktu) ? Date.now() : waktu).toISOString() };
 }
 
-/** Papan: donasi dengan nama yang sama dijumlahkan, terbesar di atas, yang lebih dulu menang kalau seri. */
-export function papan(daftar) {
+/** Papan: donasi dengan nama yang sama dijumlahkan, terbesar di atas, yang lebih dulu menang kalau seri. Yang disembunyikan admin tidak ikut. */
+export function papan(daftar, baris = BARIS) {
   const orang = new Map();
   for (const c of daftar) {
+    if (c.sembunyi) continue;
     const kunci = c.nama.toLowerCase();
     const o = orang.get(kunci) ?? { nama: c.nama, jumlah: 0, kali: 0, sejak: c.waktu };
     o.jumlah += c.jumlah;
@@ -46,6 +47,23 @@ export function papan(daftar) {
   return {
     orang: urut.length,
     total: urut.reduce((n, o) => n + o.jumlah, 0),
-    urutan: urut.slice(0, BARIS).map(({ nama, jumlah, kali }) => ({ nama, jumlah, kali })),
+    urutan: urut.slice(0, baris).map(({ nama, jumlah, kali }) => ({ nama, jumlah, kali })),
   };
+}
+
+/** Perintah panel admin atas daftar donasi. Donasi dari Saweria tidak bisa dihapus, hanya disembunyikan. */
+export function urus(daftar, d, baru) {
+  if (d.aksi === 'tambah') {
+    const jumlah = Number(d.jumlah);
+    if (!Number.isSafeInteger(jumlah) || jumlah < 1000 || jumlah > 100_000_000) return { pesan: 'Jumlahnya minimal Rp1.000' };
+    return { daftar: [...daftar, { ...baru, nama: rapikan(d.nama), jumlah, langsung: true }] };
+  }
+  const c = daftar.find((x) => x.id === d.id);
+  if (!c) return { pesan: 'Donasinya tidak ditemukan' };
+  if (d.aksi === 'hapus') return c.langsung ? { daftar: daftar.filter((x) => x !== c) } : { pesan: 'Donasi dari Saweria hanya bisa disembunyikan' };
+  if (d.aksi !== 'ubah') return { pesan: 'Perintahnya tidak dikenal' };
+  const hasil = { ...c };
+  if (typeof d.nama === 'string') hasil.nama = rapikan(d.nama);
+  if (typeof d.sembunyi === 'boolean') hasil.sembunyi = d.sembunyi;
+  return { daftar: daftar.map((x) => (x === c ? hasil : x)) };
 }

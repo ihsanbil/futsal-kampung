@@ -110,6 +110,8 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 - [x] Dirombak total: halamannya jadi lapangan semen kampung, bukan gaya toko game lagi
 - [x] 29 gocekan diperagakan pemain dari gamenya, bisa diputar lambat
 - [x] Menu donasi, modal donasi, dan papan donatur
+- [x] Panel admin: atur donasi, donatur, teks, dan bagian halaman sendiri, dengan pratinjau
+- [x] Ikon menggantikan teks yang tidak perlu
 - [ ] Donasi dibuka: menunggu akun Saweria pemilik
 
 ## 1.0.2: karier pemain

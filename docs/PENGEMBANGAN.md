@@ -41,6 +41,7 @@ Memeriksa laganya:
 | `godot --headless --fixed-fps 60 --path . res://tests/komentar.tscn` | Rekaman komentator dan kapan dia bicara |
 | `godot --headless --fixed-fps 60 --path . res://tests/atur.tscn` | Mengetik nama, menata tombol, dan stik sungguhan |
 | `godot --headless --fixed-fps 60 --path . res://tests/aturan.tscn` | Rebut, sapu, pelanggaran, gocek, geledek, kiper |
+| `godot --headless --fixed-fps 60 --path . res://tests/kartu.tscn` | Kartu kuning, kuning kedua, merah, main empat orang, dan masuk lagi |
 | `... res://tests/latihan.tscn`, `bursa.tscn`, `jalan.tscn`, `berdua.tscn`, `otak.tscn` | Latihan; transfer dan toko; Perjalanan; dua orang satu layar; otak pemain dan formasi |
 | `ROBOT=wajar TINGKAT=3 LAGA=4 godot --headless --fixed-fps 60 --path . res://tests/ukur_laga.tscn` | Statistik laga; robot: wajar, gocek, curang, serbu, sapu, diam, kosong untuk komputer lawan komputer |
 | `MODE=penalti godot --headless --fixed-fps 60 --path . res://tests/ukur_tembak.tscn` | Berapa tembakan masuk per arah dan tenaga |

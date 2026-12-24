@@ -45,14 +45,23 @@ langsung 1.0 dan berisi layar-layar itu. Kalau gambarnya tidak ada di percakapan
 | Bahu berisi dan lengan tidak terpelintir saat tangan diangkat | tulang bantu `otot_*`, diputar `scripts/otot.gd` (harus pengubah kerangka terakhir) | selesai, tes `tapak` |
 | Nomor, nama, logo, dan sponsor menyatu dengan kain | `scripts/cetak.gd`, `shaders/cetak.gdshaderinc` | selesai, difoto |
 | Kiper terbang: dua tangan menjulur lurus ke bola, empat jenis terbang menurut tinggi bola, tangan tidak sampai kalau bolanya lolos | `kiper.gd` (`BAHU`, `_terbang`, `_jangkauan_terbang`), `raih.gd` (`terbang_t`, `kurang`, `_batasi`), klip `_k_terbang` di `tools/bake_gerakan.gd` | selesai, tes `terbang` |
+| Dua wasit di lapangan dan kartu kuning/merah menurut aturan futsal (kuning kedua, empat orang dua menit atau sampai kebobolan, batas 5 pelanggaran) | aturannya `scripts/kartu.gd`, orangnya `scripts/wasit.gd`, tampilannya `hud.gd` dan `papan_laga.gd` | selesai, tes `tests/kartu`, difoto |
+| Wasit membawa bola di lorong: bola di depan pinggul, tiap jari menekuk sampai menyentuh bola | `scripts/jinjing.gd`, dipasang `masuk.gd`; sikap jari "Lemas" dan "Kartu" dari `tools/bake_jepit.gd` | selesai, difoto |
+| Ayunan tangan kiri dan kanan sama saat jalan dan lari; badan yang rebah tidak menembus lantai | `tools/bake_gerakan.gd` (`_setangkup`, `_rapatkan_lengan`), `lembut.gd` (`_tahan_lantai`) | selesai, tes `terbang`, `tapak` |
+| Tendangan naik kadang menyusur tanah di lapangan gang (daya naiknya tertimpa retakan semen) | `ball.gd` (`_semen_kasar`) | dibetulkan, tes `aturan` |
+| Web resmi FUTSAL 27: galeri, main penalti, ganti warna seragam, unduh | folder `web/` (tanpa proses bangun) | pratinjau pribadi sudah dilihat pemilik; tayang di Vercel menunggu izin dan rilis 1.0.2 |
 
 Kalau klip `terbang_*` berubah, ukur lagi letak bahunya untuk `BAHU` dan `PANGGUL` di `kiper.gd`.
 Sesudah `pemain.glb` berubah: impor, jalankan `tools/bake_gerakan.tscn` (kalau kerangkanya berubah), lalu `tools/bake_jauh.tscn`.
 
 ## Urutan berikutnya
-1. APK 1.0.2 (kode 21) dikirim ke pemilik untuk dicoba. Rilis publik menunggu izinnya.
-2. Contoh foto wajah baru sudah dikirim ke pemilik; ubah kalau ada masukan.
-3. Belum dikerjakan: dokumen teknis grafis (ditunda).
+1. Suara: umpan, tendangan, sorakan, efek lain, dan musik latar. Pakai rekaman CC0 atau buatan sendiri (`tools/bikin_suara.py`).
+2. Trailer pendek dari laga sungguhan, lalu masukkan ke galeri web (`web/aset/cuplikan.mp4` dan `cuplikan.jpg`).
+3. Web: foto baru dengan wasit, sebut wasit, kartu, dan suara; lalu minta izin menayangkan.
+4. APK 1.0.2 (kode 21) dikirim ke pemilik untuk dicoba. Rilis publik menunggu izinnya.
+5. Karier pemain: bikin satu pemain sendiri, main hanya sebagai dia, dinilai tiap laga, kemampuan naik, dari cadangan
+   ke pemain inti, tawaran klub lain, musim, dan penghargaan.
+6. Ditunda: dokumen teknis grafis.
 
 Tiap bagian yang selesai langsung dicatat di tabel ini dan dicentang di RENCANA.
 
@@ -68,7 +77,7 @@ Tiap bagian yang selesai langsung dicatat di tabel ini dan dicentang di RENCANA.
 Perlu Godot 4.5.1. Isi `GODOT` dengan letaknya, lalu:
 ```
 tools/uji/tes.sh jauh jaga lancar atur otak tapak mulus tangan komentar ulangan terbang
-tools/uji/tes.sh aksi aturan gaya tes berdua latihan bursa pembuka padan jalan
+tools/uji/tes.sh aksi aturan gaya tes berdua latihan bursa pembuka padan jalan kartu
 tools/uji/macet.sh 1
 tools/uji/mabar.sh 0      # selesai dulu, baru mabar.sh 1
 R=1920x864 tools/uji/menu.sh beranda vs susunan

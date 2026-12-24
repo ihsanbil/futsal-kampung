@@ -5,6 +5,7 @@ const N := 70
 var tangan := [Vector3.ZERO, Vector3.ZERO]
 var tekuk := 0.0
 var rendah := 9.0
+var bahu := 9.0
 
 func _ready() -> void:
 	seed(5)
@@ -27,6 +28,7 @@ func _ready() -> void:
 			if gk.stun > 0.0:
 				rendah = minf(rendah, (sk.global_transform * (o[1] as Vector3)).y)
 				rendah = minf(rendah, (sk.global_transform * (o[0] as Vector3)).y)
+				bahu = minf(bahu, (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("upperarm" + s)).origin).y)
 			if gk.raih.terbang_t > 0.0:
 				tekuk = maxf(tekuk, rad_to_deg((o[1] - o[0]).angle_to(o[2] - o[1]))))
 	var tepis := 0
@@ -74,7 +76,7 @@ func _ready() -> void:
 	jauh.sort()
 	var tengah: float = jauh[jauh.size() / 2] if jauh.size() > 0 else 9.0
 	var hampir: float = jauh[int(jauh.size() * 0.85)] if jauh.size() > 0 else 9.0
-	print("TERBANG %d ditepis dari %d, %d sambil terbang; tangan terjauh dari bola: separuhnya < %.2f m, 85%% < %.2f m; pergelangan paling menekuk %d derajat; siku atau tangan terendah %.2f m" % [tepis, N, jauh.size(), tengah, hampir, tekuk, rendah])
+	print("TERBANG %d ditepis dari %d, %d sambil terbang; tangan terjauh dari bola: separuhnya < %.2f m, 85%% < %.2f m; pergelangan paling menekuk %d derajat; siku atau tangan terendah %.2f m, bahu %.2f m" % [tepis, N, jauh.size(), tengah, hampir, tekuk, rendah, bahu])
 	var gagal := 0
 	if jauh.size() < 12 or tepis < N * 0.6 or tepis > N * 0.92:
 		gagal += 1
@@ -88,4 +90,7 @@ func _ready() -> void:
 	if rendah < 0.03:
 		gagal += 1
 		print("GAGAL: tangan kiper menembus lantai")
+	if bahu < 0.05:
+		gagal += 1
+		print("GAGAL: bahu kiper menembus lantai")
 	get_tree().quit(gagal)

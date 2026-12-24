@@ -1,6 +1,7 @@
 extends RefCounted
 ## Jari pemain: menggenggam saat berlari, membuka saat jatuh, menangkap bola, menunjuk, melambai, dan seterusnya.
-## Geraknya dari Handcraft (MIT), dipindahkan ke kerangka kita oleh tools/bake_tangan.gd.
+## Geraknya dari Handcraft (MIT), dipindahkan ke kerangka kita oleh tools/bake_tangan.gd,
+## ditambah dua sikap dari tools/bake_jepit.gd.
 ## Tulang jari tidak pernah disentuh klip badan, jadi pose terakhir tetap menempel tanpa dihitung ulang.
 
 const DATA := preload("res://assets/tangan.res")
@@ -8,7 +9,7 @@ const JARI := ["index", "middle", "ring", "pinky", "thumb"]
 
 # sikap: [gerak, dari detik, sampai detik, laju, berulang, kecepatan melebur]. Yang tidak berulang berhenti di detik akhir.
 const SIKAP := {
-	"santai": ["Rest", 0.0, 3.7, 0.8, true, 5.0],
+	"santai": ["Lemas", 0.0, 3.7, 0.8, true, 5.0],
 	"gemas": ["Fidget", 0.0, 3.7, 1.0, true, 5.0],
 	"genggam": ["Catch", 1.25, 1.4, 1.0, false, 6.0],
 	"kepal": ["Resolve", 1.2, 1.95, 3.0, false, 14.0],
@@ -23,6 +24,7 @@ const SIKAP := {
 	"jempol": ["Approve", 0.3, 1.5, 1.3, false, 12.0],
 	"dua": ["Two", 0.35, 1.35, 1.6, false, 12.0],
 	"lambai": ["Wave", 0.35, 2.0, 1.2, true, 12.0],
+	"jepit": ["Kartu", 0.0, 0.05, 1.0, false, 12.0],      # wasit memegang kartu, lihat tools/bake_jepit.gd
 	"kipas": ["Fan", 0.3, 2.0, 1.2, true, 9.0],
 }
 
@@ -38,6 +40,8 @@ const AKSI := {
 	"lutut": [[0.0, "kepal", "kepal"], [0.2, "buka", "buka"], [1.3, "kepal", "kepal"]],
 	"ejek": [[0.0, "santai", "santai"], [0.2, "genggam", "rapat"], [1.15, "genggam", "panggil"]],
 	"pukul": [[0.0, "kepal", "kepal"], [1.1, "buka", "buka"]], "samba": [[0.0, "kipas", "kipas"]], "joget": [[0.0, "dua", "dua"]],
+	"kartu": [[0.0, "santai", "santai"], [0.2, "santai", "jepit"], [3.0, "santai", "santai"]], "tunjuk_ki": [[0.0, "santai", "genggam"], [0.25, "rapat", "genggam"], [0.9, "rapat", "santai"], [1.5, "santai", "santai"]],
+	"tunjuk_ka": [[0.0, "genggam", "santai"], [0.25, "genggam", "rapat"], [0.9, "santai", "rapat"], [1.5, "santai", "santai"]],
 	"sorak": [[0.0, "kepal", "kepal"]], "bangga": [[0.0, "tunjuk", "tunjuk"], [1.3, "jempol", "jempol"]], "lambai": [[0.0, "santai", "lambai"], [1.9, "santai", "dua"]],
 }
 

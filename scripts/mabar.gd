@@ -11,7 +11,7 @@ signal tombol(n: String, turun: bool, lama: float)
 signal potret(isi: PackedByteArray)
 signal kabar_masuk(t: float, jenis: String, isi: Array)
 
-const VERSI := 4
+const VERSI := 5
 const PORT := 24814             # laga
 const PORT_CARI := 24815        # pencarian ruang
 const SAPAAN := "FUTSAL-KAMPUNG-CARI"

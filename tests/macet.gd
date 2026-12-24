@@ -43,11 +43,11 @@ func _ready() -> void:
 					"gocek": m.gocek(c, Vector3(0, 0, 1))
 				m._pelanggaran(a, c)
 				var lama := 0.0
-				while m.state in ["ambil", "setpiece"] and lama < 16.0:
+				while m.state in ["kartu", "ambil", "setpiece"] and lama < 21.0:
 					await get_tree().physics_frame
 					lama += 1.0 / 60.0
 				n += 1
-				if lama >= 16.0 or c.siap and not m._antre.any(func(x) -> bool: return x["p"] == c):
+				if lama >= 21.0 or c.siap and not m._antre.any(func(x) -> bool: return x["p"] == c):
 					var k := "tim%d %s" % [tim, gerak]
 					macet[k] = macet.get(k, 0) + 1
 				m.queue_free()

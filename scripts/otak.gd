@@ -466,6 +466,8 @@ func _tekan(p, urut := 0) -> void:
 				nafsu = 0.12
 			elif m.flat_dist(b, g) < 9.0:
 				nafsu = 0.1
+			if m.kartu != null and m.kartu.punya_kuning(p):
+				nafsu *= 0.0 if dari_belakang else 0.4      # sudah kena kartu kuning: hati-hati
 			if m.rng.randf() < nafsu * dt:
 				m.slide(p)
 

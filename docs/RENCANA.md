@@ -81,5 +81,29 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 - [x] Kiper terbang dengan dua tangan lurus ke bola; pergelangan tidak menekuk patah; bola rendah, tengah, dan atas punya gerak sendiri
 - Beda dari ukuran pemilik: ujung kaus 0,90 m (diminta 0,84), karena di bawah itu celana menembus kaus saat jongkok; lebar bahu dengan kaus sekitar 0,51 m (diminta 0,46), karena sendi bahunya sendiri sudah 0,41 m
 
+## 1.0.2: wasit dan kartu
+- [x] Dua wasit di lapangan, berlari mengikuti bola dan meniup peluit
+- [x] Kartu kuning dan merah sesuai aturan futsal; kuning kedua berarti merah
+- [x] Tim yang kena merah bermain empat orang dua menit atau sampai kebobolan, lalu cadangan boleh masuk
+- [x] Lima pelanggaran per babak; yang keenam tendangan bebas dari titik 10 meter
+- [x] Kamera mendekat ke wasit saat kartu keluar, tidak terhalang pemain lain
+- [x] Wasit membawa bola saat masuk lapangan, dan memegang kartu dengan ujung jari
+- [x] Tembakan penuh tidak lagi kadang menyusur tanah di lapangan gang
+
+## 1.0.2: suara dan musik
+- [ ] Suara umpan, tendangan, pantulan, tiang, jaring, dan sepatu
+- [ ] Sorakan penonton mengikuti jalannya laga
+- [ ] Musik latar di menu, bisa dikecilkan atau dimatikan
+
+## Web resmi
+- [x] Halaman FUTSAL 27 bergaya toko game: galeri, main penalti, ganti seragam, tombol unduh
+- [ ] Trailer
+- [ ] Tayang untuk umum (menunggu izin)
+
+## Karier pemain
+- [ ] Bikin pemain sendiri dan main hanya sebagai dia
+- [ ] Nilai tiap laga, kemampuan naik, dari cadangan ke pemain inti
+- [ ] Tawaran klub, musim, dan penghargaan
+
 ## Tidak dibuat (sudah disampaikan)
 Liga dan teman online, uang asli, premium pass, mata uang kedua, gaji pemain, chemistry, wajah dari PES atau pemain asli, merek asli, pindai wajah dari foto.

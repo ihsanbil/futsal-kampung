@@ -92,10 +92,28 @@ func _ready() -> void:
 				m.human = aku
 				m._update_camera(100.0)
 				await _tunggu(0.05)
+			"kuning", "kedua", "merah":
+				# lawan melanggar pembawa bola kita; wasit masuk dan mengangkat kartu
+				aku.taruh(Vector3(9.0, 0, float(OS.get_environment("Z"))), Vector3(1, 0, 0))
+				m.ball.place(aku.global_position + Vector3(0.5, 0, 0))
+				m._give(aku)
+				lawan.taruh(aku.global_position + Vector3(-1.0, 0, 0.2), Vector3(1, 0, 0))
+				m._pelanggaran(lawan, aku)
+				m.kartu.kini["jenis"] = n
+				m.kartu.kini["alasan"] = {"kuning": "Menyapu dari belakang", "kedua": "Kartu kuning kedua", "merah": "Menggagalkan peluang gol"}[n]
+				# pose dihitung terus, gambarnya baru dibuat saat dipotret
+				get_viewport().disable_3d = true
+				await _tunggu(m.kartu.SOROT + 0.1)
+				for u in ([0.55, 1.3] if n != "kedua" else [1.6, 1.9]):
+					await _tunggu(u)
+					get_viewport().disable_3d = false
+					await _foto("%s-%.1f" % [n, u])
+					get_viewport().disable_3d = true
+				get_viewport().disable_3d = false
 			"bebas", "penalti", "sepuluh":
 				var x: float = {"bebas": 9.0, "penalti": 16.0, "sepuluh": 2.0}[n]
 				if n == "sepuluh":
-					m.langgar[1] = 3
+					m.langgar[1] = m.BATAS_LANGGAR
 				aku.taruh(Vector3(x, 0, -2.0), Vector3(1, 0, 0))
 				m.ball.place(Vector3(x + 0.5, 0, -2.0))
 				m._give(aku)

@@ -50,6 +50,7 @@ const AKSI := {
 	"bahu_ki": ["bahu_ki", 1.0, 24.0, 0.18, 0.0], "bahu_ka": ["bahu_ka", 1.0, 24.0, 0.18, 0.0], "blok": ["blok", 1.0, 24.0, 0.2, 0.0],
 	"intersep": ["intersep", 1.0, 22.0, 0.25, 1.2], "jatuh": ["jatuh", 1.0, 18.0, 0.25, 1.2],
 	"lutut": ["lutut", 1.0, 14.0, 0.35, 2.5], "ejek": ["ejek", 1.0, 12.0, 0.3, 2.6], "pukul": ["pukul", 1.0, 14.0, 0.35, 2.2], "samba": ["samba", 1.0, 11.0, 0.35, 3.0],
+	"kartu": ["kartu", 1.0, 14.0, 0.35, 3.4], "tunjuk_ki": ["tunjuk_ki", 1.0, 14.0, 0.35, 1.6], "tunjuk_ka": ["tunjuk_ka", 1.0, 14.0, 0.35, 1.6],
 	"joget": ["joget", 1.0, 9.0, 0.4, 3.0], "bangga": ["bangga", 1.0, 12.0, 0.35, 2.6], "lambai": ["lambai", 1.0, 12.0, 0.35, 2.8], "sorak": ["sorak", 1.0, 12.0, 0.3, 1.6],
 }
 
@@ -58,6 +59,9 @@ const SAAT_ULUR := 0.30      # detik di klip terbang saat tangan terulur penuh
 var team := 0
 var boneka := false        # tablet tamu: gerak datang dari tuan rumah, lihat ikut()
 var role := 0
+var wasit := false         # bukan pemain: lihat wasit.gd
+var keluar := false        # kena kartu merah, sedang tidak ikut main: lihat kartu.gd
+var tatap = null           # Vector3: menatap titik ini, bukan bola
 var number := 10
 var nama := ""
 var selebrasi := ""        # pilihan di Tim saya; kosong berarti acak
@@ -294,8 +298,8 @@ func _build_tree() -> void:
 func aksi(n: String, lama := -1.0, skala := 1.0) -> void:
 	if tree == null or not AKSI.has(n):
 		return
-	if Mabar.siaran and game != null:
-		Mabar.kabar("aksi", [game.players.find(self), n, lama, skala])
+	if Mabar.siaran and game != null and not wasit:
+		Mabar.kabar("aksi", [game.semua.find(self), n, lama, skala])
 	var d: Array = AKSI[n]
 	_slot = 1 - _slot
 	var os: AnimationNodeOneShot = _bt.get_node("aksi%d" % _slot)
@@ -327,8 +331,8 @@ func aksi(n: String, lama := -1.0, skala := 1.0) -> void:
 func hentikan_aksi() -> void:
 	if tree == null:
 		return
-	if Mabar.siaran and game != null:
-		Mabar.kabar("henti", [game.players.find(self)])
+	if Mabar.siaran and game != null and not wasit:
+		Mabar.kabar("henti", [game.semua.find(self)])
 	for i in 2:
 		tree.set("parameters/aksi%d/request" % i, AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
 		_slot_t[i] = 0.0
@@ -349,6 +353,7 @@ func taruh(p: Vector3, arah := Vector3.ZERO) -> void:
 	global_position = p
 	velocity = Vector3.ZERO
 	move_dir = Vector3.ZERO
+	_mau = Vector3.ZERO
 	_accel = Vector3.ZERO
 	stun = 0.0
 	aksi_nanti = []
@@ -700,7 +705,7 @@ func _physics_process(dt: float) -> void:
 		elif siap:
 			kunci = 0.55
 		elif action_t > 0.0:
-			kunci = 0.35
+			kunci = 0.35 if not wasit else 0.0
 		if lintas != "":
 			spd = 2.0
 			want = Vector3.ZERO if lintas == "salto" else want
@@ -827,10 +832,13 @@ func _update_anim(dt: float) -> void:
 		if _ulur_t <= 0.0:
 			tree.set("parameters/aksi_ts%d/scale" % _slot, 1.0)
 	_rupa.ekspresi = _raut(s)
-	lirik.sasaran = game.ball.global_position
+	lirik.sasaran = game.ball.global_position if tatap == null else tatap
 	lirik.kuat = 0.0 if (action_salto > 0.0 or _buta_t > 0.0 or slide_t > 0.0 or dive_t > 0.0 or stun > 0.3 or lapis_lengan == "pegang" or game.celebrate_p == self) else 1.0
-	_atur_giring(s, dt)
-	if role == 0:
+	if not (wasit or keluar):
+		_atur_giring(s, dt)
+	if wasit or keluar:
+		raih.active = false
+	elif role == 0:
 		_atur_raih(dt)
 	else:
 		_atur_tahan()
@@ -963,6 +971,8 @@ func titik_pegang() -> Vector3:
 
 ## Raut muka menurut apa yang sedang dialami.
 func _raut(s: float) -> String:
+	if wasit:
+		return "fokus" if tatap != null else "biasa"
 	if game.celebrate_p == self:
 		return "teriak"
 	if game.state == "goal":

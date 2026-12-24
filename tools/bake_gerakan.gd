@@ -685,13 +685,16 @@ var _miring := {}
 
 ## Sikap diam dibuat sama kiri dan kanan: tiap tulang dirata-ratakan dengan cerminan tulang di seberangnya, lalu disusun ulang
 ## dari panggul supaya panjang tulang tetap. bobot 1 = persis sama; sedikit sisa membuat badannya tetap hidup.
-func _setangkup(G: Dictionary, bobot: float, kaki: bool) -> void:
+## dari: pose yang dicerminkan; untuk langkah, itu pose setengah siklus kemudian, jadi ayunan kiri dan kanan sama lebar.
+func _setangkup(G: Dictionary, bobot: float, kaki: bool, dari := G) -> void:
 	if bobot <= 0.001:
 		return
 	var cermin := Basis.from_scale(Vector3(-1, 1, 1))
 	var arah := {}
+	var seberang := {}
 	for n: String in G:
 		arah[n] = (G[n].basis * rest[n].basis.inverse()).orthonormalized()
+		seberang[n] = (dari[n].basis * rest[n].basis.inverse()).orthonormalized()
 	var dasar := minf(G["ball_l"].origin.y, G["ball_r"].origin.y)
 	var urut := G.keys()
 	urut.sort_custom(func(a, b): return idx[a] < idx[b])
@@ -704,7 +707,7 @@ func _setangkup(G: Dictionary, bobot: float, kaki: bool) -> void:
 			lawan = n.trim_suffix("_l") + "_r"
 		elif n.ends_with("_r"):
 			lawan = n.trim_suffix("_r") + "_l"
-		var c: Basis = cermin * arah[lawan] * cermin
+		var c: Basis = cermin * seberang[lawan] * cermin
 		var b := Basis(Quaternion(arah[n]).slerp(Quaternion(c.orthonormalized()), 0.5 * bobot))
 		var o: Vector3 = G[n].origin
 		if n == "pelvis":
@@ -805,6 +808,8 @@ func _luruskan_badan(G: Dictionary, laju: float, siaga: bool) -> void:
 	var kp: Basis = (kepala * rest["Head"].basis.inverse()).orthonormalized()
 	rol = rad_to_deg(asin(clampf(kp.x.y, -1.0, 1.0)))
 	G["Head"].basis = Basis(kp.z.normalized(), deg_to_rad(maks_s * tanh(rol / maks_s) - rol)) * kepala
+	if not siaga:
+		_rapatkan_lengan(G, laju)
 	if siaga or laju < 1.5:
 		_setangkup(G, 0.85 * (1.0 - smoothstep(0.4, 1.5, laju)), false)
 	var h: Vector3 = G["neck_01"].origin - G["pelvis"].origin
@@ -812,6 +817,26 @@ func _luruskan_badan(G: Dictionary, laju: float, siaga: bool) -> void:
 	if not _miring.has(k):
 		_miring[k] = []
 	_miring[k].append([samping, depan, rad_to_deg(atan2(h.x, h.y)), rad_to_deg(atan2(h.z, h.y))])
+
+## Lengan orang yang direkam sering mengembang jauh ke samping, apalagi sebelah saja. Berjalan: lengan mengayun di sisi badan;
+## makin kencang larinya, makin boleh mengembang. Ayunan ke depan dan belakang tidak diubah.
+func _rapatkan_lengan(G: Dictionary, laju: float) -> void:
+	var lari := smoothstep(1.8, 5.0, laju)
+	var dada: Basis = (G["spine_03"].basis * rest["spine_03"].basis.inverse()).orthonormalized()
+	for s in ["l", "r"]:
+		var sg := 1.0 if s == "l" else -1.0
+		for it in [["upperarm_" + s, "lowerarm_" + s, lerpf(9.0, 20.0, lari), lerpf(7.0, 14.0, lari)], ["lowerarm_" + s, "hand_" + s, lerpf(2.0, 14.0, lari), lerpf(8.0, 14.0, lari)]]:
+			var v: Vector3 = dada.inverse() * (G[it[1]].origin - G[it[0]].origin).normalized()
+			var buka := rad_to_deg(asin(clampf(v.x * sg, -1.0, 1.0)))
+			if buka <= it[2]:
+				continue
+			var baru := deg_to_rad(it[2] + it[3] * tanh((buka - it[2]) / it[3]))
+			var datar := Vector3(0, v.y, v.z).normalized()
+			var w := datar * cos(baru) + Vector3(sg * sin(baru), 0, 0)
+			var ikut := ["lowerarm_" + s, "hand_" + s]
+			if it[0].begins_with("upper"):
+				ikut.push_front("upperarm_" + s)
+			_putar_ruas(G, ikut, G[it[0]].origin, Basis(Quaternion((dada * v).normalized(), (dada * w).normalized())))
 
 const TEGAK := {"spine_02": 1.5, "spine_03": 2.0, "neck_01": 4.0}
 const BAHU_BUKA := 2.0
@@ -893,7 +918,12 @@ func _bake(c: Dictionary) -> Animation:
 		var G := {}
 		if c.has("rekam"):
 			G = _kerangka_rekam(c["rekam"][(f % n) if loop else f], c)
-			_luruskan_badan(G, float({"jalan": 1.5, "joging": 3.0, "lari": 4.5, "sprint": 6.0, "giring": 3.0}.get(c["nama"], 0.0)), String(c["nama"]).begins_with("geser"))
+			var laju := float({"jalan": 1.5, "joging": 3.0, "lari": 4.5, "sprint": 6.0, "giring": 3.0}.get(c["nama"], 0.0))
+			_luruskan_badan(G, laju, String(c["nama"]).begins_with("geser"))
+			if c["nama"] in ["jalan", "joging", "lari", "sprint"]:
+				var H := _kerangka_rekam(c["rekam"][(f + n / 2) % n], c)
+				_luruskan_badan(H, laju, false)
+				_setangkup(G, 1.0, false, H)
 		else:
 			var P: Dictionary = c["fungsi"].call(tt / dur) if c.has("fungsi") else _di(c["kunci"], tt)
 			G = _kerangka(P, fk)
@@ -1696,7 +1726,32 @@ static func _klip_laga() -> Array:
 			[2.0, {"sr": 0.0, "pw": -10.0, "hw": 8.0, "r_h": 150.0, "r_a": 20.0, "r_e": 14.0}],
 			[2.8, {"py": -0.07, "hp": -10.0}]])},
 		{"nama": "samba", "durasi": 0.72, "ulang": true, "fungsi": _samba},
+		# wasit: mengambil kartu dari saku dada, lalu mengangkatnya tinggi dan menahannya
+		{"nama": "kartu", "durasi": 3.4, "kunci": _kunci([
+			[0.0, {}],
+			[0.32, {"py": -0.04, "pp": 1.0, "sp": 4.0, "hp": 10.0, "L_z": 0.08, "R_z": -0.05, "r_h": 40.0, "r_a": 14.0, "r_e": 128.0, "r_t": 34.0, "l_h": 4.0, "l_a": 10.0, "l_e": 16.0}],
+			[0.52, {"r_h": 43.0, "r_e": 131.0}],
+			[0.78, {"pp": 0.0, "sp": 2.0, "hp": 2.0, "r_h": 96.0, "r_a": 12.0, "r_e": 84.0, "r_t": 10.0}],
+			[1.02, {"pp": -2.0, "sp": -2.0, "hp": -2.0, "sr": -3.0, "r_h": 170.0, "r_a": 9.0, "r_e": 8.0, "r_t": 40.0}],
+			[1.2, {"r_h": 166.0, "r_e": 13.0}],
+			[2.5, {"r_h": 168.0, "r_e": 10.0, "sr": -2.0}],
+			[2.9, {"pp": 2.0, "sp": 4.0, "hp": 0.0, "sr": 0.0, "r_h": 62.0, "r_a": 16.0, "r_e": 84.0}],
+			[3.4, {"L_z": 0.0, "R_z": 0.0, "r_h": 8.0, "r_a": 12.0, "r_e": 26.0, "r_t": 10.0}]])},
+		{"nama": "tunjuk_ki", "durasi": 1.9, "kunci": _tunjuk()},
+		{"nama": "tunjuk_ka", "durasi": 1.9, "kunci": _cermin(_tunjuk())},
 	]
+
+## Wasit: meniup peluit dengan satu tangan, tangan lain merentang menunjuk arah tendangan.
+static func _tunjuk() -> Array:
+	return _kunci([
+		[0.0, {}],
+		[0.22, {"py": -0.04, "pp": 2.0, "sp": 4.0, "r_h": 62.0, "r_a": 20.0, "r_e": 134.0, "r_t": 34.0}],
+		[0.5, {"sp": 0.0, "hp": -3.0, "l_h": 12.0, "l_a": 84.0, "l_e": 12.0, "l_t": 0.0, "hw": 22.0}],
+		[0.62, {"l_a": 90.0, "l_e": 6.0, "r_h": 40.0, "r_a": 16.0, "r_e": 96.0}],
+		[0.95, {"r_h": 10.0, "r_a": 12.0, "r_e": 24.0, "r_t": 10.0}],
+		[1.35, {"l_a": 88.0, "l_e": 8.0, "hw": 14.0}],
+		[1.9, {"l_h": 8.0, "l_a": 13.0, "l_e": 24.0, "l_t": 10.0, "hw": 0.0}],
+	])
 
 ## Samba: pinggul bergoyang cepat, kaki bergantian menyilang ke belakang, lengan mengimbangi.
 static func _samba(t: float) -> Dictionary:

@@ -2,7 +2,7 @@ extends RefCounted
 ## Keadaan laga dalam sekitar 200 bait. Tuan rumah membungkusnya tiap langkah fisika; tablet tamu menampilkannya
 ## sedikit terlambat (JEDA) supaya dua potret selalu tersedia untuk dihaluskan, juga saat WiFi tersendat.
 
-const STATUS := ["kickoff", "play", "setpiece", "ambil", "goal", "half", "end", "adu_jeda", "adu_siap", "adu_tendang", "adu_hasil", "siap_penalti", "tendangan", "reset", "ulang"]
+const STATUS := ["kickoff", "play", "setpiece", "ambil", "goal", "half", "end", "adu_jeda", "adu_siap", "adu_tendang", "adu_hasil", "siap_penalti", "tendangan", "reset", "ulang", "kartu"]
 const MATI := ["", "gawang", "sudut", "samping", "bebas", "penalti", "sepuluh"]
 const JEDA := 0.06
 
@@ -19,7 +19,7 @@ static func _s(b: StreamPeerBuffer, v: float, skala: float) -> void:
 	b.put_16(clampi(roundi(v * skala), -32767, 32767))
 
 func _no(p) -> int:
-	return m.players.find(p) if p != null else -1
+	return m.semua.find(p) if p != null else -1
 
 # ------------------------------------------------------------------ tuan rumah
 func bungkus() -> PackedByteArray:
@@ -49,8 +49,10 @@ func bungkus() -> PackedByteArray:
 		_s(b, v, 1000.0)
 	for v in [bv.x, bv.y, bv.z]:
 		_s(b, v, 200.0)
-	b.put_u8(m.players.size())
-	for p in m.players:
+	for t in 2:
+		b.put_u8(mini(m.kartu.sisa(t), 255) if m.kartu != null else 0)
+	b.put_u8(m.semua.size())
+	for p in m.semua:
 		_s(b, p.global_position.x, 1000.0)
 		_s(b, p.global_position.z, 1000.0)
 		_s(b, p.velocity.x, 1000.0)
@@ -60,6 +62,7 @@ func bungkus() -> PackedByteArray:
 		b.put_u8(int(clampf(p.tegang, 0.0, 1.0) * 255.0))
 		b.put_u16(int(p.siap) | int(p.slide_t > 0.0) << 1 | int(p.dive_t > 0.0) << 2 | int(p.stun > 0.3) << 3 | int(p.rebut_t > 0.0) << 4 | int(p.kebal_t > 0.0) << 5
 			| int(p.gocek_cool > 0.0) << 6 | int(p.lapis_lengan == "pegang") << 7 | int(p.lapis_lengan == "pesawat") << 8 | int(p.sprinting) << 9 | int(p.stun > 0.0) << 10 | int(p.lintas in ["angkat", "juggling"]) << 11 | int(p.rantai_t > 0.0) << 12 | (p.rantai & 3) << 13)
+		b.put_u8(int(p.keluar) | int(p.visible) << 1)
 	return b.data_array
 
 # ------------------------------------------------------------------ tamu
@@ -83,12 +86,13 @@ func terima(isi: PackedByteArray) -> void:
 	k["laju_waktu"] = b.get_u8() / 255.0
 	k["bola"] = Vector3(b.get_16(), b.get_16(), b.get_16()) / 1000.0
 	k["bola_v"] = Vector3(b.get_16(), b.get_16(), b.get_16()) / 200.0
+	k["sisa"] = [b.get_u8(), b.get_u8()]
 	var n := b.get_u8()
-	if n != m.players.size() or b.get_available_bytes() < n * 14:
+	if n != m.semua.size() or b.get_available_bytes() < n * 15:
 		return
 	var orang := []
 	for i in n:
-		orang.append([Vector3(b.get_16() / 1000.0, 0, b.get_16() / 1000.0), Vector3(b.get_16() / 1000.0, 0, b.get_16() / 1000.0), b.get_16() / 10000.0, b.get_u8() / 255.0, b.get_u8() / 255.0, b.get_u16()])
+		orang.append([Vector3(b.get_16() / 1000.0, 0, b.get_16() / 1000.0), Vector3(b.get_16() / 1000.0, 0, b.get_16() / 1000.0), b.get_16() / 10000.0, b.get_u8() / 255.0, b.get_u8() / 255.0, b.get_u16(), b.get_u8()])
 	k["orang"] = orang
 	if not _antre.is_empty() and k["t"] <= _antre[-1]["t"]:
 		return
@@ -118,8 +122,8 @@ func langkah(dt: float) -> void:
 		m.kabar_tamu(k[1], k[2])
 	if m.state == "ulang" and m.ulangan != null:      # layar sedang memutar rekamannya sendiri
 		return
-	for i in m.players.size():
-		_pemain(m.players[i], a["orang"][i], c["orang"][i], u, dt)
+	for i in m.semua.size():
+		_pemain(m.semua[i], a["orang"][i], c["orang"][i], u, dt)
 	var bp: Vector3 = (a["bola"] as Vector3).lerp(c["bola"], u)
 	var ball = m.ball
 	var loncat: bool = ball.global_position.distance_to(bp) > 2.5
@@ -137,13 +141,15 @@ func _umum(a: Dictionary) -> void:
 		m.set(n, a[n])
 	if m.score != a["score"]:
 		m.score = (a["score"] as Array).duplicate()
+	if m.kartu != null:
+		m.kartu.sisa_tamu = a["sisa"]
 	var f: int = a["tanda"]
 	m.geledek_pakai = [f & 1 != 0, f & 2 != 0]
 	m._geledek_t = 0.1 if f & 4 != 0 else 0.0
 	m.penalti_t = 0.1 if f & 16 != 0 else 0.0
 	var s := []
 	for i in a["siapa"]:
-		s.append(m.players[i] if i >= 0 and i < m.players.size() else null)
+		s.append(m.semua[i] if i >= 0 and i < m.semua.size() else null)
 	m.human = s[0]
 	m.setpiece_taker = s[1]
 	m.celebrate_p = s[2]
@@ -159,6 +165,11 @@ func _pemain(p, a: Array, c: Array, u: float, dt: float) -> void:
 	if (a[0] as Vector3).distance_to(c[0]) > 1.2:
 		pos = c[0]
 	var f: int = a[5]
+	var g: int = a[6]
+	p.visible = g & 2 != 0
+	if p.keluar != (g & 1 != 0):
+		p.keluar = g & 1 != 0
+		m.susun_tim()
 	p.siap = f & 1 != 0
 	p.slide_t = 0.1 if f & 2 != 0 else 0.0
 	p.dive_t = 0.1 if f & 4 != 0 else 0.0

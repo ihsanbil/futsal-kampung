@@ -90,10 +90,10 @@ func _ready() -> void:
 			break
 	_cek(m.state == "play", "lawan yang dilanggar saat mengayun tetap menendang bebas")
 	await _sapu(Vector3(1.6, 0, 0), Vector3(-1, 0, 0), Vector3.ZERO, m.BATAS_LANGGAR)
-	_cek(m._jenis_mati == "sepuluh", "pelanggaran keempat: titik 10 meter")
+	_cek(m._jenis_mati == "sepuluh", "pelanggaran keenam: titik 10 meter")
 	await _sapu(Vector3(1.6, 0, 0), Vector3(-1, 0, 0), Vector3(-17.0, 0, 0))
 	_cek(m._jenis_mati == "penalti", "pelanggaran di kotak sendiri: penalti")
-	await _tunggu(9.0)
+	await _tunggu(14.0)      # wasit memperlihatkan kartu dulu
 	_cek(m.catatan.get("tembak", [0, 0])[1] > 0, "komputer menendang penaltinya")
 
 	# gocek: [lawan menjulur?, lawan berlari?, kecele?]
@@ -148,6 +148,17 @@ func _ready() -> void:
 		m.shoot(a, u[0])
 		await _tunggu(1.6)
 		_cek((m.score[0] > 0) == u[1], u[2] + " (%s)" % str(m.shot_eval.values()))
+
+	# bola yang ditendang naik benar-benar naik, juga di semen retak
+	var rendah := 0
+	for i in 60:
+		m.ball.place(Vector3(-8, 0, 0))
+		m.ball._gelinding = 0.0
+		m.ball.kick(Vector3(20, 4.0, 0), null)
+		for f in 3:
+			await get_tree().physics_frame
+		rendah += int(m.ball.linear_velocity.y < 3.0)
+	_cek(rendah == 0, "tendangan naik tidak ditahan retakan semen (%d dari 60)" % rendah)
 
 	# susunan bola mati: kawan berdiri di tempatnya, penendang sesuai pilihan, dan bola tetap jalan
 	for u in [["sudut", 0, Vector3(19.7, 0, 9.7)], ["sudut", 1, Vector3(19.7, 0, -9.7)], ["sudut", 2, Vector3(19.7, 0, 9.7)], ["bebas", 0, Vector3(11, 0, 2)], ["bebas", 1, Vector3(11, 0, -3)], ["bebas", 2, Vector3(11, 0, 4)]]:

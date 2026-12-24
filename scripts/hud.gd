@@ -78,7 +78,7 @@ func _boleh_gocek(p) -> bool:
 ## Tulisan kecil yang melayang di atas seorang pemain.
 func sorot(t: String, p, col: Color) -> void:
 	if Mabar.siaran:
-		Mabar.kabar("sorot", [t, game.players.find(p), col])
+		Mabar.kabar("sorot", [t, game.semua.find(p), col])
 	_sorot.append({"t": t, "p": p, "col": col, "u": 0.0})
 
 ## Stik sungguhan dibaca stik.gd; tombol layar berganti petunjuk kecil selama stik dipakai.
@@ -132,6 +132,12 @@ func lupakan(p) -> void:
 		_wajah[p].queue_free()
 		_wajah.erase(p)
 
+func _lewati() -> void:
+	if game.state == "ulang":
+		game.lewati_ulangan()
+	else:
+		game.lewati_kartu()
+
 func _bebas() -> bool:
 	return not get_tree().paused and not menata and Pad.menu().is_empty()
 
@@ -143,8 +149,8 @@ func _pad(e: InputEvent) -> void:
 			jeda_ditekan.emit()
 			get_viewport().set_input_as_handled()
 			return
-		if _bebas() and game != null and game.state == "ulang":
-			game.lewati_ulangan()
+		if _bebas() and game != null and game.state in ["ulang", "kartu"]:
+			_lewati()
 			return
 	(pad1 if pad1.milikku(e) else pad2).baca(e, _bebas())
 
@@ -333,8 +339,8 @@ func _input(event: InputEvent) -> void:
 				return
 			if get_tree().paused:
 				return
-			if game != null and game.state == "ulang":
-				game.lewati_ulangan()
+			if game != null and game.state in ["ulang", "kartu"]:
+				_lewati()
 				get_viewport().set_input_as_handled()
 				return
 			var n := tombol_di(e.position)
@@ -466,7 +472,7 @@ func _lapis(isi: Callable) -> Control:
 	return l
 
 func _main() -> bool:
-	return not game.state in ["goal", "end", "ulang"] and not menata
+	return not game.state in ["goal", "end", "ulang", "kartu"] and not menata
 
 func _perbarui_lapis(dt: float) -> void:
 	if game == null:
@@ -526,7 +532,10 @@ func _draw() -> void:
 				_tenaga(kk, game.isi[1], "UMPAN" if game.isi_jenis[1] == "p_umpan" else "TEROBOS", game.orang2)
 	if game.state == "ulang":
 		_bingkai_ulangan(kk)
-	_pesan(kk)
+	if game.state == "kartu" and game.kartu.kini.has("arah"):
+		_spanduk_kartu(kk)
+	else:
+		_pesan(kk)
 	if Settings.show_fps:
 		_text("%d fps   skrip %.0f   fisika %.0f   gpu %.0f ms   gambar %d%%   %s %s" % [_fps, game.lancar.skrip, game.lancar.fisika, game.lancar.gpu, roundi(game.lancar.skala * 100), "Vulkan" if Jaga.vulkan else "OpenGL", RenderingServer.get_video_adapter_name()], Vector2(18, 124 * kk), int(16 * kk), Color(1, 1, 1, 0.8))
 	_gambar_tirai()
@@ -574,6 +583,8 @@ func _nama_kepala(kk: float) -> void:
 		if timpa:
 			continue
 		terpakai.append(r)
+		if game.kartu != null and game.kartu.punya_kuning(p):
+			_gambar_kartu(Vector2(r.position.x - 3.0 * kk, c.y - sz * 0.36), sz * 0.86, false)
 		var a := 1.0 if aktif else 0.86
 		_ci.draw_string_outline(huruf, c - Vector2(w * 0.5, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, int(5 * kk), Color(0.04, 0.06, 0.10, 0.75 * a))
 		_ci.draw_string(huruf, c - Vector2(w * 0.5, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, (Color("5fe0ff") if p == game.human else Color("ff9a5a")) if aktif and game.berdua else (Color(1, 1, 1, a) if p.team == game.timku else Color(1.0, 0.86, 0.62, a)))
@@ -623,13 +634,20 @@ func _papan_skor(kk: float) -> void:
 		_tengah(String(td.get("kode", "")), Vector2(bx + 65 * kk, y + h * 0.5), int(25 * kk), Color("14202f") if terang else Color.WHITE)
 	var besar := 1.0 + 0.35 * sin(PI * clampf(_skor_t / 0.6, 0.0, 1.0))
 	_tengah("%d - %d" % [game.score[0], game.score[1]], Vector2(x + 172 * kk, y + h * 0.5), int(27 * kk * besar), Color("14202f"))
-	# pelanggaran babak ini: tiga titik; yang keempat berbuah tendangan 10 meter
+	# pelanggaran babak ini: lima titik; yang keenam berbuah tendangan 10 meter
 	for t in 2:
 		for i in game.BATAS_LANGGAR:
-			var bx: float = x + (8.0 + i * 24.0 if t == 0 else 314.0 - i * 24.0) * kk
-			_miring(bx, y + h + 5.0 * kk, 19.0 * kk, 5.0 * kk, 2.0 * kk, Color("ff5a3c") if game.langgar[t] > i else Color(1, 1, 1, 0.42))
+			var bx: float = x + (6.0 + i * 20.0 if t == 0 else 316.0 - i * 20.0) * kk
+			_miring(bx, y + h + 5.0 * kk, 15.0 * kk, 5.0 * kk, 2.0 * kk, Color("ff5a3c") if game.langgar[t] > i else Color(1, 1, 1, 0.42))
+		# kurang orang: hitungan sampai boleh lengkap lagi
+		var sisa: int = game.kartu.sisa(t) if game.kartu != null else 0
+		if sisa > 0:
+			var px: float = x + (2.0 if t == 0 else 254.0) * kk
+			_miring(px, y + h + 14.0 * kk, 76.0 * kk, 24.0 * kk, 6.0 * kk, Color(0.09, 0.14, 0.22, 0.92))
+			_gambar_kartu(Vector2(px + 17.0 * kk, y + h + 26.0 * kk), 15.0 * kk, true)
+			_tengah("%d:%02d" % [sisa / 60, sisa % 60], Vector2(px + 49.0 * kk, y + h + 26.0 * kk), int(15 * kk), Color.WHITE)
 	if game.cfg.has("babak"):
-		_syarat(kk, Vector2(24.0, y + h + 26.0 * kk))
+		_syarat(kk, Vector2(24.0, y + h + (26.0 if game.kartu == null or game.kartu.sisa(0) + game.kartu.sisa(1) == 0 else 48.0) * kk))
 	if game.pen_kicks[0] > 0:
 		_miring(x + 106 * kk, y + h, 118 * kk, 26 * kk, 8 * kk, UI.KUNYIT)
 		_tengah("Penalti %d-%d" % [game.pen[0], game.pen[1]], Vector2(x + 169 * kk, y + h + 13 * kk), int(14 * kk), Color("14202f"))
@@ -857,6 +875,8 @@ func _kartu_orang(kk: float, orang, geser: float, tepi: Color) -> void:
 	Potret.lukis(_ci, fr, _wajah[orang].gambar, game.teams[orang.team]["jersey"], false, tepi)
 	_tengah("%d  %s" % [orang.number, nm.to_upper()], sp.get_center() - Vector2(0, 5 * kk), int(17 * kk), Color.WHITE)
 	var bar := Rect2(sp.position + Vector2(8, 32) * kk, Vector2(sw - 16 * kk, 4 * kk))
+	if game.kartu != null and game.kartu.punya_kuning(orang):
+		_gambar_kartu(sp.position + Vector2(sw - 14.0 * kk, 15.0 * kk), 19.0 * kk, false)
 	_ci.draw_rect(bar, Color(1, 1, 1, 0.2))
 	_ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * orang.stamina, bar.size.y)), Color("ff5a3c").lerp(Color("ffc02e"), clampf(orang.stamina * 2.0, 0.0, 1.0)))
 
@@ -878,6 +898,40 @@ func _pesan(kk: float) -> void:
 		var a := clampf(_msg_t / 0.3, 0.0, 1.0)
 		var sz := int((58 if _msg.length() > 9 else 84) * kk)
 		UI.tulis_judul(self, _msg, Vector2(0, size.y * 0.36), size.x, sz, Color(_msg_col, a), Color(UI.TINTA, a))
+
+## Kartu kecil: kuning atau merah, sedikit miring.
+func _gambar_kartu(c: Vector2, tinggi: float, merah: bool) -> void:
+	var w := tinggi * 0.68
+	_ci.draw_set_transform(c, 0.14)
+	var r := Rect2(-w * 0.5, -tinggi * 0.5, w, tinggi)
+	_ci.draw_rect(r.grow(maxf(1.0, tinggi * 0.07)), Color(0.04, 0.06, 0.10, 0.7))
+	_ci.draw_rect(r, Color("e0182d") if merah else Color("ffd21a"))
+	_ci.draw_set_transform(Vector2.ZERO)
+
+## Siapa yang kena kartu dan sebabnya, selama wasit memperlihatkannya.
+func _spanduk_kartu(kk: float) -> void:
+	var d: Dictionary = game.kartu.kini
+	var p = d["p"]
+	var t: float = game.state_t - game.kartu.SOROT
+	var masuk := 1.0 - pow(1.0 - clampf((t - 0.35) / 0.35, 0.0, 1.0), 3.0)
+	var w := 560.0 * kk
+	var h := 92.0 * kk
+	var r := Rect2((size.x - w) * 0.5, lerpf(size.y + 10.0, size.y - h - 34.0 * kk, masuk), w, h)
+	var tim: Dictionary = game.teams[p.team]
+	_miring(r.position.x, r.position.y, w, h, 20.0 * kk, Color(0.07, 0.11, 0.18, 0.94))
+	_miring(r.position.x - 12.0 * kk, r.position.y, 12.0 * kk, h, 20.0 * kk, tim["jersey"])
+	var y := r.get_center().y
+	var x := r.position.x + 62.0 * kk
+	if d["jenis"] == "kedua":
+		_gambar_kartu(Vector2(x - 9.0 * kk, y), 50.0 * kk, false)
+		if t > 2.4:
+			_gambar_kartu(Vector2(x + 11.0 * kk, y + 3.0 * kk), 50.0 * kk, true)
+	else:
+		_gambar_kartu(Vector2(x, y), 54.0 * kk, d["jenis"] == "merah")
+	var nm: String = p.nama if p.nama != "" else ROLE_NAMES[p.role]
+	var tx := r.position.x + 112.0 * kk
+	_text("%d  %s" % [p.number, nm.to_upper()], Vector2(tx, y - 4.0 * kk), int(29 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, w - 130.0 * kk, false)
+	_text(d["alasan"], Vector2(tx, y + 27.0 * kk), int(19 * kk), Color(0.80, 0.87, 0.96), HORIZONTAL_ALIGNMENT_LEFT, w - 130.0 * kk, false)
 
 ## Pita gelap atas bawah, tanda ulangan, dan nama pencetak gol.
 func _bingkai_ulangan(kk: float) -> void:

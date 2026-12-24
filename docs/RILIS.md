@@ -9,6 +9,10 @@ Unduh file APK di bawah, lalu pasang di HP atau tablet Android (7.0 ke atas, RAM
 - Kiper terbang dengan dua tangan ke bola, rendah maupun tinggi
 - Teman yang diminta menekan sekarang memotong jalan lawan
 
+- Dua wasit di lapangan, dengan kartu kuning dan merah sesuai aturan futsal
+- Kena merah? Timmu main empat orang selama dua menit atau sampai kebobolan
+- Tembakan penuh di lapangan gang tidak lagi kadang menyusur tanah
+
 **Dari 1.0.1**
 
 - Perjalanan: satu jalan dari gang sampai legenda, berisi latihan, tantangan, dan piala

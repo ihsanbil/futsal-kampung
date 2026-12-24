@@ -226,8 +226,9 @@ func colek(fase: float, spd: float) -> Array:
 	return hasil
 
 ## Bola yang menggelinding di semen tua melompat kecil dan sedikit berbelok saat mengenai retakan.
+## Bola yang baru ditendang naik dibiarkan, supaya tembakan dan umpan lambungnya tidak jadi menyusur tanah.
 func _semen_kasar(dt: float) -> void:
-	if not Medan.aktif or freeze or global_position.y > R + 0.02:
+	if not Medan.aktif or freeze or global_position.y > R + 0.02 or linear_velocity.y > 0.6:
 		return
 	var v := Vector2(linear_velocity.x, linear_velocity.z)
 	var laju := v.length()

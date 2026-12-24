@@ -10,7 +10,7 @@ const Piala = preload("res://scripts/piala.gd")
 const Latihan = preload("res://scripts/latihan.gd")
 const LayarLatihan = preload("res://scripts/layar/latihan.gd")
 const STAT := [["Tembakan (ke gawang)", "tembak", "ke_gawang"], ["Operan sampai", "oper_sampai", "oper"], ["Gocekan berhasil", "kecele", ""], ["Rebutan", "rebut_semua", ""],
-	["Penyelamatan", "tepis_semua", ""], ["Tendangan sudut", "sudut", ""], ["Pelanggaran", "langgar", ""]]
+	["Penyelamatan", "tepis_semua", ""], ["Tendangan sudut", "sudut", ""], ["Pelanggaran", "langgar", ""], ["Kartu kuning (merah)", "kuning", "merah"]]
 
 var m                          # match.gd
 var jenis := "jeda"            # jeda, turun, hasil
@@ -99,6 +99,9 @@ class Orang extends Button:
 		draw_string(UI.JUDUL, Vector2(size.x - 44, 27), str(Skuad.nilai(p, peran)), HORIZONTAL_ALIGNMENT_CENTER, 40, 23, UI.KAIN)
 		var s: float = papan.m.segar[papan._tim][i]
 		var col: Color = UI.DAUN if s > 0.6 else (UI.EMAS if s > 0.35 else UI.CABAI)
+		if papan.m.kartu != null and (papan.m.kartu.kena_merah(papan._tim, i) or papan.m.kartu.kena_kuning(papan._tim, i)):
+			draw_rect(Rect2(size.x - 58, 7, 11, 16), Color(0.04, 0.06, 0.10, 0.8))
+			draw_rect(Rect2(size.x - 57, 8, 9, 14), Color("e0182d") if papan.m.kartu.kena_merah(papan._tim, i) else Color("ffd21a"))
 		draw_string(UI.badan(600), Vector2(x, 42), Skuad.PERAN[int(p["posisi"])], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UI.SAMAR)
 		var lb := size.x - x - 54.0
 		var y := size.y - 13.0
@@ -221,6 +224,9 @@ func _stat(r: Rect2) -> void:
 		if s[1] == "tembak":
 			for i in 2:
 				t[i] = "%d (%d)" % [x[i], mini(x[i], _angka_stat(s[2], i))]
+		elif s[1] == "kuning":
+			for i in 2:
+				t[i] = "%d (%d)" % [x[i], _angka_stat("merah", i)]
 		elif s[1] == "oper_sampai":
 			for i in 2:
 				x[i] = roundi(100.0 * minf(1.0, float(x[i]) / maxf(1.0, _angka_stat("oper", i))))
@@ -261,7 +267,7 @@ func _kit(t: int, i: int) -> Dictionary:
 func _saran() -> Array:
 	var r := -1
 	for i in range(1, 5):
-		if m.segar[_tim][i] < 0.72 and (r < 0 or m.segar[_tim][i] < m.segar[_tim][r]):
+		if m.role_of(_tim, i) != null and m.segar[_tim][i] < 0.72 and (r < 0 or m.segar[_tim][i] < m.segar[_tim][r]):
 			r = i
 	if r < 0:
 		return []
@@ -317,6 +323,12 @@ func _ketuk(i: int) -> void:
 		_pilih = -1 if _pilih == i else i
 	else:
 		var d: Array = m.teams[_tim]["pemain"]
+		var merah := [i, _pilih].filter(func(x: int) -> bool: return m.kartu != null and m.kartu.kena_merah(_tim, x))
+		if not merah.is_empty():
+			_pilih = -1
+			_susun()
+			kabari("%s kena kartu merah, tidak boleh main lagi" % d[merah[0]]["nama"])
+			return
 		var bawa = m.ball.holder
 		if jenis == "jeda" and bawa != null and bawa.team == _tim and bawa.role in [i, _pilih]:
 			_pilih = -1
@@ -383,7 +395,7 @@ func _hasil_tengah(r: Rect2) -> Control:
 	if tab_hasil == 1:
 		_daftar_nilai(v)
 		return akar
-	var baik = m.players[m.nilai_akhir[1]]
+	var baik = m.semua[m.nilai_akhir[1]]
 	var x: Array = m.nilai_akhir[0][m.nilai_akhir[1]]
 	v.add_child(sela(0, r.size.y * 0.10))
 	v.add_child(tulisan(m.teams[baik.team]["nama"], 17, UI.SAMAR))

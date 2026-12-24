@@ -11,6 +11,8 @@ const PapanLaga = preload("res://scripts/papan_laga.gd")
 const Pemain = preload("res://scripts/player.gd")
 const Bola = preload("res://scripts/ball.gd")
 const Tangan = preload("res://scripts/tangan.gd")
+const Wasit = preload("res://scripts/wasit.gd")
+const Jinjing = preload("res://scripts/jinjing.gd")
 const LAMA := 7.5
 const RUAS := 3.2              # panjang satu ruas lorong yang berulang
 const LAJU := 1.25
@@ -219,7 +221,7 @@ func _lorong() -> void:
 func _kit(t: Dictionary, r: int) -> Dictionary:
 	return Pemain.Rupa.seragam(t, r)
 
-func _badan(kit: Dictionary, benih: int, pos: Vector3, geser: float) -> Node3D:
+func _badan(kit: Dictionary, benih: int, pos: Vector3, geser: float, bawa := false) -> Node3D:
 	var m := Pemain.MODEL.instantiate() as Node3D
 	_vp.add_child(m)
 	Pemain.dandani(m, kit, benih)
@@ -228,7 +230,9 @@ func _badan(kit: Dictionary, benih: int, pos: Vector3, geser: float) -> Node3D:
 	ap.play("g/jalan")
 	ap.speed_scale = 0.86
 	ap.seek(geser, true)
-	Tangan.new(m.find_children("*", "Skeleton3D", true, false)[0], benih)
+	var tg := Tangan.new(m.find_children("*", "Skeleton3D", true, false)[0], benih)
+	for i in 8:
+		tg.langkah(0.1, "siap" if bawa else "santai", "santai")
 	return m
 
 func _orang() -> void:
@@ -238,13 +242,9 @@ func _orang() -> void:
 			var r: int = [4, 2, 1, 0][i] if banyak == 4 else [4, 2, 0][i]
 			var t: Dictionary = tim[s]
 			_badan(_kit(t, r), int(t["wajah"][r]) if r < (t["wajah"] as Array).size() else r, Vector3([-0.95, 0.75][s] + (0.16 if i % 2 == 1 else 0.0) * [-1.0, 1.0][s], 0, -4.9 - i * 1.25 - s * 0.3), i * 0.31 + s * 0.5)
-	var w := _badan({"Jersey": Color("d9f03a"), "Kaos kaki": Color("d9f03a"), "Celana": Color("15181d"), "Aksen": Color("15181d"), "Motif": 0, "Tampil": {}}, 17, Vector3(1.62, 0, -4.5), 0.2)
-	var b := Bola.bentuk()
-	var a := BoneAttachment3D.new()
-	(w.find_children("*", "Skeleton3D", true, false)[0] as Node).add_child(a)
-	a.bone_name = "hand_l"
-	a.add_child(b)
-	b.position = Vector3(0, 0.10, 0.13)
+	var w := _badan(Wasit.kit(tim), 17, Vector3(1.62, 0, -4.5), 0.2, true)
+	var sk: Skeleton3D = w.find_children("*", "Skeleton3D", true, false)[0]
+	Jinjing.new().pasang(sk, Bola.bentuk())
 
 func _gerak(dt: float) -> void:
 	_t += dt

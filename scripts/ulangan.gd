@@ -19,12 +19,14 @@ var _foto := []                # {t, bola: Transform3D, pos, panggul: PackedVect
 var _pose := []                # pose terbaru tiap pemain
 var _panggul := PackedVector3Array()
 var _isi := -1                 # nomor bingkai saat foto terakhir diambil
+var _badan := []               # sepuluh pemain, lalu wasit
 var _sk: Array[Skeleton3D] = []
 var _tulang := PackedInt32Array()
 var _gol := -1.0
 var _tembak := -1.0
 var _gol_x := 1.0
 var _pencetak := 0
+var _tampil := []
 var _jaring := Vector3.ZERO
 var _kamera := 0
 var _i := 0
@@ -36,8 +38,9 @@ var _bunyi := 0
 
 func _init(laga) -> void:
 	m = laga
-	for i in m.players.size():
-		var sk: Skeleton3D = m.players[i].model.find_children("*", "Skeleton3D", true, false)[0]
+	_badan = m.semua + (m.wasit.orang if m.wasit != null else [])
+	for i in _badan.size():
+		var sk: Skeleton3D = _badan[i].model.find_children("*", "Skeleton3D", true, false)[0]
 		_sk.append(sk)
 		_pose.append(PackedVector4Array())
 		_panggul.append(Vector3.ZERO)
@@ -73,12 +76,14 @@ func rekam(dt: float) -> void:
 	var pos := PackedVector3Array()
 	var arah := PackedFloat32Array()
 	var condong := []          # miring badan saat belok dan mengerem
-	for p in m.players:
+	var tampil := []
+	for p in _badan:
+		tampil.append(p.visible)
 		var x: Transform3D = p.get_global_transform_interpolated()
 		pos.append(x.origin)
 		arah.append(x.basis.get_euler().y)
 		condong.append(p.model.quaternion)
-	_foto.append({"t": _jam, "bola": m.ball.get_global_transform_interpolated(), "pos": pos, "arah": arah, "condong": condong, "panggul": _panggul.duplicate(), "pose": _pose.duplicate()})
+	_foto.append({"t": _jam, "bola": m.ball.get_global_transform_interpolated(), "pos": pos, "arah": arah, "condong": condong, "tampil": tampil, "panggul": _panggul.duplicate(), "pose": _pose.duplicate()})
 	_isi = Engine.get_process_frames()
 	if _jam - _foto[0]["t"] > SIMPAN:
 		_foto.pop_front()
@@ -88,7 +93,7 @@ func tandai_gol(pencetak, sejak: float, laju: Vector3) -> void:
 	_gol = _jam
 	_tembak = _jam - (clampf(sejak, 0.1, 2.0) if sejak < 2.5 else 0.5)
 	_gol_x = signf(m.ball.global_position.x)
-	_pencetak = maxi(0, m.players.find(pencetak))
+	_pencetak = maxi(0, m.semua.find(pencetak))
 	_jaring = laju
 
 ## Gol yang rekamannya sudah lengkap disimpan untuk papan turun minum dan hasil akhir.
@@ -97,7 +102,7 @@ var simpanan := []
 var _putar := -1
 func simpan() -> void:
 	if siap() and (simpanan.is_empty() or simpanan[-1]["gol"] != _gol) and simpanan.size() < SIMPAN_GOL:
-		simpanan.append({"foto": _foto.duplicate(), "gol": _gol, "tembak": _tembak, "gol_x": _gol_x, "pencetak": _pencetak, "jaring": _jaring, "nama": "%d  %s" % [m.players[_pencetak].number, m.players[_pencetak].nama]})
+		simpanan.append({"foto": _foto.duplicate(), "gol": _gol, "tembak": _tembak, "gol_x": _gol_x, "pencetak": _pencetak, "jaring": _jaring, "nama": "%d  %s" % [m.semua[_pencetak].number, m.semua[_pencetak].nama]})
 
 func mulai_simpanan(i: int) -> void:
 	_putar = i
@@ -132,7 +137,8 @@ func mulai() -> void:
 	_tahap = -1
 	_bunyi = 0
 	_kamera = m.rng.randi_range(0, 1)
-	for p in m.players:
+	_tampil = _badan.map(func(p) -> bool: return p.visible)
+	for p in _badan:
 		_hidup(p, false)
 	m.ball.set_physics_process(false)
 	m.ball.freeze = true
@@ -143,8 +149,9 @@ func selesai() -> void:
 	if not aktif:
 		return
 	aktif = false
-	for p in m.players:
-		_hidup(p, true)
+	for i in _badan.size():
+		_badan[i].visible = _tampil[i]
+		_hidup(_badan[i], true)
 	m.ball.set_physics_process(true)
 	m.ball.freeze = m.ball.boneka
 	m.ball.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
@@ -176,7 +183,7 @@ func langkah(dt: float) -> void:
 	var a: Dictionary = _foto[_i]
 	var b: Dictionary = _foto[mini(_i + 1, _foto.size() - 1)]
 	var u := clampf((waktu - a["t"]) / maxf(0.001, b["t"] - a["t"]), 0.0, 1.0)
-	for i in m.players.size():
+	for i in _badan.size():
 		_pasang(i, a, b, u)
 	var ba: Transform3D = a["bola"]
 	var bb: Transform3D = b["bola"]
@@ -197,7 +204,8 @@ func _suara(n: String, keras: float, nada: float) -> void:
 	Mabar.siaran = s
 
 func _pasang(i: int, a: Dictionary, b: Dictionary, u: float) -> void:
-	var p = m.players[i]
+	var p = _badan[i]
+	p.visible = a["tampil"][i]
 	var pa: Vector3 = a["pos"][i]
 	var pb: Vector3 = b["pos"][i]
 	if pa.distance_to(pb) > 1.2:
@@ -215,7 +223,7 @@ func _pasang(i: int, a: Dictionary, b: Dictionary, u: float) -> void:
 ## Dua sudut: rendah dari samping sampai bola ditembak, lalu dari belakang penembak atau dari balik gawang.
 func _atur_kamera(dt: float) -> void:
 	var b: Vector3 = m.ball.global_position
-	var p: Vector3 = m.players[_pencetak].global_position
+	var p: Vector3 = m.semua[_pencetak].global_position
 	var tahap := 0 if waktu < _tembak - 0.05 else 1
 	var pos: Vector3
 	var liat: Vector3

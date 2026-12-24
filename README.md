@@ -84,8 +84,11 @@ Bisa diganti di **Tim Saya > Gocekan**.
 - **REBUT** berhasil bila bola terjangkau dan tidak tertutup badan lawan. Tombolnya menyala kuning saat bola
   bisa direbut bersih, jingga saat hanya bisa dicolek, dan bertulisan TERTUTUP saat terhalang badan.
 - **SAPU** bersih kalau kaki lebih dulu kena bola. Dari belakang (tombol bertulisan RAWAN) berarti pelanggaran.
-- **Pelanggaran** dihitung per babak dengan titik merah di bawah papan skor. Di kotak sendiri: penalti. Yang keempat
+- **Pelanggaran** dihitung per babak dengan titik merah di bawah papan skor. Di kotak sendiri: penalti. Yang keenam
   dan seterusnya: tendangan bebas dari titik 10 meter.
+- **Kartu kuning** untuk menyapu keras dari belakang, menghentikan serangan, atau melanggar berulang kali.
+- **Kartu merah** untuk menggagalkan peluang gol yang sudah jelas, atau kuning kedua. Pemainnya keluar, dan timnya
+  bermain dengan empat orang selama dua menit atau sampai kebobolan. Sesudah itu cadangan boleh masuk.
 - **Penalti lawan.** Tahan stik ke arah yang kamu pilih; kipermu terbang ke sana.
 - **Gocek** memakai napas. Jenis yang sama tiga kali berturut-turut akan terbaca lawan.
 

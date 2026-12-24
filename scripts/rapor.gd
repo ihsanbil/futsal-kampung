@@ -2,7 +2,7 @@ extends RefCounted
 ## Nilai tiap pemain dalam satu laga, 3 sampai 10. Semua mulai dari 6, lalu naik turun oleh yang mereka lakukan.
 
 const BOBOT := {"gol": 1.0, "umpan_gol": 0.7, "ke_gawang": 0.15, "tepis": 0.4, "sambar": 0.3, "rebut": 0.2, "blok": 0.2, "kecele": 0.15,
-	"oper": 0.04, "direbut": -0.08, "langgar": -0.3, "bobol_kiper": -0.3, "bobol": -0.1, "menang": 0.4, "kalah": -0.2}
+	"oper": 0.04, "direbut": -0.08, "langgar": -0.3, "kuning": -0.4, "merah": -1.5, "bobol_kiper": -0.3, "bobol": -0.1, "menang": 0.4, "kalah": -0.2}
 const BATAS := {"oper": 1.0, "rebut": 1.4, "kecele": 0.9, "direbut": -0.6, "tepis": 2.4}      # sumbangan terbanyak tiap jenis
 
 var _angka := {}               # "tim/urutan di skuad" -> {jenis: berapa kali}

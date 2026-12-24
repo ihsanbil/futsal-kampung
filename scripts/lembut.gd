@@ -18,6 +18,8 @@ const LUNAK_LANTAI := 0.012     # makin besar makin empuk mendaratnya
 const LAYANG := 0.12             # meter
 const REM_TELAPAK := 28.0
 const ULUR := 0.3               # sejauh ini kaki boleh tertinggal sebelum dilepas
+const REBAH := {0: 0.10, 5: 0.10, 7: 0.095, 11: 0.095, 14: 0.09, 17: 0.09}      # tebal badan saat rebah: panggul, kepala, bahu, pinggul
+const EMPUK := 0.008
 const RAPI := 0.10              # berdiri dengan kaki melenceng sejauh ini dirapikan dengan satu langkah kecil
 const LANGKAH_KECIL := 0.30     # detik
 
@@ -205,6 +207,19 @@ func _momentum(sk: Skeleton3D, dt: float) -> void:
 	_baru = mulai
 	_siap = true
 
+## Badan yang jatuh berhenti di lantai: laju jatuhnya tidak membawa bahu, pinggul, atau kepala menembusnya.
+func _tahan_lantai(sk: Skeleton3D) -> void:
+	var pg := sk.get_bone_global_pose(_id[0])
+	if pg.origin.y > 0.7:
+		return
+	var kurang := -1.0
+	for i in REBAH:
+		kurang = maxf(kurang, REBAH[i] - sk.get_bone_global_pose(_id[i]).origin.y)
+	if kurang < -4.0 * EMPUK:
+		return
+	pg.origin.y += EMPUK * log(1.0 + exp(kurang / EMPUK))      # mulai menahan sedikit sebelum menyentuh
+	sk.set_bone_global_pose(_id[0], pg)
+
 func _telapak(sk: Skeleton3D, dt: float) -> void:
 	var G := sk.get_global_transform_interpolated()
 	var Gi := G.affine_inverse()
@@ -230,6 +245,7 @@ func _telapak(sk: Skeleton3D, dt: float) -> void:
 		var pl := sk.get_bone_global_pose(_id[0])
 		pl.origin -= Gi.basis * Vector3(0, _angkat, 0)
 		sk.set_bone_global_pose(_id[0], pl)
+	_tahan_lantai(sk)
 	for i in _kaki.size():
 		var k: Array = _kaki[i]
 		var ujung := G * sk.get_bone_global_pose(k[3]).origin

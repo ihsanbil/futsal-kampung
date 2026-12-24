@@ -1,6 +1,6 @@
 #!/bin/bash
 # tes.sh nama... : periksa salah tulis di semua skrip, lalu jalankan tes yang disebut bersamaan (tanpa layar).
-# Kode 0 berarti lulus. Semua tes: jauh jaga lancar atur otak tapak mulus tangan komentar ulangan aksi aturan gaya tes
+# Kode 0 berarti lulus. Semua tes: jauh jaga lancar atur otak tapak mulus tangan komentar ulangan aksi aturan kartu gaya tes
 . "$(dirname "$0")/_awal.sh"
 o=$(timeout 90 "$GODOT" --headless --path . --import 2>&1 | grep -E "SCRIPT|Parse" -A1 | head -12)
 [ -n "$o" ] && { echo "$o"; exit 1; }

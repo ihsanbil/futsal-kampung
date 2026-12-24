@@ -6,6 +6,8 @@
   "main": "server/index.js",
   "compatibility_date": "2026-06-01",
   "compatibility_flags": ["nodejs_compat"],
+  "routes": [{ "pattern": "haqstudio.my.id", "custom_domain": true }, { "pattern": "www.haqstudio.my.id", "custom_domain": true }],
+  "workers_dev": false,
   "assets": { "directory": ".", "run_worker_first": ["/api/*"] },   // yang boleh tayang didaftar di .assetsignore
   "durable_objects": { "bindings": [{ "name": "GUDANG", "class_name": "Gudang" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Gudang"] }],

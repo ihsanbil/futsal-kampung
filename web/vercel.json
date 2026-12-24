@@ -18,5 +18,12 @@
         }
       ]
     }
+  ],
+  "redirects": [
+    {
+      "source": "/:jalan(.*)",
+      "destination": "https://haqstudio.my.id/:jalan",
+      "permanent": false
+    }
   ]
 }

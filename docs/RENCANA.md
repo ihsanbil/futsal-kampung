@@ -106,14 +106,14 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 ## Web resmi
 - [x] Halaman FUTSAL 27: trailer, main penalti, ganti seragam, tombol unduh
 - [x] Trailer
-- [x] Tayang untuk umum di futsal27.vercel.app
+- [x] Tayang untuk umum (sekarang di haqstudio.my.id, alamat lama dialihkan ke sana)
 - [x] Dirombak total: halamannya jadi lapangan semen kampung, bukan gaya toko game lagi
 - [x] 29 gocekan diperagakan pemain dari gamenya, bisa diputar lambat
 - [x] Menu donasi, modal donasi, dan papan donatur
 - [x] Panel admin: atur donasi, donatur, teks, dan bagian halaman sendiri, dengan pratinjau
 - [x] Ikon menggantikan teks yang tidak perlu
 - [x] Logo Haq Studio dipasang di web dan panel
-- [ ] Web pindah ke Cloudflare dengan domain haqstudio.my.id: kodenya selesai, menunggu akun Cloudflare
+- [x] Web pindah ke Cloudflare dengan domain haqstudio.my.id
 - [ ] Donasi dibuka: menunggu akun Saweria pemilik
 
 ## 1.0.2: karier pemain

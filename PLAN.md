@@ -19,16 +19,17 @@ langsung 1.0 dan berisi layar-layar itu. Kalau gambarnya tidak ada di percakapan
 | Jeda, turun minum, hasil laga | `scripts/papan_laga.gd` | jadi, difoto |
 | Masuk lapangan (lorong) | `scripts/masuk.gd` | jadi, difoto |
 | Turnamen | `scripts/layar/turnamen.gd`; catatan klub `scripts/klub.gd` | jadi, difoto |
-| Tim Saya, edit pemain | `main.gd` `_scr_tim` (lama) | belum |
+| Tim Saya | `scripts/layar/tim.gd`, `logo.gd`, `shaders/kain.gdshaderinc`, `Rupa.seragam` | jadi, difoto |
+| Ubah penampilan (20 wajah, rambut, jenggot, geseran muka) | `scripts/layar/orang.gd`, `rupa.gd` (`WAJAH`, `GESER`, `JAMBANG`), `tools/bikin_pemain.py`, `tools/bake_jauh.gd` | jadi, difoto |
 | Latihan dan Tantangan | `main.gd` `_scr_latihan`, `_scr_tantangan` (lama) | belum |
 | Transfer | - | belum |
 | Toko dan jalur hadiah | layar "toko", sudah ditaut dari menu utama | belum |
 | Lemari piala | layar "lemari", sudah ditaut dari menu utama; pialanya ada di `scripts/piala.gd` | belum |
 
 ## Urutan berikutnya
-1. Tim Saya (sedang dikerjakan), edit pemain, latihan, transfer, toko, lemari piala.
+1. Latihan (sedang dikerjakan), transfer, toko, lemari piala.
 2. Taktik bola mati, tendangan bebas, mabar ikut mengirim wajah dan kemampuan (`Mabar.rapikan`).
-3. Contoh foto wajah baru dikirim ke pemilik dulu sebelum dipakai.
+3. Contoh foto wajah baru sudah dikirim ke pemilik; ubah kalau ada masukan.
 4. Ganti nama jadi FUTSAL 27: `project.godot`, `export_presets.cfg` (nama saja), `tools/bikin_papan.py`, ikon, README, judul di `.github/workflows/apk.yml`,
    lalu gambar ulang `assets/menu/latar.jpg` (`tools/bake_latar.tscn`, `tools/olah_latar.py`).
 5. `tests/foto.gd` dan `tests/tes.gd` masih menyebut layar lama "cepat"; ganti ke "vs" dan "susunan".

@@ -104,7 +104,19 @@ MORF["wajah3"] = wajah(.8 * (RAS["caucasian"] - rata) + .8 * target("head/head-r
 MORF["wajah4"] = wajah(target("nose/nose-scale-horiz-incr") * .7 + target("mouth/mouth-scale-horiz-incr") * .5 + target("head/head-triangular") * .7)
 chubby = sum(a_ * (target(MD + "universal-male-young-%smuscle-maxweight" % m_) - target(MD + "universal-male-young-%smuscle-averageweight" % m_)) for m_, a_ in tiga(.68).items())
 MORF["wajah5"] = wajah(.75 * chubby + .5 * target("head/head-round"))
+# geseran yang bisa diatur sendiri di layar Ubah penampilan: satu arah bernilai +1, lawannya -1
+def dua(*n): return sum(.5 * (target(a + "-" + b_) - target(a + "-" + c)) for a, b_, c in n)
+lr = lambda n, b_, c: [(n.replace("*", s_), b_, c) for s_ in "lr"]
+MORF["rahang"] = 1.5 * wajah(dua(("chin/chin-width", "incr", "decr"), ("chin/chin-bones", "incr", "decr")))
+MORF["dagu"] = .75 * wajah(dua(("chin/chin-height", "incr", "decr"), ("chin/chin-prominent", "incr", "decr")))
+MORF["pipi"] = 1.4 * wajah(dua(*lr("cheek/*-cheek-volume", "incr", "decr"), *lr("cheek/*-cheek-bones", "incr", "decr")))
+MORF["hidung"] = 1.5 * wajah(dua(("nose/nose-scale-horiz", "incr", "decr"), ("nose/nose-volume", "incr", "decr")))
+MORF["mancung"] = 1.15 * wajah(dua(("nose/nose-scale-depth", "incr", "decr"), ("nose/nose-hump", "incr", "decr")))
+MORF["bibir"] = 1.4 * wajah(dua(("mouth/mouth-upperlip-volume", "incr", "decr"), ("mouth/mouth-lowerlip-volume", "incr", "decr"), ("mouth/mouth-scale-horiz", "incr", "decr")))
+ta = hl(.012, .022, dm) * hl(eL[1] + .004, eL[1] + .014, B[:, 1]) * (1 - hl(eL[1] + .045, eL[1] + .07, B[:, 1])) * hl(eL[2] - .05, eL[2] - .02, B[:, 2])
+MORF["alis"] = .8 * dua(("eyebrows/eyebrows-trans", "forward", "backward"), ("eyebrows/eyebrows-trans", "down", "up"), ("eyebrows/eyebrows-angle", "down", "up")) * ta[:, None]
 MORF = {k: v * K for k, v in MORF.items()}
+print("geseran muka (mm)", {k: round(1000 * float(np.linalg.norm(v, axis=1).max()), 1) for k, v in MORF.items()})
 
 # ------------------------------------------------------------------ ukuran badan: geseran titik badan dasar, dipindah ke baju lewat titik terdekat
 def badan_lain(D):
@@ -288,7 +300,8 @@ def ekor():      # simpul bandana di belakang kepala
     t = np.linspace(-1, 1, 5); o.append(pita(np.c_[t * .013, y + 0 * t, z - .006 - .004 * (1 - t ** 2)], np.repeat([[0, 1., 0]], 5, 0), .026 - .008 * np.abs(t), np.repeat([[0, 0, .006]], 5, 0), np.repeat(e[None], 5, 0))); return satu(*o)
 bandana = satu(bandana, ekor()); sandal = satu(sandal_satu(1), sandal_satu(-1)); sandal["pola"] = np.concatenate([sandal_satu(s)["pola"] for s in (1, -1)]); handuk_ = handuk()
 mata = tri(pasang(tempel("eyes_low-poly"))); bulu = tri(pasang(tempel("eyelashes_eyelashes01"))); gigi = tri(pasang(tempel("teeth_teeth_base"))); alis = tri(pasang(tempel("eyebrows_eyebrow008")))
-RAMBUT = {k: tri(pasang(tempel("hair_" + k))) for k in ("short01", "short02", "short03", "short04", "afro01")}
+RAMBUT = {k: tri(pasang(tempel("hair_" + k))) for k in ("short01", "short02", "short03", "short04", "afro01", "culturalibre_hair_02", "rehmanpolanski_hair_bun_brown", "ponytail01")}
+NAMA_RAMBUT = {"culturalibre_hair_02": "sisir01", "rehmanpolanski_hair_bun_brown": "cepol01", "ponytail01": "kuncir01"}
 
 # ------------------------------------------------------------------ satukan titik per (posisi, uv) lalu hitung normal, bayangan sudut, dan tipisnya daging
 def jadi(d, morf=None, halus=None):
@@ -418,7 +431,7 @@ for k in ("Kaus pendek", "Perban", "Sarung", "Bandana", "Sandal"): simpul(k.repl
 skin2 = dict(skin, inverseBindMatrices=G2.a(IBM.astype("f"), "MAT4")); G2.simpan(os.path.join(os.path.dirname(GLB), "perlengkapan.glb"), baru, [ganti[i] for i in G["scenes"][0]["nodes"]], [skin2])
 R2 = Tulis(); rn = []
 for k, d in RAMBUT.items():
-    o = jadi(d); R2.mesh.append({"name": k, "primitives": [R2.prim(o, "Rambut", False)]}); rn.append({"name": k, "mesh": len(R2.mesh) - 1})
+    o = jadi(d); k = NAMA_RAMBUT.get(k, k); R2.mesh.append({"name": k, "primitives": [R2.prim(o, "Rambut", False)]}); rn.append({"name": k, "mesh": len(R2.mesh) - 1})
 R2.simpan(os.path.join(os.path.dirname(GLB), "rambut.glb"), rn, list(range(len(rn))))
 
 # ------------------------------------------------------------------ tekstur
@@ -454,6 +467,21 @@ for t in ja["T"]:
     g_ = ga[np.clip((u[:, 1] * H_).astype(int), 0, H_ - 1), np.clip((u[:, 0] * W_).astype(int), 0, W_ - 1)]; lama_ = lapis[ys[m_], xs[m_]]; lapis[ys[m_], xs[m_]] = np.where((g_[:, 3] > lama_[:, 3])[:, None], g_, lama_)
 aa = nd.gaussian_filter(lapis[..., 3], .7)[..., None]; print("alis texel", int((aa > .3).sum()))
 pakai = nd.binary_dilation(ada, iterations=10)
+# jambang.png: r kumis, g jenggot, b cambang sepanjang rahang; letaknya dihitung dari bibir, hidung, dan telinga
+bobot = lambda *n: sum(np.linalg.norm(target(x), axis=1) for x in n)
+ba, bb = bobot("mouth/mouth-upperlip-volume-incr"), bobot("mouth/mouth-lowerlip-volume-incr"); ba[nB:] = bb[nB:] = 0
+ya, yb = B[ba > .5 * ba.max()], B[bb > .5 * bb.max()]; yh = B[(np.abs(B[:, 0]) < .004) & (B[:, 1] < eL[1]) & (B[:, 1] > ya[:, 1].max())]; pucuk = yh[yh[:, 2].argmax()]
+atas, bawah, sudutm = ya[:, 1].max(), yb[:, 1].min(), np.abs(ya[:, 0]).max(); print("bibir atas", atas.round(4), "bawah", bawah.round(4), "sudut", sudutm.round(4), "pucuk hidung", pucuk.round(4), "mata", eL.round(4))
+bib = np.zeros((len(kepala["X"]), 1)); bib[:len(ba), 0] = np.clip((ba / ba.max() + bb / bb.max()) * 1.6, 0, 1); bib = raster(hasil["kepala"], bib[hasil["kepala"]["asal"]])[0][..., 0]
+hidung_b = pucuk[1] - .010; ax, y, z = np.abs(pos[..., 0]), pos[..., 1], pos[..., 2]; muka_ = ada & (y > 1.40) & (z > -.02)
+kumis = hl(atas - .008 - .50 * ax, atas - .002 - .50 * ax, y) * (1 - hl(hidung_b - .003 - .25 * ax, hidung_b + .003 - .25 * ax, y)) * (1 - hl(sudutm * 1.35, sudutm * 1.75, ax)) * hl(.05, .07, z)
+garis = bawah + .002 + np.clip(1 - (z - .030) / .062, 0, 1) ** 1.5 * (eL[1] - .004 - bawah)          # tepi atas cambang: rendah di dagu, naik ke telinga
+bwh = hl(1.560, 1.582, y - .28 * np.clip(.11 - z, 0, .12)) * (nd.label(muka_)[0] == nd.label(muka_)[0][tuple(np.argwhere(muka_ & (ax < .003) & (np.abs(y - bawah + .01) < .003) & (z > .12))[0])])          # berhenti di bawah rahang, hanya di kulit luar
+samping = (1 - hl(garis - .006, garis + .006, y)) * bwh * hl(-.02, .0, z)
+dagu_ = (1 - hl(bawah - .009, bawah - .002, y)) * (1 - hl(.020, .034, ax)) * bwh * hl(.02, .05, z)
+jb = np.dstack([kumis, dagu_, samping * hl(.022, .036, ax)]) * (muka_ * (1 - bib))[..., None]
+rg = np.random.default_rng(7).normal(size=(L_, L_)); helai_ = nd.gaussian_filter(rg, (2.6, .55)); helai_ = np.clip(.5 + .30 * helai_ / helai_.std(), 0, 1); jb = np.stack([nd.gaussian_filter(jb[..., i], 1.6) for i in range(3)], -1)
+jb = np.clip(jb * (.62 + .62 * helai_[..., None]), 0, 1); Image.fromarray((jb * 255).astype("u1")).resize((1024, 1024), Image.LANCZOS).save(T_ + "jambang.png")
 # foto kulit aslinya bertungkai lebih gelap daripada lengan; disamakan supaya paha tidak tampak seperti memakai stoking
 def daerah(k): return raster(hasil[k], hasil[k]["P"][:, :1])[1]
 d_lengan = daerah("lengan"); d_kaki = daerah("paha") | daerah("betis") | daerah("telapak")
@@ -475,7 +503,7 @@ gambar("outfit_male_casualsuit06_normal.jpg").save(T_ + "kain_n.png")
 gambar("outfit_shoes05.jpg").save(T_ + "sepatu.jpg", quality=93); gambar("eyes_brown.png", "RGB", 512).save(T_ + "mata.jpg", quality=95)
 gambar("eyelashes_eyelashes01.png", "RGBA", 512).save(T_ + "bulu.png"); gambar("teeth_teeth_base.png", "RGB", 512).save(T_ + "gigi.jpg", quality=92)
 for k in RAMBUT:     # warna rambut diatur di permainan; yang disimpan helai terang-gelapnya
-    g_ = np.asarray(gambar("hair_%s.png" % k, "RGBA", 1024), "f") / 255; l_ = g_[..., :3].mean(-1); m_ = g_[..., 3] > .5; a_, b_ = np.percentile(l_[m_], [2, 98]); l_ = np.clip((l_ - a_) / (b_ - a_), 0, 1) * .85 + .15
+    g_ = np.asarray(gambar("hair_%s.%s" % (k, "png" if os.path.exists(ARA + "textures/hair_%s.png" % k) else "jpg"), "RGBA", 1024), "f") / 255; l_ = g_[..., :3].mean(-1); m_ = g_[..., 3] > .5; a_, b_ = np.percentile(l_[m_], [2, 98]); l_ = np.clip((l_ - a_) / (b_ - a_), 0, 1) * .85 + .15
     d_, ix = nd.distance_transform_edt(~m_, return_indices=True); l_ = l_[ix[0], ix[1]]
-    Image.fromarray((np.dstack([l_, l_, l_, g_[..., 3]]) * 255).astype("u1")).save(T_ + "rambut_%s.png" % k)
+    Image.fromarray((np.dstack([l_, l_, l_, g_[..., 3]]) * 255).astype("u1")).save(T_ + "rambut_%s.png" % NAMA_RAMBUT.get(k, k))
 print({f: os.path.getsize(T_ + f) // 1024 for f in sorted(os.listdir(T_)) if not f.endswith(".import")})

@@ -39,6 +39,7 @@ func isi() -> void:
 func _model(r: int, kiri: float, kanan: float, t := {}) -> void:
 	if t.is_empty():
 		t = Data.tim_laga(Data.tim)
+	pemain_di_sini()
 	_berdiri(r, kiri, kanan, t)
 	var g := Control.new()
 	g.gui_input.connect(func(e: InputEvent) -> void:
@@ -130,7 +131,6 @@ func _tab_logo() -> void:
 		_hias()["logo"] = 1 - i
 		ulang(), 92)
 	_model(4, TEPI + 400, w - TEPI - 380)
-	pemain_di_sini()
 
 func _kotak_pilih(kini: bool, ukuran: Vector2, tekan: Callable) -> Button:
 	var b := UI.button("", UI.KUNYIT if kini else Color.WHITE, ukuran)
@@ -214,7 +214,6 @@ func _tab_seragam() -> void:
 	_kanan_seragam()
 	var tl := Data.tim_laga(Data.berseragam(Data.tim, 1 if _kit == 1 else 0))
 	_model(0 if _kit == 2 else 4, TEPI + 400, w - TEPI - 360, tl)
-	pemain_di_sini()
 
 func _kanan_seragam() -> void:
 	var x := w - TEPI - 360
@@ -345,7 +344,6 @@ func _tab_pemain() -> void:
 	_rinci(Rect2(w - TEPI - 380, 150, 380, h - 150 - 118), d[app._orang], mini(app._orang, 99))
 	utama("Ubah penampilan", "", func() -> void: app.show_screen("orang"), Rect2(w - TEPI - 380, h - 98, 380, 74))
 	_model(app._orang, TEPI + 420, w - TEPI - 380, tl)
-	pemain_di_sini()
 
 func _baris_orang(tl: Dictionary, i: int, kini: bool) -> Button:
 	var p: Dictionary = Data.tim["pemain"][i]
@@ -438,7 +436,6 @@ func _tab_latih() -> void:
 		v.add_child(b)
 		v.add_child(garis())
 	_model(4, TEPI + lb, w - TEPI)
-	pemain_di_sini()
 
 # ------------------------------------------------------------------ jurus
 func _tab_jurus() -> void:
@@ -480,7 +477,6 @@ func _tab_jurus() -> void:
 				app.toast("Lepas satu jurus dulu" if buka and petak > 0 else "Terbuka di level %d" % maxi(int(d["level"]), Jenjang.PETAK[0])))
 		g.add_child(b)
 	_model(4, TEPI + lb, w - TEPI)
-	pemain_di_sini()
 
 # ------------------------------------------------------------------ gocekan
 ## Gambar isyarat: stik (lingkaran dengan titik), geseran (panah), atau ketukan beruntun (titik).

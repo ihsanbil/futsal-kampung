@@ -34,16 +34,16 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 - [x] Turun minum dan jeda: statistik, ganti pemain, taktik, ulangan, atur, keluar
 - [x] Hasil laga: skor + pencetak gol + menit, statistik tim, pemain terbaik 3D, XP dan koin beranimasi, cuplikan semua gol, main lagi
 - [x] Turnamen: laga berikutnya, bagan besar + piala, klasemen, target turnamen, pencetak gol semua tim, 5 laga terakhir, statistik pemain. Format 8 tim tetap, turnamen berjalan tidak hilang
-- [ ] Tim Saya: seragam kandang/tandang/kiper, 6 bentuk logo + gambar, 10 motif, sepatu dipilih, 3 gaya nomor, tulisan dada, celana dan kaus kaki bergaris, kain mengilap, acak, kembalikan awal; Latih, Jurus, Gocekan, Selebrasi tetap
-- [ ] Edit pemain: sekitar 20 wajah buatan sendiri (MakeHuman CC0), kumis/jenggot, warna kulit, rambut lebih banyak + warnanya, perlengkapan, selebrasi. Contoh foto dikirim ke pemilik dulu
+- [x] Tim Saya: seragam kandang/tandang/kiper, 6 bentuk logo + gambar, 10 motif, sepatu dipilih, 3 gaya nomor, tulisan dada, celana dan kaus kaki bergaris, kain mengilap, acak, kembalikan awal; Latih, Jurus, Gocekan, Selebrasi tetap
+- [x] Edit pemain: sekitar 20 wajah buatan sendiri (MakeHuman CC0), kumis/jenggot, warna kulit, rambut lebih banyak + warnanya, perlengkapan, selebrasi. Contoh foto dikirim ke pemilik dulu
 - [ ] Latihan: menembak dengan sasaran, penalti, giring zig-zag, belajar gocekan, main bebas, tutorial; nilai C sampai S, rekor, hadiah sekali tiap nilai; Tantangan jadi tab
-- [ ] Data pemain disiapkan untuk transfer: umur, posisi, nilai, klub
+- [x] Data pemain disiapkan untuk transfer: umur, posisi, nilai, klub
 
 ## 1.1
 - [ ] Transfer: daftar, saringan, detail 3D + segi enam, beli, tawar 3 kali, pemain muda, jual (sisa 8 dan 1 kiper), incaran. Koin saja
 - [ ] Lemari piala: piala 3D, rekor klub, riwayat, target klub
 - [ ] Toko dan jalur hadiah gratis, koin saja
-- [ ] Geser bentuk wajah: rahang, pipi, alis, hidung
+- [x] Geser bentuk wajah: rahang, pipi, alis, hidung
 - [ ] Kucing-kucingan, tendangan bebas, taktik bola mati
 
 ## Tidak dibuat (sudah disampaikan)

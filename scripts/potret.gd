@@ -6,21 +6,23 @@ const L := 192
 
 static var _foto := {}         # kunci dandanan -> ImageTexture
 static var _antre := {}        # kunci yang sedang dipotret
+static var _jalan := 0
 
 var gambar: Texture2D
 var latar := Color("3f8fc4")
 var bulat := true
 var tepi := Color("dfe8f4")
+var dekat := false              # kepala memenuhi foto
 var _kunci := ""
 
 ## w: seragam seperti untuk Pemain.dandani, termasuk "Tampil".
 func pasang(w: Dictionary, benih: int) -> void:
-	_kunci = "%d%s" % [benih, var_to_str(w)]
+	_kunci = "%d%s%s" % [benih, dekat, var_to_str(w)]
 	gambar = _foto.get(_kunci)
 	if gambar == null and DisplayServer.get_name() != "headless":
 		if not _antre.has(_kunci):
 			_antre[_kunci] = true
-			_potret(_kunci, w, benih)
+			_potret(_kunci, w, benih, dekat)
 	queue_redraw()
 
 func _process(_dt: float) -> void:
@@ -29,9 +31,12 @@ func _process(_dt: float) -> void:
 		queue_redraw()
 
 ## Statis: layar yang memintanya boleh ditutup selagi fotonya dibuat.
-static func _potret(kunci: String, w: Dictionary, benih: int) -> void:
+static func _potret(kunci: String, w: Dictionary, benih: int, rapat := false) -> void:
 	var pohon := Engine.get_main_loop() as SceneTree
 	var akar := pohon.root
+	while _jalan >= 3:             # bergantian, supaya layar berisi banyak wajah tidak tersendat
+		await pohon.process_frame
+	_jalan += 1
 	var vp := SubViewport.new()
 	vp.size = Vector2i(L, L)
 	vp.own_world_3d = true
@@ -60,8 +65,8 @@ static func _potret(kunci: String, w: Dictionary, benih: int) -> void:
 	m.get_node("Rupa")._kedip_t = 9.0
 	Pemain.pasang_gerakan(m).play("g/diam")
 	var c := Camera3D.new()
-	c.fov = 20
-	c.position = Vector3(0, 1.64, 1.42)
+	c.fov = 14 if rapat else 20
+	c.position = Vector3(0, 1.685 if rapat else 1.64, 1.42)
 	vp.add_child(c)
 	akar.add_child.call_deferred(vp)
 	await vp.ready
@@ -73,6 +78,7 @@ static func _potret(kunci: String, w: Dictionary, benih: int) -> void:
 	img.generate_mipmaps()
 	_foto[kunci] = ImageTexture.create_from_image(img)
 	_antre.erase(kunci)
+	_jalan -= 1
 	vp.queue_free()
 
 func _draw() -> void:

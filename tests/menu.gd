@@ -21,7 +21,7 @@ func _ready() -> void:
 	for l in OS.get_environment("LAYAR").split(","):
 		var a := l.split(":")
 		if a.size() > 1 and App.LAYAR.has(a[0]) and "_kini" in App.LAYAR[a[0]]:
-			App.LAYAR[a[0]]._kini = int(a[1])
+			App.LAYAR[a[0]].set("_bab" if a[0] == "orang" else "_kini", int(a[1]))
 		if a[0] == "vs":
 			app.buka_vs(a[1] if a.size() > 1 and a[1] != "" else "bebas", 4)
 			if a.size() > 2:

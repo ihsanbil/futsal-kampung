@@ -33,7 +33,7 @@ const LATAR := preload("res://assets/menu/latar.jpg")
 const Panggung = preload("res://scripts/panggung.gd")
 const Skuad = preload("res://scripts/skuad.gd")
 const LAYAR := {"beranda": preload("res://scripts/layar/beranda.gd"), "vs": preload("res://scripts/layar/vs.gd"), "susunan": preload("res://scripts/layar/susunan.gd"),
-	"karier": preload("res://scripts/layar/turnamen.gd"), "tim": preload("res://scripts/layar/tim.gd"),
+	"karier": preload("res://scripts/layar/turnamen.gd"), "tim": preload("res://scripts/layar/tim.gd"), "orang": preload("res://scripts/layar/orang.gd"),
 	"atur": preload("res://scripts/layar/atur.gd"), "kontrol": preload("res://scripts/layar/kontrol.gd"),
 	"stik": preload("res://scripts/layar/stik.gd"), "grafis": preload("res://scripts/layar/grafis.gd")}
 const TAB_ATUR := ["Permainan", "Tombol", "Stik", "Grafis"]
@@ -98,7 +98,7 @@ func _mundur() -> void:
 		if _match.state != "end":
 			_match.toggle_pause()
 	elif _last_screen != "beranda":
-		show_screen({"kamera": "atur", "tombol": "kontrol"}.get(_last_screen, "beranda"))
+		show_screen({"kamera": "atur", "tombol": "kontrol", "orang": "tim"}.get(_last_screen, "beranda"))
 	else:
 		Data.simpan()
 		get_tree().quit()

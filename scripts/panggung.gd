@@ -44,6 +44,7 @@ func _ready() -> void:
 		l.rotation_degrees = it[0]
 		l.light_color = it[1]
 		l.light_energy = it[2]
+		l.light_specular = 0.12      # tanpa bayangan, kilap belakang menembus sampai pangkal hidung
 		add_child(l)
 	cam = Camera3D.new()
 	cam.fov = FOV

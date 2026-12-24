@@ -13,7 +13,7 @@ uniform int jenis = 0;          // 0 mata, 1 gigi, 2 sepatu
 void fragment() {
 	vec3 c = lurus4(texture(gambar, UV)).rgb;
 	if (jenis == 0) {
-		ALBEDO = c * 0.72;
+		ALBEDO = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.6) * 0.72;
 		ROUGHNESS = 0.06;
 		SPECULAR = 0.7;
 		// setitik pantulan langit supaya mata terlihat hidup walau di tempat teduh

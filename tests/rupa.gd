@@ -1,6 +1,6 @@
 extends Node3D
 ## Foto studio pemain dari dekat, untuk menilai wajah, kulit, rambut, dan kain. Cepat: tanpa lapangan.
-## KELUAR=berkas.png MODE=badan|wajah|ekspresi|lembar JUMLAH=5 godot --path . res://tests/rupa.tscn
+## KELUAR=berkas.png MODE=badan|wajah|muka|geser|ekspresi|lembar JUMLAH=5 godot --path . res://tests/rupa.tscn
 const Pemain = preload("res://scripts/player.gd")
 const Rupa = preload("res://scripts/rupa.gd")
 func _ready() -> void:
@@ -16,7 +16,7 @@ func _ready() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	we.environment = env
 	add_child(we)
-	for l in [[Vector3(-38, -42, 0), 2.1, Color("ffd9b0"), true], [Vector3(-20, 150, 0), 0.7, Color("a9c4ff"), false]]:
+	for l in [[Vector3(-38, -42, 0), 1.5, Color("ffd9b0"), true], [Vector3(-20, 150, 0), 0.7, Color("a9c4ff"), false]]:
 		var s := DirectionalLight3D.new()
 		s.rotation_degrees = l[0]
 		s.light_energy = l[1]
@@ -47,7 +47,13 @@ func _ready() -> void:
 			var kt: Dictionary = Rupa.seragam(t, i % 5 + (1 if i % 5 == 0 else 0))
 			kt["Tampil"] = {"kaki": 0, "rambut": i % 4, "sepatu": i * 2, "sepatu2": i * 2 + 1, "pola": i % 4}
 			Pemain.dandani(m, kt, i)
-		m.rotation_degrees.y = [0.0, 25.0, 175.0, -20.0, 5.0][i % 5] if mode == "seragam" else [15.0, -25.0, 170.0, 35.0, -8.0, 90.0, 10.0][i % 7] if mode == "badan" else [12.0, -28.0, 5.0, 30.0, -10.0, 60.0, 0.0][i % 7]
+		if mode == "muka":        # wajah yang bisa dipilih; AWAL: nomor pertama
+			var k := i + int(OS.get_environment("AWAL"))
+			Pemain.dandani(m, {"Tampil": {"muka": k, "kulit": k % 8, "rambut": k % 9, "warna_rambut": k % 6, "jambang": k % 8}}, 0)
+		if mode == "geser":       # tiap geseran muka: kiri paling kecil, kanan paling besar
+			var g: String = Rupa.GESER.keys()[(i / 2 + int(OS.get_environment("AWAL"))) % 7]
+			Pemain.dandani(m, {"Tampil": {g: (i % 2) * 100, "kulit": 3, "rambut": 0}}, 0)
+		m.rotation_degrees.y = 18.0 if mode in ["muka", "geser"] else [0.0, 25.0, 175.0, -20.0, 5.0][i % 5] if mode == "seragam" else [15.0, -25.0, 170.0, 35.0, -8.0, 90.0, 10.0][i % 7] if mode == "badan" else [12.0, -28.0, 5.0, 30.0, -10.0, 60.0, 0.0][i % 7]
 		if mode == "ekspresi":
 			m.rotation_degrees.y = 14
 			m.get_node("Rupa").ekspresi = eks[i % eks.size()]

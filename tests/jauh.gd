@@ -12,12 +12,29 @@ func _cek(ok: bool, teks: String) -> void:
 		salah += 1
 		print("GAGAL ", teks)
 
+## Nomor punggung dan tulisan dada berbagi satu gambar: tidak boleh saling masuk ke jatah yang lain.
+func _cetakan() -> void:
+	const Cetak = preload("res://scripts/cetak.gd")
+	_cek(FileAccess.get_file_as_string("res://shaders/cetak.gdshaderinc").count("step(%s, uv.y)" % Cetak.BATAS) == 2, "batas punggung dan dada di shader sama dengan di cetak.gd")
+	for h in 3:
+		for t in [["88", "RANGGA", ""], ["", "", "WARGA"]]:
+			var img: Image = Cetak._tulis(t[0], t[1], t[2], h).get_image()
+			img.clear_mipmaps()
+			img.convert(Image.FORMAT_RGBA8)
+			var y := int(Cetak.BATAS * img.get_height())
+			var kosong := true
+			for b in [y - 5, y - 1, y, y + 5]:
+				for x in img.get_width():
+					kosong = kosong and img.get_pixel(x, b).r < 0.02
+			_cek(kosong, "huruf %d, %s: jalur antara nomor dan tulisan dada kosong" % [h, t])
+
 func _ready() -> void:
 	for map in ["res://shaders", "res://scripts"]:
 		for f in DirAccess.get_files_at(map):
 			if f.get_extension() in ["gd", "gdshader", "gdshaderinc"]:
 				var isi := FileAccess.get_file_as_string(map + "/" + f)
 				_cek(not isi.contains("instance uniform ") and not isi.contains("set_instance_shader"), f + ": instance uniform hanya cukup untuk 16 benda di OpenGL")
+	_cetakan()
 	var root := MODEL.instantiate()
 	add_child(root)
 	var n := 0

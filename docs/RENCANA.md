@@ -105,7 +105,7 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 
 ## Web resmi
 - [x] Halaman FUTSAL 27 bergaya toko game: galeri, main penalti, ganti seragam, tombol unduh
-- [ ] Trailer
+- [x] Trailer
 - [ ] Tayang untuk umum (menunggu izin)
 
 ## 1.0.2: karier pemain

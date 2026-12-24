@@ -52,16 +52,17 @@ langsung 1.0 dan berisi layar-layar itu. Kalau gambarnya tidak ada di percakapan
 | Suara tendangan, operan, pantulan, tiang, jaring, sepatu, penonton, dan musik latar; volumenya diatur sendiri-sendiri | `scripts/suara.gd`, layar `scripts/layar/bunyi.gd`; dirakit `tools/bikin_suara.py` dan `tools/bikin_musik.py` dari rekaman CC0 (daftarnya di CREDITS) | selesai, tes `tests/suara`; belum didengar pemilik |
 | Dua komentator yang saling menyahut: nama pemain, gocekan, skor, waktu, arti gol, saran sesuai cara main | memilih kalimat: `scripts/pengamat.gd`; memutar: `scripts/komentar.gd`; naskah dan perekamnya `tools/komentar/` | selesai, tes `tests/komentar`; belum didengar pemilik |
 | Karier pemain: bikin satu orang, main hanya sebagai dia, minta bola, dinilai tiap laga, naik dari cadangan ke andalan, tawaran klub, musim, penghargaan, timnas, pensiun | aturan musimnya `scripts/legenda.gd`, laganya `scripts/satu_orang.gd` (dibuat bila cfg punya `satu`), layarnya `layar/legenda.gd` dan `legenda_baru.gd` | selesai, tes `tests/legenda`, difoto; belum dicoba pemilik |
-| Web resmi FUTSAL 27: galeri, main penalti, ganti warna seragam, unduh | folder `web/` (tanpa proses bangun) | pratinjau pribadi sudah dilihat pemilik; tayang di Vercel menunggu izin dan rilis 1.0.2 |
+| Trailer 22 detik dari laga sungguhan, potongannya mengikuti ketukan musik | `web/aset/cuplikan.mp4`, sampulnya `cuplikan.jpg` | selesai, dikirim ke pemilik |
+| Bawah nomor punggung kadang ikut tercetak di dada | `cetak.gd` (`BATAS`), `shaders/cetak.gdshaderinc` | dibetulkan, tes `tests/jauh` |
+| Web resmi FUTSAL 27: trailer, galeri, main penalti, ganti warna seragam, unduh | folder `web/` (tanpa proses bangun) | pratinjau pribadi sudah dilihat pemilik; tayang di Vercel menunggu izin dan rilis 1.0.2 |
 
 Kalau klip `terbang_*` berubah, ukur lagi letak bahunya untuk `BAHU` dan `PANGGUL` di `kiper.gd`.
 Sesudah `pemain.glb` berubah: impor, jalankan `tools/bake_gerakan.tscn` (kalau kerangkanya berubah), lalu `tools/bake_jauh.tscn`.
 
 ## Urutan berikutnya
-1. Trailer pendek dari laga sungguhan, lalu masukkan ke galeri web (`web/aset/cuplikan.mp4` dan `cuplikan.jpg`).
-2. Web: foto baru dengan wasit, sebut wasit, kartu, suara, dan komentator; lalu minta izin menayangkan.
-3. APK 1.0.2 (kode 21) dikirim ke pemilik untuk dicoba. Rilis publik menunggu izinnya.
-4. Ditunda: dokumen teknis grafis.
+1. APK 1.0.2 (kode 21) dikirim ke pemilik untuk dicoba. Rilis publik menunggu izinnya.
+2. Web tayang di Vercel sesudah 1.0.2 rilis, dengan izin pemilik.
+3. Ditunda: dokumen teknis grafis.
 
 Tiap bagian yang selesai langsung dicatat di tabel ini dan dicentang di RENCANA.
 

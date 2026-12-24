@@ -19,7 +19,7 @@ func isi() -> void:
 		_pilihan.shuffle()
 		_pilihan.resize(3)
 		_ke = 0
-	kepala("Karier pemain", "Buat pemainmu, mulai dari tim RT")
+	kepala("Karier pemain", "Buat pemainmu")
 	var t := L.sisipkan(L.tim(1, int(_pilihan[_ke])), _draf)
 	_model(int(_draf["posisi"]), TEPI + 400, w - TEPI - 372, Data.tim_laga(t))
 	var v := panel(Rect2(TEPI, 116, 400, h - 116 - 24), "", {}, 9)

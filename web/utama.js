@@ -19,15 +19,19 @@
 
   // --- galeri
   const GAMBAR = [
+    { film: 'aset/cuplikan.mp4', besar: 'aset/cuplikan.jpg', ket: 'Trailer' },
     { besar: 'aset/arena.jpg', ket: 'Arena nasional' },
     { besar: 'aset/gang.jpg', ket: 'Gang sore' },
     { besar: 'aset/gor.jpg', ket: 'GOR' },
     { besar: 'aset/malam.jpg', ket: 'Gang malam' },
+    { besar: 'aset/karier.jpg', ket: 'Karier pemain' },
+    { besar: 'aset/kartu.jpg', ket: 'Kartu merah' },
     { besar: 'aset/menu.jpg', ket: 'Menu utama' },
     { besar: 'aset/tim.jpg', ket: 'Tim Saya' },
     { besar: 'aset/lawan.jpg', ket: 'Pilih lawan' },
   ];
   const diam = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const hemat = diam || (navigator.connection && navigator.connection.saveData);      // jangan memutar sendiri
   let kini = 0;
   $('#jempol').innerHTML = GAMBAR.map((g, i) =>
     `<button data-i="${i}" class="${g.film ? 'film' : ''}" aria-label="${g.ket}"><img src="${g.kecil || g.besar.replace('.jpg', '-kecil.jpg')}" alt="" width="240" height="135"></button>`).join('');
@@ -35,7 +39,7 @@
     kini = (i + GAMBAR.length) % GAMBAR.length;
     const g = GAMBAR[kini];
     $('#layar').innerHTML = g.film
-      ? `<video class="masuk" src="${g.film}" poster="${g.kecil}" muted loop playsinline ${diam ? 'controls' : 'autoplay'}></video>`
+      ? `<video class="masuk" src="${g.film}" poster="${g.besar}" muted loop playsinline ${hemat ? 'preload="none"' : 'autoplay'}></video><button class="bunyi">${hemat ? 'Putar trailer' : 'Nyalakan suara'}</button>`
       : `<img class="masuk" src="${g.besar}" alt="${g.ket}"><figcaption>${g.ket}</figcaption>`;
     $('#layar').style.cursor = g.film ? 'default' : '';
     document.querySelectorAll('#jempol button').forEach((b, n) => b.setAttribute('aria-pressed', n === kini));
@@ -48,6 +52,16 @@
     if (e.key === 'ArrowLeft') tampil(kini - 1, 'papan');
   });
   document.querySelectorAll('[data-geser]').forEach((b) => { b.onclick = () => tampil(kini + +b.dataset.geser, 'klik'); });
+  // ketukan pertama memutar trailer dari awal dengan suara, berikutnya menyenyapkan
+  $('#layar').addEventListener('click', (e) => {
+    const t = e.target.closest('.bunyi');
+    if (!t) return;
+    const v = $('#layar video');
+    v.muted = !v.muted && !v.paused;
+    if (!v.muted) v.currentTime = 0;
+    v.play();
+    t.textContent = v.muted ? 'Nyalakan suara' : 'Matikan suara';
+  });
   let awal = null;
   $('#layar').addEventListener('pointerdown', (e) => { awal = e.clientX; });
   $('#layar').addEventListener('pointerup', (e) => {
@@ -63,12 +77,14 @@
 
   // --- isi game
   const FITUR = [
+    ['karier', 'Karier pemain', 'aset/karier.jpg', 'Buat satu pemain dan main hanya sebagai dia. Mulai dari bangku cadangan tim RT, minta bola, rebut kepercayaan pelatih, lalu dilirik klub besar sampai timnas.', 'Karier pemain'],
     ['berdua', 'Main berdua', 'aset/lawan.jpg', 'Lawan teman di satu layar pakai stik, atau berdua satu tim. Dua HP juga bisa bertanding lewat WiFi atau hotspot, tanpa internet.', 'Main berdua'],
     ['lapangan', 'Empat lapangan', 'aset/malam.jpg', 'Gang sore, gang malam, GOR, dan arena nasional dengan penonton.', '4 lapangan'],
     ['tim', 'Tim sendiri', 'aset/tim.jpg', 'Atur logo, seragam, wajah, rambut, dan sepatu. Beli pemain baru di bursa transfer.', 'Tim sendiri'],
     ['turnamen', 'Dari gang sampai nasional', 'aset/jalan.jpg', 'Lima piala dengan bagan dan klasemen, 30 babak tantangan, dan latihan yang dinilai dari C sampai S.', 'Turnamen'],
     ['gocek', '29 gocekan', 'aset/gang.jpg', 'Dari stepover sampai rainbow flick, ditambah juggling dan tendangan salto.', 'Gocekan'],
-    ['komentar', 'Komentator Indonesia', 'aset/gol.jpg', 'Setiap gol diteriaki komentator, lalu diputar ulang dari beberapa sudut.', 'Komentator'],
+    ['wasit', 'Wasit dan aturan futsal', 'aset/kartu.jpg', 'Dua wasit, kartu kuning dan merah, batas lima pelanggaran, dan aturan empat detik. Kena merah, timmu main empat orang.', 'Aturan futsal'],
+    ['komentar', 'Dua komentator', 'aset/gol.jpg', 'Mereka saling menyahut, menyebut nama pemain, gocekan, skor, dan sisa waktu. Setiap gol diputar ulang dari beberapa sudut.', 'Komentator'],
   ];
   $('#fitur').innerHTML = FITUR.map(([id, n, g, t]) => `<article class="fitur" id="f-${id}"><img src="${g}" alt="" loading="lazy" width="1280" height="720"><div><h3>${n}</h3><p>${t}</p></div></article>`).join('');
   $('#tanda').innerHTML = FITUR.map((f) => `<button data-f="${f[0]}">${f[4]}</button>`).join('');
@@ -91,12 +107,12 @@
   ];
   $('#ringkas').innerHTML = R.map(([d, t]) => `<li><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${d}"/></svg>${t}</li>`).join('');
   $('#baru').innerHTML = [
-    'Badan pemain dibentuk ulang: tegak, simetris, dan berotot seperti atlet futsal',
-    'Kiper terbang dengan dua tangan ke bola, rendah maupun tinggi',
-    'Celana menyatu dengan paha, nomor dan nama menyatu dengan kaus',
-    'Lari, rem, belok, dribel, dan rebutan jauh lebih luwes',
-    'Kiper bisa kamu gerakkan begitu memegang bola',
-    'Letak tombol mengikuti kebiasaan game bola lain',
+    'Karier pemain: dari cadangan tim RT sampai timnas',
+    'Dua wasit di lapangan, dengan kartu kuning dan merah',
+    'Dua komentator yang saling menyahut',
+    'Musik, sorakan penonton, dan suara tendangan yang baru',
+    'Badan pemain dibentuk ulang: tegak, simetris, dan berotot',
+    'Kiper terbang dengan dua tangan ke bola',
   ].map((t) => `<li>${t}</li>`).join('');
 
   // --- cek HP

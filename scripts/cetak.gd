@@ -5,6 +5,7 @@ const Logo = preload("res://scripts/logo.gd")
 const HURUF := [preload("res://assets/font/BowlbyOne-Regular.ttf"), preload("res://assets/font/barlow-semi-condensed-latin-800-italic.woff2"), preload("res://assets/font/barlow-latin-700-normal.woff2")]
 const LUAS := 0.4            # meter; selebar ini punggung yang digambar
 const ATAS := 1.50
+const BATAS := 0.864         # di gambar: di atas ini punggung, di bawahnya dada; sama dengan di shader
 const TURUN_DADA := 0.14     # tulisan dada digambar sejauh ini di bawah letak aslinya
 static var _jadi := {}       # isi -> ImageTexture
 static var _logo := {}
@@ -39,7 +40,7 @@ static func _tulis(nomor: String, nama: String, teks: String, h: int) -> Texture
 	img.fill(Color.BLACK)
 	var besar := 1.0 if h == 0 else 1.22
 	var tebal := 0.156 if h != 2 else 0.25
-	_baris(img, nomor, HURUF[h], 1.262, 0.215 * besar, 0.30, tebal)
+	_baris(img, nomor, HURUF[h], 1.264, 0.215 * [1.0, 1.15, 1.12][h], 0.30, tebal)      # kakinya di atas BATAS, supaya tidak ikut tercetak di dada
 	_baris(img, nama, HURUF[h], 1.408, 0.062 * besar, 0.29, tebal)
 	_baris(img, teks, HURUF[1 if h == 1 else 2], 1.265 - TURUN_DADA, 0.052, 0.27, 0.24)
 	img.convert(Image.FORMAT_L8)

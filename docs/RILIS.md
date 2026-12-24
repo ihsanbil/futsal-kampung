@@ -8,6 +8,7 @@ Unduh file APK di bawah, lalu pasang di HP atau tablet Android (7.0 ke atas, RAM
 - Bahu, siku, dan ketiak tetap berisi saat tangan diangkat
 - Celana menyatu dengan paha, nomor dan nama menyatu dengan kaus
 - Lengan rileks saat berdiri
+- Nomor punggung tidak lagi ikut tercetak sedikit di dada
 - Kiper terbang dengan dua tangan ke bola, rendah maupun tinggi
 - Teman yang diminta menekan sekarang memotong jalan lawan
 

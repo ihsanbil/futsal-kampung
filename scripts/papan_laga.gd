@@ -551,7 +551,7 @@ func _xp(v: Control, x: Dictionary) -> void:
 				sudah[0] = true
 				kiri.text = "Naik ke level %d!" % int(x["level1"])
 				kiri.add_theme_color_override("font_color", UI.EMAS)
-				Suara.main("sorak", 0.6), 0.4, 1.2])
+				Suara.main("naik", 1.0), 0.4, 1.2])
 	if naik:
 		var isi_: Array = (x["terbuka"] as Array).duplicate()
 		isi_.append("+%d koin" % int(x["koin"]))

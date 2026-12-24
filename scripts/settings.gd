@@ -27,7 +27,11 @@ var ganti_otomatis := 1  # pindah pemain sendiri saat bertahan: 0 mati, 1 sedang
 var pindahan := false
 var tangga := 0          # anak tangga terakhir lancar.gd
 var suara := true
+var keras_musik := 2        # urutan Suara.TINGKAT: mati, kecil, sedang, penuh
+var keras_efek := 3
+var keras_penonton := 3
 var komentar := true      # komentator laga
+var komentar_ramai := true      # false: hanya momen besar
 var ulangan := true       # tayangan ulang sesudah gol
 var kamera := 0           # urutan Kamera.NAMA: siaran, atas, lebar, belakang
 var kam_tinggi := 0       # -5 sampai 5
@@ -114,6 +118,9 @@ func load_settings() -> void:
 	kam_sudut = clampi(int(c.get_value("main", "kam_sudut", 0)), -5, 5)
 	suara = bool(c.get_value("main", "suara", true))
 	komentar = bool(c.get_value("main", "komentar", true))
+	komentar_ramai = bool(c.get_value("main", "komentar_ramai", true))
+	for k in ["keras_musik", "keras_efek", "keras_penonton"]:
+		set(k, clampi(int(c.get_value("main", k, get(k))), 0, 3))
 	ulangan = bool(c.get_value("main", "ulangan", true))
 	show_fps = bool(c.get_value("main", "show_fps", false))
 	nama_pemain = clampi(int(c.get_value("main", "nama_pemain", 1)), 0, 3)
@@ -134,7 +141,7 @@ func save_settings() -> void:
 		var p: Vector2 = letak.get(n, Vector2(-1, -1))
 		c.set_value("tombol", n, Vector3(p.x, p.y, besar.get(n, 1.0)))
 	c.set_value("main", "ganti_otomatis", ganti_otomatis)
-	for k in ["vs", "petunjuk_pad", "stik_diam", "tembus", "pad_tombol"]:
+	for k in ["vs", "petunjuk_pad", "stik_diam", "tembus", "pad_tombol", "keras_musik", "keras_efek", "keras_penonton"]:
 		c.set_value("main", k, get(k))
 	for k in KUNCI_GRAFIS:
 		c.set_value("grafis", k, get(k))
@@ -146,6 +153,7 @@ func save_settings() -> void:
 	c.set_value("main", "suara", suara)
 	c.set_value("main", "ulangan", ulangan)
 	c.set_value("main", "komentar", komentar)
+	c.set_value("main", "komentar_ramai", komentar_ramai)
 	c.set_value("main", "show_fps", show_fps)
 	c.set_value("main", "nama_pemain", nama_pemain)
 	c.set_value("main", "level", level)

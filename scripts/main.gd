@@ -35,12 +35,12 @@ const Skuad = preload("res://scripts/skuad.gd")
 const LAYAR := {"jalan": preload("res://scripts/layar/jalan.gd"), "beranda": preload("res://scripts/layar/beranda.gd"), "vs": preload("res://scripts/layar/vs.gd"), "susunan": preload("res://scripts/layar/susunan.gd"),
 	"karier": preload("res://scripts/layar/turnamen.gd"), "latihan": preload("res://scripts/layar/latihan.gd"), "transfer": preload("res://scripts/layar/transfer.gd"), "toko": preload("res://scripts/layar/toko.gd"), "mabar": preload("res://scripts/layar/mabar.gd"), "lemari": preload("res://scripts/layar/lemari.gd"), "tim": preload("res://scripts/layar/tim.gd"), "orang": preload("res://scripts/layar/orang.gd"),
 	"atur": preload("res://scripts/layar/atur.gd"), "kontrol": preload("res://scripts/layar/kontrol.gd"),
-	"stik": preload("res://scripts/layar/stik.gd"), "grafis": preload("res://scripts/layar/grafis.gd")}
-const TAB_ATUR := ["Permainan", "Tombol", "Stik", "Grafis"]
+	"stik": preload("res://scripts/layar/stik.gd"), "grafis": preload("res://scripts/layar/grafis.gd"), "bunyi": preload("res://scripts/layar/bunyi.gd")}
+const TAB_ATUR := ["Permainan", "Tombol", "Stik", "Grafis", "Suara"]
 var stik_menunggu := ""      # fungsi stik yang sedang menunggu tombol barunya
 
 func buka_atur(i: int) -> void:
-	show_screen(["atur", "kontrol", "stik", "grafis"][i])
+	show_screen(["atur", "kontrol", "stik", "grafis", "bunyi"][i])
 
 ## Main bebas sebentar untuk merasakan tombolnya, lalu kembali ke layar pengaturannya.
 func coba_kontrol(kembali: String) -> void:
@@ -250,6 +250,7 @@ func show_screen(n: String) -> void:
 		if Mabar.peran != "" or Mabar.ruang.size() > 0:
 			Mabar.tutup()
 	Data.simpan()
+	Suara.musik("menu")
 	if _match != null:
 		_match.queue_free()
 		_match = null
@@ -845,6 +846,7 @@ func start_match(cfg: Dictionary) -> void:
 	var masuk = null
 	if cfg.get("mode", "laga") == "laga" and not cfg.has("coba") and not cfg.has("jaringan") and not cfg.has("ulang") and not cfg.get("auto", false):
 		cfg["masuk"] = true
+		Suara.musik("masuk")
 		masuk = Masuk.new()
 		masuk.tim = cfg["tim"]
 		masuk.judul = String(cfg.get("judul", "Laga persahabatan"))
@@ -858,6 +860,7 @@ func start_match(cfg: Dictionary) -> void:
 			return
 	else:
 		cfg.erase("masuk")
+		Suara.musik("")
 	var m = Match.new(cfg)
 	m.keluar.connect(_on_keluar)
 	add_child(m)

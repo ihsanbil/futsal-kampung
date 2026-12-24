@@ -345,7 +345,7 @@ func beres(apa: String) -> void:
 	_jeda = 1.3
 	m.drill_score += 1
 	m.hud.show_msg("Bagus!", UI.EMAS, 1.0)
-	Suara.main("sorak", 0.25)
+	Suara.main("naik", 0.6)
 
 func _buat_papan() -> void:
 	var p := PanelContainer.new()
@@ -456,7 +456,8 @@ func gol() -> void:
 		m.drill_score += 1
 		m.hud.show_msg("GOL!", UI.EMAS, 1.2)
 		Efek.confetti(m, Vector3(m.HX - 2.0, 0, 0))
-		Suara.main("sorak", 0.5)
+		Suara.main("jaring", 0.9, 1.0, m.ball.global_position)
+		Suara.main("sorak", 0.6)
 		_jeda = 1.2
 		m.state = "reset"
 		m.state_t = 0.0
@@ -478,7 +479,7 @@ func langkah(dt: float) -> void:
 				_kena = true
 				m.ball.linear_velocity = -m.ball.linear_velocity * 0.3 + Vector3(0, 1.5, 0)
 				p.aksi("blok")
-				Suara.main("pantul", 0.6)
+				Suara.main("jatuh", 0.8, 1.2, b)
 	if m.state != "play":
 		return
 	if m.mode in ["giring", "rondo", "gocek"]:
@@ -492,7 +493,7 @@ func langkah(dt: float) -> void:
 		"giring":
 			if m.flat_dist(m.ball.global_position, _titik) < ([1.0, 0.95, 0.8][tingkat]):
 				m.drill_score += 1
-				Suara.main("klik", 0.8)
+				Suara.main("koin", 0.7)
 				Efek.kick_flash(m, _titik + Vector3(0, 0.3, 0))
 				_ke += _arah
 				if _ke < 0 or _ke >= _kerucut.size():

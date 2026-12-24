@@ -811,7 +811,17 @@ func maju_fase(dt: float) -> void:
 	var yaw := facing.signed_angle_to(_niat_arah, Vector3.UP) if _niat_arah.length() > 0.1 else 0.0
 	if padan.langkah(dt, vb, niat, yaw, _yaw_rate, _hadap_ada and tegang > 0.45, rotation.y) and lembut != null:
 		lembut.picu(11.0)
+		if Suara.dalam_gedung and flat_speed() > 3.4 and dekat_bola():
+			Suara.main("decit", randf_range(0.4, 1.0), randf_range(0.9, 1.12), global_position)
+	var tadi := gait_phase
 	gait_phase = padan.fase()
+	# kaki menapak dua kali tiap putaran langkah
+	if (gait_phase < tadi - 0.5 or tadi < 0.5 and gait_phase >= 0.5) and flat_speed() > 2.4 and dekat_bola():
+		Suara.main("langkah", clampf(flat_speed() / 7.5, 0.3, 1.0), randf_range(0.9, 1.1), global_position)
+
+## Langkah pemain yang jauh dari bola tidak perlu dibunyikan.
+func dekat_bola() -> bool:
+	return tampak and game != null and game.ball != null and global_position.distance_squared_to(game.ball.global_position) < 20.0
 
 func _update_anim(dt: float) -> void:
 	if tree == null or game == null:

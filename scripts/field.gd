@@ -197,7 +197,7 @@ static func box(parent: Node, size: Vector3, pos: Vector3, m: Material) -> MeshI
 	parent.add_child(mi)
 	return mi
 
-static func static_box(parent: Node, size: Vector3, pos: Vector3) -> void:
+static func static_box(parent: Node, size: Vector3, pos: Vector3, bunyi: String) -> void:
 	var sb := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var sh := BoxShape3D.new()
@@ -206,6 +206,7 @@ static func static_box(parent: Node, size: Vector3, pos: Vector3) -> void:
 	sb.add_child(cs)
 	sb.position = pos
 	sb.collision_layer = 1
+	sb.set_meta("bunyi", bunyi)
 	parent.add_child(sb)
 
 static func tulis(parent: Node, t: String, pos: Vector3, tinggi: float, w: Color, tepi := Color(0, 0, 0, 0), putar_y := 0.0, putar_x := 0.0) -> Label3D:
@@ -262,6 +263,7 @@ static func build(root: Node3D, light_quality := 1, venue := "arena") -> void:
 	var gcs := CollisionShape3D.new()
 	gcs.shape = WorldBoundaryShape3D.new()
 	ground.add_child(gcs)
+	ground.set_meta("bunyi", "pantul")
 	ground.collision_layer = 1
 	arena.add_child(ground)
 	for s in [-1.0, 1.0]:
@@ -383,7 +385,7 @@ static func _goal(parent: Node, s: float, tua := false) -> void:
 		p.material_override = post_m
 		p.position = Vector3(gx, (GOAL_H + 0.05) * 0.5, z)
 		parent.add_child(p)
-		static_box(parent, Vector3(0.1, GOAL_H + 0.1, 0.1), Vector3(gx, GOAL_H * 0.5, z))
+		static_box(parent, Vector3(0.1, GOAL_H + 0.1, 0.1), Vector3(gx, GOAL_H * 0.5, z), "tiang")
 	var bar := MeshInstance3D.new()
 	var bc := CylinderMesh.new()
 	bc.top_radius = 0.05
@@ -394,7 +396,7 @@ static func _goal(parent: Node, s: float, tua := false) -> void:
 	bar.position = Vector3(gx, GOAL_H + 0.02, 0)
 	bar.rotation.x = PI / 2
 	parent.add_child(bar)
-	static_box(parent, Vector3(0.1, 0.1, GOAL_HW * 2 + 0.2), Vector3(gx, GOAL_H + 0.02, 0))
+	static_box(parent, Vector3(0.1, 0.1, GOAL_HW * 2 + 0.2), Vector3(gx, GOAL_H + 0.02, 0), "tiang")
 	# jaring: rangka belakang miring, benang mengendur di antaranya
 	var jr := ShaderMaterial.new()
 	jr.shader = JARING
@@ -449,9 +451,9 @@ static func _goal(parent: Node, s: float, tua := false) -> void:
 			wl.position = w
 			parent.add_child(wl)
 	for z in [-GOAL_HW, GOAL_HW]:
-		static_box(parent, Vector3(GOAL_DEPTH, GOAL_H, 0.1), Vector3(s * (HX + GOAL_DEPTH * 0.5 + 0.05), GOAL_H * 0.5, z + signf(z) * 0.05))
-	static_box(parent, Vector3(0.2, GOAL_H, GOAL_HW * 2 + 0.2), Vector3(s * (HX + GOAL_DEPTH + 0.1), GOAL_H * 0.5, 0))
-	static_box(parent, Vector3(GOAL_DEPTH, 0.1, GOAL_HW * 2 + 0.2), Vector3(s * (HX + GOAL_DEPTH * 0.5), GOAL_H + 0.05, 0))
+		static_box(parent, Vector3(GOAL_DEPTH, GOAL_H, 0.1), Vector3(s * (HX + GOAL_DEPTH * 0.5 + 0.05), GOAL_H * 0.5, z + signf(z) * 0.05), "jaring")
+	static_box(parent, Vector3(0.2, GOAL_H, GOAL_HW * 2 + 0.2), Vector3(s * (HX + GOAL_DEPTH + 0.1), GOAL_H * 0.5, 0), "jaring")
+	static_box(parent, Vector3(GOAL_DEPTH, 0.1, GOAL_HW * 2 + 0.2), Vector3(s * (HX + GOAL_DEPTH * 0.5), GOAL_H + 0.05, 0), "jaring")
 
 ## Selembar jaring berpetak dari empat sudut. COLOR.r = kebebasan bergerak: nol di tepi, penuh di tengah.
 static func _lembar_jaring(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, nx: int, ny: int) -> void:

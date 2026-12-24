@@ -81,11 +81,19 @@ static func bahan(n: int) -> StandardMaterial3D:
 		_bahan[n] = m
 	return _bahan[n]
 
-func _pantul(_b: Node) -> void:
-	var v := linear_velocity.length()
-	if holder == null and v > 3.0 and _t - _pantul_t > 0.12:
+## Bola mengenai lantai, tiang gawang, atau dinding.
+func _pantul(b: Node) -> void:
+	if holder != null or _t - _pantul_t < 0.09:
+		return
+	var v := linear_velocity
+	var bunyi: String = b.get_meta("bunyi", "papan")
+	if bunyi == "pantul":
+		if absf(v.y) > 0.7:
+			_pantul_t = _t
+			Suara.main("pantul", clampf(absf(v.y) / 5.0, 0.12, 1.0), randf_range(0.94, 1.08), global_position)
+	elif v.length() > 1.5:
 		_pantul_t = _t
-		Suara.main("pantul", clampf(v / 22.0, 0.1, 0.8), randf_range(0.9, 1.15))
+		Suara.main(bunyi, clampf(v.length() / 12.0, 0.25, 1.0), randf_range(0.96, 1.05), global_position)
 
 func place(pos: Vector3) -> void:
 	holder = null
@@ -157,6 +165,8 @@ func _physics_process(dt: float) -> void:
 	var paksa: bool = _arah_sentuh == Vector3.ZERO or absf(belok) > 0.64
 	if paksa or (sisa > 0.75 and _sisa < 0.25):
 		_arah_sentuh = p.facing
+		if spd > 1.2:
+			Suara.main("sentuh", clampf(0.35 + spd / 9.0, 0.0, 1.0), randf_range(0.93, 1.08), global_position)
 		if spd > 1.5 and global_position.y < R + 0.03:
 			linear_velocity.y = randf_range(0.25, 0.4) + spd * (0.055 if Medan.aktif else 0.025)
 		_pilih_sentuh(p, spd, belok if paksa else 0.0)

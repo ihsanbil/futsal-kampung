@@ -13,10 +13,6 @@ func isi() -> void:
 		Settings.half_minutes = [2, 3, 5][i]
 		_simpan())
 	_baris(v, "Ganti pemain saat bertahan", ["Manual", "Otomatis", "Cepat"], "ganti_otomatis")
-	pilihan(v, "Suara", ["Mati", "Efek saja", "Komentator"], (2 if Settings.komentar else 1) if Settings.suara else 0, func(i: int) -> void:
-		Settings.suara = i > 0
-		Settings.komentar = i != 1
-		_simpan())
 	_baris(v, "Ulangan gol", ["Mati", "Nyala"], "ulangan")
 	_baris(v, "Nama pemain", ["Mati", "Aktif", "Timku", "Semua"], "nama_pemain")
 	_baris(v, "Tampilkan fps", ["Tidak", "Ya"], "show_fps")

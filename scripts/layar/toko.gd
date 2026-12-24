@@ -99,7 +99,7 @@ func _jalur() -> void:
 func _ambil(i: int) -> void:
 	_kabar = Toko.ambil(i)
 	if _kabar != "":
-		Suara.main("sorak", 0.4)
+		Suara.main("naik", 0.8)
 	_hal = -1
 	ulang()
 
@@ -184,7 +184,7 @@ func _paket(i: int, r: Rect2) -> void:
 			return
 		tanya("Beli %s?" % p[0], "%s. Harganya %d koin." % [", ".join((p[1] as Array).map(_nama_hadiah)), hg], "Beli", func() -> void:
 			if Toko.beli_paket(i):
-				Suara.main("sorak", 0.4)
+				Suara.main("koin", 0.8)
 			ulang()))
 
 # ------------------------------------------------------------------ perlengkapan
@@ -231,7 +231,7 @@ func _rak() -> void:
 		if ada:
 			Toko.pasang(_pilih)
 		elif Toko.beli(_pilih):
-			Suara.main("sorak", 0.4)
+			Suara.main("koin", 0.8)
 		ulang(), Rect2(x + 14, h - 100, lk - 28, 62))
 	u.disabled = not bisa
 	u.modulate.a = 1.0 if bisa else 0.55

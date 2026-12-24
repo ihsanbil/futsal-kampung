@@ -19,7 +19,8 @@ Dibuat oleh **Bilhaqtech**. TikTok, Instagram, YouTube: **Bilhaqtv**
 - Toko dan 30 tingkat hadiah, semua dari koin hasil main. Tidak ada pembelian uang asli
 - 4 lapangan: gang sore, gang malam, GOR, dan arena
 - 29 gocekan, juggling, dan tendangan salto
-- Komentator berbahasa Indonesia
+- Dua komentator berbahasa Indonesia yang menyebut nama pemain, gocekan, dan skor, lalu memberi saran
+- Musik, sorakan penonton, dan suara lapangan yang mengikuti jalannya laga
 - Tombol layar bisa ditata sendiri, atau main pakai stik Bluetooth dan USB
 - Tayangan ulang gol, 8 selebrasi, dan nilai tiap pemain
 - Logo, seragam, wajah, rambut, dan sepatu bisa diatur sendiri

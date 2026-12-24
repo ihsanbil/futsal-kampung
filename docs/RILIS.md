@@ -13,6 +13,11 @@ Unduh file APK di bawah, lalu pasang di HP atau tablet Android (7.0 ke atas, RAM
 - Kena merah? Timmu main empat orang selama dua menit atau sampai kebobolan
 - Tembakan penuh di lapangan gang tidak lagi kadang menyusur tanah
 
+- Sekarang ada dua komentator. Mereka menyebut nama pemainmu, nama gocekanmu, skor, dan sisa waktu, lalu memberi saran sesuai cara mainmu
+- Suara baru untuk tendangan, operan, tiang, jaring, sepatu, dan penonton
+- Musik di menu, di lorong, dan saat laga selesai
+- Volume musik, bola, penonton, dan komentator bisa diatur sendiri-sendiri
+
 **Dari 1.0.1**
 
 - Perjalanan: satu jalan dari gang sampai legenda, berisi latihan, tantangan, dan piala

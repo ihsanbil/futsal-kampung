@@ -8,13 +8,24 @@
 - Ekspresi wajah dan target bentuk badan: MakeHuman/MPFB, CC0 1.0, lewat paket pip anny (NAVER, Apache 2.0).
 - Motif jersey dan efek dibuat sendiri.
 - Gerakan pemain: sebagian dari rekaman gerak CMU (lihat bawah), sisanya dibuat sendiri (tools/bake_gerakan.gd).
-- Efek suara dibuat sendiri dengan sintesis (tools/bikin_suara.py).
-- Suara komentator dibuat dengan ElevenLabs (https://elevenlabs.io), suara "Gilang - Punchy and Raspy". Dibuat dengan akun gratis: hanya untuk pemakaian nonkomersial.
+- Efek suara, penonton, dan musik: dirakit dari rekaman CC0, lihat daftar di bawah.
+- Komentator Gilang dibuat dengan ElevenLabs (https://elevenlabs.io), suara "Gilang - Punchy and Raspy". Dibuat dengan akun gratis: hanya untuk pemakaian nonkomersial.
+- Komentator kedua dibacakan mesin suara Supertonic 3 (Supertone Inc., kode berlisensi MIT, model Open RAIL-M) lewat sherpa-onnx (Apache 2.0), dari naskah tools/komentar/naskah.py.
 - Huruf judul: Bowlby One, Vernon Adams, SIL Open Font License 1.1 (assets/font/OFL-BowlbyOne.txt).
 - Huruf isi: Plus Jakarta Sans, Tokotype, SIL Open Font License 1.1 (assets/font/OFL-PlusJakartaSans.txt).
 - Gerak jari tangan: Handcraft, Copyright (c) 2026 Kevin Ngo, lisensi MIT (assets/LISENSI-Handcraft.txt, https://github.com/kevintngo/handcraft).
   Dipindahkan ke kerangka pemain dengan tools/bake_tangan.gd.
 - Engine: Godot Engine (MIT).
+
+## Suara dan musik (`assets/suara/`, `assets/musik/`)
+
+Semua bahannya rekaman CC0 1.0 (domain publik), dirakit dengan `tools/bikin_suara.py` dan `tools/bikin_musik.py`:
+
+- Alat musik: Versilian Community Sample Library (https://github.com/sgossner/VCSL) dan VSCO 2 Community Edition (https://github.com/sgossner/VSCO-2-CE), Versilian Studios
+- Tendangan, bola, dan badan dari freesound.org: 515908 (padpad), 521825 (purchasing102), 816823 (Luisa_Sanchez), 543179 (1skyland), 514989 (ToastHatter), 504617 (NeoSpica), 514640, 543167, 445673, 346694, 395331, 264378
+- Penonton dari freesound.org: 829456 (Philipp Feit), 528799 (D.jones), 494362 (Sandermotions), 324892, 264291 (joedeshon), 484513 (neilraouf), 488472 (IENBA), 678540
+- Dari opengameart.org: "100 CC0 metal and wood SFX" (rubberduck), "Footsteps" (GboxMikeFozzy), "Applause in a large hall or church" (eXpl0it3r)
+- Decit sepatu dan desir jaring dibuat dengan sintesis
 
 ## Gerak pemain (`assets/gerakan.res`, `tools/rekaman.json`)
 

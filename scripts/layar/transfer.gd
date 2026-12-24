@@ -322,7 +322,7 @@ func _menawar(v: Control, o: Dictionary, asal: int, h: int) -> void:
 		match hasil:
 			"setuju":
 				_kabar = "Mereka setuju %d koin!" % n
-				Suara.main("sorak", 0.3)
+				Suara.main("koin", 0.7)
 			"tawar":
 				_kabar = "Belum cukup. Mereka mau %d." % Bursa.minta(o["kunci"], asal)
 			_:
@@ -335,7 +335,7 @@ func _jadi(o: Dictionary, h: int) -> void:
 	if Bursa.beli(o, h):
 		_kabar = ""
 		_pilih = ""
-		Suara.main("sorak", 0.6)
+		Suara.main("naik", 0.9)
 		app._orang = Data.tim["pemain"].size() - 1
 		ulang()
 		app._screen.tanya("%s bergabung!" % o["p"]["nama"], "Dia masuk cadangan. Atur tempatnya di Susunan atau Tim saya.", "Lihat", func() -> void:

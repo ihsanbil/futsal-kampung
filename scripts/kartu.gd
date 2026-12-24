@@ -110,6 +110,7 @@ func beri(p, jenis: String, alasan: String) -> void:
 		m.rapor.catat(p, n)
 	kini = {"p": p, "jenis": jenis, "alasan": alasan}
 	Mabar.kabar("kartu", [m.semua.find(p), jenis, alasan])
+	m._amati("kartu", p.team, p, jenis)
 
 # ------------------------------------------------------------------ adegan kartu
 ## Dari mana wasit berdiri dan dari sisi mana kamera melihat, supaya tidak terhalang orang lain dan tidak menembus papan.
@@ -209,6 +210,7 @@ func sorot(arah: Vector3, sisi: float) -> void:
 				if m.flat_dist(ke, o.global_position) > 0.3:
 					o.taruh(ke, (p.global_position - ke).normalized())
 	m.wasit.tunjukkan(p, kini["jenis"], arah)
+	m._seru("cemooh" if p.team == m.timku and not m.berdua else "tepuk", 0.7)
 	m._update_camera(100.0)
 
 func selesai() -> void:

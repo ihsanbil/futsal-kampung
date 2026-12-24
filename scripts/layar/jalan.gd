@@ -161,7 +161,7 @@ func _peti(r: Rect2) -> void:
 		var u := UI.button("Ambil", UI.EMAS, Vector2(130, 52), 20)
 		u.pressed.connect(func() -> void:
 			var n := Jalan.ambil_peti(_kini)
-			Suara.main("sorak", 0.6)
+			Suara.main("naik", 0.9)
 			ulang()
 			app.toast("+%d koin" % n))
 		a.add_child(u)

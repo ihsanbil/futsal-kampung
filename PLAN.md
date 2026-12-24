@@ -49,19 +49,20 @@ langsung 1.0 dan berisi layar-layar itu. Kalau gambarnya tidak ada di percakapan
 | Wasit membawa bola di lorong: bola di depan pinggul, tiap jari menekuk sampai menyentuh bola | `scripts/jinjing.gd`, dipasang `masuk.gd`; sikap jari "Lemas" dan "Kartu" dari `tools/bake_jepit.gd` | selesai, difoto |
 | Ayunan tangan kiri dan kanan sama saat jalan dan lari; badan yang rebah tidak menembus lantai | `tools/bake_gerakan.gd` (`_setangkup`, `_rapatkan_lengan`), `lembut.gd` (`_tahan_lantai`) | selesai, tes `terbang`, `tapak` |
 | Tendangan naik kadang menyusur tanah di lapangan gang (daya naiknya tertimpa retakan semen) | `ball.gd` (`_semen_kasar`) | dibetulkan, tes `aturan` |
+| Suara tendangan, operan, pantulan, tiang, jaring, sepatu, penonton, dan musik latar; volumenya diatur sendiri-sendiri | `scripts/suara.gd`, layar `scripts/layar/bunyi.gd`; dirakit `tools/bikin_suara.py` dan `tools/bikin_musik.py` dari rekaman CC0 (daftarnya di CREDITS) | selesai, tes `tests/suara`; belum didengar pemilik |
+| Dua komentator yang saling menyahut: nama pemain, gocekan, skor, waktu, arti gol, saran sesuai cara main | memilih kalimat: `scripts/pengamat.gd`; memutar: `scripts/komentar.gd`; naskah dan perekamnya `tools/komentar/` | selesai, tes `tests/komentar`; belum didengar pemilik |
 | Web resmi FUTSAL 27: galeri, main penalti, ganti warna seragam, unduh | folder `web/` (tanpa proses bangun) | pratinjau pribadi sudah dilihat pemilik; tayang di Vercel menunggu izin dan rilis 1.0.2 |
 
 Kalau klip `terbang_*` berubah, ukur lagi letak bahunya untuk `BAHU` dan `PANGGUL` di `kiper.gd`.
 Sesudah `pemain.glb` berubah: impor, jalankan `tools/bake_gerakan.tscn` (kalau kerangkanya berubah), lalu `tools/bake_jauh.tscn`.
 
 ## Urutan berikutnya
-1. Suara: umpan, tendangan, sorakan, efek lain, dan musik latar. Pakai rekaman CC0 atau buatan sendiri (`tools/bikin_suara.py`).
-2. Trailer pendek dari laga sungguhan, lalu masukkan ke galeri web (`web/aset/cuplikan.mp4` dan `cuplikan.jpg`).
-3. Web: foto baru dengan wasit, sebut wasit, kartu, dan suara; lalu minta izin menayangkan.
-4. APK 1.0.2 (kode 21) dikirim ke pemilik untuk dicoba. Rilis publik menunggu izinnya.
-5. Karier pemain: bikin satu pemain sendiri, main hanya sebagai dia, dinilai tiap laga, kemampuan naik, dari cadangan
+1. Trailer pendek dari laga sungguhan, lalu masukkan ke galeri web (`web/aset/cuplikan.mp4` dan `cuplikan.jpg`).
+2. Web: foto baru dengan wasit, sebut wasit, kartu, suara, dan komentator; lalu minta izin menayangkan.
+3. APK 1.0.2 (kode 21) dikirim ke pemilik untuk dicoba. Rilis publik menunggu izinnya.
+4. Karier pemain: bikin satu pemain sendiri, main hanya sebagai dia, dinilai tiap laga, kemampuan naik, dari cadangan
    ke pemain inti, tawaran klub lain, musim, dan penghargaan.
-6. Ditunda: dokumen teknis grafis.
+5. Ditunda: dokumen teknis grafis.
 
 Tiap bagian yang selesai langsung dicatat di tabel ini dan dicentang di RENCANA.
 

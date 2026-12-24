@@ -203,7 +203,7 @@ func _tonggak(v: Node, t: Dictionary) -> void:
 		u.pressed.connect(func() -> void:
 			var h := Klub.ambil_tonggak(int(t["i"]))
 			if not h.is_empty():
-				Suara.main("sorak", 0.4)
+				Suara.main("naik", 0.8)
 				app.toast("Dapat %d koin dan %d XP" % [int(h["koin"]), int(h["xp"])])
 			ulang())
 		b.add_child(u)

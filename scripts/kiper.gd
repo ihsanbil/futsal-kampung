@@ -262,7 +262,7 @@ func _cek_tepis(gk, t: int, s: float, k: Dictionary, b: Vector3, bv: Vector3, bi
 	m.shot_eval[k["id"]] = "ditepis"
 	m.catat_laga("tepis", t)
 	m.rapor.catat(gk, "tepis")
-	m._komentari("tepis")
+	m._komentari("tepis", t)
 	_tepis(gk, s, titik, bv, dz, j)
 	return true
 
@@ -299,7 +299,7 @@ func _tepis(gk, s: float, titik: Vector3, bv: Vector3, dz: float, sisa: float) -
 	var sisi := signf(dz) if dz != 0.0 else 1.0
 	m.ball.global_position = titik
 	m._tambah_semangat(gk.team, 0.05)
-	Suara.main("tepis", 0.6)
+	Suara.main("tepis", 0.9, randf_range(0.95, 1.06), titik)
 	m._riuh = maxf(m._riuh, 0.5)
 	m.Efek.kick_flash(m, titik)
 	m.muntah_t = 2.6

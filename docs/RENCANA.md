@@ -91,9 +91,17 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 - [x] Tembakan penuh tidak lagi kadang menyusur tanah di lapangan gang
 
 ## 1.0.2: suara dan musik
-- [ ] Suara umpan, tendangan, pantulan, tiang, jaring, dan sepatu
-- [ ] Sorakan penonton mengikuti jalannya laga
-- [ ] Musik latar di menu, bisa dikecilkan atau dimatikan
+- [x] Suara umpan, tendangan, pantulan, tiang, jaring, dan sepatu, terdengar dari arah kejadiannya; bergema di GOR dan arena
+- [x] Sorakan penonton mengikuti jalannya laga
+- [x] Musik latar di menu, lorong, dan hasil laga
+- [x] Musik, bola, penonton, dan komentator diatur sendiri-sendiri (Atur, Suara)
+
+## 1.0.2: komentator
+- [x] Komentator kedua menemani Gilang; keduanya saling menyahut dan tidak pernah bicara bersamaan
+- [x] Menyebut nama pemain yang membawa bola, nama gocekan, skor, sisa waktu, dan nama tim lawan
+- [x] Menanggapi arti gol (penyama, berbalik unggul, hetrik, detik akhir), kartu, sudut, pelanggaran kelima, dan kalah jumlah
+- [x] Memberi saran sesuai cara mainmu: kelamaan membawa bola, jarang menembak, sering kehilangan bola, pemain lelah
+- [x] Bisa dipilih: Mati, Momen besar, atau Ramai
 
 ## Web resmi
 - [x] Halaman FUTSAL 27 bergaya toko game: galeri, main penalti, ganti seragam, tombol unduh

@@ -38,7 +38,8 @@ Memeriksa laganya:
 | `godot --headless --path . res://tests/lancar.tscn` | Pengatur kelancaran, dengan meniru HP lemah |
 | `godot --headless --path . res://tests/tangan.tscn` | Jari tidak meloncat atau menekuk berlebihan |
 | `godot --headless --fixed-fps 60 --path . res://tests/ulangan.tscn` | Tayangan ulang gol, selebrasi pilihan, nilai pemain |
-| `godot --headless --fixed-fps 60 --path . res://tests/komentar.tscn` | Rekaman komentator dan kapan dia bicara |
+| `godot --headless --fixed-fps 60 --path . res://tests/komentar.tscn` | Rekaman komentator, dan kalimat apa yang keluar di tiap keadaan |
+| `godot --headless --fixed-fps 60 --path . res://tests/suara.tscn` | Suara tiap kejadian, musik, dan volumenya |
 | `godot --headless --fixed-fps 60 --path . res://tests/atur.tscn` | Mengetik nama, menata tombol, dan stik sungguhan |
 | `godot --headless --fixed-fps 60 --path . res://tests/aturan.tscn` | Rebut, sapu, pelanggaran, gocek, geledek, kiper |
 | `godot --headless --fixed-fps 60 --path . res://tests/kartu.tscn` | Kartu kuning, kuning kedua, merah, main empat orang, dan masuk lagi |
@@ -47,7 +48,7 @@ Memeriksa laganya:
 | `MODE=penalti godot --headless --fixed-fps 60 --path . res://tests/ukur_tembak.tscn` | Berapa tembakan masuk per arah dan tenaga |
 | `MOMEN=bebas,penalti,gocek FOTO_DIR=/folder godot --path . res://tests/momen.tscn` | Foto momen tertentu |
 
-Ikon dibuat oleh `tools/bikin_ikon.py`, corak bola oleh `tools/bikin_bola.py`. Suara dibuat oleh `tools/bikin_suara.py`. Model pemain dirapikan dan wajahnya dilukis oleh `tools/poles_glb.py`.
+Ikon dibuat oleh `tools/bikin_ikon.py`, corak bola oleh `tools/bikin_bola.py`. Suara dirakit oleh `tools/bikin_suara.py` dan `tools/bikin_musik.py`, kalimat komentator kedua oleh `tools/komentar/rekam.py` dari `naskah.py`. Model pemain dirapikan dan wajahnya dilukis oleh `tools/poles_glb.py`.
 
 ## Membangun APK
 

@@ -61,8 +61,8 @@ Kalau klip `terbang_*` berubah, ukur lagi letak bahunya untuk `BAHU` dan `PANGGU
 Sesudah `pemain.glb` berubah: impor, jalankan `tools/bake_gerakan.tscn` (kalau kerangkanya berubah), lalu `tools/bake_jauh.tscn`.
 
 ## Urutan berikutnya
-1. APK 1.0.2 (kode 21) dikirim ke pemilik untuk dicoba. Rilis publik menunggu izinnya.
-2. Web tayang di Vercel sesudah 1.0.2 rilis, dengan izin pemilik.
+1. APK 1.0.2 (kode 21): dirilis ke publik dengan izin pemilik (24 Des 2026).
+2. Web tayang di Vercel sesudah rilisnya muncul (izin sudah ada).
 3. Ditunda: dokumen teknis grafis.
 
 Tiap bagian yang selesai langsung dicatat di tabel ini dan dicentang di RENCANA.

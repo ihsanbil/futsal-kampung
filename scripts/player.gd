@@ -152,6 +152,7 @@ var _nama_l: Label3D
 ## Seragam, warna kulit, rambut, sepatu, kepalan tangan, dan proporsi badan.
 static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
 	Rupa.dandani(root, w, benih)
+	tulisi(root, w)
 	var sk: Skeleton3D = root.find_children("*", "Skeleton3D", true, false)[0]
 	# jari setengah menggenggam; tidak pernah disentuh klip gerakan
 	var ap := find_anim(root)
@@ -179,13 +180,75 @@ static func find_anim(root: Node) -> AnimationPlayer:
 		return list[0] as AnimationPlayer
 	return null
 
-static func _tulisan(sk: Skeleton3D, y: float, ukuran: float) -> Label3D:
+## Tempat tulisan di punggung dan dada; ikut tulang dada.
+static func _papan_dada(sk: Skeleton3D) -> BoneAttachment3D:
 	var at: BoneAttachment3D = sk.get_node_or_null("Punggung")
 	if at == null:
 		at = BoneAttachment3D.new()
 		at.name = "Punggung"
 		sk.add_child(at)
 		at.bone_name = "spine_03"
+	return at
+
+const HURUF := [preload("res://assets/font/BowlbyOne-Regular.ttf"), preload("res://assets/font/barlow-semi-condensed-latin-800-italic.woff2"), preload("res://assets/font/barlow-latin-700-normal.woff2")]
+
+## Nomor dan nama di punggung, logo dan tulisan di dada. Dipanggil ulang tiap kali dandanannya berganti.
+static func tulisi(root: Node, w: Dictionary) -> void:
+	var sk: Skeleton3D = root.find_children("*", "Skeleton3D", true, false)[0]
+	var at := _papan_dada(sk)
+	var gelap: bool = (w.get("Jersey", Color.RED) as Color).get_luminance() < 0.55
+	var h: int = clampi(int(w.get("Huruf", 0)), 0, 2)
+	for it in [["Nomor", 1.27, 0.2], ["Nama", 1.43, 0.052]]:
+		var l := at.get_node_or_null(it[0]) as Label3D
+		if l == null:
+			l = _tulisan(sk, it[1], it[2])
+			l.name = it[0]
+		l.font = HURUF[h]
+		l.pixel_size = it[2] / 64.0 * (1.0 if h == 0 else 1.22)
+		l.outline_size = 10 if h != 2 else 16
+		l.modulate = Color.WHITE if gelap else Color("1d1a2b")
+		l.outline_modulate = Color("1d1a2b") if gelap else Color.WHITE
+		if h == 1:
+			l.outline_modulate = w.get("Aksen", l.outline_modulate)
+		if w.has("Nomor"):
+			l.text = (str(int(w["Nomor"])) if int(w["Nomor"]) > 0 else "") if it[0] == "Nomor" else String(w.get("Nama", "")).to_upper()
+	# dada: badan gempal dan ramping sedikit berbeda tebalnya
+	var maju: float = [0.0, 0.016, 0.010][clampi(int((w.get("Tampil", {}) as Dictionary).get("badan", 0)), 0, 2)]
+	var balik_ := sk.get_bone_global_rest(sk.find_bone("spine_03")).affine_inverse()
+	var teks := String(w.get("Teks", ""))
+	var lt := at.get_node_or_null("Teks") as Label3D
+	if teks != "" and lt == null:
+		lt = _tulisan(sk, 1.3, 0.05)
+		lt.name = "Teks"
+	if lt != null:
+		lt.visible = teks != ""
+		lt.font = HURUF[1 if h == 1 else 2]
+		lt.text = teks.to_upper()
+		lt.outline_size = 8
+		lt.outline_modulate = Color(w.get("Jersey", Color.RED), 0.8)
+		lt.modulate = Color.WHITE if gelap else Color("1d1a2b")
+		lt.pixel_size = minf(0.052, 0.27 / maxf(1.0, teks.length() * 0.62)) / 64.0
+		lt.visibility_range_end = 16.0
+		lt.transform = balik_ * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-3.0)), Vector3(0, 1.265, 0.176 + maju))
+	var logo: Dictionary = w.get("Logo", {})
+	var ls := at.get_node_or_null("Logo") as Sprite3D
+	if not logo.is_empty() and ls == null:
+		ls = Sprite3D.new()
+		ls.name = "Logo"
+		ls.pixel_size = 0.078 / 128.0
+		ls.double_sided = false
+		ls.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+		ls.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+		ls.visibility_range_end = 16.0
+		at.add_child(ls)
+	if ls != null:
+		ls.visible = not logo.is_empty()
+		if ls.visible:
+			ls.texture = preload("res://scripts/logo.gd").gambar(logo)
+		ls.transform = balik_ * Transform3D(Basis(Vector3.UP, deg_to_rad(10.0)) * Basis(Vector3.RIGHT, deg_to_rad(-8.0)), Vector3(0.078, 1.385, 0.166 + maju))
+
+static func _tulisan(sk: Skeleton3D, y: float, ukuran: float) -> Label3D:
+	var at := _papan_dada(sk)
 	var l := Label3D.new()
 	l.font = FONT
 	l.font_size = 64
@@ -216,12 +279,8 @@ func setup(g, t: int, r: int, colors: Dictionary, benih_ := 0) -> void:
 	_idle_t = benih * 0.83
 	pikir_t = 0.03 * (benih % 8)
 	var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
-	_nomor_l = _tulisan(sk, 1.27, 0.2)
-	_nama_l = _tulisan(sk, 1.43, 0.052)
-	var gelap: bool = (colors.get("Jersey", Color.RED) as Color).get_luminance() < 0.55
-	for l in [_nomor_l, _nama_l]:
-		l.modulate = Color.WHITE if gelap else Color("1d1a2b")
-		l.outline_modulate = Color("1d1a2b") if gelap else Color.WHITE
+	_nomor_l = sk.get_node("Punggung/Nomor")
+	_nama_l = sk.get_node("Punggung/Nama")
 	lembut = Lembut.new()
 	sk.add_child(lembut)
 	lirik = Lirik.new()

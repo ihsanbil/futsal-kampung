@@ -2,9 +2,12 @@ shader_type spatial;
 // Mata, gigi, dan sepatu bertekstur. Bagian putih sepatu diwarnai; bagian gelap (sol, jaring) tetap gelap.
 render_mode specular_schlick_ggx;
 #include "res://shaders/warna.gdshaderinc"
+#include "res://shaders/kain.gdshaderinc"
 
 uniform sampler2D gambar : source_color, filter_linear_mipmap;
 uniform vec3 warna : source_color = vec3(1.0);
+uniform vec3 aksen : source_color = vec3(1.0);
+uniform int pola = 0;           // sepatu: 0 polos, 1 dua warna, 2 gradasi, 3 belang
 uniform int jenis = 0;          // 0 mata, 1 gigi, 2 sepatu
 
 void fragment() {
@@ -22,7 +25,7 @@ void fragment() {
 		ROUGHNESS = 0.25;
 	} else {
 		float t = dot(c, vec3(0.3, 0.6, 0.1));
-		ALBEDO = mix(vec3(t) * 1.1, lurus(warna) * clamp(t * 1.75, 0.0, 1.15), smoothstep(0.12, 0.3, t));
+		ALBEDO = mix(vec3(t) * 1.1, pola_sepatu(lurus(warna), lurus(aksen), pola, UV) * clamp(t * 1.75, 0.0, 1.15), smoothstep(0.12, 0.3, t));
 		ROUGHNESS = 0.42;
 		SPECULAR = 0.45;
 		AO = COLOR.r;

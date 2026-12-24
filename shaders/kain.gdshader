@@ -10,7 +10,8 @@ uniform sampler2D lipatan : hint_normal, filter_linear_mipmap;
 uniform vec3 warna : source_color = vec3(0.8, 0.1, 0.15);
 uniform vec3 aksen : source_color = vec3(1.0, 0.8, 0.2);
 uniform int bagian = 0;   // 0 jersey, 1 celana, 2 kaus kaki, 3 perlengkapan (COLOR.a = pola)
-uniform int motif = 0;    // 0 polos, 1 garis tegak, 2 selempang, 3 belah dua, 4 garis dada, 5 rompi ; perlengkapan: 1 lutut, 2 sarung tangan, 3 perban, 4 bandana, 5 sandal, 6 handuk
+uniform int motif = 0;    // 0 polos, 1 garis tegak, 2 selempang, 3 belah dua, 4 garis dada, 5 rompi, 6 gelombang, 7 geometris, 8 loreng, 9 garis cepat ; celana dan kaus kaki: 0 bergaris, 1 polos, 2 bercincin ; perlengkapan: 1 lutut, 2 sarung tangan, 3 perban, 4 bandana, 5 sandal, 6 handuk
+uniform float kilap = 0.0;          // 0 kain biasa, 1 mengilap
 uniform vec4 ayun = vec4(0.0);     // xyz kain tertinggal dari badan (ruang model), w deras angin; bahannya milik satu pemain
 
 varying vec3 diam;
@@ -45,8 +46,8 @@ void fragment() {
 	ALBEDO = c;
 	AO = COLOR.g;
 	AO_LIGHT_AFFECT = 0.3;
-	ROUGHNESS = bagian == 3 && (motif == 2 || motif == 5) ? 0.5 : 0.72;
-	SPECULAR = 0.3;
+	ROUGHNESS = bagian == 3 && (motif == 2 || motif == 5) ? 0.5 : mix(0.72, 0.36, kilap);
+	SPECULAR = 0.3 + 0.2 * kilap;
 	ALBEDO = balik(ALBEDO);
 }
 

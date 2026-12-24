@@ -217,7 +217,7 @@ func _lorong() -> void:
 	_gerak(0.0)
 
 func _kit(t: Dictionary, r: int) -> Dictionary:
-	return {"Jersey": t["gk"] if r == 0 else t["jersey"], "Kaos kaki": t["gk"] if r == 0 else t["kaos"], "Celana": t["celana"], "Aksen": t["logo_warna"], "Motif": 0 if r == 0 else t["motif"], "Tampil": t["tampil"][r]}
+	return Pemain.Rupa.seragam(t, r)
 
 func _badan(kit: Dictionary, benih: int, pos: Vector3, geser: float) -> Node3D:
 	var m := Pemain.MODEL.instantiate() as Node3D

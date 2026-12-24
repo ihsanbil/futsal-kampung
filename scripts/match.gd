@@ -267,11 +267,7 @@ func _spawn_teams() -> void:
 		for r in _roles_for(t):
 			var p = Pemain.new()
 			add_child(p)
-			var jersey: Color = c["gk"] if r == 0 else c["jersey"]
-			var socks: Color = c["gk"] if r == 0 else c["kaos"]
-			p.setup(self, t, r, {"Jersey": jersey, "Kaos kaki": socks, "Celana": c["celana"] if r > 0 else c["gk"].darkened(0.35),
-				"Aksen": c.get("logo_warna", Color.WHITE), "Motif": int(c.get("motif", 0)) if r > 0 else 0,
-				"Tampil": c["tampil"][r] if c.has("tampil") else {}}, _benih(t, r))
+			p.setup(self, t, r, Pemain.Rupa.seragam(c, r), _benih(t, r))
 			_isi_pemain(p)
 			players.append(p)
 			team_players[t].append(p)

@@ -252,8 +252,7 @@ func _baris_stat(v: Control, nama: String, a: float, b: float, ta: String, tb: S
 func _kit(t: int, i: int) -> Dictionary:
 	var d: Dictionary = m.teams[t]
 	var gk: bool = i == 0 or (i >= 5 and int(d["pemain"][i].get("posisi", 4)) == 0)
-	return {"Jersey": d["gk"] if gk else d["jersey"], "Kaos kaki": d["gk"] if gk else d["kaos"], "Celana": d["gk"].darkened(0.35) if gk else d["celana"], "Aksen": d.get("logo_warna", Color.WHITE),
-		"Motif": 0 if gk else int(d.get("motif", 0)), "Tampil": d["tampil"][i] if d.has("tampil") and i < d["tampil"].size() else {}}
+	return preload("res://scripts/rupa.gd").seragam(d, i, gk)
 
 ## Pasangan yang disarankan: yang paling lelah dan cadangan terbaik untuk tempatnya.
 func _saran() -> Array:

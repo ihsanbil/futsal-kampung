@@ -1,5 +1,9 @@
 // Warna dasar kain menurut bagian badan dan motifnya; dasar dan hias sudah linear. diam: letak titik saat berdiri diam,
 // pola: COLOR.a. Dipakai kain.gdshader (dekat) dan jauh.gdshader (kamera laga), jadi seragamnya selalu sama.
+float acak2(vec2 p) {
+	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
 vec3 warna_kain(vec3 dasar, vec3 hias, int bagian, int motif, vec3 diam, float pola) {
 	vec3 c = mix(vec3(dot(dasar, vec3(0.3, 0.6, 0.1))), dasar, 0.9) * 0.88 + 0.012;     // kain tidak pernah semurni cat layar
 	float ax = abs(diam.x);
@@ -20,6 +24,31 @@ vec3 warna_kain(vec3 dasar, vec3 hias, int bagian, int motif, vec3 diam, float p
 			c = mix(hias * 0.9, vec3(0.03), smoothstep(0.012, 0.006, abs(batas)));
 			c = mix(c, r, step(batas, -0.006));
 			c *= 1.0 - 0.35 * smoothstep(0.05, 0.0, batas) * step(0.006, batas);
+		} else if (motif == 6) {
+			// gelombang: dari bawah ke atas makin pudar, bertepi ombak
+			float o = diam.y + 0.028 * sin(diam.x * 17.0 + diam.z * 9.0) + 0.012 * sin(diam.x * 41.0 + 1.3);
+			c = mix(c, hias, (0.35 + 0.65 * smoothstep(1.34, 1.02, diam.y)) * (1.0 - smoothstep(1.24, 1.255, o)));
+			c = mix(c, mix(c, hias, 0.55), smoothstep(1.262, 1.270, o) * (1.0 - smoothstep(1.300, 1.308, o)));
+			c = mix(c, mix(c, hias, 0.28), smoothstep(1.316, 1.324, o) * (1.0 - smoothstep(1.352, 1.360, o)));
+		} else if (motif == 7) {
+			// geometris: pecahan segitiga
+			vec2 q = vec2(diam.x + diam.z * 0.25, diam.y) * vec2(9.0, 10.5);
+			vec2 u = fract(q);
+			float k = acak2(floor(q) + step(u.x + u.y, 1.0) * 17.0);
+			c = mix(c, hias, step(0.62, k) * (0.35 + 0.65 * fract(k * 7.3)) * smoothstep(1.46, 1.36, diam.y));
+		} else if (motif == 8) {
+			// loreng kotak kecil
+			vec2 q = vec2(diam.x + diam.z * 0.4, diam.y) * 62.0;
+			float k = acak2(floor(q / 4.0)) * 0.55 + acak2(floor(q / 2.0) + 9.0) * 0.30 + acak2(floor(q)) * 0.15;
+			c = mix(c, hias, step(0.56, k) * 0.9);
+			c *= 1.0 - 0.35 * step(k, 0.30);
+		} else if (motif == 9) {
+			// garis cepat: goresan miring yang makin rapat ke bawah kanan
+			float s = diam.y + diam.x * 0.95 * sign(diam.z + 0.01);
+			float n = floor(s * 34.0);
+			float a = acak2(vec2(n, 3.0));
+			float ujung = diam.x * sign(diam.z + 0.01) + 0.22 * a;
+			c = mix(c, hias, step(0.45, a) * smoothstep(-0.10, 0.10, ujung) * step(0.18, fract(s * 34.0)));
 		} else if (motif == 4) {
 			c = mix(c, hias, step(abs(diam.y - 1.27), 0.045) * badan);
 		}
@@ -28,10 +57,16 @@ vec3 warna_kain(vec3 dasar, vec3 hias, int bagian, int motif, vec3 diam, float p
 		}
 		c *= 1.0 - 0.22 * smoothstep(0.06, 0.0, abs(pola - 0.58));
 	} else if (bagian == 1) {
-		c = mix(c, hias, step(0.12, ax) * step(abs(diam.z + 0.005), 0.016));
+		if (motif == 0) {
+			c = mix(c, hias, step(0.12, ax) * step(abs(diam.z + 0.005), 0.016));
+		}
 		c *= 1.0 - 0.18 * step(diam.y, 0.652) * step(0.647, diam.y);     // jahitan kelim
 	} else if (bagian == 2) {
-		c = mix(c, hias, step(0.405, diam.y));
+		if (motif == 0) {
+			c = mix(c, hias, step(0.405, diam.y));
+		} else if (motif == 2) {
+			c = mix(c, hias, step(0.355, diam.y) * step(fract(diam.y * 36.0), 0.5));      // berlapis cincin
+		}
 	} else if (motif == 1) {
 		// penyangga lutut: cincin di tempurung, dan pita di tepi atas dan bawah
 		c = mix(c, hias, smoothstep(0.62, 0.56, pola));
@@ -58,4 +93,16 @@ vec3 warna_kain(vec3 dasar, vec3 hias, int bagian, int motif, vec3 diam, float p
 // rompi latihan: selapis kain longgar di luar kaus, menggantung lebar di bawah
 float selapis_rompi(float x, float pola) {
 	return (1.0 - smoothstep(0.165, 0.185, abs(x))) * (1.0 - step(0.5, pola));
+}
+
+// corak sepatu menurut letak di gambarnya
+vec3 pola_sepatu(vec3 a, vec3 b, int pola, vec2 uv) {
+	if (pola == 1) {
+		return mix(a, b, step(0.5, uv.y));
+	} else if (pola == 2) {
+		return mix(a, b, smoothstep(0.15, 0.85, uv.y));
+	} else if (pola == 3) {
+		return mix(a, b, step(0.62, fract((uv.x + uv.y) * 7.0)));
+	}
+	return a;
 }

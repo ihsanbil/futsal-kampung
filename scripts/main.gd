@@ -33,7 +33,7 @@ const LATAR := preload("res://assets/menu/latar.jpg")
 const Panggung = preload("res://scripts/panggung.gd")
 const Skuad = preload("res://scripts/skuad.gd")
 const LAYAR := {"beranda": preload("res://scripts/layar/beranda.gd"), "vs": preload("res://scripts/layar/vs.gd"), "susunan": preload("res://scripts/layar/susunan.gd"),
-	"karier": preload("res://scripts/layar/turnamen.gd"),
+	"karier": preload("res://scripts/layar/turnamen.gd"), "tim": preload("res://scripts/layar/tim.gd"),
 	"atur": preload("res://scripts/layar/atur.gd"), "kontrol": preload("res://scripts/layar/kontrol.gd"),
 	"stik": preload("res://scripts/layar/stik.gd"), "grafis": preload("res://scripts/layar/grafis.gd")}
 const TAB_ATUR := ["Permainan", "Tombol", "Stik", "Grafis"]
@@ -53,7 +53,6 @@ var _bg_model: Node3D = null
 var _bg_bola: Node3D = null
 var _contoh := ""             # gocekan yang sedang dicontohkan pemain di latar
 var _contoh_t := 0.0
-var _tempat_gocek := "depan"
 var _layer: CanvasLayer = null
 var _screen: Control = null
 var _match: Node = null
@@ -66,9 +65,7 @@ var susunan_pilih := 4
 var _last_cfg := {}
 var _mabar := {"langkah": "", "jenis": 0, "lapangan": 0, "alamat": ""}
 var _mabar_cfg := {}
-var _tab_tim := 0
 var _orang := 4              # pemain yang sedang didandani di layar Tim
-var _bagian := "jersey"
 var _cam: Camera3D = null
 var _putar := 0.0
 var _seret := 0.0
@@ -203,9 +200,8 @@ static func benih_orang(t: Dictionary, r: int) -> int:
 
 func _paint_bg() -> void:
 	# di layar Tim bagian Pemain, yang berdiri adalah pemain yang sedang didandani
-	var r := _orang if _last_screen == "tim" and _tab_tim in [1, 5] else 4
 	var vs := _vs()
-	pajang(0, Data.tim_laga(Data.tim), r, Vector2(vs.x - 270, vs.y - 34), 590.0)
+	pajang(0, Data.tim_laga(Data.tim), 4, Vector2(vs.x - 270, vs.y - 34), 590.0)
 
 # ------------------------------------------------------------------ layar
 func _clear_screen() -> void:
@@ -270,7 +266,7 @@ func show_screen(n: String) -> void:
 			UI.masuk(l.get_children().filter(func(c: Node) -> bool: return c is Control and not c.has_meta("diam")))
 		_screen.add_child(_toast)
 		return
-	if _bg == null and n != "tim":
+	if _bg == null:
 		_paint_bg()
 	match n:
 		"tantangan":
@@ -283,8 +279,6 @@ func show_screen(n: String) -> void:
 			_scr_tombol()
 		"latihan":
 			_scr_latihan()
-		"tim":
-			_scr_tim()
 	if baru:
 		UI.masuk(_screen.get_children().filter(func(c: Node) -> bool: return c is Control and not c is TextureRect and not c.has_meta("diam")))
 	_screen.add_child(_toast)
@@ -395,8 +389,7 @@ func _lawan_karier() -> Dictionary:
 	return Data.tim_karier(l["b"] if l["a"] == 0 else l["a"])
 
 func _kit(t: Dictionary, r: int) -> Dictionary:
-	return {"Jersey": t["jersey"] if r > 0 else t["gk"], "Kaos kaki": t["kaos"] if r > 0 else t["gk"], "Celana": t["celana"] if r > 0 else t["gk"].darkened(0.35),
-		"Aksen": t["logo_warna"], "Motif": t["motif"] if r > 0 else 0, "Tampil": t["tampil"][r]}
+	return Pemain.Rupa.seragam(t, r, r >= 5 and int(t["pemain"][r].get("posisi", 4)) == 0)
 
 func _wajah(t: Dictionary, r: int, s: float) -> Control:
 	var w := Potret.new()
@@ -1004,55 +997,6 @@ func _main_latihan(jenis: String, extra := {}) -> void:
 	start_match(cfg)
 
 # ------------------------------------------------------------------ tim saya
-func _scr_tim() -> void:
-	var vs := _vs()
-	_paint_bg()
-	_redupkan(0.5, 0.0)
-	# geser jari di sisi kanan untuk memutar pemain
-	var putar := Control.new()
-	putar.set_meta("diam", true)
-	putar.position = Vector2(700, 90)
-	putar.size = Vector2(vs.x - 700, vs.y - 90)
-	putar.gui_input.connect(func(e: InputEvent) -> void:
-		if e is InputEventScreenDrag:
-			_putar += e.relative.x * 0.012)
-	_screen.add_child(putar)
-	_top_bar("Tim saya")
-	var tabs := _baris(7)
-	for i in [0, 1, 6, 2, 3, 4, 5]:
-		var b := UI.button(["Seragam", "Pemain", "Latih tim", "Jurus", "Gocekan", "Selebrasi", "Taktik"][i], UI.KUNYIT if i == _tab_tim else UI.KAIN, Vector2(90, 54), 16)
-		b.pressed.connect(func() -> void:
-			Data.simpan()
-			_tab_tim = i
-			show_screen("tim"))
-		tabs.add_child(b)
-	_taruh(tabs, Vector2(24, 94))
-	if _tab_tim == 6:
-		var pt := PapanTaktik.new()
-		pt.isi = Taktik.sah(Data.tim.get("taktik"))
-		pt.nama = (Data.tim["pemain"] as Array).map(func(x: Dictionary) -> String: return String(x["nama"]))
-		pt.berubah.connect(func(isi: Dictionary) -> void:
-			Data.tim["taktik"] = isi.duplicate()
-			Data.simpan())
-		_taruh(pt, Vector2(24, 160))
-		return
-	var p := UI.panel(UI.KAIN, 12, 18)
-	p.custom_minimum_size = Vector2(660, 0)
-	match _tab_tim:
-		0:
-			p.add_child(_tab_seragam())
-		1:
-			p.add_child(_tab_pemain())
-		3:
-			p.add_child(_tab_jurus())
-		4:
-			p.add_child(_tab_gocekan())
-		5:
-			p.add_child(_tab_selebrasi())
-		_:
-			p.add_child(_tab_latih())
-	_taruh(p, Vector2(24, 160))
-
 func _isian(t: String, maks: int, lebar: float, ukuran := 22) -> LineEdit:
 	var e := LineEdit.new()
 	e.text = t
@@ -1060,254 +1004,6 @@ func _isian(t: String, maks: int, lebar: float, ukuran := 22) -> LineEdit:
 	e.custom_minimum_size = Vector2(lebar, 50)
 	UI.isian(e, ukuran)
 	return e
-
-func _tab_seragam() -> Control:
-	var v := _kolom(12)
-	var logo := _logo(Data.tim_laga(Data.tim), 92)
-	var top := _baris(14)
-	top.add_child(logo)
-	var nama := _isian(String(Data.tim.get("nama", "")), 20, 330, 24)
-	var kode := _isian(String(Data.tim.get("kode", "")), 3, 96, 24)
-	for it in [["Nama tim", nama], ["Kode", kode]]:
-		var k := _kolom(4)
-		k.alignment = BoxContainer.ALIGNMENT_CENTER
-		k.add_child(UI.label(it[0], 16, Color(UI.TINTA, 0.7)))
-		k.add_child(it[1])
-		top.add_child(k)
-	v.add_child(top)
-	var refresh := func() -> void:
-		logo.data = Data.tim_laga(Data.tim)
-		logo.queue_redraw()
-	var semula: Array = [Data.tim.get("nama", ""), Data.tim.get("kode", "")]      # dipakai lagi kalau kolomnya dikosongkan
-	nama.text_changed.connect(func(t: String) -> void:
-		var kosong := t.strip_edges() == ""
-		Data.tim["nama"] = semula[0] if kosong else t.strip_edges()
-		Data.tim["kode"] = semula[1] if kosong else Data.kode_dari(t)
-		kode.text = Data.tim["kode"]
-		refresh.call())
-	kode.text_changed.connect(func(t: String) -> void:
-		Data.tim["kode"] = semula[1] if t.strip_edges() == "" else t.strip_edges().to_upper()
-		refresh.call())
-	var bentuk := _baris(8)
-	bentuk.add_child(_judul_baris("Bentuk logo"))
-	for i in 3:
-		var d := Data.tim_laga(Data.tim)
-		d["logo_bentuk"] = i
-		d["kode"] = ""
-		var lb := UI.button("", UI.KUNYIT if int(Data.tim.get("logo_bentuk", 0)) == i else Color.WHITE, Vector2(62, 56))
-		var lg := _logo(d, 40)
-		lg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lg.position = Vector2(11, 6)
-		lg.size = Vector2(40, 40)
-		lb.add_child(lg)
-		lb.pressed.connect(func() -> void:
-			Data.tim["logo_bentuk"] = i
-			show_screen("tim"))
-		bentuk.add_child(lb)
-	v.add_child(bentuk)
-	var mot := _baris(8)
-	mot.add_child(_judul_baris("Motif"))
-	for i in Data.MOTIF_NAMA.size():
-		var b := UI.button(Data.MOTIF_NAMA[i], UI.KUNYIT if int(Data.tim.get("motif", 0)) == i else Color.WHITE, Vector2(88, 48), 14)
-		b.pressed.connect(func() -> void:
-			Data.tim["motif"] = i
-			show_screen("tim"))
-		mot.add_child(b)
-	v.add_child(mot)
-	var bg := _baris(8)
-	bg.add_child(_judul_baris("Warnai"))
-	for it in [["jersey", "Jersey"], ["logo_warna", "Motif, logo"], ["celana", "Celana"], ["kaos", "Kaos kaki"]]:
-		var b := UI.button(it[1], UI.KUNYIT if it[0] == _bagian else Color.WHITE, Vector2(112, 48), 15)
-		b.pressed.connect(func() -> void:
-			_bagian = it[0]
-			show_screen("tim"))
-		bg.add_child(b)
-	v.add_child(bg)
-	v.add_child(_swatches(_bagian))
-	return v
-
-func _judul_baris(t: String) -> Label:
-	var l := UI.label(t, 17)
-	l.custom_minimum_size = Vector2(112, 0)
-	return l
-
-## Pilih pemain dari fotonya, lalu atur nama, nomor, dan dandanannya. Pemain di latar ikut berubah.
-## Deretan foto pemain untuk memilih siapa yang diatur, mulai dari peran awal.
-func _deret_wajah(t: Dictionary, awal: int) -> Control:
-	var foto := _baris(8)
-	for r in range(awal, 5):
-		var b := UI.button("", UI.KUNYIT if r == _orang else Color.WHITE, Vector2(117, 112), 14)
-		var k := _kolom(2)
-		k.set_anchors_preset(Control.PRESET_FULL_RECT)
-		k.alignment = BoxContainer.ALIGNMENT_CENTER
-		var w := _wajah(t, r, 74)
-		w.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		k.add_child(w)
-		var l := UI.label(PERAN[r], 14)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		k.add_child(l)
-		for n in k.find_children("*", "Control", true, false):
-			n.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		k.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(k)
-		b.pressed.connect(func() -> void:
-			_orang = r
-			Data.simpan()
-			show_screen("tim"))
-		foto.add_child(b)
-	return foto
-
-func _rapor_pemain(orang: Dictionary) -> Label:
-	var r: Dictionary = orang.get("rapor", {})
-	var n := int(r.get("laga", 0))
-	if n == 0:
-		return UI.label("Belum main", 17, Color(UI.TINTA, 0.7))
-	return UI.label("%d laga   %d gol   %d umpan gol   nilai %.1f   terbaik %d kali" % [n, int(r["gol"]), int(r["umpan"]), float(r["nilai"]) / n, int(r["terbaik"])], 17, Color(UI.TINTA, 0.8))
-
-## Selebrasi tiap pemain; contohnya langsung diperagakan pemain di kanan.
-func _tab_selebrasi() -> Control:
-	_orang = maxi(1, _orang)      # kiper merayakan di gawangnya sendiri
-	var v := _kolom(14)
-	v.add_child(_deret_wajah(Data.tim_laga(Data.tim), 1))
-	var orang: Dictionary = Data.tim["pemain"][_orang]
-	var kini := String(orang.get("selebrasi", ""))
-	var g := GridContainer.new()
-	g.columns = 3
-	g.add_theme_constant_override("h_separation", 8)
-	g.add_theme_constant_override("v_separation", 8)
-	for id in [""] + Selebrasi.DAFTAR.keys():
-		var b := UI.button("Acak" if id == "" else Selebrasi.DAFTAR[id]["nama"], UI.KUNYIT if id == kini else Color.WHITE, Vector2(202, 72), 19)
-		b.pressed.connect(func() -> void:
-			orang["selebrasi"] = id
-			Data.simpan()
-			show_screen("tim")
-			_peragakan(id))
-		g.add_child(b)
-	v.add_child(g)
-	return v
-
-func _tab_pemain() -> Control:
-	var v := _kolom(8)
-	var t: Dictionary = Data.tim_laga(Data.tim)
-	var orang: Dictionary = Data.tim["pemain"][_orang]
-	v.add_child(_deret_wajah(t, 0))
-	v.add_child(_rapor_pemain(orang))
-	var h := _baris(10)
-	h.add_child(_judul_baris("Nama"))
-	var ne := _isian(String(orang.get("nama", "")), 14, 230)
-	var semula := String(orang.get("nama", ""))
-	ne.text_changed.connect(func(x: String) -> void: orang["nama"] = semula if x.strip_edges() == "" else x.strip_edges())
-	h.add_child(ne)
-	var no := UI.judul(str(int(orang.get("nomor", _orang + 1))), 28)
-	no.custom_minimum_size = Vector2(64, 0)
-	no.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var ubah := func(d: int) -> void:
-		orang["nomor"] = wrapi(int(orang["nomor"]) + d, 1, 100)
-		no.text = str(int(orang["nomor"]))
-	for d in [-1, 1]:
-		var b := UI.button("-" if d < 0 else "+", Color.WHITE, Vector2(54, 50), 26)
-		b.pressed.connect(ubah.bind(d))
-		h.add_child(b)
-		if d < 0:
-			h.add_child(no)
-	v.add_child(h)
-	var pakai: Dictionary = t["tampil"][_orang]
-	var kaki := ["Sepatu", "Kaus pendek", "Nyeker", "Sandal jepit"]
-	_pilihan(v, "Kaki", kaki.slice(0, 2) if _orang == 0 else kaki, int(pakai.get("kaki", 0)), "kaki")
-	_pilihan(v, "Badan", ["Biasa", "Gempal", "Ramping"], int(pakai.get("badan", 0)), "badan")
-	_pilihan(v, "Rambut", ["Cepak", "Pendek", "Poni", "Rapi", "Sisir", "Ikal"], int(pakai.get("rambut", 0)), "rambut")
-	var hl := _baris(6)
-	hl.add_child(_judul_baris("Pelengkap"))
-	for it in [["Bandana", "bandana"], ["Lutut", "lutut"], ["Gelang", "gelang"], ["Handuk", "handuk"]]:
-		if _orang == 0 and it[1] == "gelang":
-			continue
-		var ada: bool = int(pakai.get(it[1], 0)) > 0
-		var b := UI.button(it[0], UI.KUNYIT if ada else Color.WHITE, Vector2(112, 50), 15)
-		b.pressed.connect(_dandan.bind(it[1], 0 if ada else 1))
-		hl.add_child(b)
-	v.add_child(hl)
-	return v
-
-func _pilihan(v: Node, judul: String, isi: Array, kini: int, kunci: String) -> void:
-	var h := _baris(6)
-	h.add_child(_judul_baris(judul))
-	var lebar := (606.0 - 118.0) / isi.size() - 6.0
-	for i in isi.size():
-		var b := UI.button(isi[i], UI.KUNYIT if i == kini else Color.WHITE, Vector2(minf(lebar, 126.0), 50), 15 if isi.size() < 5 else 13)
-		b.pressed.connect(_dandan.bind(kunci, i))
-		h.add_child(b)
-	v.add_child(h)
-
-func _dandan(kunci: String, nilai: int) -> void:
-	var orang: Dictionary = Data.tim["pemain"][_orang]
-	if not orang.has("tampil"):
-		orang["tampil"] = {}
-	orang["tampil"][kunci] = nilai
-	if kunci == "rambut":
-		orang["tampil"]["bandana"] = 0       # bandana dipasang di kepala cepak
-	Data.simpan()
-	show_screen("tim")
-
-## Gambar isyarat: stik (lingkaran dengan titik), geseran (panah), atau ketukan beruntun (titik).
-class Isyarat extends Control:
-	var jenis := "depan"
-	func _draw() -> void:
-		var c := size * 0.5
-		var w := UI.KAIN
-		match jenis:
-			"depan", "samping", "belakang":
-				draw_arc(c, 19.0, 0.0, TAU, 40, w, 3.0, true)
-				draw_circle(c + {"depan": Vector2(12, 0), "samping": Vector2(0, -12), "belakang": Vector2(-12, 0)}[jenis], 9.0, w, true, -1.0, true)
-			"dua", "tiga":
-				var n := 2 if jenis == "dua" else 3
-				for i in n:
-					draw_circle(c + Vector2((i - (n - 1) * 0.5) * 17.0, 0), 6.5, w, true, -1.0, true)
-			_:
-				for a in ({"atas": [Vector2.UP], "bawah": [Vector2.DOWN], "geser": [Vector2.LEFT, Vector2.RIGHT]}[jenis] as Array):
-					var s := Vector2(-a.y, a.x)
-					var u: Vector2 = c + a * 20.0
-					draw_line(c - (a * 16.0 if jenis != "geser" else Vector2.ZERO), u - a * 8.0, w, 6.0, true)
-					draw_colored_polygon(PackedVector2Array([u, u - a * 14.0 + s * 11.0, u - a * 14.0 - s * 11.0]), w)
-
-## Pilih gocekan: delapan isyarat, lalu ganti dengan panah. Pemain di latar yang menunjukkan geraknya.
-func _tab_gocekan() -> Control:
-	var v := _kolom(16)
-	var pilih: Dictionary = Gaya.sah(Data.tim.get("gocekan"))
-	var g := _baris(6)
-	for t in Gaya.TEMPAT:
-		var b := UI.button("", UI.KUNYIT if t == _tempat_gocek else Color.WHITE, Vector2(72, 72))
-		var i := Isyarat.new()
-		i.jenis = t
-		i.set_anchors_preset(Control.PRESET_FULL_RECT)
-		i.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(i)
-		b.pressed.connect(func() -> void:
-			_tempat_gocek = t
-			show_screen("tim")
-			_mulai_contoh(pilih[t]))
-		g.add_child(b)
-	v.add_child(g)
-	var h := _baris(10)
-	var kini: String = pilih[_tempat_gocek]
-	for arah in [-1, 0, 1]:
-		if arah == 0:
-			var n := UI.judul(String(Gaya.DAFTAR[kini]["nama"]).get_slice(" (", 0), 30, UI.KAIN)
-			n.custom_minimum_size = Vector2(444, 72)
-			n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			h.add_child(n)
-			continue
-		var b := UI.button("<" if arah < 0 else ">", Color.WHITE, Vector2(80, 72), 34)
-		b.pressed.connect(func() -> void:
-			var semua: Array = Gaya.DAFTAR.keys()
-			pilih[_tempat_gocek] = semua[posmod(semua.find(kini) + arah, semua.size())]
-			Data.tim["gocekan"] = pilih
-			Data.simpan()
-			show_screen("tim")
-			_mulai_contoh(pilih[_tempat_gocek]))
-		h.add_child(b)
-	v.add_child(h)
-	return v
 
 func _peragakan(id: String) -> void:
 	if _bg_model == null or id == "":
@@ -1327,7 +1023,7 @@ func _main_raya(dt: float) -> void:
 	_raya_t += dt
 	if _raya == "bola":
 		_bg_bola.position = Pemain.titik_lintas("juggling", fposmod(_raya_t, 2.7))
-	if _raya_t > (2.7 if _raya == "bola" else Pemain.GERAKAN.get_animation(Selebrasi.DAFTAR[_raya]["klip"]).length + 0.4) or _last_screen != "tim" or _tab_tim != 5:
+	if _raya_t > (2.7 if _raya == "bola" else Pemain.GERAKAN.get_animation(Selebrasi.DAFTAR[_raya]["klip"]).length + 0.4) or _last_screen != "orang":
 		_raya = ""
 		_panggung.tokoh[0]["jari"].selesai()
 		_bg_bola.visible = true
@@ -1365,131 +1061,6 @@ func _main_contoh(dt: float) -> float:
 	var putar: float = (1.0 if _contoh == "putar" else float(Gaya.DAFTAR[_contoh].get("putar", 0.0))) * TAU * smoothstep(0.0, 1.0, _contoh_t / a.length)
 	_bg_bola.position = q.rotated(Vector3.UP, -putar)
 	return putar
-
-## Koin dari laga dan misi dipakai di sini: tim yang rajin berlatih terasa beda di lapangan.
-func _tab_latih() -> Control:
-	var v := _kolom(14)
-	var ikon := {"lari": "lari", "tembak": "bola", "rebut": "sepatu", "kiper": "latihan"}
-	for jenis in Data.LATIH:
-		var d: Dictionary = Data.LATIH[jenis]
-		var n: int = Data.tingkat_latih(jenis)
-		var h := _baris(14)
-		h.add_child(UI.icon(ikon[jenis], 50, UI.CABAI))
-		var k := _kolom(3)
-		k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		k.add_child(UI.label(d["nama"], 23))
-		var petak := _baris(5)
-		for i in Data.LATIH_MAKS:
-			var c := ColorRect.new()
-			c.color = UI.DAUN if i < n else UI.REDUP
-			c.custom_minimum_size = Vector2(50, 10)
-			petak.add_child(c)
-		k.add_child(petak)
-		h.add_child(k)
-		if n >= Data.LATIH_MAKS:
-			var pn := UI.label("Penuh", 20, UI.DAUN)
-			pn.custom_minimum_size = Vector2(170, 64)
-			pn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			pn.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			h.add_child(pn)
-		else:
-			var harga: int = Data.harga_latih(jenis)
-			var b := UI.button("Latih  %d" % harga, UI.KUNYIT if Data.koin >= harga else UI.REDUP, Vector2(170, 64), 21)
-			b.pressed.connect(func() -> void:
-				if Data.beli_latih(jenis):
-					show_screen("tim")
-					toast("%s naik ke tingkat %d" % [d["nama"], n + 1])
-				else:
-					toast("Koin kurang %d" % (harga - Data.koin)))
-			h.add_child(b)
-		v.add_child(h)
-	return v
-
-## Jurus terbuka lewat level. Petaknya sedikit, jadi harus memilih yang cocok dengan cara mainmu.
-func _tab_jurus() -> Control:
-	var v := _kolom(8)
-	var petak := Jenjang.petak(Data.level)
-	var ket := "%d / %d" % [Data.jurus.size(), petak] if petak > 0 else "Level %d" % Jenjang.PETAK[0]
-	v.add_child(UI.label(ket, 17, Color(UI.TINTA, 0.7)))
-	var kisi := GridContainer.new()
-	kisi.columns = 2
-	kisi.add_theme_constant_override("h_separation", 10)
-	kisi.add_theme_constant_override("v_separation", 8)
-	v.add_child(kisi)
-	for j in Jenjang.JURUS:
-		var d: Dictionary = Jenjang.JURUS[j]
-		var buka := Data.jurus_terbuka(j)
-		var pakai: bool = Data.jurus.has(j)
-		var b := UI.button("", UI.KUNYIT if pakai else (Color.WHITE if buka else UI.REDUP), Vector2(306, 80), 18)
-		var h := _baris(10)
-		h.set_anchors_preset(Control.PRESET_FULL_RECT)
-		h.offset_left = 12
-		h.offset_right = -8
-		h.offset_bottom = -6
-		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var ic := UI.icon(d["ikon"] if buka else "kunci", 38, UI.TINTA if buka else Color(UI.TINTA, 0.45))
-		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		h.add_child(ic)
-		var k := _kolom(0)
-		k.alignment = BoxContainer.ALIGNMENT_CENTER
-		k.add_child(UI.label(d["nama"], 19))
-		k.add_child(_paragraf(d["arti"] if buka else "Terbuka di level %d" % int(d["level"]), 14, Color(UI.TINTA, 0.75), 226))
-		h.add_child(k)
-		for n in h.find_children("*", "Control", true, false):
-			n.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(h)
-		b.pressed.connect(func() -> void:
-			if Data.pasang_jurus(j):
-				show_screen("tim")
-			else:
-				toast("Lepas satu jurus dulu" if buka and petak > 0 else "Terbuka di level %d" % maxi(int(d["level"]), Jenjang.PETAK[0])))
-		kisi.add_child(b)
-	return v
-
-func _swatches(key: String) -> HBoxContainer:
-	var h := _baris(8)
-	h.add_child(_judul_baris(""))
-	var grid := GridContainer.new()
-	grid.columns = 8
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
-	h.add_child(grid)
-	for i in Data.PALETTE.size():
-		var hex: String = Data.PALETTE[i]
-		var locked: bool = i >= Data.PALETTE_FREE and not Data.warna_terbuka.has(i)
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(54, 50)
-		b.focus_mode = Control.FOCUS_NONE
-		b.add_to_group("pilihan")
-		var pilih: bool = String(Data.tim.get(key, "")) == hex
-		var sb := UI.style(Color(hex), 8, 0, 5 if pilih else 2)
-		if locked:
-			sb.bg_color = Color(hex).lerp(UI.KAIN, 0.35)
-		for st in ["normal", "pressed", "hover", "hover_pressed"]:
-			b.add_theme_stylebox_override(st, sb)
-		if locked:
-			b.text = str(Data.COLOR_PRICE)
-			b.add_theme_font_override("font", UI.badan(800))
-			b.add_theme_font_size_override("font_size", 14)
-			b.add_theme_color_override("font_color", UI.KAIN)
-			b.add_theme_color_override("font_outline_color", UI.TINTA)
-			b.add_theme_constant_override("outline_size", 5)
-		b.pressed.connect(func() -> void:
-			Suara.main("klik", 0.5)
-			if locked:
-				if Data.koin < Data.COLOR_PRICE:
-					toast("Warna ini %d koin, kurang %d" % [Data.COLOR_PRICE, Data.COLOR_PRICE - Data.koin])
-					return
-				Data.koin -= Data.COLOR_PRICE
-				Data.warna_terbuka.append(i)
-			Data.tim[key] = hex
-			if key == "jersey":
-				Data.tim["kaos"] = hex
-			show_screen("tim")
-			if locked:
-				toast("Warna baru terbuka"))
-		grid.add_child(b)
-	return h
 
 # ------------------------------------------------------------------ atur
 ## Menata tombol dengan latar lapangan dilihat dari kamera laga.

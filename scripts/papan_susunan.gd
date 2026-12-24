@@ -98,7 +98,7 @@ class Kartu extends Button:
 func kit(i: int) -> Dictionary:
 	var t := tim
 	var gk: bool = i == 0 or (i >= 5 and int(pemain[i]["posisi"]) == 0)
-	return {"Jersey": t["gk"] if gk else t["jersey"], "Kaos kaki": t["kaos"], "Celana": t["celana"], "Aksen": t["logo_warna"], "Motif": 0 if gk else t["motif"], "Tampil": t["tampil"][i] if i < t["tampil"].size() else {}}
+	return preload("res://scripts/rupa.gd").seragam(t, i, gk)
 
 ## Titik lapangan (0..1, dari kiri dan dari gawang lawan) ke layar: bagian atas lebih sempit.
 func titik(u: float, v: float) -> Vector2:

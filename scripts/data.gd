@@ -28,7 +28,7 @@ const GAYA := {
 	"jauh": {"nama": "Tembak jauh", "saran": "Menembak dari mana saja. Tekan sejak tengah lapangan."},
 	"rapat": {"nama": "Bertahan rapat", "saran": "Menumpuk di depan gawang. Pancing dengan umpan pendek."},
 }
-const MOTIF_NAMA := ["Polos", "Garis", "Selempang", "Belah dua", "Garis dada", "Rompi"]
+const MOTIF_NAMA := ["Polos", "Garis", "Selempang", "Belah dua", "Garis dada", "Rompi", "Ombak", "Pecahan", "Loreng", "Kilat"]
 
 ## Latihan tim: koin menaikkan kemampuan, 5 tingkat tiap jenis.
 const LATIH := {
@@ -140,8 +140,8 @@ func lawan(tingkat: int, i: int, rng: RandomNumberGenerator) -> Dictionary:
 	return {
 		"id": "ai%d_%d" % [tingkat, i], "nama": nama, "kode": kode_dari(nama),
 		"jersey": j, "celana": celana, "kaos": j, "kiper": kiper,
-		"logo_bentuk": i % 3, "logo_warna": PALETTE[(i + 4) % PALETTE_FREE],
-		"pemain": pemain, "motif": 5 if tingkat == 1 and i % 2 == 0 else (i + tingkat) % 5, "gaya": GAYA.keys()[(i + tingkat) % 4], "benih": i * 3 + tingkat, "kekuatan": clampf(0.07 + 0.145 * (tingkat - 1) + rng.randf_range(-0.05, 0.09), 0.0, 1.0),
+		"logo_bentuk": (i + tingkat) % 6, "logo_isi": (i * 2 + tingkat * 3) % 9, "logo_warna": PALETTE[(i + 4) % PALETTE_FREE],
+		"pemain": pemain, "motif": 5 if tingkat == 1 and i % 2 == 0 else ((i + tingkat) % 5 if tingkat < 3 else [6, 2, 9, 1, 7, 4, 8, 3][(i * 3 + tingkat) % 8]), "hias": {"kaus": (i + tingkat) % 3, "celana": i % 2, "huruf": (i + tingkat) % 3, "kilap": int(tingkat > 3)}, "gaya": GAYA.keys()[(i + tingkat) % 4], "benih": i * 3 + tingkat, "kekuatan": clampf(0.07 + 0.145 * (tingkat - 1) + rng.randf_range(-0.05, 0.09), 0.0, 1.0),
 	}
 
 static func warna(hex) -> Color:
@@ -630,7 +630,8 @@ func tim_laga(t: Dictionary) -> Dictionary:
 	return {"id": String(t.get("id", "")), "wajah": t["pemain"].map(func(p: Dictionary) -> int: return int(p["wajah"])), "nama": String(t.get("nama", "Tim")), "kode": String(t.get("kode", "TIM")),
 		"jersey": warna(t.get("jersey", "c8102e")), "celana": warna(t.get("celana", "f4f4f4")),
 		"kaos": warna(t.get("kaos", t.get("jersey", "c8102e"))), "gk": warna(t.get("kiper", "1fa34a")),
-		"logo_bentuk": int(t.get("logo_bentuk", 0)), "logo_warna": warna(t.get("logo_warna", "f2b705")),
+		"logo_bentuk": int(t.get("logo_bentuk", 0)), "logo_isi": int(t.get("logo_isi", 0)), "aksen": warna(t.get("aksen", t.get("logo_warna", "f2b705"))),
+		"hias": t.get("hias", {}), "gk_motif": int(t.get("kiper_motif", 0)), "gk_celana": warna(t["kiper_celana"]) if t.has("kiper_celana") else warna(t.get("kiper", "1fa34a")).darkened(0.35), "gk_kaos": warna(t.get("kiper_kaos", t.get("kiper", "1fa34a"))), "logo_warna": warna(t.get("logo_warna", "f2b705")),
 		"motif": int(t.get("motif", 0)), "tampil": tampil_tim(t), "gocekan": preload("res://scripts/gaya.gd").sah(t.get("gocekan")), "gaya": String(t.get("gaya", "")), "latih": t.get("latih", {}), "jurus": jurus.duplicate() if t.get("id", "") == "kamu" else [], "benih": int(t.get("benih", 0)),
 		"pemain": t.get("pemain", []), "taktik": preload("res://scripts/taktik.gd").untuk(t), "kekuatan": mutu_teman(t) if t.get("id", "") == "kamu" else float(t.get("kekuatan", 0.5))}
 

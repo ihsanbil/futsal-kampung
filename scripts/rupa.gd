@@ -25,7 +25,9 @@ const T_RAMBUT := {"short01": preload("res://assets/pemain/rambut_short01.png"),
 const NADA := [0.58, 0.68, 0.62, 0.8, 0.54, 0.74, 0.66]          # sawo matang muda sampai gelap
 const GAYA_RAMBUT := ["short04", "short02", "short01", "", "short02", "afro01", "short04"]      # kosong: cepak
 const WARNA_RAMBUT := [Color("17120f"), Color("14110f"), Color("1d1511"), Color("120f0e"), Color("3d2110")]
-const WARNA_SEPATU := [Color("f4f4f4"), Color("ff7a00"), Color("22c0d6"), Color("ffd21f"), Color("e83e8c")]
+const WARNA_SEPATU := [Color("f4f4f4"), Color("ff7a00"), Color("22c0d6"), Color("ffd21f"), Color("e83e8c"),      # lima pertama bawaan
+	Color("20222a"), Color("c8102e"), Color("1f5fd1"), Color("2fb457"), Color("7b2fd0"), Color("b8f02c"), Color("c9a24a")]
+const POLA_SEPATU := ["Polos", "Dua warna", "Gradasi", "Belang"]
 # benih -> [bentuk wajah, kadarnya] ; yang pertama wajah bawaan
 const WAJAH := [[], ["wajah1", 0.8], ["wajah2", 0.9], ["wajah3", 0.9], ["wajah4", 0.9], ["wajah1", 0.45, "wajah4", 0.6], ["wajah2", 0.6, "wajah3", 0.5]]
 const WAJAH_GEMPAL := ["wajah5", 0.9]
@@ -33,7 +35,8 @@ const RAMBUT_PILIHAN := ["", "short02", "short03", "short04", "short01", "afro01
 const UKURAN := ["", "_gempal", "_ramping"]
 ## Dandanan yang bisa dipilih tiap pemain. kaki: 0 sepatu, 1 sepatu kaus kaki pendek, 2 nyeker, 3 sandal jepit.
 ## badan: 0 biasa, 1 gempal, 2 ramping. rambut: nomor di RAMBUT_PILIHAN, -1 menurut benih. Sisanya 0 atau 1.
-const TAMPIL_KOSONG := {"kaki": 0, "badan": 0, "rambut": -1, "bandana": 0, "gelang": 0, "lutut": 0, "handuk": 0, "sarung": 0}
+const TAMPIL_KOSONG := {"kaki": 0, "badan": 0, "rambut": -1, "bandana": 0, "gelang": 0, "lutut": 0, "handuk": 0, "sarung": 0,
+	"sepatu": -1, "sepatu2": -1, "pola": 0}
 const HITAM := Color("20222a")
 
 ## Ekspresi: kadar tiap gerak wajah.
@@ -83,9 +86,22 @@ static func _bahan(kunci: String, sh: Shader, isi: Dictionary) -> ShaderMaterial
 		_mat[kunci] = m
 	return _mat[kunci]
 
-static func kain(warna: Color, aksen: Color, bagian: int, motif: int) -> ShaderMaterial:
-	return _bahan("kain%s%s%d%d" % [warna.to_html(), aksen.to_html(), bagian, motif], KAIN,
-		{"warna": warna, "aksen": aksen, "bagian": bagian, "motif": motif, "kain": T_ANYAM, "lipatan": T_LIPAT})
+static func kain(warna: Color, aksen: Color, bagian: int, motif: int, kilap := 0.0) -> ShaderMaterial:
+	return _bahan("kain%s%s%d%d%.1f" % [warna.to_html(), aksen.to_html(), bagian, motif, kilap], KAIN,
+		{"kilap": kilap, "warna": warna, "aksen": aksen, "bagian": bagian, "motif": motif, "kain": T_ANYAM, "lipatan": T_LIPAT})
+
+## Seragam pemain ke-r dari data tim (Data.tim_laga). gk: kiper cadangan juga berbaju kiper.
+static func seragam(t: Dictionary, r: int, gk := false) -> Dictionary:
+	gk = gk or r == 0
+	var h: Dictionary = t.get("hias", {})
+	var tampil: Array = t.get("tampil", [])
+	var pemain: Array = t.get("pemain", [])
+	var orang: Dictionary = pemain[r] if r < pemain.size() else {}
+	return {"Jersey": t["gk"] if gk else t["jersey"], "Kaos kaki": t.get("gk_kaos", t["gk"]) if gk else t["kaos"], "Celana": t.get("gk_celana", (t["gk"] as Color).darkened(0.35)) if gk else t["celana"],
+		"Aksen": t.get("aksen", t.get("logo_warna", Color.WHITE)), "Motif": int(t.get("gk_motif" if gk else "motif", 0)), "Tampil": tampil[r] if r < tampil.size() else {},
+		"Hias celana": int(h.get("celana", 0)), "Hias kaus": int(h.get("kaus", 0)), "Kilap": int(h.get("kilap", 0)), "Huruf": int(h.get("huruf", 0)), "Teks": String(h.get("teks", "")),
+		"Logo": {"logo_bentuk": t.get("logo_bentuk", 0), "logo_isi": t.get("logo_isi", 0), "logo_warna": t.get("logo_warna", Color.WHITE), "jersey": t["jersey"], "kode": t.get("kode", "")} if int(h.get("logo", 1)) == 1 else {},
+		"Nomor": int(orang.get("nomor", 0)), "Nama": String(orang.get("nama", ""))}
 
 static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
 	benih = absi(benih)
@@ -102,7 +118,12 @@ static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
 	if int(tampil.get("bandana", 0)) > 0:
 		gaya = ""          # bandana dipasang rapat di kepala cepak
 	_pasang_alat(root, tampil)
-	var sepatu: Color = WARNA_SEPATU[(benih * 3 + 1) % WARNA_SEPATU.size()]
+	var ws := int(tampil.get("sepatu", -1))
+	var ws2 := int(tampil.get("sepatu2", -1))
+	var sepatu: Color = WARNA_SEPATU[(benih * 3 + 1) % 5 if ws < 0 else ws % WARNA_SEPATU.size()]
+	var sepatu2: Color = aksen if ws2 < 0 else WARNA_SEPATU[ws2 % WARNA_SEPATU.size()]
+	var pola := int(tampil.get("pola", 0))
+	var kilap := float(w.get("Kilap", 0))
 	var warna_rambut: Color = WARNA_RAMBUT[(benih * 2) % WARNA_RAMBUT.size()]
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		var m3: MeshInstance3D = mi
@@ -113,15 +134,15 @@ static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
 			var out: Material = null
 			match (src.resource_name if src != null else ""):
 				"Jersey":
-					out = kain(jersey, aksen, 0, w.get("Motif", 0))
+					out = kain(jersey, aksen, 0, w.get("Motif", 0), kilap)
 				"Celana":
-					out = kain(w.get("Celana", Color("f4f4f4")), aksen, 1, 0)
+					out = kain(w.get("Celana", Color("f4f4f4")), aksen, 1, w.get("Hias celana", 0), kilap)
 				"Kaos kaki":
-					out = kain(w.get("Kaos kaki", jersey), aksen, 2, 0)
+					out = kain(w.get("Kaos kaki", jersey), aksen, 2, w.get("Hias kaus", 0))
 				"Kulit":
 					out = _bahan("kulit%.2f" % nada, KULIT, {"terang": T_KULIT_A, "gelap": T_KULIT_B, "pori": T_PORI, "nada": nada, "rona": Color(1.0, 0.94, 0.86)})
 				"Sepatu":
-					out = _bahan("sepatu" + sepatu.to_html(), POLOS, {"gambar": T_SEPATU, "warna": sepatu, "jenis": 2})
+					out = _bahan("sepatu%s%s%d" % [sepatu.to_html(), sepatu2.to_html(), pola], POLOS, {"gambar": T_SEPATU, "warna": sepatu, "aksen": sepatu2, "pola": pola, "jenis": 2})
 				"Lutut":
 					out = kain(HITAM, Color("3b3f4d"), 3, 1)
 				"Sarung":
@@ -381,13 +402,14 @@ func _gabung() -> MeshInstance3D:
 		if b.shader == KAIN:
 			w = b.get_shader_parameter("warna")
 			a = b.get_shader_parameter("aksen")
-			c = Vector4(1, b.get_shader_parameter("bagian"), b.get_shader_parameter("motif"), 0)
+			c = Vector4(1, b.get_shader_parameter("bagian"), b.get_shader_parameter("motif"), b.get_shader_parameter("kilap"))
 		elif b.shader == KULIT:
 			w = b.get_shader_parameter("rona")
 			c = Vector4(0, 0, 0, b.get_shader_parameter("nada"))
 		elif int(b.get_shader_parameter("jenis")) == 2:
 			w = b.get_shader_parameter("warna")
-			c = Vector4(2, 0, 0, 0)
+			a = b.get_shader_parameter("aksen")
+			c = Vector4(2, b.get_shader_parameter("pola"), 0, 0)
 		else:
 			c = Vector4(3, 0, 0, 0)
 		warna.append(w)

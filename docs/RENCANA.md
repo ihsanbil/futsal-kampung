@@ -27,13 +27,13 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 - [ ] Nama, logo, ikon, papan sponsor. Kode aplikasi TETAP com.ihsanbil.futsalkampung supaya progres aman
 - [ ] Gaya neon biru-oranye untuk semua layar: panel kaca gelap, sudut miring menyala, latar arena, baris petunjuk tombol di bawah saat stik dipakai
 - [x] Menu utama: kartu besar Main, Turnamen, Mabar WiFi, Tim Saya, Latihan & Tantangan, Misi & Hadiah; pemain 3D pegang bola; nama, level, koin, Atur; Bilhaqtech dan sosmed. "Main cepat" lama dihapus
-- [ ] MAIN: pilih cara main (lawan komputer, lawan teman 1 layar, satu tim 1 layar), pilih tim, seragam, lapangan, durasi, level, layar VS, Siap. Pilihan terakhir diingat. Turnamen dan Tantangan juga lewat VS
-- [ ] Main berdua 1 layar: dua stik, atau satu stik + layar sentuh; P1 biru, P2 oranye; stik putus = jeda; dua-duanya tekan Siap
-- [ ] Susunan dan taktik: nilai tiap pemain berpengaruh di laga, 5 cadangan, stamina, formasi, tekanan, tempo, garis bertahan. Bisa langsung Kick Off
-- [ ] Masuk lapangan: dua tim keluar lorong bareng wasit sambil memuat, tips, bisa dilewati
-- [ ] Turun minum dan jeda: statistik, ganti pemain, taktik, ulangan, atur, keluar
-- [ ] Hasil laga: skor + pencetak gol + menit, statistik tim, pemain terbaik 3D, XP dan koin beranimasi, cuplikan semua gol, main lagi
-- [ ] Turnamen: laga berikutnya, bagan besar + piala, klasemen, target turnamen, pencetak gol semua tim, 5 laga terakhir, statistik pemain. Format 8 tim tetap, turnamen berjalan tidak hilang
+- [x] MAIN: pilih cara main (lawan komputer, lawan teman 1 layar, satu tim 1 layar), pilih tim, seragam, lapangan, durasi, level, layar VS, Siap. Pilihan terakhir diingat. Turnamen dan Tantangan juga lewat VS
+- [x] Main berdua 1 layar: dua stik, atau satu stik + layar sentuh; P1 biru, P2 oranye; stik putus = jeda; dua-duanya tekan Siap
+- [x] Susunan dan taktik: nilai tiap pemain berpengaruh di laga, 5 cadangan, stamina, formasi, tekanan, tempo, garis bertahan. Bisa langsung Kick Off
+- [x] Masuk lapangan: dua tim keluar lorong bareng wasit sambil memuat, tips, bisa dilewati
+- [x] Turun minum dan jeda: statistik, ganti pemain, taktik, ulangan, atur, keluar
+- [x] Hasil laga: skor + pencetak gol + menit, statistik tim, pemain terbaik 3D, XP dan koin beranimasi, cuplikan semua gol, main lagi
+- [x] Turnamen: laga berikutnya, bagan besar + piala, klasemen, target turnamen, pencetak gol semua tim, 5 laga terakhir, statistik pemain. Format 8 tim tetap, turnamen berjalan tidak hilang
 - [ ] Tim Saya: seragam kandang/tandang/kiper, 6 bentuk logo + gambar, 10 motif, sepatu dipilih, 3 gaya nomor, tulisan dada, celana dan kaus kaki bergaris, kain mengilap, acak, kembalikan awal; Latih, Jurus, Gocekan, Selebrasi tetap
 - [ ] Edit pemain: sekitar 20 wajah buatan sendiri (MakeHuman CC0), kumis/jenggot, warna kulit, rambut lebih banyak + warnanya, perlengkapan, selebrasi. Contoh foto dikirim ke pemilik dulu
 - [ ] Latihan: menembak dengan sasaran, penalti, giring zig-zag, belajar gocekan, main bebas, tutorial; nilai C sampai S, rekor, hadiah sekali tiap nilai; Tantangan jadi tab

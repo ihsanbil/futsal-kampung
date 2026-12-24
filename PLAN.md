@@ -14,11 +14,11 @@ langsung 1.0 dan berisi layar-layar itu. Kalau gambarnya tidak ada di percakapan
 | Menu utama | `scripts/layar/beranda.gd` | jadi, difoto |
 | Pilih lawan (VS) | `scripts/layar/vs.gd` | jadi, difoto |
 | Susunan pemain | `scripts/layar/susunan.gd`, `scripts/papan_susunan.gd` | jadi, difoto |
-| Main berdua satu HP | `match.gd` (`berdua`, `orang2`), `hud.gd` (`pad2`) | ditulis, belum dites |
-| Kemampuan, tenaga, ganti pemain di laga | `match.gd` (`beda`, `mutu`, `lelah`, `pasang_susunan`) | ditulis, belum dites |
-| Jeda, turun minum, hasil laga | `scripts/papan_laga.gd` | ditulis, belum dites dan difoto |
-| Masuk lapangan (lorong) | - | belum |
-| Turnamen | `main.gd` `_scr_karier` (lama) | belum |
+| Main berdua satu HP | `match.gd` (`berdua`, `orang2`), `hud.gd` (`pad2`) | jadi, dites (`tests/berdua`) |
+| Kemampuan, tenaga, ganti pemain di laga | `match.gd` (`beda`, `mutu`, `lelah`, `pasang_susunan`) | jadi, dites (`tests/berdua`) |
+| Jeda, turun minum, hasil laga | `scripts/papan_laga.gd` | jadi, difoto |
+| Masuk lapangan (lorong) | `scripts/masuk.gd` | jadi, difoto |
+| Turnamen | `scripts/layar/turnamen.gd`; catatan klub `scripts/klub.gd` | jadi, difoto |
 | Tim Saya, edit pemain | `main.gd` `_scr_tim` (lama) | belum |
 | Latihan dan Tantangan | `main.gd` `_scr_latihan`, `_scr_tantangan` (lama) | belum |
 | Transfer | - | belum |
@@ -26,13 +26,15 @@ langsung 1.0 dan berisi layar-layar itu. Kalau gambarnya tidak ada di percakapan
 | Lemari piala | layar "lemari", sudah ditaut dari menu utama; pialanya ada di `scripts/piala.gd` | belum |
 
 ## Urutan berikutnya
-1. Tes dan foto papan jeda, turun minum, hasil laga; laga berdua dengan dua stik (buat tesnya).
-2. Lorong masuk lapangan, lalu turnamen, Tim Saya, edit pemain, latihan, transfer, toko, lemari piala.
+1. Tim Saya (sedang dikerjakan), edit pemain, latihan, transfer, toko, lemari piala.
+2. Taktik bola mati, tendangan bebas, mabar ikut mengirim wajah dan kemampuan (`Mabar.rapikan`).
 3. Contoh foto wajah baru dikirim ke pemilik dulu sebelum dipakai.
 4. Ganti nama jadi FUTSAL 27: `project.godot`, `export_presets.cfg` (nama saja), `tools/bikin_papan.py`, ikon, README, judul di `.github/workflows/apk.yml`,
    lalu gambar ulang `assets/menu/latar.jpg` (`tools/bake_latar.tscn`, `tools/olah_latar.py`).
 5. `tests/foto.gd` dan `tests/tes.gd` masih menyebut layar lama "cepat"; ganti ke "vs" dan "susunan".
 6. Versi 1.0 / kode 18, semua tes, APK, centang RENCANA, tulis `docs/RILIS.md`.
+
+Tiap bagian yang selesai langsung dicatat di tabel ini dan dicentang di RENCANA.
 
 ## Aturan yang tidak boleh dilanggar
 - Kode aplikasi tetap `com.ihsanbil.futsalkampung`, supaya progres pemain tidak hilang.

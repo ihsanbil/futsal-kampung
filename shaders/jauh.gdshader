@@ -12,7 +12,7 @@ uniform sampler2D sepatu : source_color, filter_linear_mipmap;
 uniform sampler2D mata : source_color, filter_linear_mipmap;
 uniform vec4 warna[16] : source_color;      // kulit: rona
 uniform vec4 aksen[16] : source_color;
-uniform vec4 bahan[16];                     // jenis (0 kulit, 1 kain, 2 sepatu, 3 mata), bagian, motif, nada kulit
+uniform vec4 bahan[16];                     // jenis (0 kulit, 1 kain, 2 sepatu, 3 mata), bagian, motif, nada kulit atau kilap kain; sepatu: jenis, pola
 uniform vec4 ayun = vec4(0.0);
 
 varying vec3 diam;
@@ -27,7 +27,7 @@ void vertex() {
 	tipis = COLOR.g;
 	if (ciri.x > 0.5 && ciri.x < 1.5) {
 		float bebas = COLOR.b * COLOR.b;
-		if (ciri.z > 4.5 && ciri.y < 0.5) {
+		if (abs(ciri.z - 5.0) < 0.5 && ciri.y < 0.5) {
 			float rompi = selapis_rompi(diam.x, COLOR.a);
 			VERTEX += NORMAL * rompi * (0.010 + 0.022 * bebas);
 			bebas *= 1.0 + 1.1 * rompi;
@@ -58,7 +58,7 @@ void fragment() {
 			c *= 0.4;
 		}
 		AO = COLOR.g;
-		ROUGHNESS = 0.72;
+		ROUGHNESS = mix(0.72, 0.36, ciri.w);
 	} else if (jenis == 0) {
 		c = mix(lurus4(texture(kulit_a, UV)).rgb, lurus4(texture(kulit_b, UV)).rgb, ciri.w) * w;
 		c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.92);
@@ -70,7 +70,7 @@ void fragment() {
 	} else if (jenis == 2) {
 		c = lurus4(texture(sepatu, UV)).rgb;
 		float t = dot(c, vec3(0.3, 0.6, 0.1));
-		c = mix(vec3(t) * 1.1, w * clamp(t * 1.75, 0.0, 1.15), smoothstep(0.12, 0.3, t));
+		c = mix(vec3(t) * 1.1, pola_sepatu(w, lurus4(aksen[i]).rgb, int(ciri.y + 0.5), UV) * clamp(t * 1.75, 0.0, 1.15), smoothstep(0.12, 0.3, t));
 		AO = COLOR.r;
 		ROUGHNESS = 0.42;
 		SPECULAR = 0.45;

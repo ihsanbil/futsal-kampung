@@ -20,8 +20,6 @@ func _ready() -> void:
 	get_viewport().disable_3d = true
 	for l in OS.get_environment("LAYAR").split(","):
 		var a := l.split(":")
-		if a.size() > 1 and a[0] == "tim":
-			app._tab_tim = int(a[1])
 		if a.size() > 1 and App.LAYAR.has(a[0]) and "_kini" in App.LAYAR[a[0]]:
 			App.LAYAR[a[0]]._kini = int(a[1])
 		if a[0] == "vs":

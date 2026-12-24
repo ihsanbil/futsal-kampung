@@ -10,13 +10,18 @@ const PEGAS := 20.0
 const TEKUK := 0.8              # tekukan pergelangan paling besar (radian): menyambut dan menahan lawan
 const TEKUK_TERBANG := 0.4
 const TEKUK_PELUK := 1.1
+const LURUS := 0.92             # lengan kiper yang terbang paling pendek sekian dari panjang penuhnya
 const PUNTIR := 1.25            # telapak berputar terhadap lengan bawah
+const LANTAI := 0.06            # siku dan telapak kiper yang rebah paling rendah setinggi ini
 const ULUR_BAHU := 0.95         # titik lebih jauh dari ini tidak dikejar
 
 var pemain = null
 var titik := Vector3.ZERO       # titik dunia yang dituju
 var kuat := 0.0                 # 0 lengan mengikuti klip, 1 mengejar titik
 var terbang_t := 0.0            # sedang terbang: dua tangan sama-sama menjulur ke bola walau belum terjangkau
+var lepas := false              # bola sudah lewat atau tertepis dalam terbang ini
+var _ingat := Vector3.ZERO
+var _ingat_t := 0.0
 var kurang := 0.0               # bola akan lolos sejauh ini (meter): ujung tangan tidak sampai
 var dekap := false              # bola sudah di tangan
 var dada := Vector3(0, 1.1, 0.33)       # tempat bola saat didekap, dalam ruang pemain
@@ -75,14 +80,29 @@ func _process_modification_with_delta(dt: float) -> void:
 	var rk := smoothstep(0.0, 1.0, _rengkuh)
 	terbang_t = maxf(0.0, terbang_t - dt)
 	var melayang := terbang_t > 0.0 and not dekap
+	if melayang:
+		# sesudah bola lewat atau tertepis, tangan tetap terulur ke tempat tadi menyentuhnya, lalu baru turun
+		if kuat > 0.0 and not lepas:
+			_ingat = bd.affine_inverse() * b
+			_ingat_t = 0.16
+		else:
+			lepas = true
+			_ingat_t -= dt
+			b = bd * _ingat
+	else:
+		lepas = false
+	var tarik := 1.0 if (melayang and lepas and _ingat_t > 0.0) else (0.0 if melayang and lepas else kuat)
 	var terdekat := minf(sk.get_bone_global_pose(_l[0][0]).origin.distance_to(b), sk.get_bone_global_pose(_l[1][0]).origin.distance_to(b))
 	for i in 2:
 		var sisi := kiri * (1.0 if i == 0 else -1.0)
 		var a := sk.get_bone_global_pose(_l[i][0])
 		var jauh := a.origin.distance_to(b)
-		var tuju: float = kuat * (1.0 if dekap else 1.0 - smoothstep(0.72, ULUR_BAHU, jauh))
+		var tuju: float = tarik * (1.0 if dekap else 1.0 - smoothstep(0.72, ULUR_BAHU, jauh))
 		if melayang:
-			tuju = kuat * (1.0 - smoothstep(1.3, 2.0, terdekat)) * lerpf(1.0, 0.25, clampf(kurang / 0.15, 0.0, 1.0))
+			tuju = tarik * (1.0 - smoothstep(1.3, 2.0, terdekat)) * lerpf(1.0, 0.25, clampf(kurang / 0.15, 0.0, 1.0))
+			# tangan atas tidak merogoh menyeberang badan ke arah kaki: bahunya akan terlipat
+			var arah := (b - a.origin).normalized()
+			tuju *= 1.0 - smoothstep(0.1, 0.6, -arah.dot(atas)) * smoothstep(0.0, 0.5, -arah.dot(sisi))
 		_w[i] = move_toward(_w[i], tuju, dt * (9.0 if tuju > _w[i] else 5.0))
 		var w: float = smoothstep(0.0, 1.0, _w[i])
 		if w < 0.005:
@@ -93,7 +113,18 @@ func _process_modification_with_delta(dt: float) -> void:
 		var pergelangan := b + asal * GENGGAM - (ke * 0.05).lerp(depan * 0.05, rk)
 		var jari := (atas * 0.75 + ke * 0.55 - sisi * 0.2).lerp(depan * 0.75 - sisi * 0.55 + atas * 0.1, rk).normalized()
 		var siku := (sisi * 0.75 - atas * 0.75 + depan * lerpf(-0.35, 0.75, smoothstep(0.1, 0.5, pergelangan.y - a.origin.y))).lerp(sisi * 0.5 - atas - depan * 0.1, rk)
-		_lengan(sk, _l[i], pergelangan, _bingkai(jari, -asal) * (_l[i][3] as Basis), siku.normalized(), w, [], 0.0, TEKUK_PELUK if dekap else (TEKUK_TERBANG if terbang_t > 0.0 else TEKUK))
+		var lurus := 0.0
+		if melayang:
+			# siku tidak melipat di udara; lengan yang menyeberang badan lewat di depan dada
+			lurus = LURUS
+			var silang := smoothstep(0.0, 0.5, -(b - a.origin).normalized().dot(sisi))
+			siku = siku.normalized().lerp((depan + sisi * 0.35 - atas * 0.2).normalized(), silang)
+			pergelangan += depan * 0.07 * silang
+		_lengan(sk, _l[i], pergelangan, _bingkai(jari, -asal) * (_l[i][3] as Basis), siku.normalized(), w, [], 0.0, TEKUK_PELUK if dekap else (TEKUK_TERBANG if terbang_t > 0.0 else TEKUK), lurus)
+	if pemain.stun > 0.0 or terbang_t > 0.0:
+		var dasar: float = (G.affine_inverse() * Vector3(G.origin.x, 0.0, G.origin.z)).y + LANTAI
+		for i in 2:
+			_di_atas_lantai(sk, _l[i], dasar)
 	var Pi: Transform3D = (pemain as Node3D).get_global_transform_interpolated().affine_inverse() * G
 	dada = Pi * (bd.origin + atas * 0.07 + depan * 0.31)
 	var tk := sk.get_bone_global_pose(_l[1][2])
@@ -163,14 +194,45 @@ static func _batasi(hb: Quaternion, q: Quaternion, l: Array, tekuk_maks: float) 
 		ayun = Quaternion.IDENTITY.slerp(ayun, (tekuk_maks + 0.1) / sudut)
 	return (hb * ayun * Quaternion(sumbu, clampf(puntir, -PUNTIR, PUNTIR)) * asal).normalized()
 
-func _lengan(sk: Skeleton3D, l: Array, tuju: Vector3, telapak: Basis, siku: Vector3, w: float, pegas := [], dt := 0.0, tekuk_maks := TEKUK) -> void:
+## Siku dan telapak tidak menembus lantai: telapak diangkat, lalu siku diputar mengelilingi lengan sampai di atasnya.
+func _di_atas_lantai(sk: Skeleton3D, l: Array, dasar: float) -> void:
+	var a := sk.get_bone_global_pose(l[0]).origin
+	var e := sk.get_bone_global_pose(l[1]).origin
+	var h := sk.get_bone_global_pose(l[2])
+	var tapak := h.basis.orthonormalized()
+	var ujung := (tapak * (l[3] as Basis).inverse() * Vector3.BACK).normalized() * 0.15
+	if minf(minf(e.y, h.origin.y), h.origin.y + ujung.y) >= dasar:
+		return
+	var t := h.origin
+	t.y = maxf(t.y, dasar)
+	if t.y + ujung.y < dasar:
+		# jari sejajar lantai
+		var rata := Vector3(ujung.x, dasar - t.y, ujung.z)
+		tapak = Basis(Quaternion(ujung.normalized(), rata.normalized())) * tapak
+	var la := a.distance_to(e)
+	var lb := e.distance_to(h.origin)
+	var u := t - a
+	var L := clampf(u.length(), absf(la - lb) + 0.03, (la + lb) * 0.985)
+	u = u.normalized()
+	var ca := clampf((la * la + L * L - lb * lb) / (2.0 * la * L), -1.0, 1.0)
+	var r := la * sqrt(1.0 - ca * ca)
+	var p := (e - a) - u * (e - a).dot(u)
+	p = p.normalized() if p.length() > 0.005 else Vector3.UP
+	var naik := (Vector3.UP - u * u.y).normalized()
+	var samping := u.cross(naik)
+	var c := p.dot(naik)
+	c = clampf(maxf(c, (dasar - a.y - u.y * ca * la) / maxf(0.01, r * naik.y)), -1.0, 1.0)
+	p = naik * c + samping * sqrt(1.0 - c * c) * (1.0 if p.dot(samping) >= 0.0 else -1.0)
+	_lengan(sk, l, t, tapak, p, 1.0)
+
+func _lengan(sk: Skeleton3D, l: Array, tuju: Vector3, telapak: Basis, siku: Vector3, w: float, pegas := [], dt := 0.0, tekuk_maks := TEKUK, lurus := 0.0) -> void:
 	var a := sk.get_bone_global_pose(l[0])
 	var b := sk.get_bone_global_pose(l[1])
 	var c := sk.get_bone_global_pose(l[2])
 	var la := a.origin.distance_to(b.origin)
 	var lb := b.origin.distance_to(c.origin)
 	var u := tuju - a.origin
-	var L := clampf(u.length(), absf(la - lb) + 0.03, (la + lb) * 0.985)
+	var L := clampf(u.length(), maxf(absf(la - lb) + 0.03, (la + lb) * lurus), (la + lb) * 0.985)
 	u = u.normalized()
 	var tekuk := (siku - u * siku.dot(u)).normalized()
 	var ca := clampf((la * la + L * L - lb * lb) / (2.0 * la * L), -1.0, 1.0)

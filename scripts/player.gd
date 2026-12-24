@@ -312,8 +312,9 @@ func aksi(n: String, lama := -1.0, skala := 1.0) -> void:
 	if n.begins_with("terbang"):
 		lama_ulur = SAAT_ULUR / skala
 		_ulur_t = lama_ulur
-		raih.terbang_t = _ulur_t + 0.12
+		raih.terbang_t = _ulur_t + 0.45
 		raih.kurang = 0.0
+		raih.lepas = false
 	var kunci: float = lama if lama > 0.0 else float(d[4]) / skala
 	action_t = kunci
 	aksi_nama = n

@@ -204,11 +204,13 @@ func _terbang(gk, k: Dictionary, perlu: float, waktu: float, tinggi: float) -> v
 		# badan berhenti sejauh rentangan lengan dari bola, supaya tangan menjemputnya di ujung, bukan di depan muka
 		var bahu: Vector2 = BAHU[j]
 		var naik := tinggi - bahu.y
-		var d := clampf(absf(perlu) - bahu.x - sqrt(maxf(ULUR * ULUR - naik * naik, 0.0)), -0.2, laju * gk.tempuh(w))
+		var d := clampf(absf(perlu) - bahu.x - sqrt(maxf(ULUR * ULUR - naik * naik, 0.0)), -0.3, laju * gk.tempuh(w))
 		var ke := clampf(gk.global_position.z + d * sisi, -0.95, 0.95)      # jangan menembus tiang
 		d = (ke - gk.global_position.z) * sisi
 		var sisa := Vector2(absf(perlu) - d - bahu.x, naik)
 		var h := absf(sisa.length() - ULUR) + 0.4 * maxf(0.0, -sisa.x) + 0.15 * maxf(0.0, -d) + (0.04 if j == "" else 0.0)
+		# badan dibawa setinggi bolanya, supaya tangan tidak merogoh ke bawah atau menggapai lurus ke atas
+		h += 0.6 * maxf(0.0, -naik - 0.12) + 0.45 * maxf(0.0, naik - 0.18)
 		if h < harga:
 			harga = h
 			pilih = j

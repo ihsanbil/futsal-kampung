@@ -14,6 +14,8 @@ var _pemegang = null
 var _bantu := {}                   # pemain -> [berlaku sampai, titik]: menjemput operan kawan yang terjepit
 var _sabar := {}                   # pemain -> berapa lama bola sudah terbuka di depannya
 
+const RUANG_BOLA := 3.2                   # meter
+
 func _init(laga) -> void:
 	m = laga
 
@@ -349,7 +351,32 @@ func pemain(p, berpikir: bool, urut: int) -> void:
 		lari = p.global_position.x * s > ball.global_position.x * s + 0.5 or m.flat_dist(p.global_position, tuju) > 4.5
 	elif tuju.x * s > 16.0:
 		lari = true
-	m.go_to(p, _jauhi_kawan(p, tuju), 0.95 if lari else 0.78, lari)
+	m.go_to(p, _jauhi_kawan(p, _beri_ruang(p, tuju)), 0.95 if lari else 0.78, lari)
+
+## Bola sudah diurus kawan: jangan ikut mengerumuni, tetap di luar lingkaran RUANG_BOLA.
+func _beri_ruang(p, tuju: Vector3) -> Vector3:
+	if m.state != "play":
+		return tuju
+	var b: Vector3 = m.ball.global_position
+	b.y = 0
+	var ada := false
+	for k in m.team_players[p.team]:
+		if k != p and k.role != 0 and m.flat_dist(k.global_position, b) < m.flat_dist(p.global_position, b):
+			ada = true
+			break
+	if not ada:
+		return tuju
+	var ke: Vector3 = tuju - b
+	ke.y = 0
+	var d := ke.length()
+	if d < RUANG_BOLA:
+		# keluar lewat sisi tempat ia berada sekarang, bukan menembus kerumunan
+		var arah: Vector3 = ke if d > 0.8 else p.global_position - b
+		arah.y = 0
+		tuju = b + (arah.normalized() if arah.length() > 0.1 else Vector3(0, 0, 1)) * RUANG_BOLA
+		tuju.x = clampf(tuju.x, -18.5, 18.5)
+		tuju.z = clampf(tuju.z, -9.2, 9.2)
+	return tuju
 
 ## Jangan menumpuk dengan kawan sendiri.
 func _jauhi_kawan(p, tuju: Vector3) -> Vector3:
@@ -359,8 +386,8 @@ func _jauhi_kawan(p, tuju: Vector3) -> Vector3:
 		var geser: Vector3 = p.global_position - k.global_position
 		geser.y = 0
 		var d := geser.length()
-		if d < 1.7:
-			tuju += (geser / d if d > 0.05 else Vector3(0, 0, 1.0 if p.role % 2 == 0 else -1.0)) * (1.7 - d) * 1.6
+		if d < 2.4:
+			tuju += (geser / d if d > 0.05 else Vector3(0, 0, 1.0 if p.role % 2 == 0 else -1.0)) * (2.4 - d) * 1.3
 	return tuju
 
 ## Menempel pembawa bola tanpa merebut; rebutannya tetap keputusan orang yang memegangnya.
@@ -394,7 +421,8 @@ func _tekan(p, urut := 0) -> void:
 		var sisi := Vector3(-ke_gol.z, 0, ke_gol.x)
 		if sisi.dot(p.global_position - b) < 0.0:
 			sisi = -sisi
-		sasaran = b + (ke_gol * 0.35 + sisi).normalized() * 0.95 + Vector3(c.velocity.x, 0, c.velocity.z) * 0.18
+		# masih jauh: memotong ke tempat penggiring akan berada, bukan mengejar dari belakang
+		sasaran = b + (ke_gol * 0.35 + sisi).normalized() * 0.95 + Vector3(c.velocity.x, 0, c.velocity.z) * clampf(db / p.sprint_speed, 0.18, 0.9)
 	m.go_to(p, sasaran, 1.0, db > 2.6)
 	if m.state != "play" or p.tackle_cool > 0.0 or p.stun > 0.0:
 		return

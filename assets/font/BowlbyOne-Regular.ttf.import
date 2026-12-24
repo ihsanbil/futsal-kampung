@@ -14,7 +14,7 @@ dest_files=["res://.godot/imported/BowlbyOne-Regular.ttf-6526586493bde5c193f6eab
 
 Rendering=null
 antialiasing=1
-generate_mipmaps=false
+generate_mipmaps=true
 disable_embedded_bitmaps=true
 multichannel_signed_distance_field=false
 msdf_pixel_range=8

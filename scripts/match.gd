@@ -801,8 +801,12 @@ func go_to(p, target: Vector3, urgency := 1.0, sprint := false) -> void:
 	p.sprinting = sprint and d > 2.5
 	var cepat := urgency if d < 4.0 else minf(1.0, urgency + (d - 4.0) * 0.12)
 	p.move_dir = p.move_dir.lerp(to / d * clampf(d / 1.8, 0.25, 1.0) * cepat, 0.2)
-	# jarak dekat: bergeser sambil terus melihat bola
-	if not p.sprinting and d < 4.5:
+	# jarak dekat: bergeser sambil terus melihat bola. Tujuan jauh di belakang badan: balik badan lalu lari
+	var ke_bola: Vector3 = ball.global_position - p.global_position
+	ke_bola.y = 0
+	var mundur := to.dot(ke_bola) < -0.35 * d * ke_bola.length()
+	p.mengintai = d < (1.8 if mundur else 3.4) + (1.2 if p.mengintai else 0.0)
+	if not p.sprinting and p.mengintai:
 		p.face_toward(ball.global_position)
 
 ## Teks untuk papan skor saat latihan.

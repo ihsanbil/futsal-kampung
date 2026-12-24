@@ -104,8 +104,15 @@ var tunggu := false       # sudah di posisi, jangan bergeser untuk selisih kecil
 var arah_ai := Vector3.ZERO
 var pikir_t := 0.0        # giliran berpikir komputer, beda tiap pemain
 const LAJU := 5.3
+const PUTAR_ORANG := 10.0                  # radian per detik
+const PUTAR_NPC := 7.0
+const HALUS_NIAT := 5.0                   # per detik
+const HALUS_KEJAR := 9.0
 const LAJU_LARI := 7.3
 var base_speed := LAJU
+var _mau := Vector3.ZERO
+var _dimainkan := false
+var mengintai := false                    # bergeser sambil melihat bola
 var sprint_speed := LAJU_LARI
 var data := {}             # isi daftar tim: kemampuan, posisi, wajah
 var no_skuad := 0          # urutan di daftar sepuluh pemain
@@ -194,7 +201,7 @@ static func tulisi(root: Node, w: Dictionary) -> void:
 	var at := _papan_dada(sk)
 	var gelap: bool = (w.get("Jersey", Color.RED) as Color).get_luminance() < 0.55
 	var h: int = clampi(int(w.get("Huruf", 0)), 0, 2)
-	for it in [["Nomor", 1.27, 0.2], ["Nama", 1.43, 0.052]]:
+	for it in [["Nomor", 1.27, 0.2], ["Nama", 1.41, 0.062]]:
 		var l := at.get_node_or_null(it[0]) as Label3D
 		if l == null:
 			l = _tulisan(sk, it[1], it[2])
@@ -234,7 +241,7 @@ static func tulisi(root: Node, w: Dictionary) -> void:
 		ls.pixel_size = 0.078 / 128.0
 		ls.double_sided = false
 		ls.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
-		ls.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+		ls.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		ls.visibility_range_end = 16.0
 		at.add_child(ls)
 	if ls != null:
@@ -253,7 +260,7 @@ static func _tulisan(sk: Skeleton3D, y: float, ukuran: float) -> Label3D:
 	l.shaded = false
 	l.double_sided = false
 	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	var target := Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, deg_to_rad(-6.0)), Vector3(0, y, -0.126 if y < 1.35 else -0.112))
+	var target := Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, deg_to_rad(-6.0)), Vector3(0, y, -0.126))
 	at.add_child(l)
 	l.transform = sk.get_bone_global_rest(sk.find_bone("spine_03")).affine_inverse() * target
 	return l
@@ -289,7 +296,7 @@ func setup(g, t: int, r: int, colors: Dictionary, benih_ := 0) -> void:
 	_build_tree()
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.3
+	cap.radius = 0.35
 	cap.height = 1.8
 	cs.shape = cap
 	cs.position.y = 0.9
@@ -445,8 +452,8 @@ func kiri() -> Vector3:
 ## Putar badan dengan kecepatan putar yang naik turun halus, bukan langsung penuh.
 func _turn_toward(d: Vector3, dt: float, rate: float) -> float:
 	var diff := wrapf(atan2(-d.x, -d.z) - rotation.y, -PI, PI)
-	var want := clampf(diff * 11.0, -rate, rate)
-	_yaw_rate = lerpf(_yaw_rate, want, 1.0 - exp(-dt * 22.0))
+	var want := clampf(diff * (11.0 if _dimainkan or role == 0 else 7.0), -rate, rate)
+	_yaw_rate = lerpf(_yaw_rate, want, 1.0 - exp(-dt * (22.0 if _dimainkan or role == 0 else 13.0)))
 	var step := _yaw_rate * dt
 	if absf(step) > absf(diff) and step * diff > 0.0:
 		step = diff
@@ -722,7 +729,16 @@ func _physics_process(dt: float) -> void:
 		_accel = Vector3.ZERO
 	else:
 		var spd := base_speed
-		var want := move_dir.limit_length(1.0)
+		# niat pemain komputer berganti bertahap: badan sungguhan tidak bisa berubah pikiran tiap bingkai
+		var ingin := move_dir.limit_length(1.0)
+		_dimainkan = game != null and game.dikendali(self)
+		if role == 0 or game == null or _dimainkan:
+			_mau = ingin
+		else:
+			_mau = _mau.lerp(ingin, 1.0 - exp(-dt * (HALUS_KEJAR if sprinting else HALUS_NIAT)))
+			if ingin == Vector3.ZERO and _mau.length() < 0.06:
+				_mau = Vector3.ZERO
+		var want := _mau
 		var sprint_now := sprinting and stamina > 0.05 and want.length() > 0.6
 		if sprint_now:
 			spd = sprint_speed * (1.0 - 0.09 * game.lelah(self))
@@ -753,18 +769,19 @@ func _physics_process(dt: float) -> void:
 			var d: Vector3 = hadap - global_position
 			d.y = 0
 			if d.length() > 0.15:
-				_turn_toward(d.normalized(), dt, 7.0)
+				_turn_toward(d.normalized(), dt, 7.0 if role == 0 else 5.6)
 				_niat_arah = d.normalized()
 			if target.length() > 0.1:
 				target *= lerpf(0.66, 1.0, clampf(target.normalized().dot(facing) * 0.5 + 0.5, 0.0, 1.0))
 		elif want.length() > 0.12 and stun <= 0.0 and not siap:
 			_niat_arah = want.normalized()
-			var diff := _turn_toward(want.normalized(), dt, 2.6 if lintas != "" else lerpf(13.0, 7.5, clampf(cur / sprint_speed, 0.0, 1.0)))
+			var diff := _turn_toward(want.normalized(), dt, 2.6 if lintas != "" else lerpf(PUTAR_ORANG if bawa or _dimainkan else PUTAR_NPC, 6.2, clampf(cur / sprint_speed, 0.0, 1.0)))
 			# belok tajam saat kencang: tancap rem dulu, baru meledak ke arah baru
 			if absf(diff) > 1.5 and cur > 3.0:
 				target *= 0.25
 			else:
-				target = facing * target.length() * 0.7 + target * 0.3
+				# badan masih membelakangi tujuan: berputar di tempat, jangan melangkah ke arah yang salah dulu
+				target = facing * target.length() * 0.7 * maxf(0.0, cos(diff)) + target * 0.3
 		else:
 			_yaw_rate = lerpf(_yaw_rate, 0.0, 1.0 - exp(-dt * 14.0))
 		# percepatan mengikuti selisih kecepatan: awal meledak, akhir melandai
@@ -843,7 +860,7 @@ func maju_fase(dt: float) -> void:
 	var vb := Vector2(velocity.dot(kiri()), velocity.dot(facing))
 	var niat := Vector2(_niat.dot(kiri()), _niat.dot(facing))
 	var yaw := facing.signed_angle_to(_niat_arah, Vector3.UP) if _niat_arah.length() > 0.1 else 0.0
-	if padan.langkah(dt, vb, niat, yaw, _yaw_rate, _hadap_ada and tegang > 0.45) and lembut != null:
+	if padan.langkah(dt, vb, niat, yaw, _yaw_rate, _hadap_ada and tegang > 0.45, rotation.y) and lembut != null:
 		lembut.picu(11.0)
 	gait_phase = padan.fase()
 
@@ -871,6 +888,7 @@ func _update_anim(dt: float) -> void:
 		_atur_tahan()
 		raih.active = tampak and (raih.sibuk() or raih.tahan[0] + raih.tahan[1] > 0.0)      # biasanya tidak perlu dihitung
 	lembut.napas = lerpf(1.0, 0.25, clampf(stamina, 0.0, 1.0)) if jauh < 18.0 else 0.0
+	lembut.membumi = _slot_t[0] <= 0.0 and _slot_t[1] <= 0.0 and lintas == "" and gocek_t <= 0.0 and lutut_t <= 0.0
 	padan.hemat = not tampak or jauh > 20.0
 	lembut.tapak = (Settings.quality > 0 or jauh < 22.0) and action_salto <= 0.0 and slide_t <= 0.0 and dive_t <= 0.0 and stun < 0.5
 	_buta_t = maxf(0.0, _buta_t - dt)

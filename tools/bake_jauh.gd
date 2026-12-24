@@ -10,8 +10,21 @@ const Rupa = preload("res://scripts/rupa.gd")
 const OUT := "res://assets/jauh.res"
 # segitiga paling sedikit; badan dan sepatu sepersepuluh, perlengkapan sepertiga
 const PALING := {"Kepala": 1000, "Mata": 60}
+const RAPI := {"Kepala": 2400, "Mata": 60}      # setelan Sedang ke atas
+var _rapi := false
+var _penuh := false      # Tinggi dan Ultra: bentuk asli, tidak dipangkas
 
 func _ready() -> void:
+	var r := Resource.new()
+	r.set_meta("potong", _semua())
+	_rapi = true
+	r.set_meta("rapi", _semua())
+	_penuh = true
+	r.set_meta("penuh", _semua())
+	print("simpan: ", error_string(ResourceSaver.save(r, OUT, ResourceSaver.FLAG_COMPRESS)))
+	get_tree().quit()
+
+func _semua() -> Dictionary:
 	var hasil := {}
 	var total := 0
 	for f in ["res://assets/pemain.glb", "res://assets/perlengkapan.glb"]:
@@ -33,26 +46,64 @@ func _ready() -> void:
 			total += (p[1][Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 			s += " %s %d titik %d segitiga" % [p[0], p[1][Mesh.ARRAY_VERTEX].size(), p[1][Mesh.ARRAY_INDEX].size() / 3]
 		print(k, ":", s)
-	var r := Resource.new()
-	r.set_meta("potong", hasil)
-	print("simpan: ", error_string(ResourceSaver.save(r, OUT, ResourceSaver.FLAG_COMPRESS)), ", ", total, " titik")
-	get_tree().quit()
+	print("semua: ", total, " titik")
+	return hasil
+
+## Kulit di balik jersey dan celana dibuang: dari jauh ia hanya bisa menembus kain dan jadi bercak. Disisakan sedikit di dalam lubang lengan dan celana.
+func _buang_tertutup(mesh: ArrayMesh, a: Array, idx: PackedInt32Array) -> PackedInt32Array:
+	var kain := PackedVector3Array()
+	for i in mesh.get_surface_count():
+		if mesh.surface_get_material(i).resource_name in ["Jersey", "Celana"]:
+			var k := mesh.surface_get_arrays(i)
+			for t in k[Mesh.ARRAY_INDEX]:
+				kain.append(k[Mesh.ARRAY_VERTEX][t])
+	var tm := TriangleMesh.new()
+	tm.create_from_faces(kain)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var nm: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var tampak := PackedVector3Array()
+	var tutup := {}
+	for t in idx:
+		if tutup.has(t):
+			continue
+		var p := tm.intersect_ray(v[t] - nm[t] * 0.004, nm[t])
+		tutup[t] = not p.is_empty() and (p["position"] as Vector3).distance_to(v[t]) < 0.07
+		if not tutup[t]:      # menonjol sedikit keluar dari kain: kainnya ada tepat di bawah titik ini
+			p = tm.intersect_ray(v[t] + nm[t] * 0.004, -nm[t])
+			tutup[t] = not p.is_empty() and (p["position"] as Vector3).distance_to(v[t]) < 0.018
+		if not tutup[t]:
+			tampak.append(v[t])
+	for t in tutup:
+		if tutup[t]:
+			for q in tampak:
+				if q.distance_squared_to(v[t]) < 0.045 * 0.045:
+					tutup[t] = false
+					break
+	var out := PackedInt32Array()
+	for k in range(0, idx.size(), 3):
+		if not (tutup[idx[k]] and tutup[idx[k + 1]] and tutup[idx[k + 2]]):
+			out.append_array([idx[k], idx[k + 1], idx[k + 2]])
+	print("   kulit tertutup kain dibuang: %d dari %d segitiga" % [(idx.size() - out.size()) / 3, idx.size() / 3])
+	return out
 
 func _potong(mesh: ArrayMesh, nama: String, wajah: Array) -> Array:
 	var out := []
 	for i in mesh.get_surface_count():
 		var a := mesh.surface_get_arrays(i)
 		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-		var tuju: int = PALING.get(nama, idx.size() / (30 if nama.begins_with("Badan") or nama.begins_with("Sepatu") else 9))      # lapisan tipis tetap rapat supaya kulit tidak menembus
+		var besar := nama.begins_with("Badan") or nama.begins_with("Sepatu")
+		var tuju: int = (RAPI if _rapi else PALING).get(nama, idx.size() / ((14 if _rapi else 30) if besar else (7 if _rapi and not nama.begins_with("Telapak") else 9)))      # lapisan tipis tetap rapat supaya kulit tidak menembus
 		if mesh.surface_get_material(i).resource_name == "Celana":
 			tuju = idx.size() / 6      # paha di bawahnya mudah menembus
 		var im := ImporterMesh.new()
 		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a)
 		im.generate_lods(60.0, 0.0, [])
-		for l in im.get_surface_lod_count(0):
+		for l in (0 if _penuh else im.get_surface_lod_count(0)):
 			var li := im.get_surface_lod_indices(0, l)
 			if li.size() / 3 >= tuju:
 				idx = li
+		if nama.begins_with("Badan") and mesh.surface_get_material(i).resource_name == "Kulit":
+			idx = _buang_tertutup(mesh, a, idx)
 		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		var nm: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 		if not wajah.is_empty():

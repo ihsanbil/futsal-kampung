@@ -12,6 +12,9 @@ var _bola_ke := -1
 func _ready() -> void:
 	var kam := OS.get_environment("KAMERA")
 	var lama := float(OS.get_environment("DETIK"))
+	if OS.get_environment("ULTRA") != "":      # seperti di HP: grafis Ultra, tanpa turun sendiri
+		Settings.pilih_grafis(3)
+		Settings.otomatis = false
 	seed(7)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3

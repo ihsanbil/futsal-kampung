@@ -468,9 +468,9 @@ func _bake_bebas() -> Animation:
 				# pemain futsal melangkah lebih panjang daripada orang yang direkam
 				var v: Vector3 = b["laju"]
 				var bentang := 1.0 + 0.22 * smoothstep(2.0, 4.2, Vector2(v.x, v.y).length())
-				var lebar := 1.0 + 0.3 * smoothstep(0.5, 1.4, absf(v.x)) if jenis[-1] == 1 else 1.0
+				var lebar := 1.0 + 0.12 * smoothstep(0.5, 1.4, absf(v.x)) if jenis[-1] == 1 else 1.0
 				if jenis[-1] == 1:
-					bentang = 1.0 + 0.3 * smoothstep(0.5, 1.4, absf(v.y))
+					bentang = 1.0 + 0.18 * smoothstep(0.5, 1.4, absf(v.y))
 				c["panjang"] = bentang
 				c["lebar"] = lebar
 				var G := _kerangka_rekam(b, c)

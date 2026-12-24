@@ -6,7 +6,7 @@ const ARTI := ["Rendah dan serong ke arah serangan, seperti di televisi.", "Lebi
 	"Jauh dari samping, hampir seluruh lapangan terlihat.", "Di belakang tim, menghadap gawang lawan."]
 const GESER := 5                # tiap geseran dari -5 sampai 5
 # jarak jauh dan dekat gawang, tinggi jauh dan dekat gawang, serong, tinggi titik lihat, maju titik lihat, sudut lensa
-const DASAR := [[17.6, 15.6, 7.6, 6.9, 0.42, 2.7, 1.9, 38.0], [14.6, 12.8, 9.6, 8.2, 0.0, 0.6, 1.9, 36.0],
+const DASAR := [[14.4, 13.2, 6.5, 6.0, 0.40, 1.9, 1.7, 37.0], [14.6, 12.8, 9.6, 8.2, 0.0, 0.6, 1.9, 36.0],
 	[20.5, 19.5, 10.2, 9.6, 0.10, 1.4, 1.0, 40.0], [10.5, 9.5, 5.4, 4.8, PI / 2.0, 0.8, 5.0, 46.0]]
 
 ## Serong tujuan dalam radian; arah: 1 bila tim pemain menyerang ke kanan, -1 ke kiri.

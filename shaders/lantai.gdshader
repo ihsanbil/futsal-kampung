@@ -47,9 +47,11 @@ void fragment() {
 	if (kayu) {
 		float papan = floor(p.y / 0.16);
 		float acak = fract(sin(papan * 91.7 + floor(p.x / 2.6 + fract(papan * 0.37) * 3.0) * 37.3) * 4375.5);
-		float serat = texture(bising, vec2(p.x * 0.05 + acak * 3.0, p.y * 1.6)).r;
+		float serat = textureGrad(bising, vec2(p.x * 0.05 + acak * 3.0, p.y * 1.6), dFdx(p) * vec2(0.05, 1.6), dFdy(p) * vec2(0.05, 1.6)).r      /* tiap papan bergeser: tanpa ini sambungannya berbintik */;
 		c *= 0.82 + 0.2 * acak + 0.22 * (serat - 0.5);
-		c *= 1.0 - 0.25 * (1.0 - smoothstep(0.0, 0.05, fract(p.y / 0.16)));
+		float lp = fwidth(p.y / 0.16);
+		float celah = 0.5 - abs(fract(p.y / 0.16) - 0.5);
+		c *= 1.0 - 0.25 * (1.0 - smoothstep(0.0, 0.03 + lp, celah)) * (0.03 / (0.03 + lp));
 	} else {
 		c *= 0.9 + 0.2 * n1;
 	}

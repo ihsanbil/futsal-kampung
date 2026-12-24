@@ -3,6 +3,8 @@ extends Node3D
 const Player = preload("res://scripts/player.gd")
 const Rupa = preload("res://scripts/rupa.gd")
 const MODEL := preload("res://assets/pemain.glb")
+# Tinggi dan Ultra memakai bentuk penuh, untuk HP yang kuat
+const BATAS_TITIK := [9000, 12000, 30000, 30000]
 var salah := 0
 
 func _cek(ok: bool, teks: String) -> void:
@@ -21,29 +23,47 @@ func _ready() -> void:
 	var n := 0
 	var paling := 0
 	var titik := []
-	for badan in 3:
-		for kaki in 4:
-			for alat in [0, 1]:
-				var t := {"kaki": kaki, "badan": badan, "bandana": alat, "gelang": alat, "lutut": alat, "handuk": alat, "sarung": alat}
-				Player.dandani(root, {"Tampil": t, "Motif": 5}, n)
-				var r = root.get_node("Rupa")
-				r._ganti(true)
-				var ada := 0
-				var nama := "badan %d kaki %d alat %d" % [badan, kaki, alat]
-				for i in r._bagian.size():
-					_cek(r._bagian[i].layers == 0, nama + ": potongan dekat masih tergambar")
-					if r._bagian[i].visible and r._nama_bagian[i] != "Rinci":
-						var pt: Dictionary = Rupa.POTONG.get_meta("potong")
-						_cek(pt.has(r._nama_bagian[i]), nama + ": tidak ada " + r._nama_bagian[i])
-						ada += pt.get(r._nama_bagian[i], []).size()
-				paling = maxi(paling, ada)
-				_cek(ada <= 16, nama + ": bahan lebih dari 16")
-				titik.append(r._jauh.mesh.surface_get_array_len(0))
-				# versi dekat menghitung sekitar 28.000 titik per bingkai
-				_cek(r._jauh.mesh.get_surface_count() == 1 and titik[-1] < 9000, nama + ": terlalu berat, %d titik" % titik[-1])
-				r._ganti(false)
-				_cek(not r._jauh.visible and r._bagian[0].layers == 1, nama + ": tidak kembali ke versi dekat")
-				n += 1
+	var asal := Settings.grafis
+	for g in 4:
+		Settings.grafis = g
+		for badan in 3:
+			for kaki in 4:
+				for alat in [0, 1]:
+					var t := {"kaki": kaki, "badan": badan, "bandana": alat, "gelang": alat, "lutut": alat, "handuk": alat, "sarung": alat}
+					Player.dandani(root, {"Tampil": t, "Motif": 5}, n)
+					var r = root.get_node("Rupa")
+					r._ganti(true)
+					var ada := 0
+					var nama := "grafis %d badan %d kaki %d alat %d" % [g, badan, kaki, alat]
+					for i in r._bagian.size():
+						_cek(r._bagian[i].layers == 0, nama + ": potongan dekat masih tergambar")
+						if r._bagian[i].visible and r._nama_bagian[i] != "Rinci":
+							var pt: Dictionary = Rupa.POTONG.get_meta(Rupa.MUTU[g])
+							_cek(pt.has(r._nama_bagian[i]), nama + ": tidak ada " + r._nama_bagian[i])
+							ada += pt.get(r._nama_bagian[i], []).size()
+					paling = maxi(paling, ada)
+					_cek(ada <= 16, nama + ": bahan lebih dari 16")
+					titik.append(r._jauh.mesh.surface_get_array_len(0))
+					# versi dekat menghitung sekitar 28.000 titik per bingkai
+					_cek(r._jauh.mesh.get_surface_count() == 1 and titik[-1] < BATAS_TITIK[g], nama + ": terlalu berat, %d titik" % titik[-1])
+					r._ganti(false)
+					_cek(not r._jauh.visible and r._bagian[0].layers == 1, nama + ": tidak kembali ke versi dekat")
+					n += 1
+	# HP kewalahan di Ultra: bentuk penuh ditukar yang sedang selagi main, lalu kembali
+	var kam := Camera3D.new()
+	add_child(kam)
+	kam.position = Vector3(0, 2, 20)
+	kam.current = true
+	var rp = root.get_node("Rupa")
+	Settings.grafis = 3
+	rp._ganti(false)
+	rp._jauh = null
+	for hm in [false, true, false]:
+		Rupa.hemat = hm
+		for i in 200:
+			await get_tree().process_frame
+		_cek(rp._dari_jauh and rp._mutu_ini == ("rapi" if hm else "penuh") and rp._jauh.visible, "hemat %s: mutu %s" % [hm, rp._mutu_ini])
+	Settings.grafis = asal
 	_cek(root.find_children("Jauh*", "MeshInstance3D", true, false).size() == 1, "versi jauh menumpuk")
 	print("JAUH: %d dandanan, paling banyak %d bahan, %d sampai %d titik" % [n, paling, titik.min(), titik.max()])
 	print("JAUH: SELESAI" if salah == 0 else "JAUH: GAGAL %d" % salah)

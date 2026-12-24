@@ -11,6 +11,7 @@ var _bola: Node3D
 var _sk := []              # [Skeleton3D, PackedInt32Array]
 var _isi := PackedFloat32Array()
 var _arah := Vector3(0, -1, 0)
+var _tajam := true         # satu matahari atau lampu sorot; di gedung bayangannya menyebar
 var _lampu := false        # malam: cahaya dari tiang sorot, arahnya beda di tiap tempat
 var _tetap := 0            # banyaknya ruas gawang, tidak pernah berubah
 
@@ -21,6 +22,7 @@ func siapkan(model: Array, bola: Node3D, venue: String) -> void:
 	_bola = bola
 	var luar := venue.begins_with("gang")
 	_lampu = venue == "gang_malam"
+	_tajam = luar
 	_arah = Basis.from_euler(Vector3(-27, 72, 0) * PI / 180.0) * Vector3.FORWARD if venue == "gang" else Vector3(0.12, -1.0, -0.16)
 	for p in model:
 		var sk: Skeleton3D = p.find_children("*", "Skeleton3D", true, false)[0]
@@ -68,7 +70,8 @@ func _ruas(a: Vector3, b: Vector3, r: float) -> void:
 	var u := qb - qa
 	var l := u.length()
 	u = u / l if l > 0.001 else Vector2.RIGHT
-	r += 0.03      # ruang untuk tepi yang halus
+	var tinggi := minf(a.y, b.y)
+	r += 0.03 if _tajam else 0.05 + 0.07 * clampf(tinggi, 0.0, 1.5)      # ruang untuk tepi yang halus; lampu banyak: makin tinggi makin menyebar
 	var s := l * 0.5 + r
 	var i := _n * 16
 	_isi[i] = u.x * s
@@ -81,7 +84,7 @@ func _ruas(a: Vector3, b: Vector3, r: float) -> void:
 	_isi[i + 11] = t.y
 	_isi[i + 12] = s / r
 	_isi[i + 13] = r
-	_isi[i + 14] = clampf(1.0 - minf(a.y, b.y) * 0.1, 0.0, 1.0)
+	_isi[i + 14] = clampf(1.0 - tinggi * 0.1, 0.0, 1.0) if _tajam or r > 0.2 else clampf(1.0 - tinggi * 0.7, 0.12, 1.0)
 	_n += 1
 
 func _process(_dt: float) -> void:

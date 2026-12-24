@@ -7,10 +7,12 @@ extends RefCounted
 const FPS := 30.0
 const JARAK := [0.2, 0.4, 0.7]            # detik ke depan, sama dengan 6, 12, 21 bingkai di alat pembuat klip
 const BOBOT := [Vector4(3.0, 3.0, 2.4, 2.4), Vector4(1.5, 1.5, 2.4, 2.6), Vector4(3.0, 3.0, 1.6, 2.4),
-	Vector4(5.0, 5.0, 5.0, 5.0), Vector4(0.35, 0.35, 4.0, 4.0)]
+	Vector4(12.0, 12.0, 12.0, 12.0), Vector4(1.1, 1.1, 14.0, 14.0)]
+const SELA := 0.12                         # paling cepat sekian detik sesudah pindah
 const KOTAK := 16                          # bingkai per kotak batas
 const BESAR := 4                           # kotak per kotak besar
 const BEDA_JENIS := 1.2                   # kuda-kuda dipilih saat bertahan, badan tegap saat menyerang
+const BEDA_FASE := 9.0                    # pindah ke langkah dengan kaki tumpu yang sama; beda jauh membuat kaki berpapasan di udara
 const LAJU_REKAM := 4.9                    # di atas ini gerak diputar lebih cepat
 
 static var _siap := false
@@ -122,7 +124,7 @@ func laju() -> float:
 ## Maju satu langkah waktu. Semua di ruang badan (x kiri, y maju): v kecepatan sekarang, niat kecepatan yang dituju,
 ## yaw belokan yang dituju dalam radian (positif ke kiri), putar laju belok sekarang.
 ## Hasil true berarti pindah potongan, dan peralihannya harus dihaluskan.
-func langkah(dt: float, v: Vector2, niat: Vector2, yaw: float, putar: float, siaga: bool) -> bool:
+func langkah(dt: float, v: Vector2, niat: Vector2, yaw: float, putar: float, siaga: bool, hadap := 0.0) -> bool:
 	var s := v.length()
 	var tuju := 1.0
 	if s > 0.5:
@@ -134,14 +136,19 @@ func langkah(dt: float, v: Vector2, niat: Vector2, yaw: float, putar: float, sia
 	f = minf(f, ujung)
 	_tunggu -= dt
 	_sejak += dt
-	var berubah := niat.distance_to(_niat) > 1.4 or absf(angle_difference(yaw, _yaw)) > 0.6
-	if not (habis or segar or _tunggu <= 0.0 or (berubah and _sejak > 0.08) or siaga != _siaga):
+	# dibandingkan di ruang lapangan: badan yang sedang berputar ke arah yang sama bukan niat baru
+	var niat_l := niat.rotated(-hadap)
+	var berubah := niat_l.distance_to(_niat) > 1.4 or absf(angle_difference(yaw + hadap, _yaw)) > 0.6
+	# kaki dan badan berselisih laju, misalnya badan sudah berhenti tetapi kaki masih berlari: segera cari yang cocok
+	var lk := laju()
+	var meleset := (s < 0.4 and lk > 0.8) or (s > 1.0 and absf(s / maxf(0.1, lk * rasio) - 1.0) > 0.45)
+	if not (habis or segar or _tunggu <= 0.0 or ((berubah or meleset) and _sejak > SELA) or siaga != _siaga):
 		return false
-	_tunggu = (0.2 if s > 0.5 or niat.length() > 0.5 else 0.4) * (1.8 if hemat else 1.0)
-	_niat = niat
-	_yaw = yaw
+	_tunggu = (0.28 if s > 0.5 or niat.length() > 0.5 else 0.4) * (1.8 if hemat else 1.0)
+	_niat = niat_l
+	_yaw = yaw + hadap
 	_siaga = siaga
-	var i := _cari(v, niat, yaw, putar, habis, 1 if siaga else 0)
+	var i := _cari(v, niat, yaw, putar, habis or meleset, 1 if siaga else 0)
 	segar = false
 	if i < 0 or absf(i - f) < 5.0:
 		return false
@@ -169,7 +176,9 @@ func _cari(v: Vector2, niat: Vector2, yaw: float, putar: float, paksa: bool, sia
 	var hasil := -1
 	if not segar and not paksa and _c0[ini].x < 800.0:
 		# tetap di potongan sekarang kecuali yang lain jelas lebih cocok
-		terbaik = ((_c0[ini] - q0).length_squared() + (_c1[ini] - q1).length_squared() + (_c2[ini] - q2).length_squared()) * 0.8 - 0.05 + (BEDA_JENIS if _jenis[_klip_ke[ini]] != siaga else 0.0)
+		terbaik = ((_c0[ini] - q0).length_squared() + (_c1[ini] - q1).length_squared() + (_c2[ini] - q2).length_squared()) * 0.6 - 0.2 + (BEDA_JENIS if _jenis[_klip_ke[ini]] != siaga else 0.0)
+	var fase_ini := _fase[ini]
+	var bobot_fase := 0.0 if segar else BEDA_FASE * smoothstep(0.8, 2.0, v.length())
 	var n := _c0.size()
 	var diam := v.length() < 0.25 and niat.length() < 0.25
 	if diam and (paksa or _selera.is_empty()):
@@ -193,6 +202,9 @@ func _cari(v: Vector2, niat: Vector2, yaw: float, putar: float, paksa: bool, sia
 				c += (_c2[i] - q2).length_squared() + ((_c3[i] - q3).length_squared() + (_c4[i] - q4).length_squared()) * kaki
 				if c >= terbaik:
 					continue
+				if bobot_fase > 0.0:
+					var bf := maxf(absf(wrapf(_fase[i] - fase_ini, -0.5, 0.5)) - 0.05, 0.0)
+					c += bf * bobot_fase
 				var kl := _klip_ke[i]
 				if _jenis[kl] != siaga:
 					c += BEDA_JENIS

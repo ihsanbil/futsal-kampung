@@ -70,11 +70,20 @@ const EKSPRESI := {
 
 static var _mat := {}
 static var _alat := {}           # nama bentuk -> Mesh dari perlengkapan.glb
+static func _potong() -> Dictionary:
+	return POTONG.get_meta(_mutu())
+static func _mutu() -> String:
+	return MUTU[mini(clampi(Settings.grafis, 0, 3), 1 if hemat else 3)]
+static var hemat := false         # disetel lancar.gd: HP kewalahan, bentuk penuh ditukar yang sedang
+const MUTU := ["potong", "rapi", "penuh", "penuh"]      # Rendah, Sedang, Tinggi, Ultra
 static var _jaring_jauh := {}    # susunan potongan -> ArrayMesh, dipakai ulang di laga berikutnya
 static var _badan_asal: Mesh
 static var _kaus_asal: Mesh
 
 var ekspresi := "biasa"
+var _mutu_ini := ""
+var _tukar_t := 0.0
+var _siap_tukar := false
 var _muka: MeshInstance3D
 var _rinci: MeshInstance3D
 var _model: Node3D
@@ -355,9 +364,19 @@ func _process(dt: float) -> void:
 	_t += dt
 	var cam := get_viewport().get_camera_3d()
 	var d := cam.global_position.distance_to(_model.global_position) * cam.fov / 40.0 if cam != null else 0.0
-	var batas := 14.0 if Settings.quality > 0 else 10.0
+	# versi jauh di Tinggi dan Ultra bentuknya penuh dan kulit di balik kainnya sudah dibuang, jadi dipakai sampai kamera benar-benar dekat
+	var batas := 8.0 if Settings.grafis >= 2 else 10.0
 	if (d > batas + (0.0 if _dari_jauh else 1.0)) != _dari_jauh:
 		_ganti(not _dari_jauh)
+	elif _dari_jauh and _mutu_ini != _mutu():      # bergantian, satu pemain tiap beberapa bingkai
+		_tukar_t -= dt
+		if _tukar_t <= 0.0:
+			_tukar_t = randf_range(0.2, 1.2)
+			if _mutu_ini != "" and _jauh != null and _siap_tukar:
+				_jauh.queue_free()
+				_jauh = null
+				_ganti(true)
+			_siap_tukar = not _siap_tukar
 	if not _dari_jauh:       # lebih jauh dari itu wajah hanya beberapa piksel
 		_wajah(dt)
 	_kibar(dt)
@@ -416,14 +435,15 @@ func _ganti(jauh: bool) -> void:
 		m.layers = 0 if jauh else 1      # bukan visible: kaus kaki dan sepatu memakainya untuk dandanan
 
 func _gabung() -> MeshInstance3D:
-	var kunci := ""
+	_mutu_ini = _mutu()
+	var kunci := _mutu_ini + " "
 	var potong := []
 	var bahan := []
 	for i in _bagian.size():
-		if not _bagian[i].visible or not POTONG.get_meta("potong").has(_nama_bagian[i]):
+		if not _bagian[i].visible or not _potong().has(_nama_bagian[i]):
 			continue
 		kunci += _nama_bagian[i] + " "
-		var isi: Array = POTONG.get_meta("potong")[_nama_bagian[i]]
+		var isi: Array = _potong()[_nama_bagian[i]]
 		for s in isi.size():
 			potong.append(isi[s][1])
 			bahan.append(_bagian[i].get_surface_override_material(s))

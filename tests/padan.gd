@@ -13,6 +13,7 @@ class Laga extends Node3D:
 	var score := [0, 0]
 	func lelah(_p) -> float: return 0.0
 	func jurus(_t, _n) -> bool: return false
+	func dikendali(_p) -> bool: return true
 func _ready() -> void:
 	var g := Laga.new()
 	add_child(g)
@@ -61,8 +62,9 @@ func _ready() -> void:
 			print("%.1f laju %.1f rekam %.1f x%.2f  %s%s bingkai %d/%d  beku %d" % [t, s, p.padan.laju(), p.padan.rasio, kepala[k % kepala.size()][0], "c" if k >= kepala.size() else "", int(p.padan.f) - p.padan._batas[k], p.padan._batas[k + 1] - p.padan._batas[k], beku])
 	beda.sort()
 	print("PADAN pindah %.1f/detik, beku terlama %d bingkai, lari saat diam %d bingkai, beda laju p50 %.2f p90 %.2f, waktu %.0f mikrodetik/bingkai" % [pindah / (n / 60.0), beku_maks, salah_diam, beda[beda.size() / 2], beda[int(beda.size() * 0.9)], float(lama) / n])
-	print("PADAN: ", "BERES" if beku_maks < 8 and salah_diam < 20 and beda[int(beda.size() * 0.9)] < 0.6 else "GAGAL")
-	get_tree().quit()
+	var beres: bool = beku_maks < 8 and salah_diam < 20 and beda[int(beda.size() * 0.9)] < 0.6
+	print("PADAN: ", "BERES" if beres else "GAGAL")
+	get_tree().quit(0 if beres else 1)
 func _kepala() -> String:
 	var f := FileAccess.open("res://tools/gerak_bebas.bin", FileAccess.READ)
 	return f.get_buffer(f.get_32()).get_string_from_utf8()

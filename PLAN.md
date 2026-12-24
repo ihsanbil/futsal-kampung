@@ -37,6 +37,9 @@ langsung 1.0 dan berisi layar-layar itu. Kalau gambarnya tidak ada di percakapan
 | Kiper bisa digerakkan, 4 detik, backpass, jarak kick off, kursor ikut penerima umpan | `match.gd` (`umpan_balik`, `langgar_kiper`, `hitung_kiper`, `_serahkan`, `_jemput_umpan`, `tempat_kickoff`) | selesai, tes `tests/aturan` |
 | Letak tombol seperti game bola lain, yang lama tetap bisa dipilih | `hud.gd` (`SUSUNAN`), `tata_tombol.gd` | selesai |
 | Lutut dan siku tidak lagi menyentak | `lembut.gd` (`_lutut`, `_ik`, lantai lunak), `raih.gd` (`_lengan`, `_luwes`) | selesai, tes `tests/mulus` (hentakan terbesar 103 jadi 34) |
+| Gerakan aneh dicari otomatis di laga sungguhan (badan tembus, melayang, kangkang, berputar mendadak, lari mundur) | `tests/periksa.tscn`; `STIK=1` untuk pemain yang dipegang stik, `FOTO=` memotret momennya | selesai |
+| Gerak semulus FC/eFootball: niat lari berganti bertahap, belok lewat langkah, kawan tidak mengerumuni bola | `player.gd` (`_mau`, `HALUS_*`, `PUTAR_*`, `membumi`), `match.gd` (`go_to`), `otak.gd` (`_beri_ruang`), `padan.gd` (`meleset`), `lembut.gd` (`_momentum`, `_angkat`) | selesai, tes `padan`, `mulus`, `tapak`, `periksa` |
+| Gambar tidak pecah: penghalus tepi dilepas paling akhir, pemain dari jauh lebih rapat, rambut kena cahaya, bentuk penuh di Tinggi dan Ultra, Ultra digambar lebih besar dari layar | `lancar.gd` (`TANGGA`, `RAPAT`), `rupa.gd` (`MUTU`, `hemat`), `tools/bake_jauh.gd` (`_buang_tertutup`), `kain.gdshaderinc`, `rambut.gdshader`, `lantai.gdshader` | selesai, belum dicoba di HP pemilik |
 | Perjalanan: satu jalan dari gang sampai legenda | aturannya `scripts/jalan.gd`, layarnya `scripts/layar/jalan.gd`, kartu di `beranda.gd` | selesai, tes `tests/jalan` |
 
 ## Urutan berikutnya

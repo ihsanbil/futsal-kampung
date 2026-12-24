@@ -24,6 +24,7 @@ func _ready() -> void:
 	var r = preload("res://tests/perekam.gd").new()
 	r.tulang = ["ball_l", "ball_r"]
 	p.lirik.get_parent().add_child(r)
+	var gagal := 0
 	for bawa in [false, true]:
 		for arah in ([Vector2(0, 1)] if bawa else [Vector2(0, 1), Vector2(1, 0), Vector2(0, -1), Vector2(0.7, 0.7), Vector2(0.7, -0.7)]):
 			for laju in ([1.4, 2.5, 3.5, 4.7, 6.4] if arah.y == 1.0 else [1.0, 2.2, 3.4]):
@@ -57,9 +58,10 @@ func _ready() -> void:
 						tinggi.append(a[k].y)
 					lama = a
 				if s.is_empty():
+					gagal += 1
 					print("GAGAL bawa=%s arah=%s laju=%.1f: telapak tidak pernah menyentuh lantai" % [bawa, arah, laju])
 					continue
 				s.sort()
 				tinggi.sort()
 				print("bawa=%s arah=%s laju=%.1f selip median %.2f p75 %.2f p90 %.2f tinggi %.3f..%.3f" % [bawa, arah, laju, s[s.size() / 2], s[int(s.size() * 0.75)], s[int(s.size() * 0.9)], tinggi[0], tinggi[-1]])
-	get_tree().quit()
+	get_tree().quit(1 if gagal > 0 else 0)

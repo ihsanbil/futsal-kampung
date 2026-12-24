@@ -15,6 +15,7 @@ const TULANG := ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head"
 const TINGGI_TAPAK := 0.062     # ujung kaki di bawah ini dianggap menapak
 const LANTAI := 0.040
 const LUNAK_LANTAI := 0.012     # makin besar makin empuk mendaratnya
+const LAYANG := 0.12             # meter
 const REM_TELAPAK := 28.0
 const ULUR := 0.3               # sejauh ini kaki boleh tertinggal sebelum dilepas
 const RAPI := 0.10              # berdiri dengan kaki melenceng sejauh ini dirapikan dengan satu langkah kecil
@@ -22,6 +23,8 @@ const LANGKAH_KECIL := 0.30     # detik
 
 var tapak := true               # kunci telapak; dimatikan saat meluncur, terbang, atau grafis ringan
 ## Menggiring: kaki yang menyentuh bola dituntun sampai benar-benar kena, badan merendah dan berat pindah ke kaki tumpu.
+var membumi := false            # lari biasa: kedua kaki tidak boleh lepas dari lantai lebih tinggi daripada pelari sungguhan
+var _angkat := 0.0
 var giring := 0.0               # 0 tidak membawa bola, 1 membawa bola
 var bola := Vector3.ZERO
 var merunduk := false           # sedang menguasai bola: badan rendah melindunginya
@@ -35,6 +38,9 @@ var _badan := Vector3.ZERO
 var _badan_v := Vector3.ZERO
 var _id := PackedInt32Array()
 var _keluar: Array[Quaternion] = []
+var _mentah: Array[Quaternion] = []     # pose klip sebelum dihaluskan, bingkai lalu
+var _baru := false                      # klipnya berganti di bingkai lalu
+var _pos_mentah := Vector3.ZERO
 var _putar: Array[Vector3] = []     # kecepatan sudut pose yang terlihat, rad/s
 var _sisa: Array[Vector3] = []
 var _sisa_v: Array[Vector3] = []
@@ -59,6 +65,7 @@ func mulai_ulang() -> void:
 	_siap = false
 	_aktif = false
 	_picu = false
+	_baru = false
 	for k in _kaki:
 		k[4] = false
 		k[6] = Vector3.ZERO
@@ -91,6 +98,7 @@ func _process_modification_with_delta(dt: float) -> void:
 		for n in TULANG:
 			_id.append(sk.find_bone(n))
 			_keluar.append(Quaternion.IDENTITY)
+			_mentah.append(Quaternion.IDENTITY)
 			_putar.append(Vector3.ZERO)
 			_sisa.append(Vector3.ZERO)
 			_sisa_v.append(Vector3.ZERO)
@@ -146,6 +154,9 @@ func _momentum(sk: Skeleton3D, dt: float) -> void:
 	_picu = false
 	if mulai:
 		_aktif = true
+	# Bingkai pertama meneruskan laju lama apa adanya. Laju klip baru baru diketahui sebingkai kemudian, dan yang
+	# diluruhkan hanya selisihnya; kalau laju lama dipakai utuh, kaki berayun dua kali lipat dan pemain tampak melompat.
+	var ukur := _baru and not mulai
 	var luruh := exp(-_w * dt)
 	var terbesar := 0.0
 	for i in _id.size():
@@ -155,11 +166,14 @@ func _momentum(sk: Skeleton3D, dt: float) -> void:
 			var r := _sisa[i]
 			var v := _sisa_v[i]
 			if mulai:
-				r = _log(_keluar[i] * q.inverse())
-				v = _putar[i].limit_length(16.0)
-			var g := (v + r * _w) * dt
-			v = (v - g * _w) * luruh
-			r = (r + g) * luruh
+				r = _log(_exp(_putar[i].limit_length(20.0) * dt) * _keluar[i] * q.inverse())
+				v = Vector3.ZERO
+			else:
+				if ukur:
+					v = (_putar[i] - _log(q * _mentah[i].inverse()) / dt).limit_length(14.0)
+				var g := (v + r * _w) * dt
+				v = (v - g * _w) * luruh
+				r = (r + g) * luruh
 			_sisa[i] = r
 			_sisa_v[i] = v
 			terbesar = maxf(terbesar, r.length_squared())
@@ -168,21 +182,27 @@ func _momentum(sk: Skeleton3D, dt: float) -> void:
 		if _siap:
 			_putar[i] = _log(tampil * _keluar[i].inverse()) / dt
 		_keluar[i] = tampil
+		_mentah[i] = q
 	var p := sk.get_bone_pose_position(_id[0])
 	var pt := p
 	if _aktif:
 		if mulai:
-			_pos_sisa = _pos_keluar - p
-			_pos_sisa_v = _pos_v.limit_length(2.5)
-		var g2 := (_pos_sisa_v + _pos_sisa * _w) * dt
-		_pos_sisa_v = (_pos_sisa_v - g2 * _w) * luruh
-		_pos_sisa = (_pos_sisa + g2) * luruh
+			_pos_sisa = _pos_keluar + _pos_v.limit_length(2.5) * dt - p
+			_pos_sisa_v = Vector3.ZERO
+		else:
+			if ukur:
+				_pos_sisa_v = (_pos_v - (p - _pos_mentah) / dt).limit_length(2.0)
+			var g2 := (_pos_sisa_v + _pos_sisa * _w) * dt
+			_pos_sisa_v = (_pos_sisa_v - g2 * _w) * luruh
+			_pos_sisa = (_pos_sisa + g2) * luruh
 		pt = p + _pos_sisa
 		sk.set_bone_pose_position(_id[0], pt)
-		if not mulai and terbesar < 0.00002:
+		if not mulai and not ukur and terbesar < 0.00002:
 			_aktif = false
 	_pos_v = (pt - _pos_keluar) / dt if _siap else Vector3.ZERO
 	_pos_keluar = pt
+	_pos_mentah = p
+	_baru = mulai
 	_siap = true
 
 func _telapak(sk: Skeleton3D, dt: float) -> void:
@@ -202,6 +222,14 @@ func _telapak(sk: Skeleton3D, dt: float) -> void:
 		var pg := sk.get_bone_global_pose(_id[0])
 		pg.origin += Gi.basis * Vector3(0, _panggul, 0)
 		sk.set_bone_global_pose(_id[0], pg)
+	var lebih := 0.0
+	if membumi:
+		lebih = clampf(minf((G * sk.get_bone_global_pose(_kaki[0][3]).origin).y, (G * sk.get_bone_global_pose(_kaki[1][3]).origin).y) - LAYANG, 0.0, 0.22)
+	_angkat = lerpf(_angkat, lebih, 1.0 - exp(-dt * (30.0 if lebih > _angkat else 12.0)))
+	if _angkat > 0.002:
+		var pl := sk.get_bone_global_pose(_id[0])
+		pl.origin -= Gi.basis * Vector3(0, _angkat, 0)
+		sk.set_bone_global_pose(_id[0], pl)
 	for i in _kaki.size():
 		var k: Array = _kaki[i]
 		var ujung := G * sk.get_bone_global_pose(k[3]).origin

@@ -23,6 +23,7 @@ Memeriksa hasilnya:
 | Perintah | Isi |
 | --- | --- |
 | `godot --headless --fixed-fps 60 --path . res://tests/mulus.tscn` | Angka sentakan pose dan selip telapak selama laga |
+| `BENIH=11 DETIK=60 godot --headless --fixed-fps 60 --path . res://tests/periksa.tscn` | Mencari gerakan aneh di laga: tembus, melayang, kangkang, putar, mundur. `STIK=1` mengukur pemain yang dipegang stik, `FOTO="12.5:3" KE=/tmp/nama` memotretnya (perlu layar) |
 | `godot --headless --fixed-fps 60 --path . res://tests/tapak.tscn` | Selip telapak pada laju tetap |
 | `KLIP=lari,tembak SISI=samping FOTO_DIR=/folder godot --path . res://tests/klip.tscn` | Deret pose tiap klip |
 | `KAMERA=dekat DETIK=10 godot --write-movie a.avi --fixed-fps 60 --path . res://tests/film.tscn` | Video laga |

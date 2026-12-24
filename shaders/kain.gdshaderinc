@@ -4,26 +4,43 @@ float acak2(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
+// pengganti step dan garis berulang yang lebarnya paling sedikit satu piksel, supaya kerah dan garis kain tidak bergerigi
+float tepi(float batas, float x) {
+	return clamp((x - batas) / (fwidth(x) * 1.2 + 1e-5) + 0.5, 0.0, 1.0);
+}
+
+float garis_tepi(float x) {
+	float d = 0.25 - abs(fract(x) - 0.75);      // positif di paruh kedua
+	return clamp(d / (fwidth(x) * 1.2 + 1e-5) + 0.5, 0.0, 1.0);
+}
+
+// hitam kain tetap memantulkan cahaya, supaya lipatannya terbaca
+vec3 angkat_hitam(vec3 c) {
+	return c + 0.026 * (1.0 - smoothstep(0.0, 0.12, dot(c, vec3(0.3, 0.6, 0.1))));
+}
+
 vec3 warna_kain(vec3 dasar, vec3 hias, int bagian, int motif, vec3 diam, float pola) {
 	vec3 c = mix(vec3(dot(dasar, vec3(0.3, 0.6, 0.1))), dasar, 0.9) * 0.88 + 0.012;     // kain tidak pernah semurni cat layar
+	c = angkat_hitam(c);
+	hias = angkat_hitam(hias);
 	float ax = abs(diam.x);
 	if (bagian == 0) {
-		float badan = 1.0 - step(0.215, ax);
+		float badan = 1.0 - tepi(0.215, ax);
 		if (motif == 1) {
-			c = mix(c, hias, step(0.5, fract(diam.x * 11.0 + 0.25)) * badan);
+			c = mix(c, hias, garis_tepi(diam.x * 11.0 + 0.25) * badan);
 		} else if (motif == 2) {
 			float s = diam.y - 1.24 - diam.x * 1.15 * sign(diam.z + 0.01);
-			c = mix(c, hias, step(abs(s), 0.055) * badan);
+			c = mix(c, hias, tepi(abs(s), 0.055) * badan);
 		} else if (motif == 3) {
-			c = mix(c, hias, step(0.0, diam.x));
+			c = mix(c, hias, tepi(0.0, diam.x));
 		} else if (motif == 5) {
 			// hias = dasar kaus dalam; tepi rompi berpelipit gelap
 			float leher = length(vec2(diam.x * 0.95, (diam.y - 1.50) * 0.62));
 			float batas = max(ax - 0.150 - 0.02 * smoothstep(1.25, 1.05, diam.y), 0.092 - leher);
 			vec3 r = c;
 			c = mix(hias * 0.9, vec3(0.03), smoothstep(0.012, 0.006, abs(batas)));
-			c = mix(c, r, step(batas, -0.006));
-			c *= 1.0 - 0.35 * smoothstep(0.05, 0.0, batas) * step(0.006, batas);
+			c = mix(c, r, tepi(batas, -0.006));
+			c *= 1.0 - 0.35 * smoothstep(0.05, 0.0, batas) * tepi(0.006, batas);
 		} else if (motif == 6) {
 			// gelombang: dari bawah ke atas makin pudar, bertepi ombak
 			float o = diam.y + 0.028 * sin(diam.x * 17.0 + diam.z * 9.0) + 0.012 * sin(diam.x * 41.0 + 1.3);
@@ -50,30 +67,30 @@ vec3 warna_kain(vec3 dasar, vec3 hias, int bagian, int motif, vec3 diam, float p
 			float ujung = diam.x * sign(diam.z + 0.01) + 0.22 * a;
 			c = mix(c, hias, step(0.45, a) * smoothstep(-0.10, 0.10, ujung) * step(0.18, fract(s * 34.0)));
 		} else if (motif == 4) {
-			c = mix(c, hias, step(abs(diam.y - 1.27), 0.045) * badan);
+			c = mix(c, hias, tepi(abs(diam.y - 1.27), 0.045) * badan);
 		}
 		if (motif != 5) {
-			c = mix(c, hias, max(step(0.352, ax), step(0.6, pola)));      // ujung lengan dan kerah
+			c = mix(c, hias, max(tepi(0.352, ax), tepi(0.6, pola)));      // ujung lengan dan kerah
 		}
 		c *= 1.0 - 0.22 * smoothstep(0.06, 0.0, abs(pola - 0.58));
 	} else if (bagian == 1) {
 		if (motif == 0) {
-			c = mix(c, hias, step(0.12, ax) * step(abs(diam.z + 0.005), 0.016));
+			c = mix(c, hias, tepi(0.12, ax) * tepi(abs(diam.z + 0.005), 0.016));
 		}
-		c *= 1.0 - 0.18 * step(diam.y, 0.652) * step(0.647, diam.y);     // jahitan kelim
+		c *= 1.0 - 0.18 * tepi(diam.y, 0.652) * tepi(0.647, diam.y);     // jahitan kelim
 	} else if (bagian == 2) {
 		if (motif == 0) {
-			c = mix(c, hias, step(0.405, diam.y));
+			c = mix(c, hias, tepi(0.405, diam.y));
 		} else if (motif == 2) {
-			c = mix(c, hias, step(0.355, diam.y) * step(fract(diam.y * 36.0), 0.5));      // berlapis cincin
+			c = mix(c, hias, tepi(0.355, diam.y) * (1.0 - garis_tepi(diam.y * 36.0)));      // berlapis cincin
 		}
 	} else if (motif == 1) {
 		// penyangga lutut: cincin di tempurung, dan pita di tepi atas dan bawah
 		c = mix(c, hias, smoothstep(0.62, 0.56, pola));
-		c = mix(c, vec3(0.62, 0.60, 0.56), step(0.561, diam.y) + step(diam.y, 0.439));
+		c = mix(c, vec3(0.62, 0.60, 0.56), tepi(0.561, diam.y) + tepi(diam.y, 0.439));
 	} else if (motif == 2) {
 		// telapak karet pucat, tali pergelangan gelap, garis jari
-		c = mix(c, hias, step(0.45, pola));
+		c = mix(c, hias, tepi(0.45, pola));
 		c = mix(c, vec3(0.03), step(ax, 0.765) * step(0.735, ax));
 		c *= 1.0 - 0.45 * step(0.80, ax) * smoothstep(0.35, 0.5, abs(fract(ax * 30.0) - 0.5)) * step(pola, 0.45);
 	} else if (motif == 3) {
@@ -85,7 +102,7 @@ vec3 warna_kain(vec3 dasar, vec3 hias, int bagian, int motif, vec3 diam, float p
 		float bunga = length(r) + 0.09 * cos(atan(r.y, r.x) * 4.0);
 		c = mix(c, hias, smoothstep(0.30, 0.26, bunga) * smoothstep(0.12, 0.16, bunga) * 0.8);
 	} else {
-		c = mix(c, hias, step(0.5, pola));
+		c = mix(c, hias, tepi(0.5, pola));
 	}
 	return c;
 }

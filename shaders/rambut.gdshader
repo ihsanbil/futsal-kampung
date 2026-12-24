@@ -14,7 +14,12 @@ void vertex() {
 
 void fragment() {
 	vec4 t = lurus4(texture(helai, UV));
-	ALBEDO = lurus(warna) * (0.35 + 1.5 * t.r);
+	// rambut paling hitam pun memantulkan langit-langit: pangkal gelap, ujung helai dan puncak kepala lebih terang
+	vec3 dasar = lurus(warna) * 1.25 + vec3(0.0105, 0.0095, 0.0095);
+	ALBEDO = dasar * (0.45 + 2.0 * t.r);
+	float pinggir = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 3.0);
+	float puncak = clamp((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, 0.0, 1.0);
+	EMISSION = (dasar * 1.2 + 0.012) * (0.25 + 1.2 * t.r) * (1.2 * pinggir + 1.1 * puncak * puncak);
 	ALPHA = t.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.42;
 	ALPHA_ANTIALIASING_EDGE = 0.3;
@@ -24,4 +29,5 @@ void fragment() {
 	RIM = 0.25;
 	RIM_TINT = 0.6;
 	ALBEDO = balik(ALBEDO);
+	EMISSION = balik(EMISSION);
 }

@@ -1383,7 +1383,8 @@ static func _lights(root: Node3D, q: int, venue := "arena", malam := false) -> v
 	sun.directional_shadow_max_distance = 42.0
 	sun.shadow_blur = 1.3
 	sun.shadow_opacity = 0.94
-	if venue != "gang":      # banyak lampu atap: bayangan lembut dan tidak pekat
+	if venue != "gang":      # banyak lampu atap: bayangan lembut dan tidak pekat, dan kilap lantainya menyebar, bukan satu silau putih
+		sun.light_specular = 0.12
 		sun.shadow_opacity = 0.62
 		sun.shadow_blur = 2.6
 	root.add_child(sun)
@@ -1391,6 +1392,7 @@ static func _lights(root: Node3D, q: int, venue := "arena", malam := false) -> v
 	fill.rotation_degrees = Vector3(-30, 140, 0) if venue != "gang" or malam else Vector3(34, -40, 0)      # sore: pantulan hangat dari semen ke dinding
 	fill.light_energy = c["ie"]
 	fill.light_color = c["isi"]
+	fill.light_specular = 0.0      # pengisi tidak boleh memutihkan lantai
 	root.add_child(fill)
 	var env := Environment.new()
 	var sky := Sky.new()

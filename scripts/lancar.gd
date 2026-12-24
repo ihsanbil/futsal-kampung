@@ -2,12 +2,15 @@ extends RefCounted
 ## Menjaga laga tetap lancar di HP apa pun, dan tetap tajam di HP yang sanggup.
 ##
 ## Setelan pemain (layar Grafis) menentukan titik teratas. Kalau fps turun, permainan menuruni TANGGA selangkah demi
-## selangkah: hiasan dikurangi lebih dulu, baru ketajaman. Kalau sudah lancar lagi, tangga dinaiki kembali; tiap gagal
+## selangkah: bayangan disederhanakan, lalu ketajaman. Penghalus tepi paling akhir, karena tanpanya gambar
+## tampak pecah. Kalau sudah lancar lagi, tangga dinaiki kembali; tiap gagal
 ## naik, percobaan berikutnya menunggu dua kali lebih lama supaya gambarnya tidak naik turun. Gambar 3D tidak pernah lebih kasar dari TERKECIL baris.
 
-# [bagian dari resolusi teratas, hemat]. hemat: 1 tanpa penghalus tepi, 2 bayangan sederhana, 3 tanpa rona dan kilau
-const TANGGA := [[1.0, 0], [1.0, 1], [0.9, 1], [0.8, 1], [0.8, 2], [0.7, 2], [0.62, 2], [0.62, 3]]
-const TERKECIL := 600.0
+# [bagian dari resolusi teratas, hemat]. hemat: 1 penghalus tepi 2x, 2 bayangan sederhana, 3 tanpa penghalus tepi, rona, dan kilau
+const TANGGA := [[1.0, 0], [1.0, 1], [0.9, 2], [0.82, 2], [0.75, 2], [0.7, 2], [0.66, 2], [0.62, 3]]
+const TERKECIL := 660.0
+const RAPAT := 1440.0
+const Rupa = preload("res://scripts/rupa.gd")
 var skala := 1.0          # yang dipakai sekarang, terhadap resolusi layar
 var hemat := 0
 var atas := 1.0
@@ -31,7 +34,10 @@ static func _sisi(tinggi := 0.0) -> float:
 
 ## Resolusi 3D teratas untuk layar ini menurut setelan; tinggi = sisi pendek layar dalam piksel.
 static func batas(tinggi := 0.0) -> float:
-	return 1.0 if Settings.baris <= 0 else clampf(Settings.baris / maxf(_sisi(tinggi), 1.0), 0.4, 1.0)
+	if Settings.baris <= 0:
+		# Ultra: digambar lebih besar dari layar lalu dirapatkan, paling banyak setinggi RAPAT baris
+		return clampf(RAPAT / maxf(_sisi(tinggi), 1.0), 1.0, 1.3) if Settings.grafis == 3 else 1.0
+	return clampf(Settings.baris / maxf(_sisi(tinggi), 1.0), 0.4, 1.0)
 
 ## Setelan yang sama untuk lapangan di belakang menu.
 static func menu(vp: Viewport) -> void:
@@ -39,16 +45,22 @@ static func menu(vp: Viewport) -> void:
 	vp.msaa_3d = msaa()
 
 static func msaa(hemat_ := 0) -> Viewport.MSAA:
-	if not Settings.halus_tepi or hemat_ >= 1:
+	if not Settings.halus_tepi or hemat_ >= 3:
 		return Viewport.MSAA_DISABLED
-	return Viewport.MSAA_4X if Settings.grafis == 3 else Viewport.MSAA_2X
+	return Viewport.MSAA_4X if Settings.grafis >= 2 and hemat_ == 0 else Viewport.MSAA_2X
+
+## Seberapa cepat bentuk yang jauh disederhanakan, dalam piksel yang boleh meleset.
+static func _sederhana(hemat_: int) -> float:
+	if hemat_ >= 2 or Settings.quality == 0:
+		return 4.0
+	return 0.5 if Settings.grafis >= 2 else 2.0
 
 func _init(vp: Viewport, tinggi := 0.0) -> void:
 	_vp = vp
 	_tinggi = _sisi(tinggi)
 	atas = batas(tinggi)
 	# pemain di kejauhan memakai jaring yang lebih sederhana
-	_vp.mesh_lod_threshold = 2.0 if Settings.quality > 0 else 4.0
+	_vp.mesh_lod_threshold = _sederhana(0)
 	RenderingServer.viewport_set_measure_render_time(_vp.get_viewport_rid(), true)
 	_pijak(Settings.tangga if Settings.otomatis else 0)
 
@@ -58,7 +70,7 @@ func _pijak(i: int) -> void:
 	var bagian: float = 1.0 if _mentok else TANGGA[langkah_ke][0]
 	skala = maxf(atas * bagian, minf(atas, TERKECIL / maxf(_tinggi, 1.0)))
 	_vp.scaling_3d_scale = skala
-	var h: int = TANGGA[langkah_ke][1]
+	var h: int = mini(TANGGA[langkah_ke][1], 1 if _mentok else 3)      # prosesor yang berat tidak tertolong gambar bergerigi
 	if h != hemat:
 		hemat = h
 		pasang()
@@ -67,9 +79,10 @@ func _pijak(i: int) -> void:
 ## Dipanggil sekali sesudah lapangan jadi, dan tiap kali tingkat hemat berganti.
 func pasang() -> void:
 	_vp.msaa_3d = msaa(hemat)
+	Rupa.hemat = hemat >= 2
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD if hemat >= 2 else (RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if Settings.grafis == 3 else RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW))
-	RenderingServer.directional_shadow_atlas_set_size(1024 if hemat >= 2 else (4096 if Settings.grafis == 3 else 2048), true)
-	_vp.mesh_lod_threshold = 4.0 if hemat >= 2 or Settings.quality == 0 else 2.0
+	RenderingServer.directional_shadow_atlas_set_size(1024 if hemat >= 2 else 2048, true)
+	_vp.mesh_lod_threshold = _sederhana(hemat)
 	var dunia := _vp.find_world_3d()
 	if Settings.quality > 0 and dunia != null and dunia.environment != null:
 		dunia.environment.adjustment_enabled = hemat < 3

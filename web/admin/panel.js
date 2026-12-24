@@ -108,7 +108,7 @@
 
   // --- pratinjau
   const kirim = (isi) => bingkai?.contentWindow?.postMessage(isi, location.origin);
-  const perbarui = () => { if (kini) kirim({ atur: kini, unduhan: data.unduhan, papan: { ...data.papan, urutan: data.papan.urutan.slice(0, kini.donasi.baris) } }); };
+  const perbarui = () => { if (kini) kirim({ atur: kini, umum: tab === 'pengumuman', unduhan: data.unduhan, papan: { ...data.papan, urutan: data.papan.urutan.slice(0, kini.donasi.baris) } }); };
   const pasangBingkai = () => {
     if (bingkai) return;
     bingkai = document.createElement('iframe');
@@ -159,7 +159,7 @@
     if (r.ok) { asli = r.atur; kini = salinan(asli); gambar(); kabar('Tersimpan dan sudah tayang'); return; }
     if (r.salah) {
       const letak = Object.keys(r.salah)[0];
-      buka(letak.startsWith('donasi') ? 'donasi' : 'halaman');
+      buka(/^(donasi|pengumuman)\./.exec(letak)?.[1] ?? 'halaman');
       for (const [k, v] of Object.entries(r.salah)) { const s = $(`[data-salah="${k}"]`); if (s) s.textContent = v; }
       $(`[data-isi="${letak}"]`)?.focus();
     }
@@ -218,6 +218,17 @@
               : k.balasan ? `<p class="kata balasan"><b>Haq Studio</b>\n${aman(k.balasan)}</p>` : ''}</li>`).join('')}</ul>${data.jumlahKomentar > data.komentar.length ? `<small>Yang tampil ${data.komentar.length} terbaru dari ${data.jumlahKomentar}.</small>` : ''}`
           : '<p>Belum ada komentar. Yang baru langsung muncul di sini.</p>'}</section>`;
     },
+    pengumuman() {
+      const u = kini.pengumuman;
+      return `<section class="umum-atur"><div class="baris-kepala"><h1>Pengumuman</h1><input type="checkbox" class="sakelar" data-isi="pengumuman.tampil" aria-label="Tampilkan pengumuman" ${u.tampil ? 'checked' : ''}></div>
+          ${pilih('pengumuman.bentuk', 'Bentuk', [['modal', 'Modal', 'cards'], ['baris', 'Baris atas', 'megaphone']])}
+          <div class="hanya-modal">${isian('pengumuman.judul', 'Judul', 'maxlength="60" placeholder="Pengumuman"')}</div>
+          <div class="kolom"><label for="f-pengumuman.teks">Isi</label><textarea id="f-pengumuman.teks" data-isi="pengumuman.teks" maxlength="400">${aman(u.teks)}</textarea>${salahDi('pengumuman.teks')}</div>
+          ${pilih('pengumuman.aksi', 'Tombol', [['tutup', 'Oke saja', 'check-circle'], ['unduh', 'Unduh game', 'download-simple'], ['donasi', 'Donasi', 'heart'], ['tautan', 'Tautan lain', 'arrow-square-out']])}
+          <div class="hanya-tautan">${isian('pengumuman.tautan', 'Tautan', 'inputmode="url" placeholder="https://" autocomplete="off"')}</div>
+          <div class="hanya-modal">${isian('pengumuman.tombol', 'Tulisan di tombol', 'maxlength="24" placeholder="Boleh kosong"')}</div>
+          <small class="hanya-modal">Tiap pengunjung melihat modalnya sekali. Kalau isinya kamu ubah, muncul sekali lagi.</small></section>`;
+    },
     halaman() {
       const teks = (b) => teksAsal.filter((t) => t.bagian === b).map(({ kunci, asal }) => {
         const v = kini.teks[kunci] ?? asal, n = aman(namaTeks(kunci, asal));
@@ -231,9 +242,7 @@
       };
       return `<section><h1>Halaman</h1>
           <div>${BAGIAN.map((b) => `<details data-id="${b.id}" data-ke="${b.ke ?? '#' + b.id}" ${terbuka.has(b.id) ? 'open' : ''}><summary>${ikon(b.ikon)}${b.nama}${b.id in kini.bagian ? `<input type="checkbox" class="sakelar" data-isi="bagian.${b.id}" aria-label="Tampilkan ${b.nama}" ${kini.bagian[b.id] ? 'checked' : ''}>` : ''}<svg class="ik buka" aria-hidden="true"><use href="#i-caret-down"/></svg></summary><div>${teks(b.id)}${lain[b.id]?.() ?? ''}</div></details>`).join('')}</div>
-          <small>Teks yang dikosongkan tidak ditampilkan.</small></section>
-        <section><div class="baris-kepala">${ikon('megaphone')}<h2>Pengumuman</h2><input type="checkbox" class="sakelar" data-isi="pengumuman.tampil" aria-label="Tampilkan pengumuman" ${kini.pengumuman.tampil ? 'checked' : ''}></div>
-          ${isian('pengumuman.teks', 'Isi', 'maxlength="160"')}${isian('pengumuman.tautan', 'Tautan', 'inputmode="url" placeholder="Boleh kosong" autocomplete="off"')}</section>`;
+          <small>Teks yang dikosongkan tidak ditampilkan.</small></section>`;
     },
   };
   const gambar = () => {
@@ -243,7 +252,7 @@
     perbarui();
   };
   const buka = (t) => { tab = t; gambar(); scrollTo(0, 0); };
-  $('nav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { document.body.classList.remove('intip'); $('#intip').innerHTML = ikon('eye'); buka(b.dataset.tab); if (tab !== 'halaman') kirim({ ke: { ringkasan: '#atas', komentar: '#saran' }[tab] ?? '#donatur' }); } });
+  $('nav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { document.body.classList.remove('intip'); $('#intip').innerHTML = ikon('eye'); buka(b.dataset.tab); if (tab !== 'halaman') kirim({ ke: { ringkasan: '#atas', komentar: '#saran', pengumuman: '#atas' }[tab] ?? '#donatur' }); } });
   $('#isi').addEventListener('toggle', (e) => { const d = e.target; if (d.dataset?.id && d.tagName === 'DETAILS') { if (d.open) { terbuka.add(d.dataset.id); kirim({ ke: d.dataset.ke }); } else terbuka.delete(d.dataset.id); } }, true);
 
   // --- tombol di dalam layar

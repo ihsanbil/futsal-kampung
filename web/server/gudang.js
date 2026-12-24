@@ -59,7 +59,11 @@ export class Gudang extends DurableObject {
     return this.halamanKini;
   }
   panel() { const donasi = this.donasi(); return { atur: this.setelan(), donasi, papan: papan(donasi), kunci: Boolean(this.kunci()), unduhan: this.unduhan(), dariWeb: this.dariWeb(), ...this.komentarPanel() }; }
-  simpanAtur(atur) { this.tulis('atur', atur); }
+  simpanAtur(atur) {
+    const lama = JSON.stringify(this.setelan().pengumuman);
+    this.tulis('atur', atur);
+    if (JSON.stringify(atur.pengumuman) !== lama) this.siarkan({ jenis: 'pengumuman', pengumuman: atur.pengumuman });
+  }
   /** Stream key Saweria. Dipakai server saja, tidak pernah dikirim ke peramban. */
   kunci() { return this.baca('kunci') ?? ''; }
   simpanKunci(kunci) { this.tulis('kunci', kunci); }
@@ -149,7 +153,7 @@ export class Gudang extends DurableObject {
   }
 
   // --- sambungan langsung ke halaman yang sedang terbuka
-  kabarAwal() { return { jenis: 'awal', papan: this.halaman().papan, unduhan: this.unduhan(), ...this.komentar() }; }
+  kabarAwal() { return { jenis: 'awal', papan: this.halaman().papan, pengumuman: this.halaman().atur.pengumuman, unduhan: this.unduhan(), ...this.komentar() }; }
   fetch(req) {
     const sidik = this.sidik(req.headers.get('cf-connecting-ip') ?? '-');
     if (this.ctx.getWebSockets(sidik).length >= SAMBUNG_SEORANG || this.ctx.getWebSockets().length >= SAMBUNG_SEMUA) return new Response('Penuh', { status: 429 });

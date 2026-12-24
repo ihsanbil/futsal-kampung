@@ -241,14 +241,19 @@ footer li:has([hidden]){display:none}
 footer .fakta{flex-basis:100%;max-width:none}
 footer :focus-visible{outline-color:#fff}
 
-/* modal donasi: spanduk kain diikat tali di empat sudut */
+/* modal: spanduk kain diikat tali di empat sudut */
 dialog{border:0;padding:0;background:none;color:inherit;max-width:none;max-height:none;overflow:visible}
-#donasi{width:min(500px,calc(100vw - 32px));margin:auto}
-#donasi::backdrop{background:#1d1814c0}
-#donasi .spanduk{position:relative;display:grid;gap:9px;max-height:calc(100svh - 40px);overflow:auto;padding:26px 34px 26px;background:var(--kain)}
-#donasi::before,#donasi::after{content:"";position:absolute;z-index:-1;inset:9px -100vw auto;height:3px;background:var(--kain);transform:rotate(-1deg)}
-#donasi::after{inset:auto -100vw 9px;transform:rotate(1.200deg)}
-#donasi h2{color:var(--merah);font-size:44px;margin-bottom:4px}
+dialog.modal{width:min(500px,calc(100vw - 32px));margin:auto}
+.modal::backdrop{background:#1d1814c0}
+.modal .spanduk{position:relative;display:grid;gap:9px;max-height:calc(100svh - 40px);overflow:auto;padding:26px 34px 26px;background:var(--kain)}
+.modal::before,.modal::after{content:"";position:absolute;z-index:-1;inset:9px -100vw auto;height:3px;background:var(--kain);transform:rotate(-1deg)}
+.modal::after{inset:auto -100vw 9px;transform:rotate(1.200deg)}
+.modal h2{color:var(--merah);font-size:44px;margin-bottom:4px;outline:0}
+#umumkan h2{padding-right:44px;font-size:clamp(28px,6vw,38px);overflow-wrap:anywhere}
+#umumkan p{white-space:pre-line;overflow-wrap:anywhere}
+#u-aksi{margin:12px 0 5px}
+#umumkan[open]:not(:modal){position:fixed;inset:0;z-index:9;height:fit-content;box-shadow:0 0 0 100vmax #1d1814c0}
+.umum button{font-weight:inherit;text-decoration:underline;text-underline-offset:3px}
 #donasi label,#donasi legend{font-weight:700}
 #donasi h2+p{margin:-4px 0 6px}
 #donasi input{width:100%;height:50px;padding:0 14px;border:2px solid var(--tinta);background:#fff;border-radius:0}
@@ -311,7 +316,7 @@ dialog{border:0;padding:0;background:none;color:inherit;max-width:none;max-heigh
   .papan-tulis td{font-size:20px}
   .papan-tulis tr>:last-child{width:41%}
   footer ul{margin-left:0;flex-basis:100%}
-  #donasi .spanduk{padding:20px 20px 22px}
+  .modal .spanduk{padding:20px 20px 22px}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}

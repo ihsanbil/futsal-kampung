@@ -4,7 +4,7 @@ export const SOSIAL = { tiktok: ['tiktok.com'], instagram: ['instagram.com'], yo
 const WARNA = /^[0-9a-f]{6}$/;
 
 export const BAWAAN = {
-  pengumuman: { tampil: false, teks: '', tautan: '' },
+  pengumuman: { tampil: false, bentuk: 'modal', judul: '', teks: '', aksi: 'tutup', tautan: '', tombol: '' },
   bagian: Object.fromEntries(BAGIAN.map((b) => [b, true])),
   teks: {},
   sosial: { tiktok: 'https://www.tiktok.com/@bilhaqtv', instagram: 'https://www.instagram.com/bilhaq_tv/', youtube: '', github: 'https://github.com/ihsanbil/futsal-kampung' },
@@ -16,6 +16,8 @@ export const BAWAAN = {
 };
 
 const kalimat = (v, maks) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f\u2028-\u202e\u2066-\u2069]+/g, ' ').trim().slice(0, maks) : '');
+/** Seperti kalimat, tapi ganti barisnya dipertahankan. */
+const paragraf = (v, maks) => (typeof v === 'string' ? v.split(/\r\n?|\n/).map((b) => kalimat(b, maks)).join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, maks) : '');
 /** Hanya alamat https; kalau `rumah` diisi, hanya situs itu. */
 const alamat = (v, rumah) => {
   let u;
@@ -42,7 +44,15 @@ export function saring(k) {
   const jumlah = Array.isArray(d.jumlah) ? [...new Set(d.jumlah.map(Number))].filter((n) => Number.isSafeInteger(n) && n >= 1000 && n <= 10_000_000).sort((a, b) => a - b).slice(0, 6) : [];
   if (Array.isArray(d.jumlah) && !jumlah.length) salah['donasi.jumlah'] = 'Isi minimal satu jumlah, dari Rp1.000 sampai Rp10.000.000.';
   const atur = {
-    pengumuman: { tampil: ya(k.pengumuman?.tampil, false), teks: kalimat(k.pengumuman?.teks, 160), tautan: tautan('pengumuman.tautan', k.pengumuman?.tautan, null, 'Tautannya harus diawali https://') },
+    pengumuman: {
+      tampil: ya(k.pengumuman?.tampil, false),
+      bentuk: satuDari(k.pengumuman?.bentuk, ['modal', 'baris'], 'modal'),
+      judul: kalimat(k.pengumuman?.judul, 60),
+      teks: paragraf(k.pengumuman?.teks, 400),
+      aksi: satuDari(k.pengumuman?.aksi, ['tutup', 'unduh', 'donasi', 'tautan'], k.pengumuman?.tautan ? 'tautan' : 'tutup'),
+      tautan: tautan('pengumuman.tautan', k.pengumuman?.tautan, null, 'Tautannya harus diawali https://'),
+      tombol: kalimat(k.pengumuman?.tombol, 24),
+    },
     bagian: Object.fromEntries(BAGIAN.map((b) => [b, ya(k.bagian?.[b], true)])),
     teks,
     sosial: Object.fromEntries(Object.entries(SOSIAL).map(([n, r]) => [n, k.sosial && n in k.sosial ? tautan(`sosial.${n}`, k.sosial[n], r, `Harus alamat ${r[0]}`) : BAWAAN.sosial[n]])),
@@ -61,6 +71,9 @@ export function saring(k) {
       motif: satuDari(k.seragam?.motif, [0, 1, 2, 9], 2),
     },
   };
+  const u = atur.pengumuman;
+  if (u.tampil && !u.teks) salah['pengumuman.teks'] = 'Isi dulu pengumumannya.';
+  if (u.tampil && u.aksi === 'tautan' && !u.tautan) salah['pengumuman.tautan'] ??= 'Isi dulu tautannya, atau pilih tombol yang lain.';
   if (atur.donasi.status === 'buka' && !atur.donasi.tautan) salah['donasi.tautan'] ??= 'Isi dulu alamat halaman Saweria sebelum donasi dibuka.';
   return { atur, salah };
 }

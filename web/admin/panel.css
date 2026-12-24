@@ -117,6 +117,9 @@ main>section{display:grid;gap:16px;padding:24px 26px 28px;background:var(--kain)
 .membalas{display:grid;gap:8px}
 .membalas div{display:flex;gap:8px}
 
+/* pengumuman: isian yang tidak dipakai disembunyikan */
+.umum-atur:has([value=baris]:checked) .hanya-modal,.umum-atur:not(:has([value=tautan]:checked)) .hanya-tautan,.pendek{display:none}
+
 /* bagian halaman */
 details{border-top:2px solid #1d181426}
 details:last-of-type{border-bottom:2px solid #1d181426}
@@ -154,7 +157,8 @@ aside{position:sticky;top:78px}
 @media (max-width:760px){
   #panel{grid-template-columns:minmax(0,1fr);padding:0 0 170px}
   nav{position:fixed;top:auto;bottom:0;left:0;right:0;z-index:4;grid-auto-flow:column;grid-auto-columns:1fr;gap:0;background:var(--kain);border-top:3px solid var(--tinta)}
-  nav button{flex-direction:column;gap:3px;padding:9px 2px 10px;font-size:14px;line-height:1.1;justify-content:center}
+  nav button{flex-direction:column;gap:3px;padding:9px 1px 10px;font-size:12px;line-height:1.1;justify-content:center}
+  .panjang{display:none}.pendek{display:inline}
   main{gap:12px}
   main>section{padding:22px 18px 26px}
   h1{font-size:29px}

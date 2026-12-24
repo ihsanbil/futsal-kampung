@@ -114,6 +114,7 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 - [x] Ikon menggantikan teks yang tidak perlu
 - [x] Logo Haq Studio dipasang di web dan panel
 - [x] Web pindah ke Cloudflare dengan domain haqstudio.my.id
+- [x] Pengumuman dari panel tampil sebagai modal di semua halaman yang terbuka
 - [x] Jumlah unduhan yang berubah langsung, satu perangkat dihitung sekali
 - [x] Kolom saran dan kritik yang langsung tayang, dengan balasan dari pembuat; papan donatur ikut langsung berubah
 - [ ] Donasi dibuka: menunggu akun Saweria pemilik

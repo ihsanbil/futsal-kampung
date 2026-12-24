@@ -1,10 +1,14 @@
 extends Node
 ## Rekam laga ke video: godot --write-movie keluar.avi --fixed-fps 60 --path . res://tests/film.tscn
-## KAMERA=dekat|kiper|main|ikut (menempel satu pemain), rute (satu pemain lari-rem-balik-geser), POLOS=1 tanpa latar supaya cepat, DETIK=10, LAPANGAN=gang
+## KAMERA=dekat|kiper|main|ikut (menempel satu pemain), rute (satu pemain lari-rem-balik-geser), giring (rute sambil membawa bola), POLOS=1 tanpa latar supaya cepat, DETIK=10, LAPANGAN=gang
 const Match = preload("res://scripts/match.gd")
 const RUTE := [[0.8, Vector3.ZERO, false, false], [2.4, Vector3(1, 0, 0), true, false], [3.6, Vector3.ZERO, false, false],
 	[4.8, Vector3(1, 0, 0), false, false], [6.2, Vector3(-1, 0, 0), true, false], [7.0, Vector3(0, 0, 1), true, false], [7.8, Vector3(1, 0, 0), true, false],
 	[9.0, Vector3(1, 0, 0), false, true], [10.2, Vector3(-1, 0, 0), false, true], [11.4, Vector3(0, 0, -1), false, true], [99, Vector3.ZERO, false, false]]
+const GIRING := [[1.2, Vector3.ZERO, false, false], [3.4, Vector3(0.42, 0, 0), false, false], [5.0, Vector3(1, 0, 0), false, false], [5.8, Vector3(0, 0, 1), false, false],
+	[7.2, Vector3(-0.6, 0, 0), false, false], [8.8, Vector3(-1, 0, 0), true, false], [9.6, Vector3(0, 0, -0.6), false, false], [99, Vector3.ZERO, false, false]]
+const SARUNG := [[0.11, 0.11, 0.1, 7.0], [0.3, 1.1, 0.1, 15.0], [0.3, 1.7, 0.2, 15.0], [0.11, 0.2, 1.1, 14.0], [0.3, 1.2, -1.2, 14.0], [0.3, 0.5, 0.0, 18.0]]
+var _bola_ke := -1
 func _ready() -> void:
 	var kam := OS.get_environment("KAMERA")
 	var lama := float(OS.get_environment("DETIK"))
@@ -15,6 +19,10 @@ func _ready() -> void:
 	var m = Match.new({"mode": "penalti" if kam == "kiper" else "laga", "auto": true, "lapangan": v if v != "" else "gang", "tim": [Data.tim_laga(Data.tim), Data.tim_laga(Data.lawan(2, 1, rng))]})
 	add_child(m)
 	m.rng.seed = 11
+	if kam == "sarung":
+		m.auto = false
+	if kam == "sarung":
+		m.set_physics_process(true)
 	m.hud.visible = kam == "main"
 	if OS.get_environment("POLOS") != "":
 		_polos(m)
@@ -35,7 +43,28 @@ func _ready() -> void:
 			m.cam.fov = 40
 			m.cam.look_at(Vector3(18.8, 0.8, 0))
 			continue
-		if kam == "rute":
+		if kam == "sarung":      # kiper menghadapi bola ke berbagai titik: [y awal, y tuju, z tuju, laju]
+			var gk = m.team_players[0][0]
+			for q in m.players:
+				if q != gk:
+					q.stun = 1.0
+					q.visible = false
+					q.global_position = Vector3(5.0 - q.role * 0.5, 0, -9 if q.team == 0 else 9)
+			m.state = "play"
+			var ke := int(t / 2.4)
+			if ke != _bola_ke and ke < SARUNG.size():
+				_bola_ke = ke
+				var u: Array = SARUNG[ke]
+				gk.taruh(Vector3(-18.4, 0, 0), Vector3(1, 0, 0))
+				m.ball.place(Vector3(-9, 0, 0))
+				m.ball.global_position.y = u[0]
+				var lama_ := 9.4 / float(u[3])
+				m.ball.kick(Vector3(-float(u[3]), (float(u[1]) - float(u[0])) / lama_ + 4.9 * lama_, float(u[2]) / lama_) * 1.08, m.team_players[1][4])
+			m.cam.global_position = Vector3(-14.6, 1.3, 3.4)
+			m.cam.fov = 38
+			m.cam.look_at(Vector3(-18.0, 0.8, 0))
+			continue
+		if kam in ["rute", "giring"]:
 			m.set_physics_process(false)
 			var r = m.team_players[0][3]
 			for q in m.players:
@@ -46,8 +75,11 @@ func _ready() -> void:
 			if t < 0.1:
 				r.taruh(Vector3(-6, 0, 0), Vector3(1, 0, 0))
 				m.ball.global_position = Vector3(18, 0.11, -9)
+			if kam == "giring" and m.ball.holder != r:
+				m.ball.place(r.global_position + r.facing * 0.45)
+				m.ball.holder = r
 			# [sampai detik, arah, lari kencang, hadap titik]
-			for x in RUTE:
+			for x in GIRING if kam == "giring" else RUTE:
 				if t < x[0]:
 					r.move_dir = x[1]
 					r.sprinting = x[2]
@@ -56,7 +88,7 @@ func _ready() -> void:
 			c = r.global_position
 			fokus = fokus.lerp(Vector3(c.x, 0, c.z), 1.0 - exp(-dt * 9.0))
 			m.cam.global_position = fokus + Vector3(0, 1.15, 5.2)
-			m.cam.fov = 34
+			m.cam.fov = 34 if kam == "rute" else 26
 			m.cam.look_at(fokus + Vector3(0, 0.9, 0))
 			continue
 		if kam == "ikut":

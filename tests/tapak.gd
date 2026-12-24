@@ -4,10 +4,15 @@ const Pemain = preload("res://scripts/player.gd")
 class Bola extends Node3D:
 	var holder = null
 	var in_hands := false
+	func kecepatan() -> Vector3:
+		return Vector3.ZERO
+	func colek(_f, _s) -> Array:
+		return [[0.0, "punggung"], [0.0, "punggung"]]
 class Laga extends Node3D:
 	var ball
 	var celebrate_p = null
 	var state := "play"
+	var team_players := [[], []]
 func _ready() -> void:
 	var g := Laga.new()
 	add_child(g)
@@ -34,6 +39,10 @@ func _ready() -> void:
 					p.velocity = Vector3(arah.x, 0, arah.y) * laju
 					p.global_position += p.velocity / 60.0
 					p.facing = Vector3(0, 0, 1)
+					p._niat = p.velocity
+					p._niat_arah = p.facing
+					p._hadap_ada = arah.y < 1.0
+					p.tegang = 1.0 if arah.y < 1.0 else 0.0
 					p._process(1.0 / 60.0)
 					await get_tree().process_frame
 					if i < 60:
@@ -47,6 +56,9 @@ func _ready() -> void:
 						s.append(Vector2(d.x, d.z).length() * 60.0)
 						tinggi.append(a[k].y)
 					lama = a
+				if s.is_empty():
+					print("GAGAL bawa=%s arah=%s laju=%.1f: telapak tidak pernah menyentuh lantai" % [bawa, arah, laju])
+					continue
 				s.sort()
 				tinggi.sort()
 				print("bawa=%s arah=%s laju=%.1f selip median %.2f p75 %.2f p90 %.2f tinggi %.3f..%.3f" % [bawa, arah, laju, s[s.size() / 2], s[int(s.size() * 0.75)], s[int(s.size() * 0.9)], tinggi[0], tinggi[-1]])

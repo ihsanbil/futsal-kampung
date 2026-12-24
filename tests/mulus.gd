@@ -13,6 +13,7 @@ var selip := {}
 var n := 0
 var lama := 20.0
 var rekam := {}
+var tampak := {}
 
 func _ready() -> void:
 	if OS.get_environment("DETIK") != "":
@@ -42,6 +43,11 @@ func _ukur() -> void:
 	for p in m.players:
 		var pose: Dictionary = rekam[p].pose
 		if pose.is_empty():
+			continue
+		# di luar layar pose memang diperbarui jarang-jarang
+		tampak[p] = int(tampak.get(p, 0)) + 1 if p.tampak else 0
+		if tampak[p] < 4:
+			lalu.erase(p)
 			continue
 		var badan: Basis = p.model.global_transform.basis.orthonormalized().inverse()
 		var kini := {}

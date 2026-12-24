@@ -1,0 +1,203 @@
+extends RefCounted
+## Pemilih gerak: dari tiga menit lebih rekaman orang asli (klip "bebas"), cari bingkai yang jalur ke depannya
+## dan letak kakinya paling cocok dengan yang sedang dilakukan pemain. Mulai lari, rem, belok, dan putar balik
+## jadi memakai gerak yang memang direkam begitu, bukan satu siklus lari yang diputar-putar.
+## Ciri tiap bingkai dihitung tools/bake_gerakan.gd; perpindahan antarpotongan dihaluskan lembut.gd.
+
+const FPS := 30.0
+const JARAK := [0.2, 0.4, 0.7]            # detik ke depan, sama dengan 6, 12, 21 bingkai di alat pembuat klip
+const BOBOT := [Vector4(3.0, 3.0, 2.4, 2.4), Vector4(1.5, 1.5, 2.4, 2.6), Vector4(3.0, 3.0, 1.6, 2.4),
+	Vector4(5.0, 5.0, 5.0, 5.0), Vector4(0.35, 0.35, 4.0, 4.0)]
+const KOTAK := 16                          # bingkai per kotak batas
+const BESAR := 4                           # kotak per kotak besar
+const BEDA_JENIS := 1.2                   # kuda-kuda dipilih saat bertahan, badan tegap saat menyerang
+const LAJU_REKAM := 4.9                    # di atas ini gerak diputar lebih cepat
+
+static var _siap := false
+static var _batas := PackedInt32Array()
+static var _laju := PackedVector3Array()
+static var _fase := PackedFloat32Array()
+static var _c0 := PackedVector4Array()
+static var _c1 := PackedVector4Array()
+static var _c2 := PackedVector4Array()
+static var _c3 := PackedVector4Array()
+static var _c4 := PackedVector4Array()
+static var _jenis := PackedByteArray()     # tiap potongan: 1 = kuda-kuda bertahan
+static var _klip_ke := PackedInt32Array()
+static var _kb0 := PackedVector4Array()    # batas bawah dan atas ciri 0 dan 1 tiap kotak
+static var _ka0 := PackedVector4Array()
+static var _kb1 := PackedVector4Array()
+static var _ka1 := PackedVector4Array()
+static var _bb0 := PackedVector4Array()
+static var _ba0 := PackedVector4Array()
+
+var f := 0.0                               # bingkai yang sedang tampil
+var rasio := 1.0                           # cepatnya diputar
+var segar := true                          # baru datang dari gerak lain: letak kaki lama tidak dihitung
+var _tunggu := 0.0
+var _sejak := 0.0
+var _niat := Vector2.ZERO
+var _yaw := 0.0
+var _siaga := false
+var _selera := PackedFloat32Array()         # beda tiap pemain dan tiap kali berdiri, supaya tidak seragam
+
+static func siapkan(a: Animation) -> void:
+	if _siap:
+		return
+	_siap = true
+	_batas = a.get_meta("batas")
+	_laju = a.get_meta("laju")
+	_fase = a.get_meta("fase")
+	_jenis = a.get_meta("jenis")
+	var c: Array = a.get_meta("ciri")
+	var isi := []
+	for k in 5:
+		var p: PackedVector4Array = c[k]
+		p = p.duplicate()
+		var w: Vector4 = BOBOT[k]
+		for i in p.size():
+			p[i] = p[i] * w
+		isi.append(p)
+	_c0 = isi[0]
+	_c1 = isi[1]
+	_c2 = isi[2]
+	_c3 = isi[3]
+	_c4 = isi[4]
+	var n := _c0.size()
+	_klip_ke.resize(n)
+	for k in _batas.size() - 1:
+		for i in range(_batas[k], _batas[k + 1]):
+			_klip_ke[i] = k
+	# ekor potongan tidak boleh dipilih: jalurnya ke depan tidak diketahui
+	for k in _batas.size() - 1:
+		var ekor := _laju[_batas[k + 1] - 1]
+		var buang := 12 if Vector2(ekor.x, ekor.y).length() > 1.5 else 22
+		for i in range(maxi(_batas[k + 1] - buang, _batas[k]), _batas[k + 1]):
+			_c0[i] = Vector4(900, 900, 900, 900)
+	var tinggi := Vector4(INF, INF, INF, INF)
+	for q in range(0, n, KOTAK):
+		var b0 := tinggi
+		var a0 := -tinggi
+		var b1 := tinggi
+		var a1 := -tinggi
+		for i in range(q, mini(q + KOTAK, n), 2):
+			if _c0[i].x > 800.0:
+				continue
+			b0 = b0.min(_c0[i])
+			a0 = a0.max(_c0[i])
+			b1 = b1.min(_c1[i])
+			a1 = a1.max(_c1[i])
+		if a0.x < b0.x:
+			b0 = Vector4(900, 900, 900, 900)
+			a0 = b0
+			b1 = b0
+			a1 = b0
+		_kb0.append(b0)
+		_ka0.append(a0)
+		_kb1.append(b1)
+		_ka1.append(a1)
+	for q in range(0, _kb0.size(), BESAR):
+		var b0 := tinggi
+		var a0 := -tinggi
+		for i in range(q, mini(q + BESAR, _kb0.size())):
+			b0 = b0.min(_kb0[i])
+			a0 = a0.max(_ka0[i] if _ka0[i].x < 800.0 else _kb0[i])
+		_bb0.append(b0)
+		_ba0.append(a0)
+
+func detik() -> float:
+	return f / FPS
+
+func fase() -> float:
+	var i := int(f)
+	var a := _fase[i]
+	return fposmod(a + wrapf(_fase[mini(i + 1, _fase.size() - 1)] - a, -0.5, 0.5) * (f - i), 1.0)
+
+## Laju rekaman di bingkai ini, m/s.
+func laju() -> float:
+	var v := _laju[int(f)]
+	return Vector2(v.x, v.y).length()
+
+## Maju satu langkah waktu. Semua di ruang badan (x kiri, y maju): v kecepatan sekarang, niat kecepatan yang dituju,
+## yaw belokan yang dituju dalam radian (positif ke kiri), putar laju belok sekarang.
+## Hasil true berarti pindah potongan, dan peralihannya harus dihaluskan.
+func langkah(dt: float, v: Vector2, niat: Vector2, yaw: float, putar: float, siaga: bool) -> bool:
+	var s := v.length()
+	var tuju := 1.0
+	if s > 0.5:
+		tuju = clampf(s / maxf(laju(), 0.6), 0.8, 1.9)
+	rasio = lerpf(rasio, tuju, 1.0 - exp(-dt * 12.0))
+	f += dt * FPS * rasio
+	var ujung := float(_batas[_klip_ke[mini(int(f - dt * FPS * rasio), _klip_ke.size() - 1)] + 1] - 2)
+	var habis := f >= ujung
+	f = minf(f, ujung)
+	_tunggu -= dt
+	_sejak += dt
+	var berubah := niat.distance_to(_niat) > 1.4 or absf(angle_difference(yaw, _yaw)) > 0.6
+	if not (habis or segar or _tunggu <= 0.0 or (berubah and _sejak > 0.08) or siaga != _siaga):
+		return false
+	_tunggu = 0.17 if s > 0.5 or niat.length() > 0.5 else 0.4
+	_niat = niat
+	_yaw = yaw
+	_siaga = siaga
+	var i := _cari(v, niat, yaw, putar, habis, 1 if siaga else 0)
+	segar = false
+	if i < 0 or absf(i - f) < 5.0:
+		return false
+	f = i
+	_sejak = 0.0
+	return true
+
+func _cari(v: Vector2, niat: Vector2, yaw: float, putar: float, paksa: bool, siaga: int) -> int:
+	# laju dan gertakan yang lebih kencang dari rekaman dicari sebagai gerak yang sama tetapi diputar lebih cepat
+	var r := clampf(maxf(maxf(v.length(), niat.length()) / LAJU_REKAM, 1.0 + 0.07 * v.distance_to(niat)), 1.0, 1.7)
+	var h := PackedVector3Array()
+	for d in JARAK:
+		var t: float = d / r
+		var l := exp(-6.0 * t)
+		var p := niat * t + (v - niat) * (1.0 - l) / 6.0
+		h.append(Vector3(p.x, p.y, yaw * (1.0 - exp(-7.0 * t))))
+	var q0: Vector4 = Vector4(h[1].x, h[1].y, h[2].x, h[2].y) * BOBOT[0]
+	var q1: Vector4 = Vector4(v.x / r, v.y / r, h[1].z, h[2].z) * BOBOT[1]
+	var q2: Vector4 = Vector4(h[0].x, h[0].y, h[0].z, clampf(putar / r, -4.0, 4.0) * 0.1) * BOBOT[2]
+	var ini := int(f)
+	var q3 := _c3[ini]
+	var q4 := _c4[ini]
+	var kaki := 0.0 if segar else 1.0
+	var terbaik := INF
+	var hasil := -1
+	if not segar and not paksa and _c0[ini].x < 800.0:
+		# tetap di potongan sekarang kecuali yang lain jelas lebih cocok
+		terbaik = ((_c0[ini] - q0).length_squared() + (_c1[ini] - q1).length_squared() + (_c2[ini] - q2).length_squared()) * 0.8 - 0.05 + (BEDA_JENIS if _jenis[_klip_ke[ini]] != siaga else 0.0)
+	var n := _c0.size()
+	var diam := v.length() < 0.25 and niat.length() < 0.25
+	if diam and (paksa or _selera.is_empty()):
+		_selera.resize(_jenis.size())
+		for k in _selera.size():
+			_selera[k] = randf() * 1.6
+	for bb in _bb0.size():
+		if (q0.clamp(_bb0[bb], _ba0[bb]) - q0).length_squared() >= terbaik:
+			continue
+		for k in range(bb * BESAR, mini((bb + 1) * BESAR, _kb0.size())):
+			var alas := (q0.clamp(_kb0[k], _ka0[k]) - q0).length_squared()
+			if alas >= terbaik or alas + (q1.clamp(_kb1[k], _ka1[k]) - q1).length_squared() >= terbaik:
+				continue
+			for i in range(k * KOTAK, mini((k + 1) * KOTAK, n), 2):
+				var c := (_c0[i] - q0).length_squared()
+				if c >= terbaik:
+					continue
+				c += (_c1[i] - q1).length_squared()
+				if c >= terbaik:
+					continue
+				c += (_c2[i] - q2).length_squared() + ((_c3[i] - q3).length_squared() + (_c4[i] - q4).length_squared()) * kaki
+				if c >= terbaik:
+					continue
+				var kl := _klip_ke[i]
+				if _jenis[kl] != siaga:
+					c += BEDA_JENIS
+				if diam:
+					c += _selera[kl]
+				if c < terbaik:
+					terbaik = c
+					hasil = i
+	return hasil

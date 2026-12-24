@@ -1161,6 +1161,7 @@ func _ayunkan(p, klip: String, arah: Vector3, cb: Callable) -> void:
 	p.siap = true
 	p.arah_tendang = arah
 	p.aksi(klip)
+	p._ayun_t = t
 	_antre.append({"p": p, "t": t, "cb": cb})
 
 func _proses_ayunan(dt: float) -> void:
@@ -2082,7 +2083,7 @@ func _lepas_oper(p, dir: Vector3, kind: String, mate, titik := Vector3.INF) -> v
 	if ball.in_hands:
 		ball.in_hands = false
 		p.lapis_lengan = ""
-		from = p.global_position + p.facing * 0.6 + Vector3(0, 0.25, 0)
+		from.y = clampf(from.y, 0.12, 0.7)      # dilepas dari telapak yang mengayun rendah
 		ball.global_position = from
 	_start_play()
 	catat_laga("oper", p.team)

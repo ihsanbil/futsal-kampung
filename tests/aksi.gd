@@ -35,7 +35,7 @@ func _ready() -> void:
 	var adu := 0
 	a = await _baru()
 	var l = m.role_of(1, 4)
-	for k in 300:      # menang rebutan itu undian sekitar 1 dari 9, jadi perlu banyak percobaan
+	for k in 300:      # menang rebutan itu undian sekitar 1 dari 7, jadi perlu banyak percobaan
 		m._bahu_t = 0.0
 		a.taruh(Vector3(-6, 0, 0), Vector3(1, 0, 0))
 		l.taruh(Vector3(-6, 0, 0.8), Vector3(1, 0, 0))
@@ -44,6 +44,7 @@ func _ready() -> void:
 		a.velocity = Vector3(5, 0, 0)
 		l.velocity = Vector3(5, 0, 0)
 		a.kebal_t = 0.0
+		a.stamina = 0.6      # agak lelah, supaya peluangnya jauh dari batas terendah
 		m._adu_bahu()
 		adu += int(l.aksi_nama.begins_with("bahu"))
 		menang += int(m.ball.holder == null)

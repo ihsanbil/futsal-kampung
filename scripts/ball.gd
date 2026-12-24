@@ -4,6 +4,8 @@ extends RigidBody3D
 const R := 0.11
 const Medan = preload("res://scripts/medan.gd")
 const Toko = preload("res://scripts/toko.gd")
+const FASE_SENTUH := [0.93, 0.43]     # fase langkah saat kaki kiri dan kanan terayun ke depan, sesaat sebelum menapak
+const SISI := {"punggung": 0.10, "dalam": 0.05, "luar": 0.15, "sol": 0.10}      # letak bola dari tengah badan
 
 var boneka := false      # tablet tamu: posisinya datang dari tuan rumah
 var laju := Vector3.ZERO  # kecepatan kiriman saat boneka
@@ -15,7 +17,19 @@ var shot_id := 0
 var _t := 0.0
 var _pantul_t := 0.0
 var _arah_sentuh := Vector3.ZERO      # arah dorongan sentuhan terakhir
-var _tau := 0.0                       # bagian siklus sejak sentuhan terakhir
+var kaki := 1                         # kaki yang akan menyentuh berikutnya: 0 kiri, 1 kanan
+var jenis := "punggung"               # bagian kaki yang dipakai: punggung, dalam, luar, sol
+var kaki_lalu := 1
+var jenis_lalu := "punggung"
+var injak := 0.0                      # 1 = bola diam di bawah sol
+var _siklus := 1.0                    # jarak ke sentuhan berikutnya dalam putaran langkah
+var _sisa := 0.0
+var _sisi := -0.09
+var _sisi_lalu := -0.09
+var _diam_t := 0.0
+var _dipegang := false
+var _diayun := false
+var _geser := Vector3.ZERO
 var _gelinding := 0.0
 
 func setup() -> void:
@@ -102,6 +116,8 @@ func _physics_process(dt: float) -> void:
 	if boneka:
 		return
 	_t += dt
+	if not in_hands:
+		_dipegang = false
 	if holder == null:
 		_arah_sentuh = Vector3.ZERO
 		_semen_kasar(dt)
@@ -109,7 +125,14 @@ func _physics_process(dt: float) -> void:
 	var p = holder
 	if in_hands:
 		freeze = true
-		global_position = p.global_position + p.facing * 0.36 + Vector3(0, 1.2, 0)
+		# dari titik ditangkap, bola ditarik ke dada; saat melempar, ke telapak. Tidak pernah berpindah seketika.
+		var di: Vector3 = p.titik_pegang()
+		if not _dipegang or _diayun != p.siap:
+			_geser = (global_position - di).limit_length(1.4)
+		_dipegang = true
+		_diayun = p.siap
+		_geser *= exp(-dt * (30.0 if p.siap else 9.0))
+		global_position = di + _geser
 		linear_velocity = Vector3.ZERO
 		return
 	freeze = false
@@ -122,24 +145,35 @@ func _physics_process(dt: float) -> void:
 		return
 	var pv := Vector3(p.velocity.x, 0, p.velocity.z)
 	var spd := pv.length()
-	# Dribel sentuhan demi sentuhan. Kaki kanan menyentuh bola pada fase 0,48; bola terdorong lebih cepat dari pemain,
-	# melambat oleh gesekan, lalu tersusul tepat di sentuhan berikutnya. Jaraknya parabola: 4 x puncak x tau x (1 - tau).
-	# Arah dorongan dikunci saat disentuh, jadi bola tidak ikut berputar seperti ditempel di badan.
-	var tau := fposmod(p.gait_phase - 0.48, 1.0)
-	var sentuh := tau < _tau - 0.5 or _arah_sentuh == Vector3.ZERO or _arah_sentuh.dot(p.facing) < 0.80
-	if sentuh:
+	# Dribel sentuhan demi sentuhan. Bola terdorong lebih cepat dari pemain, melambat oleh gesekan, lalu tersusul tepat
+	# di sentuhan berikutnya. Jaraknya parabola: 4 x puncak x tau x (1 - tau). Arah dorongan dikunci saat disentuh,
+	# jadi bola tidak ikut berputar seperti ditempel di badan. Kaki dan cara sentuhnya dipilih _pilih_sentuh().
+	var sisa := fposmod(FASE_SENTUH[kaki] - p.gait_phase, 1.0)
+	var belok: float = _arah_sentuh.signed_angle_to(p.facing, Vector3.UP) if _arah_sentuh != Vector3.ZERO else 0.0
+	var paksa: bool = _arah_sentuh == Vector3.ZERO or absf(belok) > 0.64
+	if paksa or (sisa > 0.75 and _sisa < 0.25):
 		_arah_sentuh = p.facing
 		if spd > 1.5 and global_position.y < R + 0.03:
 			linear_velocity.y = randf_range(0.25, 0.4) + spd * (0.055 if Medan.aktif else 0.025)
+		_pilih_sentuh(p, spd, belok if paksa else 0.0)
+		sisa = fposmod(FASE_SENTUH[kaki] - p.gait_phase, 1.0)
 	elif spd < 1.0:
 		_arah_sentuh = _arah_sentuh.slerp(p.facing, 1.0 - exp(-dt * 12.0)).normalized()
-	_tau = tau
-	var puncak := clampf((spd - 0.8) / 6.0, 0.0, 1.0) * 0.36
+	_sisa = sisa
+	_diam_t = _diam_t + dt if spd < 0.4 and not p.siap and p.gocek_t <= 0.0 else 0.0
+	injak = move_toward(injak, 1.0 if _diam_t > 0.45 else 0.0, dt * 3.5)
+	var tau := clampf(1.0 - sisa / _siklus, 0.0, 1.0)
+	var puncak := clampf((spd - 0.8) / 6.0, 0.0, 1.0) * 0.36 * lerpf(0.55, 1.0, _siklus * 2.0 - 1.0)
 	var reach := 0.42 + 4.0 * puncak * tau * (1.0 - tau)
+	_sisi = lerpf(_sisi_lalu, SISI[jenis] * (1.0 if kaki == 0 else -1.0), smoothstep(0.0, 1.0, tau))
 	if p.siap:
 		reach = 0.44
-	# bola di sisi kaki kanan, bukan di tengah badan
-	var target: Vector3 = p.global_position + (p.facing if p.siap else _arah_sentuh) * reach - p.kiri() * 0.09
+		_sisi = -0.09
+	elif injak > 0.0:
+		# berhenti: bola ditahan sol dan digulir pelan maju mundur
+		reach = lerpf(reach, 0.33 + 0.045 * sin(_t * 2.3), injak)
+		_sisi = lerpf(_sisi, -0.11, injak)
+	var target: Vector3 = p.global_position + (p.facing if p.siap else _arah_sentuh) * reach + p.kiri() * _sisi
 	if p.gocek_t > 0.0 and not p.siap:
 		target = p.bola_gocek()
 	var to := target - global_position
@@ -150,6 +184,42 @@ func _physics_process(dt: float) -> void:
 		linear_velocity.y -= 9.8 * dt
 	if spd > 0.2:
 		angular_velocity = Vector3(pv.z, 0, -pv.x) / R
+
+## Sentuhan berikutnya: pelan memakai dua kaki bergantian, kencang memakai satu kaki dan didorong lebih jauh,
+## berbelok memakai kaki dalam atau kaki luar menurut arahnya.
+func _pilih_sentuh(p, spd: float, belok: float) -> void:
+	kaki_lalu = kaki
+	jenis_lalu = jenis
+	_sisi_lalu = _sisi
+	var r := randf()
+	if absf(belok) > 0.3:
+		# kaki yang lebih dulu terayun; ke kiri = kaki kanan bagian dalam atau kaki kiri bagian luar
+		kaki = 0 if fposmod(FASE_SENTUH[0] - p.gait_phase, 1.0) < fposmod(FASE_SENTUH[1] - p.gait_phase, 1.0) else 1
+		jenis = "dalam" if (belok > 0.0) == (kaki == 1) else "luar"
+	elif spd < 3.4:
+		kaki = 1 - kaki
+		jenis = "dalam" if r < 0.6 else ("sol" if r < 0.85 and spd < 2.6 else "luar")
+	elif spd < 5.2 and r < 0.45:
+		kaki = 1 - kaki
+		jenis = "dalam" if r < 0.2 else "punggung"
+	else:
+		jenis = "luar" if r > 0.8 else "punggung"
+	var sisa := fposmod(FASE_SENTUH[kaki] - p.gait_phase, 1.0)
+	if sisa < 0.1:
+		sisa += 1.0
+	_siklus = clampf(sisa, 0.4, 1.0)
+
+## Seberapa dekat tiap kaki dengan saat menyentuh bola: [kiri, kanan], masing-masing [bobot, cara].
+func colek(fase: float, spd: float) -> Array:
+	var hasil := [[0.0, jenis], [0.0, jenis]]
+	var kuat := smoothstep(0.5, 1.3, spd)
+	hasil[kaki] = [(1.0 - smoothstep(0.02, 0.2, fposmod(FASE_SENTUH[kaki] - fase, 1.0))) * kuat, jenis]
+	var lepas := (1.0 - smoothstep(0.0, 0.11, fposmod(fase - FASE_SENTUH[kaki_lalu], 1.0))) * kuat
+	if lepas > hasil[kaki_lalu][0]:
+		hasil[kaki_lalu] = [lepas, jenis_lalu]
+	if injak > hasil[1][0]:
+		hasil[1] = [injak, "sol"]
+	return hasil
 
 ## Bola yang menggelinding di semen tua melompat kecil dan sedikit berbelok saat mengenai retakan.
 func _semen_kasar(dt: float) -> void:

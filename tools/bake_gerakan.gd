@@ -29,6 +29,8 @@ const DASAR := {
 	"l_h": 8.0, "l_a": 14.0, "l_e": 25.0, "l_t": 10.0, "r_h": 8.0, "r_a": 14.0, "r_e": 25.0, "r_t": 10.0,
 }
 
+const Lembut = preload("res://scripts/lembut.gd")
+
 ## Klip yang memakai rekaman orang asli. rendah: panggul diturunkan (kuda-kuda futsal), tunduk: kepala menunduk ke bola,
 ## tegak: badan yang terlalu membungkuk ditegakkan sekian derajat,
 ## panjang: langkah dibentangkan karena pemain futsal berlari lebih kencang daripada orang yang direkam.
@@ -73,6 +75,7 @@ func _init() -> void:
 			if c["ulang"] and c["durasi"] < 1.0:
 				_laju_tapak(c)
 		lib.add_animation(c["nama"], _bake(c))
+	lib.add_animation("bebas", _bake_bebas())
 	# titik kena bola, untuk LINTAS di player.gd
 	for u in [["angkat", 0.36], ["juggling", 0.0], ["juggling", 0.6], ["juggling", 1.2], ["juggling", 1.95], ["salto", 0.625], ["pelangi", 0.27], ["pelangi", 0.4]]:
 		for c in _klip():
@@ -182,7 +185,7 @@ func _kerangka(P: Dictionary, fk: bool) -> Dictionary:
 			if pitch > 0.0:
 				ank.y += sin(pitch) * 0.075
 			var v := ank - hip
-			var L := clampf(v.length(), 0.2, (THIGH + CALF) * 0.9985)
+			var L := maxf(0.2, Lembut.lunak(v.length(), (THIGH + CALF) * 0.997))
 			var u := v.normalized()
 			var fw := (pel_b * Basis(Vector3.UP, deg_to_rad(yaw * 0.7))) * Vector3.BACK
 			pole = (fw - u * fw.dot(u)).normalized()
@@ -290,9 +293,19 @@ func _kerangka_rekam(b: Dictionary, c: Dictionary) -> Dictionary:
 		ank += Vector3(b["xz"][0], 0.0, b["xz"][1])
 		ank.x *= float(c.get("lebar", 1.0))
 		ank.z *= float(c.get("panjang", 1.0))
-		ank.y = maxf(ank.y - float(c.get("lantai", 0.0)), ANK - 0.012)
+		ank.y = maxf(ank.y - float(c.get("lantai", 0.0)) - float(b.get("turun_" + s, 0.0)), ANK - 0.012)
+		var fb := _q(b["R_" + s + "foot"])
+		if c.has("rata"):      # telapak yang di lantai benar-benar datar
+			var z := fb * Vector3.BACK
+			var datar := Vector3(z.x, 0, z.z).normalized()
+			var w := (1.0 - smoothstep(ANK, ANK + 0.05, ank.y)) * float(c["rata"])
+			fb = Basis(Quaternion.IDENTITY.slerp(Quaternion(z.normalized(), datar), w)) * fb
+		# ujung kaki tidak boleh menembus lantai
+		if c.has("bebas"):
+			var turun_ujung: float = (fb * (rest["ball_" + s].origin - rest["foot_" + s].origin)).y
+			ank.y = maxf(ank.y, rest["ball_" + s].origin.y - 0.004 - turun_ujung)
 		var v := ank - hip
-		var L := clampf(v.length(), 0.2, (THIGH + CALF) * 0.9985)
+		var L := maxf(0.2, Lembut.lunak(v.length(), (THIGH + CALF) * 0.997))
 		var u := v.normalized()
 		var lut := _v(b[s + "lutut"])
 		lut = (lut - u * lut.dot(u)).normalized()
@@ -302,12 +315,6 @@ func _kerangka_rekam(b: Dictionary, c: Dictionary) -> Dictionary:
 		var k2 := (hip + u * L - ko).normalized()
 		var p1 := (lut - k1 * lut.dot(k1)).normalized()
 		var p2 := (p1 * k1.dot(k2) - k1 * p1.dot(k2)).normalized()
-		var fb := _q(b["R_" + s + "foot"])
-		if c.has("rata"):      # telapak yang di lantai benar-benar datar
-			var z := fb * Vector3.BACK
-			var datar := Vector3(z.x, 0, z.z).normalized()
-			var w := (1.0 - smoothstep(ANK, ANK + 0.05, ank.y)) * float(c["rata"])
-			fb = Basis(Quaternion.IDENTITY.slerp(Quaternion(z.normalized(), datar), w)) * fb
 		var jinjit := rad_to_deg(asin(clampf(-(fb * Vector3.BACK).y, -1.0, 1.0)))
 		var ao := hip + u * L
 		G["thigh_" + s] = Transform3D(_aim("thigh_" + s, "calf_" + s, Vector3.BACK, k1, p1), hip)
@@ -391,6 +398,220 @@ static func _tan(a: Array, b: Array, c: Array, k: String) -> float:
 		return 0.0
 	return 2.0 * d0 * d1 / (d0 + d1)
 
+# ------------------------------------------------------------------ gerak bebas (scripts/padan.gd)
+const PUTAR := ["R_root", "R_lowerback", "R_upperback", "R_thorax", "R_head", "R_lclavicle", "R_rclavicle", "R_lfoot", "R_rfoot"]
+const VEKTOR := ["ank", "lutut", "d1", "d2", "pol"]
+const BEBAS := {"bebas": true, "rendah": 0.03, "buka": 4.0, "rata": 0.6}
+
+## Bingkai dari tools/gerak_bebas.bin; cermin = kiri dan kanan ditukar.
+func _bebas(data: PackedByteArray, awal: int, kanal: int, i: int, cermin: bool) -> Dictionary:
+	var x := PackedFloat32Array()
+	for j in kanal:
+		x.append(data.decode_s16(awal + (i * kanal + j) * 2) / 8192.0)
+	var b := {}
+	var j := 0
+	for k in PUTAR:
+		var kk: String = k
+		var q := [x[j], x[j + 1], x[j + 2], x[j + 3]]
+		if cermin:
+			q = [q[0], -q[1], -q[2], q[3]]
+			if k[2] in ["l", "r"] and not k in ["R_lowerback", "R_root"]:
+				kk = "R_" + ("r" if k[2] == "l" else "l") + k.substr(3)
+		b[kk] = q
+		j += 4
+	var sg := -1.0 if cermin else 1.0
+	for s in ["l", "r"]:
+		var s2: String = ("r" if s == "l" else "l") if cermin else s
+		for k in VEKTOR:
+			b[s2 + k] = [sg * x[j], x[j + 1], x[j + 2]]
+			j += 3
+	b["y"] = [x[j]]
+	b["xz"] = [sg * x[j + 1], x[j + 2]]
+	b["laju"] = Vector3(sg * x[j + 3], x[j + 4], sg * x[j + 5]) * 4.0      # kiri, maju, putar
+	return b
+
+## Semua gerak bebas disambung jadi satu klip panjang, ditambah ciri tiap bingkai untuk dicari saat laga.
+func _bake_bebas() -> Animation:
+	var f := FileAccess.open("res://tools/gerak_bebas.bin", FileAccess.READ)
+	var n_kepala := f.get_32()
+	var kepala: Dictionary = JSON.parse_string(f.get_buffer(n_kepala).get_string_from_utf8())
+	var data := f.get_buffer(f.get_length() - 4 - n_kepala)
+	var kanal: int = kepala["kanal"]
+	var a := Animation.new()
+	var tr := {}
+	var batas := PackedInt32Array()        # awal tiap potongan
+	var laju := PackedVector3Array()       # kiri, maju, putar
+	var kaki := [PackedVector3Array(), PackedVector3Array()]
+	var datar := []
+	var jenis := PackedByteArray()         # tiap potongan: 1 = kuda-kuda bertahan
+	var n := 0
+	for cermin in [false, true]:
+		for ik in kepala["klip"].size():
+			var kl: Array = kepala["klip"][ik]
+			var isi := []
+			for i in int(kl[2]):
+				isi.append(_bebas(data, 0, kanal, int(kl[1]) + i, cermin))
+			var c: Dictionary = BEBAS.duplicate()
+			c.merge(kl[3], true)
+			jenis.append(int(kl[3].get("siaga", 0)))
+			c["nama"] = "%s%s" % [kl[0], cermin]
+			c["rekam"] = isi
+			if not cermin:
+				datar.append(_datarkan(isi, c))
+			for q in 2:
+				var ks: String = "turun_" + ["l", "r"][1 - q if cermin else q]
+				for i in isi.size():
+					isi[i][ks] = datar[ik][q][i]
+			batas.append(n)
+			var lastq := {}
+			for b in isi:
+				# pemain futsal melangkah lebih panjang daripada orang yang direkam
+				var v: Vector3 = b["laju"]
+				var bentang := 1.0 + 0.22 * smoothstep(2.0, 4.2, Vector2(v.x, v.y).length())
+				var lebar := 1.0 + 0.3 * smoothstep(0.5, 1.4, absf(v.x)) if jenis[-1] == 1 else 1.0
+				if jenis[-1] == 1:
+					bentang = 1.0 + 0.3 * smoothstep(0.5, 1.4, absf(v.y))
+				c["panjang"] = bentang
+				c["lebar"] = lebar
+				var G := _kerangka_rekam(b, c)
+				_kunci_pose(a, tr, lastq, float(n) / FPS, G)
+				laju.append(Vector3(v.x * lebar, v.y * bentang, v.z))
+				kaki[0].append(G["ball_l"].origin)
+				kaki[1].append(G["ball_r"].origin)
+				n += 1
+	batas.append(n)
+	a.length = float(n) / FPS
+	a.set_meta("jenis", jenis)
+	_ciri(a, batas, laju, kaki, n)
+	return a
+
+## Orang yang direkam tidak selalu menapak di tinggi yang sama. Tiap tumpuan diturunkan sampai ujung kakinya pas di lantai;
+## di antara dua tumpuan koreksinya beralih pelan.
+func _datarkan(isi: Array, c: Dictionary) -> Array:
+	var kaki := [[], []]
+	for b in isi:
+		var g := _kerangka_rekam(b, c)
+		kaki[0].append(g["ball_l"].origin)
+		kaki[1].append(g["ball_r"].origin)
+	var out := []
+	var dasar: float = rest["ball_l"].origin.y + 0.002
+	for s in 2:
+		var k: Array = kaki[s]
+		var titik := []        # [bingkai, koreksi]
+		var i := 1
+		while i < k.size() - 1:
+			var mulai := i
+			var rendah := 9.0
+			var di := i
+			while i < k.size() - 1:
+				var v: Vector3 = (k[i + 1] - k[i - 1]) * FPS * 0.5
+				var l: Vector3 = isi[i]["laju"]
+				if Vector2(v.x + l.x, v.z + l.y).length() > 1.3 or k[i].y > 0.13 or i - mulai > 20:
+					break
+				if k[i].y < rendah:
+					rendah = k[i].y
+					di = i
+				i += 1
+			if i - mulai >= 2:
+				titik.append([di, clampf(rendah - dasar, -0.04, 0.075)])
+			i += 1
+		var turun := PackedFloat32Array()
+		turun.resize(k.size())
+		var p := 0
+		for f in k.size():
+			if titik.is_empty():
+				break
+			while p < titik.size() - 1 and f > titik[p + 1][0]:
+				p += 1
+			var a: Array = titik[p]
+			var z: Array = titik[mini(p + 1, titik.size() - 1)]
+			turun[f] = lerpf(a[1], z[1], smoothstep(float(a[0]), float(z[0]), float(f))) if z[0] > a[0] else a[1]
+		out.append(turun)
+	return out
+
+## Ciri tiap bingkai: jalur dan arah badan 0,2 / 0,4 / 0,7 detik ke depan, letak dan laju kaki.
+func _ciri(a: Animation, batas: PackedInt32Array, laju: PackedVector3Array, kaki: Array, n: int) -> void:
+	var C := []
+	for i in 5:
+		var p := PackedVector4Array()
+		p.resize(n)
+		C.append(p)
+	var fase := PackedFloat32Array()
+	fase.resize(n)
+	var napak := PackedByteArray()
+	napak.resize(n)
+	for ib in batas.size() - 1:
+		var a0 := batas[ib]
+		var a1 := batas[ib + 1]
+		var tapak := []         # [bingkai, fase 0 kiri atau 0.5 kanan]
+		var lama := [true, true]
+		for i in range(a0, a1):
+			var pos := Vector2.ZERO
+			var yaw := 0.0
+			var j := i
+			var hasil := []
+			for k in range(1, 22):
+				var v := laju[mini(j, a1 - 1)]
+				pos += Vector2(v.x, v.y).rotated(-yaw) / FPS     # x kiri, y maju; putar ke kiri = x bertambah
+				yaw += v.z / FPS
+				j += 1
+				if k in [6, 12, 21]:
+					hasil.append([pos, yaw])
+			var v0 := laju[i]
+			var kv := []
+			for s in 2:
+				var q0: Vector3 = kaki[s][maxi(i - 1, a0)]
+				var q1: Vector3 = kaki[s][mini(i + 1, a1 - 1)]
+				kv.append((q1 - q0) * FPS * 0.5)
+				var diam: bool = kaki[s][i].y < rest["ball_l"].origin.y + 0.035 and Vector2(kv[s].x + v0.x, kv[s].z + v0.y).length() < 0.9
+				if diam:
+					napak[i] |= 1 << s
+				if diam and not lama[s] and (tapak.is_empty() or tapak[-1][1] != s * 0.5):
+					tapak.append([i, s * 0.5])
+				lama[s] = diam
+			C[0][i] = Vector4(hasil[1][0].x, hasil[1][0].y, hasil[2][0].x, hasil[2][0].y)
+			C[1][i] = Vector4(v0.x, v0.y, hasil[1][1], hasil[2][1])
+			C[2][i] = Vector4(hasil[0][0].x, hasil[0][0].y, hasil[0][1], v0.z * 0.1)
+			C[3][i] = Vector4(kaki[0][i].x, kaki[0][i].z, kaki[1][i].x, kaki[1][i].z)
+			C[4][i] = Vector4(kv[0].z, kv[1].z, kaki[0][i].y, kaki[1][i].y)
+		# fase langkah: kaki kiri menapak = 0, kanan = 0,5
+		if tapak.size() < 2:
+			tapak = [[a0, 0.0], [a0 + 12, 0.5]]
+		for i in range(a0, a1):
+			var k := 0
+			while k < tapak.size() - 2 and i >= tapak[k + 1][0]:
+				k += 1
+			var u := float(i - tapak[k][0]) / maxf(1.0, tapak[k + 1][0] - tapak[k][0])
+			fase[i] = fposmod(float(tapak[k][1]) + 0.5 * u, 1.0)
+	a.set_meta("batas", batas)
+	a.set_meta("laju", laju)
+	a.set_meta("ciri", C)
+	a.set_meta("fase", fase)
+	a.set_meta("napak", napak)
+	var cepat := 0.0
+	for v in laju:
+		cepat = maxf(cepat, Vector2(v.x, v.y).length())
+	print("BEBAS: %d bingkai, %d potongan, laju tertinggi %.1f" % [n, batas.size() - 1, cepat])
+
+func _kunci_pose(a: Animation, tr: Dictionary, lastq: Dictionary, t: float, G: Dictionary) -> void:
+	for b in G:
+		var par := sk.get_bone_parent(idx[b])
+		var pn := sk.get_bone_name(par)
+		var pg: Transform3D = G[pn] if G.has(pn) else rest[pn]
+		var q: Quaternion = (pg.basis.inverse() * G[b].basis).orthonormalized().get_rotation_quaternion()
+		if lastq.has(b) and lastq[b].dot(q) < 0.0:
+			q = -q
+		lastq[b] = q
+		if not tr.has(b):
+			tr[b] = a.add_track(Animation.TYPE_ROTATION_3D)
+			a.track_set_path(tr[b], NodePath("Rig/Skeleton3D:" + b))
+		a.rotation_track_insert_key(tr[b], t, q)
+		if b == "pelvis":
+			if not tr.has("pos"):
+				tr["pos"] = a.add_track(Animation.TYPE_POSITION_3D)
+				a.track_set_path(tr["pos"], NodePath("Rig/Skeleton3D:pelvis"))
+			a.position_track_insert_key(tr["pos"], t, pg.affine_inverse() * G[b].origin)
+
 func _bake(c: Dictionary) -> Animation:
 	var a := Animation.new()
 	var dur: float = c["durasi"]
@@ -412,23 +633,7 @@ func _bake(c: Dictionary) -> Animation:
 		else:
 			var P: Dictionary = c["fungsi"].call(tt / dur) if c.has("fungsi") else _di(c["kunci"], tt)
 			G = _kerangka(P, fk)
-		for b in G:
-			var par := sk.get_bone_parent(idx[b])
-			var pn := sk.get_bone_name(par)
-			var pg: Transform3D = G[pn] if G.has(pn) else rest[pn]
-			var q: Quaternion = (pg.basis.inverse() * G[b].basis).orthonormalized().get_rotation_quaternion()
-			if lastq.has(b) and lastq[b].dot(q) < 0.0:
-				q = -q
-			lastq[b] = q
-			if not tr.has(b):
-				tr[b] = a.add_track(Animation.TYPE_ROTATION_3D)
-				a.track_set_path(tr[b], NodePath("Rig/Skeleton3D:" + b))
-			a.rotation_track_insert_key(tr[b], t, q)
-			if b == "pelvis":
-				if not tr.has("pos"):
-					tr["pos"] = a.add_track(Animation.TYPE_POSITION_3D)
-					a.track_set_path(tr["pos"], NodePath("Rig/Skeleton3D:pelvis"))
-				a.position_track_insert_key(tr["pos"], t, pg.affine_inverse() * G[b].origin)
+		_kunci_pose(a, tr, lastq, t, G)
 	return a
 
 # ------------------------------------------------------------------ gerak berulang

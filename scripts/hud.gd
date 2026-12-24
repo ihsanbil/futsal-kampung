@@ -10,7 +10,6 @@ signal stik_lepas(siapa: int)      # stik pemain 1 atau 2 terputus saat main ber
 const Jenjang = preload("res://scripts/jenjang.gd")
 const Ikon = preload("res://scripts/icons.gd")
 const Logo = preload("res://scripts/logo.gd")
-const Kamera = preload("res://scripts/kamera.gd")
 const Potret = preload("res://scripts/potret.gd")
 const UI = preload("res://scripts/ui.gd")
 const ROLE_NAMES := ["Kiper", "Fixo", "Ala kiri", "Ala kanan", "Pivo"]
@@ -141,9 +140,6 @@ func _pad(e: InputEvent) -> void:
 		if _bebas() and game != null and game.state == "ulang":
 			game.lewati_ulangan()
 			return
-		if _bebas() and e.button_index == JOY_BUTTON_BACK:
-			_ganti_kamera()
-			return
 	(pad1 if pad1.milikku(e) else pad2).baca(e, _bebas())
 
 ## Arah lari dari stik kiri atau tombol arah, dibaca tiap bingkai supaya tetap benar sesudah jeda.
@@ -170,13 +166,6 @@ func _joy_pad(dt: float) -> void:
 	pad1.langkah(dt, _bebas())
 	joy = pad1.arah
 
-func _ganti_kamera() -> void:
-	Settings.kamera = (Settings.kamera + 1) % Kamera.NAMA.size()
-	_msg = "Kamera %s" % Kamera.NAMA[Settings.kamera]
-	_msg_col = Color.WHITE
-	_msg_t = 1.0
-	Settings.save_settings()
-
 func btn_center(n: String) -> Vector2:
 	if Settings.letak.has(n):
 		return Settings.letak[n] * size
@@ -194,10 +183,6 @@ func besar(n: String) -> float:
 func pause_rect() -> Rect2:
 	var s := 58.0 * k()
 	return Rect2(Vector2(size.x - 206.0 * k() - s - 16.0, 16), Vector2(s, s))
-
-func kamera_rect() -> Rect2:
-	var s := 50.0 * k()
-	return Rect2(Vector2(size.x - 18.0 * k() - s, 16.0 + 108.0 * k()), Vector2(s, s))
 
 ## Tombol yang paling dekat dengan jari; kosong kalau tidak ada yang kena.
 func tombol_di(pos: Vector2) -> String:
@@ -348,10 +333,6 @@ func _input(event: InputEvent) -> void:
 				game.lewati_ulangan()
 				get_viewport().set_input_as_handled()
 				return
-			if kamera_rect().grow(8).has_point(e.position):
-				_ganti_kamera()
-				get_viewport().set_input_as_handled()
-				return
 			var n := tombol_di(e.position)
 			if n == "gocek":
 				_mulai_gocek(e.index, e.position)
@@ -459,7 +440,7 @@ func _tengah(t: String, c: Vector2, sz: int, col: Color, berat := 800) -> void:
 # Yang jarang berubah digambar di lapis sendiri dan hanya diperbarui bila perlu: dulu semuanya digambar ulang
 # tiap bingkai, dan itu sepertiga dari kerja prosesor selama laga.
 var _ci: CanvasItem = self          # tempat menggambar saat ini
-var _papan_l: Control               # papan skor, peta, jeda, kamera
+var _papan_l: Control               # papan skor, peta, jeda
 var _tombol_l: Control              # tombol dan papan pemain
 var _stik_l: Control
 var _papan_t := 0.0
@@ -679,13 +660,6 @@ func _peta(kk: float) -> void:
 	_kaca(pr, 10 * kk)
 	for s in [-1.0, 1.0]:
 		_ci.draw_rect(Rect2(pr.get_center() + Vector2(s * 7.5 * kk - 3.5 * kk, -11 * kk), Vector2(7, 22) * kk), Color.WHITE)
-	var kr := kamera_rect()
-	_kaca(kr, 10 * kk)
-	var kc := kr.get_center()
-	_ci.draw_style_box(UI.style(Color.WHITE, int(4 * kk), 0), Rect2(kc + Vector2(-14, -4) * kk, Vector2(19, 14) * kk))
-	for q in [Vector2(-9, -9), Vector2(1, -9)]:
-		_bulat(kc + q * kk, 4.6 * kk, Color.WHITE)
-	_ci.draw_colored_polygon(PackedVector2Array([kc + Vector2(6, 1) * kk, kc + Vector2(14, -4) * kk, kc + Vector2(14, 10) * kk, kc + Vector2(6, 5) * kk]), Color.WHITE)
 	if game.practice and not game.mode in ["oper", "rondo", "santai"]:
 		return
 	var mm := Rect2(size.x - 206.0 * kk, 16, 188.0 * kk, 96.0 * kk)

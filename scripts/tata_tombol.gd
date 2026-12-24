@@ -64,10 +64,8 @@ func _muat(n: String, c: Vector2) -> bool:
 	for m in NAMA:
 		if m != n and c.distance_to(pusat(m)) < r + jari(m):
 			return false
-	for kotak in [pause_rect(), kamera_rect()]:
-		if c.distance_to(c.clamp(kotak.position, kotak.end)) < r:
-			return false
-	return true
+	var jeda := pause_rect()
+	return c.distance_to(c.clamp(jeda.position, jeda.end)) >= r
 
 func _tulis(pesan := "") -> void:
 	if pesan == "":
@@ -143,7 +141,6 @@ func _draw() -> void:
 		_kaca_bulat(btn_center(n), btn_radius(n), kk, BTN[n]["col"], 0.75 if n == pilih else 0.14)
 		var t: String = BTN[n]["teks"]
 		_tengah(t, btn_center(n), int(btn_radius(n) * (0.31 if t.length() > 6 else 0.36)), Color.WHITE)
-	for kotak in [pause_rect(), kamera_rect()]:
-		_kaca(kotak, 10 * kk)
+	_kaca(pause_rect(), 10 * kk)
 	if pilih != "":
 		draw_arc(pusat(pilih), jari(pilih) + 6.0, 0, TAU, 64, UI.CABAI if _tabrak else UI.KUNYIT, 5.0, true)

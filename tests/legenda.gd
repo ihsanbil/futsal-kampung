@@ -19,6 +19,8 @@ func _tunggu(d: float) -> void:
 
 func _sampai(syarat: Callable, batas: float) -> bool:
 	for i in int(batas * 60.0):
+		if m != null and is_instance_valid(m) and m.state == "half" and m.papan != null:
+			m.lanjutkan()      # tombol Lanjut saat turun minum
 		if syarat.call():
 			return true
 		await get_tree().physics_frame
@@ -193,6 +195,8 @@ func _main() -> void:
 		await _sampai(func() -> bool: return m.state == "play" and m.ball.holder != null and m.ball.holder.team == 1, 25.0)
 		m._on_press("oper")
 		bantu = await _sampai(func() -> bool: return m.bantu_tekan[0], 0.2)
+		if not bantu:
+			print("  OPER belum jadi: ", m.state, ", bola tim ", m.ball.holder.team if m.ball.holder != null else -1, ", untukku ", m._umpan_untukku(), ", minta ", m.satu.bisa_minta(), ", babak ", m.half, " sisa ", snappedf(m.clock, 0.1))
 		m._on_release("oper", 0.1)
 		await _tunggu(0.1)
 		if bantu:

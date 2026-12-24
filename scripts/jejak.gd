@@ -3,6 +3,8 @@ extends MeshInstance3D
 ## Hanya melihat posisi bola, jadi di tablet tamu pun tampil sama tanpa kiriman tambahan.
 const Efek = preload("res://scripts/fx.gd")
 const LAMA := 0.24
+const Barang = preload("res://scripts/layar/barang.gd")
+const Toko = preload("res://scripts/toko.gd")
 
 var m
 var _titik := []      # [waktu, posisi]
@@ -40,14 +42,16 @@ func langkah(dt: float) -> void:
 	im.clear_surfaces()
 	if _kuat < 0.02 or _titik.size() < 3 or m.cam == null:
 		return
+	var corak := Toko.pakai("jejak")
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i in _titik.size():
 		var q: Vector3 = _titik[i][1]
 		var arah: Vector3 = (_titik[mini(i + 1, _titik.size() - 1)][1] - _titik[maxi(i - 1, 0)][1])
 		var u := 1.0 - (_t - float(_titik[i][0])) / LAMA
-		var lebar := arah.cross(m.cam.global_position - q).normalized() * 0.075 * u
-		im.surface_set_color(Color(0.55, 0.85, 1.0, 0.5 * u * u * _kuat))
+		var lebar := arah.cross(m.cam.global_position - q).normalized() * (0.075 if corak == 0 else 0.10) * u
+		var col := Color(Barang.warna_jejak(corak, 1.0 - u), (0.5 if corak == 0 else 0.75) * u * u * _kuat)
+		im.surface_set_color(col)
 		im.surface_add_vertex(q + lebar)
-		im.surface_set_color(Color(0.55, 0.85, 1.0, 0.5 * u * u * _kuat))
+		im.surface_set_color(col)
 		im.surface_add_vertex(q - lebar)
 	im.surface_end()

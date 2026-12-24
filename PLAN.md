@@ -23,17 +23,16 @@ langsung 1.0 dan berisi layar-layar itu. Kalau gambarnya tidak ada di percakapan
 | Ubah penampilan (20 wajah, rambut, jenggot, geseran muka) | `scripts/layar/orang.gd`, `rupa.gd` (`WAJAH`, `GESER`, `JAMBANG`), `tools/bikin_pemain.py`, `tools/bake_jauh.gd` | jadi, difoto |
 | Latihan, Tantangan, main bebas, tutorial | `layar/latihan.gd`, aturannya di `scripts/latihan.gd`, tes `tests/latihan.tscn` | selesai |
 | Transfer | `layar/transfer.gd`, aturannya di `scripts/bursa.gd`, tes `tests/bursa.tscn` | selesai |
-| Toko dan jalur hadiah | layar "toko", sudah ditaut dari menu utama | belum |
-| Lemari piala | layar "lemari", sudah ditaut dari menu utama; pialanya ada di `scripts/piala.gd` | belum |
+| Toko, jalur hadiah, misi | `layar/toko.gd`, `layar/barang.gd` (gambarnya), aturannya di `scripts/toko.gd`, corak bola `tools/bikin_bola.py` | selesai, tes di `tests/bursa.tscn` |
+| Lemari piala, target, riwayat, pemain hebat | `layar/lemari.gd`, data di `scripts/klub.gd` | selesai |
 
 ## Urutan berikutnya
-1. Toko (sedang dikerjakan), lemari piala.
-2. Taktik bola mati, tendangan bebas, mabar ikut mengirim wajah dan kemampuan (`Mabar.rapikan`).
-3. Contoh foto wajah baru sudah dikirim ke pemilik; ubah kalau ada masukan.
-4. Ganti nama jadi FUTSAL 27: `project.godot`, `export_presets.cfg` (nama saja), `tools/bikin_papan.py`, ikon, README, judul di `.github/workflows/apk.yml`,
+1. Taktik bola mati, tendangan bebas, mabar ikut mengirim wajah dan kemampuan (`Mabar.rapikan`).
+2. Contoh foto wajah baru sudah dikirim ke pemilik; ubah kalau ada masukan.
+3. Ganti nama jadi FUTSAL 27: `project.godot`, `export_presets.cfg` (nama saja), `tools/bikin_papan.py`, ikon, README, judul di `.github/workflows/apk.yml`,
    lalu gambar ulang `assets/menu/latar.jpg` (`tools/bake_latar.tscn`, `tools/olah_latar.py`).
-5. `tests/foto.gd` dan `tests/tes.gd` masih menyebut layar lama "cepat"; ganti ke "vs" dan "susunan".
-6. Versi 1.0 / kode 18, semua tes, APK, centang RENCANA, tulis `docs/RILIS.md`.
+4. `tests/foto.gd` dan `tests/tes.gd` masih menyebut layar lama "cepat"; ganti ke "vs" dan "susunan".
+5. Versi 1.0 / kode 18, semua tes, APK, centang RENCANA, tulis `docs/RILIS.md`.
 
 Tiap bagian yang selesai langsung dicatat di tabel ini dan dicentang di RENCANA.
 

@@ -31,7 +31,8 @@ const WARNA_RAMBUT := [Color("17120f"), Color("14110f"), Color("1d1511"), Color(
 const RAMBUT_WARNA := [Color("14110f"), Color("261810"), Color("3d2414"), Color("5a3c22"), Color("5e2212"), Color("8a6536"), Color("b39a68"), Color("7c7e84"), Color("1f4a9c"), Color("8c2454")]
 const KULIT_NADA := [0.2, 0.32, 0.45, 0.58, 0.68, 0.8, 0.92, 1.0]
 const WARNA_SEPATU := [Color("f4f4f4"), Color("ff7a00"), Color("22c0d6"), Color("ffd21f"), Color("e83e8c"),      # lima pertama bawaan
-	Color("20222a"), Color("c8102e"), Color("1f5fd1"), Color("2fb457"), Color("7b2fd0"), Color("b8f02c"), Color("c9a24a")]
+	Color("20222a"), Color("c8102e"), Color("1f5fd1"), Color("2fb457"), Color("7b2fd0"), Color("b8f02c"), Color("c9a24a"),
+	Color("00f5c8"), Color("ff2d95"), Color("c4ccd8"), Color("ff3a10")]      # empat terakhir dari toko
 const POLA_SEPATU := ["Polos", "Dua warna", "Gradasi", "Belang"]
 # benih -> [bentuk wajah, kadarnya] ; yang pertama wajah bawaan
 const WAJAH := [[], ["wajah1", 0.8], ["wajah2", 0.9], ["wajah3", 0.9], ["wajah4", 0.9], ["wajah1", 0.45, "wajah4", 0.6], ["wajah2", 0.6, "wajah3", 0.5],

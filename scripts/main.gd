@@ -33,7 +33,7 @@ const LATAR := preload("res://assets/menu/latar.jpg")
 const Panggung = preload("res://scripts/panggung.gd")
 const Skuad = preload("res://scripts/skuad.gd")
 const LAYAR := {"beranda": preload("res://scripts/layar/beranda.gd"), "vs": preload("res://scripts/layar/vs.gd"), "susunan": preload("res://scripts/layar/susunan.gd"),
-	"karier": preload("res://scripts/layar/turnamen.gd"), "latihan": preload("res://scripts/layar/latihan.gd"), "transfer": preload("res://scripts/layar/transfer.gd"), "tim": preload("res://scripts/layar/tim.gd"), "orang": preload("res://scripts/layar/orang.gd"),
+	"karier": preload("res://scripts/layar/turnamen.gd"), "latihan": preload("res://scripts/layar/latihan.gd"), "transfer": preload("res://scripts/layar/transfer.gd"), "toko": preload("res://scripts/layar/toko.gd"), "lemari": preload("res://scripts/layar/lemari.gd"), "tim": preload("res://scripts/layar/tim.gd"), "orang": preload("res://scripts/layar/orang.gd"),
 	"atur": preload("res://scripts/layar/atur.gd"), "kontrol": preload("res://scripts/layar/kontrol.gd"),
 	"stik": preload("res://scripts/layar/stik.gd"), "grafis": preload("res://scripts/layar/grafis.gd")}
 const TAB_ATUR := ["Permainan", "Tombol", "Stik", "Grafis"]
@@ -194,6 +194,7 @@ func pajang(i: int, t: Dictionary, r: int, kaki: Vector2, tinggi: float, yaw := 
 		_bg_model = m
 		_bg_bola = _panggung.tokoh[0]["bola"]
 		_bg_bola.position = Vector3(0.155, Bola.R, 0.33)
+		_bg_bola.material_override = Bola.bahan(preload("res://scripts/toko.gd").pakai("bola"))
 
 static func benih_orang(t: Dictionary, r: int) -> int:
 	return int(t["wajah"][r]) if r < (t.get("wajah", []) as Array).size() else int(t.get("benih", 0)) + r
@@ -411,39 +412,6 @@ func _karier_status() -> String:
 	var o: int = l["b"] if l["a"] == 0 else l["a"]
 	var nama_fase := {"grup": "Grup laga %d" % int(l["ronde"]), "semi": "Semifinal", "final": "Final"}
 	return "%s: lawan %s" % [nama_fase.get(l["fase"], ""), String(Data.tim_karier(o).get("nama", ""))]
-
-func _misi_panel(lebar: float) -> PanelContainer:
-	Data.segarkan_misi()
-	var p := UI.panel(UI.KAIN, 12, 14)
-	var v := _kolom(10)
-	p.add_child(v)
-	v.add_child(UI.label("Misi hari ini", 21))
-	var daftar: Array = Data.misi.get("daftar", [])
-	for i in daftar.size():
-		var m: Dictionary = daftar[i]
-		var row := _kolom(4)
-		var top := _baris(8)
-		var lab := _paragraf(String(m["teks"]), 16, UI.TINTA, lebar - 96)
-		lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		top.add_child(lab)
-		var done: bool = int(m["progres"]) >= int(m["target"])
-		if m["diambil"]:
-			lab.modulate.a = 0.5
-			top.add_child(UI.label("Selesai", 16, UI.DAUN))
-		elif done:
-			var b := UI.button("Ambil %d" % int(m["hadiah"]), UI.KUNYIT, Vector2(96, 44), 16)
-			b.pressed.connect(func() -> void:
-				var got := Data.ambil_misi(i)
-				show_screen(_last_screen)
-				toast("Dapat %d koin" % got))
-			top.add_child(b)
-		else:
-			top.add_child(UI.coin_row(int(m["hadiah"]), 17))
-		row.add_child(top)
-		if not m["diambil"]:
-			row.add_child(_batang(float(m["progres"]) / maxf(1.0, float(m["target"])), UI.DAUN))
-		v.add_child(row)
-	return p
 
 func _batang(isi: float, col: Color, tinggi := 10) -> ProgressBar:
 	var bar := ProgressBar.new()
@@ -893,6 +861,7 @@ func _main_raya(dt: float) -> void:
 		_panggung.tokoh[0]["jari"].selesai()
 		_bg_bola.visible = true
 		_bg_bola.position = Vector3(0.155, Bola.R, 0.33)
+		_bg_bola.material_override = Bola.bahan(preload("res://scripts/toko.gd").pakai("bola"))
 		_bg_model.get_node("Rupa").ekspresi = "ramah"
 		Pemain.find_anim(_bg_model).play("g/injak", 0.35)
 
@@ -916,6 +885,7 @@ func _main_contoh(dt: float) -> float:
 	if _contoh_t > lama + 0.5:
 		_contoh = ""
 		_bg_bola.position = Vector3(0.155, Bola.R, 0.33)
+		_bg_bola.material_override = Bola.bahan(preload("res://scripts/toko.gd").pakai("bola"))
 		Pemain.find_anim(_bg_model).play("g/injak", 0.35)
 		return 0.0
 	var q := Vector3.ZERO

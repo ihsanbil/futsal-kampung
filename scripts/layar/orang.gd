@@ -5,6 +5,7 @@ const Rupa = preload("res://scripts/rupa.gd")
 const Potret = preload("res://scripts/potret.gd")
 const Selebrasi = preload("res://scripts/selebrasi.gd")
 const TAB_ORANG := ["Wajah", "Rambut", "Badan", "Perlengkapan", "Selebrasi"]
+const Toko = preload("res://scripts/toko.gd")
 const KAKI := ["Sepatu", "Kaus pendek", "Nyeker", "Sandal jepit"]
 
 static var _bab := 0
@@ -101,7 +102,7 @@ func _petak_wajah(v: Node, kunci: String, banyak: int, kolom_: int, nama: Array,
 		g.add_child(b)
 	v.add_child(g)
 
-func _bulatan(v: Node, warna: Array, kini: int, pilih: Callable, kolom_ := 5) -> void:
+func _bulatan(v: Node, warna: Array, kini: int, pilih: Callable, kolom_ := 5, terkunci := Callable()) -> void:
 	var g := GridContainer.new()
 	g.columns = kolom_
 	g.add_theme_constant_override("h_separation", 10)
@@ -120,7 +121,15 @@ func _bulatan(v: Node, warna: Array, kini: int, pilih: Callable, kolom_ := 5) ->
 			b.add_theme_stylebox_override(k, s)
 		b.pressed.connect(func() -> void:
 			Suara.main("klik", 0.5)
+			if terkunci.is_valid() and terkunci.call(i):
+				app.toast("Warna ini ada di Toko")
+				return
 			pilih.call(i))
+		if terkunci.is_valid() and terkunci.call(i):
+			var kn: Control = UI.icon("kunci", 24, Color.WHITE)
+			kn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			kn.position = Vector2(11, 10)
+			b.add_child(kn)
 		g.add_child(b)
 	v.add_child(g)
 
@@ -225,11 +234,14 @@ func _badan(kiri: Node, kanan: Node) -> void:
 	for it in [["bandana", "Bandana"], ["handuk", "Handuk di leher"], ["gelang", "Gelang"]]:
 		_saklar(kanan, it[0], it[1])
 
+func _sepatu_kunci(i: int) -> bool:
+	return i >= Toko.SEPATU_AWAL and not Toko.punya("sepatu/%d" % (i - Toko.SEPATU_AWAL))
+
 func _alat(kiri: Node, kanan: Node) -> void:
 	_anak_judul(kiri, "Warna sepatu")
-	_bulatan(kiri, Rupa.WARNA_SEPATU, _ambil("sepatu"), func(i: int) -> void: _pakai("sepatu", i), 6)
+	_bulatan(kiri, Rupa.WARNA_SEPATU, _ambil("sepatu"), func(i: int) -> void: _pakai("sepatu", i), 8, _sepatu_kunci)
 	_anak_judul(kiri, "Warna kedua")
-	_bulatan(kiri, Rupa.WARNA_SEPATU, _ambil("sepatu2"), func(i: int) -> void: _pakai("sepatu2", i), 6)
+	_bulatan(kiri, Rupa.WARNA_SEPATU, _ambil("sepatu2"), func(i: int) -> void: _pakai("sepatu2", i), 8, _sepatu_kunci)
 	_anak_judul(kiri, "Corak")
 	_tombol_baris(kiri, Rupa.POLA_SEPATU, _ambil("pola"), "pola", 4, 50)
 	_badan_kanan(kanan)
@@ -304,8 +316,8 @@ func _acak_rupa() -> void:
 			for k in ["bandana", "gelang", "handuk"]:
 				_t[k] = int(randf() < 0.3)
 		3:
-			_t["sepatu"] = randi() % Rupa.WARNA_SEPATU.size()
-			_t["sepatu2"] = randi() % Rupa.WARNA_SEPATU.size()
+			_t["sepatu"] = randi() % Toko.SEPATU_AWAL
+			_t["sepatu2"] = randi() % Toko.SEPATU_AWAL
 			_t["pola"] = randi() % Rupa.POLA_SEPATU.size()
 		4:
 			if app._orang > 0:

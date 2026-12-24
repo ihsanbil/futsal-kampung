@@ -41,8 +41,8 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 
 ## 1.1
 - [x] Transfer: daftar, saringan, detail 3D + segi enam, beli, tawar 3 kali, pemain muda, jual (sisa 8 dan 1 kiper), incaran. Koin saja
-- [ ] Lemari piala: piala 3D, rekor klub, riwayat, target klub
-- [ ] Toko dan jalur hadiah gratis, koin saja
+- [x] Lemari piala: piala 3D, rekor klub, riwayat, target klub
+- [x] Toko dan jalur hadiah gratis, koin saja
 - [x] Geser bentuk wajah: rahang, pipi, alis, hidung
 - [ ] Kucing-kucingan, tendangan bebas, taktik bola mati
 

@@ -8,6 +8,7 @@ func _ready() -> void:
 	Data.koin = 420
 	Data.level = 11
 	Data.xp = 300
+	Data.klub["jalur"] = {"xp": 1130, "ambil": [0, 1, 2], "musim": 1}
 	Data.runtun = 3
 	Data.jurus = ["kilat"]
 	Data.bintang = {"0": 3, "1": 2, "2": 1, "3": 3}

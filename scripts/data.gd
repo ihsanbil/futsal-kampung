@@ -377,6 +377,7 @@ func karier_selesai() -> bool:
 func tambah_xp(n: int) -> Dictionary:
 	var r := {"dapat": n, "level0": level, "isi0": isi_level(), "terbuka": [], "koin": 0}
 	xp += n
+	preload("res://scripts/toko.gd").tambah(n)
 	while level < Jenjang.LEVEL_MAKS and xp >= Jenjang.butuh(level):
 		xp -= Jenjang.butuh(level)
 		level += 1

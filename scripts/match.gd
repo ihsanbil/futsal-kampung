@@ -33,6 +33,7 @@ const Taktik = preload("res://scripts/taktik.gd")
 const PapanTaktik = preload("res://scripts/papan_taktik.gd")
 const Selebrasi = preload("res://scripts/selebrasi.gd")
 const Latihan = preload("res://scripts/latihan.gd")
+const Toko = preload("res://scripts/toko.gd")
 
 const HX := 20.0
 const HZ := 10.0
@@ -909,14 +910,15 @@ func _efek_gol(team: int, pos: Vector3, laju: Vector3) -> void:
 	Mabar.siaran = s
 	Efek.kick_flash(self, pos)
 	Lapangan.kena_jaring(pos, laju)
-	Efek.confetti(self, Vector3(HX * attack_sign(team) * 0.8, 0, 0))
+	var corak: int = Toko.pakai("gol") if team == timku and not auto else 0
+	Efek.confetti(self, Vector3(HX * attack_sign(team) * 0.8, 0, 0), corak)
 	Lapangan.kedip(self)
 	for i in 5:
 		get_tree().create_timer(0.7 + i * 0.55, false).timeout.connect(func() -> void:
 			var x: float = (_pos(celebrate_p).x if celebrate_p != null else HX * attack_sign(team) * 0.7) + [-4.0, 3.5, 0.0, -2.5, 5.0][i]
 			Efek.kembang_api(self, Vector3(x, 4.6 + 0.7 * (i % 3), -15.0), [Color("ffd23f"), Color("ff5a5f"), Color("5ad1ff"), Color("8bff7a"), Color("ff9df0")][i])
 			if i % 2 == 0:
-				Efek.confetti(self, Vector3(x, 0, -4.0)))
+				Efek.confetti(self, Vector3(x, 0, -4.0), corak))
 
 ## Bagaimana gol ini tercipta, untuk spanduk dan pengukuran.
 func _cara_gol(team: int) -> String:

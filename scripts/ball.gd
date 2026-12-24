@@ -3,6 +3,7 @@ extends RigidBody3D
 
 const R := 0.11
 const Medan = preload("res://scripts/medan.gd")
+const Toko = preload("res://scripts/toko.gd")
 
 var boneka := false      # tablet tamu: posisinya datang dari tuan rumah
 var laju := Vector3.ZERO  # kecepatan kiriman saat boneka
@@ -39,7 +40,7 @@ func setup() -> void:
 	body_entered.connect(_pantul)
 
 ## Wujud bola saja, dipakai juga di menu.
-static func bentuk() -> MeshInstance3D:
+static func bentuk(corak := -1) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = R
@@ -47,41 +48,29 @@ static func bentuk() -> MeshInstance3D:
 	sm.radial_segments = 24
 	sm.rings = 12
 	mi.mesh = sm
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = _texture()
-	m.roughness = 0.45
-	mi.material_override = m
+	mi.material_override = bahan(Toko.pakai("bola") if corak < 0 else corak)
 	return mi
+
+static var _bahan := {}
+## Bahan bola menurut coraknya di toko.
+static func bahan(n: int) -> StandardMaterial3D:
+	n = clampi(n, 0, Toko.BARANG["bola"].size() - 1)
+	if not _bahan.has(n):
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = load("res://assets/bola/bola%d.png" % n)
+		m.normal_enabled = true
+		m.normal_texture = load("res://assets/bola/jahitan.png")
+		m.normal_scale = 0.8
+		m.roughness = 0.3 if n in [2, 4, 6, 8] else 0.42
+		m.metallic = 0.35 if n == 4 else 0.0
+		_bahan[n] = m
+	return _bahan[n]
 
 func _pantul(_b: Node) -> void:
 	var v := linear_velocity.length()
 	if holder == null and v > 3.0 and _t - _pantul_t > 0.12:
 		_pantul_t = _t
 		Suara.main("pantul", clampf(v / 22.0, 0.1, 0.8), randf_range(0.9, 1.15))
-
-static func _texture() -> ImageTexture:
-	var w := 256
-	var h := 128
-	var im := Image.create(w, h, false, Image.FORMAT_RGB8)
-	var t := (1.0 + sqrt(5.0)) / 2.0
-	var verts := []
-	for a in [-1.0, 1.0]:
-		for b in [-t, t]:
-			verts.append(Vector3(0, a, b).normalized())
-			verts.append(Vector3(a, b, 0).normalized())
-			verts.append(Vector3(b, 0, a).normalized())
-	for y in h:
-		var lat := PI * (float(y) / h - 0.5)
-		for x in w:
-			var lon := TAU * float(x) / w
-			var d := Vector3(cos(lat) * cos(lon), sin(lat), cos(lat) * sin(lon))
-			var dark := false
-			for v in verts:
-				if d.dot(v) > 0.93:
-					dark = true
-					break
-			im.set_pixel(x, y, Color("1b1b20") if dark else Color("f6f6f6"))
-	return ImageTexture.create_from_image(im)
 
 func place(pos: Vector3) -> void:
 	holder = null

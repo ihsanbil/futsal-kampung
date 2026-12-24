@@ -63,14 +63,21 @@ static func kick_flash(parent: Node, pos: Vector3) -> void:
 	_emit(parent, pos, 14, 0.3, _ramp(Color(1, 0.96, 0.7, 1.0), Color(1, 0.9, 0.5, 0.0)), 2.5, 6.0, Vector3.ZERO, 0.12, 180.0, Vector3(0, 1, 0))
 	_emit(parent, pos + Vector3(0, -0.08, 0), 8, 0.5, _ramp(Color(warna_debu, 0.6), Color(warna_debu, 0.0)), 0.4, 1.2, Vector3(0, 0.3, 0), 0.25, 80.0, Vector3(0, 1, 0))
 
-static func confetti(parent: Node, pos: Vector3) -> void:
+## corak: perayaan gol dari toko (toko.gd GOL). 1 semburan api, 3 hujan emas.
+static func confetti(parent: Node, pos: Vector3, corak := 0) -> void:
+	var w: Array = preload("res://scripts/toko.gd").GOL[corak]
 	var cols := Gradient.new()
-	cols.set_color(0, Color("c8102e"))
-	cols.set_color(1, Color("ffd640"))
-	cols.add_point(0.5, Color.WHITE)
+	cols.set_color(0, w[0])
+	cols.set_color(1, w[2])
+	cols.add_point(0.5, w[1])
+	if corak == 1:
+		for s in [-1.0, 1.0]:
+			var a := _emit(parent, Vector3(pos.x, 0.1, pos.z + s * 2.6), 70, 1.1, _ramp(Color(1, 1, 1, 1), Color(1, 0.6, 0.3, 0.0)), 6.0, 9.5, Vector3(0, -9.0, 0), 0.16, 12.0, Vector3(0, 1, 0), cols)
+			if a:
+				a.explosiveness = 0.15
 	var fade := _ramp(Color(1, 1, 1, 1), Color(1, 1, 1, 0.0))
 	fade.add_point(0.8, Color(1, 1, 1, 1))
-	var p := _emit(parent, pos + Vector3(0, 3.2, 0), 90, 3.2, fade, 1.5, 4.0, Vector3(0, -2.2, 0), 0.12, 70.0, Vector3(0, 1, 0), cols)
+	var p := _emit(parent, pos + Vector3(0, 3.2, 0), 90 if corak != 3 else 170, 3.2, fade, 1.5, 4.0, Vector3(0, -2.2, 0), 0.12, 70.0, Vector3(0, 1, 0), cols)
 	if p:
 		p.explosiveness = 0.6
 		p.angle_min = 0.0

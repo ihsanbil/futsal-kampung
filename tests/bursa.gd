@@ -13,6 +13,7 @@ func _cek(ok: bool, t: String) -> void:
 
 func _ready() -> void:
 	seed(2)
+	Data.tim = Data.Skuad.lengkap(Data.tim_awal())      # rumah tes dipakai ulang
 	var app = App.new()
 	add_child(app)
 	await get_tree().process_frame
@@ -81,6 +82,12 @@ func _ready() -> void:
 		app.show_screen("transfer")
 		await get_tree().process_frame
 	app.show_screen("tim")
+	_toko()
+	for l in ["toko", "lemari"]:
+		for t in 4:
+			app.LAYAR[l]._kini = mini(t, 2) if l == "toko" else t
+			app.show_screen(l)
+			await get_tree().process_frame
 	print("BURSA: selesai, salah ", salah)
 	get_tree().quit(mini(salah, 1))
 
@@ -98,3 +105,31 @@ func _laga(n: int) -> void:
 	await get_tree().process_frame
 	m.queue_free()
 	await get_tree().process_frame
+
+## Toko: beli, pakai, paket, dan 30 tingkat jalur hadiah.
+func _toko() -> void:
+	const Toko = preload("res://scripts/toko.gd")
+	for k in ["barang", "pakai", "jalur"]:
+		Data.klub.erase(k)
+	Toko.rapikan()
+	Data.koin = 100
+	_cek(not Toko.beli("bola/2") and not Toko.punya("bola/2") and Toko.pakai("bola") == 0, "koin kurang tidak bisa beli")
+	Data.koin = 5000
+	var h := Toko.harga("bola/2")
+	_cek(Toko.beli("bola/2") and Data.koin == 5000 - h and Toko.pakai("bola") == 2 and not Toko.beli("bola/2"), "beli bola memotong koin sekali dan langsung terpasang")
+	var utuh := int(Toko.PAKET[1][2])
+	_cek(Toko.harga_paket(1) == utuh and Toko.harga_paket(0) < int(Toko.PAKET[0][2]), "paket lebih murah kalau sebagian sudah punya")
+	_cek(Toko.beli_paket(1) and Toko.harga_paket(1) == 0 and Data.tim["pemain"][0]["tampil"]["sepatu"] == Toko.SEPATU_AWAL + 3, "paket terpasang ke semua pemain")
+	Toko.tambah(Toko.PER_TINGKAT * 3 + 10)
+	_cek(Toko.tingkat() == 3 and Toko.siap() == [0, 1, 2] and Toko.ambil(3) == "", "jalur: tiga hadiah siap")
+	Toko.tambah(Toko.PER_TINGKAT * 40)
+	var isi := []
+	for i in Toko.JALUR.size():
+		isi.append(Toko.ambil(i))
+	_cek(isi.all(func(t: String) -> bool: return t != "") and Toko.ambil(4) == "" and Toko.tamat(), "jalur: 30 hadiah diambil sekali")
+	Toko.mulai_lagi()
+	_cek(not Toko.tamat() and Toko.siap().size() == Toko.tingkat() and int(Data.klub["jalur"]["musim"]) == 2, "jalur baru melanjutkan sisa XP")
+	for i in Toko.BARANG["bola"].size():
+		var b := preload("res://scripts/ball.gd").bentuk(i)
+		_cek(b.material_override.albedo_texture != null, "bola %d" % i)
+		b.free()

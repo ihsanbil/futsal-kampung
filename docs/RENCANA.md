@@ -112,6 +112,7 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 - [x] Menu donasi, modal donasi, dan papan donatur
 - [x] Panel admin: atur donasi, donatur, teks, dan bagian halaman sendiri, dengan pratinjau
 - [x] Ikon menggantikan teks yang tidak perlu
+- [x] Logo Haq Studio dipasang di web dan panel
 - [ ] Web pindah ke Cloudflare dengan domain haqstudio.my.id: kodenya selesai, menunggu akun Cloudflare
 - [ ] Donasi dibuka: menunggu akun Saweria pemilik
 

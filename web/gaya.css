@@ -6,7 +6,7 @@
 @font-face{font-family:Barlow;src:url(aset/barlow-700.woff2) format("woff2");font-weight:700;font-display:swap}
 
 :root{
-  --semen:#cbbfab; --tinta:#1d1814; --merah:#a80f18; --merah-tua:#75080e; --cat:#eaa81c; --kain:#fbf7ee; --papan:#1c4636;
+  --semen:#cbbfab; --tinta:#1d1814; --merah:#a80f18; --merah-tua:#75080e; --cat:#eaa81c; --kain:#fbf7ee; --papan:#1c4636; --malam:#0c121e; --malam-muda:#1b2536;
   --judul:Bowlby,Impact,sans-serif; --tepi:max(20px,calc(50vw - 600px)); --tebal:clamp(5px,.6vw,8px);
 }
 *{box-sizing:border-box}
@@ -51,9 +51,8 @@ ol,ul{list-style:none}
 .fakta{font-size:16px}
 
 /* kepala */
-.kepala{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:28px;height:60px;padding-inline:var(--tepi);background:var(--merah);color:#fff}
-.merek{display:flex;align-items:center;gap:10px;margin-right:auto;font:400 19px/1 var(--judul);text-decoration:none}
-.merek img{border-radius:7px}
+.kepala{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:28px;height:60px;padding-inline:var(--tepi);background:var(--malam);color:#fff}
+.merek{display:flex;margin-right:auto}
 .kepala nav{display:flex;gap:26px}
 .kepala nav a{padding:8px 0;text-decoration:none;font-weight:700}
 .kepala nav .ik{display:none}
@@ -192,13 +191,12 @@ legend{padding:0;margin-bottom:8px;font-weight:700}
 .papan-tulis p{padding:14px 6px 0;max-width:none}
 
 /* kaki */
-footer{background:var(--merah);color:#fff;padding:30px 0 34px}
+footer{background:var(--malam);color:#fff;padding:30px 0 34px}
 footer .isi{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:center}
-.pembuat{display:flex;align-items:center;gap:10px;font:400 18px/1.2 var(--judul)}
-.pembuat svg{width:34px;height:34px}
+.pembuat{display:grid;gap:10px}
 footer ul{display:flex;gap:10px;margin-left:auto}
-footer li a{display:grid;place-items:center;width:50px;height:50px;background:var(--merah-tua)}
-footer li a:hover{background:var(--kain);color:var(--merah)}
+footer li a{display:grid;place-items:center;width:50px;height:50px;background:var(--malam-muda)}
+footer li a:hover{background:var(--kain);color:var(--malam)}
 footer li .ik{width:25px;height:25px}
 footer li:has([hidden]){display:none}
 footer .fakta{flex-basis:100%;max-width:none}
@@ -228,7 +226,7 @@ dialog{border:0;padding:0;background:none;color:inherit;max-width:none;max-heigh
 @media (max-width:900px){
   .kepala{gap:0;padding-right:0}
   .buka-menu{display:grid;place-items:center;align-self:stretch;width:60px;font-size:24px}
-  .kepala nav{display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;gap:0;background:var(--merah-tua);padding:8px 0}
+  .kepala nav{display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;gap:0;background:var(--malam);padding:8px 0}
   .kepala nav.buka{display:flex}
   .kepala nav a{display:flex;align-items:center;gap:14px;padding:13px var(--tepi)}
   .kepala nav .ik{display:block;width:24px;height:24px}
@@ -247,7 +245,8 @@ dialog{border:0;padding:0;background:none;color:inherit;max-width:none;max-heigh
 }
 @media (max-width:600px){
   body{font-size:17px;background-size:760px}
-  .merek{font-size:18px}
+  .merek img{width:134px;height:34px}
+  .ke-donasi{padding:0 16px;gap:7px;font-size:17px}
   .ke-donasi{padding:0 16px}
   .film::before{background-size:300px 44px}
   .daerah{left:5vw;right:5vw;border-radius:0 0 40vw 40vw/0 0 38vw 38vw}

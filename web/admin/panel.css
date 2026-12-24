@@ -18,12 +18,12 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .sembunyi{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .ik{width:24px;height:24px;fill:currentColor;flex:none}
 
-header{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:6px;height:60px;padding:0 14px 0 20px;background:var(--merah);color:#fff}
-header img{border-radius:7px}
-header b{margin:0 auto 0 6px;font:400 19px/1 var(--judul)}
+header{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:6px;height:60px;padding:0 14px 0 20px;background:#0c121e;color:#fff}
+header img{margin-right:auto}
 header :focus-visible{outline-color:#fff}
 .alat{display:grid;place-items:center;width:46px;height:46px;flex:none;color:inherit}
 .alat:hover{background:#0002}
+header .alat:hover{background:#fff2}
 .utama{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:50px;padding:0 26px;background:var(--merah);color:#fff;font:400 18px/1 var(--judul)}
 .utama:hover{background:#bd121c}
 .utama:disabled{background:#77706a;cursor:default}

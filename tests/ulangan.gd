@@ -131,7 +131,12 @@ func _ready() -> void:
 	gk.dive_side = 0.0
 	gk.stun = 1.0
 	_cek(m.kiper._jangkauan(gk, {"t": 1.0, "reaksi": 0.2}, 6.0, 0.3) < 0.0 and m.kiper._jangkauan(gk, {"t": 1.0, "reaksi": 0.2}, 0.4, 0.3) > 0.0, "jangkauan kiper rebah masuk akal")
-	Data.catat_rapor(n)
+	var kunci: Dictionary = Data.tim["pemain"][4]
+	for x in m.nilai_tim(0):
+		if x["nama"] == aku.nama:
+			x["nomor"] = int(kunci["nomor"])
+			x["nama"] = kunci["nama"]
+			Data.catat_rapor([x], x["i"])
 	_cek(int(Data.tim["pemain"][4]["rapor"]["gol"]) >= 2, "rapor pemain tersimpan")
 	print("ULANGAN: SELESAI, salah %d" % salah)
 	get_tree().quit(1 if salah > 0 else 0)

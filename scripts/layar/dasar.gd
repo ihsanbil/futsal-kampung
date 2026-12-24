@@ -75,6 +75,17 @@ static func paragraf(t: String, ukuran := 17, col := UI.SAMAR) -> Label:
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return l
 
+## Kecilkan hurufnya sampai muat di lebar ini.
+static func pas(l: Label, lebar: float) -> Label:
+	var f := l.get_theme_font("font") if not l.has_theme_font_override("font") else l.get("theme_override_fonts/font") as Font
+	var u := l.get_theme_font_size("font_size")
+	while u > 11 and f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, u).x > lebar:
+		u -= 1
+	l.add_theme_font_size_override("font_size", u)
+	l.custom_minimum_size.x = lebar
+	l.clip_text = true
+	return l
+
 ## Bilah isi 0 sampai 1.
 static func batang(isi_: float, col := UI.KUNYIT, tinggi := 6) -> ProgressBar:
 	var b := ProgressBar.new()
@@ -216,6 +227,39 @@ func pilihan(induk: Node, nama: String, isi_: Array, kini: int, pilih: Callable,
 		t.pressed.connect(func() -> void: pilih.call(i))
 		b.add_child(t)
 	induk.add_child(b)
+
+## Pertanyaan ya atau tidak di tengah layar.
+func tanya(judul: String, teks: String, ya: String, panggil: Callable) -> void:
+	var tutup := Control.new()
+	tutup.add_to_group("lapis")
+	var g := ColorRect.new()
+	g.color = Color(0, 0, 0, 0.62)
+	g.size = Vector2(w, h)
+	tutup.add_child(g)
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", Kaca.buat({"tepi": UI.KUNYIT, "tebal": 2.0, "sudut": [16.0, 16.0, 16.0, 16.0]}).isian(26, 22))
+	var v := kolom(14)
+	v.custom_minimum_size.x = 430
+	v.add_child(tulisan(judul, 25, UI.KAIN, true))
+	if teks != "":
+		var t := paragraf(teks, 19)
+		t.custom_minimum_size.x = 430
+		v.add_child(t)
+	var b := baris(12)
+	for it in [["Batal", Color.WHITE, Callable()], [ya, UI.KUNYIT, panggil]]:
+		var k := UI.button(it[0], it[1], Vector2(0, 58), 21)
+		k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		k.pressed.connect(func() -> void:
+			tutup.queue_free()
+			if (it[2] as Callable).is_valid():
+				it[2].call())
+		b.add_child(k)
+	v.add_child(b)
+	p.add_child(v)
+	tutup.add_child(p)
+	taruh(tutup, Vector2.ZERO, Vector2(w, h))
+	p.reset_size()
+	p.position = (Vector2(w, h) - p.get_combined_minimum_size()) * 0.5
 
 ## Petunjuk tombol di kaki layar, hanya selama stik dipakai: [[tombol, arti], ...].
 func petunjuk(isi_: Array) -> void:

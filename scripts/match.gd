@@ -199,7 +199,6 @@ func _ready() -> void:
 		ulangan = Ulangan.new(self)
 		komentar = Komentar.new()
 		add_child(komentar)
-		komentar.kata("mulai", 0.9)
 		if jar != "tamu":
 			ball.body_entered.connect(_cek_tiang)
 	_markers()
@@ -229,8 +228,15 @@ func _ready() -> void:
 			if jar != "tamu":
 				start_kickoff(0)
 	_update_camera(100.0)
+	if not cfg.has("masuk"):
+		buka_suara()
+
+## Peluit pertama; ditunda selama tim masih berjalan di lorong (masuk.gd).
+func buka_suara() -> void:
 	Suara.sorak_latar(0.35 if mode == "laga" else 0.12)
 	Suara.main("peluit", 0.6)
+	if komentar != null:
+		komentar.kata("mulai", 0.9)
 
 # ------------------------------------------------------------------ penyiapan
 func _roles_for(t: int) -> Array:
@@ -2858,10 +2864,12 @@ func _buka_papan(jenis: String, info := {}) -> void:
 	papan.jenis = jenis
 	papan.info = info
 	_layer.add_child(papan)
+	hud.visible = false
 
 func _tutup_papan() -> void:
 	if papan != null:
 		papan.queue_free()
+		hud.visible = true
 	papan = null
 
 ## Tombol Lanjut di papan jeda atau turun minum.
@@ -2896,6 +2904,7 @@ func putar_semua() -> void:
 		return
 	_buka_tirai(func() -> void:
 		papan.visible = false
+		hud.visible = true
 		_putar_dari = state
 		state = "ulang"
 		state_t = 0.0
@@ -2907,6 +2916,7 @@ func _habis_putar() -> void:
 	_putar_dari = ""
 	state_t = 0.0
 	papan.visible = true
+	hud.visible = false
 
 ## Nilai semua yang sempat main di tim t, yang tertinggi dulu.
 func nilai_tim(t: int) -> Array:
@@ -2969,6 +2979,7 @@ func _atur_tombol() -> void:
 	t.selesai.connect(_tutup_atur)
 
 func _buka_atur() -> void:
+	hud.visible = true
 	papan.visible = false
 	_lapis_atur = CanvasLayer.new()
 	_lapis_atur.layer = 20
@@ -2982,6 +2993,7 @@ func _tutup_atur() -> void:
 	hud.menata = false
 	if papan != null:
 		papan.visible = true
+		hud.visible = false
 
 func _exit_tree() -> void:
 	Mabar.siaran = false

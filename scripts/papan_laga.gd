@@ -23,7 +23,8 @@ var _waktu := 0.0
 var _hitung := []              # [panggilan, mulai, lama]: angka dan bilah yang naik pelan
 
 class Skor extends Control:
-	var m
+	var tim := []
+	var tengah := "0 - 0"
 	var atas := ""
 	var bawah := ""
 	func _draw() -> void:
@@ -36,9 +37,9 @@ class Skor extends Control:
 			draw_string(UI.JUDUL, Vector2(c - lb * 0.5, 24), atas, HORIZONTAL_ALIGNMENT_CENTER, lb, 21, UI.KUNYIT)
 		draw_style_box(g, r)
 		var y := r.position.y + 50
-		draw_string(UI.JUDUL, Vector2(c - 90, y + 4), "%d - %d" % [m.score[0], m.score[1]], HORIZONTAL_ALIGNMENT_CENTER, 180, 46, UI.KAIN)
+		draw_string(UI.JUDUL, Vector2(c - 90, y + 4), tengah, HORIZONTAL_ALIGNMENT_CENTER, 180, 46, UI.KAIN)
 		for s in 2:
-			var t: Dictionary = m.teams[s]
+			var t: Dictionary = tim[s]
 			var lx := 58.0 if s == 0 else size.x - 58.0
 			Logo.draw_logo(self, Vector2(lx, r.get_center().y), 66.0, t)
 			var lb := c - 100.0 - 108.0
@@ -129,7 +130,8 @@ func _susun() -> void:
 	var y := 176.0
 	if laga:
 		var s := Skor.new()
-		s.m = m
+		s.tim = m.teams
+		s.tengah = "%d - %d" % [m.score[0], m.score[1]]
 		s.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		s.atas = {"jeda": "JEDA", "turun": "TURUN MINUM", "hasil": String(info.get("judul", "Selesai")).to_upper().trim_suffix("!")}[jenis]
 		s.bawah = _pencetak()
@@ -420,8 +422,12 @@ func _hasil_tengah(r: Rect2) -> Control:
 	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	akar.add_child(g)
 	var tg := minf(r.size.y * 1.10, r.size.x * 0.98)
-	_panggung_.pajang(0, baik.kit, baik.benih, Vector2(r.end.x - tg * 0.24, r.end.y - 8), tg, -14.0, "g/pinggang", true)
-	_panggung_.pegang(0, Piala.buat(4))
+	var badan: Node3D = _panggung_.pajang(0, baik.kit, baik.benih, Vector2(r.end.x - tg * 0.24, r.end.y - 8), tg, -14.0, "g/pinggang", false)
+	var pl := Piala.buat(4)
+	badan.add_child(pl)
+	pl.scale = Vector3.ONE * 0.62
+	pl.position = Vector3(-0.62, 0, 0.28)
+	Piala.langit(_panggung_.lingkungan)
 	return akar
 
 func _daftar_nilai(v: Control) -> void:

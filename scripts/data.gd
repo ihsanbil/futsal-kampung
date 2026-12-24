@@ -5,6 +5,7 @@ extends Node
 const PATH := "user://simpan.json"
 const Jenjang = preload("res://scripts/jenjang.gd")
 const Skuad = preload("res://scripts/skuad.gd")
+const Klub = preload("res://scripts/klub.gd")
 
 # warna jersey: 10 gratis, 6 dibuka dengan koin
 const PALETTE := ["c8102e", "1f5fd1", "f2b705", "1fa34a", "f4f4f4", "1b1b20", "ff7a00", "7b2fd0", "0fb5c9", "e83e8c",
@@ -76,6 +77,7 @@ var level := 1
 var xp := 0
 var runtun := 0              # menang beruntun
 var jurus := []              # yang sedang dipasang
+var klub := {}               # riwayat, rekor, piala: lihat klub.gd
 var bintang := {}            # "0".."29" -> 1 sampai 3
 
 func _ready() -> void:
@@ -83,6 +85,7 @@ func _ready() -> void:
 	if tim.is_empty():
 		tim = tim_awal()
 	Skuad.lengkap(tim)
+	Klub.rapikan(klub, juara)
 	if karier.is_empty():
 		mulai_karier(tingkat_terbuka)
 	segarkan_misi()
@@ -239,6 +242,8 @@ func _simulasi(l: Dictionary, rng: RandomNumberGenerator) -> void:
 	var ga := _poisson(clampf(1.9 + (sa - sb) * 2.0, 0.4, 4.0), rng)
 	var gb := _poisson(clampf(1.9 + (sb - sa) * 2.0, 0.4, 4.0), rng)
 	l["skor"] = [ga, gb]
+	Klub.bagi_gol(karier, l["a"], tim_karier(l["a"]), ga, rng)
+	Klub.bagi_gol(karier, l["b"], tim_karier(l["b"]), gb, rng)
 	if l["fase"] != "grup" and ga == gb:
 		var pa := rng.randi_range(2, 5)
 		var pb := rng.randi_range(2, 5)
@@ -281,7 +286,7 @@ func pemenang(l: Dictionary) -> int:
 	return l["a"]
 
 ## Catat hasil laga kamu, lalu majukan fase karier. Mengembalikan koin hadiah.
-func hasil_karier(skor_kamu: int, skor_lawan: int, pen = null) -> int:
+func hasil_karier(skor_kamu: int, skor_lawan: int, pen = null, rapor := [[], []]) -> int:
 	var idx := laga_berikut()
 	if idx < 0:
 		return 0
@@ -299,12 +304,15 @@ func hasil_karier(skor_kamu: int, skor_lawan: int, pen = null) -> int:
 		hadiah += 100
 	elif skor_kamu == skor_lawan:
 		hadiah += 40
+	Klub.catat_rapor(karier, 0, rapor[0])
+	Klub.catat_rapor(karier, l["b"] if l["a"] == 0 else l["a"], rapor[1])
 	_majukan()
 	if karier["fase"] == "juara":
 		var t: int = karier["tingkat"]
 		hadiah += int(TINGKAT[t - 1]["hadiah"])
 		if not juara.has(t):
 			juara.append(t)
+		klub["piala"][str(t)] = int(klub["piala"].get(str(t), 0)) + 1
 		tingkat_terbuka = maxi(tingkat_terbuka, mini(5, t + 1))
 	koin += hadiah
 	simpan()
@@ -380,6 +388,15 @@ func tambah_xp(n: int) -> Dictionary:
 	r["level1"] = level
 	r["isi1"] = isi_level()
 	return r
+
+## Dua tambahan XP berurutan ditampilkan sebagai satu.
+func gabung_xp(a: Dictionary, b: Dictionary) -> Dictionary:
+	a["dapat"] += b["dapat"]
+	a["koin"] += b["koin"]
+	a["terbuka"].append_array(b["terbuka"])
+	a["level1"] = b["level1"]
+	a["isi1"] = b["isi1"]
+	return a
 
 func isi_level() -> float:
 	return clampf(float(xp) / Jenjang.butuh(level), 0.0, 1.0)
@@ -481,7 +498,7 @@ func simpan() -> void:
 		return
 	f.store_string(JSON.stringify({"tim": tim, "koin": koin, "karier": karier, "misi": misi, "rekor": rekor,
 		"warna_terbuka": warna_terbuka, "tingkat_terbuka": tingkat_terbuka, "juara": juara,
-		"level": level, "xp": xp, "runtun": runtun, "jurus": jurus, "bintang": bintang}))
+		"level": level, "xp": xp, "runtun": runtun, "jurus": jurus, "bintang": bintang, "klub": klub}))
 
 func muat() -> void:
 	if not FileAccess.file_exists(PATH):
@@ -506,6 +523,7 @@ func muat() -> void:
 	xp = int(d.get("xp", 0))
 	runtun = int(d.get("runtun", 0))
 	jurus = d.get("jurus", []).filter(func(j) -> bool: return Jenjang.JURUS.has(j)).slice(0, Jenjang.petak(level))
+	klub = d.get("klub", {})
 	bintang = {}
 	for k in d.get("bintang", {}):
 		bintang[k] = int(d["bintang"][k])
@@ -575,19 +593,20 @@ func tampil_tim(t: Dictionary) -> Array:
 		out.append(d)
 	return out
 
-## Tambahkan hasil satu laga ke catatan karier tiap pemain. nilai: Rapor.hasil(), awal: nomor pemain pertama timmu di sana.
-func catat_rapor(nilai: Array, awal := 0) -> void:
-	if nilai.is_empty():
-		return
-	for i in mini(5, (tim["pemain"] as Array).size()):
-		var x: Array = nilai[0][awal + i]
-		var r: Dictionary = tim["pemain"][i].get("rapor", {})
-		r["laga"] = int(r.get("laga", 0)) + 1
-		r["gol"] = int(r.get("gol", 0)) + int(x[1])
-		r["umpan"] = int(r.get("umpan", 0)) + int(x[2])
-		r["nilai"] = float(r.get("nilai", 0.0)) + float(x[0])
-		r["terbaik"] = int(r.get("terbaik", 0)) + int(nilai[1] == awal + i)
-		tim["pemain"][i]["rapor"] = r
+## Tambahkan hasil satu laga ke catatan karier tiap pemain yang sempat main. rapor: nilai_tim() timmu, terbaik: nomor skuad pemain terbaik atau -1.
+func catat_rapor(rapor: Array, terbaik := -1) -> void:
+	for x in rapor:
+		for p in tim["pemain"]:
+			if int(p.get("nomor", -1)) != int(x["nomor"]) or String(p.get("nama", "")) != String(x["nama"]):
+				continue
+			var r: Dictionary = p.get("rapor", {})
+			r["laga"] = int(r.get("laga", 0)) + 1
+			r["gol"] = int(r.get("gol", 0)) + int(x["gol"])
+			r["umpan"] = int(r.get("umpan", 0)) + int(x["umpan"])
+			r["nilai"] = float(r.get("nilai", 0.0)) + float(x["nilai"])
+			r["terbaik"] = int(r.get("terbaik", 0)) + int(terbaik == int(x["i"]))
+			p["rapor"] = r
+			break
 
 ## Tim yang sama memakai seragam kandang (0) atau tandang (1). Tim yang belum punya seragam tandang dibuatkan: putih, atau gelap kalau kandangnya sudah terang.
 func berseragam(t: Dictionary, kit: int) -> Dictionary:

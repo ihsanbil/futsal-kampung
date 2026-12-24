@@ -384,7 +384,7 @@ func _tekan(p, urut := 0) -> void:
 	ke_gol = ke_gol.normalized()
 	var db: float = m.flat_dist(p.global_position, b)
 	# datang cepat, lalu merendah di antara bola dan gawang sambil menunggu bola lepas dari kaki
-	var jarak: float = 0.5 * (1.0 - m.strength(p.team)) + (0.75 if c.flat_speed() < 2.0 or c.facing.dot(ke_gol) < 0.2 else 0.95)
+	var jarak: float = 0.5 * (1.0 - m.mutu(p, "tahan")) + (0.75 if c.flat_speed() < 2.0 or c.facing.dot(ke_gol) < 0.2 else 0.95)
 	var sasaran := b + ke_gol * jarak + Vector3(c.velocity.x, 0, c.velocity.z) * 0.18
 	if urut == 1:      # orang kedua menutup sisi yang kosong, bukan berdiri di tempat yang sama
 		var sisi := Vector3(-ke_gol.z, 0, ke_gol.x)
@@ -400,8 +400,8 @@ func _tekan(p, urut := 0) -> void:
 	var nanti: Vector3 = b + (c.velocity - p.velocity) * 0.16
 	var datang: bool = c.flat_speed() > 3.0 and db < 2.4 and m.flat_dist(p.global_position, nanti) < 1.0 and not m.dari_belakang(p, c) and c.kebal_t <= 0.0
 	if datang or peluang == "bersih" or peluang == "colek":
-		_sabar[p] = _sabar.get(p, 0.0) + dt * (maxf(0.3, lerpf(-0.3, 3.8, m.strength(p.team))) if datang else (1.0 if peluang == "bersih" else maxf(0.08, lerpf(-0.05, 0.75, m.strength(p.team)))))
-		var tunggu := lerpf(0.75, 0.15, m.strength(p.team))
+		_sabar[p] = _sabar.get(p, 0.0) + dt * (maxf(0.3, lerpf(-0.3, 3.8, m.mutu(p, "tahan"))) if datang else (1.0 if peluang == "bersih" else maxf(0.08, lerpf(-0.05, 0.75, m.mutu(p, "tahan")))))
+		var tunggu := lerpf(0.75, 0.15, m.mutu(p, "tahan"))
 		if m.gaya(p.team) == "keras":
 			tunggu *= 0.7
 		if _sabar[p] > tunggu:
@@ -545,7 +545,7 @@ func pembawa(p) -> void:
 	p.sprinting = tekanan > 2.6 and p.stamina > 0.35
 
 func tembak_ke(p, tz: float, d: float) -> void:
-	var mutu: float = m.strength(p.team)
+	var mutu: float = m.mutu(p, "tembak")
 	# tim lemah sering membidik terlalu ke tengah
 	var ke: float = tz * lerpf(0.72, 1.0, mutu) + m.rng.randfn(0.0, 0.2)
 	var tenaga := clampf(0.42 + d * 0.03 + m.rng.randfn(0.0, 0.1), 0.35, 0.92)
@@ -568,12 +568,12 @@ func _giring(p, dt: float) -> void:
 		dir += n * (3.4 - d) * 0.4
 		# lawan menyerbu dari depan: gocek
 		if d < 2.1 and -n.dot(p.facing) > 0.45 and p.gocek_cool <= 0.0 and p.stamina > 0.3 and m.state == "play":
-			if m.rng.randf() < lerpf(0.3, 3.0, m.strength(p.team)) * dt and o.velocity.dot(n) > 1.2:
+			if m.rng.randf() < lerpf(0.3, 3.0, m.mutu(p, "gocek")) * dt and o.velocity.dot(n) > 1.2:
 				var kiri := Vector3(n.z, 0, -n.x)
 				var ke: Vector3 = kiri if m._lega(p, kiri) > m._lega(p, -kiri) else -kiri
 				# makin jago makin berani bergaya
 				var gaya := ""
-				if m.rng.randf() < 0.45 * m.strength(p.team):
+				if m.rng.randf() < 0.45 * m.mutu(p, "gocek"):
 					gaya = ["putar", "elastico", "pelangi", "chop", "hocus", "feint", "fenomeno", "palsu_tembak", "gulir", "panna"][m.rng.randi_range(0, 9)]
 				m.gocek(p, ke if m.rng.randf() < 0.65 else Vector3.ZERO, gaya)
 		# lawan persis di depan: lewati dari samping yang lebih lega

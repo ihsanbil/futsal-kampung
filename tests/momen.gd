@@ -18,6 +18,8 @@ func _foto(n: String) -> void:
 
 func _ready() -> void:
 	seed(5)
+	if OS.get_environment("KUALITAS") != "":
+		Settings.quality = int(OS.get_environment("KUALITAS"))
 	for n in OS.get_environment("MOMEN").split(","):
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 3
@@ -51,6 +53,34 @@ func _ready() -> void:
 				m._update_camera(100.0)
 				get_viewport().disable_3d = true
 				for i in 45:
+					await get_tree().process_frame
+				get_viewport().disable_3d = false
+				await get_tree().process_frame
+			"turun", "hasil", "nilai", "berdua":
+				# angka contoh supaya papannya terisi
+				m.kuasa = [82.0, 61.0]
+				for it in [["tembak", 8, 6], ["ke_gawang", 5, 3], ["oper", 34, 27], ["oper_sampai", 29, 21], ["kecele", 6, 4], ["rebut_bersih", 7, 5], ["tepis", 2, 3], ["sudut", 3, 1], ["langgar", 1, 2]]:
+					m.catatan[it[0]] = [it[1], it[2]]
+				m.daftar_gol = [[0, "Asep", 4], [0, "Asep", 18], [1, "Yudi", 9]]
+				m.score = [2, 1]
+				m.segar[0] = [0.95, 0.76, 0.38, 0.72, 0.78, 1.0, 1.0, 1.0, 1.0, 1.0]
+				for i in 2:
+					m.rapor.catat(m.role_of(0, 4), "gol")
+				m.rapor.catat(m.role_of(0, 2), "umpan_gol")
+				if n == "turun":
+					m.state = "half"
+					m._buka_papan("turun")
+				else:
+					m.half = 2
+					m.cfg["hasil_cb"] = func(_r: Dictionary) -> Dictionary: return {"judul": "Menang!", "baris": ["KMR 2 - 1 PLS"], "koin": 120, "runtun": 3,
+						"xp": {"level0": 11, "level1": 12, "isi0": 0.62, "isi1": 0.2, "dapat": 185, "koin": 50, "terbuka": ["Jurus Palu"]}}
+					m._finish()
+					if n == "nilai":
+						m.papan.tab_hasil = 1
+						m.papan._susun()
+				get_viewport().disable_3d = true
+				var mulai := Time.get_ticks_msec()
+				while Time.get_ticks_msec() - mulai < 2600:
 					await get_tree().process_frame
 				get_viewport().disable_3d = false
 				await get_tree().process_frame

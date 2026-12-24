@@ -9,6 +9,7 @@ const FOV := 24.0
 const TINGGI_ORANG := 1.80
 
 var cam: Camera3D
+var lingkungan: Environment
 var tokoh := []                # [{model, ap, jari, bola, bayang, klip}]
 var _layar := Vector2(1280, 720)
 var _biru: OmniLight3D
@@ -30,6 +31,7 @@ func _ready() -> void:
 	env.ambient_light_energy = 0.55
 	var we := WorldEnvironment.new()
 	we.environment = env
+	lingkungan = env
 	add_child(we)
 	var utama := DirectionalLight3D.new()
 	utama.rotation_degrees = Vector3(-34, -30, 0)
@@ -82,14 +84,6 @@ func pajang(i: int, kit: Dictionary, benih: int, kaki: Vector2, tinggi: float, y
 		t["ap"].play(klip)
 		t["ap"].seek(i * 0.9, true)
 	return m
-
-## Benda di tangan kanan (piala).
-func pegang(i: int, benda: Node3D) -> void:
-	var sk: Skeleton3D = tokoh[i]["model"].find_children("*", "Skeleton3D", true, false)[0]
-	var a := BoneAttachment3D.new()
-	sk.add_child(a)
-	a.bone_name = "hand_r"
-	a.add_child(benda)
 
 func _buat() -> Dictionary:
 	var m := Pemain.MODEL.instantiate() as Node3D

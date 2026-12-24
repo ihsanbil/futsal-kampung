@@ -905,7 +905,12 @@ func _goal(team: int) -> void:
 		p.sprinting = false
 		p.siap = false
 		if p.team != team:
-			p.aksi("kecewa", rng.randf_range(2.4, 3.2), rng.randf_range(0.85, 1.15))
+			var lama := rng.randf_range(2.4, 3.2)
+			var laju := rng.randf_range(0.85, 1.15)
+			if p.stun > 0.2:
+				p.aksi_nanti = ["kecewa", lama, laju]      # masih rebah: bangun dulu, baru menunduk
+			else:
+				p.aksi("kecewa", lama, laju)
 	if not auto:
 		Engine.time_scale = 0.35
 		get_tree().create_timer(0.45, true, false, true).timeout.connect(func() -> void: Engine.time_scale = 1.0)

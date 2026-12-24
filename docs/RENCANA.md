@@ -78,6 +78,7 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 - [x] Nomor, nama, logo, dan sponsor menyatu dengan lipatan kaus
 - [x] Lengan panjang, sarung tangan, deker, rompi, dan badan gempal atau ramping mengikuti bentuk baru
 - [x] Teman kedua yang diminta menekan memotong jalan penggiring, bukan mengejar dari belakang
+- [x] Kiper terbang dengan dua tangan lurus ke bola; pergelangan tidak menekuk patah; bola rendah, tengah, dan atas punya gerak sendiri
 - Beda dari ukuran pemilik: ujung kaus 0,90 m (diminta 0,84), karena di bawah itu celana menembus kaus saat jongkok; lebar bahu dengan kaus sekitar 0,51 m (diminta 0,46), karena sendi bahunya sendiri sudah 0,41 m
 
 ## Tidak dibuat (sudah disampaikan)

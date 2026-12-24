@@ -1304,19 +1304,31 @@ static func _k_kontrol() -> Array:
 		[0.3, {"py": -0.07, "R_z": 0.02, "R_y": 0.0, "R_x": -0.13, "R_w": 10.0, "R_p": 0.0, "l_a": 18.0, "r_a": 18.0, "hp": 2.0}],
 	])
 
-## Kiper terbang ke kiri (arah = 1) atau kanan (-1). Panggul bergeser lewat kecepatan badan.
-static func _k_terbang(arah: float) -> Array:
+## Kiper terbang ke kiri (arah = 1) atau kanan (-1). Panggul bergeser lewat kecepatan badan. Tangan terulur penuh di detik 0,30:
+## saat itulah bola tiba (player.gd menyetel lajunya), lalu tangan mengejar bola lewat raih.gd.
+const TERBANG := {
+	# kemiringan badan saat menolak, terulur, mendarat; tinggi dari lantai saat terulur dan sesudahnya; lutut atas terangkat; lengan bawah menjauhi badan
+	"bawah": [50.0, 82.0, 90.0, 0.03, 0.01, 34.0, -6.0],
+	"": [44.0, 76.0, 88.0, 0.46, 0.34, 52.0, 8.0],
+	"atas": [20.0, 40.0, 56.0, 0.42, 0.40, 58.0, 12.0],
+	"dekat": [16.0, 34.0, 52.0, 0.02, 0.02, 30.0, 12.0],
+}
+
+static func _k_terbang(arah: float, jenis := "") -> Array:
 	var A := "L" if arah > 0.0 else "R"      # sisi arah terbang
 	var B := "R" if arah > 0.0 else "L"
 	var a := A.to_lower()
 	var b := B.to_lower()
+	var J: Array = TERBANG[jenis]
+	var tolak: float = J[0]
+	var ulur: float = J[1]
 	return _kunci([
 		[0.0, {"pp": 22.0, "sp": 16.0, "pr": arah * 12.0, A + "_h": 62.0, A + "_k": 92.0, A + "_a": 20.0, B + "_h": 48.0, B + "_k": 78.0, B + "_a": 16.0, "l_h": 40.0, "r_h": 40.0, "l_a": 34.0, "r_a": 34.0, "l_e": 60.0, "r_e": 60.0, "l_t": 0.0, "r_t": 0.0}],
-		[0.1, {"pp": 10.0, "sp": 8.0, "pr": arah * 44.0, "sr": arah * 10.0, A + "_h": 44.0, A + "_k": 52.0, A + "_a": 34.0, B + "_h": 8.0, B + "_k": 24.0, B + "_a": 30.0, a + "_h": 100.0, a + "_a": 70.0, a + "_e": 26.0, b + "_h": 120.0, b + "_a": 20.0, b + "_e": 40.0, "air": 0.06}],
-		[0.24, {"pp": 2.0, "sp": 0.0, "pr": arah * 80.0, "sr": arah * 14.0, A + "_h": 34.0, A + "_k": 58.0, A + "_a": 4.0, A + "_f": 30.0, B + "_h": -8.0, B + "_k": 16.0, B + "_a": 26.0, B + "_f": 34.0, a + "_h": 168.0, a + "_a": 20.0, a + "_e": 8.0, b + "_h": 164.0, b + "_a": 6.0, b + "_e": 12.0, "hr": arah * -20.0, "air": 0.42}],
-		[0.38, {"pr": arah * 90.0, "air": 0.24, A + "_h": 28.0, A + "_k": 46.0, B + "_h": 4.0, B + "_k": 30.0}],
-		[0.5, {"pr": arah * 92.0, "sr": arah * 4.0, "air": 0.0, A + "_h": 40.0, A + "_k": 62.0, B + "_h": 46.0, B + "_k": 74.0, B + "_a": 14.0, a + "_h": 150.0, a + "_e": 24.0, b + "_h": 130.0, b + "_e": 40.0}],
-		[0.78, {"pr": arah * 84.0, "sp": 14.0, A + "_h": 62.0, A + "_k": 96.0, B + "_h": 70.0, B + "_k": 92.0, a + "_h": 100.0, a + "_a": 24.0, a + "_e": 40.0, b + "_h": 80.0, b + "_e": 70.0}],
+		[0.11, {"pp": 10.0, "sp": 8.0, "pr": arah * tolak, "sr": arah * 8.0, A + "_h": 34.0, A + "_k": 44.0, A + "_a": 26.0, B + "_h": 30.0, B + "_k": 48.0, B + "_a": 22.0, a + "_h": 104.0, a + "_a": 40.0, a + "_e": 30.0, b + "_h": 104.0, b + "_a": 16.0, b + "_e": 40.0, "air": 0.04 if float(J[3]) > 0.1 else 0.0}],
+		[0.25, {"pp": 3.0, "sp": 0.0, "pr": arah * ulur, "sr": arah * 12.0, A + "_h": 4.0, A + "_k": 20.0, A + "_a": 2.0, A + "_f": 32.0, B + "_h": J[5], B + "_k": float(J[5]) * 1.35, B + "_a": 12.0, B + "_f": 30.0, a + "_h": 164.0, a + "_a": J[6], a + "_e": 10.0, b + "_h": 164.0, b + "_a": 4.0, b + "_e": 10.0, "hr": arah * -18.0, "air": J[3]}],
+		[0.36, {"pr": arah * lerpf(ulur, float(J[2]), 0.6), "air": J[4], A + "_h": 12.0, A + "_k": 32.0, B + "_h": float(J[5]) * 0.8, B + "_k": float(J[5]) * 1.3}],
+		[0.55, {"pr": arah * 90.0, "sr": arah * 4.0, "air": 0.0, A + "_h": 34.0, A + "_k": 58.0, B + "_h": 46.0, B + "_k": 74.0, B + "_a": 14.0, a + "_h": 150.0, a + "_a": -12.0, a + "_e": 26.0, b + "_h": 134.0, b + "_a": 10.0, b + "_e": 34.0}],
+		[0.78, {"pr": arah * 84.0, "sp": 14.0, A + "_h": 62.0, A + "_k": 96.0, B + "_h": 70.0, B + "_k": 92.0, a + "_h": 104.0, a + "_a": 0.0, a + "_e": 40.0, b + "_h": 80.0, b + "_e": 70.0}],
 		[1.02, {"pr": arah * 26.0, "pp": 22.0, "sp": 26.0, "sr": 0.0, "hr": 0.0, A + "_h": 84.0, A + "_k": 126.0, A + "_a": 10.0, A + "_f": 0.0, B + "_h": 78.0, B + "_k": 84.0, B + "_a": 16.0, B + "_f": 0.0, a + "_h": 30.0, a + "_a": 50.0, a + "_e": 14.0, b + "_h": 50.0, b + "_a": 24.0}],
 		[1.25, {"pr": 0.0, "pp": 14.0, "sp": 14.0, A + "_h": 30.0, A + "_k": 50.0, B + "_h": 28.0, B + "_k": 46.0, a + "_h": 24.0, a + "_a": 30.0, a + "_e": 50.0, b + "_h": 24.0, b + "_a": 30.0, b + "_e": 50.0}],
 	])
@@ -1736,6 +1748,12 @@ func _klip() -> Array:
 		{"nama": "kontrol", "durasi": 0.3, "kunci": _k_kontrol()},
 		{"nama": "terbang_ki", "durasi": 1.25, "kunci": _k_terbang(1.0), "fk": true},
 		{"nama": "terbang_ka", "durasi": 1.25, "kunci": _k_terbang(-1.0), "fk": true},
+		{"nama": "terbang_bawah_ki", "durasi": 1.25, "kunci": _k_terbang(1.0, "bawah"), "fk": true},
+		{"nama": "terbang_bawah_ka", "durasi": 1.25, "kunci": _k_terbang(-1.0, "bawah"), "fk": true},
+		{"nama": "terbang_atas_ki", "durasi": 1.25, "kunci": _k_terbang(1.0, "atas"), "fk": true},
+		{"nama": "terbang_atas_ka", "durasi": 1.25, "kunci": _k_terbang(-1.0, "atas"), "fk": true},
+		{"nama": "terbang_dekat_ki", "durasi": 1.25, "kunci": _k_terbang(1.0, "dekat"), "fk": true},
+		{"nama": "terbang_dekat_ka", "durasi": 1.25, "kunci": _k_terbang(-1.0, "dekat"), "fk": true},
 		{"nama": "tangkap", "durasi": 0.4, "kunci": _k_tangkap()},
 		{"nama": "lempar", "durasi": 0.6, "kunci": _k_lempar()},
 		{"nama": "tinju", "durasi": 2.0, "kunci": _k_tinju()},

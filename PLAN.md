@@ -44,7 +44,9 @@ langsung 1.0 dan berisi layar-layar itu. Kalau gambarnya tidak ada di percakapan
 | Bentuk badan atletis dan simetris menurut ukuran dari pemilik | ukurannya di `tools/proporsi.json`, dibentuk `tools/bikin_pemain.py` (`proporsi`, `sikap_a`, `pindah`); sikap berdiri `tools/bake_gerakan.gd` (`_santai`, `_tegakkan`) | selesai, difoto dari 4 sisi |
 | Bahu berisi dan lengan tidak terpelintir saat tangan diangkat | tulang bantu `otot_*`, diputar `scripts/otot.gd` (harus pengubah kerangka terakhir) | selesai, tes `tapak` |
 | Nomor, nama, logo, dan sponsor menyatu dengan kain | `scripts/cetak.gd`, `shaders/cetak.gdshaderinc` | selesai, difoto |
+| Kiper terbang: dua tangan menjulur lurus ke bola, empat jenis terbang menurut tinggi bola, tangan tidak sampai kalau bolanya lolos | `kiper.gd` (`BAHU`, `_terbang`, `_jangkauan_terbang`), `raih.gd` (`terbang_t`, `kurang`, `_batasi`), klip `_k_terbang` di `tools/bake_gerakan.gd` | selesai, tes `terbang` |
 
+Kalau klip `terbang_*` berubah, ukur lagi letak bahunya untuk `BAHU` dan `PANGGUL` di `kiper.gd`.
 Sesudah `pemain.glb` berubah: impor, jalankan `tools/bake_gerakan.tscn` (kalau kerangkanya berubah), lalu `tools/bake_jauh.tscn`.
 
 ## Urutan berikutnya
@@ -65,7 +67,7 @@ Tiap bagian yang selesai langsung dicatat di tabel ini dan dicentang di RENCANA.
 ## Cara mengetes
 Perlu Godot 4.5.1. Isi `GODOT` dengan letaknya, lalu:
 ```
-tools/uji/tes.sh jauh jaga lancar atur otak tapak mulus tangan komentar ulangan
+tools/uji/tes.sh jauh jaga lancar atur otak tapak mulus tangan komentar ulangan terbang
 tools/uji/tes.sh aksi aturan gaya tes berdua latihan bursa pembuka padan jalan
 tools/uji/macet.sh 1
 tools/uji/mabar.sh 0      # selesai dulu, baru mabar.sh 1

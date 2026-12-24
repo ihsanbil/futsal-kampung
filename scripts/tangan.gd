@@ -32,6 +32,7 @@ const AKSI := {
 	"intersep": [[0.0, "buka", "buka"], [0.95, "genggam", "genggam"]], "blok": [[0.0, "rapat", "rapat"]],
 	"bahu_ki": [[0.0, "kepal", "kepal"]], "bahu_ka": [[0.0, "kepal", "kepal"]], "salto": [[0.0, "buka", "buka"]], "salto_gol": [[0.0, "kepal", "kepal"], [0.35, "buka", "buka"], [1.3, "kepal", "kepal"]],
 	"terbang_ki": [[0.0, "buka", "buka"], [0.75, "genggam", "genggam"]], "terbang_ka": [[0.0, "buka", "buka"], [0.75, "genggam", "genggam"]],
+	"terbang_bawah_ki": [[0.0, "buka", "buka"], [0.75, "genggam", "genggam"]], "terbang_bawah_ka": [[0.0, "buka", "buka"], [0.75, "genggam", "genggam"]], "terbang_atas_ki": [[0.0, "buka", "buka"], [0.75, "genggam", "genggam"]], "terbang_atas_ka": [[0.0, "buka", "buka"], [0.75, "genggam", "genggam"]], "terbang_dekat_ki": [[0.0, "buka", "buka"], [0.75, "genggam", "genggam"]], "terbang_dekat_ka": [[0.0, "buka", "buka"], [0.75, "genggam", "genggam"]],
 	"tangkap": [[0.0, "siap", "siap"], [0.08, "tangkap", "tangkap"]], "lempar": [[0.0, "rapat", "peluk"], [0.12, "rapat", "lempar"]],
 	"tinju": [[0.0, "kepal", "kepal"], [1.2, "buka", "buka"]], "kecewa": [[0.0, "siap", "siap"], [1.5, "santai", "santai"]],
 	"lutut": [[0.0, "kepal", "kepal"], [0.2, "buka", "buka"], [1.3, "kepal", "kepal"]],

@@ -5,6 +5,11 @@ extends RefCounted
 
 const LAMA_TERBANG := 0.42
 const G := 9.8
+# Tengah kedua bahu dan panggul saat terulur di tiap klip terbang: (ke samping dari kaki, tinggi). Diukur dari tools/bake_gerakan.gd.
+const BAHU := {"dekat": Vector2(0.45, 1.25), "bawah": Vector2(0.61, 0.36), "atas": Vector2(0.49, 1.55), "": Vector2(0.61, 0.81)}
+const PANGGUL := {"dekat": 0.83, "bawah": 0.42, "atas": 1.18, "": 0.79}
+const ULUR := 0.54          # jarak bahu ke bola yang dituju: lengan hampir lurus
+const JANGKAU := 0.72       # paling jauh, ujung jari
 
 var m                       # match.gd
 var _bola_lalu := Vector3.ZERO
@@ -156,16 +161,18 @@ func _hadang(gk, t: int, s: float, k: Dictionary, b: Vector3, bv: Vector3, penal
 	var bidang: float = gk.global_position.x + s * 0.22
 	if _cek_tepis(gk, t, s, k, b, bv, bidang):
 		return
-	if gk.dive_t > 0.0 or gk.stun > 0.0:
-		return
 	var r := ramal(b, bv, bidang)
-	if r.x < 0.0:
+	if gk.dive_t > 0.0 and r.x >= 0.0:
+		# bola yang akan lolos lewat di luar ujung tangan, bukan menembus sarung tangannya
+		var j := _jangkauan_terbang(gk, r.z - gk.global_position.z - gk.sisa_terbang(r.x), r.y, r.x)
+		gk.raih.kurang = 0.05 - j if j < 0.0 else 0.0
+	if gk.dive_t > 0.0 or gk.stun > 0.0 or r.x < 0.0:
 		return
 	var perlu: float = r.z - gk.global_position.z
 	if penalti and not k["terbang"]:
 		if k["t"] < lerpf(0.16, 0.07, _mutu(t)):
 			return
-		_tebak_penalti(gk, t, k, perlu, r.x)
+		_tebak_penalti(gk, t, k, perlu, r.x, r.y)
 		return
 	if k["t"] < k["reaksi"]:
 		gk.move_dir = gk.move_dir * 0.8
@@ -179,24 +186,38 @@ func _hadang(gk, t: int, s: float, k: Dictionary, b: Vector3, bv: Vector3, penal
 			gk.aksi("tangkap")
 		return
 	# masih ada waktu untuk melangkah; kalau tidak, terbang
-	if r.x > 0.34 + 0.16 * absf(perlu):
+	if r.x > LAMA_TERBANG:
 		geser(gk, Vector3(gk.global_position.x, 0, r.z), 1.0, false)
 		gk.face_toward(b)
 	elif not k["terbang"]:
-		_terbang(gk, k, perlu, r.x)
+		_terbang(gk, k, perlu, r.x, r.y)
 
-func _terbang(gk, k: Dictionary, perlu: float, waktu: float) -> void:
+func _terbang(gk, k: Dictionary, perlu: float, waktu: float, tinggi: float) -> void:
 	k["terbang"] = true
 	var sisi := signf(perlu) if perlu != 0.0 else 1.0
-	# badan terbang menjangkau hampir semeter; jangan sampai menembus tiang
-	var ke := clampf(gk.global_position.z + perlu - sisi * 0.6, -0.85, 0.85)
-	var jarak := clampf((ke - gk.global_position.z) * sisi, 0.15, 1.9)
-	gk.terbang(sisi, jarak)
-	gk.dive_laju = clampf(jarak / clampf(waktu, 0.14, LAMA_TERBANG) * 0.8, 0.5, 4.3 if not m.sedang_penalti() else 2.6)
+	var laju := 4.3 if not m.sedang_penalti() else 2.6
+	var w := clampf(waktu, 0.14, LAMA_TERBANG)
+	var pilih := ""
+	var jarak := 0.0
+	var harga := 99.0
+	for j in BAHU:
+		# badan berhenti sejauh rentangan lengan dari bola, supaya tangan menjemputnya di ujung, bukan di depan muka
+		var bahu: Vector2 = BAHU[j]
+		var naik := tinggi - bahu.y
+		var d := clampf(absf(perlu) - bahu.x - sqrt(maxf(ULUR * ULUR - naik * naik, 0.0)), -0.2, laju * gk.tempuh(w))
+		var ke := clampf(gk.global_position.z + d * sisi, -0.95, 0.95)      # jangan menembus tiang
+		d = (ke - gk.global_position.z) * sisi
+		var sisa := Vector2(absf(perlu) - d - bahu.x, naik)
+		var h := absf(sisa.length() - ULUR) + 0.4 * maxf(0.0, -sisa.x) + 0.15 * maxf(0.0, -d) + (0.04 if j == "" else 0.0)
+		if h < harga:
+			harga = h
+			pilih = j
+			jarak = d
+	gk.terbang(sisi, jarak, waktu, pilih)
 
 ## Penalti: waktunya terlalu singkat untuk menunggu, jadi kiper memilih sisi. Kiper bagus lebih sering
 ## membaca arah badan penendang. Saat lawan yang menendang, kamu yang memilih lewat stik.
-func _tebak_penalti(gk, t: int, k: Dictionary, perlu: float, waktu: float) -> void:
+func _tebak_penalti(gk, t: int, k: Dictionary, perlu: float, waktu: float, tinggi: float) -> void:
 	k["terbang"] = true
 	var sisi := 0.0
 	var pegang = m.stik_kiper(t)      # null: tidak ada orang yang memegang tim ini
@@ -217,7 +238,7 @@ func _tebak_penalti(gk, t: int, k: Dictionary, perlu: float, waktu: float) -> vo
 		gk.move_dir = Vector3.ZERO
 		gk.aksi("tangkap")
 		return
-	_terbang(gk, k, sisi * (absf(perlu) if signf(perlu) == sisi else 1.1), waktu)
+	_terbang(gk, k, sisi * (absf(perlu) if signf(perlu) == sisi else 1.1), waktu, tinggi)
 
 ## Bola melewati bidang kiper di langkah ini? Kalau ya, apakah tangan atau badan ada di sana?
 func _cek_tepis(gk, t: int, s: float, k: Dictionary, b: Vector3, bv: Vector3, bidang: float) -> bool:
@@ -246,14 +267,7 @@ func _cek_tepis(gk, t: int, s: float, k: Dictionary, b: Vector3, bv: Vector3, bi
 ## Sisa jangkauan dalam meter; negatif berarti bola lolos.
 func _jangkauan(gk, k: Dictionary, dz: float, y: float) -> float:
 	if gk.dive_t > 0.0:
-		var maju := clampf((LAMA_TERBANG - gk.dive_t) / 0.17, 0.0, 1.0)
-		var sisi: float = dz * gk.dive_side
-		var ujung := 0.45 + 0.48 * maju
-		if sisi < -0.3 or y > 1.9:
-			return -1.0
-		# makin tinggi bolanya, makin pendek jangkauan ke samping
-		ujung -= 0.5 * smoothstep(0.55, 1.55, y)
-		return ujung - sisi
+		return _jangkauan_terbang(gk, dz, y, 0.0)
 	if gk.stun > 0.0:
 		# sudah rebah: hanya bola rendah
 		var sisi2: float = dz * gk.dive_side if gk.dive_side != 0.0 else absf(dz)
@@ -264,6 +278,19 @@ func _jangkauan(gk, k: Dictionary, dz: float, y: float) -> float:
 	# belum sempat bereaksi: kalau kakinya sudah siap, badan yang melebar tetap menutup sebagian gawang
 	var lebar: float = lerpf(0.6, 0.38, clampf(gk.velocity.length() / 4.0, 0.0, 1.0))
 	return (0.66 if sadar else lebar) - absf(dz)
+
+## Sama, untuk kiper yang sedang terbang, nanti detik dari sekarang. Dihitung dari letak bahu dan badannya yang sebenarnya.
+func _jangkauan_terbang(gk, dz: float, y: float, nanti: float) -> float:
+	var atas: bool = gk.jenis_terbang == "atas"      # melompat ke pojok atas butuh waktu lebih
+	var maju := smoothstep(0.0, 1.0, clampf((LAMA_TERBANG - gk.dive_t + nanti) / (gk.lama_ulur * (1.4 if atas else 1.0)), 0.0, 1.0))
+	var bahu: Vector2 = Vector2(0.1, 1.2).lerp(BAHU[gk.jenis_terbang], maju)
+	var panggul := Vector2(0.0, lerpf(0.72, PANGGUL[gk.jenis_terbang], maju))
+	var bola := Vector2(dz * gk.dive_side, y)
+	var tangan := lerpf(0.5, JANGKAU - (0.12 if atas else 0.0), maju) - bola.distance_to(bahu)
+	var badan := 0.28 - bola.distance_to(Geometry2D.get_closest_point_to_segment(bola, panggul, bahu))
+	var kaki := 0.55 - absf(bola.x) if y < 0.6 else -1.0      # bola rendah di dekat kaki masih tertahan kaki
+	var sisa := maxf(maxf(tangan, badan), kaki)
+	return sisa + 0.2 if sisa >= 0.0 else sisa
 
 func _tepis(gk, s: float, titik: Vector3, bv: Vector3, dz: float, sisa: float) -> void:
 	var laju := bv.length()

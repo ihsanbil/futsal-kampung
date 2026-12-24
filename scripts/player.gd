@@ -41,6 +41,8 @@ const AKSI := {
 	"angkat": ["angkat", 1.0, 20.0, 0.2, 0.85], "juggling": ["juggling", 1.0, 24.0, 0.22, 60.0], "cungkil": ["lambung", 1.0, 24.0, 0.2, 0.0],
 	"salto": ["salto", 1.0, 22.0, 0.25, 1.7], "salto_gol": ["salto_gol", 1.0, 12.0, 0.35, 1.9],
 	"kontrol": ["kontrol", 1.0, 20.0, 0.14, 0.0], "terbang_ki": ["terbang_ki", 1.0, 26.0, 0.25, 0.0], "terbang_ka": ["terbang_ka", 1.0, 26.0, 0.25, 0.0],
+	"terbang_bawah_ki": ["terbang_bawah_ki", 1.0, 26.0, 0.25, 0.0], "terbang_bawah_ka": ["terbang_bawah_ka", 1.0, 26.0, 0.25, 0.0], "terbang_atas_ki": ["terbang_atas_ki", 1.0, 26.0, 0.25, 0.0], "terbang_atas_ka": ["terbang_atas_ka", 1.0, 26.0, 0.25, 0.0],
+	"terbang_dekat_ki": ["terbang_dekat_ki", 1.0, 26.0, 0.25, 0.0], "terbang_dekat_ka": ["terbang_dekat_ka", 1.0, 26.0, 0.25, 0.0],
 	"tangkap": ["tangkap", 1.0, 24.0, 0.2, 0.3], "lempar": ["lempar", 1.0, 16.0, 0.25, 0.5],
 	"tinju": ["tinju", 1.0, 12.0, 0.35, 2.0], "kecewa": ["kecewa", 1.0, 7.0, 0.5, 2.6],
 	"tumit_oper": ["tumit_oper", 1.0, 26.0, 0.18, 0.2], "rabona_ki": ["rabona_ki", 1.0, 24.0, 0.2, 0.36], "rabona_ka": ["rabona_ka", 1.0, 24.0, 0.2, 0.36],
@@ -50,6 +52,8 @@ const AKSI := {
 	"lutut": ["lutut", 1.0, 14.0, 0.35, 2.5], "ejek": ["ejek", 1.0, 12.0, 0.3, 2.6], "pukul": ["pukul", 1.0, 14.0, 0.35, 2.2], "samba": ["samba", 1.0, 11.0, 0.35, 3.0],
 	"joget": ["joget", 1.0, 9.0, 0.4, 3.0], "bangga": ["bangga", 1.0, 12.0, 0.35, 2.6], "lambai": ["lambai", 1.0, 12.0, 0.35, 2.8], "sorak": ["sorak", 1.0, 12.0, 0.3, 1.6],
 }
+
+const SAAT_ULUR := 0.30      # detik di klip terbang saat tangan terulur penuh
 
 var team := 0
 var boneka := false        # tablet tamu: gerak datang dari tuan rumah, lihat ikut()
@@ -78,6 +82,10 @@ var action_salto := 0.0    # badan sedang di udara: telapak jangan dikunci ke la
 var dive_t := 0.0
 var dive_side := 0.0
 var dive_laju := 4.7
+var jenis_terbang := ""
+var aksi_nanti: Array = []    # aksi yang menunggu sampai badan bangun: [nama, lama, skala]
+var lama_ulur := 0.3          # detik dari menolak sampai tangan terulur
+var _ulur_t := 0.0             # sisa waktu sampai tangan terulur; sesudahnya klip terbang kembali ke laju biasa
 var rebut_t := 0.0        # kaki sedang menjulur merebut bola
 var kebal_t := 0.0        # baru menguasai bola, belum bisa direbut
 var gocek_t := 0.0        # sedang mengocek: gerak badan dan bola ditentukan gocekannya
@@ -299,6 +307,13 @@ func aksi(n: String, lama := -1.0, skala := 1.0) -> void:
 	tree.set("parameters/aksi%d/request" % (1 - _slot), AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
 	lembut.picu(float(d[2]))
 	tangan.mulai(n, float(d[1]) * skala)
+	aksi_nanti = []
+	_ulur_t = 0.0
+	if n.begins_with("terbang"):
+		lama_ulur = SAAT_ULUR / skala
+		_ulur_t = lama_ulur
+		raih.terbang_t = _ulur_t + 0.12
+		raih.kurang = 0.0
 	var kunci: float = lama if lama > 0.0 else float(d[4]) / skala
 	action_t = kunci
 	aksi_nama = n
@@ -335,6 +350,7 @@ func taruh(p: Vector3, arah := Vector3.ZERO) -> void:
 	move_dir = Vector3.ZERO
 	_accel = Vector3.ZERO
 	stun = 0.0
+	aksi_nanti = []
 	slide_t = 0.0
 	dive_t = 0.0
 	terkam_t = 0.0
@@ -554,12 +570,24 @@ func _maju_lintas(dt: float) -> void:
 				game.sentuh_juggling(self)
 		lintas_t = fposmod(lintas_t, 2.7)
 
-func terbang(sisi: float, jarak := 2.0) -> void:
-	dive_laju = jarak / 0.42
+## Jarak yang ditempuh badan sesudah t detik terbang, untuk dive_laju 1: lajunya turun dari 1,4 ke 0,6 selama 0,42 detik.
+static func tempuh(t: float) -> float:
+	return 1.4 * t - 0.952 * t * t
+
+## Badan masih akan bergeser sejauh ini (sumbu z) selama t detik ke depan.
+func sisa_terbang(t: float) -> float:
+	var kini := 0.42 - dive_t
+	return dive_side * dive_laju * (tempuh(minf(kini + t, 0.42)) - tempuh(kini)) if dive_t > 0.0 else 0.0
+
+## Terbang ke sisi z itu sejauh jarak, dan tepat sampai di sana sesudah waktu detik. jenis: "", "bawah", "atas", "dekat".
+func terbang(sisi: float, jarak := 2.0, waktu := 0.42, jenis := "") -> void:
+	var w := clampf(waktu, 0.14, 0.42)
+	dive_laju = jarak / tempuh(w)
+	jenis_terbang = jenis
 	dive_t = 0.42
 	dive_side = sisi
 	stun = 1.05
-	aksi("terbang_ki" if kiri().z * sisi > 0.0 else "terbang_ka")
+	aksi("terbang_" + (jenis + "_" if jenis != "" else "") + ("ki" if kiri().z * sisi > 0.0 else "ka"), -1.0, clampf(SAAT_ULUR / w, 0.7, 1.5))
 
 # ------------------------------------------------------------------ gerak
 ## Tablet tamu: pakai posisi, kecepatan, dan arah kiriman; pose, telapak, dan condong badan tetap dihitung di sini.
@@ -588,6 +616,8 @@ func _physics_process(dt: float) -> void:
 	kick_cool = maxf(0.0, kick_cool - dt)
 	tackle_cool = maxf(0.0, tackle_cool - dt)
 	stun = maxf(0.0, stun - dt)
+	if not aksi_nanti.is_empty() and stun <= 0.05:
+		aksi(aksi_nanti[0], aksi_nanti[1], aksi_nanti[2])
 	action_t = maxf(0.0, action_t - dt)
 	gocek_cool = maxf(0.0, gocek_cool - dt)
 	rantai_t = maxf(0.0, rantai_t - dt)
@@ -791,6 +821,10 @@ func _update_anim(dt: float) -> void:
 	if role == 0:
 		_setel(&"parameters/tangan_kiper/blend_amount", 0.0 if game.ball.holder == self else snappedf(_tegang_w, 0.02))
 	_setel(&"parameters/lapis/blend_amount", _lapis_w)
+	if _ulur_t > 0.0:
+		_ulur_t -= dt
+		if _ulur_t <= 0.0:
+			tree.set("parameters/aksi_ts%d/scale" % _slot, 1.0)
 	_rupa.ekspresi = _raut(s)
 	lirik.sasaran = game.ball.global_position
 	lirik.kuat = 0.0 if (action_salto > 0.0 or _buta_t > 0.0 or slide_t > 0.0 or dive_t > 0.0 or stun > 0.3 or lapis_lengan == "pegang" or game.celebrate_p == self) else 1.0
@@ -904,7 +938,7 @@ func _atur_raih(dt: float) -> void:
 		var datar := Vector2(v.x, v.z).length()
 		if b.holder == null and datar > 1.5 and kick_cool <= 0.0:
 			var t := (ke.x * v.x + ke.z * v.z) / (datar * datar)
-			if t > -0.04 and t < 0.38:
+			if t > -0.04 and t < (0.6 if raih.terbang_t > 0.0 else 0.38):
 				# bola tinggi disambut lebih jauh di depan muka, dengan badan tegak
 				var tinggi := smoothstep(1.15, 1.7, pos.y + v.y * t - 4.9 * t * t)
 				t = maxf(t - lerpf(0.34, 0.52, tinggi) / datar, 0.0)

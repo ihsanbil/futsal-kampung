@@ -5,6 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { BAWAAN, saring } from './atur.js';
 import { papan } from './donasi.js';
 import { SEHALAMAN } from './komentar.js';
+import { DARI_GITHUB } from './unduhan.js';
 import { createHash, randomBytes } from 'node:crypto';
 
 const JATAH = 5, TAHAN = 15 * 60_000;            // salah sandi lima kali: tunggu 15 menit
@@ -57,7 +58,7 @@ export class Gudang extends DurableObject {
     if (!this.halamanKini) { const atur = this.setelan(); this.halamanKini = { atur, papan: papan(this.donasi(), atur.donasi.baris), unduhan: this.unduhan() }; }
     return this.halamanKini;
   }
-  panel() { const donasi = this.donasi(); return { atur: this.setelan(), donasi, papan: papan(donasi), kunci: Boolean(this.kunci()), unduhan: this.unduhan(), ...this.komentarPanel() }; }
+  panel() { const donasi = this.donasi(); return { atur: this.setelan(), donasi, papan: papan(donasi), kunci: Boolean(this.kunci()), unduhan: this.unduhan(), dariWeb: this.dariWeb(), ...this.komentarPanel() }; }
   simpanAtur(atur) { this.tulis('atur', atur); }
   /** Stream key Saweria. Dipakai server saja, tidak pernah dikirim ke peramban. */
   kunci() { return this.baca('kunci') ?? ''; }
@@ -87,7 +88,8 @@ export class Gudang extends DurableObject {
   }
 
   // --- unduhan
-  unduhan() { return this.baca('unduhan') ?? 0; }
+  dariWeb() { return this.baca('unduhan') ?? 0; }
+  unduhan() { return DARI_GITHUB + this.dariWeb(); }
   /** true kalau perangkat ini baru, jadi hitungannya naik satu. `kue` sudah berupa sidik; alamat dan tipe HP disimpan sebagai sidik dan dilupakan setelah 30 hari. */
   hitungUnduhan(kue, ip, tipe, sekarang) {
     this.jalankan('UPDATE perangkat SET hp = NULL, alamat = NULL WHERE alamat IS NOT NULL AND waktu <= ?', sekarang - INGAT);
@@ -95,7 +97,7 @@ export class Gudang extends DurableObject {
     if (this.jalankan('SELECT 1 FROM perangkat WHERE kue = ?', kue).length || this.jalankan('SELECT 1 FROM perangkat WHERE hp = ? LIMIT 1', hp).length) return false;
     if (this.jalankan('SELECT COUNT(*) AS n FROM perangkat WHERE alamat = ? AND waktu > ?', alamat, sekarang - SEHARI)[0].n >= SEALAMAT) return false;
     this.jalankan('INSERT INTO perangkat (kue, hp, alamat, waktu) VALUES (?, ?, ?, ?)', kue, hp, alamat, sekarang);
-    this.tulis('unduhan', this.unduhan() + 1);
+    this.tulis('unduhan', this.dariWeb() + 1);
     this.siarkan({ jenis: 'unduhan', unduhan: this.unduhan() });
     return true;
   }

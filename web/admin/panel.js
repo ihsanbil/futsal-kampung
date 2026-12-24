@@ -94,7 +94,7 @@
   const segarkan = async () => {
     const r = await panggil('');
     if (!r.ok) return;
-    for (const k of ['donasi', 'papan', 'komentar', 'jumlahKomentar', 'unduhan']) data[k] = r[k];
+    for (const k of ['donasi', 'papan', 'komentar', 'jumlahKomentar', 'unduhan', 'dariWeb']) data[k] = r[k];
     if (sedangMengetik()) tertunda = true; else if (['ringkasan', 'donatur', 'komentar'].includes(tab)) gambar();
   };
   const dengarkan = () => {
@@ -177,7 +177,7 @@
           <li>${ikon('heart')}<b>${rupiah(data.papan.total)}</b><span>donasi terkumpul</span></li>
           <li>${ikon('users')}<b>${data.papan.orang}</b><span>donatur</span></li>
           <li>${ikon('chat-circle-text')}<b>${data.jumlahKomentar.toLocaleString('id-ID')}</b><span>komentar</span></li>
-          <li>${ikon('download-simple')}<b id="jumlah-unduhan">${data.unduhan.toLocaleString('id-ID')}</b><span>perangkat mengunduh</span></li></ul></section>
+          <li>${ikon('download-simple')}<b id="jumlah-unduhan">${data.unduhan.toLocaleString('id-ID')}</b><span>kali diunduh, <span id="dari-web">${data.dariWeb.toLocaleString('id-ID')}</span> dari web</span></li></ul></section>
         ${langkah.every((l) => l[0]) ? '' : `<section><h2>Membuka donasi</h2><ol class="langkah">${langkah.map(([s, n, t]) => `<li class="${s ? 'sudah' : ''}">${s ? ikon('check-circle') : '<i></i>'}${n}<span class="sembunyi">${s ? 'sudah' : 'belum'}</span>${s ? '' : `<button data-ke-tab="donasi">${t}</button>`}</li>`).join('')}</ol></section>`}`;
     },
     donasi() {

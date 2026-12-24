@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { createTestHarness } from 'wrangler';
 import { BAWAAN } from '../server/atur.js';
-import { alamatApk, layak, TERBARU, tipe, versiDari } from '../server/unduhan.js';
+import { alamatApk, DARI_GITHUB, layak, TERBARU, tipe, versiDari } from '../server/unduhan.js';
 
 const RUMAH = 'https://web.uji', APK = 'https://github.com/ihsanbil/futsal-kampung/releases/download/v9.8.7/futsal-27-9.8.7.apk';
 const server = createTestHarness({ root: fileURLToPath(new URL('..', import.meta.url)), workers: [{ configPath: 'wrangler.jsonc' }] });
@@ -24,13 +24,13 @@ test('satu perangkat dihitung sekali, biar diulang, ganti jaringan, atau hapus k
   assert.equal(r.status, 302);
   assert.equal(r.headers.get('location'), APK);
   for (const s of ['HttpOnly', 'Secure', 'SameSite=Lax', '__Host-']) assert.ok(r.headers.get('set-cookie').includes(s), s);
-  assert.equal(await jumlah(), 1);
+  assert.equal(await jumlah(), DARI_GITHUB + 1);
   await unduh('10.0.0.1', { kue });                                                // diulang
   await unduh('10.0.0.2', { kue });                                                // pindah dari WiFi ke paket data
   await unduh('10.0.0.1');                                                         // kue dihapus atau jendela samaran
   await unduh('10.0.0.1', { ua: DALAM('SM-A155F'), hp: '' });                      // dibuka lagi dari peramban di dalam Threads
   await unduh('10.0.0.1', { kue: '__Host-hp=' + 'a'.repeat(22) });                 // kue karangan
-  assert.equal(await jumlah(), 1);
+  assert.equal(await jumlah(), DARI_GITHUB + 1);
   assert.equal(kueDari(await unduh('10.0.0.1')), undefined);
 });
 

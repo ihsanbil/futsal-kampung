@@ -4,6 +4,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 
 const REPO = 'https://github.com/ihsanbil/futsal-kampung/releases', KUE = '__Host-hp';
+/** Unduhan yang tercatat di GitHub untuk APK 0.7.1 sebelum hitungan ini ada (25 Des 2026). GitHub menghitung permintaan berkas, bukan perangkat, jadi di halaman tertulis "kali diunduh". */
+export const DARI_GITHUB = 5227;
 export const TERBARU = `${REPO}/latest`;
 const BOT = /(?<!cu)bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp\/|curl|wget|python|java\/|okhttp|go-http|\bnode\b|axios|undici|scrapy|headless|phantom|selenium|playwright|puppeteer|lighthouse/i;          // CUBOT itu merek HP
 /** Alamat milik pusat data, bukan orang. Cloudflare tidak termasuk karena dipakai aplikasi 1.1.1.1 di HP. */

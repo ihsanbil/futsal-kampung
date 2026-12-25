@@ -153,7 +153,9 @@ Hasil percobaan (Forward+, gang sore, 1080p, di salinan sementara): `_mutu_pc` y
 - [x] Menu: pemain berbayang sendiri dan diterangi lampu biru serta jingga seperti latarnya (`panggung.gd`, hanya PC)
 - [ ] Pantulan genangan di gang, cahaya memantul antar benda
 - [x] Pemain: lipatan kaus dan celana dari simulasi kain (`tools/kain_sim.py`), ujung kaus menggantung lurus dengan jahitan ganda dan terdorong paha yang terangkat (`kain.gdshaderinc` `dorong_paha`)
-- [ ] Pemain: serat kain dari dekat, rambut lebih alami, kulit berkeringat
+- [x] Rambut berhelai: garis rambut alami, samping menipis seperti cukuran sungguhan, kilapnya mengikuti arah helai (`tools/rambut.py`, `rambut.gdshader`)
+- [x] Mata: iris cokelat (dulu merah) dengan pantulan cahaya; pori kulit lebih halus; kepala cepak tidak mengilap seperti plastik
+- [ ] Pemain: serat kain dari dekat, kulit berkeringat
 - [x] Celana tidak menembus kaus di gerakan apa pun: titik kaus yang tertinggal di dalam didorong keluar dari paha. Diukur di 175 pose, kain yang tembus turun dari 8,8 jadi 0,3 cm² per arah pandang (`kain.gdshaderinc`)
 - [x] Penonton: 16 orang berpakaian sehari-hari (celana panjang, rok, kerudung) dengan 8 sikap, yang bertepuk tangan dan bersorak tangannya bergerak (`tools/foto_warga.gd`, `penonton.gdshader`)
 - [ ] Lapangan: tribun belakang masih gelap, sisi gang seberang rumah masih kosong, pohon lebih rimbun, rumput dan kerikil sungguhan di pinggir, tekstur 4K
@@ -172,6 +174,8 @@ Hasil percobaan (Forward+, gang sore, 1080p, di salinan sementara): `_mutu_pc` y
 - [x] Menendang dengan kaki kiri atau kanan, menurut kaki mana yang sedang menapak (`player.gd` `_pilih_kaki`, klip berakhiran `_l`); kaki tumpu turun tepat saat bola kena, dan langkah lari disambung dari fase yang benar (`_akhiri`, `padan.gd` `sambung`). Luncuran kaki tumpu saat lari kencang sekitar 1 m jadi 0,1 m
 - [x] Kaki yang menendang benar-benar lewat di bola pada laju penuh, di semua gaya termasuk rabona dan tumit (`lembut.gd` `_sambut`; dulu rabona meleset setengah meter)
 - [x] Berjalan tidak lagi melayang, betis tidak saling menembus (`lembut.gd` `LAYANG`, `_pisahkan`)
+- [x] Telapak tidak tersentak saat kaki dijulurkan, dituntun ke bola, dikunci, atau dilepas (`lembut.gd`; perubahan laju di atas 6 m/s dalam satu gambar 44 jadi 27 kali dalam dua menit laga, untuk pemain yang dipegang stik separuhnya; diukur `tests/periksa` `sentak`)
+- [ ] Sisa sentakan telapak yang jarang: `tests/ulangan` masih sesekali gagal (sekitar 1 dari 30 kali jalan, meleset 3,7 cm dari batas 3 cm) karena telapak yang mendadak berhenti. Batasnya jangan dilonggarkan; cari sebabnya dengan `tests/periksa` `sentak`
 - [ ] Dicek pemilik di laptop dan tablet
 
 **Tahap 2, kontrol PC**

@@ -22,7 +22,9 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = mix(lurus4(texture(terang, UV)).rgb, lurus4(texture(gelap, UV)).rgb, nada) * lurus(rona);
+	vec3 muda = lurus4(texture(terang, UV)).rgb;
+	float cukur = 1.0 - smoothstep(0.03, 0.12, muda.r);      // rambut cepak dan alis tidak mengilap seperti kulit
+	vec3 c = mix(muda, lurus4(texture(gelap, UV)).rgb, nada) * lurus(rona);
 	float t = dot(c, vec3(0.3, 0.6, 0.1));
 	c = mix(vec3(t), c, 0.92);
 	float jb = clamp(dot(texture(jambang, UV).rgb, bulu), 0.0, 1.0);
@@ -31,8 +33,8 @@ void fragment() {
 	NORMAL_MAP = texture(pori, UV).rgb;
 	NORMAL_MAP_DEPTH = 0.6;
 	float basah = clamp(COLOR.b * 0.8 + keringat * 0.5, 0.0, 1.0);
-	ROUGHNESS = mix(mix(0.66, 0.42, basah), 0.75, jb);
-	SPECULAR = 0.36;
+	ROUGHNESS = mix(mix(0.66, 0.42, basah), 0.78, max(jb, cukur));
+	SPECULAR = 0.36 - 0.24 * cukur;
 	AO = COLOR.r;
 	AO_LIGHT_AFFECT = 0.25;
 	// tepi menangkap cahaya langit, memisahkan badan dari latar

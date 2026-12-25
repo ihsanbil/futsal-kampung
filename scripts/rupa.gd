@@ -104,7 +104,7 @@ var _dari_jauh := false
 static var cermin := false                  # lantainya memantulkan pemain
 var _pantul: MeshInstance3D = null
 var _goyang: Array[ShaderMaterial] = []      # bahan jersey milik pemain ini sendiri, untuk ayunan kain
-var _goyang_rambut: ShaderMaterial = null
+var _goyang_rambut: Array[ShaderMaterial] = []      # rambut dasar dan lapis helainya
 var _ayun := Vector4.ZERO
 var _rangka: Skeleton3D
 var _paha := PackedInt32Array()              # tulang pangkal dan ujung paha: kiri, kanan
@@ -295,12 +295,16 @@ static func _pasang_rambut(sk: Skeleton3D, gaya: String, warna: Color) -> void:
 		return
 	var sumber := RAMBUT_3D.instantiate()
 	var asal := sumber.find_child(gaya, true, false) as MeshInstance3D
-	var m := MeshInstance3D.new()
-	m.mesh = asal.mesh
+	for lapis in (3 if Settings.grafis >= 2 else 1):      # helai yang mencuat di atas rambut dasar: hanya Tinggi dan Ultra
+		var m := MeshInstance3D.new()
+		m.mesh = asal.mesh
+		m.transform = sk.get_bone_global_rest(sk.find_bone("Head")).affine_inverse()
+		m.set_surface_override_material(0, _bahan("rambut%s%s%d" % [gaya, warna.to_html(), lapis], HELAI, {"peta": T_RAMBUT[gaya], "warna": warna, "helaian": true, "lapis": float(lapis)}))
+		if lapis > 0:
+			m.visibility_range_end = 12.0
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		at.add_child(m)
 	sumber.free()
-	m.transform = sk.get_bone_global_rest(sk.find_bone("Head")).affine_inverse()
-	m.set_surface_override_material(0, _bahan("rambut" + gaya + warna.to_html(), HELAI, {"helai": T_RAMBUT[gaya], "warna": warna}))
-	at.add_child(m)
 
 func _siapkan(root: Node, benih: int, tampil := {}) -> void:
 	var badan := int(tampil.get("badan", 0))
@@ -340,10 +344,11 @@ func _siapkan(root: Node, benih: int, tampil := {}) -> void:
 			_goyang.append(sendiri)
 	var at := root.find_child("Rambut", true, false)
 	_rambut = at.get_child(0) if at != null and at.get_child_count() > 0 else null
-	_goyang_rambut = null
+	_goyang_rambut.clear()
 	if _rambut != null:
-		_goyang_rambut = _rambut.get_surface_override_material(0).duplicate()
-		_rambut.set_surface_override_material(0, _goyang_rambut)
+		for m: MeshInstance3D in at.get_children():
+			_goyang_rambut.append(m.get_surface_override_material(0).duplicate())
+			m.set_surface_override_material(0, _goyang_rambut[-1])
 	_rangka = _kain.get_node(_kain.skeleton) as Skeleton3D
 	_paha = PackedInt32Array(["thigh_l", "calf_l", "thigh_r", "calf_r"].map(func(b: String) -> int: return _rangka.find_bone(b)))
 	_samping = [0, 2].map(func(i: int) -> Vector3: return _rangka.get_bone_global_rest(_paha[i]).basis.inverse() * Vector3.RIGHT)
@@ -439,8 +444,8 @@ func _kibar(dt: float) -> void:
 		return
 	for m in _goyang:
 		m.set_shader_parameter("ayun", a)
-	if _goyang_rambut != null:
-		_goyang_rambut.set_shader_parameter("ayun", Vector4(a.x * 0.35, a.y * 0.2, a.z * 0.35, a.w * 0.86))
+	for m in _goyang_rambut:
+		m.set_shader_parameter("ayun", Vector4(a.x * 0.35, a.y * 0.2, a.z * 0.35, a.w * 0.86))
 
 ## Letak paha sesudah semua gerakan selesai dihitung; shader memakainya untuk mendorong ujung kaus.
 func _kaus_terdorong() -> void:

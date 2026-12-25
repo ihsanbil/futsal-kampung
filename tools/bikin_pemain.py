@@ -5,6 +5,7 @@ Pakai: python3 tools/bikin_pemain.py ARA3D/assets ANNY/data assets/pemain.glb
 Kerangka diambil dari GLB yang sudah ada, jadi semua gerakan di gerakan.res tetap pas."""
 import sys, os, gzip, json, struct, functools
 import numpy as np
+import rambut
 from scipy.spatial import cKDTree
 ARA, ANNY, GLB = sys.argv[1].rstrip("/") + "/", sys.argv[2].rstrip("/") + "/", sys.argv[3]
 TINGGI = 1.8225
@@ -736,10 +737,6 @@ for u, D in [("", None)] + list(UKURAN.items()):
 simpul("Telapak", [G2.prim(hasil["telapak"], "Kulit")]); simpul("Telapak_sandal", [G2.prim(hasil["telapak_sandal"], "Kulit")])
 for k in ("Kaus pendek", "Perban", "Sarung", "Bandana", "Sandal"): simpul(k.replace(" ", "_"), [G2.prim(hasil[k], k)])
 skin2 = dict(skin, inverseBindMatrices=G2.a(IBM.astype("f"), "MAT4")); G2.simpan(os.path.join(os.path.dirname(GLB), "perlengkapan.glb"), baru, [ganti[i] for i in G["scenes"][0]["nodes"]], [skin2])
-R2 = Tulis(); rn = []
-for k, d in RAMBUT.items():
-    o = jadi(d); k = NAMA_RAMBUT.get(k, k); R2.mesh.append({"name": k, "primitives": [R2.prim(o, "Rambut", False)]}); rn.append({"name": k, "mesh": len(R2.mesh) - 1})
-R2.simpan(os.path.join(os.path.dirname(GLB), "rambut.glb"), rn, list(range(len(rn))))
 
 # ------------------------------------------------------------------ tekstur
 from PIL import Image, ImageFilter
@@ -792,19 +789,19 @@ jb = np.clip(jb * (.62 + .62 * helai_[..., None]), 0, 1); Image.fromarray((jb * 
 # foto kulit aslinya bertungkai lebih gelap daripada lengan; disamakan supaya paha tidak tampak seperti memakai stoking
 def daerah(k): return raster(hasil[k], hasil[k]["P"][:, :1])[1]
 d_lengan = daerah("lengan"); d_kaki = daerah("paha") | daerah("betis") | daerah("telapak")
+ak = raster(hasil["kepala"], hasil["kepala"]["P"])[1]; KEP = rambut.Kepala(pos, ak); kl = np.zeros((L_, L_), "f"); q_ = pos[ak]; kl[ak] = KEP.cukur(q_); ix = nd.distance_transform_edt(~ak, return_distances=False, return_indices=True)
+bintik = np.random.default_rng(9).normal(size=(L_, L_)); bintik = nd.gaussian_filter(bintik, (1.1, .6)); kl = kl[ix[0], ix[1]] * nd.binary_dilation(ak, iterations=10); kl = np.clip(kl * (1 + .45 * (1 - kl) * np.clip(bintik / bintik.std(), -1.8, 1.8)), 0, 1)
 for f, n_ in (("skin_young_asian_male.jpg", "kulit_a"), ("skin_young_african_male.jpg", "kulit_b")):
     c = np.asarray(gambar(f), "f") / 255; rt = np.median(c[ada], 0)
-    if n_ == "kulit_a":     # kulit kepala: cukuran rapat berwarna hitam, bukan cokelat
-        b_ = np.asarray(gambar("skin_young_african_male.jpg"), "f") / 255; ix = nd.distance_transform_edt(~ada, return_distances=False, return_indices=True); lb = (b_ @ np.array([.3, .6, .1], "f"))[ix[0], ix[1]]; ps = pos[ix[0], ix[1]]     # isi celah antarpulau supaya tidak ada garis sambungan
-        kl = nd.gaussian_filter(np.clip((np.median(lb[ada]) * .8 - nd.gaussian_filter(lb, 9)) / .05, 0, 1) * (ps[..., 1] > eL[1] - .02) * (ps[..., 2] < eL[2] - .012 + .5 * np.maximum(ps[..., 1] - eL[1] - .035, 0)), 9)
-        serat = c.mean(-1, keepdims=True) / nd.gaussian_filter(c.mean(-1), 6)[..., None]; c = c * (1 - .8 * kl[..., None]) + .8 * kl[..., None] * np.array([.115, .095, .085]) * serat ** 2
+    # kulit kepala: cukuran rapat berwarna hitam yang menipis ke pinggir, mengikuti garis rambut yang sama dengan rambutnya
+    serat = c.mean(-1, keepdims=True) / nd.gaussian_filter(c.mean(-1), 6)[..., None]; c = c * (1 - .84 * kl[..., None]) + .84 * kl[..., None] * np.array([.115, .095, .085]) * serat ** 2
     c = c * (1 - aa * .85) + np.array([.07, .05, .04]) * aa * .85; c = np.where(pakai[..., None], c, rt)
     kf = np.median(c[d_lengan], 0) / np.median(c[d_kaki], 0); tk_ = nd.gaussian_filter(nd.binary_dilation(d_kaki, iterations=10).astype("f"), 2)[..., None]; print("kaki dicerahkan", kf.round(2)); c = np.clip(c * (1 + (kf - 1) * tk_), 0, 1)
     Image.fromarray((c * 255).astype("u1")).save(T_ + n_ + ".jpg", quality=93, subsampling=0); print(n_, rt.round(3))
     if n_ == "kulit_a": lum = c @ np.array([.3, .6, .1], "f")
 # relief: pori dan kerutan dari terang-gelap foto, ditambah pori halus acak
 rng = np.random.default_rng(4); pori = nd.gaussian_filter(rng.normal(size=(L_, L_)), .9, mode="wrap"); pori = -np.clip(pori / pori.std() - .6, 0, 2.5)
-h = (nd.gaussian_filter(lum, .8) - nd.gaussian_filter(lum, 9)) * 26 + pori * .22; h = nd.gaussian_filter(h, .5) * (1 - .7 * nd.gaussian_filter(nd.binary_dilation(d_kaki, iterations=10).astype("f"), 3)) * nd.gaussian_filter(pakai.astype("f"), 3)
+h = (nd.gaussian_filter(lum, .8) - nd.gaussian_filter(lum, 9)) * 15 + pori * .17; h = nd.gaussian_filter(h, .5) * (1 - .7 * nd.gaussian_filter(nd.binary_dilation(d_kaki, iterations=10).astype("f"), 3)) * nd.gaussian_filter(pakai.astype("f"), 3)
 gx, gy = nd.sobel(h, 1) / 8, nd.sobel(h, 0) / 8; nn = N(np.dstack([-gx, gy, np.ones_like(h)])); Image.fromarray(((nn * .5 + .5) * 255 + .5).astype("u1")).save(T_ + "kulit_n.png")
 # sepatu futsal rancangan sendiri, dilukis menurut letak titiknya di sepatu (bukan foto merek). Yang terang ikut warna pilihan pemain, yang gelap tetap karet.
 hs = hasil["Sepatu"]; ks = hs["P"][:, 0] > 0; Pk = hs["P"].copy(); Pk[:, 0] = np.abs(Pk[:, 0]); zb = np.linspace(Pk[:, 2].min(), Pk[:, 2].max(), 24)
@@ -820,10 +817,21 @@ lidah = (1 - halus_(.0165, .0185, np.abs(ax))) * halus_(.030, .036, z) * (1 - ha
 kerah_ = halus_(.088, .092, y) * (z < .055); c_ = c_ * (1 - kerah_) + kerah_ * (.105 + .012 * serat)
 sol = 1 - halus_(.0205, .0220, y); garis_ = np.exp(-((y - .0245) / .0011) ** 2); alur = (np.abs(np.mod(z * 95 + 1.6 * np.abs(ax) * 40, 1) - .5) < .16) * (ny < -.5); c_ = c_ * (1 - sol) + sol * (.095 + .015 * serat * .5 - .05 * alur); c_ = c_ * (1 - .5 * garis_)
 c_ = np.clip(c_ * (.86 + .14 * halus_(.02, .06, y)), .02, 1); _, tdk = nd.distance_transform_edt(~ads, return_indices=True); c_ = c_[tdk[0], tdk[1]]
-Image.fromarray((np.clip(np.dstack([c_, c_, c_]), 0, 1) ** (1 / 2.2) * 255).astype("u1")).save(T_ + "sepatu.jpg", quality=93); gambar("eyes_brown.png", "RGB", 512).save(T_ + "mata.jpg", quality=95)
+Image.fromarray((np.clip(np.dstack([c_, c_, c_]), 0, 1) ** (1 / 2.2) * 255).astype("u1")).save(T_ + "sepatu.jpg", quality=93); 
+# mata: iris cokelat tua (aslinya merah), bagian bawahnya lebih terang seperti cahaya yang masuk lewat kornea, dan bayangan kelopak di atas
+e_ = np.asarray(gambar("eyes_brown.png", "RGB", 1024), "f") / 255; yy, xx = np.mgrid[:1024, :1024] / 1024
+for cx, cy in ((.7083, .298), (.2917, .709)):
+    d_ = np.hypot(xx - cx, yy - cy); m_ = (1 - hl(.112, .119, d_))[..., None]; l_ = (e_ @ np.array([.55, .35, .10], "f"))[..., None]; b_ = np.clip((yy - cy) / .11, -1, 1)[..., None]
+    e_ = e_ * (1 - m_) + m_ * np.clip(l_ * (1.35 + .55 * b_) + .02, 0, 1) * np.array([1.05, .66, .40]); e_ = e_ * (1 - .5 * (hl(.02, .15, cy - yy) * (d_ < .25))[..., None])
+Image.fromarray((np.clip(e_, 0, 1) * 255).astype("u1")).save(T_ + "mata.jpg", quality=95)
 gambar("eyelashes_eyelashes01.png", "RGBA", 512).save(T_ + "bulu.png"); gambar("teeth_teeth_base.png", "RGB", 512).save(T_ + "gigi.jpg", quality=92)
-for k in RAMBUT:     # warna rambut diatur di permainan; yang disimpan helai terang-gelapnya
+# rambut: menipis ke garis rambut dan berlapis helai (tools/rambut.py); warnanya diatur di permainan
+def satu_rambut(k):
     g_ = np.asarray(gambar("hair_%s.%s" % (k, "png" if os.path.exists(ARA + "textures/hair_%s.png" % k) else "jpg"), "RGBA", 1024), "f") / 255; l_ = g_[..., :3].mean(-1); m_ = g_[..., 3] > .5; a_, b_ = np.percentile(l_[m_], [2, 98]); l_ = np.clip((l_ - a_) / (b_ - a_), 0, 1) * .85 + .15
-    d_, ix = nd.distance_transform_edt(~m_, return_indices=True); l_ = l_[ix[0], ix[1]]
-    Image.fromarray((np.dstack([l_, l_, l_, g_[..., 3]]) * 255).astype("u1")).save(T_ + "rambut_%s.png" % NAMA_RAMBUT.get(k, k))
+    ix = nd.distance_transform_edt(~m_, return_distances=False, return_indices=True); return rambut.olah(NAMA_RAMBUT.get(k, k), jadi(RAMBUT[k]), KEP, l_[ix[0], ix[1]], g_[..., 3], raster)
+R2 = Tulis(); rn = []
+for k in RAMBUT:
+    o, g_ = satu_rambut(k); k = NAMA_RAMBUT.get(k, k); Image.fromarray(g_).save(T_ + "rambut_%s.png" % k)
+    R2.mesh.append({"name": k, "primitives": [R2.prim(o, "Rambut", False)]}); rn.append({"name": k, "mesh": len(R2.mesh) - 1})
+R2.simpan(os.path.join(os.path.dirname(GLB), "rambut.glb"), rn, list(range(len(rn))))
 print({f: os.path.getsize(T_ + f) // 1024 for f in sorted(os.listdir(T_)) if not f.endswith(".import")})

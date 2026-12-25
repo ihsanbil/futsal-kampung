@@ -5,3 +5,4 @@ export_credentials.cfg
 web/node_modules/
 web/.wrangler/
 web/.dev.vars
+__pycache__/

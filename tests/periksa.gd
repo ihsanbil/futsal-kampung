@@ -6,6 +6,7 @@ extends Node
 ##  melayang: dua telapak lepas dari lantai               tenggelam: telapak masuk ke lantai
 ##  seret   : telapak yang menapak bergeser               kangkang: kaki terbuka terlalu lebar
 ##  puntir  : paha terpuntir melewati batas sendi pinggul
+##  sentak  : laju telapak berubah mendadak dalam satu bingkai (m/s)
 ## Ukur : DETIK=60 BENIH=11 godot --headless --fixed-fps 60 --path . res://tests/periksa.tscn
 ## Potret: FOTO="12.5:3,20.1:7" KE=/tmp/nama (dengan layar) memotret pemain itu di detik itu dari dekat, dengan BENIH yang sama.
 ## STIK=1: pemain dijalankan lewat stik (belok tajam, balik arah, berhenti) dan hanya dia yang diukur. Pemain -2 = yang dipegang stik.
@@ -172,6 +173,17 @@ func _ukur(dt: float) -> void:
 			L["putar"] = lerpf(float(L.get("putar", 0.0)), pr, 0.25)
 			if L["putar"] > 420.0 and p.gocek_t <= 0.0:
 				_catat("putar", p, L["putar"], ket)
+			var lk := {}
+			for i in 2:
+				var n: String = ["foot_l", "foot_r"][i]
+				lk[n] = (t[n] - L["t"][n]) / dt
+				lk["m" + n] = ((mentah[p].pose[n] as Transform3D).origin - (L["mentah"][n] as Vector3)) / dt if L.has("mentah") else Vector3.ZERO
+				lk["s" + n] = _keadaan(p, i)
+				if L.has("laju_kaki"):
+					var beda: float = (lk[n] - (L["laju_kaki"][n] as Vector3)).length()
+					if beda > 4.0:
+						_catat("sentak", p, beda, "%s, klip %.1f, laju %.1f jadi %.1f, tinggi %.2f, [%s] jadi [%s]" % [ket, (lk["m" + n] - (L["laju_kaki"]["m" + n] as Vector3)).length(), (L["laju_kaki"][n] as Vector3).length(), (lk[n] as Vector3).length(), t[n].y, L["laju_kaki"]["s" + n], lk["s" + n]])
+			L["laju_kaki"] = lk
 			if biasa:
 				for k in ["ball_l", "ball_r"]:
 					if t[k].y < 0.035 and L["t"][k].y < 0.035:
@@ -182,6 +194,7 @@ func _ukur(dt: float) -> void:
 		else:
 			L = {"sejak": p.padan._sejak}
 		L["t"] = t
+		L["mentah"] = {"foot_l": (mentah[p].pose["foot_l"] as Transform3D).origin, "foot_r": (mentah[p].pose["foot_r"] as Transform3D).origin}
 		L["yaw"] = p.rotation.y
 		lalu[p] = L
 	for i in ada.size():
@@ -202,6 +215,12 @@ func _ukur(dt: float) -> void:
 						mana = "%s x %s" % [ra[0], rb[0]]
 			if dalam > 0.05:
 				_catat("tembus", a, dalam, "%s, jarak %.2f, dengan %d" % [mana, a.global_position.distance_to(b.global_position), m.players.find(b)])
+
+## Sedang apa kaki itu di lembut.gd, untuk mencari asal sentakannya.
+func _keadaan(p, i: int) -> String:
+	var l = p.lembut
+	var k: Array = l._kaki[i]
+	return "%s%s%s%s%s" % ["kunci " if k[4] else "", "tumpu " if l.tumpu == i else "", "tendang " if l.tendang == i else "", "bola %.2f " % l._bobot[i][0] if l._bobot[i][0] > 0.0 else "", "lebur %.2f" % l._sisa[14 + 3 * i].length() if l._aktif else ""] + (" ganti" if l._baru else "")
 
 func _jarak(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> float:
 	var q := Geometry3D.get_closest_points_between_segments(a, b, c, d)

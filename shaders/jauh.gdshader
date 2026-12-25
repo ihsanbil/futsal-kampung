@@ -90,7 +90,7 @@ void fragment() {
 		ROUGHNESS = 0.42;
 		SPECULAR = 0.45;
 	} else {
-		c = lurus4(texture(mata, UV)).rgb * 0.72;
+		c = lurus4(texture(mata, UV)).rgb * 0.62;
 		ROUGHNESS = 0.2;
 	}
 	ALBEDO = balik(c);

@@ -43,6 +43,9 @@ var tendang_laju := 1.0         # cepatnya klip diputar
 var tendang_jejak := PackedVector3Array()     # jalan ujung kakinya di klip, 30 titik per detik
 var _kena := 0.0                # detik di klip saat mengenai bola
 var _ke_bola := Vector3.ZERO
+var _lepas := false             # bola sudah melesat
+var _bola_tadi := Vector3.INF
+var _bola_tadi_v := Vector3.INF
 var _titik_tumpu := Vector3.INF
 var _lama_tumpu := 0.1
 var _naik_tumpu := 0.0
@@ -53,7 +56,9 @@ var _pisah := Vector3.ZERO
 var _paha := []                 # kebalikan arah diam tulang paha, arah pangkal paha ke lutut saat diam
 var _panggul_diam := Basis.IDENTITY
 var _pisah_arah := Vector3.LEFT
+var _pisah_v := Vector3.ZERO
 var _pisah_w := 0.5
+var _julur := [[1.0, 0.0], [1.0, 0.0]]      # per kaki: tekukan lutut bingkai lalu (radian), cepatnya lutut meluruskan diri (rad/s)
 var giring := 0.0               # 0 tidak membawa bola, 1 membawa bola
 var bola := Vector3.ZERO
 var merunduk := false           # sedang menguasai bola: badan rendah melindunginya
@@ -62,7 +67,11 @@ var _t := randf() * 9.0
 var jongkok := 0.0              # kiper mengambil bola rendah
 var arah := Vector3.BACK        # arah hadap pemain
 var colek := []                 # [kiri, kanan], masing-masing [bobot, cara], dari ball.colek()
-var _bobot := [[0.0, "punggung", Vector3.ZERO, Vector2.ZERO, false], [0.0, "punggung", Vector3.ZERO, Vector2.ZERO, false]]      # per kaki: bobot, cara, titik di bola, sudut telapak, sedang di bola
+var _bobot := [[0.0, "punggung", Vector3.ZERO, Vector2.ZERO, false, 0.0, Vector3.ZERO], [0.0, "punggung", Vector3.ZERO, Vector2.ZERO, false, 0.0, Vector3.ZERO]]      # per kaki: bobot, cara, titik di bola, sudut telapak, sedang di bola, laju bobot, laju titik
+var _bola_lalu := Vector3.INF
+var _bola_laju := Vector3.ZERO
+var _bola_sisa := Vector3.ZERO      # bola yang mendadak berganti laju tidak menyentak kaki yang sedang di dekatnya
+var _bola_sisa_v := Vector3.ZERO
 var _badan := Vector3.ZERO
 var _badan_v := Vector3.ZERO
 var _id := PackedInt32Array()
@@ -94,6 +103,10 @@ func menumpu(kaki: int, lagi: float) -> void:
 	tumpu = kaki
 	tumpu_t = lagi
 	tendang_t = lagi
+	_ke_bola = Vector3.ZERO
+	_lepas = false
+	_bola_tadi = Vector3.INF
+	_bola_tadi_v = Vector3.INF
 	_kena = lagi * tendang_laju
 	_titik_tumpu = Vector3.INF
 
@@ -126,7 +139,15 @@ func _sambut(ujung: Vector3, dt: float, b: Basis) -> Vector3:
 		return _ke_bola * (1.0 - smoothstep(0.0, 0.16, -tendang_t))
 	var luar := arah.cross(Vector3.UP) * (-1.0 if tendang == 0 else 1.0)
 	var kurang := _titik_colek(tendang_cara, luar) - ujung - b * (_di_jejak(_kena) - _di_jejak(_kena - tendang_t * tendang_laju))
-	_ke_bola = kurang.limit_length(0.35) * (1.0 - smoothstep(0.6, 1.0, kurang.length()))
+	var ke := kurang.limit_length(0.35) * (1.0 - smoothstep(0.6, 1.0, kurang.length()))
+	# bola bisa melesat sebingkai dua bingkai sebelum hitungannya habis: kaki meneruskan ayunannya, tidak ikut tertarik bola
+	var laju := (bola - _bola_tadi) / dt if _bola_tadi != Vector3.INF else Vector3.INF
+	if laju != Vector3.INF and _bola_tadi_v != Vector3.INF and tendang_t < 0.06 and laju.distance_to(_bola_tadi_v) > 4.0:
+		_lepas = true
+	_bola_tadi = bola
+	_bola_tadi_v = laju
+	if not _lepas:
+		_ke_bola = ke
 	return _ke_bola * (1.0 - smoothstep(0.0, 0.11, tendang_t))
 
 func mulai_ulang() -> void:
@@ -136,6 +157,9 @@ func mulai_ulang() -> void:
 	_aktif = false
 	_picu = false
 	_baru = false
+	_pisah = Vector3.ZERO
+	_pisah_v = Vector3.ZERO
+	_julur = [[1.0, 0.0], [1.0, 0.0]]
 	for k in _kaki:
 		k[4] = false
 		k[6] = Vector3.ZERO
@@ -181,7 +205,7 @@ func _process_modification_with_delta(dt: float) -> void:
 	_momentum(sk, dt)
 	for i in 2:
 		_puntir(sk, _kaki[i], _paha[i])
-		_lutut(sk, _kaki[i])
+		_lutut(sk, _kaki[i], _julur[i], dt)
 	_rendahkan(sk, dt)
 	_telapak(sk, dt)
 
@@ -242,11 +266,11 @@ func _momentum(sk: Skeleton3D, dt: float) -> void:
 			var r := _sisa[i]
 			var v := _sisa_v[i]
 			if mulai:
-				r = _log(_exp(_putar[i].limit_length(20.0) * dt) * _keluar[i] * q.inverse())
+				r = _log(_exp(_putar[i].limit_length(30.0) * dt) * _keluar[i] * q.inverse())
 				v = Vector3.ZERO
 			else:
 				if ukur:
-					v = (_putar[i] - _log(q * _mentah[i].inverse()) / dt).limit_length(14.0)
+					v = (_putar[i] - _log(q * _mentah[i].inverse()) / dt).limit_length(20.0)
 				var g := (v + r * _w) * dt
 				v = (v - g * _w) * luruh
 				r = (r + g) * luruh
@@ -324,6 +348,7 @@ func _telapak(sk: Skeleton3D, dt: float) -> void:
 		pl.origin -= Gi.basis * Vector3(0, _angkat, 0)
 		sk.set_bone_global_pose(_id[0], pl)
 	_tahan_lantai(sk)
+	_ikuti_bola(dt)
 	for i in _kaki.size():
 		var k: Array = _kaki[i]
 		var ujung := G * sk.get_bone_global_pose(k[3]).origin
@@ -336,10 +361,15 @@ func _telapak(sk: Skeleton3D, dt: float) -> void:
 		var lalu: Array = _bobot[i]
 		if cw > 0.0:
 			lalu[1] = colek[i][1]
-		cw = lerpf(lalu[0], cw, 1.0 - exp(-dt * (40.0 if tendang >= 0 else 26.0)))
-		cw = clampf(cw, lalu[0] - dt * (15.0 if tendang >= 0 else 7.0), lalu[0] + dt * 7.5)
-		if cw < 0.004:
+		# naik turunnya punya kelembaman, jadi kaki yang mulai dituntun atau dilepas tidak tersentak
+		var wb := 60.0 if tendang >= 0 else 38.0
+		var xb: float = lalu[0] - cw
+		var gb: float = (float(lalu[5]) + xb * wb) * dt
+		lalu[5] = clampf((float(lalu[5]) - gb * wb) * exp(-wb * dt), -15.0 if tendang >= 0 else -7.0, 7.5)
+		cw = clampf(lalu[0] + float(lalu[5]) * dt, 0.0, 1.0)
+		if cw < 0.004 and float(lalu[5]) <= 0.0:
 			cw = 0.0
+			lalu[5] = 0.0
 		lalu[0] = cw
 		ujung -= badan      # kaki tetap di tempatnya walau panggul digeser
 		var tancap := i == tumpu and _tancap(k, ujung, dt)
@@ -373,10 +403,11 @@ func _telapak(sk: Skeleton3D, dt: float) -> void:
 		elif menapak and laju < 2.2 and k[10] <= 0.0:
 			k[4] = true
 			k[8] = Vector3.ZERO
-			k[5] = ujung + k[6]
-			k[12] = Vector3.ZERO
-			k[13] = ((k[5] - k[14]) / dt).limit_length(3.0)
+			k[13] = (ujung + k[6] - (k[14] as Vector3)) / dt
 			k[13].y = 0.0
+			k[13] = (k[13] as Vector3).limit_length(6.0)
+			k[12] = (k[13] as Vector3) * (-0.6 / REM_TELAPAK)      # berhenti di depan, bukan maju lalu tertarik balik
+			k[5] = ujung + k[6] - k[12]
 		if not k[4]:
 			# setelah terangkat, kaki mengejar klip dengan pegas, meneruskan laju terakhirnya
 			var w := 17.0
@@ -410,11 +441,18 @@ func _telapak(sk: Skeleton3D, dt: float) -> void:
 			var titik := _titik_colek(cara, luar) - bola
 			var sudut: Vector2 = {"dalam": Vector2(0.75, -0.1), "luar": Vector2(-0.5, 0.25), "sol": Vector2(0.0, -0.3)}.get(cara, Vector2(0.0, 0.35))
 			var alih := 1.0 - exp(-dt * 24.0) if lalu[4] else 1.0
-			lalu[2] = (lalu[2] as Vector3).lerp(titik, alih)
+			if lalu[4]:
+				var xt: Vector3 = lalu[2] - titik
+				var gt: Vector3 = (lalu[6] + xt * 26.0) * dt
+				lalu[6] = (lalu[6] - gt * 26.0) * exp(-26.0 * dt)
+				lalu[2] = titik + (xt + gt) * exp(-26.0 * dt)
+			else:
+				lalu[2] = titik
+				lalu[6] = Vector3.ZERO
 			lalu[3] = (lalu[3] as Vector2).lerp(sudut, alih)
 			lalu[4] = true
 			sudut = lalu[3]
-			var ke: Vector3 = bola + lalu[2] - ujung
+			var ke: Vector3 = bola + _bola_sisa + lalu[2] - ujung
 			ke = ke.limit_length(0.42 if cara == "sol" else 0.30)
 			geser = geser.lerp(ke, cw)
 			var fp2 := sk.get_bone_global_pose(k[2])
@@ -431,6 +469,25 @@ func _telapak(sk: Skeleton3D, dt: float) -> void:
 	if tapak:
 		_pisahkan(sk, dt)
 
+func _ikuti_bola(dt: float) -> void:
+	if giring <= 0.0 or _bola_lalu == Vector3.INF or bola.distance_to(_bola_lalu) > 0.6:
+		_bola_lalu = bola if giring > 0.0 else Vector3.INF
+		_bola_laju = laju_dunia
+		_bola_sisa = Vector3.ZERO
+		_bola_sisa_v = Vector3.ZERO
+		return
+	var v := (bola - _bola_lalu) / dt
+	var beda := v - _bola_laju
+	if beda.length() > 1.0:
+		_bola_sisa_v -= beda * (1.0 - 1.0 / beda.length())
+	_bola_lalu = bola
+	_bola_laju = v
+	var w := 15.0
+	var g := (_bola_sisa_v + _bola_sisa * w) * dt
+	var l := exp(-w * dt)
+	_bola_sisa_v = (_bola_sisa_v - g * w) * l
+	_bola_sisa = ((_bola_sisa + g) * l).limit_length(0.25)
+
 ## Betis kiri dan kanan tidak saling menembus saat melangkah menyilang: kaki yang sedang di udara lewat di sampingnya.
 func _pisahkan(sk: Skeleton3D, dt: float) -> void:
 	var a: Array = _kaki[0]
@@ -444,12 +501,20 @@ func _pisahkan(sk: Skeleton3D, dt: float) -> void:
 	d.y = 0.0
 	var tuju := Vector3.ZERO
 	var kurang := TEBAL_BETIS - d.length()
-	if kurang > 0.0:
-		_pisah_arah = (d + _pisah_arah * 0.05).normalized()      # arahnya bertahan saat kedua betis tepat berimpit
-		tuju = _pisah_arah * kurang
+	if kurang > -0.05:
+		if kurang > 0.0:
+			_pisah_arah = (d + _pisah_arah * 0.05).normalized()      # arahnya bertahan saat kedua betis tepat berimpit
+		else:
+			_pisah_arah = d.normalized()
+		tuju = _pisah_arah * 0.012 * log(1.0 + exp(kurang / 0.012))
 	elif d.length() < 0.4:
 		_pisah_arah = d.normalized()
-	_pisah = _pisah.lerp(tuju, 1.0 - exp(-dt * 24.0))
+	var w := 34.0
+	var x := _pisah - tuju
+	var g := (_pisah_v + x * w) * dt
+	var l := exp(-w * dt)
+	_pisah_v = (_pisah_v - g * w) * l
+	_pisah = tuju + (x + g) * l
 	# yang menapak tetap di tempat, yang melayang menyingkir
 	_pisah_w = lerpf(_pisah_w, 0.5 if a[4] == b[4] else (1.0 if a[4] else 0.0), 1.0 - exp(-dt * 20.0))
 	if _pisah.length_squared() < 0.000009:
@@ -485,7 +550,8 @@ func _tancap(k: Array, ujung: Vector3, dt: float) -> bool:
 	if e.length() > 0.5 and tumpu_t < 0.05 or tumpu_t < 0.0 and (e.length() > ULUR_TUMPU or tumpu_t < -0.22):
 		tumpu = -1
 		k[4] = false
-		k[8] = -v
+		var ek: Vector3 = (e - (k[6] as Vector3) * Vector3(1, 0, 1)) / dt      # telapaknya masih diam: mulai bergerak dari diam
+		k[8] = ek.limit_length(8.0) if tumpu_t < 0.0 else -v
 		k[10] = LANGKAH_KECIL * 0.7      # terangkat, tidak diseret
 		return false
 	# di ruang lapangan: titik yang terlihat tadi mendekati titik tumpunya lalu diam
@@ -524,7 +590,8 @@ func _puntir(sk: Skeleton3D, k: Array, diam: Array) -> void:
 	_ik(sk, k, c.origin - baru.origin)
 
 ## Lutut tidak boleh menekuk ke belakang. Batasnya lunak supaya kaki lurus dengan halus, bukan berhenti mendadak.
-func _lutut(sk: Skeleton3D, k: Array) -> void:
+## Makin cepat kaki dijulurkan, makin awal lutut menahannya, seperti otot paha belakang mengerem ayunan.
+func _lutut(sk: Skeleton3D, k: Array, julur: Array, dt: float) -> void:
 	var a := sk.get_bone_global_pose(k[0])
 	var b := sk.get_bone_global_pose(k[1])
 	var t := (b.origin - a.origin).normalized()
@@ -532,9 +599,12 @@ func _lutut(sk: Skeleton3D, k: Array) -> void:
 	var f := a.basis.orthonormalized() * (k[11] as Vector3)
 	f = (f - t * f.dot(t)).normalized()
 	var tekuk := atan2(-v.dot(f), v.dot(t))
-	if tekuk > 0.35:
+	julur[1] = lerpf(julur[1], maxf(0.0, (float(julur[0]) - tekuk) / dt), 1.0 - exp(-dt * 30.0))
+	julur[0] = tekuk
+	if tekuk > 1.2:
 		return
-	var tambah := 0.05 * log(1.0 + exp((0.07 - tekuk) / 0.05))
+	var empuk := lerpf(0.05, 0.17, smoothstep(2.0, 12.0, julur[1]))
+	var tambah := empuk * log(1.0 + exp((0.07 - tekuk) / empuk))
 	b.basis = Basis(t.cross(f).normalized(), -tambah) * b.basis
 	sk.set_bone_global_pose(k[1], b)
 

@@ -13,13 +13,15 @@ uniform int jenis = 0;          // 0 mata, 1 gigi, 2 sepatu
 void fragment() {
 	vec3 c = lurus4(texture(gambar, UV)).rgb;
 	if (jenis == 0) {
-		ALBEDO = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.6) * 0.72;
+		ALBEDO = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.85) * 0.62;
 		ROUGHNESS = 0.06;
 		SPECULAR = 0.7;
-		// setitik pantulan langit supaya mata terlihat hidup walau di tempat teduh
+		// kornea menonjol di depan iris; pantulan langit selalu ada di sana, supaya mata terlihat hidup juga di tempat teduh
+		vec2 dari = UV - (UV.x + (1.0 - UV.y) > 1.0 ? vec2(0.7083, 0.298) : vec2(0.2917, 0.709));
+		float iris = 1.0 - smoothstep(0.10, 0.13, length(dari));
+		NORMAL = normalize(NORMAL + (TANGENT * dari.x - BINORMAL * dari.y) * 2.2 * iris);
 		vec3 r = reflect(-VIEW, NORMAL);
-		vec3 atas = normalize((VIEW_MATRIX * vec4(0.35, 0.75, 0.55, 0.0)).xyz);
-		EMISSION = vec3(0.9) * smoothstep(0.965, 0.985, dot(r, atas));
+		EMISSION = vec3(0.85, 0.90, 1.0) * (0.8 * smoothstep(0.955, 0.985, dot(r, normalize(vec3(0.34, 0.34, 0.87)))) + 0.025 * smoothstep(0.0, 0.8, r.y));
 	} else if (jenis == 1) {
 		ALBEDO = c * 0.8;
 		ROUGHNESS = 0.25;

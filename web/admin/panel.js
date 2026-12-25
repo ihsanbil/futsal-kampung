@@ -12,6 +12,7 @@
   const BAGIAN = [
     { id: 'pembuka', ikon: 'film-strip', nama: 'Pembuka', ke: '#atas' },
     { id: 'tempat', ikon: 'soccer-ball', nama: 'Empat lapangan', ke: '.tempat' },
+    { id: 'test', ikon: 'desktop', nama: 'Versi test' },
     { id: 'penalti', ikon: 'game-controller', nama: 'Adu penalti' },
     { id: 'gocekan', ikon: 'person-simple-run', nama: 'Gocekan' },
     { id: 'mode', ikon: 'cards', nama: 'Yang bisa dimainkan' },
@@ -23,7 +24,7 @@
   ];
   const WARNA = [['c8102e', 'Merah'], ['1f5fd1', 'Biru'], ['f2b705', 'Kuning'], ['1fa34a', 'Hijau'], ['f4f4f4', 'Putih'], ['1b1b20', 'Hitam'], ['ff7a00', 'Jingga'], ['7b2fd0', 'Ungu'], ['0fb5c9', 'Toska'], ['e83e8c', 'Merah muda']];
   const SOSIAL = [{ ikon: 'tiktok', nama: 'TikTok' }, { ikon: 'instagram', nama: 'Instagram' }, { ikon: 'youtube', nama: 'YouTube' }, { ikon: 'github', nama: 'GitHub' }];
-  const KHUSUS = { janji: 'Kalimat pembuka', 'tombol-unduh': 'Tombol unduh', 'bekal-android': 'Android', 'bekal-ram': 'RAM', 'syarat-catatan': 'Catatan syarat HP', 'syarat-judul': 'Judul syarat HP', 'tombol-donasi': 'Tombol donasi', 'donasi-alasan': 'Alasan donasi', 'hitungan-kata': 'Kata setelah jumlah unduhan', 'pc-nama': 'Nama versi PC', 'pc-kapan': 'Kapan versi PC hadir', pembuat: 'Pembuat' };
+  const KHUSUS = { janji: 'Kalimat pembuka', 'tombol-unduh': 'Tombol unduh', 'bekal-android': 'Android', 'bekal-ram': 'RAM', 'syarat-catatan': 'Catatan syarat HP', 'syarat-judul': 'Judul syarat HP', 'tombol-donasi': 'Tombol donasi', 'donasi-alasan': 'Alasan donasi', 'hitungan-kata': 'Kata setelah jumlah unduhan', 'unduh-android': 'Tombol unduh Android', 'unduh-pc': 'Tombol unduh PC', 'bekal-pc': 'Windows', pembuat: 'Pembuat' };
   const namaTeks = (k, asal) => KHUSUS[k] ?? (/^mode-(\w+)-isi$/.test(k) || /^langkah-\d-isi$/.test(k) ? 'Penjelasannya'
     : /^mode-/.test(k) ? `Mode ${asal}` : /^langkah-(\d)$/.test(k) ? `Langkah ${k.slice(-1)}` : /^tempat-/.test(k) ? `Lapangan ${k.slice(-1)}`
     : /-judul$/.test(k) ? 'Judul' : /-isi$/.test(k) ? 'Keterangan' : /-(minimal|lancar)$/.test(k) ? k.replace('ram', 'RAM').replace(/^\w/, (h) => h.toUpperCase()).replace('-', ' ') : k);

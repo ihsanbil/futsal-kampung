@@ -127,7 +127,7 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 - [x] Tawaran klub, musim, penghargaan, panggilan timnas, dan pensiun
 
 ## Versi PC (Windows)
-Ditulis 25 Desember 2026. Pemilik memilih **gambar lebih bagus** sebagai yang utama. Satu proyek dan satu nomor versi untuk HP dan PC, jadi perbaikan gamenya otomatis ikut di keduanya. Di web sudah tertulis "Versi PC, segera hadir".
+Ditulis 25 Desember 2026. Pemilik memilih **gambar lebih bagus** sebagai yang utama. Satu proyek dan satu nomor versi untuk HP dan PC, jadi perbaikan gamenya otomatis ikut di keduanya. Di web sudah bisa diunduh sebagai versi test.
 
 Laptop pemilik: Lenovo IdeaPad Slim 3, tanpa kartu grafis terpisah. Jadi sasaran utamanya **bagus dan lancar di grafis bawaan prosesor** (mutu Sedang), Ultra untuk PC yang punya kartu grafis. Karena itu Tahap 0 didahulukan.
 

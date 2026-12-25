@@ -148,11 +148,13 @@ Hasil percobaan (Forward+, gang sore, 1080p, di salinan sementara): `_mutu_pc` y
 - [x] Tajam di laptop tanpa kartu grafis: mutu Sedang digambar penuh 1080 baris (dulu 83% lalu turun ke 61%), dan saat berat yang dikorbankan bayangan dulu, tidak pernah di bawah 900 baris (`settings.gd` `ISI_PC`, `lancar.gd` `TANGGA_PC`)
 - [x] Bayangan sungguhan untuk rumah, pohon, tribun, dan penonton; bayangan empat lampu di gedung (`bayang_lampu.gdshader`); pantulan pemain, bola, dan lampu di lantai gedung (`pantul.gdshader`)
 - [x] Titik hitam di kaki pemain (partikel debu) hilang, juga di HP
-- [ ] Pantulan genangan di gang, cahaya memantul antar benda, sorot lampu malam
+- [x] Gang malam: lantai tidak lagi putih menyala, tiap pemain punya empat bayangan tajam dari empat tiang lampu (`bayang_sorot.gdshader`, sama di semua mutu), jendela rumah menyala, wajah tidak lagi merah saat disorot dari belakang
+- [x] Menu: pemain berbayang sendiri dan diterangi lampu biru serta jingga seperti latarnya (`panggung.gd`, hanya PC)
+- [ ] Pantulan genangan di gang, cahaya memantul antar benda
 - [ ] Pemain: kain bertekstur dan berkerut, lubang lengan dan ujung kaus rapi, rambut lebih alami, kulit berkeringat
 - [ ] Lapangan: penonton 3D yang kena cahaya, pohon lebih rimbun, rumput dan kerikil sungguhan di pinggir, tekstur 4K
 - [x] Tepi halus tanpa gerigi (MSAA 4x), bola 4x lebih rapat (2048 x 1024)
-- [ ] Kamera: latar buram di tayangan ulang dan selebrasi, gerak cepat sedikit kabur
+- [x] Kamera selebrasi tidak tertinggal pencetak gol. Latar buram sudah dicoba dan dibuang: pemainnya ikut buram
 - [ ] Setelan Rendah (OpenGL, laptop lama), Sedang, Tinggi, Ultra; setelan awal dipilih sendiri dari kartu grafisnya, dan kalau gagal dibuka, bukaan berikutnya turun ke yang aman. Batas fps sampai 144
 
 **Tahap 1b, gerakan** (berlaku juga di HP)

@@ -29,6 +29,12 @@ func _ready() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("a9c0dc")
 	env.ambient_light_energy = 0.55
+	var tegas := Settings.pc and Settings.grafis > 0      # komputer: badan berbayang sendiri, terang-gelapnya seperti foto studio
+	if tegas:
+		env.ambient_light_energy = 0.34
+		env.tonemap_mode = Environment.TONE_MAPPER_ACES
+		env.tonemap_white = 4.0
+		env.tonemap_exposure = 1.12
 	var we := WorldEnvironment.new()
 	we.environment = env
 	lingkungan = env
@@ -36,14 +42,22 @@ func _ready() -> void:
 	var utama := DirectionalLight3D.new()
 	utama.rotation_degrees = Vector3(-34, -30, 0)
 	utama.light_color = Color("fff0dd")
-	utama.light_energy = 1.05
+	utama.light_energy = 1.75 if tegas else 1.05
+	if tegas:
+		utama.rotation_degrees = Vector3(-38, -42, 0)
+		utama.shadow_enabled = true
+		utama.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		utama.directional_shadow_max_distance = 12.0
+		utama.shadow_bias = 0.03
+		utama.shadow_normal_bias = 0.6
+		utama.shadow_blur = 1.6
 	add_child(utama)
 	# dua cahaya tepi, biru dari kiri belakang dan jingga dari kanan belakang
 	for it in [[Vector3(-28, 128, 0), Color("38c8ff"), 0.95], [Vector3(-28, -128, 0), Color("ff8a4a"), 0.85]]:
 		var l := DirectionalLight3D.new()
 		l.rotation_degrees = it[0]
 		l.light_color = it[1]
-		l.light_energy = it[2]
+		l.light_energy = it[2] * (1.7 if tegas else 1.0)
 		l.light_specular = 0.12      # tanpa bayangan, kilap belakang menembus sampai pangkal hidung
 		add_child(l)
 	cam = Camera3D.new()

@@ -208,10 +208,10 @@ func _ready() -> void:
 	if mode == "laga":
 		kartu = Kartu.new(self)
 		wasit = Wasit.new(self)
-	if Bayang.perlu() or (Settings.bayangan > 0 and not Lapangan.Medan.aktif):      # di gedung empat lampu, jadi bayangannya selalu ada
+	if Bayang.perlu() or (Settings.bayangan > 0 and cfg.get("lapangan") != "gang"):      # selain sore: empat lampu, jadi bayangannya selalu ada
 		var by := Bayang.new()
 		add_child(by)
-		by.siapkan((semua + (wasit.orang if wasit != null else [])).map(func(p) -> Node3D: return p.model), ball, String(cfg.get("lapangan", "arena")))
+		by.siapkan((semua + (wasit.orang if wasit != null else [])).map(func(p) -> Node3D: return p.model), ball, String(cfg.get("lapangan", "arena")), Lapangan.lampu_malam())
 	_siapkan_mabar()
 	_siapkan_berdua()
 	if cfg.has("satu"):
@@ -3313,6 +3313,7 @@ func _update_camera(dt: float) -> void:
 	var liat: Vector3
 	var fov := 36.0
 	var laju := 3.4
+	var laju_liat := 0.0
 	if state == "kartu" and kartu.kini.has("arah"):
 		var hk: Array = kartu.letak_kamera(_pos(kartu.kini["p"]), kartu.kini["arah"], kartu.kini["sisi"], _t - kartu.kini["mulai"])
 		pos = hk[0]
@@ -3327,6 +3328,7 @@ func _update_camera(dt: float) -> void:
 		pos = c + Vector3(sin(a) * 5.0, 1.55, cos(a) * 5.0)
 		fov = 40.0
 		laju = 2.6
+		laju_liat = lerpf(2.6, 7.0, smoothstep(0.75, 1.8, state_t))      # ia masih berlari: pandangan tidak boleh tertinggal
 	elif state == "end" and celebrate_p != null:
 		var c2 := _pos(celebrate_p)
 		liat = c2 + Vector3(0, 1.2, 0)
@@ -3390,7 +3392,7 @@ func _update_camera(dt: float) -> void:
 			pos += Vector3(0, 1.6, 2.2)
 	var k := 1.0 - exp(-dt * laju)
 	_cam_pos = _cam_pos.lerp(pos, k)
-	_cam_liat = _cam_liat.lerp(liat, k)
+	_cam_liat = _cam_liat.lerp(liat, 1.0 - exp(-dt * maxf(laju, laju_liat)))
 	_cam_fov = lerpf(_cam_fov, fov, k)
 	guncang = maxf(0.0, guncang - dt * 2.2)
 	var g := guncang * guncang * 0.16

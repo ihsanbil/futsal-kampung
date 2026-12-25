@@ -306,8 +306,10 @@ static func _lantai_semen(parent: Node, malam: bool) -> void:
 	m.set_shader_parameter("langit", LANGIT_SORE)
 	if malam:
 		m.set_shader_parameter("terang_langit", 0.10)
-		m.set_shader_parameter("siluet", Color("2b2622"))
-		m.set_shader_parameter("genangan", 0.5)
+		m.set_shader_parameter("siluet", Color("5a5148"))
+		m.set_shader_parameter("genangan", 0.32)
+		m.set_shader_parameter("sorot", 1.0)
+		m.set_shader_parameter("lampu", PackedVector3Array(lampu_malam().map(func(l: Array) -> Vector3: return l[0])))
 	for it in [[Vector2(48, 28), Vector3.ZERO, 48, 28], [Vector2(1000, 486), Vector3(0, 0, -257), 0, 0], [Vector2(1000, 486), Vector3(0, 0, 257), 0, 0], [Vector2(476, 28), Vector3(-262, 0, 0), 0, 0], [Vector2(476, 28), Vector3(262, 0, 0), 0, 0]]:
 		var mi := MeshInstance3D.new()
 		var pm := PlaneMesh.new()
@@ -580,7 +582,7 @@ static func _umbul(tk: Tukang, a: Vector3, b: Vector3, turun: float, n := 26, me
 		tk.tiga(p, q, (p + q) * 0.5 + Vector3(0, -0.48, 0.05), w)
 	tk.bahan = lama
 
-static func _rumah(tk: Tukang, x: float, z: float, w: float, h: float, dalam: float, hadap: float, tembok: Color, genteng: Color, kusen: Color) -> void:
+static func _rumah(tk: Tukang, x: float, z: float, w: float, h: float, dalam: float, hadap: float, tembok: Color, genteng: Color, kusen: Color, nyala: Tukang = null) -> void:
 	tk.kotak(Vector3(w, h, dalam), Vector3(x, h * 0.5, z), tembok)
 	tk.kotak(Vector3(w + 0.04, 0.5, dalam + 0.04), Vector3(x, 0.25, z), tembok.darkened(0.45))
 	tk.atap(Vector3(x, h - 0.08, z), w + 0.9, dalam + 1.3, 1.5, genteng)
@@ -589,6 +591,11 @@ static func _rumah(tk: Tukang, x: float, z: float, w: float, h: float, dalam: fl
 	tk.benda(KAYU, Vector3(0.78, 1.85, 0.12), Vector3(x - w * 0.12, 0.95, f), kusen.darkened(0.35))
 	for dx in [-0.36, 0.24]:
 		tk.benda(KAYU, Vector3(1.15, 1.05, 0.08), Vector3(x + w * dx, 1.55, f), kusen)
+		if nyala != null and fposmod(x * 1.7 + dx * 5.0, 3.0) < 2.2:      # malam: orang rumahnya masih bangun, tirainya diterangi dari dalam
+			for k in [-1.0, 1.0]:
+				nyala.kotak(Vector3(0.42, 0.85, 0.12), Vector3(x + w * dx + k * 0.26, 1.55, f), Color("e8a95a") if k * dx > 0.0 else Color("f2c078"), Basis.IDENTITY, 0.8)
+				tk.benda(KAYU, Vector3(0.42, 0.035, 0.14), Vector3(x + w * dx + k * 0.26, 1.62, f), kusen)
+			continue
 		tk.benda(BESI, Vector3(0.42, 0.85, 0.12), Vector3(x + w * dx - 0.26, 1.55, f), Color("3a4650") if fposmod(x, 2.0) < 1.2 else Color("e8c98a"))
 		tk.benda(BESI, Vector3(0.42, 0.85, 0.12), Vector3(x + w * dx + 0.26, 1.55, f), Color("333e48") if fposmod(x, 2.0) < 1.2 else Color("dcb878"))
 	# teras: atap seng kecil dan dua tiang
@@ -862,7 +869,7 @@ static func _kampung(parent: Node, q: int, malam := false) -> void:
 		var t: Tukang = tk if s < 0.0 else tk2
 		for it in [[-27.0, 7.6, 0], [-17.5, 7.2, 1], [-6.5, 6.2, 2], [18.2, 7.4, 3], [27.5, 7.6, 4]]:
 			var k: int = it[2]
-			_rumah(t, it[0] * -s, s * (HZ + 11.5 + 0.7 * (k % 2)), it[1], 3.0 + 0.2 * (k % 3), 5.4, -s, tembok[(k + (2 if s > 0.0 else 0)) % 6], genteng[k % 4], kusen[k % 4])
+			_rumah(t, it[0] * -s, s * (HZ + 11.5 + 0.7 * (k % 2)), it[1], 3.0 + 0.2 * (k % 3), 5.4, -s, tembok[(k + (2 if s > 0.0 else 0)) % 6], genteng[k % 4], kusen[k % 4], nyala if malam and s < 0.0 else null)
 		var x := -40.0      # deret belakang: hanya atap yang mengintip
 		while x < 40.0:
 			var w := rng.randf_range(7.0, 10.0)
@@ -1295,6 +1302,14 @@ static func _berkas_sore(parent: Node, q: int) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 
+## Letak lampu sorot malam dan titik yang disinarinya: [lampu, titik], tiang belakang dulu.
+static func lampu_malam() -> Array:
+	var out := []
+	for z in [-1.0, 1.0]:
+		for x in [-1.0, 1.0]:
+			out.append([Vector3(x * (HX - 3.5), 7.8, z * (HZ + 2.0 + (1.2 if z > 0.0 else 0.0))), Vector3(x * 6.5, 0.0, -z * 1.5)])
+	return out
+
 ## Turnamen malam: empat tiang bambu dengan dua lampu sorot, kerucut cahaya berdebu, dan silau lembut di lampunya.
 static func _tiang_sorot(parent: Node, tk: Tukang, nyala: Tukang, q: int) -> void:
 	var st := SurfaceTool.new()
@@ -1315,15 +1330,13 @@ static func _tiang_sorot(parent: Node, tk: Tukang, nyala: Tukang, q: int) -> voi
 				nyala.kotak(Vector3(0.40, 0.28, 0.02), l + b * Vector3(0, 0, -0.095), Color(1.0, 0.95, 0.84), b, 1.0)
 			var s := SpotLight3D.new()
 			s.light_color = Color("ffe6c2")         # kira-kira 4700 K
-			s.light_energy = 24.0
+			s.light_energy = 12.5 if z < 0.0 else 7.0      # tiang belakang lebih kuat: tepi badan menyala dan bayangannya jatuh ke arah kamera
 			s.add_to_group("lampu_sorot")
 			s.spot_range = 34.0
 			s.spot_angle = 58.0
 			s.spot_attenuation = 0.75
 			s.spot_angle_attenuation = 0.7
-			s.shadow_enabled = z < 0.0 and Settings.bayangan == 2 and not Bayang.perlu()     # dua bayangan bersilang sudah cukup terbaca
-			s.shadow_blur = 0.8
-			s.shadow_opacity = 0.85
+			s.shadow_enabled = false      # empat bayangannya digambar bayang.gd: lebih tajam daripada peta bayangan lampu selebar ini, dan jauh lebih ringan
 			s.position = atas + Vector3(0, 0.2, 0)
 			s.basis = Basis.looking_at(bidik - s.position, Vector3.UP)
 			parent.add_child(s)

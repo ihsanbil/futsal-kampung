@@ -25,6 +25,8 @@ uniform float tepi_air : hint_range(0.01, 0.4) = 0.10;         // lebar peraliha
 uniform float riak : hint_range(0.0, 1.0) = 0.25;
 uniform vec3 siluet : source_color = vec3(0.16, 0.11, 0.075);  // rumah dan pohon yang terpantul
 uniform float terang_langit : hint_range(0.0, 3.0) = 1.0;
+uniform float sorot : hint_range(0.0, 1.0) = 0.0;               // malam: lampu tiang tampak di genangan
+uniform vec3 lampu[4];
 group_uniforms tekstur;
 uniform sampler2D halus_a : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D halus_n : filter_linear_mipmap, repeat_enable;
@@ -127,7 +129,7 @@ void fragment() {
 	float dalam_air = pt.r - muka - (1.0 - n1.a) * 0.02;
 	float lembap = smoothstep(-tepi_air * 1.8, 0.0, dalam_air) * step(0.001, genangan);
 	float basah = smoothstep(0.0, tepi_air, dalam_air) * step(0.001, genangan);
-	c *= mix(1.0, 0.50, lembap);                               // semen basah lebih gelap
+	c *= mix(1.0, 0.50 + 0.14 * sorot, lembap);                // semen basah lebih gelap
 	kasar = mix(kasar, 0.34, lembap * 0.8);
 
 	// normal: butir halus + retakan, lalu rata di bawah muka air
@@ -154,6 +156,17 @@ void fragment() {
 		lg = mix(lurus(siluet), lg, smoothstep(atap - 0.02, atap + 0.02, r.y));
 		float fres = 0.03 + 0.97 * pow(1.0 - clamp(dot(-v, nd), 0.0, 1.0), 4.0);
 		EMISSION = lg * mix(0.12, 1.0, fres) * basah;
+		if (sorot > 0.0) {
+			// jendela rumah yang menyala, memanjang ke bawah di air
+			float sel = uvl.x * 46.0;
+			float nyala = step(0.62, fract(sin(floor(sel) * 78.233) * 43758.5)) * smoothstep(0.5, 0.15, abs(fract(sel) - 0.5) * 1.6);
+			vec3 kilau = vec3(1.0, 0.62, 0.28) * nyala * smoothstep(0.01, 0.09, r.y) * smoothstep(0.36, 0.14, r.y) * 0.22;
+			for (int i = 0; i < 4; i++) {
+				float s = max(dot(r, normalize(lampu[i] - vec3(p.x, 0.0, p.y))), 0.0);
+				kilau += vec3(1.0, 0.90, 0.74) * (pow(s, 2200.0) * 5.0 + pow(s, 160.0) * 0.30 + pow(s, 14.0) * 0.035);
+			}
+			EMISSION += kilau * sorot * basah;
+		}
 	}
 	ALBEDO = balik(ALBEDO);
 	EMISSION = balik(EMISSION);

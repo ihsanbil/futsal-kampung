@@ -28,13 +28,19 @@ func isi() -> void:
 	_baris(v, "Penonton", [0, 1, 2], ["Sedikit", "Sedang", "Ramai"], "penonton")
 	_baris(v, "Detail dan cahaya", [0, 1], ["Sederhana", "Penuh"], "quality")
 	_baris(v, "Penghalus tepi", [false, true], ["Mati", "Nyala"], "halus_tepi")
-	_baris(v, "Ikuti kemampuan HP", [false, true], ["Mati", "Nyala"], "otomatis")
-	_baris(v, "Hemat baterai di menu", [false, true], ["Mati", "Nyala"], "hemat_baterai")
+	_baris(v, "Ikuti kemampuan %s" % PC.alat(), [false, true], ["Mati", "Nyala"], "otomatis")
+	if PC.aktif:
+		pilihan(v, "Layar penuh (F11)", ["Tidak", "Ya"], int(Settings.layar_penuh), func(i: int) -> void:
+			Settings.layar_penuh = i == 1
+			Settings.save_settings()
+			PC.pasang_layar())
+	else:
+		_baris(v, "Hemat baterai di menu", [false, true], ["Mati", "Nyala"], "hemat_baterai")
 	var lebar := minf(w - TEPI * 2.0 - 706, 420.0)
-	var k := panel(Rect2(w - TEPI - lebar, 152, lebar, 0), "HP ini", {}, 8)
+	var k := panel(Rect2(w - TEPI - lebar, 152, lebar, 0), "%s ini" % (PC.alat().capitalize() if PC.aktif else "HP"), {}, 8)
 	_ukur = paragraf("", 18, UI.KAIN)
 	k.add_child(_ukur)
-	var b := UI.button("Pilihkan yang pas buat HP ini", UI.CABAI, Vector2(0, 56), 19)
+	var b := UI.button("Pilihkan yang pas buat %s ini" % PC.alat(), UI.CABAI, Vector2(0, 56), 19)
 	b.pressed.connect(_uji)
 	k.add_child(b)
 	k.add_child(paragraf("Kalau laga berat, gambar otomatis diringankan sebentar lalu dinaikkan lagi.", 16))
@@ -79,7 +85,7 @@ func _uji() -> void:
 	if _menguji:
 		return
 	_menguji = true
-	var duga: int = Jaga.anjuran(RenderingServer.get_video_adapter_name(), float(OS.get_memory_info().get("physical", 0)) / 1e9)
+	var duga: int = PC.anjuran(RenderingServer.get_video_adapter_name()) if PC.aktif else Jaga.anjuran(RenderingServer.get_video_adapter_name(), float(OS.get_memory_info().get("physical", 0)) / 1e9)
 	var vp := get_viewport()
 	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), true)
 	Engine.max_fps = 60

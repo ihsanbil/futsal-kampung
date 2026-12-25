@@ -221,7 +221,7 @@ func _bawah() -> void:
 		k.add_child(tulisan("P%d" % (i + 1), 24, [UI.KUNYIT, UI.CABAI][i], true))
 		var t := kolom(0)
 		var ada: bool = i == 0 or al[1] >= 0
-		t.add_child(tulisan(("Layar sentuh" if al[0] < 0 else "Stik") if i == 0 else ("Stik" if ada else "Belum ada stik"), 16))
+		t.add_child(tulisan((("Papan ketik" if PC.aktif else "Layar sentuh") if al[0] < 0 else "Stik") if i == 0 else ("Stik" if ada else "Belum ada stik"), 16))
 		t.add_child(tulisan("Siap" if i == 0 or _siap2 else ("Tekan %s" % Pad.nama_tombol("A", al[1]) if ada else "Sambungkan dulu"), 15, UI.DAUN if i == 0 or _siap2 else UI.EMAS))
 		k.add_child(t)
 		b.add_child(k)

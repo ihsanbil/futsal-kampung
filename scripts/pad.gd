@@ -1,9 +1,10 @@
 extends CanvasLayer
 ## Stik sungguhan (Bluetooth atau USB). Begitu dipakai, tombol layar di laga berganti petunjuk tombol stik dan
 ## menu bisa dipilih dengan arah dan A. Begitu layar disentuh, semuanya kembali seperti biasa.
+## Di komputer, menu juga bisa dipilih dengan tombol panah, Enter, dan Esc (`papan`).
 ## Baru dianggap ada saat ditekan, bukan saat tersambung: di beberapa HP sensor sidik jari terbaca sebagai stik.
 
-signal kembali             # tombol B di menu
+signal kembali             # tombol B atau Esc di menu
 
 const UI = preload("res://scripts/ui.gd")
 const Stik = preload("res://scripts/stik.gd")
@@ -12,6 +13,7 @@ const GRUP := "pilihan"    # tombol dan kolom menu yang bisa dipilih
 var aktif := false
 var ps := false            # tombolnya bergambar silang, kotak, segitiga
 var tangkap := Callable()  # layar Atur sedang menunggu satu tombol untuk dijadikan fungsi baru
+var papan := false         # menu sedang dipilih dengan papan ketik
 var _alat := -1
 var _kotak := Rect2()      # tempat pilihan terakhir; menu sering ditata ulang dan pilihannya harus tetap
 var _bingkai := Control.new()
@@ -46,8 +48,10 @@ func menu() -> Array:
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
-		if e.pressed and aktif:
+		if e.pressed and (aktif or papan):
 			_mati()
+	elif e is InputEventKey:
+		_ketik(e)
 	elif e is InputEventJoypadButton and e.pressed or e is InputEventJoypadMotion and absf(e.axis_value) > 0.5 and (e.axis < JOY_AXIS_TRIGGER_LEFT or e.axis_value > 0.0):
 		if not aktif:
 			_nyala(e.device)
@@ -72,8 +76,29 @@ func _input(e: InputEvent) -> void:
 				kembali.emit()
 			get_viewport().set_input_as_handled()
 
+## Panah pertama hanya menampilkan pilihannya; berikutnya digerakkan Godot sendiri lewat ui_up dan kawan-kawan.
+func _ketik(e: InputEventKey) -> void:
+	if not PC.aktif or not e.pressed or menu().is_empty():
+		return
+	var f := get_viewport().gui_get_focus_owner()
+	var mengetik := f is LineEdit and (f as LineEdit).is_editing()
+	if e.keycode == KEY_ESCAPE:
+		if mengetik:
+			f.unedit()
+		else:
+			Suara.main("klik", 0.5)
+			kembali.emit()
+		get_viewport().set_input_as_handled()
+	elif not mengetik and not papan and e.keycode in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ENTER, KEY_KP_ENTER, KEY_TAB]:
+		papan = true
+		get_viewport().set_input_as_handled()
+
+func lepas() -> void:
+	_mati()
+
 func _nyala(alat: int) -> void:
 	aktif = true
+	papan = false
 	_alat = alat
 	var n := Input.get_joy_name(alat).to_lower()
 	ps = _ps(n)
@@ -83,6 +108,7 @@ static func _ps(n: String) -> bool:
 
 func _mati() -> void:
 	aktif = false
+	papan = false
 	_alat = -1
 	for c in get_tree().get_nodes_in_group(GRUP):
 		if c is BaseButton:
@@ -90,7 +116,7 @@ func _mati() -> void:
 	_bingkai.queue_redraw()
 
 func _process(_dt: float) -> void:
-	if not aktif:
+	if not aktif and not papan:
 		return
 	_bingkai.queue_redraw()
 	var isi := menu()
@@ -115,7 +141,7 @@ func _pilih(isi: Array) -> Control:
 
 func _gambar() -> void:
 	var f := get_viewport().gui_get_focus_owner()
-	if not aktif or f == null or not f.is_in_group(GRUP) or not f.is_visible_in_tree():
+	if not (aktif or papan) or f == null or not f.is_in_group(GRUP) or not f.is_visible_in_tree():
 		return
 	var sb := StyleBoxFlat.new()
 	sb.draw_center = false

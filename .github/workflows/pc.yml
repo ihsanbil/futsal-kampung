@@ -1,0 +1,83 @@
+name: Coba di Windows
+
+# Merakit berkas Windows lalu membukanya di mesin Windows sungguhan. Hasilnya untuk dicoba pemilik, bukan rilis.
+on:
+  push:
+    branches: ["claude/**"]
+    paths: [".github/workflows/pc.yml", "scripts/pc.gd", "export_presets.cfg"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pc-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_TAG: "4.5.1-stable"
+
+jobs:
+  rakit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Simpan Godot di cache
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-pc-${{ env.GODOT_TAG }}
+      - name: Pasang Godot dan template Windows
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          mkdir -p ~/godot && cd ~/godot
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_TAG}"
+          curl -fsSL -o godot.zip "${base}/Godot_v${GODOT_TAG}_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip
+          mv Godot_v${GODOT_TAG}_linux.x86_64 godot
+          curl -fsSL -o templates.tpz "${base}/Godot_v${GODOT_TAG}_export_templates.tpz"
+          tpl=~/.local/share/godot/export_templates/${GODOT_TAG/-/.}
+          mkdir -p "$tpl"
+          unzip -q -j templates.tpz templates/version.txt templates/windows_release_x86_64.exe templates/windows_debug_x86_64.exe -d "$tpl"
+          rm templates.tpz
+      - name: Rakit
+        run: |
+          set -e
+          export PATH="$HOME/godot:$PATH"
+          godot --headless --path . --import 2>&1 | tail -n 3 || true
+          mkdir -p build/windows
+          godot --headless --path . --export-release Windows "build/windows/FUTSAL 27.exe" 2>&1 | grep -iE "error|DONE" | tail -n 5 || true
+          test "$(stat -c %s 'build/windows/FUTSAL 27.exe')" -gt 200000000
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FUTSAL-27-Windows-percobaan
+          path: build/windows/
+          retention-days: 30
+          if-no-files-found: error
+
+  buka:
+    needs: rakit
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/pc
+      - uses: actions/download-artifact@v4
+        with:
+          name: FUTSAL-27-Windows-percobaan
+          path: game
+      - name: Buka, pencet beberapa tombol, dan foto layarnya
+        shell: pwsh
+        run: ./tools/pc/buka.ps1 "game/FUTSAL 27.exe" foto
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: foto-windows
+          path: foto/
+          retention-days: 14

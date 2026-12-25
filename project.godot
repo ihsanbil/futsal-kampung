@@ -23,6 +23,7 @@ Data="*res://scripts/data.gd"
 Suara="*res://scripts/suara.gd"
 Mabar="*res://scripts/mabar.gd"
 Pad="*res://scripts/pad.gd"
+PC="*res://scripts/pc.gd"
 
 [display]
 

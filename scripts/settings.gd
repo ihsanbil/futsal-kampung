@@ -38,6 +38,7 @@ var kam_tinggi := 0       # -5 sampai 5
 var kam_jarak := 0
 var kam_sudut := 0
 var show_fps := false
+var layar_penuh := true   # hanya di komputer, F11
 var nama_pemain := 1       # nama di atas kepala: 0 mati, 1 pemain aktif, 2 timku, 3 semua
 var level := 1             # kepintaran lawan: 0 mudah, 1 normal, 2 sulit
 var half_minutes := 3     # lama satu babak: 2, 3 atau 5 menit
@@ -123,6 +124,7 @@ func load_settings() -> void:
 		set(k, clampi(int(c.get_value("main", k, get(k))), 0, 3))
 	ulangan = bool(c.get_value("main", "ulangan", true))
 	show_fps = bool(c.get_value("main", "show_fps", false))
+	layar_penuh = bool(c.get_value("main", "layar_penuh", true))
 	nama_pemain = clampi(int(c.get_value("main", "nama_pemain", 1)), 0, 3)
 	level = clampi(int(c.get_value("main", "level", 1)), 0, 2)
 	half_minutes = int(c.get_value("main", "half_minutes", 3))
@@ -155,6 +157,7 @@ func save_settings() -> void:
 	c.set_value("main", "komentar", komentar)
 	c.set_value("main", "komentar_ramai", komentar_ramai)
 	c.set_value("main", "show_fps", show_fps)
+	c.set_value("main", "layar_penuh", layar_penuh)
 	c.set_value("main", "nama_pemain", nama_pemain)
 	c.set_value("main", "level", level)
 	c.set_value("main", "half_minutes", half_minutes)

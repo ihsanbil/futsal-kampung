@@ -305,7 +305,7 @@ func _process(dt: float) -> void:
 		return
 	_bar.value = lerpf(_bar.value, 1.0 if siap else 0.35, 1.0 - exp(-dt * 3.0))
 	if siap:
-		_ket.text = "Ketuk untuk mulai" if not Pad.aktif else "Tekan tombol apa saja"
+		_ket.text = "Ketuk untuk mulai" if not (Pad.aktif or PC.ketik) else "Tekan tombol apa saja"
 		_ket.add_theme_color_override("font_color", UI.DAUN)
 		if _t > LAMA:
 			_akhiri()

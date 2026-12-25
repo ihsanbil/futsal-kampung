@@ -93,6 +93,11 @@ var _pad_lalu := false
 func pakai_pad() -> bool:
 	return pad1.alat >= 0 if pad2 != null else Pad.aktif
 
+## Pemain 1 memakai papan ketik: tombol layar diganti petunjuk huruf. Letaknya seperti di papan ketik, dari pojok kanan bawah.
+const TUTS := {"tendang": ["J", Vector2(256, 58)], "oper": ["K", Vector2(166, 58)], "terobos": ["L", Vector2(76, 58)], "gocek": ["I", Vector2(166, 136)], "lari": ["Shift", Vector2(346, 58)]}
+func pakai_ketik() -> bool:
+	return PC.ketik and not pakai_pad()
+
 # Main berdua di satu HP: tiap orang punya stik sendiri, atau pemain 1 memakai layar sentuh.
 var pad2 = null
 var joy2 := Vector2.ZERO
@@ -332,6 +337,8 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventScreenTouch:
 		var e: InputEventScreenTouch = event
+		if pakai_ketik() and e.device == InputEvent.DEVICE_ID_EMULATION and not (e.pressed and (pause_rect().grow(10).has_point(e.position) or (game != null and game.state in ["ulang", "kartu"]))):
+			return      # klik tetikus bukan jempol
 		if e.pressed:
 			if pause_rect().grow(10).has_point(e.position):
 				jeda_ditekan.emit()
@@ -398,6 +405,7 @@ func _input(event: InputEvent) -> void:
 		elif ke.pressed and ke.physical_keycode in [KEY_Y, KEY_H, KEY_U, KEY_O]:
 			aksi_tekan.emit({KEY_Y: "gocek_atas", KEY_H: "gocek_bawah", KEY_U: "gocek_kiri", KEY_O: "gocek_kanan"}[ke.physical_keycode])
 		elif ke.pressed and ke.physical_keycode == KEY_ESCAPE:
+			get_viewport().set_input_as_handled()      # kalau tidak, menu jeda yang baru terbuka langsung ditutup lagi oleh Pad
 			jeda_ditekan.emit()
 
 func _text(t: String, pos: Vector2, sz: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0, tepi := true) -> void:
@@ -483,7 +491,7 @@ func _perbarui_lapis(dt: float) -> void:
 				_papan_skor(kk)
 				_peta(kk))
 		_stik_l = _lapis(func(kk: float) -> void:
-			if _main() and not pakai_pad():
+			if _main() and not pakai_pad() and not pakai_ketik():
 				_stik(kk * besar("stik")))
 		_tombol_l = _lapis(func(kk: float) -> void:
 			if _main():
@@ -501,12 +509,12 @@ func _perbarui_lapis(dt: float) -> void:
 		_tanda_papan = papan
 		_papan_t = 0.0
 		_papan_l.queue_redraw()
-	var stik := [_main(), pakai_pad(), size, Settings.button_scale, joy, joy_active, _joy_center]
+	var stik := [_main(), pakai_pad(), pakai_ketik(), size, Settings.button_scale, joy, joy_active, _joy_center]
 	if stik != _tanda_stik:
 		_tanda_stik = stik
 		_stik_l.queue_redraw()
 	# sentuhan, ganti pemain, dan pindah bola langsung terlihat; denyut warnanya cukup 20 kali sedetik
-	var tombol := [_main(), size, Settings.button_scale, _down.duplicate(), _gocek_idx, game.human, game.ball.holder, pad1._turun.size(), pakai_pad(), game.orang2]
+	var tombol := [_main(), size, Settings.button_scale, _down.duplicate(), _gocek_idx, game.human, game.ball.holder, pad1._turun.size(), pakai_pad(), pakai_ketik(), game.orang2]
 	if tombol != _tanda_tombol or _tombol_t > 0.05:
 		_tanda_tombol = tombol
 		_tombol_t = 0.0
@@ -771,6 +779,8 @@ func _tombol(kk: float) -> void:
 	var lawan = game.ball.holder
 	var rawan: bool = bertahan and lawan != null and lawan.team != game.timku and not game.ball.in_hands and \
 		game.flat_dist(game.human.global_position, lawan.global_position) < 3.0 and game.dari_belakang(game.human, lawan)
+	var ketik := pakai_ketik()
+	var sk := clampf(size.y / 720.0, 0.75, 1.6)
 	for n in BTN:
 		if n == "gocek" and not ada_gocek():
 			continue
@@ -823,6 +833,9 @@ func _tombol(kk: float) -> void:
 			col = UI.CABAI.lerp(Color("ff8a00"), 0.5 + 0.5 * sin(_clock * 9.0))
 			teks = "GELEDEK"
 			nyala = 0.85
+		if ketik:
+			_tuts(TUTS[n][0], size - TUTS[n][1] * sk, sk, teks, col, nyala, tekan, mati)
+			continue
 		var turun := Vector2(0, 5 * kk) if tekan else Vector2.ZERO
 		_kaca_bulat(c + turun * 0.4, r, kk, col, maxf(nyala, 0.75 if tekan and not mati else 0.14), mati)
 		_tengah(teks, c + turun * 0.4, int(r * (0.31 if teks.length() > 6 else 0.36)), fg)
@@ -832,11 +845,26 @@ func _tombol(kk: float) -> void:
 	# semangat warga mengelilingi tombol tembak
 	var ct := btn_center("tendang")
 	var rt := btn_radius("tendang") + 11 * kk
+	if ketik:
+		ct = size - (TUTS["tendang"][1] + Vector2(0, 78)) * sk      # di atas huruf J, supaya tidak menutupinya
+		rt = 22.0 * sk
 	if game.mode == "laga":
 		_cincin(ct, rt, Color(0.08, 0.12, 0.18, 0.5), 8.0 * kk)
 		if game.semangat[game.timku] > 0.01:
 			# sesudah geledek terpakai, sorakan tetap menambah napas pemain
 			_ci.draw_arc(ct, rt, -PI / 2, -PI / 2 + TAU * game.semangat[game.timku], 64, Color("ffb21a") if not game.geledek_pakai[game.timku] else Color("3ecf6e"), 5.0 * kk, true)
+
+## Satu tuts papan ketik; fungsinya tertulis di kartu gelap yang sama supaya terbaca di lantai terang.
+func _tuts(huruf: String, c: Vector2, sk: float, teks: String, col: Color, nyala: float, tekan: bool, mati: bool) -> void:
+	var kartu := Rect2(c - Vector2(40, 34) * sk, Vector2(80, 68) * sk)
+	_kotak(kartu, Color(0.05, 0.08, 0.13, 0.66), 10.0 * sk, 0)
+	var u := Vector2(38.0 if huruf.length() == 1 else 62.0, 34.0) * sk
+	var o := c + Vector2(0, (-10.0 + (2.0 if tekan else 0.0)) * sk)
+	if not tekan:
+		_kotak(Rect2(o - u * 0.5 + Vector2(0, 3.5 * sk), u), Color(1, 1, 1, 0.28), 7.0 * sk, 0)
+	_kotak(Rect2(o - u * 0.5, u), Color("e9edf3").lerp(col, maxf(nyala, 0.9 if tekan and not mati else 0.0)) * Color(1, 1, 1, 0.35 if mati else 1.0), 7.0 * sk, 0)
+	_tengah(huruf, o, int(19.0 * sk), Color("141a24") if nyala < 0.5 and not tekan else Color.WHITE)
+	_tengah(teks, c + Vector2(0, 21.0 * sk), int((12.0 if teks.length() < 9 else 10.5) * sk), Color(1, 1, 1, 0.45 if mati else 1.0))
 
 ## Bilah tenaga melengkung di sisi pemain, dengan angka persennya.
 func _tenaga(kk: float, isi: float, nama: String, siapa) -> void:

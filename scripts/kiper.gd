@@ -73,7 +73,13 @@ func _satu(gk, t: int, dt: float) -> void:
 	var ancam := false
 	if ball.holder == null and bv.x * s < -4.0:
 		var di_gawang := ramal(b, bv, gx)
-		if di_gawang.x >= 0.0 and di_gawang.x < 1.6 and absf(di_gawang.z) < m.GOAL_HW + 0.35 and di_gawang.y < m.GOAL_H + 0.3:
+		# Bola lambung dari jauh melayang lebih dari 1,6 detik: tetap ancaman sejak awal kalau
+		# lintasannya masuk mulut gawang dan akan lewat di atas bahu kiper yang sedang maju.
+		# Tanpa ini kiper diam di depan lalu bola melambung melewati kepalanya.
+		var di_kiper := ramal(b, bv, gk.global_position.x)
+		var lambung: bool = di_kiper.x >= 0.0 and di_kiper.y > 1.5
+		var jendela := 3.2 if lambung and not penalti else 1.6
+		if di_gawang.x >= 0.0 and di_gawang.x < jendela and absf(di_gawang.z) < m.GOAL_HW + 0.35 and di_gawang.y < m.GOAL_H + 0.3:
 			ancam = true
 			_hadang(gk, t, s, k, b, bv, penalti, dt)
 	if ancam:
@@ -176,6 +182,13 @@ func _hadang(gk, t: int, s: float, k: Dictionary, b: Vector3, bv: Vector3, penal
 		return
 	if k["t"] < k["reaksi"]:
 		gk.move_dir = gk.move_dir * 0.8
+		gk.face_toward(b)
+		return
+	# bola akan lewat di atas bahu dan masih lama sampainya: mundur ke garis gawang sambil
+	# menyelaraskan badan dengan titik jatuhnya, lalu tangkap di bawah mistar
+	if not penalti and r.y > 1.55 and r.x > LAMA_TERBANG:
+		var garis := Vector3(-m.HX * s + s * 0.45, 0, clampf(r.z, -1.25, 1.25))
+		geser(gk, garis, 1.0, m.flat_dist(garis, gk.global_position) > 1.2)
 		gk.face_toward(b)
 		return
 	if absf(perlu) < 0.42:

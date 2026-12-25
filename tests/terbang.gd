@@ -73,11 +73,56 @@ func _ready() -> void:
 			await get_tree().process_frame
 		for i in 20:
 			await get_tree().process_frame
+	# Bola lambung dari tengah lapangan: melayang sekitar dua detik, kiper harus mundur dan menangkapnya,
+	# bukan diam di depan lalu kebobolan lewat atas kepala.
+	var lambung_ditepis := 0
+	var lambung_n := 20
+	for ke in lambung_n:
+		gk.stun = 0.0
+		gk.dive_t = 0.0
+		m.penalti_t = 0.0
+		var b2 := Vector3(rng.randf_range(-2.0, 2.0), 0.11, rng.randf_range(-2.0, 2.0))
+		var tp2: Vector3 = m.kiper._tempat(b2, -m.HX, 1.0)
+		gk.taruh(tp2, (b2 - tp2).normalized())
+		m.ball.holder = null
+		m.ball.in_hands = false
+		# seperti tembakan tenaga kecil dari tengah: pelan, melambung tinggi di atas kiper, turun masuk gawang
+		var tuju2 := Vector3(-m.HX, rng.randf_range(0.2, 1.1), rng.randf_range(-1.2, 1.2))
+		var laju2 := rng.randf_range(14.0, 16.5)
+		var jarak2 := Vector2(tuju2.x - b2.x, tuju2.z - b2.z).length()
+		var lama: float = -log(maxf(0.1, 1.0 - jarak2 * m.ball.linear_damp / laju2)) / m.ball.linear_damp
+		for i in 220:
+			for q in m.players:
+				if q != gk:
+					q.stun = 1.0
+					q.global_position = Vector3(9.0 - q.role * 0.5, 0, -9 if q.team == 0 else 9)
+			m.state = "play"
+			if i < 14:
+				m.ball.place(b2)
+			elif i == 14:
+				var redam: float = m.ball.linear_damp
+				var f := (1.0 - exp(-lama * redam)) / redam
+				var v := Vector3((tuju2.x - b2.x) / f, (tuju2.y - b2.y + 4.9 * lama * lama) / f, (tuju2.z - b2.z) / f)
+				m.ball.kick(v, m.team_players[1][4])
+			elif i > 16:
+				if m.ball.holder == gk or m.kiper._t[0].get("selesai", false):
+					lambung_ditepis += int(m.ball.holder == gk or m.shot_eval.get(m.kiper._t[0]["id"], "") == "ditepis")
+					break
+				if m.ball.global_position.x < -m.HX - 0.5:
+					break
+			await get_tree().physics_frame
+			await get_tree().process_frame
+		for i in 20:
+			await get_tree().process_frame
+	print("LAMBUNG %d ditepis atau ditangkap dari %d tembakan lambung tengah lapangan" % [lambung_ditepis, lambung_n])
 	jauh.sort()
 	var tengah: float = jauh[jauh.size() / 2] if jauh.size() > 0 else 9.0
 	var hampir: float = jauh[int(jauh.size() * 0.85)] if jauh.size() > 0 else 9.0
 	print("TERBANG %d ditepis dari %d, %d sambil terbang; tangan terjauh dari bola: separuhnya < %.2f m, 85%% < %.2f m; pergelangan paling menekuk %d derajat; siku atau tangan terendah %.2f m, bahu %.2f m" % [tepis, N, jauh.size(), tengah, hampir, tekuk, rendah, bahu])
 	var gagal := 0
+	if lambung_ditepis < lambung_n * 0.8:
+		gagal += 1
+		print("GAGAL: bola lambung tengah lapangan masih jadi gol mudah")
 	if jauh.size() < 12 or tepis < N * 0.6 or tepis > N * 0.92:
 		gagal += 1
 		print("GAGAL: tepisan kiper di luar kewajaran")

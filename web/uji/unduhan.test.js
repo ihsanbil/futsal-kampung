@@ -1,10 +1,11 @@
 // Hitungan unduhan: satu perangkat sekali, bot tidak ikut, dan tombolnya selalu sampai ke berkasnya.
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createTestHarness } from 'wrangler';
 import { BAWAAN } from '../server/atur.js';
-import { alamatApk, DARI_GITHUB, layak, TERBARU, tipe, versiDari } from '../server/unduhan.js';
+import { alamatApk, BERKAS_TEST, DARI_GITHUB, layak, TERBARU, TEST, tipe, versiDari } from '../server/unduhan.js';
 
 const RUMAH = 'https://web.uji', APK = 'https://github.com/ihsanbil/futsal-kampung/releases/download/v9.8.7/futsal-27-9.8.7.apk';
 const server = createTestHarness({ root: fileURLToPath(new URL('..', import.meta.url)), workers: [{ configPath: 'wrangler.jsonc' }] });
@@ -92,6 +93,23 @@ test('tujuannya: tautan dari panel, versi terbaru, atau halaman rilis', async ()
   assert.equal(versiDari('https://github.com/ihsanbil/futsal-kampung/releases/tag/v1.0.2'), '1.0.2');
   for (const s of [null, '', 'https://github.com/login', 'https://github.com/a/b/releases/tag/v1.0.2/../x']) assert.equal(versiDari(s), '');
   for (const s of ['', undefined, '1.0', '1.0.2/../../x']) assert.equal(alamatApk(s), TERBARU);
+});
+
+test('versi test punya berkas sendiri, tombol utama tetap yang stabil', async () => {
+  const ambil = (cari, ip, lain) => server.fetch(RUMAH + '/api/unduh' + cari, { redirect: 'manual', headers: { 'cf-connecting-ip': ip, 'user-agent': CHROME, 'sec-ch-ua-model': '"PC"', 'sec-fetch-site': 'same-origin', ...lain } });
+  const awal = await jumlah(), r = await ambil('?berkas=windows', '10.6.0.1');
+  assert.equal(r.headers.get('location'), BERKAS_TEST.windows);
+  assert.equal((await ambil('?berkas=test', '10.6.0.1', { cookie: kueDari(r) })).headers.get('location'), BERKAS_TEST.test);
+  assert.equal(await jumlah(), awal + 1);                                          // tetap satu perangkat sekali
+  const atur = structuredClone(BAWAAN);
+  atur.unduh = 'https://contoh.uji/game.apk';                                      // tautan dari panel hanya untuk yang stabil
+  await gudang.simpanAtur(atur);
+  assert.equal((await ambil('?berkas=windows', '10.6.0.1')).headers.get('location'), BERKAS_TEST.windows);
+  await gudang.simpanAtur(BAWAAN);
+  for (const s of ['', '?berkas=', '?berkas=__proto__', '?berkas=toString', '?berkas=https://jahat.uji/']) assert.equal((await ambil(s, '10.6.0.1')).headers.get('location'), APK, s);
+  const halaman = await readFile(new URL('../index.html', import.meta.url), 'utf8'), nama = TEST.replace('-test', '');
+  for (const u of Object.values(BERKAS_TEST)) assert.ok(halaman.includes(`href="${u}"`), u);
+  assert.ok(halaman.includes(`Versi test ${nama}`));
 });
 
 test('tipe HP sama dari Chrome dan dari peramban di dalam aplikasi', () => {

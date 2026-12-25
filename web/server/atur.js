@@ -1,5 +1,5 @@
 // Setelan web yang bisa diubah dari panel admin: bentuk, nilai bawaan, dan penyaringnya.
-export const BAGIAN = ['tempat', 'penalti', 'gocekan', 'mode', 'seragam', 'pasang', 'donatur', 'saran'];
+export const BAGIAN = ['tempat', 'test', 'penalti', 'gocekan', 'mode', 'seragam', 'pasang', 'donatur', 'saran'];
 export const SOSIAL = { tiktok: ['tiktok.com'], instagram: ['instagram.com'], youtube: ['youtube.com', 'youtu.be'], github: ['github.com'] };
 const WARNA = /^[0-9a-f]{6}$/;
 
@@ -9,7 +9,7 @@ export const BAWAAN = {
   teks: {},
   sosial: { tiktok: 'https://www.tiktok.com/@bilhaqtv', instagram: 'https://www.instagram.com/bilhaq_tv/', youtube: '', github: 'https://github.com/ihsanbil/futsal-kampung' },
   unduh: '',                                    // kosong: rilis terbaru di GitHub
-  pc: true,                                     // kotak "Versi PC, segera hadir" di sebelah tombol unduh
+  pc: true,                                     // unduhan versi PC dan cara pasangnya
   hitungan: true,                               // jumlah unduhan tampil di halaman
   donasi: { status: 'segera', tautan: '', jumlah: [1000, 5000, 10000, 25000, 50000, 100000], baris: 10, total: true },
   penalti: { lapangan: 'arena', kiper: 1 },

@@ -76,12 +76,15 @@ ol,ul{list-style:none}
 .kotak-gawang{position:relative;display:grid;justify-items:center;gap:22px;padding:0 24px clamp(90px,11vw,150px);text-align:center}
 .kotak-gawang h1{margin-top:clamp(-120px,-8vw,-54px);width:min(600px,100%);z-index:1}
 .janji{width:100%;margin-inline:auto;font-size:clamp(21px,2.200vw,28px);line-height:1.35;max-width:34ch}
-/* tombol unduh dan versi yang belum jadi, jadi kotaknya cuma garis, bukan tombol */
-.versi{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 16px}
-.pc{display:flex;align-items:center;gap:12px;max-width:none;padding:6px 22px;border:3px solid var(--tinta);text-align:left;font-size:17px;line-height:1.2}
-.pc .ik{width:28px;height:28px}
-.pc b,.pc b+span{display:block}
-.pc b{font-size:19px}
+/* dua tombol unduh: yang stabil merah, versi test hitam */
+.versi{display:flex;flex-wrap:wrap;justify-content:center;gap:18px 16px}
+.versi .unduh{justify-content:flex-start;gap:14px;padding:11px 26px 12px 20px;text-align:left}
+.versi .ik{width:32px;height:32px}
+.versi b,.versi small{display:block;font-weight:400}
+.versi small{font:600 16px/1.3 Barlow,sans-serif}
+.unduh.pc{background:var(--tinta);box-shadow:0 5px 0 #000}
+.unduh.pc:hover{background:#362d26}
+.unduh.pc:active{box-shadow:0 1px 0 #000}
 
 /* papan angka lipat seperti papan skor di pinggir lapangan */
 #hitungan{display:flex;align-items:center;gap:12px;font-weight:700;font-size:20px}
@@ -103,6 +106,18 @@ ol,ul{list-style:none}
 .tempat [aria-pressed=false] span{writing-mode:vertical-rl;rotate:180deg;padding:16px 11px 16px 10px}
 .tempat span{position:absolute;left:0;bottom:0;padding:10px 18px 11px;background:var(--kain);color:var(--merah);font:400 clamp(17px,1.700vw,24px)/1.1 var(--judul);white-space:nowrap}
 .tempat :focus-visible{outline:5px solid var(--cat);outline-offset:-8px}
+
+/* versi test: dinding kuning cat lapangan, fotonya langsung dari gamenya */
+.test{background:var(--cat)}
+.test>.isi{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.050fr);gap:clamp(30px,5vw,76px);align-items:center;padding-block:clamp(56px,6vw,88px)}
+.test h2+p{margin-top:16px;max-width:46ch}
+.test ul{display:grid;gap:16px;margin:28px 0 32px}
+.test li{display:grid;grid-template-columns:50px 1fr;align-items:center}
+.test li .ik{grid-row:span 2;width:34px;height:34px}
+.test li b{font-size:20px;line-height:1.3}
+.test li span{grid-column:2;line-height:1.4}
+.test .versi{justify-content:flex-start}
+.test img{width:100%;border:10px solid var(--kain);box-shadow:0 10px 0 rgba(29,24,20,.22)}
 
 /* adu penalti */
 .pembuka{display:grid;gap:14px}
@@ -178,6 +193,8 @@ legend{padding:0;margin-bottom:8px;font-weight:700}
 .pasang li b{font-size:20px;line-height:1.3;align-self:end}
 .pasang li span{grid-column:2;align-self:start}
 .pasang .unduh + .fakta{margin-top:20px}
+.di-pc{display:flex;align-items:center;gap:12px;margin-top:46px}
+.pasang .di-pc + ol{margin:22px 0 0}
 .syarat{display:grid;gap:14px;align-content:start}
 .syarat h3{margin-top:10px}
 .syarat table{width:100%;border-collapse:collapse}
@@ -291,7 +308,8 @@ dialog.modal{width:min(500px,calc(100vw - 32px));margin:auto}
   .nama-gocek h3{align-self:center}.nama-gocek p{grid-column:1/-1;grid-row:2}
   .lingkar{margin-top:34px}
   #g-daftar{display:grid;grid-auto-flow:column;grid-template-rows:repeat(4,auto);grid-auto-columns:max-content;gap:2px 10px;margin:22px calc(var(--tepi)*-1) 0;padding:0 var(--tepi) 10px;overflow-x:auto}
-  .mode,.seragam,.pasang,.donatur .isi,.saran .isi{grid-template-columns:minmax(0,1fr)}
+  .mode,.seragam,.pasang,.test>.isi,.donatur .isi,.saran .isi{grid-template-columns:minmax(0,1fr)}
+  .test img{order:-1}
   .ganti{display:contents}.ganti h2,.ganti p{order:-2}.berdiri{order:-1}
   #pemain{height:min(66vh,560px)}
   .ajakan,#s-form{position:static}
@@ -310,6 +328,7 @@ dialog.modal{width:min(500px,calc(100vw - 32px));margin:auto}
   .tempat button{background-position:55% 50%}
   .tempat [aria-pressed=false] span{writing-mode:horizontal-tb;rotate:none;padding:9px 16px 10px}
   #bunyi{bottom:auto;top:58px}
+  .versi{flex-direction:column;width:100%;max-width:300px}
   .palet{grid-template-columns:repeat(5,minmax(0,1fr));width:100%}
   .ganti fieldset{width:100%}
   .penalti .lapangan{margin-inline:calc(var(--tepi)*-1);width:auto;aspect-ratio:1/1.050;max-height:none}

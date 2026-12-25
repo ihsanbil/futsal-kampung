@@ -18,10 +18,14 @@ const TENANG = matchMedia('(prefers-reduced-motion: reduce)').matches;
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') buka(false); });
 
   // --- unduhan: lewat server supaya terhitung, lalu diteruskan ke APK terbaru. Kalau servernya tidak menjawab, langsung ke GitHub.
-  const RILIS = $('[data-unduh]').href;
-  let apkBaru = '', lewatServer = false;
-  const arah = () => document.querySelectorAll('[data-unduh]').forEach((a) => { a.href = lewatServer ? 'api/unduh' : apkBaru || RILIS; });
-  document.addEventListener('atur', (e) => { lewatServer = true; tampilHitungan = e.detail.atur.hitungan !== false; arah(); tulisHitungan(e.detail.unduhan); });
+  const tombol = [...document.querySelectorAll('[data-unduh]')], RILIS = $('.versi [data-unduh=""]').href, PC = $('[data-unduh=windows]').href;
+  let apkBaru = '', lewatServer = false, adaPc = true;
+  const arah = () => tombol.forEach((a) => {
+    // tombol di kepala halaman tidak menyebut perangkatnya: di Windows langsung versi PC
+    const berkas = a.dataset.unduh || (a.closest('.kepala') && adaPc && /Windows NT/.test(navigator.userAgent) ? 'windows' : '');
+    a.href = lewatServer ? 'api/unduh' + (berkas && '?berkas=' + berkas) : berkas === 'windows' ? PC : berkas ? a.href : apkBaru || RILIS;
+  });
+  document.addEventListener('atur', (e) => { lewatServer = true; adaPc = e.detail.atur.pc !== false; tampilHitungan = e.detail.atur.hitungan !== false; arah(); tulisHitungan(e.detail.unduhan); });
 
   // --- papan angka unduhan: angkanya dibalik satu-satu kalau ada yang baru mengunduh
   let hitungan = 0, tampilHitungan = true;

@@ -22,7 +22,7 @@ const JURUS := {
 const PETAK := [2, 10, 20]      # level terbukanya petak jurus ke-1, 2, 3
 
 ## Babak tantangan: nama, lawan [tingkat, urutan], kekuatan, gaya, detik, skor awal, lalu tiga syarat bintang.
-## Bintang pertama wajib; dua lainnya hanya dihitung kalau yang pertama tercapai.
+## Tiap bintang berdiri sendiri: syarat mana pun yang tercapai langsung dapat bintangnya.
 const BABAK := [
 	{"nama": "Pemanasan", "lawan": [1, 0], "kuat": 0.02, "gaya": "oper", "detik": 100, "skor": [0, 0], "syarat": [["gol", 1], ["menang", 1], ["gol", 3]]},
 	{"nama": "Oper dulu, bos", "lawan": [1, 1], "kuat": 0.04, "gaya": "rapat", "detik": 110, "skor": [0, 0], "syarat": [["oper", 14], ["menang", 1], ["oper", 26]]},
@@ -116,13 +116,14 @@ static func maju(s: Array, skor: Array, st: Dictionary, awal: Array) -> Array:
 		"selisih": return [clampi(d, 0, s[1]), s[1]]
 	return [mini(int(st.get(s[0], 0)), s[1]), s[1]]
 
-## Tiga bintang: [bool, bool, bool].
+## Tiga bintang: [bool, bool, bool]. Tidak harus berurutan: menang tanpa memenuhi syarat
+## pertama tetap dapat bintang menangnya, jangan sampai pemain pulang dengan nol bintang.
 static func nilai(i: int, skor: Array, st: Dictionary) -> Array:
 	var b: Dictionary = BABAK[i]
 	var out := []
 	for s in b["syarat"]:
 		var m := maju(s, skor, st, b["skor"])
-		out.append(m[0] >= m[1] and (out.is_empty() or out[0]))
+		out.append(m[0] >= m[1])
 	return out
 
 static func hadiah_bintang(i: int) -> int:

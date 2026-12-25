@@ -99,8 +99,8 @@ func _tes_jenjang() -> bool:
 	var st := {"gol": 1}
 	if J.nilai(0, [1, 0], st) != [true, true, false] or J.nilai(0, [0, 0], {"gol": 0}) != [false, false, false] or J.nilai(0, [1, 2], st) != [true, false, false]:
 		salah = "nilai bintang babak 1 salah"
-	# babak 7 dimulai 1-0: tanpa menang, bintang lain tidak dihitung
-	if J.nilai(6, [1, 1], {"rebut": 9}) != [false, false, false] or J.nilai(6, [1, 0], {"rebut": 9}) != [true, true, true]:
+	# babak 7 dimulai 1-0: tiap bintang berdiri sendiri, seri pun bintang rebutnya tetap dapat
+	if J.nilai(6, [1, 1], {"rebut": 9}) != [false, false, true] or J.nilai(6, [1, 0], {"rebut": 9}) != [true, true, true] or J.nilai(0, [1, 0], {"gol": 0}) != [false, true, false]:
 		salah = "nilai bintang babak 7 salah"
 	Data.koin = 0
 	var h1: int = Data.hasil_babak(0, [true, true, false])

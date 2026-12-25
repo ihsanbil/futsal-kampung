@@ -521,12 +521,12 @@ func _hasil_babak(res: Dictionary, i: int) -> Dictionary:
 	var b: Dictionary = Jenjang.BABAK[i]
 	var dapat := Jenjang.nilai(i, s, res["stats"])
 	var koin := Data.hasil_babak(i, dapat)
-	if dapat[0]:
+	if true in dapat:      # satu bintang mana pun cukup untuk lanjut
 		_babak = mini(i + 1, Jenjang.BABAK.size() - 1)
 	var isi := []
 	for k in 3:
 		isi.append([Jenjang.teks(b["syarat"][k]), dapat[k]])
-	return {"judul": "Lulus!" if dapat[0] else "Gagal", "baris": ["%s   %d - %d" % [b["nama"], int(s[0]), int(s[1])]], "koin": koin, "xp": xp, "bintang": isi, "runtun": Data.runtun}
+	return {"judul": "Lulus!" if true in dapat else "Gagal", "baris": ["%s   %d - %d" % [b["nama"], int(s[0]), int(s[1])]], "koin": koin, "xp": xp, "bintang": isi, "runtun": Data.runtun}
 
 # ------------------------------------------------------------------ karier pemain
 func buka_legenda() -> void:

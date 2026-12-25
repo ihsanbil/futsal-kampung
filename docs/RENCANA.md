@@ -205,7 +205,10 @@ Hasil percobaan (Forward+, gang sore, 1080p, di salinan sementara): `_mutu_pc` y
 
 Batasnya: progres PC dan HP terpisah (belum ada akun). Pemasang tanpa sertifikat berbayar akan memunculkan peringatan biru Windows "Windows protected your PC". Kelancaran tidak bisa diukur di sini karena mesinnya tanpa kartu grafis, jadi butuh dicoba di PC sungguhan sebelum rilis. Mac dan Linux menyusul kalau ada yang minta.
 
-## Trailer baru (diminta pemilik 25 Des 2026, sedang dikerjakan)
+## Trailer baru (versi ringkas sudah tayang 25 Des 2026)
+- [x] Versi ringkas 26 detik di web: garis jadi asli lewat cincin, gang, GOR, arena, laptop, HP, web, logo. Disusun `tools/film/susun_ringkas.py` dari potongan trailer lama ditambah rekaman baru mode PC
+
+Versi penuh berikut ini belum dibuat:
 Mengganti `web/aset/cuplikan.mp4`. Mendatar, sekitar 60 detik, konsepnya sama dengan Video cerita di bawah.
 Alur: bola dilacak dari gang sore, gang malam, GOR, sampai arena (garis putih jadi asli lewat cincin) > "Ini bukan film. Ini game." kamera masuk ke sudut main dan HUD muncul, lalu mundur: ternyata layar laptop > gameplay PC > gameplay HP dengan tombol sentuh > web dan tombol Unduh PC > logo.
 - [x] `tools/film/joki.gd`: memainkan laga lewat tombol sungguhan (gocek, tembak, lari); `cari.tscn` mencari benih yang ada golnya

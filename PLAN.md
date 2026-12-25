@@ -121,3 +121,6 @@ tools/uji/macet.sh 1
 tools/uji/mabar.sh 0      # selesai dulu, baru mabar.sh 1
 R=1920x864 tools/uji/menu.sh beranda vs susunan
 ```
+
+## Trailer baru di web (25 Des 2026)
+Versi ringkas 26 detik sudah tayang. Versi penuh satu gerakan drone: lihat "Trailer baru" di `docs/RENCANA.md`.

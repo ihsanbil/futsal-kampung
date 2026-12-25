@@ -34,6 +34,15 @@ const G_SOSMED := preload("res://assets/bahan/sosmed.png")
 enum { PLESTER, SEMEN, GENTENG, KAYU, SENG, KAIN, TANAH, BESI }
 const FONT := preload("res://assets/font/BowlbyOne-Regular.ttf")
 
+## Komputer: rumah, pohon, tribun, dan penonton ikut membuat bayangan. Di HP terlalu berat, jadi hanya pemain.
+static func bayangan_dunia() -> bool:
+	return Settings.pc and Settings.bayangan == 2 and not Bayang.perlu()
+
+static func _membayang(mi: GeometryInstance3D) -> void:
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bayangan_dunia() else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if bayangan_dunia():
+		mi.add_to_group("pembayang")
+
 static var _jaring_mat := [null, null]
 static var _jaring_umur := 9.0
 static var _cahaya_warga := Color.WHITE
@@ -325,9 +334,9 @@ static func _lantai(parent: Node, venue: String) -> void:
 	var w := {}
 	match venue:
 		"gor":
-			w = {"dalam": Color("b98147"), "luar": Color("1f6f6a"), "daerah": Color("b96f38"), "garis": Color("ffffff"), "lingkar": Color("c07b40"), "dasar": Color("b98147"), "aus": 0.0, "kayu": true, "kilap": 0.38}
+			w = {"dalam": Color("a37343"), "luar": Color("235f5c"), "daerah": Color("a0622f"), "garis": Color("f4f2ea"), "lingkar": Color("a96d3a"), "dasar": Color("a37343"), "aus": 0.0, "kayu": true, "kilap": 0.38}
 		_:
-			w = {"dalam": Color("143a6c"), "luar": Color("184f33"), "daerah": Color("143a6c"), "garis": Color("e6ebf0"), "lingkar": Color("143a6c"), "dasar": Color("143a6c"), "aus": 0.0, "kilap": 0.4}
+			w = {"dalam": Color("1d3c63"), "luar": Color("1f4a36"), "daerah": Color("19365c"), "garis": Color("e6ebf0"), "lingkar": Color("234670"), "dasar": Color("1d3c63"), "aus": 0.0, "kilap": 0.4}
 	for k in w:
 		m.set_shader_parameter(k, w[k])
 	if venue != "gang":
@@ -506,6 +515,7 @@ static func _warga(parent: Node, tempat: Array, q: int, benih := 5, duduk := fal
 			_warga_mat.append(wm)
 	for wm in _warga_mat:
 		wm.set_shader_parameter("cahaya", _cahaya_warga)
+		wm.set_shader_parameter("gedung", 0.0 if Medan.aktif else 1.0)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = benih
 	var isi := []
@@ -537,7 +547,7 @@ static func _warga(parent: Node, tempat: Array, q: int, benih := 5, duduk := fal
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.material_override = _warga_mat[int(duduk)]
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_membayang(mi)
 	parent.add_child(mi)
 
 static func _barisan(x0: float, x1: float, y: float, z: float, jarak := 0.72) -> Array:
@@ -648,7 +658,7 @@ static func _jadi_daun(parent: Node, tk: Tukang, gambar: Texture2D) -> void:
 	m.shader = DAUN
 	m.set_shader_parameter("gambar", gambar)
 	mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_membayang(mi)
 	parent.add_child(mi)
 
 ## Motor bebek: roda, sayap, jok, lampu, dan setang. putar memutar arah parkirnya.
@@ -982,8 +992,8 @@ static func _kampung(parent: Node, q: int, malam := false) -> void:
 	_warga(parent, berdiri, q, 5, false)
 	_warga(parent, duduk, 1, 8, true)
 	_warga(sisi, _barisan(-20.5, 20.5, 0.0, HZ + 3.3, 0.8), q, 6, false)
-	tk.jadi(parent)
-	tk2.jadi(sisi)
+	_membayang(tk.jadi(parent))
+	_membayang(tk2.jadi(sisi))
 	nyala.jadi(parent, true)
 
 # ------------------------------------------------------------------ gedung
@@ -1177,7 +1187,7 @@ static func _mangkuk(parent: Node, q: int, besar: bool) -> void:
 			_dinding(t, r, d1 + 1.4, y2, 11.5, Color("cfc8b8"), Color("a49d8e"))
 			for i in int(L / 4.2):
 				var p := _di_ruas(r, d1 + 1.35, y2 + 2.6, (i - (int(L / 4.2) - 1) * 0.5) * 4.2)
-				ny.kotak(Vector3(3.0, 1.5, 0.06), p.origin, Color("d3e8f7"), p.basis, 0.85)
+				ny.kotak(Vector3(3.0, 1.5, 0.06), p.origin, Color("8fa6bd"), p.basis, 0.62)
 				t.kotak(Vector3(0.08, 1.5, 0.1), p.origin, Color("6c7682"), p.basis, 1.0)
 		# pintu keluar dan bendera di dinding jalan keliling
 		for i in range(-3, 4):
@@ -1363,16 +1373,16 @@ static func _lights(root: Node3D, q: int, venue := "arena", malam := false) -> v
 	var c := {}
 	match venue:
 		"gang":   # sore menjelang magrib
-			c = {"arah": ARAH_SORE, "w": Color("ffd0a0"), "e": 2.5, "isi": Color("ffc9a0"), "ie": 0.32, "amb": Color("b4bcd8"), "ae": 0.7,
+			c = {"arah": ARAH_SORE, "w": Color("ffd0a0"), "e": 2.5, "isi": Color("ffc9a0"), "ie": 0.30, "amb": Color("b0bada"), "ae": 0.58,
 				"atas": Color("4b62a8"), "bawah": Color("ffb27a")}
 			if malam:
 				c = {"arah": Vector3(-52, -30, 0), "w": Color("8fa6da"), "e": 0.30, "isi": Color("5a6ea8"), "ie": 0.16, "amb": Color("5a6a98"), "ae": 0.9,
 					"atas": Color("04060d"), "bawah": Color("131a2c")}
 		"gor":
-			c = {"arah": Vector3(-66, -24, 0), "w": Color("fff4e2"), "e": 1.35, "isi": Color("cfe0ff"), "ie": 0.45, "amb": Color("ccd0d8"), "ae": 0.7,
+			c = {"arah": Vector3(-56, -34, 0), "w": Color("fff1dc"), "e": 1.75, "isi": Color("d6e4ff"), "ie": 0.8, "amb": Color("b4bccb"), "ae": 0.42,
 				"atas": Color("5b4a3a"), "bawah": Color("8b7355")}
 		_:
-			c = {"arah": Vector3(-64, -28, 0), "w": Color("f6f9ff"), "e": 1.35, "isi": Color("cddcff"), "ie": 0.5, "amb": Color("c2cbdc"), "ae": 0.75,
+			c = {"arah": Vector3(-56, -34, 0), "w": Color("f8faff"), "e": 1.85, "isi": Color("cfe0ff"), "ie": 0.95, "amb": Color("aebbd6"), "ae": 0.42,
 				"atas": Color("05070f"), "bawah": Color("121a38")}
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = c["arah"]
@@ -1382,18 +1392,20 @@ static func _lights(root: Node3D, q: int, venue := "arena", malam := false) -> v
 		sun.add_to_group("lampu_sorot")
 	sun.shadow_enabled = not malam and Settings.bayangan == 2 and not Bayang.perlu()
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 42.0
+	sun.directional_shadow_max_distance = 64.0 if bayangan_dunia() else 42.0
 	sun.shadow_blur = 1.3
 	sun.shadow_opacity = 0.94
 	if venue != "gang":      # banyak lampu atap: bayangan lembut dan tidak pekat, dan kilap lantainya menyebar, bukan satu silau putih
 		sun.light_specular = 0.12
-		sun.shadow_opacity = 0.62
-		sun.shadow_blur = 2.6
+		sun.shadow_opacity = 0.6
+		sun.shadow_blur = 2.2
 	root.add_child(sun)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-30, 140, 0) if venue != "gang" or malam else Vector3(34, -40, 0)      # sore: pantulan hangat dari semen ke dinding
 	fill.light_energy = c["ie"]
 	fill.light_color = c["isi"]
+	if venue != "gang":
+		fill.rotation_degrees = Vector3(-38, 148, 0)      # lampu seberang: menyinari dari belakang, jadi tepi badan terpisah dari latar
 	fill.light_specular = 0.0      # pengisi tidak boleh memutihkan lantai
 	root.add_child(fill)
 	var env := Environment.new()
@@ -1436,6 +1448,15 @@ static func _lights(root: Node3D, q: int, venue := "arena", malam := false) -> v
 		env.fog_sky_affect = 0.0
 		env.adjustment_saturation = 0.88
 		env.adjustment_contrast = 1.05
+	if venue != "gang":      # udara gedung sedikit berdebu: tribun jauh melunak dan pemain menonjol
+		env.fog_enabled = true
+		env.fog_mode = Environment.FOG_MODE_DEPTH
+		env.fog_light_color = Color("39445a") if venue == "arena" else Color("4a4a48")
+		env.fog_depth_begin = 24.0
+		env.fog_depth_end = 95.0
+		env.fog_depth_curve = 1.0
+		env.fog_density = 0.45
+		env.fog_sky_affect = 0.0
 	if malam and q > 0:
 		env.glow_enabled = true
 		env.set_meta("pijar", true)

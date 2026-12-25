@@ -101,6 +101,8 @@ var _bagian: Array[MeshInstance3D] = []      # potongan versi dekat
 var _nama_bagian: Array[String] = []         # padanannya di POTONG
 var _jauh: MeshInstance3D = null             # versi kamera laga, dibuat saat pertama kali diperlukan
 var _dari_jauh := false
+static var cermin := false                  # lantainya memantulkan pemain
+var _pantul: MeshInstance3D = null
 var _goyang: Array[ShaderMaterial] = []      # bahan jersey milik pemain ini sendiri, untuk ayunan kain
 var _goyang_rambut: ShaderMaterial = null
 var _ayun := Vector4.ZERO
@@ -307,6 +309,7 @@ func _siapkan(root: Node, benih: int, tampil := {}) -> void:
 	var w := int(tampil.get("muka", -1))
 	w = (benih * 7) % WAJAH.size() if w < 0 else w % WAJAH.size()
 	_jauh = null
+	_pantul = null
 	_dari_jauh = false
 	_bagian.clear()
 	_nama_bagian.clear()
@@ -506,6 +509,8 @@ func _gabung() -> MeshInstance3D:
 	for it in [["lipatan", T_LIPAT], ["kulit_a", T_KULIT_A], ["kulit_b", T_KULIT_B], ["jambang", T_JAMBANG], ["sepatu", T_SEPATU], ["mata", T_MATA], ["warna", warna], ["aksen", aksen], ["bahan", ciri]]:
 		mat.set_shader_parameter(it[0], it[1])
 	_isi_cetak(mat)
+	if cermin:
+		_cerminkan(_jaring_jauh[kunci], warna, aksen, ciri)
 	var m := MeshInstance3D.new()
 	m.name = "Jauh"
 	m.mesh = _jaring_jauh[kunci]
@@ -514,6 +519,26 @@ func _gabung() -> MeshInstance3D:
 	m.material_override = mat
 	_kain.get_parent().add_child(m)
 	return m
+
+## Pantulan pemain di lantai GOR dan arena (pantul.gdshader).
+func _cerminkan(jaring: ArrayMesh, warna: PackedColorArray, aksen: PackedColorArray, ciri: PackedVector4Array) -> void:
+	if _pantul == null:
+		_pantul = MeshInstance3D.new()
+		_pantul.name = "Pantul"
+		_pantul.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_pantul.lod_bias = 0.4
+		_pantul.skin = _kain.skin
+		_pantul.skeleton = _kain.skeleton
+		var dalam := ShaderMaterial.new()
+		dalam.shader = preload("res://shaders/pantul_dalam.gdshader")
+		dalam.render_priority = -1
+		dalam.next_pass = ShaderMaterial.new()
+		dalam.next_pass.shader = preload("res://shaders/pantul.gdshader")
+		_pantul.material_override = dalam
+		_kain.get_parent().add_child(_pantul)
+	_pantul.mesh = jaring
+	for it in [["warna", warna], ["aksen", aksen], ["bahan", ciri]]:
+		_pantul.material_override.next_pass.set_shader_parameter(it[0], it[1])
 
 static func _jahit(potong: Array) -> ArrayMesh:
 	var o := []

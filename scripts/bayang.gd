@@ -14,6 +14,7 @@ var _arah := Vector3(0, -1, 0)
 var _tajam := true         # satu matahari atau lampu sorot; di gedung bayangannya menyebar
 var _lampu := false        # malam: cahaya dari tiang sorot, arahnya beda di tiap tempat
 var _tetap := 0            # banyaknya ruas gawang, tidak pernah berubah
+var _gedung := false       # empat deret lampu: letaknya dihitung kartu grafis (bayang_lampu.gdshader)
 
 static func perlu() -> bool:
 	return Settings.bayangan == 1 or (Settings.bayangan == 2 and RenderingServer.get_current_rendering_method() == "gl_compatibility")
@@ -21,6 +22,7 @@ static func perlu() -> bool:
 func siapkan(model: Array, bola: Node3D, venue: String) -> void:
 	_bola = bola
 	var luar := venue.begins_with("gang")
+	_gedung = not luar
 	_lampu = venue == "gang_malam"
 	_tajam = luar
 	_arah = Basis.from_euler(Vector3(-27, 72, 0) * PI / 180.0) * Vector3.FORWARD if venue == "gang" else Vector3(0.12, -1.0, -0.16)
@@ -30,19 +32,32 @@ func siapkan(model: Array, bola: Node3D, venue: String) -> void:
 		for n in TITIK:
 			id.append(sk.find_bone(n))
 		_sk.append([sk, id])
-	var petak := PlaneMesh.new()
-	petak.size = Vector2(2, 2)
-	petak.subdivide_width = 5
 	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://shaders/bayang.gdshader") if venue == "gang" else preload("res://shaders/bayang_lembut.gdshader")
-	mat.set_shader_parameter("medan", 1.0 if luar else 0.0)
-	mat.set_shader_parameter("pekat", 0.6 if venue == "gang" else (0.42 if luar else 0.42))
 	mat.render_priority = -2
-	petak.material = mat
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_custom_data = true
-	multimesh.mesh = petak
+	if _gedung:
+		mat.shader = preload("res://shaders/bayang_lampu.gdshader")
+		# bayangan sungguhan dari lampu utama sudah ada di Tinggi dan Ultra: yang ini tinggal pelengkapnya
+		mat.set_shader_parameter("pekat", 0.30 if perlu() else 0.20)
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for l in 4:
+			for v in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				st.set_uv2(Vector2(l, 0))
+				st.add_vertex(Vector3(v.x, 0, v.y))
+		st.set_material(mat)
+		multimesh.mesh = st.commit()
+	else:
+		var petak := PlaneMesh.new()
+		petak.size = Vector2(2, 2)
+		petak.subdivide_width = 5
+		mat.shader = preload("res://shaders/bayang.gdshader") if venue == "gang" else preload("res://shaders/bayang_lembut.gdshader")
+		mat.set_shader_parameter("medan", 1.0)
+		mat.set_shader_parameter("pekat", 0.6 if venue == "gang" else 0.42)
+		petak.material = mat
+		multimesh.mesh = petak
 	multimesh.instance_count = 6 + _sk.size() * RUAS.size() + 1
 	custom_aabb = AABB(Vector3(-24, -1, -14), Vector3(48, 4, 28))
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -56,6 +71,18 @@ func siapkan(model: Array, bola: Node3D, venue: String) -> void:
 
 var _n := 0
 func _ruas(a: Vector3, b: Vector3, r: float) -> void:
+	if _gedung:
+		var k := _n * 16
+		_isi[k] = a.x
+		_isi[k + 4] = a.y
+		_isi[k + 8] = a.z
+		_isi[k + 1] = b.x
+		_isi[k + 5] = b.y
+		_isi[k + 9] = b.z
+		_isi[k + 2] = r
+		_isi[k + 10] = 1.0
+		_n += 1
+		return
 	var d := _arah
 	if _lampu:
 		d = (a - Vector3(clampf(a.x, -16.5, 16.5) * 0.8, 7.8, -12.0)).normalized()
@@ -95,7 +122,7 @@ func _process(_dt: float) -> void:
 		var sk: Skeleton3D = it[0]
 		if not sk.is_visible_in_tree():
 			for i in RUAS.size():
-				_isi[_n * 16 + 14] = 0.0
+				_isi[_n * 16 + (10 if _gedung else 14)] = 0.0
 				_n += 1
 			continue
 		var g := sk.get_global_transform_interpolated()

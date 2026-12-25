@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b5pshpfbv4h7e"
-path.s3tc="res://.godot/imported/bola0.png-19836128d7145fa2d4a7efef61043ddc.s3tc.ctex"
-path.etc2="res://.godot/imported/bola0.png-19836128d7145fa2d4a7efef61043ddc.etc2.ctex"
+path.bptc="res://.godot/imported/bola0.png-19836128d7145fa2d4a7efef61043ddc.bptc.ctex"
+path.astc="res://.godot/imported/bola0.png-19836128d7145fa2d4a7efef61043ddc.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,12 +13,12 @@ metadata={
 [deps]
 
 source_file="res://assets/bola/bola0.png"
-dest_files=["res://.godot/imported/bola0.png-19836128d7145fa2d4a7efef61043ddc.s3tc.ctex", "res://.godot/imported/bola0.png-19836128d7145fa2d4a7efef61043ddc.etc2.ctex"]
+dest_files=["res://.godot/imported/bola0.png-19836128d7145fa2d4a7efef61043ddc.bptc.ctex", "res://.godot/imported/bola0.png-19836128d7145fa2d4a7efef61043ddc.astc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

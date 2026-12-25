@@ -49,7 +49,18 @@ func setup() -> void:
 	sh.radius = R
 	cs.shape = sh
 	add_child(cs)
-	add_child(bentuk())
+	var wujud := bentuk()
+	add_child(wujud)
+	if preload("res://scripts/rupa.gd").cermin:
+		var pm2 := ShaderMaterial.new()
+		pm2.shader = preload("res://shaders/pantul_bola.gdshader")
+		pm2.set_shader_parameter("gambar", wujud.material_override.albedo_texture)
+		pm2.render_priority = 0
+		var c := MeshInstance3D.new()
+		c.mesh = wujud.mesh
+		c.material_override = pm2
+		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(c)
 	contact_monitor = true
 	max_contacts_reported = 2
 	body_entered.connect(_pantul)
@@ -60,8 +71,8 @@ static func bentuk(corak := -1) -> MeshInstance3D:
 	var sm := SphereMesh.new()
 	sm.radius = R
 	sm.height = R * 2
-	sm.radial_segments = 24
-	sm.rings = 12
+	sm.radial_segments = 40
+	sm.rings = 20
 	mi.mesh = sm
 	mi.material_override = bahan(Toko.pakai("bola") if corak < 0 else corak)
 	return mi

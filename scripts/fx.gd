@@ -2,6 +2,7 @@ extends RefCounted
 ## Efek partikel ringan yang dipakai ulang: debu kaki, kilatan tendangan, confetti gol.
 ## Memakai CPUParticles3D supaya jalan di semua tablet.
 
+const Medan = preload("res://scripts/medan.gd")
 static var _mat: StandardMaterial3D = null
 static var enabled := true
 static var warna_debu := Color(0.9, 0.92, 0.96)
@@ -21,14 +22,14 @@ static func _material() -> StandardMaterial3D:
 		_mat.albedo_texture = ImageTexture.create_from_image(im)
 	return _mat
 
-static func _emit(parent: Node, pos: Vector3, amount: int, life: float, ramp: Gradient, vmin: float, vmax: float, grav: Vector3, size: float, spread: float, dir: Vector3, initial: Gradient = null) -> CPUParticles3D:
+static func _emit(parent: Node, pos: Vector3, amount: int, life: float, ramp: Gradient, vmin: float, vmax: float, grav: Vector3, size: float, spread: float, dir: Vector3, initial: Gradient = null, melebar := false) -> CPUParticles3D:
 	if not enabled or parent == null or not parent.is_inside_tree():
 		return null
 	var p := CPUParticles3D.new()
 	p.amount = amount
 	p.lifetime = life
 	p.one_shot = true
-	p.explosiveness = 0.92
+	p.explosiveness = 1.0
 	var q := QuadMesh.new()
 	q.size = Vector2(size, size)
 	q.material = _material()
@@ -43,12 +44,27 @@ static func _emit(parent: Node, pos: Vector3, amount: int, life: float, ramp: Gr
 	p.color_ramp = ramp
 	if initial != null:
 		p.color_initial_ramp = initial
+	if melebar:
+		p.scale_amount_curve = _lebar()
+	# di langkah pertamanya partikel belum punya warna dan tampak sebagai titik hitam: langkah itu dijalani sebelum terlihat
+	p.preprocess = 0.04
 	parent.add_child(p)
 	p.global_position = pos
 	p.reset_physics_interpolation()
 	p.emitting = true
 	parent.get_tree().create_timer(life + 0.3, false).timeout.connect(p.queue_free)
 	return p
+
+static var _kurva: Curve = null
+
+## Debu mengembang sambil menipis.
+static func _lebar() -> Curve:
+	if _kurva == null:
+		_kurva = Curve.new()
+		_kurva.add_point(Vector2(0.0, 0.3))
+		_kurva.add_point(Vector2(0.35, 0.75))
+		_kurva.add_point(Vector2(1.0, 1.0))
+	return _kurva
 
 static func _ramp(a: Color, b: Color) -> Gradient:
 	var g := Gradient.new()
@@ -57,11 +73,14 @@ static func _ramp(a: Color, b: Color) -> Gradient:
 	return g
 
 static func dust(parent: Node, pos: Vector3) -> void:
-	_emit(parent, pos + Vector3(0, 0.06, 0), 6, 0.55, _ramp(Color(warna_debu, 0.5), Color(warna_debu, 0.0)), 0.3, 0.9, Vector3(0, 0.4, 0), 0.22, 70.0, Vector3(0, 1, 0))
+	if not Medan.aktif:      # lantai gedung bersih: tidak ada debu yang mengepul
+		return
+	_emit(parent, pos + Vector3(0, 0.05, 0), 9, 0.7, _ramp(Color(warna_debu, 0.16), Color(warna_debu, 0.0)), 0.25, 0.8, Vector3(0, 0.25, 0), 0.5, 75.0, Vector3(0, 1, 0), null, true)
 
 static func kick_flash(parent: Node, pos: Vector3) -> void:
 	_emit(parent, pos, 14, 0.3, _ramp(Color(1, 0.96, 0.7, 1.0), Color(1, 0.9, 0.5, 0.0)), 2.5, 6.0, Vector3.ZERO, 0.12, 180.0, Vector3(0, 1, 0))
-	_emit(parent, pos + Vector3(0, -0.08, 0), 8, 0.5, _ramp(Color(warna_debu, 0.6), Color(warna_debu, 0.0)), 0.4, 1.2, Vector3(0, 0.3, 0), 0.25, 80.0, Vector3(0, 1, 0))
+	if Medan.aktif:
+		_emit(parent, pos + Vector3(0, -0.08, 0), 10, 0.7, _ramp(Color(warna_debu, 0.2), Color(warna_debu, 0.0)), 0.4, 1.2, Vector3(0, 0.25, 0), 0.55, 80.0, Vector3(0, 1, 0), null, true)
 
 ## corak: perayaan gol dari toko (toko.gd GOL). 1 semburan api, 3 hujan emas.
 static func confetti(parent: Node, pos: Vector3, corak := 0) -> void:
@@ -91,7 +110,9 @@ static func geledek(parent: Node, pos: Vector3) -> void:
 
 ## Percikan debu di belakang badan yang meluncur di lantai.
 static func debu_luncur(parent: Node, pos: Vector3, arah: Vector3) -> void:
-	_emit(parent, pos + Vector3(0, 0.05, 0), 7, 0.7, _ramp(Color(warna_debu, 0.55), Color(warna_debu, 0.0)), 0.6, 2.0, Vector3(0, 0.5, 0), 0.34, 38.0, (Vector3(0, 0.7, 0) - arah).normalized())
+	if not Medan.aktif:
+		return
+	_emit(parent, pos + Vector3(0, 0.05, 0), 10, 0.8, _ramp(Color(warna_debu, 0.24), Color(warna_debu, 0.0)), 0.6, 2.0, Vector3(0, 0.3, 0), 0.7, 38.0, (Vector3(0, 0.7, 0) - arah).normalized(), null, true)
 	_emit(parent, pos + Vector3(0, 0.04, 0), 5, 0.4, _ramp(Color(warna_debu, 0.9), Color(warna_debu, 0.0)), 2.0, 4.0, Vector3(0, -7.0, 0), 0.05, 40.0, (Vector3(0, 0.9, 0) + arah * 0.5).normalized())
 
 ## Kilatan pendek: umpan satu sentuhan, bola direbut.

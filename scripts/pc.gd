@@ -2,7 +2,7 @@ extends Node
 ## Khusus komputer: layar penuh, papan ketik, dan setelan grafis pertama menurut kartu grafisnya. Di HP semuanya mati.
 ## UJI_PC=1 menyalakannya di Linux, untuk tes.
 
-var aktif := OS.has_feature("windows") or OS.has_environment("UJI_PC")
+var aktif: bool = Settings.pc
 var ketik := aktif         # sedang memakai papan ketik: tombol layar diganti petunjuk huruf
 
 func _ready() -> void:

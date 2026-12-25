@@ -26,6 +26,7 @@ static var _c3 := PackedVector4Array()
 static var _c4 := PackedVector4Array()
 static var _jenis := PackedByteArray()     # tiap potongan: 1 = kuda-kuda bertahan
 static var _klip_ke := PackedInt32Array()
+static var _akhir := PackedInt32Array()    # tiap bingkai: bingkai terakhir yang masih boleh diputar dari sini
 static var _kb0 := PackedVector4Array()    # batas bawah dan atas ciri 0 dan 1 tiap kotak
 static var _ka0 := PackedVector4Array()
 static var _kb1 := PackedVector4Array()
@@ -77,6 +78,16 @@ static func siapkan(a: Animation) -> void:
 		var buang := 12 if Vector2(ekor.x, ekor.y).length() > 1.5 else 22
 		for i in range(maxi(_batas[k + 1] - buang, _batas[k]), _batas[k + 1]):
 			_c0[i] = Vector4(900, 900, 900, 900)
+	_akhir.resize(n)
+	for i in n:
+		_akhir[i] = _batas[_klip_ke[i] + 1] - 2
+	# gerak tangan yang bukan milik pemain futsal tidak dipilih, dan pemutaran berhenti sebelum sampai ke sana
+	var buang_: PackedInt32Array = a.get_meta("buang", PackedInt32Array())
+	for q in range(0, buang_.size(), 2):
+		for i in range(maxi(buang_[q] - 9, _batas[_klip_ke[buang_[q]]]), buang_[q + 1]):
+			_c0[i] = Vector4(900, 900, 900, 900)
+		for i in range(_batas[_klip_ke[buang_[q]]], buang_[q]):
+			_akhir[i] = mini(_akhir[i], buang_[q] - 1)
 	var tinggi := Vector4(INF, INF, INF, INF)
 	for q in range(0, n, KOTAK):
 		var b0 := tinggi
@@ -131,7 +142,7 @@ func langkah(dt: float, v: Vector2, niat: Vector2, yaw: float, putar: float, sia
 		tuju = clampf(s / maxf(laju(), 0.6), 0.8, 1.9)
 	rasio = lerpf(rasio, tuju, 1.0 - exp(-dt * 12.0))
 	f += dt * FPS * rasio
-	var ujung := float(_batas[_klip_ke[mini(int(f - dt * FPS * rasio), _klip_ke.size() - 1)] + 1] - 2)
+	var ujung := float(_akhir[clampi(int(f - dt * FPS * rasio), 0, _akhir.size() - 1)])
 	var habis := f >= ujung
 	f = minf(f, ujung)
 	_tunggu -= dt

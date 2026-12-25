@@ -57,13 +57,22 @@ const ISI_GRAFIS := [
 	{"quality": 1, "baris": 1080, "bayangan": 2, "pantulan": true, "penonton": 2, "halus_tepi": true},
 	{"quality": 1, "baris": 0, "bayangan": 2, "pantulan": true, "penonton": 2, "halus_tepi": true},
 ]
-const VERSI_TANGGA := "2"      # naikkan tiap kali TANGGA di lancar.gd berubah
+# Komputer: layarnya lebar dan dilihat dari dekat, jadi mulai dari Sedang gambarnya selalu setajam layar.
+const ISI_PC := [
+	{"quality": 1, "baris": 900, "bayangan": 1, "pantulan": false, "penonton": 1, "halus_tepi": true},
+	{"quality": 1, "baris": 1080, "bayangan": 2, "pantulan": true, "penonton": 2, "halus_tepi": true},
+	{"quality": 1, "baris": 1440, "bayangan": 2, "pantulan": true, "penonton": 2, "halus_tepi": true},
+	{"quality": 1, "baris": 0, "bayangan": 2, "pantulan": true, "penonton": 2, "halus_tepi": true},
+]
+var pc := OS.has_feature("windows") or OS.has_environment("UJI_PC")
+const VERSI_TANGGA := "3"      # naikkan tiap kali TANGGA di lancar.gd berubah
 const KUNCI_GRAFIS := ["grafis", "quality", "fps_batas", "baris", "bayangan", "pantulan", "penonton", "halus_tepi", "otomatis", "hemat_baterai", "tangga"]
 
 func pilih_grafis(i: int) -> void:
 	grafis = clampi(i, 0, 3)
-	for k in ISI_GRAFIS[grafis]:
-		set(k, ISI_GRAFIS[grafis][k])
+	var isi: Dictionary = (ISI_PC if pc else ISI_GRAFIS)[grafis]
+	for k in isi:
+		set(k, isi[k])
 	tangga = 0
 
 ## Kecepatan layar HP ini; pilihan 90 dan 120 fps hanya ditawarkan kalau layarnya sanggup.
@@ -117,6 +126,8 @@ func load_settings() -> void:
 		# anak tangga hemat dari versi lama tidak berlaku lagi: versi baru mulai dari gambar terbaik
 		if String(c.get_value("grafis", "versi", "")) != VERSI_TANGGA:
 			tangga = 0
+			if pc and grafis < 4:      # isi tiap mutu di komputer ikut diperbarui
+				pilih_grafis(grafis)
 		fps_batas = fps_batas if fps_batas in [30, 60, 90, 120] else 60
 	else:
 		pindahan = true      # dari versi sebelum layar Grafis: setelan buram yang dulu tersimpan otomatis dibuang

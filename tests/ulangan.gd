@@ -95,7 +95,7 @@ func _ready() -> void:
 	for k in range(1, u._foto.size()):
 		for i in m.players.size():
 			var jarak: float = (u._foto[k]["pos"][i] as Vector3).distance_to(u._foto[k - 1]["pos"][i])
-			if jarak > 0.08 and jarak < 1.0:
+			if jarak > 0.06 and jarak < 1.0:
 				geser += 1
 				diam += int(u._foto[k]["pose"][i] == u._foto[k - 1]["pose"][i])
 	_cek(geser > 500 and diam == 0, "pose semua orang baru di tiap foto (%d dari %d tidak berganti)" % [diam, geser])

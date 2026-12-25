@@ -1,6 +1,6 @@
 shader_type spatial;
 // Daun pohon dan pelepah: lembar bergambar yang dilubangi, bergoyang kena angin, tembus cahaya dari belakang.
-render_mode cull_disabled, depth_draw_opaque, diffuse_lambert_wrap, specular_disabled;
+render_mode cull_disabled, depth_draw_opaque, diffuse_lambert_wrap, specular_disabled, alpha_to_coverage;
 #include "res://shaders/warna.gdshaderinc"
 
 uniform sampler2D gambar : source_color, filter_linear_mipmap;
@@ -17,6 +17,8 @@ void fragment() {
 	vec4 g = lurus4(texture(gambar, UV));
 	ALPHA = g.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.42;
+	ALPHA_ANTIALIASING_EDGE = 0.3;
+	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(gambar, 0));
 	ALBEDO = g.rgb * COLOR.rgb;
 	ROUGHNESS = 0.7;
 	BACKLIGHT = g.rgb * COLOR.rgb * 0.45;

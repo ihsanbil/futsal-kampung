@@ -49,6 +49,7 @@ renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="gl_compatibility"
 rendering_device/fallback_to_d3d12=false
 textures/vram_compression/import_etc2_astc=true
+textures/default_filters/anisotropic_filtering_level.windows=4
 anti_aliasing/quality/msaa_3d=1
 lights_and_shadows/directional_shadow/size=2048
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=1

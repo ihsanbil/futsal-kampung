@@ -13,6 +13,9 @@ var _lari := {}                    # pemain -> [sisa detik, titik]: lari setelah
 var _pegang_t := 0.0
 var _pemegang = null
 var _bantu := {}                   # pemain -> [berlaku sampai, titik]: menjemput operan kawan yang terjepit
+var _menyerang := 0                 # tim yang bentuknya sedang menyerang
+var _pindah_t := 0.0
+var _janji := {}                   # pemain -> [titik, terakhir dipakai, laju geser]: lihat _menetap
 var _sabar := {}                   # pemain -> berapa lama bola sudah terbuka di depannya
 
 const RUANG_BOLA := 3.2                   # meter
@@ -26,6 +29,16 @@ func gawang(t: int) -> Vector3:
 	return Vector3(-m.HX * m.attack_sign(t), 0, 0)
 
 func langkah(dt: float) -> void:
+	# siapa yang menyerang: bola harus jelas berpindah dulu, sentuhan sesaat tidak mengubah rencana satu tim
+	var kini := 0 if m.has_possession(0) else (1 if m.has_possession(1) else _menyerang)
+	if kini == _menyerang or m.state != "play":
+		_menyerang = kini
+		_pindah_t = 0.0
+	else:
+		_pindah_t += dt
+		if _pindah_t > (0.12 if m.ball.in_hands else 0.32):
+			_menyerang = kini
+			_pindah_t = 0.0
 	if m.ball.holder != _pemegang:
 		_pemegang = m.ball.holder
 		_pegang_t = 0.0
@@ -57,7 +70,7 @@ func habis_oper(p, kawan) -> void:
 
 # ------------------------------------------------------------------ tanpa bola
 func tempat(p) -> Vector3:
-	if m.has_possession(p.team):
+	if _menyerang == p.team:
 		return _serang(p)
 	return _tugas[p.team].get(p, _dasar_bertahan(p))
 
@@ -365,12 +378,33 @@ func pemain(p, berpikir: bool, urut: int) -> void:
 	var tuju := tempat(p)
 	var s: float = m.attack_sign(p.team)
 	var lari := _lari.has(p)
-	if not m.has_possession(p.team):
+	if _menyerang != p.team:
 		# bola sudah melewati kita: lari pulang
 		lari = p.global_position.x * s > ball.global_position.x * s + 0.5 or m.flat_dist(p.global_position, tuju) > 4.5
 	elif tuju.x * s > 16.0:
 		lari = true
-	m.go_to(p, _jauhi_kawan(p, _beri_ruang(p, tuju)), 0.95 if lari else 0.78, lari)
+	tuju = _menetap(p, _beri_ruang(p, tuju), m.get_physics_process_delta_time())
+	m.go_to(p, _jauhi_kawan(p, tuju), 0.95 if lari else 0.78, lari)
+
+## Rencana pemain tanpa bola tidak melompat-lompat. Titik tujuannya bergeser secepat orang berlari, dan perubahan kecil
+## diabaikan; tanpa ini pembagian tugas yang berganti beberapa kali per detik membuat pemain mondar-mandir di tempat.
+func _menetap(p, tuju: Vector3, dt: float) -> Vector3:
+	var j = _janji.get(p)
+	if j == null or m._t - j[1] > 0.3:      # baru saja sibuk hal lain (mengejar, mengoper): mulai dari rencana baru
+		_janji[p] = [tuju, m._t, Vector3.ZERO]
+		return tuju
+	j[1] = m._t
+	var beda: Vector3 = tuju - j[0]
+	beda.y = 0
+	var d := beda.length()
+	# selisih yang tidak berarti dibiarkan; dekat bola lebih teliti
+	var longgar := clampf(m.flat_dist(p.global_position, m.ball.global_position) * 0.09, 0.35, 1.2)
+	var mau := Vector3.ZERO
+	if d > longgar:
+		mau = beda / d * minf((d - longgar) * 2.6, 5.5)
+	j[2] = (j[2] as Vector3).lerp(mau, 1.0 - exp(-dt * 6.0))
+	j[0] += j[2] * dt
+	return j[0]
 
 ## Bola sudah diurus kawan: jangan ikut mengerumuni, tetap di luar lingkaran RUANG_BOLA.
 func _beri_ruang(p, tuju: Vector3) -> Vector3:

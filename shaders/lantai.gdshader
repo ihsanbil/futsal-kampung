@@ -124,7 +124,7 @@ void fragment() {
 		float ta = 15.0 / max(r.y, 0.05);
 		vec2 a = dari.xz + r.xz * ta;
 		vec2 k = abs(fract(a / vec2(8.0, 7.0)) - 0.5) * vec2(8.0, 7.0);
-		pantul += vec3(0.85, 0.93, 1.0) * (1.0 - smoothstep(0.0, 3.4, length(k * vec2(0.55, 1.0)))) * (1.0 - smoothstep(12.0, 26.0, abs(a.y))) * 0.35;
+		pantul += vec3(0.85, 0.93, 1.0) * (1.0 - smoothstep(0.0, 3.4, length(k * vec2(0.55, 1.0)))) * (1.0 - smoothstep(12.0, 26.0, abs(a.y))) * 0.8;
 		EMISSION = pantul * fres * mix(1.0, 0.45, gores) * (1.0 - step(tepi_luar + 20.0, abs(p.x)) * 0.8);
 	}
 	ALBEDO = balik(ALBEDO);

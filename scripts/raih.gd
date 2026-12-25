@@ -38,7 +38,23 @@ var _atas := Vector3.UP
 var _lawan := Vector3.ZERO
 var _mati := true
 var _rengkuh := 0.0             # 0 telapak terbuka menyambut, 1 memeluk bola
-var _pegas := []                # per lengan pemain lapangan, per sendi: [putaran tambahan yang sedang tampil, lajunya]
+const LONCAT := 0.2              # radian per bingkai kuadrat: perubahan laju sendi di atas ini adalah loncatan pose, bukan gerak
+var _b_lalu := Vector3.INF      # sasaran bingkai lalu di ruang badan, dan sisa lompatannya
+var _b_sisa := Vector3.ZERO
+var _b_laju := Vector3.ZERO
+var _kaku := PEGAS              # pegas dan ambang loncatan yang sedang berlaku untuk _luwes
+var _loncat := LONCAT
+var _lantai := [_pegas_baru(), _pegas_baru()]
+var _pegas := [_pegas_baru(), _pegas_baru()]      # per lengan, per sendi: [putaran tambahan yang sedang tampil, lajunya]
+
+static func _pegas_baru() -> Array:
+	return [[Quaternion.IDENTITY, Vector3.ZERO], [Quaternion.IDENTITY, Vector3.ZERO], [Quaternion.IDENTITY, Vector3.ZERO]]
+
+static func _diam(p: Array) -> bool:
+	for x in p:
+		if absf((x[0] as Quaternion).w) < 0.99995:
+			return false
+	return true
 
 func sibuk() -> bool:
 	return _w[0] > 0.0 or _w[1] > 0.0 or not _mati
@@ -92,7 +108,24 @@ func _process_modification_with_delta(dt: float) -> void:
 	else:
 		lepas = false
 	var tarik := 1.0 if (melayang and lepas and _ingat_t > 0.0) else (0.0 if melayang and lepas else kuat)
+	# sasaran yang berpindah mendadak (bola tertangkap, terpental) dikejar tangan, bukan diloncati
+	var bl := bd.affine_inverse() * b
+	if tarik > 0.0 and _b_lalu != Vector3.INF and terbang_t <= 0.0:
+		var loncat := bl - _b_lalu - _b_laju * dt
+		if loncat.length() > 0.05:
+			_b_sisa = (_b_sisa - loncat).limit_length(0.6)
+		else:
+			_b_laju = (bl - _b_lalu) / dt
+		_b_sisa *= exp(-dt * 16.0)
+	else:
+		_b_sisa = Vector3.ZERO
+		_b_laju = Vector3.ZERO
+	_b_lalu = bl if tarik > 0.0 else Vector3.INF
+	b += bd.basis * _b_sisa
 	var terdekat := minf(sk.get_bone_global_pose(_l[0][0]).origin.distance_to(b), sk.get_bone_global_pose(_l[1][0]).origin.distance_to(b))
+	# terbang itu memang mendadak: tangan harus sampai ke bola. Mendekap dan mengayun lemparan boleh lebih luwes
+	_kaku = 60.0 if terbang_t > 0.0 else 26.0
+	_loncat = 0.5 if terbang_t > 0.0 else LONCAT
 	for i in 2:
 		var sisi := kiri * (1.0 if i == 0 else -1.0)
 		var a := sk.get_bone_global_pose(_l[i][0])
@@ -105,7 +138,8 @@ func _process_modification_with_delta(dt: float) -> void:
 			tuju *= 1.0 - smoothstep(0.1, 0.6, -arah.dot(atas)) * smoothstep(0.0, 0.5, -arah.dot(sisi))
 		_w[i] = move_toward(_w[i], tuju, dt * (9.0 if tuju > _w[i] else 5.0))
 		var w: float = smoothstep(0.0, 1.0, _w[i])
-		if w < 0.005:
+		if w < 0.005 and _diam(_pegas[i]):
+			_pegas[i] = _pegas_baru()
 			continue
 		var ke := (b - pusat).normalized()
 		# mendekap: telapak di sisi dan bawah bola; menyambut: dua telapak di belakang bola, terbuka
@@ -120,11 +154,16 @@ func _process_modification_with_delta(dt: float) -> void:
 			var silang := smoothstep(0.0, 0.5, -(b - a.origin).normalized().dot(sisi))
 			siku = siku.normalized().lerp((depan + sisi * 0.35 - atas * 0.2).normalized(), silang)
 			pergelangan += depan * 0.07 * silang
-		_lengan(sk, _l[i], pergelangan, _bingkai(jari, -asal) * (_l[i][3] as Basis), siku.normalized(), w, [], 0.0, TEKUK_PELUK if dekap else (TEKUK_TERBANG if terbang_t > 0.0 else TEKUK), lurus)
-	if pemain.stun > 0.0 or terbang_t > 0.0:
-		var dasar: float = (G.affine_inverse() * Vector3(G.origin.x, 0.0, G.origin.z)).y + LANTAI
-		for i in 2:
-			_di_atas_lantai(sk, _l[i], dasar)
+		_lengan(sk, _l[i], pergelangan, _bingkai(jari, -asal) * (_l[i][3] as Basis), siku.normalized(), w, _pegas[i], dt, TEKUK_PELUK if dekap else (TEKUK_TERBANG if terbang_t > 0.0 else TEKUK), lurus)
+	_kaku = 60.0
+	_loncat = 0.4
+	var rebah: bool = pemain.stun > 0.0 or terbang_t > 0.0
+	var dasar: float = (G.affine_inverse() * Vector3(G.origin.x, 0.0, G.origin.z)).y + LANTAI
+	for i in 2:
+		if rebah or not _diam(_lantai[i]):
+			_di_atas_lantai(sk, _l[i], dasar if rebah else -99.0, _lantai[i], dt)
+			if rebah:      # sisa beberapa sentimeter yang belum terkejar pegas
+				_di_atas_lantai(sk, _l[i], dasar - 0.01, [], 0.0)
 	var Pi: Transform3D = (pemain as Node3D).get_global_transform_interpolated().affine_inverse() * G
 	dada = Pi * (bd.origin + atas * 0.07 + depan * 0.31)
 	var tk := sk.get_bone_global_pose(_l[1][2])
@@ -135,16 +174,9 @@ func _process_modification_with_delta(dt: float) -> void:
 func _tahan_lawan(sk: Skeleton3D, dt: float) -> void:
 	for i in 2:
 		_w[i] = move_toward(_w[i], tahan[i], dt * 4.5)
-	if _pegas.is_empty() or _mati:
-		_pegas = []
-		for i in 2:
-			_pegas.append([[Quaternion.IDENTITY, Vector3.ZERO], [Quaternion.IDENTITY, Vector3.ZERO], [Quaternion.IDENTITY, Vector3.ZERO]])
-	var tenang: bool = _w[0] < 0.005 and _w[1] < 0.005
-	if tenang:
-		for i in 2:
-			for x in _pegas[i]:
-				tenang = tenang and absf((x[0] as Quaternion).w) > 0.99995
-	if tenang:
+	if _mati:
+		_pegas = [_pegas_baru(), _pegas_baru()]
+	if _w[0] < 0.005 and _w[1] < 0.005 and _diam(_pegas[0]) and _diam(_pegas[1]):
 		_mati = true
 		return
 	var b := sk.get_global_transform_interpolated().affine_inverse() * lawan
@@ -154,7 +186,7 @@ func _tahan_lawan(sk: Skeleton3D, dt: float) -> void:
 	b = _lawan
 	for i in 2:
 		var w: float = smoothstep(0.0, 1.0, _w[i])
-		if w < 0.005 and absf((_pegas[i][0][0] as Quaternion).w) > 0.99995 and absf((_pegas[i][1][0] as Quaternion).w) > 0.99995 and absf((_pegas[i][2][0] as Quaternion).w) > 0.99995:
+		if w < 0.005 and _diam(_pegas[i]):
 			continue
 		var sisi := Vector3(1.0 if i == 0 else -1.0, 0, 0)
 		var ke := b - sk.get_bone_global_pose(_l[i][0]).origin
@@ -165,13 +197,18 @@ func _tahan_lawan(sk: Skeleton3D, dt: float) -> void:
 		_lengan(sk, _l[i], sk.get_bone_global_pose(_l[i][0]).origin * Vector3(1, 0, 1) + Vector3(0, b.y, 0) + ke * ulur, _bingkai((Vector3.UP * 0.8 + ke * 0.45).normalized(), telapak) * (_l[i][3] as Basis), (sisi * 0.6 - Vector3.UP * 0.9).normalized(), w, _pegas[i], dt)
 
 ## Putaran tambahan lengan mengikuti sasarannya seperti pegas: berganti lawan atau arah siku tidak menyentak.
-static func _luwes(x: Array, tuju: Quaternion, dt: float) -> Quaternion:
+## Tangan kiper harus tepat bertemu bola, jadi pegasnya hanya bekerja saat sasarannya meloncat.
+func _luwes(x: Array, tuju: Quaternion, dt: float) -> Quaternion:
 	var q: Quaternion = x[0]
 	var e := Lembut._log(tuju * q.inverse())
 	var v: Vector3 = x[1]
-	var l := exp(-PEGAS * dt)
-	var g := (v - e * PEGAS) * dt
-	x[1] = (v - g * PEGAS) * l
+	if pemain.role == 0 and (e - v * dt).length() < _loncat:
+		x[1] = e / dt
+		x[0] = tuju
+		return tuju
+	var l := exp(-_kaku * dt)
+	var g := (v - e * _kaku) * dt
+	x[1] = (v - g * _kaku) * l
 	x[0] = (Lembut._exp(e - (e - g) * l) * q).normalized()
 	return x[0]
 
@@ -195,13 +232,15 @@ static func _batasi(hb: Quaternion, q: Quaternion, l: Array, tekuk_maks: float) 
 	return (hb * ayun * Quaternion(sumbu, clampf(puntir, -PUNTIR, PUNTIR)) * asal).normalized()
 
 ## Siku dan telapak tidak menembus lantai: telapak diangkat, lalu siku diputar mengelilingi lengan sampai di atasnya.
-func _di_atas_lantai(sk: Skeleton3D, l: Array, dasar: float) -> void:
+func _di_atas_lantai(sk: Skeleton3D, l: Array, dasar: float, pegas: Array, dt: float) -> void:
 	var a := sk.get_bone_global_pose(l[0]).origin
 	var e := sk.get_bone_global_pose(l[1]).origin
 	var h := sk.get_bone_global_pose(l[2])
 	var tapak := h.basis.orthonormalized()
 	var ujung := (tapak * (l[3] as Basis).inverse() * Vector3.BACK).normalized() * 0.15
 	if minf(minf(e.y, h.origin.y), h.origin.y + ujung.y) >= dasar:
+		if not pegas.is_empty() and not _diam(pegas):      # baru lepas dari lantai: koreksinya diluruhkan
+			_lengan(sk, l, h.origin, tapak, (e - a).normalized(), 0.0, pegas, dt)
 		return
 	var t := h.origin
 	t.y = maxf(t.y, dasar)
@@ -223,7 +262,7 @@ func _di_atas_lantai(sk: Skeleton3D, l: Array, dasar: float) -> void:
 	var c := p.dot(naik)
 	c = clampf(maxf(c, (dasar - a.y - u.y * ca * la) / maxf(0.01, r * naik.y)), -1.0, 1.0)
 	p = naik * c + samping * sqrt(1.0 - c * c) * (1.0 if p.dot(samping) >= 0.0 else -1.0)
-	_lengan(sk, l, t, tapak, p, 1.0)
+	_lengan(sk, l, t, tapak, p, 1.0, pegas, dt)
 
 func _lengan(sk: Skeleton3D, l: Array, tuju: Vector3, telapak: Basis, siku: Vector3, w: float, pegas := [], dt := 0.0, tekuk_maks := TEKUK, lurus := 0.0) -> void:
 	var a := sk.get_bone_global_pose(l[0])
@@ -265,6 +304,6 @@ func _lengan(sk: Skeleton3D, l: Array, tuju: Vector3, telapak: Basis, siku: Vect
 	var q := qc.slerp(telapak.orthonormalized().get_rotation_quaternion(), w)
 	if not pegas.is_empty():
 		q = _luwes(pegas[2], q * qc.inverse(), dt) * qc
-	else:
+	if pegas.is_empty() or pemain.role == 0:
 		q = _batasi(hb, q, l, tekuk_maks)
 	sk.set_bone_global_pose(l[2], Transform3D(Basis(q), pc))

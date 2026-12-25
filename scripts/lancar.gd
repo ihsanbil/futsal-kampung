@@ -8,10 +8,14 @@ extends RefCounted
 
 # [bagian dari resolusi teratas, hemat]. hemat: 1 penghalus tepi 2x, 2 bayangan sederhana, 3 tanpa penghalus tepi, rona, dan kilau
 const TANGGA := [[1.0, 0], [1.0, 1], [0.9, 2], [0.82, 2], [0.75, 2], [0.7, 2], [0.66, 2], [0.62, 3]]
+# Komputer: ketajaman paling akhir, dan tidak pernah di bawah 900 baris
+const TANGGA_PC := [[1.0, 0], [1.0, 1], [1.0, 2], [0.92, 2], [0.84, 2]]
+const TERKECIL_PC := 900.0
 const TERKECIL := 660.0
 const TERKECIL_TAJAM := 960.0
 const RAPAT := 1440.0
 const Rupa = preload("res://scripts/rupa.gd")
+var tangga: Array = TANGGA_PC if Settings.pc else TANGGA
 var skala := 1.0          # yang dipakai sekarang, terhadap resolusi layar
 var hemat := 0
 var atas := 1.0
@@ -48,13 +52,15 @@ static func menu(vp: Viewport) -> void:
 static func msaa(hemat_ := 0) -> Viewport.MSAA:
 	if not Settings.halus_tepi or hemat_ >= 3:
 		return Viewport.MSAA_DISABLED
+	if Settings.pc:
+		return Viewport.MSAA_4X if Settings.grafis >= 1 and hemat_ < 2 else Viewport.MSAA_2X
 	return Viewport.MSAA_4X if Settings.grafis >= 2 and hemat_ == 0 else Viewport.MSAA_2X
 
 ## Seberapa cepat bentuk yang jauh disederhanakan, dalam piksel yang boleh meleset.
 static func _sederhana(hemat_: int) -> float:
 	if hemat_ >= 2 or Settings.quality == 0:
 		return 4.0
-	return 0.5 if Settings.grafis >= 2 else 2.0
+	return 0.5 if Settings.grafis >= 2 else (1.0 if Settings.pc else 2.0)
 
 func _init(vp: Viewport, tinggi := 0.0) -> void:
 	_vp = vp
@@ -66,13 +72,13 @@ func _init(vp: Viewport, tinggi := 0.0) -> void:
 	_pijak(Settings.tangga if Settings.otomatis else 0)
 
 func _pijak(i: int) -> void:
-	langkah_ke = clampi(i, 0, TANGGA.size() - 1)
+	langkah_ke = clampi(i, 0, tangga.size() - 1)
 	Settings.tangga = langkah_ke
-	var bagian: float = 1.0 if _mentok else TANGGA[langkah_ke][0]
-	var tajam := Settings.grafis in [2, 3]      # Tinggi dan Ultra tidak pernah boleh tampak pecah
-	skala = maxf(atas * bagian, minf(atas, (TERKECIL_TAJAM if tajam else TERKECIL) / maxf(_tinggi, 1.0)))
+	var bagian: float = 1.0 if _mentok else tangga[langkah_ke][0]
+	var tajam := Settings.grafis in [2, 3] or (Settings.pc and Settings.grafis != 0)      # Tinggi dan Ultra tidak pernah boleh tampak pecah
+	skala = maxf(atas * bagian, minf(atas, (TERKECIL_PC if Settings.pc and Settings.grafis != 0 else (TERKECIL_TAJAM if tajam else TERKECIL)) / maxf(_tinggi, 1.0)))
 	_vp.scaling_3d_scale = skala
-	var h: int = mini(TANGGA[langkah_ke][1], 1 if _mentok else (2 if tajam else 3))      # prosesor yang berat tidak tertolong gambar bergerigi
+	var h: int = mini(tangga[langkah_ke][1], 1 if _mentok else (2 if tajam else 3))      # prosesor yang berat tidak tertolong gambar bergerigi
 	if h != hemat:
 		hemat = h
 		pasang()
@@ -82,8 +88,16 @@ func _pijak(i: int) -> void:
 func pasang() -> void:
 	_vp.msaa_3d = msaa(hemat)
 	Rupa.hemat = hemat >= 2
-	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD if hemat >= 2 else (RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if Settings.grafis == 3 else RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW))
-	RenderingServer.directional_shadow_atlas_set_size(1024 if hemat >= 2 else 2048, true)
+	if Settings.pc and _vp.is_inside_tree():      # langkah terakhir sebelum ketajaman: bayangan rumah, pohon, dan tribun
+		for n: GeometryInstance3D in _vp.get_tree().get_nodes_in_group("pembayang"):
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if hemat >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if Settings.pc:
+		# komputer: peta bayangan lebih rapat dan contohnya lebih banyak, supaya tepinya halus tanpa bintik
+		RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW if hemat >= 1 else RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][Settings.grafis])
+		RenderingServer.directional_shadow_atlas_set_size(2048 if hemat >= 1 or Settings.grafis < 1 else (8192 if Settings.grafis == 3 else 4096), true)
+	else:
+		RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD if hemat >= 2 else (RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if Settings.grafis == 3 else RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW))
+		RenderingServer.directional_shadow_atlas_set_size(1024 if hemat >= 2 else 2048, true)
 	_vp.mesh_lod_threshold = _sederhana(hemat)
 	var dunia := _vp.find_world_3d()
 	if Settings.quality > 0 and dunia != null and dunia.environment != null:
@@ -102,6 +116,8 @@ func langkah(dt_nyata: float) -> void:
 	_t = 0.0
 	_n = 0
 	gpu = RenderingServer.viewport_get_measured_render_time_gpu(_vp.get_viewport_rid())
+	if gpu > 400.0:      # sebagian pengandar melaporkan angka ngawur: dianggap tidak terukur
+		gpu = 0.0
 	if Settings.show_fps:
 		skrip = Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 		fisika = Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
@@ -121,14 +137,14 @@ func nilai(rata: float, ms_gpu: float) -> void:
 		_sabar = mini(_sabar * 2, 320)
 		_pijak(langkah_ke + 1)
 		return
-	if langkah_ke >= TANGGA.size() - 1:
+	if langkah_ke >= tangga.size() - 1:
 		return
-	if _awal <= 0.0 and TANGGA[langkah_ke + 1][0] < TANGGA[langkah_ke][0]:
+	if _awal <= 0.0 and tangga[langkah_ke + 1][0] < tangga[langkah_ke][0]:
 		_awal = rata
 	# layar menunggu ketukannya, jadi fps baru naik sesudah gambarnya cukup ringan: tanpa ukuran, dinilai di anak tangga akhir
 	if ms_gpu > 0.0:
 		_mentok = _mentok or ms_gpu < 9.0
-	elif langkah_ke >= TANGGA.size() - 2 and rata > _awal * 0.93:
+	elif langkah_ke >= tangga.size() - 2 and rata > _awal * 0.93:
 		_mentok = true
 	_pijak(langkah_ke + 1)
 

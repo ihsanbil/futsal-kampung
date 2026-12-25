@@ -142,12 +142,26 @@ Yang sudah ada: gerak WASD/panah, J tendang, K oper, L terobos, I dan Y/H/U/O go
 
 Hasil percobaan (Forward+, gang sore, 1080p, di salinan sementara): `_mutu_pc` yang sekarang di `field.gd` belum lebih bagus dari HP, bayangannya berbintik. Dengan bayangan 8192 empat lapis, saringan paling halus, matahari lebih hangat, kabut tipis, cahaya merembes di kulit, dan latar agak buram, gambar dekat jauh lebih bagus. Dari kamera laga bedanya masih sedikit, jadi cahaya saja tidak cukup: bahan dan isi lapangannya harus ikut naik.
 
+**Patokan dari pemilik untuk PC (25 Des 2026)**: gambar tidak boleh burik dan harus realistis, gerakan semulus PES/eFootball tanpa gerak aneh, dan enak dimainkan.
+
 **Tahap 1, gambar PC**
-- [ ] Cahaya: bayangan tajam untuk semua benda (rumah, pohon, penonton), pantulan lantai gedung dan genangan, cahaya memantul antar benda, sorot lampu malam
+- [x] Tajam di laptop tanpa kartu grafis: mutu Sedang digambar penuh 1080 baris (dulu 83% lalu turun ke 61%), dan saat berat yang dikorbankan bayangan dulu, tidak pernah di bawah 900 baris (`settings.gd` `ISI_PC`, `lancar.gd` `TANGGA_PC`)
+- [x] Bayangan sungguhan untuk rumah, pohon, tribun, dan penonton; bayangan empat lampu di gedung (`bayang_lampu.gdshader`); pantulan pemain, bola, dan lampu di lantai gedung (`pantul.gdshader`)
+- [x] Titik hitam di kaki pemain (partikel debu) hilang, juga di HP
+- [ ] Pantulan genangan di gang, cahaya memantul antar benda, sorot lampu malam
 - [ ] Pemain: kain bertekstur dan berkerut, lubang lengan dan ujung kaus rapi, rambut lebih alami, kulit berkeringat
 - [ ] Lapangan: penonton 3D yang kena cahaya, pohon lebih rimbun, rumput dan kerikil sungguhan di pinggir, tekstur 4K
-- [ ] Kamera: latar buram di tayangan ulang dan selebrasi, gerak cepat sedikit kabur, tepi halus tanpa gerigi
+- [x] Tepi halus tanpa gerigi (MSAA 4x), bola 4x lebih rapat (2048 x 1024)
+- [ ] Kamera: latar buram di tayangan ulang dan selebrasi, gerak cepat sedikit kabur
 - [ ] Setelan Rendah (OpenGL, laptop lama), Sedang, Tinggi, Ultra; setelan awal dipilih sendiri dari kartu grafisnya, dan kalau gagal dibuka, bukaan berikutnya turun ke yang aman. Batas fps sampai 144
+
+**Tahap 1b, gerakan** (berlaku juga di HP)
+- [x] Pemain komputer tidak mondar-mandir: titik tujuannya bergeser pelan, dan bentuk tim baru berubah setelah bola jelas berpindah (`otak.gd` `_menetap`, `_menyerang`)
+- [x] Badan yang bersentuhan mengalir, tidak berhenti seketika seperti menabrak tembok (`match.gd` `_senggol`); terdorong dan tertipu gocekan juga bertahap (`player.gd` `sentak`)
+- [x] Lari menikung mengikuti cengkeraman sepatu, putaran badan diredam, bukan dihentikan
+- [x] Tangan kiper saat menangkap, melempar, dan bangun dari terbang tidak meloncat (`raih.gd`)
+- [x] Potongan rekaman dengan tangan terangkat ke depan muka tidak dipakai lagi (`bake_gerakan.gd` `_tangan_tinggi`)
+- [ ] Dicek pemilik di laptop dan tablet
 
 **Tahap 2, kontrol PC**
 - [x] Tombol layar sentuh hilang saat memakai papan ketik, muncul lagi kalau layarnya disentuh
@@ -173,6 +187,9 @@ Hasil percobaan (Forward+, gang sore, 1080p, di salinan sementara): `_mutu_pc` y
 - [ ] Web: "Segera hadir" jadi tombol unduh, spesifikasi PC, jumlah unduhan digabung
 
 Batasnya: progres PC dan HP terpisah (belum ada akun). Pemasang tanpa sertifikat berbayar akan memunculkan peringatan biru Windows "Windows protected your PC". Kelancaran tidak bisa diukur di sini karena mesinnya tanpa kartu grafis, jadi butuh dicoba di PC sungguhan sebelum rilis. Mac dan Linux menyusul kalau ada yang minta.
+
+## Video cerita (sesudah game beres)
+Konsep dari pemilik: satu gerak kamera drone tanpa putus; dunia kawat putih berubah jadi dunia asli lewat cincin yang melebar; tokoh diberi kotak dan nama; kalimat pendek; akhir yang mengejutkan. Ceritanya "Dari Gang ke Arena Nasional", dibuat dengan mesin game ini sendiri, tegak 1080 x 1920. Bahan ceritanya disimpan pemilik, bukan di repo ini.
 
 ## Tidak dibuat (sudah disampaikan)
 Liga dan teman online, uang asli, premium pass, mata uang kedua, gaji pemain, chemistry, wajah dari PES atau pemain asli, merek asli, pindai wajah dari foto.

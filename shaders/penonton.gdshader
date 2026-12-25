@@ -1,7 +1,7 @@
 shader_type spatial;
 // Penonton: satu orang satu lembar gambar (tools/foto_warga.gd) yang selalu menghadap kamera, jadi ribuan orang tetap ringan.
 // COLOR = warna baju, INSTANCE_CUSTOM: r siapa, g sikap, b terang, a fase. duduk: arena; berdiri: pinggir lapangan kampung.
-render_mode unshaded, cull_disabled, shadows_disabled;
+render_mode unshaded, cull_disabled, shadows_disabled, alpha_to_coverage;
 #include "res://shaders/warna.gdshaderinc"
 
 uniform sampler2D orang : source_color, filter_linear_mipmap, repeat_disable;
@@ -9,6 +9,8 @@ uniform sampler2D topeng : filter_linear_mipmap, repeat_disable;
 uniform float riuh = 0.0;     // 0 tenang, 1 berdiri semua dan angkat tangan
 uniform vec3 cahaya : source_color = vec3(1.0);
 uniform float duduk = 1.0;
+uniform float gedung = 0.0;
+#include "res://shaders/gedung.gdshaderinc"
 varying flat vec3 baju;
 varying flat float terang;
 
@@ -33,15 +35,19 @@ void vertex() {
 	UV = vec2((floor(INSTANCE_CUSTOM.r * 15.99) + mix(0.02, 0.98, hadap)) / 16.0, (baris + mix(0.01, 0.99, UV.y)) / 4.0);
 	baju = COLOR.rgb;
 	terang = INSTANCE_CUSTOM.b * mix(0.62, 1.0, smoothstep(0.1, 0.9, VERTEX.y));
+	if (gedung > 0.5) {
+		terang *= gelap_tribun(pos) * 1.35;
+	}
 }
 
 void fragment() {
 	vec4 t = lurus4(texture(orang, UV));
 	// makin kecil gambarnya makin tipis tepinya, jadi ambangnya ikut turun supaya orang jauh tidak bolong
 	vec2 px = fwidth(UV * vec2(2048.0, 1024.0));
-	if (t.a < mix(0.5, 0.22, clamp((max(px.x, px.y) - 1.0) / 3.0, 0.0, 1.0))) {
-		discard;
-	}
+	ALPHA = t.a;
+	ALPHA_SCISSOR_THRESHOLD = mix(0.5, 0.22, clamp((max(px.x, px.y) - 1.0) / 3.0, 0.0, 1.0));
+	ALPHA_ANTIALIASING_EDGE = 0.3;
+	ALPHA_TEXTURE_COORDINATE = UV * vec2(2048.0, 1024.0);
 	vec3 c = t.rgb / max(t.a, 0.3);
 	c = mix(c, c * baju * 1.25, clamp(texture(topeng, UV).r / max(t.a, 0.3), 0.0, 1.0));
 	ALBEDO = c * terang * lurus(cahaya);

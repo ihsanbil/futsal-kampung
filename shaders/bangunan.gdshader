@@ -8,6 +8,7 @@ uniform sampler2DArray warna_bahan : source_color, filter_linear_mipmap_anisotro
 uniform sampler2DArray rupa_bahan : filter_linear_mipmap, repeat_enable;
 uniform float dalam_gedung = 0.0;
 
+#include "res://shaders/gedung.gdshaderinc"
 varying vec3 wp;
 varying vec3 wn;
 varying flat float lapis;
@@ -63,6 +64,9 @@ void fragment() {
 		c = mix(c, vec3(0.22, 0.155, 0.10), kaki * kaki * (0.25 + 0.5 * nd));
 		c *= 1.0 - 0.30 * nd * (1.0 - bb.y);
 		c = mix(c, vec3(0.27, 0.21, 0.15), 0.22 * nd * bb.y);
+	}
+	if (dalam_gedung > 0.5) {
+		c *= gelap_tribun(wp);
 	}
 	ALBEDO = c;
 	NORMAL = normalize((VIEW_MATRIX * vec4(FRONT_FACING ? n : -n, 0.0)).xyz);

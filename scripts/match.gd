@@ -192,6 +192,8 @@ func _ready() -> void:
 		Lapangan.warna_rumah = teams[0]["jersey"]
 	Lapangan.build(self, Settings.quality, String(cfg.get("lapangan", "arena")))
 	Suara.gema(String(cfg.get("lapangan", "arena")) in ["gor", "arena"])
+	Pemain.Rupa.cermin = Settings.pantulan and (Settings.pc or Settings.grafis >= 2) and not Lapangan.Medan.aktif
+	tree_exiting.connect(func() -> void: Pemain.Rupa.cermin = false)      # menu memakai lantainya sendiri
 	lancar.pasang.call_deferred()
 	cam = Camera3D.new()
 	cam.fov = 37.0
@@ -206,7 +208,7 @@ func _ready() -> void:
 	if mode == "laga":
 		kartu = Kartu.new(self)
 		wasit = Wasit.new(self)
-	if Bayang.perlu():
+	if Bayang.perlu() or (Settings.bayangan > 0 and not Lapangan.Medan.aktif):      # di gedung empat lampu, jadi bayangannya selalu ada
 		var by := Bayang.new()
 		add_child(by)
 		by.siapkan((semua + (wasit.orang if wasit != null else [])).map(func(p) -> Node3D: return p.model), ball, String(cfg.get("lapangan", "arena")))
@@ -902,6 +904,7 @@ func geledek_siap(t: int) -> bool:
 	return semangat[t] >= 1.0 and not geledek_pakai[t] and mode == "laga"
 
 func go_to(p, target: Vector3, urgency := 1.0, sprint := false) -> void:
+	p.tuju = target
 	var to: Vector3 = target - p.global_position
 	to.y = 0
 	var d := to.length()
@@ -2420,8 +2423,8 @@ func _adu_bahu() -> void:
 			continue
 		_bahu_t = _t + 1.6
 		p.aksi("bahu_ki" if d.dot(p.kiri()) < 0.0 else "bahu_ka")
-		c.velocity -= d * 1.3
-		p.velocity += d * 0.7
+		c.sentak(-d * 1.3)
+		p.sentak(d * 0.7)
 		catat_laga("bahu", p.team)
 		_efek("bentur", (p.global_position + c.global_position) * 0.5)
 		Suara.main("jatuh", 0.5, 1.15, c.global_position)
@@ -2439,6 +2442,33 @@ func _adu_bahu() -> void:
 		else:
 			c.aksi("bahu_ki" if d.dot(c.kiri()) > 0.0 else "bahu_ka")
 		return
+
+## Badan yang bersentuhan saling mendorong pelan dan mengalir melewati, bukan berhenti seketika seperti menabrak tembok.
+const LEBAR_BADAN := 0.72
+func _senggol(dt: float) -> void:
+	for i in players.size():
+		var a = players[i]
+		for j in range(i + 1, players.size()):
+			var b = players[j]
+			var d: Vector3 = b.global_position - a.global_position
+			d.y = 0
+			var l := d.length()
+			if l > LEBAR_BADAN or a.keluar or b.keluar:
+				continue
+			d = d / l if l > 0.02 else Vector3(0, 0, 1)
+			var masuk := LEBAR_BADAN - l
+			# yang membawa bola dan kiper lebih kukuh; yang sedang meluncur atau terbang tidak tergeser
+			var ka := 0.0 if a.slide_t > 0.0 or a.dive_t > 0.0 else (0.35 if ball.holder == a or a.role == 0 else 0.65)
+			var kb := 0.0 if b.slide_t > 0.0 or b.dive_t > 0.0 else (0.35 if ball.holder == b or b.role == 0 else 0.65)
+			var geser := minf(masuk * 14.0, 5.0) * dt
+			a.global_position -= d * geser * ka
+			b.global_position += d * geser * kb
+			# laju yang saling mendekat diredam bertahap
+			var dekat: float = (a.velocity - b.velocity).dot(d)
+			if dekat > 0.0:
+				var redam := minf(dekat * 10.0, 30.0) * dt * clampf(masuk * 5.0, 0.0, 1.0)
+				a.velocity -= d * redam * ka
+				b.velocity += d * redam * kb
 
 ## Titik operan lawan yang hanya terjangkau dengan melompat: [titik, detik], atau kosong.
 func _bisa_terkam(p) -> Array:
@@ -2653,7 +2683,7 @@ func gocek(p, ke: Vector3, paksa := "") -> bool:
 		o.tackle_cool = maxf(o.tackle_cool, 0.5)
 		# badan yang tertipu terbawa ke arah tipuan
 		if not dikendali(o):
-			o.velocity = -sisi * (4.5 if jenis == "gunting" else 2.5)
+			o.sentak(-sisi * (4.0 if jenis == "gunting" else 2.5) - o.velocity * 0.8)
 		hud.sorot("KECELE!", o, Color("ffc21a"))
 		catat_laga("kecele", p.team)
 		_komentari("kecele", p.team)
@@ -3062,6 +3092,7 @@ func _physics_process(dt: float) -> void:
 		Mabar.jam = _t
 		Mabar.kirim_potret(_tamu.bungkus())
 	state_t += dt
+	_senggol(dt)
 	_proses_ayunan(dt)
 	_proses_rebut(dt)
 	_kuras(dt)

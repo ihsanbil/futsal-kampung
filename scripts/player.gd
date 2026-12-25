@@ -119,6 +119,7 @@ var pikir_t := 0.0        # giliran berpikir komputer, beda tiap pemain
 const LAJU := 5.3
 const PUTAR_ORANG := 10.0                  # radian per detik
 const PUTAR_NPC := 7.0
+const CENGKERAM := 17.0                    # m/s2, percepatan ke samping saat belok
 const HALUS_NIAT := 5.0                   # per detik
 const HALUS_KEJAR := 9.0
 const LAJU_LARI := 7.3
@@ -144,6 +145,8 @@ var _setelan := {}         # nilai pohon gerakan terakhir, supaya yang tidak ber
 var _rupa = null
 var gait_phase := 0.0
 var padan := Padan.new()
+var tuju := Vector3.ZERO   # titik yang sedang didatangi (match.gd go_to)
+var _dorong := Vector3.ZERO
 var _niat := Vector3.ZERO  # kecepatan yang dituju, dan arah badan yang dituju
 var _niat_arah := Vector3.ZERO
 var _hadap_ada := false
@@ -229,7 +232,7 @@ func setup(g, t: int, r: int, colors: Dictionary, benih_ := 0) -> void:
 	cs.position.y = 0.9
 	add_child(cs)
 	collision_layer = 2
-	collision_mask = 2
+	collision_mask = 0      # senggolan antar badan: match.gd _senggol
 
 ## Badan yang sama dipakai pemain pengganti: wajah, rambut, dan perlengkapannya berganti.
 func ganti_orang(tampil: Dictionary, benih_: int) -> void:
@@ -354,6 +357,7 @@ func face_dir(d: Vector3) -> void:
 func taruh(p: Vector3, arah := Vector3.ZERO) -> void:
 	global_position = p
 	velocity = Vector3.ZERO
+	_dorong = Vector3.ZERO
 	move_dir = Vector3.ZERO
 	_mau = Vector3.ZERO
 	_accel = Vector3.ZERO
@@ -389,14 +393,19 @@ func kiri() -> Vector3:
 ## Putar badan dengan kecepatan putar yang naik turun halus, bukan langsung penuh.
 func _turn_toward(d: Vector3, dt: float, rate: float) -> float:
 	var diff := wrapf(atan2(-d.x, -d.z) - rotation.y, -PI, PI)
-	var want := clampf(diff * (11.0 if _dimainkan or role == 0 else 7.0), -rate, rate)
-	_yaw_rate = lerpf(_yaw_rate, want, 1.0 - exp(-dt * (22.0 if _dimainkan or role == 0 else 13.0)))
-	var step := _yaw_rate * dt
-	if absf(step) > absf(diff) and step * diff > 0.0:
-		step = diff
-	rotation.y += step
-	facing = Vector3(-sin(rotation.y), 0, -cos(rotation.y))
+	var want := clampf(diff * (11.0 if _dimainkan or role == 0 else 6.0), -rate, rate)
+	_yaw_rate = lerpf(_yaw_rate, want, 1.0 - exp(-dt * (30.0 if _dimainkan or role == 0 else 18.0)))
+	_putar_badan(dt)
 	return diff
+
+func _putar_badan(dt: float) -> void:
+	rotation.y = wrapf(rotation.y + _yaw_rate * dt, -PI, PI)
+	facing = Vector3(-sin(rotation.y), 0, -cos(rotation.y))
+
+## Putaran yang tersisa diredam, bukan dihentikan seketika.
+func _redam_putar(dt: float) -> void:
+	_yaw_rate = lerpf(_yaw_rate, 0.0, 1.0 - exp(-dt * 16.0))
+	_putar_badan(dt)
 
 ## Melompat memotong operan di titik itu, t detik lagi.
 func terkam(titik: Vector3, t: float) -> void:
@@ -407,6 +416,10 @@ func terkam(titik: Vector3, t: float) -> void:
 	stun = 1.25
 	tackle_cool = 1.8
 	aksi("intersep")
+
+## Terdorong atau terbawa tipuan: lajunya berubah dalam seperempat detik, bukan dalam satu bingkai.
+func sentak(beda: Vector3) -> void:
+	_dorong += Vector3(beda.x, 0, beda.z)
 
 func luncur_lutut() -> void:
 	lutut_t = 1.1
@@ -644,7 +657,7 @@ func _physics_process(dt: float) -> void:
 	_hadap_ada = hadap != null
 	if slide_t > 0.0:
 		slide_t -= dt
-		v = facing * lerpf(1.2, 8.8, pow(clampf(slide_t / 0.55, 0.0, 1.0), 0.8))
+		v = v.lerp(facing * lerpf(1.2, 8.8, pow(clampf(slide_t / 0.55, 0.0, 1.0), 0.8)), 1.0 - exp(-dt * 22.0))
 		if slide_t <= 0.0:
 			stun = 0.75
 	elif terkam_t > 0.0:
@@ -726,7 +739,10 @@ func _physics_process(dt: float) -> void:
 				target *= lerpf(0.66, 1.0, clampf(target.normalized().dot(facing) * 0.5 + 0.5, 0.0, 1.0))
 		elif want.length() > 0.12 and stun <= 0.0 and not siap:
 			_niat_arah = want.normalized()
-			var diff := _turn_toward(want.normalized(), dt, 2.6 if lintas != "" else lerpf(PUTAR_ORANG if bawa or _dimainkan else PUTAR_NPC, 6.2, clampf(cur / sprint_speed, 0.0, 1.0)))
+			var lincah := lerpf(PUTAR_ORANG if bawa or _dimainkan else PUTAR_NPC, 6.2, clampf(cur / sprint_speed, 0.0, 1.0))
+			if not bawa and not _dimainkan:
+				lincah = minf(lincah, CENGKERAM / maxf(cur, 1.0))      # makin kencang, makin lebar beloknya
+			var diff := _turn_toward(want.normalized(), dt, 2.6 if lintas != "" else lincah)
 			# belok tajam saat kencang: tancap rem dulu, baru meledak ke arah baru
 			if absf(diff) > 1.5 and cur > 3.0:
 				target *= 0.25
@@ -734,17 +750,32 @@ func _physics_process(dt: float) -> void:
 				# badan masih membelakangi tujuan: berputar di tempat, jangan melangkah ke arah yang salah dulu
 				target = facing * target.length() * 0.7 * maxf(0.0, cos(diff)) + target * 0.3
 		else:
-			_yaw_rate = lerpf(_yaw_rate, 0.0, 1.0 - exp(-dt * 14.0))
+			_redam_putar(dt)
 		# percepatan mengikuti selisih kecepatan: awal meledak, akhir melandai
 		var maju := target.length() > cur
 		var gas := (15.0 if ledak_t <= 0.0 else 24.0) if maju else 16.0
-		var a := ((target - v) * (6.5 if maju else 7.5)).limit_length(gas)
-		_accel = _accel.lerp(a, 1.0 - exp(-dt * 26.0))
+		var luwes := 26.0
+		if not _dimainkan and role != 0 and not bawa and stun <= 0.0:
+			# berpindah posisi tanpa bola: tenaga secukupnya, badan sempat memindahkan berat. Mengejar bola tetap meledak
+			gas = 11.5 if sprint_now else 8.5
+			luwes = 13.0
+		var a := (target - v) * (6.5 if maju else 7.5)
+		if luwes < 20.0 and hadap == null and cur > 1.5:
+			# lari menikung: laju ke samping badan dibuang kuat-kuat supaya kaki tidak meluncur menyamping,
+			# sedangkan laju ke depan berubah pelan
+			var kr := kiri()
+			a = facing * clampf(a.dot(facing), -gas, gas) + kr * clampf(-v.dot(kr) * 9.0 + (target - v).dot(kr) * 2.0, -CENGKERAM, CENGKERAM)
+			luwes = 20.0
+		else:
+			a = a.limit_length(gas)
+		_accel = _accel.lerp(a, 1.0 - exp(-dt * luwes))
 		v += _accel * dt
 		_niat = want * spd * kunci
 	if slide_t > 0.0 or terkam_t > 0.0 or lutut_t > 0.0 or dive_t > 0.0 or gocek_t > 0.0:
 		_niat = v
-	velocity = Vector3(v.x, 0, v.z)
+	var dr := _dorong * (1.0 - exp(-dt * 12.0))
+	_dorong -= dr
+	velocity = Vector3(v.x + dr.x, 0, v.z + dr.z)
 	move_and_slide()
 	var p := global_position
 	p.y = 0

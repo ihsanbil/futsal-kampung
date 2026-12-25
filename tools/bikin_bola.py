@@ -5,7 +5,7 @@ import sys
 import numpy as np
 from PIL import Image
 
-W, H = 512, 256
+W, H = 2048, 1024
 t = (1 + 5 ** .5) / 2
 ico = np.array([p for a in (-1, 1) for b in (-t, t) for p in ((0, a, b), (a, b, 0), (b, 0, a))], float)
 ico /= np.linalg.norm(ico[0])
@@ -133,8 +133,8 @@ for n in range(10):
 kecil.save(f"{out}/ikon.png", optimize=True)
 _, j, _ = pola(d)
 ti = -j
-gx = (np.roll(ti, -1, 1) - np.roll(ti, 1, 1)) * 1.3 / np.maximum(0.25, np.cos(np.pi * (0.5 - (np.arange(H) + .5) / H)))[:, None]
-gy = np.gradient(ti, axis=0) * 2.6
+gx = (np.roll(ti, -1, 1) - np.roll(ti, 1, 1)) * 1.3 * W / 512 / np.maximum(0.25, np.cos(np.pi * (0.5 - (np.arange(H) + .5) / H)))[:, None]
+gy = np.gradient(ti, axis=0) * 2.6 * H / 256
 nm = np.stack([-gx, gy, np.ones_like(gx)], -1)
 nm /= np.linalg.norm(nm, axis=-1, keepdims=True)
 Image.fromarray(((nm * .5 + .5) * 255).astype("uint8")).save(f"{out}/jahitan.png", optimize=True)

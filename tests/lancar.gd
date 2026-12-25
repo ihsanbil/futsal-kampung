@@ -12,6 +12,7 @@ func _hp(l, h: Array, n: int) -> float:
 	return ms
 
 func _ready() -> void:
+	Settings.pc = false
 	# [nama, sisi pendek layar, ms prosesor, ms gambar pada 1080 baris, HP bisa mengukur kartu grafis]
 	for h in [["HP kencang", 1080.0, 6.0, 9.0, true], ["HP sedang", 1080.0, 9.0, 30.0, true], ["HP sedang tanpa ukuran", 1080.0, 9.0, 30.0, false],
 			["layar 1440", 1440.0, 9.0, 20.0, false], ["prosesor lemah", 1080.0, 24.0, 8.0, true], ["prosesor lemah tanpa ukuran", 1080.0, 24.0, 8.0, false]]:
@@ -44,6 +45,18 @@ func _ready() -> void:
 			_cek(l.skala >= (1.29 if g == 3 else 0.99), "grafis %d: mulai dari %.2f" % [g, l.skala])
 			_hp(l, ["", 1080.0, 9.0, 60.0, ukur], 120)
 			_cek(l.skala * 1080.0 >= 959.0 and l.hemat <= 2 and Lancar.msaa(l.hemat) != Viewport.MSAA_DISABLED, "grafis %d diburamkan: %d baris, hemat %d" % [g, l.skala * 1080.0, l.hemat])
+	# komputer: seberat apa pun tidak pernah di bawah 900 baris, dan yang dikorbankan lebih dulu bayangan
+	Settings.pc = true
+	for g in [1, 2, 3]:
+		for berat in [14.0, 24.0, 60.0]:
+			Settings.pilih_grafis(g)
+			var l := Lancar.new(get_viewport(), 1080.0)
+			_cek(l.skala >= 0.99 and Lancar.msaa(l.hemat) == Viewport.MSAA_4X, "komputer grafis %d: mulai dari %.2f" % [g, l.skala])
+			_hp(l, ["", 1080.0, 6.0, berat, true], 120)
+			_cek(l.skala * 1080.0 >= 899.0 and Lancar.msaa(l.hemat) != Viewport.MSAA_DISABLED, "komputer grafis %d diburamkan: %d baris" % [g, l.skala * 1080.0])
+			_cek(l.skala >= l.atas * 0.99 or l.hemat == 2, "komputer: gambar dikecilkan sebelum bayangannya disederhanakan")
+			l.nilai(1.0 / 40.0, 18446741929984.0)
+	Settings.pc = OS.has_environment("UJI_PC")
 	Settings.pilih_grafis(2)
 	# mati: setelan pemain tidak disentuh
 	Settings.otomatis = false

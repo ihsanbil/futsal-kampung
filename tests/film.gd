@@ -1,6 +1,6 @@
 extends Node
 ## Rekam laga ke video: godot --write-movie keluar.avi --fixed-fps 60 --path . res://tests/film.tscn
-## KAMERA=dekat|kiper|main|ikut (menempel satu pemain), rute (satu pemain lari-rem-balik-geser), giring (rute sambil membawa bola), POLOS=1 tanpa latar supaya cepat, DETIK=10, LAPANGAN=gang
+## KAMERA=dekat|kiper|main|ikut (menempel pembawa bola, atau SIAPA=tim/peran), rute (satu pemain lari-rem-balik-geser), giring (rute sambil membawa bola), POLOS=1 tanpa latar supaya cepat, DETIK=10, MULAI=2, LAPANGAN=gang
 const Match = preload("res://scripts/match.gd")
 const RUTE := [[0.8, Vector3.ZERO, false, false], [2.4, Vector3(1, 0, 0), true, false], [3.6, Vector3.ZERO, false, false],
 	[4.8, Vector3(1, 0, 0), false, false], [6.2, Vector3(-1, 0, 0), true, false], [7.0, Vector3(0, 0, 1), true, false], [7.8, Vector3(1, 0, 0), true, false],
@@ -31,10 +31,12 @@ func _ready() -> void:
 		_polos(m)
 	var fokus := Vector3.ZERO
 	var t := 0.0
+	var mulai := float(OS.get_environment("MULAI"))      # detik awal yang dilewati tanpa digambar
 	while t < lama:
 		await get_tree().process_frame
 		var dt := get_process_delta_time()
 		t += dt
+		get_viewport().disable_3d = t < mulai
 		if kam == "main":
 			continue
 		m.set_process(false)
@@ -98,6 +100,9 @@ func _ready() -> void:
 			var p = m.ball.holder if m.ball.holder != null else m.ball.last_touch
 			if p == null or p.role == 0:
 				p = m.team_players[0][3]
+			if OS.get_environment("SIAPA") != "":      # SIAPA=1/3: tim 1 peran 3, walau tanpa bola
+				var si := OS.get_environment("SIAPA").split("/")
+				p = m.role_atau(int(si[0]), int(si[1]))
 			c = p.global_position
 			fokus = fokus.lerp(Vector3(c.x, 0, c.z), 1.0 - exp(-dt * 7.0))
 			m.cam.global_position = fokus + Vector3(0, 1.25, 4.6)
@@ -111,6 +116,10 @@ func _ready() -> void:
 	get_tree().quit()
 
 func _polos(m: Node) -> void:
+	Settings.pilih_grafis(0)
+	Settings.otomatis = false
+	for l in m.find_children("*", "Light3D", true, false):
+		(l as Light3D).shadow_enabled = false
 	for n in m.find_children("*", "GeometryInstance3D", true, false):
 		var q: Node = n
 		var orang := false

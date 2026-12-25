@@ -489,6 +489,7 @@ func _bake_bebas() -> Animation:
 	var laju := PackedVector3Array()       # kiri, maju, putar
 	var kaki := [PackedVector3Array(), PackedVector3Array()]
 	var datar := []
+	var tangan := PackedFloat32Array()     # tinggi telapak tangan dari bahu
 	var jenis := PackedByteArray()         # tiap potongan: 1 = kuda-kuda bertahan
 	var n := 0
 	for cermin in [false, true]:
@@ -529,12 +530,38 @@ func _bake_bebas() -> Animation:
 				laju.append(Vector3(v.x * lebar, v.y * bentang, v.z))
 				kaki[0].append(G["ball_l"].origin)
 				kaki[1].append(G["ball_r"].origin)
+				tangan.append(maxf(G["hand_l"].origin.y - G["upperarm_l"].origin.y, G["hand_r"].origin.y - G["upperarm_r"].origin.y))
 				n += 1
 	batas.append(n)
 	a.length = float(n) / FPS
 	a.set_meta("jenis", jenis)
+	a.set_meta("buang", _tangan_tinggi(tangan))
 	_ciri(a, batas, laju, kaki, n)
 	return a
+
+## Bingkai dengan tangan setinggi bahu atau lebih (orang yang direkam sedang menangkap atau memblok bola tangan):
+## tidak wajar untuk pemain futsal yang sedang berlari, jadi tidak dipakai. Isinya pasangan [awal, akhir) bingkai.
+func _tangan_tinggi(tangan: PackedFloat32Array) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var i := 0
+	while i < tangan.size():
+		if tangan[i] < -0.02:
+			i += 1
+			continue
+		var a := i
+		var z := i
+		while i < tangan.size() and i - z < 12:
+			if tangan[i] > -0.02:
+				z = i
+			i += 1
+		# mulai dari saat tangan baru mulai naik
+		while a > 0 and tangan[a] > -0.24 and tangan[a - 1] < tangan[a] + 0.02:
+			a -= 1
+		while z < tangan.size() - 1 and tangan[z] > -0.24:
+			z += 1
+		out.append(a)
+		out.append(z + 1)
+	return out
 
 ## Orang yang direkam tidak selalu menapak di tinggi yang sama. Tiap tumpuan diturunkan sampai ujung kakinya pas di lantai;
 ## di antara dua tumpuan koreksinya beralih pelan.

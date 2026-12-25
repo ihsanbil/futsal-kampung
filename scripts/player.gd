@@ -948,14 +948,14 @@ func _update_anim(dt: float) -> void:
 	lembut.laju_dunia = velocity
 	lembut.membumi = _slot_t[0] <= 0.0 and _slot_t[1] <= 0.0 and lintas == "" and gocek_t <= 0.0 and lutut_t <= 0.0
 	padan.hemat = not tampak or jauh > 20.0
-	lembut.tapak = (Settings.quality > 0 or jauh < 22.0) and action_salto <= 0.0 and slide_t <= 0.0 and dive_t <= 0.0 and stun < 0.5
+	lembut.tapak = (Settings.quality > 0 or jauh < 22.0) and not (Rupa.hemat_cpu and jauh > 10.0) and action_salto <= 0.0 and slide_t <= 0.0 and dive_t <= 0.0 and stun < 0.5
 	_buta_t = maxf(0.0, _buta_t - dt)
 	if slide_t > 0.0 or (action_salto > 0.0 and aksi_nama in ["lutut", "intersep"] and s > 1.5):
 		_dust_t -= dt
 		if _dust_t <= 0.0:
 			_dust_t = 0.07
 			Efek.debu_luncur(game, global_position + facing * 0.2, facing)
-	elif s > 6.0 and Settings.quality > 0:
+	elif s > 6.0 and Settings.quality > 0 and not Rupa.hemat_cpu:
 		_dust_t -= dt
 		if _dust_t <= 0.0:
 			_dust_t = 0.3

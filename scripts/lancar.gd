@@ -6,7 +6,8 @@ extends RefCounted
 ## tampak pecah. Kalau sudah lancar lagi, tangga dinaiki kembali; tiap gagal
 ## naik, percobaan berikutnya menunggu dua kali lebih lama supaya gambarnya tidak naik turun. Gambar 3D tidak pernah lebih kasar dari TERKECIL baris.
 
-# [bagian dari resolusi teratas, hemat]. hemat: 1 penghalus tepi 2x, 2 bayangan sederhana, 3 tanpa penghalus tepi, rona, dan kilau
+# [bagian dari resolusi teratas, hemat]. hemat: 1 penghalus tepi 2x, 2 bayangan sederhana, 3 tanpa penghalus tepi, rona, dan kilau,
+# dan kerja prosesor per pemain (kain, wajah, tapak kaki) ikut diringankan: menurunkan gambar saja tidak menolong HP yang berat di prosesor
 const TANGGA := [[1.0, 0], [1.0, 1], [0.9, 2], [0.82, 2], [0.75, 2], [0.7, 2], [0.66, 2], [0.62, 3]]
 # Komputer: ketajaman paling akhir, dan tidak pernah di bawah 900 baris
 const TANGGA_PC := [[1.0, 0], [1.0, 1], [1.0, 2], [0.92, 2], [0.84, 2]]
@@ -33,6 +34,7 @@ var _lega := 0            # sudah berapa kali berturut-turut lancar
 var _baru_naik := 0
 var _batas_naik := 0
 var _sabar := 20          # lama lancar (kali ukur) sebelum batas itu dicoba lagi
+var _cpu := false         # hemat prosesor sedang dipasang
 
 static func _sisi(tinggi := 0.0) -> float:
 	return tinggi if tinggi > 0.0 else float(mini(DisplayServer.window_get_size().x, DisplayServer.window_get_size().y))
@@ -69,6 +71,7 @@ func _init(vp: Viewport, tinggi := 0.0) -> void:
 	# pemain di kejauhan memakai jaring yang lebih sederhana
 	_vp.mesh_lod_threshold = _sederhana(0)
 	RenderingServer.viewport_set_measure_render_time(_vp.get_viewport_rid(), true)
+	Rupa.hemat_cpu = false      # laga sebelumnya bisa meninggalkan hemat prosesor menyala
 	_pijak(Settings.tangga if Settings.otomatis else 0)
 
 func _pijak(i: int) -> void:
@@ -79,7 +82,7 @@ func _pijak(i: int) -> void:
 	skala = maxf(atas * bagian, minf(atas, (TERKECIL_PC if Settings.pc and Settings.grafis != 0 else (TERKECIL_TAJAM if tajam else TERKECIL)) / maxf(_tinggi, 1.0)))
 	_vp.scaling_3d_scale = skala
 	var h: int = mini(tangga[langkah_ke][1], 1 if _mentok else (2 if tajam else 3))      # prosesor yang berat tidak tertolong gambar bergerigi
-	if h != hemat:
+	if h != hemat or _cpu != (h >= 3 or _mentok):
 		hemat = h
 		pasang()
 		_t = minf(_t, -0.6)          # beri waktu menata ulang sebelum mengukur lagi
@@ -88,6 +91,8 @@ func _pijak(i: int) -> void:
 func pasang() -> void:
 	_vp.msaa_3d = msaa(hemat)
 	Rupa.hemat = hemat >= 2
+	_cpu = hemat >= 3 or _mentok      # mentok berarti prosesornya yang berat: ringankan kerja per pemain, bukan gambarnya
+	Rupa.hemat_cpu = _cpu
 	if Settings.pc and _vp.is_inside_tree():      # langkah terakhir sebelum ketajaman: bayangan rumah, pohon, dan tribun
 		for n: GeometryInstance3D in _vp.get_tree().get_nodes_in_group("pembayang"):
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if hemat >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON

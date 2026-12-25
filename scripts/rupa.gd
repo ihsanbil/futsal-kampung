@@ -77,6 +77,7 @@ static func _potong() -> Dictionary:
 static func _mutu() -> String:
 	return MUTU[mini(clampi(Settings.grafis, 0, 3), 1 if hemat else 3)]
 static var hemat := false         # disetel lancar.gd: HP kewalahan, bentuk penuh ditukar yang sedang
+static var hemat_cpu := false     # disetel lancar.gd: kain, wajah, dan tapak kaki dihitung lebih jarang
 const MUTU := ["potong", "rapi", "penuh", "penuh"]      # Rendah, Sedang, Tinggi, Ultra
 static var _jaring_jauh := {}    # susunan potongan -> ArrayMesh, dipakai ulang di laga berikutnya
 static var _badan_asal: Mesh
@@ -106,6 +107,8 @@ var _pantul: MeshInstance3D = null
 var _goyang: Array[ShaderMaterial] = []      # bahan jersey milik pemain ini sendiri, untuk ayunan kain
 var _goyang_rambut: Array[ShaderMaterial] = []      # rambut dasar dan lapis helainya
 var _ayun := Vector4.ZERO
+var _hemat_t := 0.0       # penumpuk waktu saat hemat_cpu: kain dan wajah cukup belasan kali per detik
+var _hemat_ke := 0
 var _rangka: Skeleton3D
 var _paha := PackedInt32Array()              # tulang pangkal dan ujung paha: kiri, kanan
 var _samping := []                           # arah samping badan dilihat dari tulang paha saat diam
@@ -401,6 +404,13 @@ func _process(dt: float) -> void:
 				_jauh = null
 				_ganti(true)
 			_siap_tukar = not _siap_tukar
+	if hemat_cpu:
+		# HP berat di prosesor: ayunan kain dan ekspresi cukup sekitar 15 kali per detik, gerakannya tetap halus dilihat
+		_hemat_t += dt
+		if _hemat_t < 1.0 / 15.0:
+			return
+		dt = _hemat_t
+		_hemat_t = 0.0
 	if not _dari_jauh:       # lebih jauh dari itu wajah hanya beberapa piksel
 		_wajah(dt)
 	_kibar(dt)
@@ -451,6 +461,10 @@ func _kibar(dt: float) -> void:
 func _kaus_terdorong() -> void:
 	if _dari_jauh and Settings.quality == 0 or not _model.is_visible_in_tree():
 		return
+	if hemat_cpu:
+		_hemat_ke += 1
+		if _hemat_ke % 6 != 0:      # membaca pose tulang tiap bingkai untuk sepuluh pemain itu mahal di HP lemah
+			return
 	var p := PackedVector4Array()
 	for b in _paha:
 		var o := _rangka.get_bone_global_pose(b).origin

@@ -151,9 +151,9 @@ func load_settings() -> void:
 	kecepatan = clampi(int(c.get_value("main", "kecepatan", 0)), -2, 2)
 
 const LEVEL := ["Mudah", "Normal", "Sulit"]
-# Pengali tempo tiap tingkat kecepatan. Langkahnya kecil supaya fisika bola, reaksi kiper,
-# dan rasa kontrol tetap sama, hanya temponya yang bergeser seperti di PES.
-const TEMPO := [0.85, 0.925, 1.0, 1.075, 1.15]
+# Pengali tempo tiap tingkat kecepatan. Langkah 15 persen supaya bedanya terasa jelas
+# seperti di PES; langkah yang lebih kecil kemarin dinilai tidak terlalu berpengaruh.
+const TEMPO := [0.7, 0.85, 1.0, 1.15, 1.3]
 func tempo() -> float:
 	return TEMPO[clampi(kecepatan, -2, 2) + 2]
 ## Kekuatan lawan sesudah level komputer. Lawan yang lebih kuat juga memberi XP lebih banyak.

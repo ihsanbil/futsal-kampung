@@ -352,6 +352,18 @@ func _menu(r: Rect2) -> Control:
 	if m.jar != "":
 		v.add_child(tulisan("Laga tetap berjalan", 17, UI.SAMAR))
 	v.add_child(tombol_utama("Lanjut" if jenis != "turun" else "Mulai babak 2", "", m.lanjutkan, 72))
+	if m.jar == "":
+		# Kecepatan bisa diganti di tengah laga, lalu tekan Lanjut untuk langsung merasakan pasnya.
+		v.add_child(tulisan("Kecepatan permainan", 16, UI.SAMAR))
+		var kb := baris(6)
+		for i in 5:
+			var t := UI.button(["-2", "-1", "0", "+1", "+2"][i], UI.KUNYIT if Settings.kecepatan == i - 2 else Color.WHITE, Vector2(0, 50), 19)
+			t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			t.pressed.connect(func() -> void:
+				m.atur_kecepatan(i - 2)
+				_susun())
+			kb.add_child(t)
+		v.add_child(kb)
 	if m.mode == "laga" and m.jar == "" and m.satu == null:
 		isi_.append(["Taktik", m._atur_taktik])
 	if jenis == "turun" and m.ulangan != null and m.ulangan.simpanan.size() > 0:

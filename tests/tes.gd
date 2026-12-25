@@ -48,7 +48,7 @@ func _ready() -> void:
 
 ## Kecepatan permainan ala PES: pengali tiap tingkat, jam laga tetap normal, mabar dipaksa normal.
 func _tes_tempo() -> bool:
-	var harap := [0.85, 0.925, 1.0, 1.075, 1.15]
+	var harap := [0.7, 0.85, 1.0, 1.15, 1.3]
 	for i in 5:
 		Settings.kecepatan = i - 2
 		if not is_equal_approx(Settings.tempo(), harap[i]):
@@ -56,7 +56,7 @@ func _tes_tempo() -> bool:
 			return false
 	Settings.kecepatan = 2
 	var m = Match.new()
-	if not is_equal_approx(m._tempo_dasar(), 1.15):
+	if not is_equal_approx(m._tempo_dasar(), 1.3):
 		_gagal("tempo dasar laga biasa bukan pilihan pemain")
 		return false
 	m.jar = "tuan"
@@ -64,10 +64,10 @@ func _tes_tempo() -> bool:
 		_gagal("tempo mabar tidak dipaksa normal")
 		return false
 	m.jar = ""
-	m._tempo = 1.15
+	m._tempo = 1.3
 	m.clock = 180.0
-	# dt fisika 1,15 detik pada tempo +2 adalah satu detik jam laga
-	if m._kurangi_jam(1.15) or not is_equal_approx(m.clock, 179.0):
+	# dt fisika 1,3 detik pada tempo +2 adalah satu detik jam laga
+	if m._kurangi_jam(1.3) or not is_equal_approx(m.clock, 179.0):
 		_gagal("jam laga ikut berubah tempo: %f" % m.clock)
 		return false
 	m.free()

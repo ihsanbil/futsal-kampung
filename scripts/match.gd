@@ -526,6 +526,15 @@ func _markers() -> void:
 func _tempo_dasar() -> float:
 	return 1.0 if auto or jar != "" else Settings.tempo()
 
+## Ganti kecepatan dari menu jeda: langsung berlaku begitu laga dilanjutkan,
+## tanpa memulai ulang laga. Setelan yang sama dengan layar Atur.
+func atur_kecepatan(i: int) -> void:
+	Settings.kecepatan = clampi(i, -2, 2)
+	Settings.save_settings()
+	_tempo = _tempo_dasar()
+	if not auto:
+		Engine.time_scale = _tempo
+
 ## Jam laga berjalan normal di semua tempo: dt fisika sudah dikali tempo, jadi dibagi lagi.
 ## Mengembalikan true kalau waktunya habis.
 func _kurangi_jam(dt: float) -> bool:

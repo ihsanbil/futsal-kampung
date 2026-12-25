@@ -1,0 +1,87 @@
+name: Rilis versi test
+
+# Merakit APK dan berkas Windows, lalu menerbitkannya sebagai pra-rilis. Versi stabil tetap yang bertanda "Latest".
+# Jalan kalau docs/RILIS_TEST.md berubah dan config/version di project.godot berakhiran -test.
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["docs/RILIS_TEST.md"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rilis-test
+  cancel-in-progress: true
+
+env:
+  GODOT_TAG: "4.5.1-stable"
+
+jobs:
+  terbit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Pasang Godot dan template
+        run: |
+          set -e
+          mkdir -p ~/godot ~/.config/godot && cd ~/godot
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_TAG}"
+          curl -fsSL -o godot.zip "${base}/Godot_v${GODOT_TAG}_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip
+          mv Godot_v${GODOT_TAG}_linux.x86_64 godot
+          curl -fsSL -o templates.tpz "${base}/Godot_v${GODOT_TAG}_export_templates.tpz"
+          tpl=~/.local/share/godot/export_templates/${GODOT_TAG/-/.}
+          mkdir -p "$tpl"
+          unzip -q -j templates.tpz templates/version.txt templates/windows_release_x86_64.exe templates/windows_debug_x86_64.exe templates/android_release.apk templates/android_debug.apk -d "$tpl"
+          rm templates.tpz
+          echo "$HOME/godot" >> $GITHUB_PATH
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' \
+            "$ANDROID_SDK_ROOT" "$JAVA_HOME" "$GITHUB_WORKSPACE/android/debug.keystore" > ~/.config/godot/editor_settings-4.5.tres
+      - name: Impor aset
+        run: |
+          godot --headless --path . --import 2>&1 | tail -n 3 || true
+          godot --headless --path . --editor --quit 2>&1 | tail -n 3 || true
+      - name: Tes sebelum dirakit
+        run: |
+          for t in tes aturan otak jaga pc stik; do
+            timeout 300 godot --headless --fixed-fps 60 --path . res://tests/$t.tscn > $t.log 2>&1 || { tail -n 40 $t.log; exit 1; }
+            if grep -E "SCRIPT ERROR|Parse Error|GAGAL" $t.log; then echo "Gagal di $t"; exit 1; fi
+          done
+      - name: Rakit Android dan Windows
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/android/debug.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
+        run: |
+          set -e
+          versi=$(sed -n 's|^config/version="\(.*\)"|\1|p' project.godot)
+          [[ "$versi" == *-test ]] || { echo "Versinya $versi, bukan versi test"; exit 1; }
+          echo "VERSI=$versi" >> $GITHUB_ENV
+          mkdir -p build/windows terbit
+          godot --headless --path . --export-release Android "build/futsal-27.apk" 2>&1 | grep -E "^ERROR|SCRIPT ERROR" || true
+          godot --headless --path . --export-release Windows "build/windows/FUTSAL 27.exe" 2>&1 | grep -E "^ERROR|SCRIPT ERROR" || true
+          test "$(stat -c %s build/futsal-27.apk)" -gt 200000000
+          test "$(stat -c %s 'build/windows/FUTSAL 27.exe')" -gt 200000000
+          mv build/futsal-27.apk "terbit/futsal-27-$versi.apk"
+          sed 's/$/\r/' tools/pc/cara_main.txt > "build/windows/CARA MAIN.txt"
+          (cd build/windows && zip -q -6 "$GITHUB_WORKSPACE/terbit/futsal-27-$versi-windows.zip" "FUTSAL 27.exe" "CARA MAIN.txt")
+          "$(ls -d $ANDROID_SDK_ROOT/build-tools/* | tail -n 1)/apksigner" verify "terbit/futsal-27-$versi.apk"
+          ls -la terbit
+      - name: Terbitkan sebagai pra-rilis
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          if gh release view "v$VERSI" > /dev/null 2>&1; then
+            gh release upload "v$VERSI" terbit/* --clobber
+            gh release edit "v$VERSI" --notes-file docs/RILIS_TEST.md --prerelease
+          else
+            gh release create "v$VERSI" terbit/* --prerelease --latest=false --target "$GITHUB_SHA" --title "FUTSAL 27 versi test ${VERSI%-test}" --notes-file docs/RILIS_TEST.md
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name

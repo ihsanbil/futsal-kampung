@@ -12,7 +12,6 @@ func _ready() -> void:
 		return
 	if not FileAccess.file_exists(Settings.PATH):
 		Settings.pilih_grafis(anjuran(RenderingServer.get_video_adapter_name()))
-		Settings.show_fps = true      # hanya selama percobaan: pemilik memotret angkanya
 	pasang_layar()
 
 ## 0 Rendah: digambar prosesor. 1 Sedang: grafis bawaan prosesor, seperti di kebanyakan laptop. 2 Tinggi: kartu grafis sendiri.

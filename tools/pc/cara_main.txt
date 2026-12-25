@@ -1,0 +1,20 @@
+FUTSAL 27 untuk Windows (versi test)
+
+1. Klik kanan berkas zip, pilih "Extract All", lalu buka "FUTSAL 27.exe".
+2. Kalau muncul layar biru "Windows protected your PC": klik "More info", lalu "Run anyway".
+   Itu muncul karena gamenya belum punya tanda tangan berbayar.
+3. Colok stik sebelum atau sesudah game terbuka, dua-duanya bisa.
+   Stik PS2: nyalakan tombol Analog. Kalau tombolnya acak: Atur > Stik > Kenalkan stik.
+4. F11: layar penuh atau jendela.
+
+Stik (sama dengan PES)
+  Silang oper, bulat umpan jauh, kotak tembak, segitiga terobos
+  R1 lari, L1 ganti pemain, R2 gocek atau jaga, stik kanan gocek
+  L1 + silang satu-dua, L1 + kotak cungkil, L1 + segitiga lambung
+  Kotak lalu R2 tembakan terarah, kotak lalu silang tipuan tembak
+
+Papan ketik
+  WASD atau panah bergerak, Shift lari, J tembak, K oper, L terobos, I gocek, Esc jeda
+
+Terasa berat? Turunkan di Atur > Grafis. Menampilkan fps: Atur > Tampilkan fps.
+Kritik dan saran: https://haqstudio.my.id

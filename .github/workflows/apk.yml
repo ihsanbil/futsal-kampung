@@ -155,6 +155,7 @@ jobs:
           set -e
           versi=$(sed -n 's|^config/version="\(.*\)"|\1|p' project.godot)
           test -n "$versi"
+          if [[ "$versi" == *-* ]]; then echo "Versi test ($versi) diterbitkan rilis_test.yml, bukan dari sini."; exit 0; fi
           if gh release view "v$versi" > /dev/null 2>&1; then
             echo "Rilis v$versi sudah ada. Naikkan config/version untuk rilis baru."; exit 0
           fi

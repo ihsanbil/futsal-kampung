@@ -205,6 +205,15 @@ Hasil percobaan (Forward+, gang sore, 1080p, di salinan sementara): `_mutu_pc` y
 
 Batasnya: progres PC dan HP terpisah (belum ada akun). Pemasang tanpa sertifikat berbayar akan memunculkan peringatan biru Windows "Windows protected your PC". Kelancaran tidak bisa diukur di sini karena mesinnya tanpa kartu grafis, jadi butuh dicoba di PC sungguhan sebelum rilis. Mac dan Linux menyusul kalau ada yang minta.
 
+## Trailer baru (diminta pemilik 25 Des 2026, sedang dikerjakan)
+Mengganti `web/aset/cuplikan.mp4`. Mendatar, sekitar 60 detik, konsepnya sama dengan Video cerita di bawah.
+Alur: bola dilacak dari gang sore, gang malam, GOR, sampai arena (garis putih jadi asli lewat cincin) > "Ini bukan film. Ini game." kamera masuk ke sudut main dan HUD muncul, lalu mundur: ternyata layar laptop > gameplay PC > gameplay HP dengan tombol sentuh > web dan tombol Unduh PC > logo.
+- [x] `tools/film/joki.gd`: memainkan laga lewat tombol sungguhan (gocek, tembak, lari); `cari.tscn` mencari benih yang ada golnya
+- [x] Momen bagus: gang benih 2 bingkai 789-1099 dan benih 3 bingkai 1205-1426 (stepover+elastico+putar+panna); arena benih 32 bingkai 1186-1281 dan 33 bingkai 715-838 (fenomeno+raja+putar+gaucho)
+- [ ] `tools/film/rekam.tscn` (gambar + kedalaman): belum pernah selesai satu gambar pun, periksa dulu. Render Ultra di mesin tanpa kartu grafis 5-14 detik per gambar; matikan anisotropi dan MSAA untuk pratinjau
+- [ ] `susun.py`: garis dari kedalaman, cincin, kabur gerak, kotak pelacak, teks ketik, suara
+- [ ] Adegan laptop dan HP, rekaman web, pasang di web utama
+
 ## Video cerita (sesudah game beres)
 Konsep dari pemilik: satu gerak kamera drone tanpa putus; dunia kawat putih berubah jadi dunia asli lewat cincin yang melebar; tokoh diberi kotak dan nama; kalimat pendek; akhir yang mengejutkan. Ceritanya "Dari Gang ke Arena Nasional", dibuat dengan mesin game ini sendiri, tegak 1080 x 1920. Bahan ceritanya disimpan pemilik, bukan di repo ini.
 

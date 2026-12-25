@@ -149,6 +149,7 @@ Hasil percobaan (Forward+, gang sore, 1080p, di salinan sementara): `_mutu_pc` y
 - [x] Bayangan sungguhan untuk rumah, pohon, tribun, dan penonton; bayangan empat lampu di gedung (`bayang_lampu.gdshader`); pantulan pemain, bola, dan lampu di lantai gedung (`pantul.gdshader`)
 - [x] Titik hitam di kaki pemain (partikel debu) hilang, juga di HP
 - [x] Gang malam: lantai tidak lagi putih menyala, tiap pemain punya empat bayangan tajam dari empat tiang lampu (`bayang_sorot.gdshader`, sama di semua mutu), jendela rumah menyala, wajah tidak lagi merah saat disorot dari belakang
+- [x] Bayangan matahari menempel di sepatu dan bola, tidak lagi mulai setengah meter jauhnya (`field.gd` `shadow_bias`)
 - [x] Menu: pemain berbayang sendiri dan diterangi lampu biru serta jingga seperti latarnya (`panggung.gd`, hanya PC)
 - [ ] Pantulan genangan di gang, cahaya memantul antar benda
 - [ ] Pemain: kain bertekstur dan berkerut, lubang lengan dan ujung kaus rapi, rambut lebih alami, kulit berkeringat

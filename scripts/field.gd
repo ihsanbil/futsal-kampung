@@ -1406,7 +1406,10 @@ static func _lights(root: Node3D, q: int, venue := "arena", malam := false) -> v
 	sun.shadow_enabled = not malam and Settings.bayangan == 2 and not Bayang.perlu()
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 64.0 if bayangan_dunia() else 42.0
-	sun.shadow_blur = 1.3
+	sun.shadow_bias = 0.03               # bawaannya 0.1: bayangan baru mulai setengah meter dari sepatu, pemain dan bola tampak melayang
+	sun.shadow_normal_bias = 1.0
+	sun.directional_shadow_pancake_size = 0.0
+	sun.shadow_blur = 1.0 if venue == "gang" else 1.3
 	sun.shadow_opacity = 0.94
 	if venue != "gang":      # banyak lampu atap: bayangan lembut dan tidak pekat, dan kilap lantainya menyebar, bukan satu silau putih
 		sun.light_specular = 0.12

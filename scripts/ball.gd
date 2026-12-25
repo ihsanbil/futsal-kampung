@@ -202,10 +202,12 @@ func _physics_process(dt: float) -> void:
 	var tau := clampf(1.0 - sisa / _siklus, 0.0, 1.0)
 	var puncak := clampf((spd - 0.8) / 6.0, 0.0, 1.0) * 0.36 * lerpf(0.55, 1.0, _siklus * 2.0 - 1.0)
 	var reach := 0.42 + 4.0 * puncak * tau * (1.0 - tau)
-	_sisi = lerpf(_sisi_lalu, SISI[jenis] * (1.0 if kaki == 0 else -1.0), smoothstep(0.0, 1.0, tau))
+	if not p.siap:
+		_sisi = lerpf(_sisi_lalu, SISI[jenis] * (1.0 if kaki == 0 else -1.0), smoothstep(0.0, 1.0, tau))
 	if p.siap:
-		reach = 0.44
-		_sisi = -0.09
+		reach = lerpf(0.44, 0.24, smoothstep(1.0, 4.0, spd)) if p.aksi_nama == "tumit_oper" else 0.44      # sambil lari, bola yang akan ditumit disusul dulu
+		# di depan kaki yang akan menendang; untuk rabona di sebelah luar kaki tumpunya
+		_sisi = lerpf(_sisi, (0.09 if p.kaki_tendang == 0 else -0.09) * (-3.2 if p.aksi_nama.begins_with("rabona") else 1.0), 1.0 - exp(-dt * 24.0))
 	elif injak > 0.0:
 		# berhenti: bola ditahan sol dan digulir pelan maju mundur
 		reach = lerpf(reach, 0.33 + 0.045 * sin(_t * 2.3), injak)

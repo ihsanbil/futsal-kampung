@@ -939,6 +939,7 @@ func _bake(c: Dictionary) -> Animation:
 	a.loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
 	var tr := {}
 	var lastq := {}
+	var jejak := PackedVector3Array()
 	for f in n + 1:
 		var t := float(f) / FPS
 		var tt := fposmod(t, dur) if loop else t
@@ -958,6 +959,10 @@ func _bake(c: Dictionary) -> Animation:
 		if c["nama"] in ["diam", "pinggang"]:
 			_santai(G, c["nama"])
 		_kunci_pose(a, tr, lastq, t, G)
+		if c.has("kaki"):
+			jejak.append(G["ball_" + c["kaki"]].origin)
+	if c.has("kaki"):
+		a.set_meta("jejak", jejak)      # jalan ujung kaki yang menendang, dipakai lembut.gd _sambut
 	return a
 
 # ------------------------------------------------------------------ gerak berulang
@@ -1145,9 +1150,10 @@ static func _k_tembak() -> Array:
 		[0.0, {"py": -0.09, "pp": 8.0, "sp": 9.0, "pw": -22.0, "sw": -10.0, "L_x": 0.1, "L_z": 0.1, "L_p": 0.0, "R_x": -0.13, "R_z": -0.46, "R_y": 0.42, "R_p": 62.0, "l_h": 42.0, "l_a": 62.0, "l_e": 26.0, "l_t": 0.0, "r_h": -46.0, "r_a": 34.0, "r_e": 40.0, "hp": 14.0}],
 		[0.07, {"py": -0.11, "pw": -10.0, "sw": 2.0, "R_z": -0.3, "R_y": 0.22, "R_p": 58.0, "l_h": 30.0, "l_a": 78.0}],
 		[0.13, {"py": -0.1, "pp": 1.0, "sp": 11.0, "pw": 12.0, "sw": 8.0, "R_z": 0.3, "R_y": 0.05, "R_p": 42.0, "R_x": -0.1, "l_h": -6.0, "l_a": 74.0, "r_h": 4.0, "r_a": 40.0}],
-		[0.22, {"py": -0.03, "pz": 0.06, "pp": -12.0, "sp": 14.0, "pw": 34.0, "sw": -14.0, "L_p": 26.0, "R_z": 0.72, "R_y": 0.72, "R_x": 0.0, "R_p": 0.0, "l_h": -42.0, "l_a": 58.0, "l_e": 34.0, "r_h": 48.0, "r_a": 44.0, "hp": 6.0}],
-		[0.32, {"py": -0.03, "pz": 0.1, "pp": -8.0, "pw": 38.0, "R_z": 0.7, "R_y": 0.62, "R_x": 0.04, "R_p": 6.0, "L_p": 30.0}],
-		[0.5, {"py": -0.12, "pz": 0.1, "pp": 8.0, "sp": 10.0, "pw": 14.0, "sw": -4.0, "R_z": 0.42, "R_y": 0.02, "R_x": -0.08, "R_p": -6.0, "L_z": -0.02, "L_p": 34.0, "l_h": -10.0, "l_a": 30.0, "l_e": 50.0, "r_h": 20.0, "r_a": 26.0, "hp": 0.0}],
+		[0.19, {"py": -0.06, "pz": 0.03, "pp": -6.0, "pw": 24.0, "sw": -4.0, "R_z": 0.57, "R_y": 0.36, "R_p": 20.0, "R_x": -0.05, "L_p": 13.0}],
+		[0.28, {"py": -0.03, "pz": 0.06, "pp": -12.0, "sp": 14.0, "pw": 34.0, "sw": -14.0, "L_p": 26.0, "R_z": 0.72, "R_y": 0.72, "R_x": 0.0, "R_p": 0.0, "l_h": -42.0, "l_a": 58.0, "l_e": 34.0, "r_h": 48.0, "r_a": 44.0, "hp": 6.0}],
+		[0.37, {"py": -0.03, "pz": 0.1, "pp": -8.0, "pw": 38.0, "R_z": 0.7, "R_y": 0.62, "R_x": 0.04, "R_p": 6.0, "L_p": 30.0}],
+		[0.53, {"py": -0.12, "pz": 0.1, "pp": 8.0, "sp": 10.0, "pw": 14.0, "sw": -4.0, "R_z": 0.42, "R_y": 0.02, "R_x": -0.08, "R_p": -6.0, "L_z": -0.02, "L_p": 34.0, "l_h": -10.0, "l_a": 30.0, "l_e": 50.0, "r_h": 20.0, "r_a": 26.0, "hp": 0.0}],
 		[0.72, {"py": -0.07, "pz": 0.05, "pp": 7.0, "pw": 2.0, "sw": 0.0, "R_z": 0.12, "R_y": 0.0, "R_x": -0.13, "R_p": 0.0, "L_z": 0.0, "L_p": 0.0, "l_h": 10.0, "l_a": 18.0, "l_e": 45.0, "r_h": 10.0, "r_a": 18.0, "r_e": 45.0}],
 	])
 
@@ -1672,6 +1678,12 @@ static func _klip_laga() -> Array:
 		[0.1, {"py": -0.19, "px": 0.13, "pr": 15.0, "sr": 10.0, "hr": -8.0, "sw": -14.0, "l_h": 22.0, "l_a": 10.0, "l_e": 96.0, "l_t": 40.0, "R_x": -0.34, "R_p": 28.0, "L_x": 0.24, "L_z": 0.14, "r_a": 66.0, "r_h": -20.0}],
 		[0.24, {"px": 0.1, "pr": 9.0}],
 		[0.44, USAI]]
+	var tumit := [
+		[0.0, {"py": -0.1, "pp": 6.0, "sp": 8.0, "R_x": -0.06, "R_z": 0.4, "R_y": 0.26, "l_a": 40.0, "r_a": 40.0, "hp": 10.0}],
+		[0.07, {"R_z": 0.6, "R_y": 0.1}],
+		[0.14, {"py": -0.13, "R_z": 0.36, "R_y": 0.05, "R_p": -8.0, "pp": 12.0, "hw": 38.0, "sw": 12.0}],
+		[0.26, {"R_z": -0.16, "R_y": 0.16, "R_p": 26.0, "pp": 16.0, "l_h": 30.0, "r_h": -30.0}],
+		[0.5, USAI]]
 	var buta := func(hw: float) -> Array:
 		var k := []
 		for q in _k_oper():
@@ -1684,18 +1696,20 @@ static func _klip_laga() -> Array:
 	var bangkit := {"pp": 46.0, "sp": 14.0, "L_h": 100.0, "L_a": 10.0, "L_k": 112.0, "L_f": 0.0, "R_h": 26.0, "R_k": 96.0, "R_f": 0.0, "l_h": 66.0, "l_a": 20.0, "l_e": 10.0, "r_h": 60.0, "r_a": 20.0, "r_e": 10.0}
 	var kena := {"l_h": -20.0, "r_h": -22.0, "l_a": 46.0, "r_a": 46.0, "l_e": 98.0, "r_e": 96.0, "l_t": 66.0, "r_t": 66.0}
 	return [
-		{"nama": "rabona_ki", "durasi": 0.54, "kunci": _kunci(rabona)},
-		{"nama": "rabona_ka", "durasi": 0.54, "kunci": _kunci(_cermin(rabona))},
+		{"nama": "rabona_ki", "kaki": "r", "durasi": 0.54, "kunci": _kunci(rabona)},
+		{"nama": "rabona_ka", "kaki": "l", "durasi": 0.54, "kunci": _kunci(_cermin(rabona))},
 		{"nama": "bahu_ki", "durasi": 0.44, "kunci": _kunci(bahu)},
 		{"nama": "bahu_ka", "durasi": 0.44, "kunci": _kunci(_cermin(bahu))},
-		{"nama": "buta_ki", "durasi": 0.5, "kunci": buta.call(52.0)},
-		{"nama": "buta_ka", "durasi": 0.5, "kunci": buta.call(-52.0)},
-		{"nama": "tumit_oper", "durasi": 0.5, "kunci": _kunci([
-			[0.0, {"py": -0.1, "pp": 6.0, "sp": 8.0, "R_x": -0.06, "R_z": 0.4, "R_y": 0.26, "l_a": 40.0, "r_a": 40.0, "hp": 10.0}],
-			[0.07, {"R_z": 0.6, "R_y": 0.1}],
-			[0.14, {"py": -0.13, "R_z": 0.36, "R_y": 0.05, "R_p": -8.0, "pp": 12.0, "hw": 38.0, "sw": 12.0}],
-			[0.26, {"R_z": -0.16, "R_y": 0.16, "R_p": 26.0, "pp": 16.0, "l_h": 30.0, "r_h": -30.0}],
-			[0.5, USAI]])},
+		{"nama": "buta_ki", "kaki": "r", "durasi": 0.5, "kunci": buta.call(52.0)},
+		{"nama": "buta_ka", "kaki": "r", "durasi": 0.5, "kunci": buta.call(-52.0)},
+		{"nama": "tumit_oper", "kaki": "r", "durasi": 0.5, "kunci": _kunci(tumit)},
+		# akhiran _l: yang menendang kaki kiri, dipilih menurut kaki mana yang sedang menapak (player.gd _pilih_kaki)
+		{"nama": "tumit_oper_l", "kaki": "l", "durasi": 0.5, "kunci": _cermin(_kunci(tumit))},
+		{"nama": "buta_ki_l", "kaki": "l", "durasi": 0.5, "kunci": _cermin(buta.call(-52.0))},
+		{"nama": "buta_ka_l", "kaki": "l", "durasi": 0.5, "kunci": _cermin(buta.call(52.0))},
+		{"nama": "tembak_l", "kaki": "l", "durasi": 0.72, "kunci": _cermin(_k_tembak())},
+		{"nama": "oper_l", "kaki": "l", "durasi": 0.5, "kunci": _cermin(_k_oper())},
+		{"nama": "lambung_l", "kaki": "l", "durasi": 0.58, "kunci": _cermin(_k_lambung())},
 		{"nama": "blok", "durasi": 0.55, "kunci": _kunci([
 			[0.0, {"py": -0.12, "pp": 10.0}],
 			[0.09, {"py": -0.24, "pp": 4.0, "sp": 14.0, "R_x": -0.44, "R_z": 0.2, "R_w": 30.0, "L_x": 0.2, "L_p": 12.0, "l_h": -34.0, "r_h": -34.0, "l_a": 24.0, "r_a": 24.0, "l_e": 40.0, "r_e": 40.0, "hw": 20.0, "hp": 12.0}],
@@ -1813,9 +1827,9 @@ func _klip() -> Array:
 		{"nama": "pesawat", "durasi": 1.6, "ulang": true, "fungsi": _pesawat},
 		{"nama": "minta", "durasi": 0.7, "ulang": true, "fungsi": _minta},
 		{"nama": "pegang", "durasi": 0.2, "ulang": true, "fungsi": _pegang},
-		{"nama": "tembak", "durasi": 0.72, "kunci": _k_tembak()},
-		{"nama": "oper", "durasi": 0.5, "kunci": _k_oper()},
-		{"nama": "lambung", "durasi": 0.58, "kunci": _k_lambung()},
+		{"nama": "tembak", "kaki": "r", "durasi": 0.72, "kunci": _k_tembak()},
+		{"nama": "oper", "kaki": "r", "durasi": 0.5, "kunci": _k_oper()},
+		{"nama": "lambung", "kaki": "r", "durasi": 0.58, "kunci": _k_lambung()},
 		{"nama": "rebut", "durasi": 0.58, "kunci": _k_rebut()},
 		{"nama": "gocek_ki", "durasi": 0.44, "kunci": _k_gocek_geser(true)},
 		{"nama": "gocek_ka", "durasi": 0.44, "kunci": _k_gocek_geser(false)},

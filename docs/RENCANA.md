@@ -165,6 +165,8 @@ Hasil percobaan (Forward+, gang sore, 1080p, di salinan sementara): `_mutu_pc` y
 - [x] Tangan kiper saat menangkap, melempar, dan bangun dari terbang tidak meloncat (`raih.gd`)
 - [x] Potongan rekaman dengan tangan terangkat ke depan muka tidak dipakai lagi (`bake_gerakan.gd` `_tangan_tinggi`)
 - [x] Menendang sambil lari: kaki tumpu menancap di samping bola, badan lewat di atasnya, lalu larinya menyambung (`lembut.gd` `_tancap`; luncuran kaki sekitar 1 m jadi 0,2 m)
+- [x] Menendang dengan kaki kiri atau kanan, menurut kaki mana yang sedang menapak (`player.gd` `_pilih_kaki`, klip berakhiran `_l`); kaki tumpu turun tepat saat bola kena, dan langkah lari disambung dari fase yang benar (`_akhiri`, `padan.gd` `sambung`). Luncuran kaki tumpu saat lari kencang sekitar 1 m jadi 0,1 m
+- [x] Kaki yang menendang benar-benar lewat di bola pada laju penuh, di semua gaya termasuk rabona dan tumit (`lembut.gd` `_sambut`; dulu rabona meleset setengah meter)
 - [x] Berjalan tidak lagi melayang, betis tidak saling menembus (`lembut.gd` `LAYANG`, `_pisahkan`)
 - [ ] Dicek pemilik di laptop dan tablet
 

@@ -38,6 +38,7 @@ var f := 0.0                               # bingkai yang sedang tampil
 var rasio := 1.0                           # cepatnya diputar
 var segar := true                          # baru datang dari gerak lain: letak kaki lama tidak dihitung
 var hemat := false                         # jauh atau di luar layar: mencari lebih jarang
+var _fase_tuju := -1.0                      # pindah berikutnya harus di fase langkah ini
 var _tunggu := 0.0
 var _sejak := 0.0
 var _niat := Vector2.ZERO
@@ -119,6 +120,11 @@ static func siapkan(a: Animation) -> void:
 		_bb0.append(b0)
 		_ba0.append(a0)
 
+## Sesudah klip lain (menendang) selesai: langkah lari disambung mulai dari fase ini, bukan dari fase yang diam-diam berjalan di baliknya.
+func sambung(fase_: float) -> void:
+	_fase_tuju = fase_
+	segar = true
+
 func detik() -> float:
 	return f / FPS
 
@@ -190,6 +196,10 @@ func _cari(v: Vector2, niat: Vector2, yaw: float, putar: float, paksa: bool, sia
 		terbaik = ((_c0[ini] - q0).length_squared() + (_c1[ini] - q1).length_squared() + (_c2[ini] - q2).length_squared()) * 0.6 - 0.2 + (BEDA_JENIS if _jenis[_klip_ke[ini]] != siaga else 0.0)
 	var fase_ini := _fase[ini]
 	var bobot_fase := 0.0 if segar else BEDA_FASE * smoothstep(0.8, 2.0, v.length())
+	if _fase_tuju >= 0.0:
+		fase_ini = _fase_tuju
+		bobot_fase = BEDA_FASE * 2.0
+		_fase_tuju = -1.0
 	var n := _c0.size()
 	var diam := v.length() < 0.25 and niat.length() < 0.25
 	if diam and (paksa or _selera.is_empty()):

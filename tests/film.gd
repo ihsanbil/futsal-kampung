@@ -69,7 +69,7 @@ func _ready() -> void:
 			m.cam.fov = 38
 			m.cam.look_at(Vector3(-18.0, 0.8, 0))
 			continue
-		if kam == "tendang":      # sambil lari: mengoper di detik 1, menembak di detik 2.6, melambung di detik 4.2, lalu mengoper dari diam
+		if kam == "tendang":      # sambil lari: mengoper di detik 1, menembak di detik 2.6, melambung di detik 4.2, lalu mengoper dan rabona dari diam
 			m.set_physics_process(false)
 			var r = m.team_players[0][3]
 			if t < 0.1:
@@ -80,7 +80,7 @@ func _ready() -> void:
 					q.visible = false
 					q.global_position = Vector3(20, 0, -10)
 			r.move_dir = Vector3(0.8, 0, 0) if t < 5.4 else Vector3.ZERO
-			for x in [[1.0, "oper"], [2.6, "tembak"], [4.2, "lambung"], [7.0, "oper"]]:
+			for x in [[1.0, "oper"], [2.6, "tembak"], [4.2, "lambung"], [7.0, "oper"], [8.6, "rabona_ki"]]:
 				if t >= x[0] and t - dt < x[0]:
 					m._ayunkan(r, x[1], Vector3(1, 0, 0), func() -> void:
 						m.ball.kick(Vector3(14, 1, 0), r)

@@ -54,9 +54,11 @@ const AKSI := {
 	"joget": ["joget", 1.0, 9.0, 0.4, 3.0], "bangga": ["bangga", 1.0, 12.0, 0.35, 2.6], "lambai": ["lambai", 1.0, 12.0, 0.35, 2.8], "sorak": ["sorak", 1.0, 12.0, 0.3, 1.6],
 }
 
-# menendang sambil berlari: [kaki tumpu, detik kena bola, detik sesudahnya sampai langkah lari meneruskan]
+# menendang sambil berlari: [kaki tumpu, detik kena bola, detik sesudahnya sampai langkah lari meneruskan]. Kecuali rabona,
+# kaki tumpunya bisa ditukar: lihat _pilih_kaki()
 const TUMPU := {"tembak": [0, 0.13, 0.22], "oper": [0, 0.1, 0.13], "lambung": [0, 0.12, 0.18], "buta_ki": [0, 0.1, 0.13], "buta_ka": [0, 0.1, 0.13],
-	"tumit_oper": [0, 0.14, 0.14], "rabona_ki": [0, 0.2, 0.16], "rabona_ka": [1, 0.2, 0.16]}
+	"tumit_oper": [0, 0.14, 0.14], "rabona_ki": [0, 0.15, 0.16], "rabona_ka": [1, 0.15, 0.16]}
+const SESUDAH_KENA := 0.02     # bola lepas sesaat sesudah kaki sampai di bola menurut klipnya
 const SAAT_ULUR := 0.30      # detik di klip terbang saat tangan terulur penuh
 
 var team := 0
@@ -81,6 +83,7 @@ var slide_t := 0.0
 var hold_t := 0.0
 var action_t := 0.0
 var aksi_nama := ""
+var kaki_tendang := 1       # 0 kiri, 1 kanan
 var _buta_t := 0.0         # umpan tanpa melihat: kepala jangan ikut bola
 var terkam_t := 0.0        # melompat memotong operan
 var terkam_v := Vector3.ZERO
@@ -313,7 +316,12 @@ func aksi(n: String, lama := -1.0, skala := 1.0) -> void:
 	var os: AnimationNodeOneShot = _bt.get_node("aksi%d" % _slot)
 	os.fadein_time = 0.0      # peralihan masuk ditangani lembut.gd
 	os.fadeout_time = d[3]
-	(_bt.get_node("aksi_klip%d" % _slot) as AnimationNodeAnimation).animation = "g/" + String(d[0])
+	var klip := String(d[0])
+	if TUMPU.has(n):
+		kaki_tendang = _pilih_kaki(n)
+		if kaki_tendang == 0 and GERAKAN.has_animation(klip + "_l"):
+			klip += "_l"
+	(_bt.get_node("aksi_klip%d" % _slot) as AnimationNodeAnimation).animation = "g/" + klip
 	tree.set("parameters/aksi_ts%d/scale" % _slot, float(d[1]) * skala)
 	tree.set("parameters/aksi%d/request" % _slot, AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 	tree.set("parameters/aksi%d/request" % (1 - _slot), AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
@@ -336,13 +344,44 @@ func aksi(n: String, lama := -1.0, skala := 1.0) -> void:
 	_slot_t[_slot] = kunci if GERAKAN.get_animation(d[0]).loop_mode != Animation.LOOP_NONE else 0.0
 	_slot_t[1 - _slot] = 0.0
 	if TUMPU.has(n):
-		menumpu(n, TUMPU[n][1])
+		lembut.tendang = kaki_tendang
+		lembut.tendang_laju = float(d[1]) * skala
+		lembut.tendang_jejak = GERAKAN.get_animation(klip).get_meta("jejak", PackedVector3Array())
+		lembut.tendang_cara = "tumit" if n == "tumit_oper" else ("dalam" if n in ["oper", "buta_ki", "buta_ka"] else "punggung")
+		menumpu(n, (TUMPU[n][1] + SESUDAH_KENA) / lembut.tendang_laju)
+
+## Sambil lari, yang menendang adalah kaki yang tidak sedang (atau tidak sebentar lagi) menapak, jadi langkahnya tidak pernah
+## dipatahkan. Dari diam selalu kaki kanan.
+func _pilih_kaki(n: String) -> int:
+	if n.begins_with("rabona"):
+		return 1 - int(TUMPU[n][0])
+	if flat_speed() < 1.6 or not lembut.active:
+		return 1
+	return 1 - lembut.kaki_menapak(facing, minf(float(TUMPU[n][1]), 0.1))
+
+## Tambahan waktu ancang-ancang sampai kaki tumpunya sempat mendarat, supaya tidak menendang sambil melayang.
+func tunda_kena(n: String, t: float) -> float:
+	if not TUMPU.has(n) or not lembut.active:
+		return 0.0
+	if flat_speed() < 1.6:
+		return 0.07 * game.ball.injak      # solnya masih di atas bola: kaki ditarik dulu, baru mengayun
+	return clampf(lembut.sampai_tapak(1 - _pilih_kaki(n), facing, global_position) - t, 0.0, 0.08)
 
 ## Kaki lain mengenai bola sekian detik lagi.
 func menumpu(n: String, lagi: float) -> void:
-	lembut.menumpu(TUMPU[n][0], lagi)
+	lembut.menumpu(1 - kaki_tendang, lagi)
 	if flat_speed() > 2.0:      # sambil lari: sesudah kena bola langsung melangkah lagi, bukan berdiri menunggu ayunannya selesai
-		_slot_t[_slot] = lagi + float(TUMPU[n][2])
+		_slot_t[_slot] = lagi + float(TUMPU[n][2]) * lerpf(1.0, 0.65, smoothstep(3.0, 7.0, flat_speed()))
+
+## Klip aksi selesai. Tendangan sambil lari langsung disambung langkah berikutnya: kaki tumpu sudah tertinggal di belakang
+## dan kaki yang menendang sebentar lagi menapak. Pertemuannya dihaluskan lembut.gd, tidak dilebur dengan pose berdiri di klip.
+func _akhiri(i: int) -> void:
+	if i == _slot and TUMPU.has(aksi_nama) and flat_speed() > 2.0 and lembut.active:
+		tree.set("parameters/aksi%d/request" % i, AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+		padan.sambung(0.4 if kaki_tendang == 1 else 0.9)
+		lembut.picu(13.0)
+	else:
+		tree.set("parameters/aksi%d/request" % i, AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
 
 func hentikan_aksi() -> void:
 	if tree == null:
@@ -643,7 +682,7 @@ func _physics_process(dt: float) -> void:
 			if _slot_t[i] > 0.0:
 				_slot_t[i] -= dt
 				if _slot_t[i] <= 0.0:
-					tree.set("parameters/aksi%d/request" % i, AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
+					_akhiri(i)
 		return
 	kick_cool = maxf(0.0, kick_cool - dt)
 	tackle_cool = maxf(0.0, tackle_cool - dt)
@@ -661,7 +700,7 @@ func _physics_process(dt: float) -> void:
 		if _slot_t[i] > 0.0:
 			_slot_t[i] -= dt
 			if _slot_t[i] <= 0.0:
-				tree.set("parameters/aksi%d/request" % i, AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
+				_akhiri(i)
 	var v := Vector3(velocity.x, 0, velocity.z)
 	var v0 := v
 	_niat_arah = facing
@@ -932,8 +971,8 @@ func _atur_giring(s: float, dt: float) -> void:
 		if b.holder == self:
 			if not siap:
 				cara = b.colek(gait_phase, s)
-			elif aksi_nama in ["tembak", "oper", "lambung"]:
-				cara = [[0.0, "punggung"], [1.0 - smoothstep(0.02, 0.09, _ayun_t), "dalam" if aksi_nama == "oper" else "punggung"]]
+			else:
+				cara = [[0.0, "punggung"], [0.0, "punggung"]]      # kaki yang menendang diurus lembut.gd _sambut
 		elif kick_cool <= 0.0 and (b.global_position - global_position).length_squared() < 9.0:
 			cara = _jemput(b)
 	lembut.giring = move_toward(lembut.giring, 1.0 if not cara.is_empty() else 0.0, dt * (14.0 if siap else 8.0))

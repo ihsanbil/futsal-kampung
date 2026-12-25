@@ -20,7 +20,8 @@ const REM_TELAPAK := 28.0
 const ULUR := 0.3               # sejauh ini kaki boleh tertinggal sebelum dilepas
 const REBAH := {0: 0.10, 5: 0.10, 7: 0.095, 11: 0.095, 14: 0.09, 17: 0.09}      # tebal badan saat rebah: panggul, kepala, bahu, pinggul
 const EMPUK := 0.008
-const ULUR_TUMPU := 0.36        # kaki tumpu dilewati badan sejauh ini sebelum dilepas
+const TAPAK_TUMPU := 0.045      # tinggi ujung kaki yang sedang menapak
+const ULUR_TUMPU := 0.46        # kaki tumpu dilewati badan sejauh ini sebelum dilepas
 const TEBAL_BETIS := 0.105
 const RAPI := 0.10              # berdiri dengan kaki melenceng sejauh ini dirapikan dengan satu langkah kecil
 const LANGKAH_KECIL := 0.30     # detik
@@ -33,9 +34,18 @@ var laju_badan := 0.0            # m/s
 var tumpu := -1                 # 0 kiri, 1 kanan, -1 tidak sedang menendang
 var tumpu_t := 0.0              # detik lagi sampai kaki lain mengenai bola
 var laju_dunia := Vector3.ZERO
+## Kaki yang menendang: seluruh ayunannya digeser halus sampai lewat tepat di bola, lajunya tetap laju ayunan di klip.
+var tendang := -1               # 0 kiri, 1 kanan
+var tendang_t := 0.0            # detik lagi mengenai bola
+var tendang_cara := "punggung"
+var tendang_laju := 1.0         # cepatnya klip diputar
+var tendang_jejak := PackedVector3Array()     # jalan ujung kakinya di klip, 30 titik per detik
+var _kena := 0.0                # detik di klip saat mengenai bola
+var _ke_bola := Vector3.ZERO
 var _titik_tumpu := Vector3.INF
 var _lama_tumpu := 0.1
 var _naik_tumpu := 0.0
+var _tinggi_tumpu := Vector2.ZERO     # tinggi dan laju naik kaki tumpu saat mulai melangkah
 var _di_tempat := false
 var _angkat := 0.0
 var _pisah := Vector3.ZERO
@@ -49,7 +59,7 @@ var _t := randf() * 9.0
 var jongkok := 0.0              # kiper mengambil bola rendah
 var arah := Vector3.BACK        # arah hadap pemain
 var colek := []                 # [kiri, kanan], masing-masing [bobot, cara], dari ball.colek()
-var _bobot := [[0.0, "punggung"], [0.0, "punggung"]]
+var _bobot := [[0.0, "punggung", Vector3.ZERO, Vector2.ZERO, false], [0.0, "punggung", Vector3.ZERO, Vector2.ZERO, false]]      # per kaki: bobot, cara, titik di bola, sudut telapak, sedang di bola
 var _badan := Vector3.ZERO
 var _badan_v := Vector3.ZERO
 var _id := PackedInt32Array()
@@ -80,10 +90,45 @@ func picu(kaku := 16.0) -> void:
 func menumpu(kaki: int, lagi: float) -> void:
 	tumpu = kaki
 	tumpu_t = lagi
+	tendang_t = lagi
+	_kena = lagi * tendang_laju
 	_titik_tumpu = Vector3.INF
+
+## Kaki yang sekian detik lagi berada paling depan terhadap badan: yang baru menapak, atau yang sedang terayun maju.
+func kaki_menapak(maju: Vector3, lagi: float) -> int:
+	if _kaki.size() < 2:
+		return 0
+	var nanti := []
+	for k in _kaki:
+		nanti.append((k[14] as Vector3).dot(maju) + (k[15] as Vector3).dot(maju) * lagi)
+	return 0 if nanti[0] >= nanti[1] else 1
+
+## Berapa detik lagi kaki itu sampai di samping badan bagian depan, tempatnya menapak.
+func sampai_tapak(kaki: int, maju: Vector3, pusat: Vector3) -> float:
+	var k: Array = _kaki[kaki]
+	var kurang: float = 0.1 - ((k[14] as Vector3) - pusat).dot(maju)
+	return maxf(kurang, 0.0) / clampf(((k[15] as Vector3) - laju_dunia).dot(maju), 4.0, 9.0)
+
+## Letak ujung kaki penendang di klip pada detik itu, di ruang rangka.
+func _di_jejak(detik: float) -> Vector3:
+	var x := clampf(detik * 30.0, 0.0, tendang_jejak.size() - 1.001)
+	return tendang_jejak[int(x)].lerp(tendang_jejak[int(x) + 1], fposmod(x, 1.0))
+
+func _sambut(ujung: Vector3, dt: float, b: Basis) -> Vector3:
+	tendang_t -= dt
+	if tendang_t < -0.16 or tendang_jejak.size() < 3:
+		tendang = -1
+		return Vector3.ZERO
+	if tendang_t < 0.0:      # bola sudah pergi: sisa geserannya luruh, kaki tidak mengejar bola
+		return _ke_bola * (1.0 - smoothstep(0.0, 0.16, -tendang_t))
+	var luar := arah.cross(Vector3.UP) * (-1.0 if tendang == 0 else 1.0)
+	var kurang := _titik_colek(tendang_cara, luar) - ujung - b * (_di_jejak(_kena) - _di_jejak(_kena - tendang_t * tendang_laju))
+	_ke_bola = kurang.limit_length(0.35) * (1.0 - smoothstep(0.6, 1.0, kurang.length()))
+	return _ke_bola * (1.0 - smoothstep(0.0, 0.11, tendang_t))
 
 func mulai_ulang() -> void:
 	tumpu = -1
+	tendang = -1
 	_siap = false
 	_aktif = false
 	_picu = false
@@ -169,6 +214,8 @@ func _titik_colek(cara: String, luar: Vector3) -> Vector3:
 			return bola - arah * 0.10 - luar * 0.09
 		"sol":
 			return bola + Vector3(0, 0.145, 0) + arah * 0.03
+		"tumit":      # telapak sudah lewat di atas bola, tumitnya memukul dari depan
+			return bola + arah * 0.27 - Vector3(0, 0.05, 0)
 	return bola - arah * 0.13 - Vector3(0, 0.03, 0)
 
 func _momentum(sk: Skeleton3D, dt: float) -> void:
@@ -280,10 +327,10 @@ func _telapak(sk: Skeleton3D, dt: float) -> void:
 		# bobotnya dihaluskan: fase langkah bisa meloncat saat pindah potongan gerak
 		var cw: float = colek[i][0] * giring if giring > 0.0 and colek.size() == 2 else 0.0
 		var lalu: Array = _bobot[i]
-		if lalu[0] < 0.2 and cw > 0.0:
+		if cw > 0.0:
 			lalu[1] = colek[i][1]
-		cw = lerpf(lalu[0], cw, 1.0 - exp(-dt * 26.0))
-		cw = clampf(cw, lalu[0] - dt * 7.0, lalu[0] + dt * 7.5)
+		cw = lerpf(lalu[0], cw, 1.0 - exp(-dt * (40.0 if tendang >= 0 else 26.0)))
+		cw = clampf(cw, lalu[0] - dt * (15.0 if tendang >= 0 else 7.0), lalu[0] + dt * 7.5)
 		if cw < 0.004:
 			cw = 0.0
 		lalu[0] = cw
@@ -352,13 +399,24 @@ func _telapak(sk: Skeleton3D, dt: float) -> void:
 		if cw > 0.01:
 			var luar := arah.cross(Vector3.UP) * (-1.0 if i == 0 else 1.0)
 			var cara: String = lalu[1]
-			var ke := _titik_colek(cara, luar) - ujung
+			# bagian kaki yang dipakai bisa berganti selagi kaki masih di bola: titiknya bergeser, tidak meloncat
+			var titik := _titik_colek(cara, luar) - bola
+			var sudut: Vector2 = {"dalam": Vector2(0.75, -0.1), "luar": Vector2(-0.5, 0.25), "sol": Vector2(0.0, -0.3)}.get(cara, Vector2(0.0, 0.35))
+			var alih := 1.0 - exp(-dt * 24.0) if lalu[4] else 1.0
+			lalu[2] = (lalu[2] as Vector3).lerp(titik, alih)
+			lalu[3] = (lalu[3] as Vector2).lerp(sudut, alih)
+			lalu[4] = true
+			sudut = lalu[3]
+			var ke: Vector3 = bola + lalu[2] - ujung
 			ke = ke.limit_length(0.42 if cara == "sol" else 0.30)
 			geser = geser.lerp(ke, cw)
-			var sudut: Vector2 = {"dalam": Vector2(0.75, -0.1), "luar": Vector2(-0.5, 0.25), "sol": Vector2(0.0, -0.3)}.get(cara, Vector2(0.0, 0.35))
 			var fp2 := sk.get_bone_global_pose(k[2])
 			fp2.basis = Basis(Vector3.UP, sudut.x * cw * (1.0 if i == 0 else -1.0)) * Basis(Vector3.RIGHT, sudut.y * cw) * fp2.basis
 			sk.set_bone_global_pose(k[2], fp2)
+		else:
+			lalu[4] = false
+		if i == tendang:
+			geser += _sambut(ujung, dt, G.basis)
 		geser -= badan
 		if geser.length_squared() < 0.000004:
 			continue
@@ -412,6 +470,7 @@ func _tancap(k: Array, ujung: Vector3, dt: float) -> bool:
 		if _di_tempat:
 			_titik_tumpu = kini
 		_naik_tumpu = 0.0 if _di_tempat else clampf(sisa.length() * 0.2, 0.0, 0.07)
+		_tinggi_tumpu = Vector2(kini.y, clampf((k[15] as Vector3).y, -4.0, 1.0))
 	elif tumpu_t > 0.05 and not _di_tempat:
 		_titik_tumpu = _titik_tumpu.lerp(nanti, 1.0 - exp(-dt * 20.0))
 	var e := _titik_tumpu - ujung
@@ -430,6 +489,10 @@ func _tancap(k: Array, ujung: Vector3, dt: float) -> bool:
 	var w := 42.0
 	var g := (u.limit_length(9.0) + x * w) * dt
 	k[6] = (x + g) * exp(-w * dt) + e
+	# turunnya juga dituntun: tepat menyentuh lantai saat kaki lain mengenai bola, dari setinggi apa pun ia terayun
+	var s := clampf(1.0 - tumpu_t / _lama_tumpu, 0.0, 1.0)
+	var y := lerpf(_tinggi_tumpu.x + _tinggi_tumpu.y * _lama_tumpu * s * (1.0 - s), TAPAK_TUMPU, s * s * (3.0 - 2.0 * s))
+	k[6].y = minf(y - ujung.y, 0.0)
 	k[8] = Vector3.ZERO
 	return true
 

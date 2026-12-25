@@ -218,6 +218,8 @@ func _pad_pes(m: Node) -> void:
 
 func _pad(m: Node) -> void:
 	var h = m.hud
+	while m.human.siap:      # umpan dari uji sebelumnya masih diayunkan
+		await _bingkai(1)
 	m.state = "play"
 	m.setpiece_taker = null
 	m.ball.place(m.human.global_position)

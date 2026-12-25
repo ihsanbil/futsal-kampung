@@ -49,7 +49,7 @@ const NAPAS_GOCEK := 0.13
 const BATAS_LANGGAR := 5      # pelanggaran ke-6 dan seterusnya di satu babak: tendangan 10 meter
 
 # lama ayunan sebelum kaki menyentuh bola, detik
-const AYUN := {"tumit_oper": 0.14, "rabona_ki": 0.24, "rabona_ka": 0.24, "buta_ki": 0.09, "buta_ka": 0.09, "salto": 0.66, "tembak": 0.12, "oper": 0.09, "lambung": 0.11, "lempar": 0.26}
+const AYUN := {"tumit_oper": 0.14, "rabona_ki": 0.2, "rabona_ka": 0.2, "buta_ki": 0.09, "buta_ka": 0.09, "salto": 0.66, "tembak": 0.12, "oper": 0.09, "lambung": 0.11, "lempar": 0.26}
 const OPER_POS := [Vector2(-19.0, 0.0), Vector2(-9.0, 0.0), Vector2(-2.0, -6.0), Vector2(-2.0, 6.0), Vector2(5.0, 0.0)]
 
 var cfg := {}
@@ -1347,9 +1347,10 @@ func _ayunkan(p, klip: String, arah: Vector3, cb: Callable) -> void:
 		t += 0.1 * p.facing.angle_to(arah) / PI
 	elif klip != "lempar":
 		t += 0.1 * p.facing.angle_to(arah) / PI
+	t += p.tunda_kena(klip, t)
 	p.siap = true
 	p.arah_tendang = arah
-	p.aksi(klip)
+	p.aksi(klip, -1.0, clampf((p.TUMPU[klip][1] + p.SESUDAH_KENA) / t, 0.6, 1.4) if p.TUMPU.has(klip) else 1.0)      # laju ayunannya disesuaikan supaya kaki tepat kena bola
 	p._ayun_t = t
 	if p.TUMPU.has(klip):
 		p.menumpu(klip, t)

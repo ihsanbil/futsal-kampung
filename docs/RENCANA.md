@@ -114,6 +114,7 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 - [x] Ikon menggantikan teks yang tidak perlu
 - [x] Logo Haq Studio dipasang di web dan panel
 - [x] Web pindah ke Cloudflare dengan domain haqstudio.my.id
+- [x] Kotak "Versi PC, segera hadir" di sebelah tombol unduh, bisa dimatikan dari panel
 - [x] Pengumuman dari panel tampil sebagai modal di semua halaman yang terbuka
 - [x] Jumlah unduhan yang berubah langsung, satu perangkat dihitung sekali
 - [x] Kolom saran dan kritik yang langsung tayang, dengan balasan dari pembuat; papan donatur ikut langsung berubah
@@ -126,33 +127,37 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 - [x] Tawaran klub, musim, penghargaan, panggilan timnas, dan pensiun
 
 ## Versi PC (Windows): RENCANA, belum dikerjakan
-Ditulis 25 Desember 2026, menunggu persetujuan pemilik. Satu proyek dan satu nomor versi untuk HP dan PC, jadi perbaikan gamenya otomatis ikut di keduanya.
+Ditulis 25 Desember 2026. Pemilik memilih **gambar lebih bagus** sebagai yang utama. Satu proyek dan satu nomor versi untuk HP dan PC, jadi perbaikan gamenya otomatis ikut di keduanya. Di web sudah tertulis "Versi PC, segera hadir".
 
-Yang sudah ada: gerak WASD/panah, J tendang, K oper, L terobos, I dan Y/H/U/O gocek, Shift lari, Esc jeda (`hud.gd`); stik PS/Xbox penuh; tetikus di menu; cahaya tambahan untuk PC (`field.gd` `_mutu_pc`), belum pernah dipakai pemain; gambar format PC sudah ikut diimpor.
+Yang sudah ada: gerak WASD/panah, J tendang, K oper, L terobos, I dan Y/H/U/O gocek, Shift lari, Esc jeda (`hud.gd`); stik PS/Xbox penuh; tetikus di menu; gambar format PC sudah ikut diimpor.
 
-**Tahap 1, enak dimainkan pakai papan ketik**
-- [ ] Rakitan Windows 64-bit; tes otomatis di mesin Windows GitHub bahwa gamenya terbuka
+Hasil percobaan (Forward+, gang sore, 1080p, di salinan sementara): `_mutu_pc` yang sekarang di `field.gd` belum lebih bagus dari HP, bayangannya berbintik. Dengan bayangan 8192 empat lapis, saringan paling halus, matahari lebih hangat, kabut tipis, cahaya merembes di kulit, dan latar agak buram, gambar dekat jauh lebih bagus. Dari kamera laga bedanya masih sedikit, jadi cahaya saja tidak cukup: bahan dan isi lapangannya harus ikut naik.
+
+**Tahap 1, gambar PC**
+- [ ] Cahaya: bayangan tajam untuk semua benda (rumah, pohon, penonton), pantulan lantai gedung dan genangan, cahaya memantul antar benda, sorot lampu malam
+- [ ] Pemain: kain bertekstur dan berkerut, lubang lengan dan ujung kaus rapi, rambut lebih alami, kulit berkeringat
+- [ ] Lapangan: penonton 3D yang kena cahaya, pohon lebih rimbun, rumput dan kerikil sungguhan di pinggir, tekstur 4K
+- [ ] Kamera: latar buram di tayangan ulang dan selebrasi, gerak cepat sedikit kabur, tepi halus tanpa gerigi
+- [ ] Setelan Rendah (OpenGL, laptop lama), Sedang, Tinggi, Ultra; setelan awal dipilih sendiri dari kartu grafisnya, dan kalau gagal dibuka, bukaan berikutnya turun ke yang aman. Batas fps sampai 144
+
+**Tahap 2, kontrol PC**
 - [ ] Tombol layar sentuh hilang saat memakai papan ketik, muncul lagi kalau layarnya disentuh
 - [ ] Semua menu bisa dijalankan dengan panah, Enter, dan Esc (sekarang baru lewat stik atau tetikus)
 - [ ] Petunjuk tombol ikut alat yang dipakai (papan ketik, PS, Xbox); kalimat "ketuk/geser/sentuh" ikut diganti, termasuk di tutorial
 - [ ] Tombol papan ketik bisa diubah sendiri di layar Kontrol
 - [ ] Layar penuh (F11), jendela, pilihan resolusi, dan layar lebar 21:9
 
-**Tahap 2, gambar PC**
-- [ ] Rendah (OpenGL, laptop lama), Sedang, Tinggi, Ultra (Forward+: bayangan sudut, pantulan, kabut lampu)
-- [ ] Bayangan lebih tajam, kerumunan lebih rapat, tekstur ukuran penuh, fps mengikuti layar (60/120/144)
-- [ ] Setelan awal dipilih sendiri dari kartu grafisnya; kalau gagal dibuka, bukaan berikutnya turun ke yang aman
-
 **Tahap 3, main bareng**
 - [ ] Berdua di satu PC: papan ketik + stik, atau dua stik
 - [ ] Mabar satu WiFi antara PC dan HP
 
 **Tahap 4, dibagikan**
+- [ ] Rakitan Windows 64-bit; tes otomatis di mesin Windows GitHub bahwa gamenya terbuka
 - [ ] Satu berkas pemasang (`FUTSAL-27-Setup.exe`) dengan ikon dan pintasan desktop
 - [ ] Rilis GitHub berisi dua berkas: APK dan pemasang Windows
-- [ ] Web: tombol Unduh memilih sendiri menurut perangkatnya, spesifikasi PC, jumlah unduhan tetap digabung
+- [ ] Web: "Segera hadir" jadi tombol unduh, spesifikasi PC, jumlah unduhan digabung
 
-Batasnya: progres PC dan HP terpisah (belum ada akun). Pemasang tanpa sertifikat berbayar akan memunculkan peringatan biru Windows "Windows protected your PC". Kelancaran dan rupa Ultra tidak bisa diukur di sini karena mesinnya tanpa kartu grafis, jadi butuh dicoba di PC sungguhan sebelum rilis. Mac dan Linux menyusul kalau ada yang minta.
+Batasnya: progres PC dan HP terpisah (belum ada akun). Pemasang tanpa sertifikat berbayar akan memunculkan peringatan biru Windows "Windows protected your PC". Kelancaran tidak bisa diukur di sini karena mesinnya tanpa kartu grafis, jadi butuh dicoba di PC sungguhan sebelum rilis. Mac dan Linux menyusul kalau ada yang minta.
 
 ## Tidak dibuat (sudah disampaikan)
 Liga dan teman online, uang asli, premium pass, mata uang kedua, gaji pemain, chemistry, wajah dari PES atau pemain asli, merek asli, pindai wajah dari foto.

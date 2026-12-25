@@ -23,7 +23,7 @@
   ];
   const WARNA = [['c8102e', 'Merah'], ['1f5fd1', 'Biru'], ['f2b705', 'Kuning'], ['1fa34a', 'Hijau'], ['f4f4f4', 'Putih'], ['1b1b20', 'Hitam'], ['ff7a00', 'Jingga'], ['7b2fd0', 'Ungu'], ['0fb5c9', 'Toska'], ['e83e8c', 'Merah muda']];
   const SOSIAL = [{ ikon: 'tiktok', nama: 'TikTok' }, { ikon: 'instagram', nama: 'Instagram' }, { ikon: 'youtube', nama: 'YouTube' }, { ikon: 'github', nama: 'GitHub' }];
-  const KHUSUS = { janji: 'Kalimat pembuka', 'tombol-unduh': 'Tombol unduh', 'bekal-android': 'Android', 'bekal-ram': 'RAM', 'syarat-catatan': 'Catatan syarat HP', 'syarat-judul': 'Judul syarat HP', 'tombol-donasi': 'Tombol donasi', 'donasi-alasan': 'Alasan donasi', 'hitungan-kata': 'Kata setelah jumlah unduhan', pembuat: 'Pembuat' };
+  const KHUSUS = { janji: 'Kalimat pembuka', 'tombol-unduh': 'Tombol unduh', 'bekal-android': 'Android', 'bekal-ram': 'RAM', 'syarat-catatan': 'Catatan syarat HP', 'syarat-judul': 'Judul syarat HP', 'tombol-donasi': 'Tombol donasi', 'donasi-alasan': 'Alasan donasi', 'hitungan-kata': 'Kata setelah jumlah unduhan', 'pc-nama': 'Nama versi PC', 'pc-kapan': 'Kapan versi PC hadir', pembuat: 'Pembuat' };
   const namaTeks = (k, asal) => KHUSUS[k] ?? (/^mode-(\w+)-isi$/.test(k) || /^langkah-\d-isi$/.test(k) ? 'Penjelasannya'
     : /^mode-/.test(k) ? `Mode ${asal}` : /^langkah-(\d)$/.test(k) ? `Langkah ${k.slice(-1)}` : /^tempat-/.test(k) ? `Lapangan ${k.slice(-1)}`
     : /-judul$/.test(k) ? 'Judul' : /-isi$/.test(k) ? 'Keterangan' : /-(minimal|lancar)$/.test(k) ? k.replace('ram', 'RAM').replace(/^\w/, (h) => h.toUpperCase()).replace('-', ' ') : k);
@@ -235,7 +235,7 @@
         return `<div class="teks"><span><label for="x-${kunci}">${n}</label><button type="button" class="alat" data-asal="${kunci}" ${v === asal ? 'hidden' : ''} aria-label="Kembalikan ${n}" title="Kembalikan">${ikon('arrow-counter-clockwise')}</button></span>${asal.length > 48 ? `<textarea id="x-${kunci}" data-teks="${kunci}" maxlength="500">${aman(v)}</textarea>` : `<input id="x-${kunci}" data-teks="${kunci}" maxlength="120" value="${aman(v)}">`}</div>`;
       }).join('');
       const lain = {
-        pembuka: () => isian('unduh', 'Tautan unduh', 'inputmode="url" placeholder="Kosong: rilis terbaru di GitHub" autocomplete="off"') + sakelar('hitungan', 'Tampilkan jumlah unduhan'),
+        pembuka: () => isian('unduh', 'Tautan unduh', 'inputmode="url" placeholder="Kosong: rilis terbaru di GitHub" autocomplete="off"') + sakelar('hitungan', 'Tampilkan jumlah unduhan') + sakelar('pc', 'Tampilkan versi PC'),
         penalti: () => pilih('penalti.lapangan', 'Lapangan awal', [['arena', 'Arena'], ['gor', 'GOR'], ['gang', 'Gang sore'], ['gang_malam', 'Gang malam']]) + pilih('penalti.kiper', 'Kiper awal', [[0, 'Mudah'], [1, 'Normal'], [2, 'Sulit']]),
         seragam: () => pilihWarna('seragam.kaus', 'Kaus awal') + pilihWarna('seragam.celana', 'Celana awal') + pilihWarna('seragam.aksen', 'Aksen awal') + pilih('seragam.motif', 'Motif awal', [[0, 'Polos'], [1, 'Garis'], [2, 'Selempang'], [9, 'Kilat']]),
         kaki: () => SOSIAL.map(({ ikon: k, nama: n }) => `<div class="kolom"><div class="berikon">${ikon(k)}<input data-isi="sosial.${k}" aria-label="${n}" inputmode="url" placeholder="Kosong: disembunyikan" autocomplete="off" value="${aman(kini.sosial[k])}"></div>${salahDi('sosial.' + k)}</div>`).join(''),

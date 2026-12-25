@@ -9,6 +9,7 @@ export const BAWAAN = {
   teks: {},
   sosial: { tiktok: 'https://www.tiktok.com/@bilhaqtv', instagram: 'https://www.instagram.com/bilhaq_tv/', youtube: '', github: 'https://github.com/ihsanbil/futsal-kampung' },
   unduh: '',                                    // kosong: rilis terbaru di GitHub
+  pc: true,                                     // kotak "Versi PC, segera hadir" di sebelah tombol unduh
   hitungan: true,                               // jumlah unduhan tampil di halaman
   donasi: { status: 'segera', tautan: '', jumlah: [1000, 5000, 10000, 25000, 50000, 100000], baris: 10, total: true },
   penalti: { lapangan: 'arena', kiper: 1 },
@@ -57,6 +58,7 @@ export function saring(k) {
     teks,
     sosial: Object.fromEntries(Object.entries(SOSIAL).map(([n, r]) => [n, k.sosial && n in k.sosial ? tautan(`sosial.${n}`, k.sosial[n], r, `Harus alamat ${r[0]}`) : BAWAAN.sosial[n]])),
     unduh: tautan('unduh', k.unduh, null, 'Tautannya harus diawali https://'),
+    pc: ya(k.pc, true),
     hitungan: ya(k.hitungan, true),
     donasi: {
       status: satuDari(d.status, ['sembunyi', 'segera', 'buka'], 'segera'),

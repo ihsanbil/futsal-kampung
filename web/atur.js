@@ -12,6 +12,7 @@
       e.hidden = t === '';
     }
     $$('[data-bagian]').forEach((e) => { e.hidden = atur.bagian[e.dataset.bagian] === false; });
+    $$('[data-tampil]').forEach((e) => { e.hidden = atur[e.dataset.tampil] === false; });
     $$('#menu a').forEach((a) => { a.hidden = atur.bagian[a.hash.slice(1)] === false; });
     $$('[data-sosial]').forEach((a) => { const u = atur.sosial[a.dataset.sosial]; a.hidden = !u; if (u) a.href = u; });
     document.dispatchEvent(new CustomEvent('atur', { detail: { atur, papan, unduhan, pratinjau, lama } }));

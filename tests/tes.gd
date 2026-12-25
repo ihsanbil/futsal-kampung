@@ -3,6 +3,7 @@ extends Node
 ## tanding cepat, dan ketiga latihan. Kesalahan skrip membuat langkah CI gagal.
 
 const App = preload("res://scripts/main.gd")
+const Match = preload("res://scripts/match.gd")
 
 var _app = null
 var _frames := 0
@@ -35,7 +36,7 @@ func _ready() -> void:
 	_app.buka_vs("bebas")
 	await get_tree().process_frame
 	print("TES: koin awal ", Data.koin, " tingkat ", Data.karier["tingkat"], " fase ", Data.karier["fase"])
-	if not _tes_data() or not _tes_jenjang():
+	if not _tes_tempo() or not _tes_data() or not _tes_jenjang():
 		return
 	# simpanan putaran lalu bisa berisi karier yang sudah tamat; selalu mulai dari piala baru
 	Data.mulai_karier(1)
@@ -44,6 +45,35 @@ func _ready() -> void:
 		_gagal("laga karier tidak dimulai")
 		return
 	print("TES: laga karier otomatis dimulai di ", _m().cfg.get("lapangan"))
+
+## Kecepatan permainan ala PES: pengali tiap tingkat, jam laga tetap normal, mabar dipaksa normal.
+func _tes_tempo() -> bool:
+	var harap := [0.85, 0.925, 1.0, 1.075, 1.15]
+	for i in 5:
+		Settings.kecepatan = i - 2
+		if not is_equal_approx(Settings.tempo(), harap[i]):
+			_gagal("tempo tingkat %d salah: %f" % [i - 2, Settings.tempo()])
+			return false
+	Settings.kecepatan = 2
+	var m = Match.new()
+	if not is_equal_approx(m._tempo_dasar(), 1.15):
+		_gagal("tempo dasar laga biasa bukan pilihan pemain")
+		return false
+	m.jar = "tuan"
+	if m._tempo_dasar() != 1.0:
+		_gagal("tempo mabar tidak dipaksa normal")
+		return false
+	m.jar = ""
+	m._tempo = 1.15
+	m.clock = 180.0
+	# dt fisika 1,15 detik pada tempo +2 adalah satu detik jam laga
+	if m._kurangi_jam(1.15) or not is_equal_approx(m.clock, 179.0):
+		_gagal("jam laga ikut berubah tempo: %f" % m.clock)
+		return false
+	m.free()
+	Settings.kecepatan = 0
+	print("TES: tempo -2 sampai +2 benar, jam laga normal, mabar normal")
+	return true
 
 ## Latihan tim dan gaya lawan: aturan yang tidak terlihat dari jalannya laga.
 func _tes_data() -> bool:

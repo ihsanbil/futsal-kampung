@@ -45,6 +45,7 @@ var layar_penuh := true   # hanya di komputer, F11
 var nama_pemain := 1       # nama di atas kepala: 0 mati, 1 pemain aktif, 2 timku, 3 semua
 var level := 1             # kepintaran lawan: 0 mudah, 1 normal, 2 sulit
 var half_minutes := 3     # lama satu babak: 2, 3 atau 5 menit
+var kecepatan := 0        # tempo permainan ala PES: -2 sampai 2, 0 = tempo biasa
 
 func _ready() -> void:
 	load_settings()
@@ -147,8 +148,14 @@ func load_settings() -> void:
 	nama_pemain = clampi(int(c.get_value("main", "nama_pemain", 1)), 0, 3)
 	level = clampi(int(c.get_value("main", "level", 1)), 0, 2)
 	half_minutes = int(c.get_value("main", "half_minutes", 3))
+	kecepatan = clampi(int(c.get_value("main", "kecepatan", 0)), -2, 2)
 
 const LEVEL := ["Mudah", "Normal", "Sulit"]
+# Pengali tempo tiap tingkat kecepatan. Langkahnya kecil supaya fisika bola, reaksi kiper,
+# dan rasa kontrol tetap sama, hanya temponya yang bergeser seperti di PES.
+const TEMPO := [0.85, 0.925, 1.0, 1.075, 1.15]
+func tempo() -> float:
+	return TEMPO[clampi(kecepatan, -2, 2) + 2]
 ## Kekuatan lawan sesudah level komputer. Lawan yang lebih kuat juga memberi XP lebih banyak.
 func kuat_lawan(k: float) -> float:
 	return [k * 0.4, k, lerpf(k, 1.0, 0.4)][level]
@@ -180,4 +187,5 @@ func save_settings() -> void:
 	c.set_value("main", "nama_pemain", nama_pemain)
 	c.set_value("main", "level", level)
 	c.set_value("main", "half_minutes", half_minutes)
+	c.set_value("main", "kecepatan", kecepatan)
 	c.save(PATH)

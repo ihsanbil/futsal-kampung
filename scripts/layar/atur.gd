@@ -9,6 +9,9 @@ func isi() -> void:
 	var v := panel(Rect2(TEPI, 152, 690, 0), "", {}, 8)
 	_baris(v, "Bantuan bidik", ["Penuh", "Sedang", "Manual"], "assist")
 	_baris(v, "Level komputer", Settings.LEVEL, "level")
+	pilihan(v, "Kecepatan permainan", ["-2", "-1", "0", "+1", "+2"], Settings.kecepatan + 2, func(i: int) -> void:
+		Settings.kecepatan = i - 2
+		_simpan())
 	pilihan(v, "Lama babak", ["2 menit", "3 menit", "5 menit"], [2, 3, 5].find(Settings.half_minutes), func(i: int) -> void:
 		Settings.half_minutes = [2, 3, 5][i]
 		_simpan())

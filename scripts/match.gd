@@ -89,6 +89,7 @@ var pen_kicks := [0, 0]
 var shots := 0
 var drill_score := 0
 var clock := 180.0
+var _tempo := 1.0          # pengali tempo pilihan pemain, lihat Settings.TEMPO
 var half_time := 180.0
 var half := 1
 var state := "kickoff"
@@ -175,6 +176,9 @@ func _ready() -> void:
 	mode = String(cfg.get("mode", "laga"))
 	auto = bool(cfg.get("auto", auto))
 	jar = String(cfg.get("jaringan", ""))
+	_tempo = _tempo_dasar()
+	if not auto:
+		Engine.time_scale = _tempo
 	practice = mode != "laga"
 	Settings.pasang_fps(true)
 	lancar = Lancar.new(get_viewport())
@@ -517,6 +521,20 @@ func _markers() -> void:
 	target_ring.visible = false
 
 # ------------------------------------------------------------------ bantuan
+## Tempo dasar laga ini. Mabar dipaksa normal supaya dua HP tetap serempak, dan laga
+## otomatis (tes) mengikuti time_scale yang dipasang tesnya sendiri.
+func _tempo_dasar() -> float:
+	return 1.0 if auto or jar != "" else Settings.tempo()
+
+## Jam laga berjalan normal di semua tempo: dt fisika sudah dikali tempo, jadi dibagi lagi.
+## Mengembalikan true kalau waktunya habis.
+func _kurangi_jam(dt: float) -> bool:
+	clock -= dt / _tempo
+	if clock <= 0.0:
+		clock = 0.0
+		return true
+	return false
+
 ## Menit laga, dihitung seolah dua kali 20 menit.
 func menit() -> int:
 	return clampi(ceili(((half - 1) * half_time + half_time - clock) / maxf(1.0, half_time * 2.0) * 40.0), 1, 40)
@@ -1039,8 +1057,8 @@ func _goal(team: int) -> void:
 			else:
 				p.aksi("kecewa", lama, laju)
 	if not auto:
-		Engine.time_scale = 0.35
-		get_tree().create_timer(0.45, true, false, true).timeout.connect(func() -> void: Engine.time_scale = 1.0)
+		Engine.time_scale = _tempo * 0.35
+		get_tree().create_timer(0.45, true, false, true).timeout.connect(func() -> void: Engine.time_scale = _tempo)
 	daftar_gol.append([team, scorer.nama, menit()])
 	_komentari("gol", team, cara)
 	Mabar.kabar("gol", [team, ball.global_position, ball.linear_velocity, scorer.nama, scorer.number, _last_kind == "geledek", cara, semua.find(scorer), _t - _tembak_t])
@@ -2405,8 +2423,8 @@ func _efek(jenis: String, di: Vector3) -> void:
 func _lambat(laju: float, lama: float) -> void:
 	if auto or mode != "laga":
 		return
-	Engine.time_scale = laju
-	get_tree().create_timer(lama, true, false, true).timeout.connect(func() -> void: Engine.time_scale = 1.0)
+	Engine.time_scale = _tempo * laju
+	get_tree().create_timer(lama, true, false, true).timeout.connect(func() -> void: Engine.time_scale = _tempo)
 
 ## Rebutan di dekat gawang: waktu melambat sekejap.
 func _genting(di: Vector3) -> void:
@@ -3131,17 +3149,13 @@ func _physics_process(dt: float) -> void:
 			kiper.langkah(dt)
 		"play", "setpiece", "kickoff":
 			if mode == "laga" and state != "kickoff":
-				clock -= dt
-				if clock <= 0.0:
-					clock = 0.0
+				if _kurangi_jam(dt):
 					_end_half()
 					return
 				if kartu != null:
 					kartu.langkah(dt)
 			if mode == "oper":
-				clock -= dt
-				if clock <= 0.0:
-					clock = 0.0
+				if _kurangi_jam(dt):
 					_finish()
 					return
 			_kendali(dt)

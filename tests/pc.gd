@@ -100,6 +100,31 @@ func _ready() -> void:
 	_sentuh(h.btn_center("oper"), false, 0)
 	await _ketuk(KEY_K)
 	_cek(h.pakai_ketik(), "papan ketik dipakai lagi")
+	# stik: getar masuk ke stik yang dipegang, dan laga berhenti kalau stiknya terlepas
+	Input.joy_connection_changed.emit(3, true)
+	var jb := InputEventJoypadButton.new()
+	jb.device = 3
+	jb.button_index = JOY_BUTTON_A
+	jb.pressed = true
+	Input.parse_input_event(jb)
+	Input.flush_buffered_events()
+	await _bingkai()
+	_cek(Pad.aktif and h.pakai_pad() and not h.pakai_ketik(), "stik mengambil alih dari papan ketik")
+	m._getar(m.human, 0.5, 0.8, 0.5)
+	_cek(Input.get_joy_vibration_strength(3).is_equal_approx(Vector2(0.5, 0.8)), "stik bergetar")
+	Settings.getar_pad = false
+	m._getar(m.human, 0.1, 0.1, 0.5)
+	_cek(Input.get_joy_vibration_strength(3).is_equal_approx(Vector2(0.5, 0.8)), "getar bisa dimatikan")
+	Settings.getar_pad = true
+	Input.joy_connection_changed.emit(3, false)
+	await _bingkai()
+	_cek(get_tree().paused and not Pad.aktif, "stik terlepas: laga dijeda")
+	await _ketuk(KEY_ESCAPE)
+	get_window().focus_exited.emit()
+	await _bingkai()
+	_cek(get_tree().paused, "pindah jendela: laga dijeda")
+	await _ketuk(KEY_ESCAPE)
+	_cek(not get_tree().paused, "lanjut lagi")
 	PC.aktif = false
 	PC.ketik = false
 	PC.set_process_input(false)

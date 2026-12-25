@@ -19,7 +19,10 @@ var halus_tepi := true
 var otomatis := true     # turun naik sendiri mengikuti kesanggupan HP (lancar.gd)
 var hemat_baterai := false      # menu cukup 30 fps
 var pad_tombol := {"oper": "A", "umpan": "B", "tembak": "X", "terobos": "Y", "lari": "RB", "gocek": "RT", "ganti": "LB"}
-var petunjuk_pad := true
+var petunjuk_tombol := false      # gambar tombol stik atau huruf papan ketik di layar laga
+var getar_pad := true     # hanya di komputer
+var gambar_pad := 0       # 0 menurut nama stiknya, 1 Xbox, 2 PlayStation
+var stik_kenal := {}      # guid stik -> pemetaan dari layar Kenalkan stik
 var tembus := 1.0        # terangnya tombol layar
 var stik_diam := false   # stik layar diam di tempatnya, tidak mengikuti jempol
 var vs := {}              # pilihan terakhir di layar VS
@@ -92,7 +95,12 @@ func load_settings() -> void:
 			besar[n] = clampf(v.z, 0.6, 1.8)
 			if v.x >= 0.0:
 				letak[n] = Vector2(clampf(v.x, 0.0, 1.0), clampf(v.y, 0.0, 1.0))
-	petunjuk_pad = bool(c.get_value("main", "petunjuk_pad", true))
+	petunjuk_tombol = bool(c.get_value("main", "petunjuk_tombol", false))
+	getar_pad = bool(c.get_value("main", "getar_pad", true))
+	gambar_pad = clampi(int(c.get_value("main", "gambar_pad", 0)), 0, 2)
+	var sk = c.get_value("main", "stik_kenal", {})
+	if sk is Dictionary and sk.values().all(func(x) -> bool: return x is String):
+		stik_kenal = sk
 	stik_diam = bool(c.get_value("main", "stik_diam", false))
 	tembus = clampf(float(c.get_value("main", "tembus", 1.0)), 0.3, 1.0)
 	var pt = c.get_value("main", "pad_tombol", {})
@@ -143,7 +151,7 @@ func save_settings() -> void:
 		var p: Vector2 = letak.get(n, Vector2(-1, -1))
 		c.set_value("tombol", n, Vector3(p.x, p.y, besar.get(n, 1.0)))
 	c.set_value("main", "ganti_otomatis", ganti_otomatis)
-	for k in ["vs", "petunjuk_pad", "stik_diam", "tembus", "pad_tombol", "keras_musik", "keras_efek", "keras_penonton"]:
+	for k in ["vs", "petunjuk_tombol", "getar_pad", "gambar_pad", "stik_kenal", "stik_diam", "tembus", "pad_tombol", "keras_musik", "keras_efek", "keras_penonton"]:
 		c.set_value("main", k, get(k))
 	for k in KUNCI_GRAFIS:
 		c.set_value("grafis", k, get(k))

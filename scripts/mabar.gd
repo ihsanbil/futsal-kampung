@@ -189,7 +189,7 @@ func _lapor_siap() -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _tombol(n: String, turun: bool, lama: float) -> void:
 	if peran == "tuan" and multiplayer.get_remote_sender_id() == _teman and n in ["tendang", "oper", "terobos", "gocek", "gocek_tahan", "gocek_atas", "gocek_bawah", "gocek_kiri", "gocek_kanan", "lari",
-			"p_oper", "p_umpan", "p_tembak", "p_terobos", "p_lambung", "p_ganti", "p_kuda", "p_arah"]:
+			"p_oper", "p_umpan", "p_tembak", "p_terobos", "p_lambung", "p_ganti", "p_kuda", "p_arah", "p_cungkil", "p_terarah", "p_satu_dua", "p_tipu"]:
 		tombol.emit(n, turun, clampf(lama, 0.0, 5.0))
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)

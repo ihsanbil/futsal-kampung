@@ -38,6 +38,8 @@ func pasang_layar() -> void:
 func _input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif e is InputEventJoypadButton and e.pressed:
+		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	elif e is InputEventScreenTouch and e.pressed and e.device != InputEvent.DEVICE_ID_EMULATION:
 		ketik = false      # layar laptopnya benar-benar disentuh
 	elif e is InputEventKey and e.pressed and not e.echo:

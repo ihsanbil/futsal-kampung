@@ -21,7 +21,7 @@ func isi() -> void:
 	v.add_child(j)
 	for f in Stik.FUNGSI:
 		var b := baris(10)
-		var t := UI.button("", UI.KUNYIT if _menunggu == f else Color.WHITE, Vector2(180, 44), 16)
+		var t := UI.button("", UI.KUNYIT if _menunggu == f else Color.WHITE, Vector2(180, 39), 16)
 		if _menunggu == f:
 			t.text = "Tekan tombolnya"
 		else:
@@ -46,15 +46,42 @@ func isi() -> void:
 		_simpan())
 	kaki.add_child(ba)
 	v.add_child(kaki)
+	var kb := GridContainer.new()      # kombinasi, sama dengan PES
+	kb.columns = 3
+	kb.add_theme_constant_override("h_separation", 26)
+	kb.add_theme_constant_override("v_separation", 4)
+	for it in Stik.KOMBINASI:
+		var g := baris(4)
+		for n in [it[0], it[1]]:
+			var lb := Lambang.new()
+			lb.tombol = Settings.pad_tombol[n]
+			lb.custom_minimum_size = Vector2(32, 32)
+			g.add_child(lb)
+		g.add_child(tulisan(it[2], 16))
+		kb.add_child(g)
+	v.add_child(kb)
 	var x := TEPI + 806.0
 	var k := panel(Rect2(x, 152, minf(w - TEPI - x, 420), 0), "Stik", {}, 10)
 	var nama := ""
 	for a in Input.get_connected_joypads():
 		nama += ("\n" if nama != "" else "") + Input.get_joy_name(a)
-	k.add_child(paragraf(nama if nama != "" else "Belum ada stik. Sambungkan lewat Bluetooth HP, lalu tekan salah satu tombolnya.", 17, UI.KAIN))
-	pilihan(k, "Petunjuk", ["Mati", "Nyala"], int(Settings.petunjuk_pad), func(i: int) -> void:
-		Settings.petunjuk_pad = i == 1
+	k.add_child(paragraf(nama if nama != "" else ("Belum ada stik. Colokkan kabelnya atau sambungkan lewat Bluetooth, lalu tekan salah satu tombolnya." if PC.aktif
+			else "Belum ada stik. Sambungkan lewat Bluetooth HP, lalu tekan salah satu tombolnya."), 17, UI.KAIN))
+	pilihan(k, "Tombol di layar", ["Mati", "Nyala"], int(Settings.petunjuk_tombol), func(i: int) -> void:
+		Settings.petunjuk_tombol = i == 1
 		_simpan(), 84)
+	if PC.aktif:
+		pilihan(k, "Getar", ["Mati", "Nyala"], int(Settings.getar_pad), func(i: int) -> void:
+			Settings.getar_pad = i == 1
+			Pad.getar(-1, 0.6, 0.6, 0.25)
+			_simpan(), 84)
+		pilihan(k, "Gambar", ["Auto", "Xbox", "PS"], Settings.gambar_pad, func(i: int) -> void:
+			Settings.gambar_pad = i
+			Pad.segarkan()
+			_simpan(), 72)
+		var kn := UI.button("Kenalkan stik", Color.WHITE, Vector2(0, 46), 18)
+		kn.pressed.connect(func() -> void: app.show_screen("kenal"))
+		k.add_child(kn)
 	var c := UI.button("Coba di lapangan", UI.CABAI, Vector2(0, 54), 19)
 	c.pressed.connect(func() -> void: app.coba_kontrol("stik"))
 	k.add_child(c)

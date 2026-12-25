@@ -239,6 +239,10 @@ func _ready() -> void:
 		hud.pad2.tekan.connect(func(n: String) -> void: _tombol_teman(n, true, 0.0))
 		hud.pad2.lepas.connect(func(n: String, lama: float) -> void: _tombol_teman(n, false, lama))
 		hud.stik_lepas.connect(_stik_lepas)
+	elif PC.aktif:
+		Pad.putus.connect(_jeda_sendiri)
+	if PC.aktif:
+		get_window().focus_exited.connect(_jeda_sendiri)
 	if practice:
 		latihan = Latihan.new()
 		latihan.m = self
@@ -597,6 +601,16 @@ func _cek_orang2() -> void:
 		orang2.move_dir = Vector3.ZERO
 		orang2.sprinting = false
 		orang2 = null
+
+## Getar di stik orang yang memegang pemain ini; tanpa pemain berarti semua stik.
+func _getar(p, halus: float, berat: float, lama: float) -> void:
+	if auto or hud == null:
+		return
+	if p == null or p == human:
+		if hud.pakai_pad():
+			Pad.getar(hud.pad1.alat, halus, berat, lama)
+	if berdua and (p == null or p == orang2) and hud.ada_stik2():
+		Pad.getar(hud.pad2.alat, halus, berat, lama)
 
 func dikendali(p) -> bool:
 	return p != null and (p == human or p == orang2)
@@ -971,6 +985,7 @@ func _end_half() -> void:
 func _goal(team: int) -> void:
 	score[team] += 1
 	last_scorer = team
+	_getar(null, 0.6, 0.9, 0.7)
 	state = "goal"
 	state_t = 0.0
 	charge = -1.0
@@ -1085,6 +1100,7 @@ func _cek_tiang(_b: Node) -> void:
 		return
 	if absf(absf(b.z) - GOAL_HW) < 0.3 and b.y < GOAL_H + 0.25 or absf(b.y - GOAL_H) < 0.3 and absf(b.z) < GOAL_HW + 0.2:
 		_komentari("tiang")
+		_getar(null, 0.7, 0.3, 0.18)
 
 func _nilai_gol(team: int, scorer) -> void:
 	rapor.catat(scorer, "gol")
@@ -1788,6 +1804,7 @@ func _on_release(n: String, lama: float) -> void:
 var tahan := [{}, {}]          # yang sedang ditahan saat bertahan: tekan, bantu, kiper, kuda
 var isi := [-1.0, -1.0]        # tenaga umpan jauh atau terobosan yang sedang ditahan
 var isi_jenis := ["", ""]
+var _paduan := ["", ""]        # kombinasi untuk tombol berikutnya: cungkil, terarah, satu_dua
 var _siap := [{}, {}]          # ditekan sebelum bolanya sampai: dijalankan begitu diterima
 
 ## Bola sedang menuju tim kita, jadi tombolnya berarti "langsung lakukan begitu sampai".
@@ -1804,6 +1821,21 @@ func _pad_tekan(n: String, has: bool) -> void:
 	var tunggu := _menunggu_bola()
 	var titik: bool = state in ["adu_siap", "siap_penalti"]
 	_siap[_kend] = {}
+	if n in ["p_cungkil", "p_terarah", "p_satu_dua"]:
+		if charge >= 0.0 and n != "p_satu_dua":
+			human.cara_tembak = n.trim_prefix("p_")
+		else:
+			_paduan[_kend] = n.trim_prefix("p_")
+		return
+	if n == "p_tipu":
+		if charge >= 0.0 and has and not human.siap:
+			charge = -1.0
+			human.cara_tembak = ""
+			gocek(human, arah_stik(), "palsu_tembak")
+		return
+	human.cara_tembak = _paduan[_kend] if n == "p_tembak" else ""
+	human.satu_dua = n == "p_oper" and _paduan[_kend] == "satu_dua"
+	_paduan[_kend] = ""
 	match n:
 		"p_tembak":
 			if has:
@@ -2118,7 +2150,7 @@ func shoot(p, power: float, aim_z := 0.0, ai := false) -> void:
 	var s := attack_sign(p.team)
 	var tz := aim_z if ai else clampf(aim_dir(p).z * 1.6, -1.15, 1.15)
 	var ke: Vector3 = Vector3(HX * s + s * 0.3, 0, tz) - ball.global_position
-	var geledek: bool = geledek_siap(p.team) and power > 0.5 and state == "play"
+	var geledek: bool = geledek_siap(p.team) and power > 0.5 and state == "play" and p.cara_tembak == ""
 	if geledek:
 		semangat[p.team] = 0.0
 		geledek_pakai[p.team] = true
@@ -2143,6 +2175,8 @@ func _lepas_tembak(p, power: float, tz: float, ai: bool, geledek: bool) -> void:
 	var dist := to.length()
 	var dir := to.normalized()
 	var salto: bool = p.lintas == "salto"
+	var cara: String = "" if salto or geledek or ai or dist < 3.0 else p.cara_tembak
+	p.cara_tembak = ""
 	p.lintas = ""
 	if salto:
 		_salto_t = _t
@@ -2163,7 +2197,7 @@ func _lepas_tembak(p, power: float, tz: float, ai: bool, geledek: bool) -> void:
 		ai_err *= 0.35      # bola diam, tidak ada yang mengganggu
 	# menembak sambil lari kencang atau diganggu dari dekat: bidikan goyah
 	var goyah: float = 0.012 * clampf(p.flat_speed() / 6.0, 0.0, 1.0) + (0.02 if openness(p.global_position, p.team) < 1.0 else 0.0)
-	var err := rng.randfn(0.0, maxf(0.006, 0.008 + 0.018 * power + goyah + ai_err) * (0.6 if geledek else 1.0))
+	var err := rng.randfn(0.0, maxf(0.006, 0.008 + 0.018 * power + goyah + ai_err) * (0.6 if geledek else (0.5 if cara == "terarah" else 1.0)))
 	dir = dir.rotated(Vector3.UP, err)
 	var spd := lerpf(13.0, 25.0, power) * (1.0 + 0.045 * jago)
 	if p.team == 0:
@@ -2181,7 +2215,20 @@ func _lepas_tembak(p, power: float, tz: float, ai: bool, geledek: bool) -> void:
 	tinggi = maxf(tinggi, 0.12)
 	# kecepatan naik yang membuat bola sampai di garis gawang pada tinggi itu
 	var redam: float = ball.linear_damp
+	var melengkung := Vector3.ZERO
+	if cara == "cungkil":      # naik melewati kiper lalu turun di bawah mistar; tenaga menentukan tingginya
+		tinggi = 0.9 + 0.5 * power + rng.randfn(0.0, 0.08)
+		var puncak := lerpf(2.5, 3.6, power)
+		var t := sqrt(2.0 * (puncak - from.y) / 9.8) + sqrt(2.0 * (puncak - tinggi) / 9.8)
+		spd = minf(dist * redam / (1.0 - exp(-t * redam)), 17.0)
+	elif cara == "terarah":    # lebih pelan, dibuka ke luar tiang lalu berbelok masuk
+		spd *= 0.86
+		tinggi = minf(tinggi, 1.7)
 	var lama := -log(maxf(0.1, 1.0 - dist * redam / spd)) / redam
+	if cara == "terarah" and dist > 5.0 and absf(tz) > 0.2:
+		var luar := clampf(dist * 0.055, 0.3, 0.9) * signf(tz)
+		melengkung = Vector3(0, 0, -luar * redam / maxf(0.01, lama - (1.0 - exp(-lama * redam)) / redam))
+		dir = (dir * dist + Vector3(0, 0, luar)).normalized()
 	var vy := (tinggi - from.y + 4.9 * lama * lama) / maxf(0.05, (1.0 - exp(-lama * redam)) / redam)
 	vy = clampf(vy, -4.0 if salto else 0.2, 12.0)
 	muntah_t = muntah_t if muntah_tim == p.team else 0.0
@@ -2192,11 +2239,14 @@ func _lepas_tembak(p, power: float, tz: float, ai: bool, geledek: bool) -> void:
 	_amati("tembak", p.team, p, "salto" if salto else ("geledek" if geledek else ""))
 	_start_play()
 	ball.kick(dir * spd + Vector3(0, vy, 0), p)
+	ball.lengkung = melengkung
+	ball.lengkung_t = lama if melengkung != Vector3.ZERO else 0.0
 	_last_kick = "%s tim%d peran%d jarak%.1f kecepatan%.1f" % ["geledek" if geledek else "tembak", p.team, p.role, dist, spd]
 	_last_kicker = p
 	_last_kind = "geledek" if geledek else "tembak"
 	_shot_far = not in_area(from, 1 - p.team)
 	guncang = maxf(guncang, 0.9 if geledek else 0.25 * power)
+	_getar(p, 0.3 + 0.4 * power, 0.9 if geledek else 0.5 * power, 0.28 if geledek else 0.12)
 	Suara.main("geledek" if geledek else "tendang", 0.5 + 0.5 * power, rng.randf_range(0.95, 1.06), from)
 	Efek.kick_flash(self, from)
 	Mabar.kabar("kilat", [from])
@@ -2741,6 +2791,8 @@ func _proses_rebut(dt: float) -> void:
 
 func _rebut_berhasil(p, c, cara: String) -> void:
 	catat_laga("rebut_" + cara, p.team)
+	_getar(p, 0.4, 0.2, 0.12)
+	_getar(c, 0.5, 0.5, 0.2)
 	_amati("rebut", p.team, p)
 	rapor.catat(p, "rebut")
 	rapor.catat(c, "direbut")
@@ -2815,6 +2867,8 @@ func _slides() -> void:
 func _pelanggaran(p, c) -> void:
 	langgar[p.team] += 1
 	catat_laga("langgar", p.team)
+	_getar(p, 0.4, 0.4, 0.2)
+	_getar(c, 0.6, 1.0, 0.4)
 	rapor.catat(p, "langgar")
 	c.stun = 1.2
 	c.aksi("jatuh")
@@ -3335,6 +3389,11 @@ func _update_markers() -> void:
 		target_ring.scale = Vector3(pulse, 0.05, pulse)
 
 # ------------------------------------------------------------------ jeda dan selesai
+## Di komputer: stik terlepas atau pindah ke jendela lain (Alt+Tab). Laga bersama lewat Wi-Fi tidak bisa dijeda sepihak.
+func _jeda_sendiri() -> void:
+	if not auto and jar == "" and papan == null and _lapis_atur == null and not get_tree().paused:
+		toggle_pause()
+
 func toggle_pause() -> void:
 	if state == "end" or state == "half" and papan != null and _lapis_atur == null or _tirai:
 		return

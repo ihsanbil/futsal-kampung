@@ -5,15 +5,20 @@ extends CanvasLayer
 ## Baru dianggap ada saat ditekan, bukan saat tersambung: di beberapa HP sensor sidik jari terbaca sebagai stik.
 
 signal kembali             # tombol B atau Esc di menu
+signal asing               # tersambung stik yang tidak ada di daftar mesin
+signal putus               # stik yang sedang dipakai terlepas atau baterainya habis
 
 const UI = preload("res://scripts/ui.gd")
 const Stik = preload("res://scripts/stik.gd")
+const Kenal = preload("res://scripts/kenal.gd")
 const GRUP := "pilihan"    # tombol dan kolom menu yang bisa dipilih
 
 var aktif := false
 var ps := false            # tombolnya bergambar silang, kotak, segitiga
 var tangkap := Callable()  # layar Atur sedang menunggu satu tombol untuk dijadikan fungsi baru
 var papan := false         # menu sedang dipilih dengan papan ketik
+var kenal = null           # stik sedang dikenalkan: semua tombolnya milik layar itu
+var alat_terakhir := -1
 var _alat := -1
 var _kotak := Rect2()      # tempat pilihan terakhir; menu sering ditata ulang dan pilihannya harus tetap
 var _bingkai := Control.new()
@@ -39,7 +44,14 @@ func _ready() -> void:
 			InputMap.action_add_event(it[0], g)
 	Input.joy_connection_changed.connect(func(alat: int, ada: bool) -> void:
 		if not ada and alat == _alat:
-			_mati())
+			_mati()
+			putus.emit()
+		if ada and PC.aktif:
+			var g := Input.get_joy_guid(alat)
+			if Settings.stik_kenal.has(g):
+				Kenal.pasang(alat, Settings.stik_kenal[g])
+			elif Kenal.asing(alat):
+				asing.emit())
 
 ## Isi menu yang sedang tampil. Kosong berarti laga sedang berjalan.
 func menu() -> Array:
@@ -47,6 +59,12 @@ func menu() -> Array:
 		return c.is_visible_in_tree() and not c.is_queued_for_deletion() and not (c is BaseButton and c.disabled))
 
 func _input(e: InputEvent) -> void:
+	if e is InputEventJoypadButton or e is InputEventJoypadMotion:
+		alat_terakhir = e.device
+		if kenal != null:
+			kenal.masuk(e)
+			get_viewport().set_input_as_handled()
+			return
 	if e is InputEventScreenTouch:
 		if e.pressed and (aktif or papan):
 			_mati()
@@ -96,6 +114,12 @@ func _ketik(e: InputEventKey) -> void:
 func lepas() -> void:
 	_mati()
 
+## alat -1: stik yang sedang dipakai. Halus motor kecil, berat motor besar, 0 sampai 1. Hanya di komputer.
+func getar(alat: int, halus: float, berat: float, lama: float) -> void:
+	if not PC.aktif or not Settings.getar_pad or alat < 0 and not aktif:
+		return
+	Input.start_joy_vibration(_alat if alat < 0 else alat, clampf(halus, 0.0, 1.0), clampf(berat, 0.0, 1.0), lama)
+
 func _nyala(alat: int) -> void:
 	aktif = true
 	papan = false
@@ -104,7 +128,12 @@ func _nyala(alat: int) -> void:
 	ps = _ps(n)
 
 static func _ps(n: String) -> bool:
-	return ["ps3", "ps4", "ps5", "sony", "dualshock", "dualsense", "playstation"].any(func(x: String) -> bool: return n.contains(x))
+	if Settings.gambar_pad > 0:
+		return Settings.gambar_pad == 2
+	return ["ps1", "ps2", "psx", "twin usb", "twinshock", "ps3", "ps4", "ps5", "sony", "dualshock", "dualsense", "playstation"].any(func(x: String) -> bool: return n.contains(x))
+
+func segarkan() -> void:
+	ps = _ps(Input.get_joy_name(_alat).to_lower() if _alat >= 0 else "")
 
 func _mati() -> void:
 	aktif = false
@@ -155,7 +184,7 @@ func nama_tombol(tombol: String, alat := -1) -> String:
 	var n := Input.get_joy_name(alat).to_lower() if alat >= 0 else ""
 	return {"A": "X", "B": "O", "X": "kotak", "Y": "segitiga"}.get(tombol, tombol) if (_ps(n) if alat >= 0 else ps) else tombol
 
-func lambang(ci: CanvasItem, tombol: String, c: Vector2, r: float) -> void:
+func lambang(ci: CanvasItem, tombol: String, c: Vector2, r: float, ps := ps) -> void:
 	var warna: Color = {"A": Color("3fae49"), "B": Color("d8343a"), "X": Color("2b7de0"), "Y": Color("e0a81c")}.get(tombol, Color("3b4454"))
 	ci.draw_circle(c, r, Color("11151d") if ps else warna, true, -1.0, true)
 	ci.draw_arc(c, r, 0, TAU, 32, Color(1, 1, 1, 0.8), 1.5, true)

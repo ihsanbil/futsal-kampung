@@ -86,7 +86,8 @@ const Stik = preload("res://scripts/stik.gd")
 const PAD := {"terobos": Vector2(150, 176), "tembak": Vector2(212, 118), "umpan": Vector2(88, 118), "oper": Vector2(150, 60),
 	"ganti": Vector2(300, 60), "gocek": Vector2(300, 118), "lari": Vector2(300, 176)}
 const PAD_TEKS := {"oper": ["OPER", "TEKAN"], "umpan": ["UMPAN", "SAPU"], "tembak": ["TEMBAK", "BANTU"], "terobos": ["TEROBOS", "KIPER"],
-	"lari": ["LARI", "LARI"], "gocek": ["GOCEK", "JAGA"], "ganti": ["LAMBUNG", "GANTI"]}
+	"lari": ["LARI", "LARI"], "gocek": ["GOCEK", "JAGA"], "ganti": ["KOMBINASI", "GANTI"]}
+const PADUAN_TEKS := {"ganti": {"oper": "SATU-DUA", "tembak": "CUNGKIL", "terobos": "LAMBUNG"}, "tembak": {"gocek": "TERARAH", "oper": "TIPU"}}
 var pad1 := Stik.new()
 var _pad_lalu := false
 
@@ -545,7 +546,7 @@ func _draw() -> void:
 	else:
 		_pesan(kk)
 	if Settings.show_fps:
-		_text("%d fps   skrip %.0f   fisika %.0f   gpu %.0f ms   gambar %d%%   %s %s" % [_fps, game.lancar.skrip, game.lancar.fisika, game.lancar.gpu, roundi(game.lancar.skala * 100), "Vulkan" if Jaga.vulkan else "OpenGL", RenderingServer.get_video_adapter_name()], Vector2(18, 124 * kk), int(16 * kk), Color(1, 1, 1, 0.8))
+		_text("%d fps   skrip %.0f   fisika %.0f   gpu %.0f ms   gambar %d%%   %s %s" % [_fps, game.lancar.skrip, game.lancar.fisika, game.lancar.gpu, roundi(game.lancar.skala * 100), Jaga.jalur(), RenderingServer.get_video_adapter_name()], Vector2(18, 124 * kk), int(16 * kk), Color(1, 1, 1, 0.8))
 	_gambar_tirai()
 
 ## Penalti lawan: stik memilih ke mana kiper terbang. Pilihan yang sedang ditahan diberi warna.
@@ -754,6 +755,11 @@ func _kaca_bulat(o: Vector2, r: float, kk: float, col: Color, isi: float, mati :
 func _petunjuk_pad(kk: float) -> void:
 	var bertahan := 0 if game.has_possession(game.timku) or (game.human != null and game.ball.holder == game.human) else 1
 	var sk := clampf(size.y / 720.0, 0.75, 1.6)
+	var paduan := {}      # selama satu tombol ditahan, tombol lain menampilkan arti kombinasinya
+	if bertahan == 0:
+		for it in Stik.KOMBINASI:
+			if pad1.ditekan(it[0]):
+				paduan[it[1]] = PADUAN_TEKS[it[0]][it[1]]
 	for f in PAD:
 		var c: Vector2 = size - PAD[f] * sk
 		var tekan := pad1.ditekan(f)
@@ -764,13 +770,19 @@ func _petunjuk_pad(kk: float) -> void:
 		var teks: String = PAD_TEKS[f][bertahan]
 		if game.satu != null and game.ball.holder != game.human:
 			teks = ({"oper": "MINTA", "tembak": "MINTA", "umpan": "DEPAN", "terobos": "DEPAN", "ganti": "MINTA"} if bertahan == 0 else {"ganti": ""}).get(f, teks)
-		_tengah("GELEDEK" if geledek else teks, c + Vector2(0, 27.0 * sk), int(12.0 * sk), UI.CABAI if geledek else Color(1, 1, 1, 0.85))
+		if paduan.has(f):
+			teks = paduan[f]
+			geledek = false
+		_tengah("GELEDEK" if geledek else teks, c + Vector2(0, 27.0 * sk), int(12.0 * sk), UI.CABAI if geledek else (UI.KUNYIT if paduan.has(f) else Color(1, 1, 1, 0.85)))
 
 func _tombol(kk: float) -> void:
-	if pakai_pad():
-		if Settings.petunjuk_pad:
+	var ketik := pakai_ketik()
+	if pakai_pad() or ketik:      # layar bersih; tombolnya hanya ditunjukkan saat belajar atau kalau diminta
+		if not (Settings.petunjuk_tombol or game.mode in ["tutorial", "gocek"]):
+			return
+		if not ketik:
 			_petunjuk_pad(kk)
-		return
+			return
 	var bertahan: bool = game.human != null and game.ball.holder != game.human and not (game.pass_target == game.human and game.state == "play")
 	var siap: bool = game.geledek_siap(game.timku)
 	var rebut: String = game.nilai_rebut(game.human) if bertahan else ""
@@ -779,7 +791,6 @@ func _tombol(kk: float) -> void:
 	var lawan = game.ball.holder
 	var rawan: bool = bertahan and lawan != null and lawan.team != game.timku and not game.ball.in_hands and \
 		game.flat_dist(game.human.global_position, lawan.global_position) < 3.0 and game.dari_belakang(game.human, lawan)
-	var ketik := pakai_ketik()
 	var sk := clampf(size.y / 720.0, 0.75, 1.6)
 	for n in BTN:
 		if n == "gocek" and not ada_gocek():

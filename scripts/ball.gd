@@ -83,6 +83,8 @@ static func bahan(n: int) -> StandardMaterial3D:
 
 ## Bola mengenai lantai, tiang gawang, atau dinding.
 func _pantul(b: Node) -> void:
+	if b.get_meta("bunyi", "papan") != "pantul":
+		lengkung_t = 0.0
 	if holder != null or _t - _pantul_t < 0.09:
 		return
 	var v := linear_velocity
@@ -96,6 +98,7 @@ func _pantul(b: Node) -> void:
 		Suara.main(bunyi, clampf(v.length() / 12.0, 0.25, 1.0), randf_range(0.96, 1.05), global_position)
 
 func place(pos: Vector3) -> void:
+	lengkung_t = 0.0
 	holder = null
 	in_hands = false
 	freeze = false
@@ -104,7 +107,12 @@ func place(pos: Vector3) -> void:
 	global_position = Vector3(pos.x, R, pos.z)
 	reset_physics_interpolation()
 
+## Dorongan ke samping selama bola terbang, untuk tembakan melengkung. Hilang begitu bola disentuh atau membentur sesuatu.
+var lengkung := Vector3.ZERO
+var lengkung_t := 0.0
+
 func kick(vel: Vector3, by) -> void:
+	lengkung_t = 0.0
 	holder = null
 	in_hands = false
 	freeze = false
@@ -130,7 +138,11 @@ func _physics_process(dt: float) -> void:
 	if holder == null:
 		_arah_sentuh = Vector3.ZERO
 		_semen_kasar(dt)
+		if lengkung_t > 0.0:
+			lengkung_t -= dt
+			linear_velocity += lengkung * dt
 		return
+	lengkung_t = 0.0
 	var p = holder
 	if in_hands:
 		freeze = true

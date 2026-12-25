@@ -22,9 +22,46 @@ class Contoh extends "res://scripts/tata_tombol.gd":
 			_kaca_bulat(c, jari(n), k(), Color(BTN[n]["col"] if n != "stik" else UI.GARIS, 1.0), 0.35 * a.a)
 			_tengah(NAMA[n], c, int(jari(n) * 0.34), Color(1, 1, 1, Settings.tembus))
 
+## [tuts, membawa bola, bertahan]
+const PAPAN_KETIK := [["W A S D", "Bergerak, juga tombol panah", "Bergerak"], ["K", "Oper pendek", "Ganti pemain"], ["L", "Terobos, tahan: lambung", "Sapu bola"],
+	["J", "Tembak (tahan)", "Rebut bola"], ["I", "Gocek, tahan: juggling", ""], ["U O Y H", "Gocek kiri, kanan, atas, bawah", ""], ["Shift", "Lari", "Lari"], ["Esc", "Jeda", "Jeda"], ["F11", "Layar penuh", ""]]
+
+func _papan_ketik() -> void:
+	var v := panel(Rect2(TEPI, 152, 900, 0), "", {}, 8)
+	for r in [["", "Bawa bola", "Bertahan"]] + PAPAN_KETIK:
+		var b := baris(14)
+		var tuts := baris(5)
+		tuts.custom_minimum_size = Vector2(200, 34)
+		for h in String(r[0]).split(" ", false):
+			var p := PanelContainer.new()
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color("e9edf3")
+			sb.set_corner_radius_all(6)
+			sb.border_width_bottom = 3
+			sb.border_color = Color("9aa6b8")
+			sb.content_margin_left = 11
+			sb.content_margin_right = 11
+			p.add_theme_stylebox_override("panel", sb)
+			p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			p.add_child(tulisan(h, 18, Color("141a24"), true))
+			tuts.add_child(p)
+		b.add_child(tuts)
+		for i in 2:
+			var l := tulisan(r[1 + i], 18 if r[0] != "" else 16, UI.KAIN if r[0] != "" else UI.SAMAR)
+			l.custom_minimum_size.x = [370, 240][i]
+			b.add_child(l)
+		v.add_child(b)
+	v.add_child(garis())
+	pilihan(v, "Tombol di layar", ["Mati", "Nyala"], int(Settings.petunjuk_tombol), func(i: int) -> void:
+		Settings.petunjuk_tombol = i == 1
+		_simpan())
+
 func isi() -> void:
-	kepala("Atur", "Tombol layar sentuh")
+	kepala("Atur", "Papan ketik" if PC.ketik or PC.aktif else "Tombol layar sentuh")
 	tab(app.TAB_ATUR, 1, app.buka_atur)
+	if PC.aktif:
+		_papan_ketik()
+		return
 	var v := panel(Rect2(TEPI, 152, 560, 0), "", {}, 10)
 	_angka(v, "Ukuran semua tombol", roundi(Settings.button_scale * 100), func(d: int) -> void: Settings.button_scale = clampf(snappedf(Settings.button_scale + d * 0.1, 0.1), 0.7, 1.4))
 	_angka(v, "Terang tombol", roundi(Settings.tembus * 100), func(d: int) -> void: Settings.tembus = clampf(snappedf(Settings.tembus + d * 0.1, 0.1), 0.3, 1.0))

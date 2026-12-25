@@ -10,6 +10,10 @@ const CATATAN := "user://jaga.cfg"
 
 var aktif := OS.has_feature("android")
 var vulkan := RenderingServer.get_current_rendering_method() != "gl_compatibility"
+
+## Jalur gambar yang benar-benar dipakai.
+func jalur() -> String:
+	return {"vulkan": "Vulkan", "d3d12": "DirectX 12", "opengl3": "OpenGL", "opengl3_es": "OpenGL ES", "opengl3_angle": "OpenGL lewat DirectX"}.get(RenderingServer.get_current_rendering_driver_name(), "OpenGL")
 var pesan := ""            # ditampilkan sekali di beranda
 var _boleh := false        # HP ini boleh memakai Vulkan
 

@@ -46,6 +46,10 @@ func habis_oper(p, kawan) -> void:
 		return
 	var s: float = m.attack_sign(p.team)
 	var pos: Vector3 = p.global_position
+	if p.satu_dua:      # L1 + oper: lari sungguhan ke ruang di depan
+		p.satu_dua = false
+		_lari[p] = [2.8, Vector3(clampf(pos.x * s + 11.0, -18.0, 16.5) * s, 0, clampf(lerpf(pos.z, kawan.global_position.z, 0.2), -7.5, 7.5))]
+		return
 	if p.role == 1 and pos.x * s < -2.0 and m.rng.randf() < 0.6:
 		return
 	var tuju := Vector3(clampf(pos.x * s + 7.5, -18.0, 16.0) * s, 0, clampf(lerpf(pos.z, kawan.global_position.z, 0.35), -7.5, 7.5))

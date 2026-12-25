@@ -78,7 +78,7 @@ func _tulis(fps: float) -> void:
 	var ram := float(OS.get_memory_info().get("physical", 0)) / 1e9
 	var layar := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2.ZERO
 	var px: float = DisplayServer.window_get_size().y * get_viewport().scaling_3d_scale if is_inside_tree() and layar != Vector2.ZERO else 0.0
-	_ukur.text = "%s\n%s%s\nGambar %d baris, layar %d Hz\n%s" % [kartu if kartu != "" else "Kartu grafis tidak dikenal", "Vulkan" if Jaga.vulkan else "OpenGL", "   RAM %d GB" % ceili(ram) if ram > 0.0 else "", roundi(px), roundi(Settings.layar_hz()), "%d fps" % roundi(fps) if fps > 0.0 else " "]
+	_ukur.text = "%s\n%s%s\nGambar %d baris, layar %d Hz\n%s" % [kartu if kartu != "" else "Kartu grafis tidak dikenal", Jaga.jalur(), "   RAM %d GB" % ceili(ram) if ram > 0.0 else "", roundi(px), roundi(Settings.layar_hz()), "%d fps" % roundi(fps) if fps > 0.0 else " "]
 
 ## Coba dari yang paling bagus; yang pertama lancar dipakai. Layar menahan di fps-nya, jadi kerja kartu grafis ikut dilihat.
 func _uji() -> void:

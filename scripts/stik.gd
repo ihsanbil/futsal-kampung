@@ -13,8 +13,11 @@ const FUNGSI := {
 	"terobos": ["Y", "Terobos (tahan)", "Kiper maju (tahan)"],
 	"lari": ["RB", "Lari", "Lari"],
 	"gocek": ["RT", "Gocek, tahan: juggling", "Kuda-kuda (tahan)"],
-	"ganti": ["LB", "Tahan + Terobos: lambung", "Ganti pemain"],
+	"ganti": ["LB", "Tahan untuk kombinasi", "Ganti pemain"],
 }
+## Kombinasi yang sama dengan PES: [fungsi yang ditahan, fungsi yang ditekan, artinya]
+const KOMBINASI := [["ganti", "oper", "Satu-dua"], ["ganti", "tembak", "Tembakan cungkil"], ["ganti", "terobos", "Terobosan lambung"],
+	["tembak", "gocek", "Tembakan terarah"], ["tembak", "oper", "Tipuan tembak"]]
 const TOMBOL := {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y", JOY_BUTTON_LEFT_SHOULDER: "LB",
 	JOY_BUTTON_RIGHT_SHOULDER: "RB", JOY_BUTTON_RIGHT_STICK: "R3"}
 const ARAH := [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]
@@ -81,12 +84,26 @@ func _pencet(f: String, bebas: bool) -> void:
 		"lari":
 			return
 		"gocek":
-			if bawa.call():
+			if bawa.call() and _turun.has("tembak"):
+				tekan.emit("p_terarah")      # kotak ditahan lalu R2, seperti di PES
+			elif bawa.call():
 				_gocek_t = _t
 			else:
 				_mulai(f, "p_kuda")
 		"terobos":
 			_mulai(f, "p_lambung" if _turun.has("ganti") else "p_terobos")
+		"oper":
+			if bawa.call() and _turun.has("tembak"):
+				_kirim.erase("tembak")
+				tekan.emit("p_tipu")         # kotak lalu silang: tendangannya batal, bola dipotong ke samping
+				return
+			if _turun.has("ganti"):
+				tekan.emit("p_satu_dua")
+			_mulai(f, "p_oper")
+		"tembak":
+			if _turun.has("ganti"):
+				tekan.emit("p_cungkil")
+			_mulai(f, "p_tembak")
 		_:
 			_mulai(f, "p_" + f)
 

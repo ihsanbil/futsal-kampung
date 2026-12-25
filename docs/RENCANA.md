@@ -134,7 +134,8 @@ Laptop pemilik: Lenovo IdeaPad Slim 3, tanpa kartu grafis terpisah. Jadi sasaran
 **Tahap 0, percobaan di laptop pemilik**
 - [x] Rakitan Windows 64-bit satu berkas (`export_presets.cfg`, preset Windows)
 - [x] Setelan awal menurut kartu grafis (`PC.anjuran`): bawaan prosesor Sedang, kartu sendiri Tinggi
-- [ ] Dibuka di mesin Windows GitHub (`.github/workflows/pc.yml`, `tools/pc/buka.ps1`)
+- [x] Dibuka di mesin Windows GitHub (`.github/workflows/pc.yml`, `tools/pc/buka.ps1`): menu sampai kick-off jalan
+- [x] Laptop tanpa Vulkan memakai OpenGL, bukan DirectX 12: di DirectX 12 badan pemain hilang di menu dan lorong
 - [ ] Dicoba pemilik: angka fps di gang sore, gedung, dan arena
 
 Yang sudah ada: gerak WASD/panah, J tendang, K oper, L terobos, I dan Y/H/U/O gocek, Shift lari, Esc jeda (`hud.gd`); stik PS/Xbox penuh; tetikus di menu; gambar format PC sudah ikut diimpor.
@@ -154,6 +155,11 @@ Hasil percobaan (Forward+, gang sore, 1080p, di salinan sementara): `_mutu_pc` y
 - [ ] Petunjuk tombol ikut alat yang dipakai (papan ketik, PS, Xbox); kalimat "ketuk/geser/sentuh" ikut diganti, termasuk di tutorial
 - [ ] Tombol papan ketik bisa diubah sendiri di layar Kontrol
 - [x] Layar penuh dan jendela (F11)
+- [x] Stik jadi kontrol utama di laptop: getar (tendangan, rebutan, pelanggaran, tiang, gol), laga dijeda kalau stiknya terlepas atau pindah jendela
+- [x] Susunan stik sama dengan PES, termasuk kombinasinya: L1+silang satu-dua, L1+kotak cungkil, L1+segitiga lambung, kotak lalu R2 tembakan terarah, kotak lalu silang tipuan tembak
+- [x] Layar laga bersih: gambar tombol stik dan papan ketik mati, bisa dinyalakan di Atur; hanya muncul di mode belajar
+- [x] Kenalkan stik (`scripts/kenal.gd`): stik PS2 lewat konverter USB yang tidak dikenal, tombolnya ditekan satu per satu lalu diingat
+- [ ] Dicoba dengan stik PS2 dan konverter sungguhan (baru diuji dengan tombol tiruan)
 - [ ] Pilihan resolusi dan layar lebar 21:9
 
 **Tahap 3, main bareng**

@@ -85,7 +85,7 @@ Teks baru di halaman: beri `data-teks="nama"`, otomatis muncul di panel. Bagian 
 Suara Gilang dibuat dengan akun ElevenLabs gratis (nonkomersial). Pemilik sudah diberi tahu risikonya dan memilih tetap memakainya (24 Des 2026).
 
 ## Urutan berikutnya
-**Versi PC (Windows)**: disetujui pemilik 25 Des 2026, urutannya di `docs/RENCANA.md`. Semua yang khusus komputer ada di `scripts/pc.gd` (autoload `PC`, hanya hidup di Windows; `UJI_PC=1` menyalakannya di Linux). Tes: `tests/pc.tscn`. Belum rilis publik; hasil rakitannya artefak `FUTSAL-27-Windows-percobaan` di alur "Coba di Windows".
+**Versi PC (Windows)**: disetujui pemilik 25 Des 2026, urutannya di `docs/RENCANA.md`. Semua yang khusus komputer ada di `scripts/pc.gd` (autoload `PC`, hanya hidup di Windows; `UJI_PC=1` menyalakannya di Linux). Tes: `tests/pc.tscn`, `tests/stik.tscn`. Belum rilis publik; hasil rakitannya artefak `FUTSAL-27-Windows-percobaan` di alur "Coba di Windows".
 
 1. APK 1.0.2 (kode 21): dirilis ke publik dengan izin pemilik (24 Des 2026).
 2. Dengarkan tanggapan pemain soal 1.0.2 (suara, karier pemain, kelancaran di HP 4 GB).

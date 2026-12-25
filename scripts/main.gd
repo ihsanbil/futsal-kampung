@@ -36,7 +36,7 @@ const Skuad = preload("res://scripts/skuad.gd")
 const LAYAR := {"jalan": preload("res://scripts/layar/jalan.gd"), "beranda": preload("res://scripts/layar/beranda.gd"), "vs": preload("res://scripts/layar/vs.gd"), "susunan": preload("res://scripts/layar/susunan.gd"),
 	"karier": preload("res://scripts/layar/turnamen.gd"), "latihan": preload("res://scripts/layar/latihan.gd"), "transfer": preload("res://scripts/layar/transfer.gd"), "toko": preload("res://scripts/layar/toko.gd"), "mabar": preload("res://scripts/layar/mabar.gd"), "lemari": preload("res://scripts/layar/lemari.gd"), "legenda": preload("res://scripts/layar/legenda.gd"), "legenda_baru": preload("res://scripts/layar/legenda_baru.gd"), "tim": preload("res://scripts/layar/tim.gd"), "orang": preload("res://scripts/layar/orang.gd"),
 	"atur": preload("res://scripts/layar/atur.gd"), "kontrol": preload("res://scripts/layar/kontrol.gd"),
-	"stik": preload("res://scripts/layar/stik.gd"), "grafis": preload("res://scripts/layar/grafis.gd"), "bunyi": preload("res://scripts/layar/bunyi.gd")}
+	"stik": preload("res://scripts/layar/stik.gd"), "kenal": preload("res://scripts/layar/kenal.gd"), "grafis": preload("res://scripts/layar/grafis.gd"), "bunyi": preload("res://scripts/layar/bunyi.gd")}
 const TAB_ATUR := ["Permainan", "Tombol", "Stik", "Grafis", "Suara"]
 var stik_menunggu := ""      # fungsi stik yang sedang menunggu tombol barunya
 
@@ -85,6 +85,9 @@ func _ready() -> void:
 	Pad.kembali.connect(func() -> void:
 		if _match != null or _last_screen != "beranda":      # B di beranda tidak menutup game
 			_mundur())
+	Pad.asing.connect(func() -> void:
+		if _match == null:
+			toast("Stik baru. Kalau tombolnya terasa acak: Atur, Stik, Kenalkan stik"))
 	show_screen("beranda")
 	if Jaga.pesan != "":
 		toast(Jaga.pesan)
@@ -115,7 +118,7 @@ func _mundur() -> void:
 		if _match.state != "end":
 			_match.toggle_pause()
 	elif _last_screen != "beranda":
-		show_screen({"kamera": "atur", "tombol": "kontrol", "orang": asal_dandan()}.get(_last_screen, "beranda"))
+		show_screen({"kamera": "atur", "tombol": "kontrol", "kenal": "stik", "orang": asal_dandan()}.get(_last_screen, "beranda"))
 	else:
 		Data.simpan()
 		get_tree().quit()

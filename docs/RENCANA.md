@@ -126,8 +126,16 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 - [x] Nilai tiap laga, tugas dari pelatih, kemampuan naik, dari cadangan ke andalan
 - [x] Tawaran klub, musim, penghargaan, panggilan timnas, dan pensiun
 
-## Versi PC (Windows): RENCANA, belum dikerjakan
+## Versi PC (Windows)
 Ditulis 25 Desember 2026. Pemilik memilih **gambar lebih bagus** sebagai yang utama. Satu proyek dan satu nomor versi untuk HP dan PC, jadi perbaikan gamenya otomatis ikut di keduanya. Di web sudah tertulis "Versi PC, segera hadir".
+
+Laptop pemilik: Lenovo IdeaPad Slim 3, tanpa kartu grafis terpisah. Jadi sasaran utamanya **bagus dan lancar di grafis bawaan prosesor** (mutu Sedang), Ultra untuk PC yang punya kartu grafis. Karena itu Tahap 0 didahulukan.
+
+**Tahap 0, percobaan di laptop pemilik**
+- [x] Rakitan Windows 64-bit satu berkas (`export_presets.cfg`, preset Windows)
+- [x] Setelan awal menurut kartu grafis (`PC.anjuran`): bawaan prosesor Sedang, kartu sendiri Tinggi
+- [ ] Dibuka di mesin Windows GitHub (`.github/workflows/pc.yml`, `tools/pc/buka.ps1`)
+- [ ] Dicoba pemilik: angka fps di gang sore, gedung, dan arena
 
 Yang sudah ada: gerak WASD/panah, J tendang, K oper, L terobos, I dan Y/H/U/O gocek, Shift lari, Esc jeda (`hud.gd`); stik PS/Xbox penuh; tetikus di menu; gambar format PC sudah ikut diimpor.
 
@@ -141,18 +149,19 @@ Hasil percobaan (Forward+, gang sore, 1080p, di salinan sementara): `_mutu_pc` y
 - [ ] Setelan Rendah (OpenGL, laptop lama), Sedang, Tinggi, Ultra; setelan awal dipilih sendiri dari kartu grafisnya, dan kalau gagal dibuka, bukaan berikutnya turun ke yang aman. Batas fps sampai 144
 
 **Tahap 2, kontrol PC**
-- [ ] Tombol layar sentuh hilang saat memakai papan ketik, muncul lagi kalau layarnya disentuh
-- [ ] Semua menu bisa dijalankan dengan panah, Enter, dan Esc (sekarang baru lewat stik atau tetikus)
+- [x] Tombol layar sentuh hilang saat memakai papan ketik, muncul lagi kalau layarnya disentuh
+- [x] Semua menu bisa dijalankan dengan panah, Enter, dan Esc
 - [ ] Petunjuk tombol ikut alat yang dipakai (papan ketik, PS, Xbox); kalimat "ketuk/geser/sentuh" ikut diganti, termasuk di tutorial
 - [ ] Tombol papan ketik bisa diubah sendiri di layar Kontrol
-- [ ] Layar penuh (F11), jendela, pilihan resolusi, dan layar lebar 21:9
+- [x] Layar penuh dan jendela (F11)
+- [ ] Pilihan resolusi dan layar lebar 21:9
 
 **Tahap 3, main bareng**
 - [ ] Berdua di satu PC: papan ketik + stik, atau dua stik
 - [ ] Mabar satu WiFi antara PC dan HP
 
 **Tahap 4, dibagikan**
-- [ ] Rakitan Windows 64-bit; tes otomatis di mesin Windows GitHub bahwa gamenya terbuka
+- [ ] Angka fps yang menyala sendiri saat pertama dibuka (`pc.gd`) dimatikan sebelum rilis
 - [ ] Satu berkas pemasang (`FUTSAL-27-Setup.exe`) dengan ikon dan pintasan desktop
 - [ ] Rilis GitHub berisi dua berkas: APK dan pemasang Windows
 - [ ] Web: "Segera hadir" jadi tombol unduh, spesifikasi PC, jumlah unduhan digabung

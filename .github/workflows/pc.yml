@@ -62,6 +62,8 @@ jobs:
 
   buka:
     needs: rakit
+    permissions:
+      contents: write      # hanya untuk menaruh foto sebagai objek git lepas
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -75,6 +77,12 @@ jobs:
       - name: Buka, pencet beberapa tombol, dan foto layarnya
         shell: pwsh
         run: ./tools/pc/buka.ps1 "game/FUTSAL 27.exe" foto
+      - name: Kirim foto
+        if: always()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./tools/pc/kirim.ps1 foto
       - uses: actions/upload-artifact@v4
         if: always()
         with:

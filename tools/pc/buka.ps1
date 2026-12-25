@@ -16,7 +16,13 @@ Start-Sleep 45; Potret '1-buka'
 Tekan 0x28; Potret '2-panah'          # panah bawah
 Tekan 0x0D; Start-Sleep 6; Potret '3-enter'
 Tekan 0x1B; Start-Sleep 4; Potret '4-esc'
+# masuk ke laga: Enter terus sampai kick-off
+foreach ($i in 5..9) { Tekan 0x0D; Start-Sleep 9; Potret "$i-enter" }
+Tekan 0x44 2500; Tekan 0x4B; Potret '10-laga'      # lari ke kanan, lalu oper
 $hidup = -not $p.HasExited
 $log = Get-ChildItem "$env:APPDATA/Godot/app_userdata/FUTSAL 27/logs" -Filter *.log -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
-if ($log) { Copy-Item $log.FullName "$Foto/log.txt"; Get-Content $log.FullName -TotalCount 40 }
-if ($hidup) { "RAM: {0:N0} MB" -f ((Get-Process -Id $p.Id).WorkingSet64 / 1MB); Stop-Process -Id $p.Id } else { Write-Error "Gamenya menutup sendiri, kode $($p.ExitCode)" }
+if ($log) {
+  Copy-Item $log.FullName "$Foto/log.txt"; Get-Content $log.FullName -TotalCount 40
+  Select-String -Path $log.FullName -Pattern 'Vulkan|D3D12|OpenGL|ERROR|SCRIPT' | Select-Object -First 8 | ForEach-Object { "::notice title=log::$($_.Line)" }
+}
+if ($hidup) { "::notice title=RAM::{0:N0} MB" -f ((Get-Process -Id $p.Id).WorkingSet64 / 1MB); Stop-Process -Id $p.Id } else { Write-Error "Gamenya menutup sendiri, kode $($p.ExitCode)" }

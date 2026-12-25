@@ -35,6 +35,10 @@ void vertex() {
 			bebas *= 1.0 + 1.1 * rompi;
 		} else if (abs(ciri.y - 1.0) < 0.5) {
 			VERTEX -= NORMAL * pinggang_celana(diam.y);
+			tahan_celana(VERTEX, diam);
+		}
+		if (ciri.y < 0.5) {
+			dorong_paha(VERTEX, NORMAL, diam);
 		}
 		VERTEX += ayun.xyz * bebas;
 	}
@@ -56,7 +60,7 @@ void fragment() {
 		if (bagian < 2) {
 			vec3 n = texture(lipatan, UV).rgb;
 			NORMAL_MAP = n;
-			NORMAL_MAP_DEPTH = bagian == 0 ? 1.7 : 1.3;
+			NORMAL_MAP_DEPTH = 1.0;
 			c *= clamp(1.0 - 1.1 * length(n.xy - 0.5), 0.7, 1.0);
 		} else if (bagian == 2) {
 			c *= 0.94;

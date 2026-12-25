@@ -49,7 +49,7 @@ Memeriksa laganya:
 | `MODE=penalti godot --headless --fixed-fps 60 --path . res://tests/ukur_tembak.tscn` | Berapa tembakan masuk per arah dan tenaga |
 | `MOMEN=bebas,penalti,gocek FOTO_DIR=/folder godot --path . res://tests/momen.tscn` | Foto momen tertentu |
 
-Ikon dibuat oleh `tools/bikin_ikon.py`, corak bola oleh `tools/bikin_bola.py`. Suara dirakit oleh `tools/bikin_suara.py` dan `tools/bikin_musik.py`, kalimat komentator kedua oleh `tools/komentar/rekam.py` dari `naskah.py`. Model pemain dirapikan dan wajahnya dilukis oleh `tools/poles_glb.py`.
+Ikon dibuat oleh `tools/bikin_ikon.py`, corak bola oleh `tools/bikin_bola.py`. Suara dirakit oleh `tools/bikin_suara.py` dan `tools/bikin_musik.py`, kalimat komentator kedua oleh `tools/komentar/rekam.py` dari `naskah.py`. Model pemain dibangun `tools/bikin_pemain.py`; lipatan kainnya dari `tools/kain_sim.py` (perlu `numba`), dijalankan lagi kalau bentuk kaus atau celana berubah, lalu `tools/bake_jauh.tscn`.
 
 ## Membangun APK
 

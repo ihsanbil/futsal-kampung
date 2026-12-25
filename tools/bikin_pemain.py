@@ -1,4 +1,4 @@
-"""Bangun assets/pemain.glb dan teksturnya dari bahan MakeHuman (CC0), tanpa Blender.
+"""Bangun assets/pemain.glb dan teksturnya dari bahan MakeHuman (CC0), tanpa Blender. Lipatan kainnya dari tools/kain_sim.py.
 Pakai: python3 tools/bikin_pemain.py ARA3D/assets ANNY/data assets/pemain.glb
   ARA3D  isi paket npm ara3d-data (tubuh dasar, baju, sepatu, rambut, foto kulit)
   ANNY   isi paket pip anny (target bentuk badan dan ekspresi wajah MPFB)
@@ -346,7 +346,7 @@ def lipat(d, pilih, masuk=.0032, naik_=.011):
     for k in (0, 1): np.add.at(arah_, es[:, k], ps); np.add.at(cn_, es[:, k], 1)
     ar = N(arah_[v]); R1 = X[v] - n_ * masuk; R2 = R1 + ar * naik_; n0 = len(X); m_ = len(v); i, j_ = es.T; a1, b1 = n0 + ke[i], n0 + ke[j_]; a2, b2 = a1 + m_, b1 + m_; ui, uj = eu.T
     T2 = np.concatenate([T, np.c_[j_, i, a1], np.c_[j_, a1, b1], np.c_[b1, a1, a2], np.c_[b1, a2, b2]]); U2 = np.concatenate([U, np.c_[uj, ui, ui], np.c_[uj, ui, uj], np.c_[uj, ui, ui], np.c_[uj, ui, uj]])
-    return dict(d, X=np.concatenate([X, R1, R2]), W=np.concatenate([d["W"], d["W"][v], d["W"][v]]), T=T2, TU=U2)
+    return dict(d, X=np.concatenate([X, R1, R2]), W=np.concatenate([d["W"], d["W"][v], d["W"][v]]), T=T2, TU=U2, induk=np.r_[np.arange(n0), v, v])      # induk: titik luar yang diikuti lipatannya
 asal_ = np.sign(celana["X"][:, 0]) * (np.abs(celana["X"][:, 0]) > .002); celana = kaki_celana(celana)
 for _ in range(4):      # sisi dalam paha dihaluskan; kiri dan kanan tidak boleh melewati garis tengah
     celana = ratakan(celana, .8 * hl(.065, .035, np.abs(celana["X"][:, 0])) * hl(CELANA_Y + .005, CELANA_Y + .045, celana["X"][:, 1]) * hl(.95, .90, celana["X"][:, 1]), 6, True); q = (asal_ != 0) & (celana["X"][:, 1] < .87); celana["X"][q, 0] = asal_[q] * np.maximum(celana["X"][q, 0] * asal_[q], .003)
@@ -628,6 +628,20 @@ for n_, i in IX.items():
 IBM = np.array([np.linalg.inv(BARU[n]).T.ravel() for n in TULANG])
 print("SENDI", {n: BARU[n][:3, 3].round(3).tolist() for n in ("pelvis", "spine_01", "spine_03", "neck_01", "Head", "clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "middle_04_leaf_l", "thigh_l", "calf_l", "foot_l", "ball_l")})
 
+# ------------------------------------------------------------------ lipatan kain hasil simulasi (tools/kain_sim.py)
+LIPAT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kain_lipat.npz")
+if os.environ.get("BENTUK"):      # hanya simpan bentuk badan, kaus, dan celana untuk disimulasikan
+    q_ = FV[(FV < nB).all(1)]; bd_ = pindah(dict(P=B[:nB], N=normB[:nB], W=W[:nB], T=segitiga(q_))); isi_ = {"badan_P": bd_["P"], "badan_T": bd_["T"]}
+    for k in ("Jersey", "Celana"): h_ = pindah(hasil[k]); isi_.update({k + "_P": h_["P"], k + "_N": h_["N"], k + "_T": h_["T"], k + "_UV": h_["UV"], k + "_W": h_["W"], k + "_P0": h_["P0"]})
+    ik_, as_ = celana["induk"], hasil["Celana"]["asal"]; ke_ = np.full(len(ik_), -1); ke_[as_] = np.arange(len(as_)); isi_["Celana_induk"] = np.where(as_ == ik_[as_], -1, ke_[ik_[as_]])
+    np.savez(os.environ["BENTUK"], **isi_); print("bentuk disimpan"); sys.exit()
+LIPATAN = dict(np.load(LIPAT)) if os.path.exists(LIPAT) else {}
+def berlipat(o, mat):
+    D = LIPATAN.get(mat)
+    if D is None: return o
+    assert len(D) == len(o["P"]), "bentuk kain berubah: jalankan lagi tools/kain_sim.py"
+    kn, inv = np.unique(o["P"].round(6), axis=0, return_inverse=True); inv = inv.reshape(-1); Q = np.zeros((len(kn), 3)); Q[inv] = o["P"] + D; T = inv[o["T"]]
+    return dict(o, P=Q[inv], N=N(o["N"] + normal(Q, T)[inv] - normal(kn, T)[inv]))
 # ------------------------------------------------------------------ tulis GLB
 class Tulis:
     def __init__(s): s.b = bytearray(); s.acc, s.bv, s.mesh, s.mat, s.nm = [], [], [], [], {}
@@ -641,7 +655,11 @@ class Tulis:
         if n not in s.nm: s.nm[n] = len(s.mat); s.mat.append({"name": n, "pbrMetallicRoughness": {"metallicFactor": 0}})
         return s.nm[n]
     def prim(s, o, mat, kulit=True):
-        o = pindah(o, kulit)
+        o = berlipat(pindah(o, kulit), mat)
+        if mat == "Jersey":      # ujung kaus menggantung dari pinggang; paha yang terangkat mendorongnya lewat shader (kain.gdshaderinc dorong_paha)
+            W2 = o["W"].copy()
+            for n_ in ("thigh_l", "thigh_r"): v = W2[:, IX[n_]] * .75; W2[:, IX[n_]] -= v; W2[:, IX["pelvis"]] += v
+            o["W"] = W2
         if mat == "Jersey":      # arah permukaan di dekat ujung kaus diratakan: rompi digembungkan menurut arah ini, tepinya tidak boleh bergerigi
             y = o["P"][:, 1]; kn, inv = np.unique(o["P"].round(6), axis=0, return_inverse=True); inv = inv.reshape(-1); n_ = np.zeros_like(kn); np.add.at(n_, inv, o["N"]); n_ = N(n_)
             for _ in range(3): j_, ix = cKDTree(kn).query(kn, k=14); n_ = N((n_[ix] * np.exp(-(j_ / .014) ** 2)[..., None]).sum(1))
@@ -784,14 +802,6 @@ for f, n_ in (("skin_young_asian_male.jpg", "kulit_a"), ("skin_young_african_mal
 rng = np.random.default_rng(4); pori = nd.gaussian_filter(rng.normal(size=(L_, L_)), .9, mode="wrap"); pori = -np.clip(pori / pori.std() - .6, 0, 2.5)
 h = (nd.gaussian_filter(lum, .8) - nd.gaussian_filter(lum, 9)) * 26 + pori * .22; h = nd.gaussian_filter(h, .5) * (1 - .7 * nd.gaussian_filter(nd.binary_dilation(d_kaki, iterations=10).astype("f"), 3)) * nd.gaussian_filter(pakai.astype("f"), 3)
 gx, gy = nd.sobel(h, 1) / 8, nd.sobel(h, 0) / 8; nn = N(np.dstack([-gx, gy, np.ones_like(h)])); Image.fromarray(((nn * .5 + .5) * 255 + .5).astype("u1")).save(T_ + "kulit_n.png")
-kn = np.asarray(gambar("outfit_male_casualsuit06_normal.jpg", "RGB"), "f"); hk = kn.shape[0]      # bahan celananya jeans: jahitan saku dan ikat pinggang dilebur, lipatan besarnya tetap
-isi_ = Image.new("L", (hk, hk)); from PIL import ImageDraw; dr_ = ImageDraw.Draw(isi_)
-for t_ in celana["TU"]: dr_.polygon([(float(u_) * hk, (1 - float(v_)) * hk) for u_, v_ in celana["uv"][t_]], fill=255, outline=255)
-mk_ = np.asarray(isi_, "f") / 255; bk_ = nd.gaussian_filter(mk_, hk / 150); lb_ = np.dstack([nd.gaussian_filter(kn[..., k] * mk_, hk / 150) / np.maximum(bk_, 1e-3) for k in range(3)])
-mk2 = nd.gaussian_filter(nd.binary_dilation(mk_ > .5, iterations=6).astype("f"), 2)[..., None]; kn = kn * (1 - mk2) + lb_ * mk2
-for d_ in (jersey, celana): [dr_.polygon([(float(u_) * hk, (1 - float(v_)) * hk) for u_, v_ in d_["uv"][t_]], fill=255, outline=255) for t_ in d_["TU"]]
-jrk = nd.distance_transform_edt(np.asarray(isi_) > 127); tp = hl(0, hk / 45, jrk)[..., None]      # di jahitan antar potongan lipatannya memudar, jadi terang-gelapnya menyambung
-Image.fromarray(np.clip(np.array([128., 128, 255]) * (1 - tp) + kn * tp, 0, 255).astype("u1")).save(T_ + "kain_n.png")
 # sepatu futsal rancangan sendiri, dilukis menurut letak titiknya di sepatu (bukan foto merek). Yang terang ikut warna pilihan pemain, yang gelap tetap karet.
 hs = hasil["Sepatu"]; ks = hs["P"][:, 0] > 0; Pk = hs["P"].copy(); Pk[:, 0] = np.abs(Pk[:, 0]); zb = np.linspace(Pk[:, 2].min(), Pk[:, 2].max(), 24)
 xt = np.array([(lambda q: (q.min() + q.max()) / 2)(Pk[np.abs(Pk[:, 2] - z_) < .012][:, 0]) for z_ in zb]); Pk[:, 0] -= np.interp(Pk[:, 2], zb, xt)

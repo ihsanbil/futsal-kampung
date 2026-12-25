@@ -106,6 +106,8 @@ var _pantul: MeshInstance3D = null
 var _goyang: Array[ShaderMaterial] = []      # bahan jersey milik pemain ini sendiri, untuk ayunan kain
 var _goyang_rambut: ShaderMaterial = null
 var _ayun := Vector4.ZERO
+var _rangka: Skeleton3D
+var _paha := PackedInt32Array()              # tulang pangkal dan ujung paha: kiri, kanan
 var _cetak := {}
 
 static func _bahan(kunci: String, sh: Shader, isi: Dictionary) -> ShaderMaterial:
@@ -341,6 +343,10 @@ func _siapkan(root: Node, benih: int, tampil := {}) -> void:
 	if _rambut != null:
 		_goyang_rambut = _rambut.get_surface_override_material(0).duplicate()
 		_rambut.set_surface_override_material(0, _goyang_rambut)
+	_rangka = _kain.get_node(_kain.skeleton) as Skeleton3D
+	_paha = PackedInt32Array(["thigh_l", "calf_l", "thigh_r", "calf_r"].map(func(b: String) -> int: return _rangka.find_bone(b)))
+	if not _rangka.skeleton_updated.is_connected(_kaus_terdorong):
+		_rangka.skeleton_updated.connect(_kaus_terdorong)
 	_kedip_t = 0.5 + fmod(benih * 0.73, 3.0)
 	_t = benih * 1.37
 	_kini = {}
@@ -433,6 +439,20 @@ func _kibar(dt: float) -> void:
 		m.set_shader_parameter("ayun", a)
 	if _goyang_rambut != null:
 		_goyang_rambut.set_shader_parameter("ayun", Vector4(a.x * 0.35, a.y * 0.2, a.z * 0.35, a.w * 0.86))
+
+## Letak paha sesudah semua gerakan selesai dihitung; shader memakainya untuk mendorong ujung kaus.
+func _kaus_terdorong() -> void:
+	if _dari_jauh and Settings.quality == 0 or not _model.is_visible_in_tree():
+		return
+	var p := PackedVector4Array()
+	for b in _paha:
+		var o := _rangka.get_bone_global_pose(b).origin
+		p.append(Vector4(o.x, o.y, o.z, 1.0))
+	if _dari_jauh:
+		_jauh.material_override.set_shader_parameter("paha", p)
+	else:
+		for m in _goyang:
+			m.set_shader_parameter("paha", p)
 
 ## Kamera menjauh: semua potongan diganti satu permukaan. Kamera mendekat: kembali ke versi penuh dengan ekspresi.
 func _ganti(jauh: bool) -> void:

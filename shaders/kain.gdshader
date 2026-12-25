@@ -27,6 +27,10 @@ void vertex() {
 	}
 	if (bagian == 1) {
 		VERTEX -= NORMAL * pinggang_celana(diam.y);
+		tahan_celana(VERTEX, diam);
+	}
+	if (bagian == 0) {
+		dorong_paha(VERTEX, NORMAL, diam);
 	}
 	VERTEX += ayun.xyz * bebas;
 	// kibaran selalu ke arah luar tiap lapis, jadi lipatan dalam kelim tidak pernah menyeberang ke luar
@@ -38,6 +42,9 @@ void fragment() {
 	if (bagian == 0) {
 		c = cetak_kain(c, diam);
 	}
+	if (bagian == 0 && motif != 5) {      // jahitan ganda di ujung kaus
+		c *= 1.0 - 0.22 * (tepi(diam.y, 0.9525) * tepi(0.9505, diam.y) + tepi(diam.y, 0.9575) * tepi(0.9555, diam.y));
+	}
 	vec2 uv = vec2(diam.x + diam.z * 0.8 * sign(diam.x), diam.y) * 14.0;
 	c *= 0.93 + 0.14 * texture(kain, uv).g;
 	if (bagian == 2) {
@@ -45,7 +52,7 @@ void fragment() {
 	} else if (bagian < 2) {
 		vec3 n = texture(lipatan, UV).rgb;
 		NORMAL_MAP = n;
-		NORMAL_MAP_DEPTH = bagian == 0 ? 1.7 : 1.3;
+		NORMAL_MAP_DEPTH = 1.0;
 		c *= clamp(1.0 - 1.1 * length(n.xy - 0.5), 0.7, 1.0);      // lekuk lipatan lebih gelap
 	}
 	if (!FRONT_FACING) {

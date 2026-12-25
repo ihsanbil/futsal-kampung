@@ -4,7 +4,7 @@ void light() {
 	float nl = dot(NORMAL, LIGHT);
 	if (KULIT) {
 		// merah merembes paling jauh melewati batas terang, biru paling sedikit; tembus dari belakang di bagian tipis
-		vec3 w = vec3(0.34, 0.14, 0.07);
+		vec3 w = vec3(0.24, 0.13, 0.09);
 		DIFFUSE_LIGHT += clamp((vec3(nl) + w) / ((1.0 + w) * (1.0 + w)), 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI;
 		float tembus = pow(clamp(dot(VIEW, -normalize(LIGHT + NORMAL * 0.35)), 0.0, 1.0), 2.5) + 0.35 * clamp(-nl, 0.0, 1.0);
 		DIFFUSE_LIGHT += vec3(1.0, 0.24, 0.10) * tembus * TIPIS * 0.75 * (LIGHT_IS_DIRECTIONAL ? mix(ATTENUATION, 1.0, 0.35) : ATTENUATION * 0.6) * LIGHT_COLOR / PI;

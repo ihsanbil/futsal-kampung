@@ -152,7 +152,8 @@ Hasil percobaan (Forward+, gang sore, 1080p, di salinan sementara): `_mutu_pc` y
 - [x] Bayangan matahari menempel di sepatu dan bola, tidak lagi mulai setengah meter jauhnya (`field.gd` `shadow_bias`)
 - [x] Menu: pemain berbayang sendiri dan diterangi lampu biru serta jingga seperti latarnya (`panggung.gd`, hanya PC)
 - [ ] Pantulan genangan di gang, cahaya memantul antar benda
-- [ ] Pemain: kain bertekstur dan berkerut, lubang lengan dan ujung kaus rapi, rambut lebih alami, kulit berkeringat
+- [x] Pemain: lipatan kaus dan celana dari simulasi kain (`tools/kain_sim.py`), ujung kaus menggantung lurus dengan jahitan ganda dan terdorong paha yang terangkat (`kain.gdshaderinc` `dorong_paha`)
+- [ ] Pemain: serat kain dari dekat, rambut lebih alami, kulit berkeringat
 - [ ] Lapangan: penonton 3D yang kena cahaya, pohon lebih rimbun, rumput dan kerikil sungguhan di pinggir, tekstur 4K
 - [x] Tepi halus tanpa gerigi (MSAA 4x), bola 4x lebih rapat (2048 x 1024)
 - [x] Kamera selebrasi tidak tertinggal pencetak gol. Latar buram sudah dicoba dan dibuang: pemainnya ikut buram

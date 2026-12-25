@@ -23,6 +23,7 @@ const EMPUK := 0.008
 const TAPAK_TUMPU := 0.045      # tinggi ujung kaki yang sedang menapak
 const ULUR_TUMPU := 0.46        # kaki tumpu dilewati badan sejauh ini sebelum dilepas
 const TEBAL_BETIS := 0.105
+const PUNTIR := Vector2(0.60, 0.90)     # paha terpuntir pada sumbunya: mulai ditahan, paling jauh (radian); sendi pinggul orang sekitar 45 derajat
 const RAPI := 0.10              # berdiri dengan kaki melenceng sejauh ini dirapikan dengan satu langkah kecil
 const LANGKAH_KECIL := 0.30     # detik
 
@@ -49,6 +50,8 @@ var _tinggi_tumpu := Vector2.ZERO     # tinggi dan laju naik kaki tumpu saat mul
 var _di_tempat := false
 var _angkat := 0.0
 var _pisah := Vector3.ZERO
+var _paha := []                 # kebalikan arah diam tulang paha, arah pangkal paha ke lutut saat diam
+var _panggul_diam := Basis.IDENTITY
 var _pisah_arah := Vector3.LEFT
 var _pisah_w := 0.5
 var giring := 0.0               # 0 tidak membawa bola, 1 membawa bola
@@ -170,11 +173,15 @@ func _process_modification_with_delta(dt: float) -> void:
 			_sisa.append(Vector3.ZERO)
 			_sisa_v.append(Vector3.ZERO)
 		for s in ["l", "r"]:
+			_paha.append([sk.get_bone_global_rest(sk.find_bone("thigh_" + s)).basis.orthonormalized().inverse(),
+				(sk.get_bone_global_rest(sk.find_bone("calf_" + s)).origin - sk.get_bone_global_rest(sk.find_bone("thigh_" + s)).origin).normalized()])
 			_kaki.append([sk.find_bone("thigh_" + s), sk.find_bone("calf_" + s), sk.find_bone("foot_" + s), sk.find_bone("ball_" + s), false, Vector3.ZERO, Vector3.ZERO, null, Vector3.ZERO, 0.0, 0.0,
 				sk.get_bone_global_rest(sk.find_bone("thigh_" + s)).basis.orthonormalized().inverse() * Vector3.BACK, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
+		_panggul_diam = sk.get_bone_global_rest(_id[0]).basis.orthonormalized()
 	_momentum(sk, dt)
-	for k in _kaki:
-		_lutut(sk, k)
+	for i in 2:
+		_puntir(sk, _kaki[i], _paha[i])
+		_lutut(sk, _kaki[i])
 	_rendahkan(sk, dt)
 	_telapak(sk, dt)
 
@@ -495,6 +502,26 @@ func _tancap(k: Array, ujung: Vector3, dt: float) -> bool:
 	k[6].y = minf(y - ujung.y, 0.0)
 	k[8] = Vector3.ZERO
 	return true
+
+## Paha tidak terpuntir melewati sendi pinggulnya. Telapak tetap di tempat dan arahnya, lututnya yang kembali menghadap wajar.
+func _puntir(sk: Skeleton3D, k: Array, diam: Array) -> void:
+	var a := sk.get_bone_global_pose(k[0])
+	var pg := sk.get_bone_global_pose(_id[0]).basis.orthonormalized() * _panggul_diam.inverse()
+	var q := (pg.inverse() * a.basis.orthonormalized() * (diam[0] as Basis)).get_rotation_quaternion()
+	var d: Vector3 = diam[1]
+	var p := wrapf(2.0 * atan2(q.x * d.x + q.y * d.y + q.z * d.z, q.w), -PI, PI)
+	if absf(p) <= PUNTIR.x:
+		return
+	var ruang := PUNTIR.y - PUNTIR.x
+	var jadi := signf(p) * (PUNTIR.x + ruang * (1.0 - exp((PUNTIR.x - absf(p)) / ruang)))
+	var ayun := (q * Quaternion(d, p).inverse()).get_angle()      # kaki terangkat lewat kepala (salto): sumbunya tidak bermakna lagi
+	var putar := (jadi - p) * (1.0 - smoothstep(1.7, 2.3, minf(ayun, TAU - ayun)))
+	var c := sk.get_bone_global_pose(k[2])
+	var t := (sk.get_bone_global_pose(k[1]).origin - a.origin).normalized()
+	sk.set_bone_global_pose(k[0], Transform3D(Basis(t, putar) * a.basis, a.origin))
+	var baru := sk.get_bone_global_pose(k[2])
+	sk.set_bone_global_pose(k[2], Transform3D(c.basis, baru.origin))
+	_ik(sk, k, c.origin - baru.origin)
 
 ## Lutut tidak boleh menekuk ke belakang. Batasnya lunak supaya kaki lurus dengan halus, bukan berhenti mendadak.
 func _lutut(sk: Skeleton3D, k: Array) -> void:

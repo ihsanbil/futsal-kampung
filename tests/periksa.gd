@@ -5,6 +5,7 @@ extends Node
 ##  mundur  : lari kencang membelakangi arahnya           bungkuk : badan terlipat tanpa sedang beraksi
 ##  melayang: dua telapak lepas dari lantai               tenggelam: telapak masuk ke lantai
 ##  seret   : telapak yang menapak bergeser               kangkang: kaki terbuka terlalu lebar
+##  puntir  : paha terpuntir melewati batas sendi pinggul
 ## Ukur : DETIK=60 BENIH=11 godot --headless --fixed-fps 60 --path . res://tests/periksa.tscn
 ## Potret: FOTO="12.5:3,20.1:7" KE=/tmp/nama (dengan layar) memotret pemain itu di detik itu dari dekat, dengan BENIH yang sama.
 ## STIK=1: pemain dijalankan lewat stik (belok tajam, balik arah, berhenti) dan hanya dia yang diukur. Pemain -2 = yang dipegang stik.
@@ -17,6 +18,7 @@ const RUAS := [["pelvis", "neck_01", 0.13], ["Head", "Head", 0.09], ["upperarm_l
 	["thigh_l", "calf_l", 0.07], ["calf_l", "foot_l", 0.05], ["thigh_r", "calf_r", 0.07], ["calf_r", "foot_r", 0.05]]
 var m
 var rekam := {}
+var mentah := {}
 var lalu := {}
 var tampak := {}
 var lama_aneh := {}
@@ -42,6 +44,11 @@ func _ready() -> void:
 		r.tulang = TULANG
 		p.lirik.get_parent().add_child(r)
 		rekam[p] = r
+		var r0 := Perekam.new()      # sebelum dihaluskan lembut.gd
+		r0.tulang = TULANG
+		p.lirik.get_parent().add_child(r0)
+		p.lirik.get_parent().move_child(r0, 0)
+		mentah[p] = r0
 	for s in OS.get_environment("FOTO").split(",", false):
 		foto.append([float(s.split(":")[0]), int(s.split(":")[1])])
 	if not foto.is_empty():
@@ -52,6 +59,21 @@ func _ready() -> void:
 		await get_tree().process_frame
 		_ukur(get_process_delta_time())
 	_lapor()
+
+## Puntiran paha pada sumbunya sendiri, dilihat dari pinggul (derajat). Orang paling jauh sekitar 45.
+var _diam := {}
+func _puntir(p, P: Dictionary, sisi: String) -> float:
+	if _diam.is_empty():
+		var sk: Skeleton3D = p.lirik.get_parent()
+		for b in ["pelvis", "thigh_l", "thigh_r"]:
+			_diam[b] = sk.get_bone_global_rest(sk.find_bone(b)).basis.orthonormalized()
+		for x in ["_l", "_r"]:
+			_diam["d" + x] = (sk.get_bone_global_rest(sk.find_bone("calf" + x)).origin - sk.get_bone_global_rest(sk.find_bone("thigh" + x)).origin).normalized()
+	var a: Basis = (P["pelvis"] as Transform3D).basis.orthonormalized() * (_diam["pelvis"] as Basis).inverse()
+	var b: Basis = (P["thigh" + sisi] as Transform3D).basis.orthonormalized() * (_diam["thigh" + sisi] as Basis).inverse()
+	var q := (a.inverse() * b).get_rotation_quaternion()
+	var d: Vector3 = _diam["d" + sisi]
+	return rad_to_deg(wrapf(2.0 * atan2(q.x * d.x + q.y * d.y + q.z * d.z, q.w), -PI, PI))
 
 ## Arah dan lama tiap gerakan stik.
 const STIK := [[1, 0, 1.0], [0.7, -0.7, 0.6], [0, -1, 0.7], [-1, 0, 1.0], [0, 0, 0.5], [0, 1, 0.8], [1, 0, 1.2], [-1, 0, 1.0], [-0.7, 0.7, 0.5], [0.4, 0, 0.8], [0, 0, 0.6], [1, -0.4, 1.0]]
@@ -134,6 +156,10 @@ func _ukur(dt: float) -> void:
 		var buka: float = Vector2(t["foot_l"].x - t["foot_r"].x, t["foot_l"].z - t["foot_r"].z).length()
 		if biasa and buka > 0.75 + 0.09 * p.flat_speed():
 			_catat("kangkang", p, buka, ket)
+		for sisi in ["_l", "_r"]:
+			var pt := absf(_puntir(p, P, sisi))
+			if pt > 50.0:
+				_catat("puntir", p, pt, ket + " %s, sebelum dihaluskan %.0f" % [sisi, absf(_puntir(p, mentah[p].pose, sisi))])
 		if L.has("t"):
 			var gerak := 0.0
 			for b in ["Head", "hand_l", "hand_r", "calf_l", "calf_r"]:
@@ -187,7 +213,7 @@ func _lapor() -> void:
 		var h: Array = hasil[k]
 		h.sort_custom(func(x, y) -> bool: return x[0] * (0.2 + x[4]) > y[0] * (0.2 + y[4]))
 		print("%-10s %5.2f%% waktu, %d kejadian" % [k, 100.0 * banyak[k] / maxi(total, 1), h.size()])
-		for e in h.slice(0, 5):
+		for e in h.slice(0, int(OS.get_environment("DAFTAR")) if OS.get_environment("DAFTAR") != "" else 5):
 			print("     detik %.2f pemain %d besar %.3f lama %.2f  %s" % [e[6], e[2], e[0], e[4], e[3]])
 	print("PERIKSA: SELESAI")
 	get_tree().quit()

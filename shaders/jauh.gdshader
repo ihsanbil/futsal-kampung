@@ -1,6 +1,6 @@
 shader_type spatial;
 // Satu pemain satu permukaan, untuk kamera laga: kulit, seragam, sepatu, dan mata digambar sekaligus (lihat rupa.gd _gabung).
-// CUSTOM0.x = nomor bahan. Rumus warnanya sama dengan kain, kulit, dan polos; yang tidak terlihat dari jauh ditinggalkan.
+// CUSTOM0 = nomor bahan, lalu letak kain saat diam. Rumus warnanya sama dengan kain, kulit, dan polos; yang tidak terlihat dari jauh ditinggalkan.
 render_mode cull_disabled;
 #include "res://shaders/warna.gdshaderinc"
 #include "res://shaders/kain.gdshaderinc"
@@ -35,12 +35,12 @@ void vertex() {
 			bebas *= 1.0 + 1.1 * rompi;
 		} else if (abs(ciri.y - 1.0) < 0.5) {
 			VERTEX -= NORMAL * pinggang_celana(diam.y);
-			tahan_celana(VERTEX, diam);
+			tahan_celana(VERTEX, CUSTOM0.yzw);
 		}
+		VERTEX += ayun.xyz * bebas;      // berayun dulu, baru didorong paha
 		if (ciri.y < 0.5) {
-			dorong_paha(VERTEX, NORMAL, diam);
+			dorong_paha(VERTEX, NORMAL, CUSTOM0.yzw);
 		}
-		VERTEX += ayun.xyz * bebas;
 	}
 }
 

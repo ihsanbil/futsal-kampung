@@ -23,7 +23,7 @@ Memeriksa hasilnya:
 | Perintah | Isi |
 | --- | --- |
 | `godot --headless --fixed-fps 60 --path . res://tests/mulus.tscn` | Angka sentakan pose dan selip telapak selama laga |
-| `BENIH=11 DETIK=60 godot --headless --fixed-fps 60 --path . res://tests/periksa.tscn` | Mencari gerakan aneh di laga: tembus, melayang, kangkang, putar, mundur. `STIK=1` mengukur pemain yang dipegang stik, `FOTO="12.5:3" KE=/tmp/nama` memotretnya (perlu layar) |
+| `BENIH=11 DETIK=60 godot --headless --fixed-fps 60 --path . res://tests/periksa.tscn` | Mencari gerakan aneh di laga: tembus, melayang, kangkang, putar, mundur, puntir paha. `STIK=1` mengukur pemain yang dipegang stik, `FOTO="12.5:3" KE=/tmp/nama` memotretnya (perlu layar) |
 | `godot --headless --fixed-fps 60 --path . res://tests/tapak.tscn` | Selip telapak pada laju tetap |
 | `KLIP=lari,tembak SISI=samping FOTO_DIR=/folder godot --path . res://tests/klip.tscn` | Deret pose tiap klip |
 | `KAMERA=dekat DETIK=10 godot --write-movie a.avi --fixed-fps 60 --path . res://tests/film.tscn` | Video laga |
@@ -49,7 +49,7 @@ Memeriksa laganya:
 | `MODE=penalti godot --headless --fixed-fps 60 --path . res://tests/ukur_tembak.tscn` | Berapa tembakan masuk per arah dan tenaga |
 | `MOMEN=bebas,penalti,gocek FOTO_DIR=/folder godot --path . res://tests/momen.tscn` | Foto momen tertentu |
 
-Ikon dibuat oleh `tools/bikin_ikon.py`, corak bola oleh `tools/bikin_bola.py`. Suara dirakit oleh `tools/bikin_suara.py` dan `tools/bikin_musik.py`, kalimat komentator kedua oleh `tools/komentar/rekam.py` dari `naskah.py`. Model pemain dibangun `tools/bikin_pemain.py`; lipatan kainnya dari `tools/kain_sim.py` (perlu `numba`), dijalankan lagi kalau bentuk kaus atau celana berubah, lalu `tools/bake_jauh.tscn`.
+Foto penonton dibuat oleh `tools/foto_warga.gd`. Ikon dibuat oleh `tools/bikin_ikon.py`, corak bola oleh `tools/bikin_bola.py`. Suara dirakit oleh `tools/bikin_suara.py` dan `tools/bikin_musik.py`, kalimat komentator kedua oleh `tools/komentar/rekam.py` dari `naskah.py`. Model pemain dibangun `tools/bikin_pemain.py`; lipatan kainnya dari `tools/kain_sim.py` (perlu `numba`), dijalankan lagi kalau bentuk kaus atau celana berubah, lalu `tools/bake_jauh.tscn`.
 
 ## Membangun APK
 

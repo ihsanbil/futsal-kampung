@@ -27,12 +27,14 @@ void vertex() {
 	}
 	if (bagian == 1) {
 		VERTEX -= NORMAL * pinggang_celana(diam.y);
-		tahan_celana(VERTEX, diam);
+		tahan_celana(VERTEX, CUSTOM0.xyz);
 	}
 	if (bagian == 0) {
-		dorong_paha(VERTEX, NORMAL, diam);
+		VERTEX += ayun.xyz * bebas;      // berayun dulu, baru didorong paha; terbalik, ayunannya memasukkan kaus ke celana lagi
+		dorong_paha(VERTEX, NORMAL, CUSTOM0.xyz);
+	} else {
+		VERTEX += ayun.xyz * bebas;
 	}
-	VERTEX += ayun.xyz * bebas;
 	// kibaran selalu ke arah luar tiap lapis, jadi lipatan dalam kelim tidak pernah menyeberang ke luar
 	VERTEX += NORMAL * bebas * ayun.w * 0.016 * (0.5 + 0.5 * sin(TIME * 23.0 + diam.y * 34.0 + diam.x * 21.0 + diam.z * 17.0));
 }

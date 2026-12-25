@@ -119,36 +119,44 @@ float pinggang_celana(float y) {
 	return 0.004 * smoothstep(0.885, 0.915, y) + 0.034 * smoothstep(0.915, 0.955, y);
 }
 
-// Gerak kain satu pemain, diisi rupa.gd tiap bingkai (ruang model): pangkal dan ujung paha kiri, pangkal dan ujung paha kanan.
-// w pertama 0 = tidak dihitung.
-uniform vec4 paha[4];
+// Gerak kain satu pemain, diisi rupa.gd tiap bingkai (ruang model): pangkal dan ujung paha kiri, pangkal dan ujung paha kanan,
+// lalu arah samping paha kiri dan kanan (ikut puntirannya). w pertama 0 = tidak dihitung.
+uniform vec4 paha[6];
 
 // Ujung kaus menggantung dari pinggang; paha yang terangkat mendorongnya keluar dan kainnya terhampar di atas paha.
+// Kaus tergantung dari pinggul, celana ikut paha: tiap titik kaus dihitung juga letaknya kalau ikut paha, dan kalau letak itu lebih
+// luar, kausnya didorong sampai ke sana. Angkanya diukur di 175 pose: kain celana yang tembus rata-rata 0,3 cm2 tiap arah pandang.
+// diam di dua fungsi ini = letak kain sebenarnya saat diam (CUSTOM0), bukan letak pola (UV2) yang dipakai corak.
 void dorong_paha(inout vec3 v, inout vec3 n, vec3 diam) {
-	float b = smoothstep(1.14, 1.05, diam.y) * step(0.5, paha[0].w);
-	if (b <= 0.0) {
+	if (diam.y > 1.03 || paha[0].w < 0.5) {
 		return;
 	}
-	float muka = diam.z > 0.012 ? 1.0 : -1.0;
 	for (int i = 0; i < 4; i += 2) {
+		float sisi = i == 0 ? 1.0 : -1.0;
+		// letak diamnya terhadap pangkal paha: searah paha, ke depan, ke samping luar
+		vec3 r0 = diam - vec3(sisi * 0.095, 0.895, 0.0);
+		float a0 = r0.z * 0.0505 - r0.y * 0.9987;
+		vec2 e0 = vec2(r0.x * sisi, r0.y * 0.0505 + r0.z * 0.9987);
+		float ikut = smoothstep(-0.12, 0.0, a0) * smoothstep(-0.17, -0.05, e0.x);
 		vec3 d = normalize(paha[i + 1].xyz - paha[i].xyz);
-		vec3 u = normalize(cross(d, vec3(1.0, 0.0, 0.0))) * muka;      // sisi depan paha (belakang, untuk kain belakang)
-		vec3 l = vec3(i == 0 ? 1.0 : -1.0, 0.0, 0.0);
-		float pinggir = smoothstep(0.145, 0.19, diam.x * l.x);      // kain di samping pinggul terdorong ke samping, sisanya ke depan atau belakang
+		vec3 l = paha[4 + i / 2].xyz * sisi;
 		l = normalize(l - d * dot(l, d));
+		vec3 u = cross(d, l) * sisi;
 		vec3 r = v - paha[i].xyz;
-		float ujung = sqrt(clamp(1.0 + dot(r, d) / 0.13, 0.0, 1.0));
-		float s = dot(r, l);
-		float m = dot(r, u);
-		float lebar = s > 0.0 ? 0.102 : 0.160;
-		float tebal = (muka > 0.0 ? 0.125 : 0.114) * ujung;
-		float kurang = tebal * sqrt(max(1.0 - s * s / (lebar * lebar), 0.0)) - m;
-		float naik = 0.5 * (kurang + sqrt(kurang * kurang + 0.0001)) * smoothstep(-0.02, 0.01, kurang) * b * (1.0 - pinggir);      // mulus, tanpa lipatan tajam di batasnya
-		m = (m + naik) / max(tebal, 0.001);      // yang masih di dalam sesudah itu keluar lewat samping
-		kurang = 0.100 * ujung * sqrt(max(1.0 - m * m, 0.0)) - s;
-		float melebar = 0.5 * (kurang + sqrt(kurang * kurang + 0.0001)) * smoothstep(-0.02, 0.01, kurang) * b * smoothstep(0.02, 0.05, s);
-		v += u * naik + l * melebar + d * naik * 0.55 * smoothstep(0.02, 0.10, naik);
-		n = normalize(mix(n, u, 0.75 * smoothstep(0.01, 0.07, naik)));
+		vec2 h = normalize(e0 / vec2(e0.x > 0.0 ? 0.0104 : 0.0256, e0.y > 0.0 ? 0.0164 : 0.0144) + 0.00001);      // arah luar kain celana di titik itu
+		vec3 luar = l * h.x + u * h.y;
+		float kurang = ikut * smoothstep(-0.10, 0.0, dot(r, d)) * (dot(h, e0) + 0.006 - dot(r, luar));
+		float naik = 0.5 * (kurang + sqrt(kurang * kurang + 0.0001)) * smoothstep(-0.02, 0.01, kurang);      // mulus, tanpa lipatan tajam di batasnya
+		v += luar * naik;
+		// yang masih di dalam celana keluar lewat jalan terpendek
+		r = v - paha[i].xyz;
+		vec2 e = vec2(dot(r, l), dot(r, u));
+		float jauh = max(length(e), 0.001);
+		e /= jauh;
+		kurang = inversesqrt(dot(e * e, 1.0 / vec2(e.x > 0.0 ? 0.0121 : 0.0256, e.y > 0.0 ? 0.0182 : 0.0160))) * sqrt(clamp(1.0 + dot(r, d) / 0.13, 0.0, 1.0)) - jauh;
+		float keluar = 0.5 * (kurang + sqrt(kurang * kurang + 0.00004)) * smoothstep(-0.012, 0.006, kurang) * smoothstep(-0.12, -0.03, a0) * smoothstep(0.02, 0.06, jauh);
+		v += (l * e.x + u * e.y) * keluar;
+		n = normalize(mix(n, luar, 0.75 * smoothstep(0.01, 0.07, naik)));
 	}
 }
 
@@ -173,10 +181,15 @@ void tahan_celana(inout vec3 v, vec3 diam) {
 	int i = diam.x > 0.0 ? 0 : 2;
 	float muka = diam.z > 0.012 ? 1.0 : -1.0;
 	vec3 d = normalize(paha[i + 1].xyz - paha[i].xyz);
-	vec3 u = normalize(cross(d, vec3(1.0, 0.0, 0.0))) * muka;
+	vec3 l = paha[4 + i / 2].xyz * (i == 0 ? 1.0 : -1.0);
+	vec3 u = normalize(cross(d, paha[4 + i / 2].xyz)) * muka;
 	vec3 r = v - paha[i].xyz;
-	float s = r.x * (i == 0 ? 1.0 : -1.0);
+	float s = dot(r, l);
 	float lebar = s > 0.0 ? 0.102 : 0.160;
 	float batas = (muka > 0.0 ? 0.114 : 0.104) * sqrt(max(1.0 - s * s / (lebar * lebar), 0.0)) * sqrt(clamp(1.0 + dot(r, d) / 0.13, 0.0, 1.0));
 	v -= u * max(dot(r, u) - batas, 0.0) * b;
+	// yang menyembul ke samping juga ditarik masuk, mengikuti lengkung yang sama
+	float m = clamp(dot(v - paha[i].xyz, u) / 0.118, 0.0, 1.0);
+	float pinggir = 0.092 * sqrt(1.0 - m * m) * sqrt(clamp(1.0 + dot(r, d) / 0.13, 0.0, 1.0));
+	v -= l * max(s - pinggir, 0.0) * b * smoothstep(0.0, 0.06, dot(r, d) + 0.10);
 }

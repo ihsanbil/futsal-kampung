@@ -530,6 +530,8 @@ for k, o in hasil.items():
     P, Nr = o["P"], o["N"]; ao = sudut(P, Nr) if k not in ("Bulu", "Gigi", "Mata") else np.ones(len(P)); C = np.ones((len(P), 4))
     if k in KULIT_:
         tp = tipis(P, Nr); tepi_ = (P[:, 1] < 1.44) if k == "kepala" else np.zeros(len(P), bool); tp[tepi_] = 0
+        # di kepala hanya telinga yang tembus cahaya; bibir dan kelopak juga tipis, tapi di belakangnya masih kepala
+        if k == "kepala": tp *= hl(.062, .070, np.abs(P[:, 0])) * hl(.05, .02, P[:, 2])
         if k != "kepala": tp *= np.abs(P[:, 0]) > .72 if k == "lengan" else 0
         minyak = np.exp(-(P[:, 0] / .022) ** 2) * hl(1.60, 1.66, P[:, 1]) * hl(.06, .10, P[:, 2]) + .6 * np.exp(-((np.abs(P[:, 0]) - .042) / .015) ** 2 - ((P[:, 1] - eL[1] + .03) / .018) ** 2) * (P[:, 2] > .05) if k == "kepala" else np.zeros(len(P))
         C[:, 0], C[:, 1], C[:, 2] = ao, tp, np.clip(minyak, 0, 1)
@@ -666,6 +668,8 @@ class Tulis:
             b_ = (1 - hl(y.min() + .015, y.min() + .060, y))[:, None]; o["N"] = N(o["N"] * (1 - b_) + n_[inv] * b_)
         A = {"POSITION": s.a(o["P"].astype("f"), "VEC3", True), "NORMAL": s.a(N(o["N"]).astype("f"), "VEC3"), "TEXCOORD_0": s.a(o["UV"].astype("f"), "VEC2")}
         if mat in ("Jersey", "Celana", "Kaos kaki") or mat in ALAT: A["TEXCOORD_1"] = s.a(o.get("P0", o["P"])[:, :2].astype("f"), "VEC2")
+        if mat in ("Jersey", "Celana"):      # letak kain sebenarnya saat diam; jadi CUSTOM0 di Godot, dipakai dorong_paha
+            A["TEXCOORD_2"] = s.a(o["P"][:, :2].astype("f"), "VEC2"); A["TEXCOORD_3"] = s.a((o["P"][:, 2:] * [[1, 0]]).astype("f"), "VEC2")
         if "C" in o: A["COLOR_0"] = s.a((np.clip(o["C"], 0, 1) * 255 + .5).astype("B"), "VEC4", norm=True)
         if kulit:
             i4 = np.argsort(-o["W"], 1)[:, :4]; w4 = np.take_along_axis(o["W"], i4, 1); w4 /= w4.sum(1, keepdims=True); i4[w4 == 0] = 0

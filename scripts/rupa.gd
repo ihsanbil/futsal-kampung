@@ -108,6 +108,7 @@ var _goyang_rambut: ShaderMaterial = null
 var _ayun := Vector4.ZERO
 var _rangka: Skeleton3D
 var _paha := PackedInt32Array()              # tulang pangkal dan ujung paha: kiri, kanan
+var _samping := []                           # arah samping badan dilihat dari tulang paha saat diam
 var _cetak := {}
 
 static func _bahan(kunci: String, sh: Shader, isi: Dictionary) -> ShaderMaterial:
@@ -345,6 +346,7 @@ func _siapkan(root: Node, benih: int, tampil := {}) -> void:
 		_rambut.set_surface_override_material(0, _goyang_rambut)
 	_rangka = _kain.get_node(_kain.skeleton) as Skeleton3D
 	_paha = PackedInt32Array(["thigh_l", "calf_l", "thigh_r", "calf_r"].map(func(b: String) -> int: return _rangka.find_bone(b)))
+	_samping = [0, 2].map(func(i: int) -> Vector3: return _rangka.get_bone_global_rest(_paha[i]).basis.inverse() * Vector3.RIGHT)
 	if not _rangka.skeleton_updated.is_connected(_kaus_terdorong):
 		_rangka.skeleton_updated.connect(_kaus_terdorong)
 	_kedip_t = 0.5 + fmod(benih * 0.73, 3.0)
@@ -448,6 +450,9 @@ func _kaus_terdorong() -> void:
 	for b in _paha:
 		var o := _rangka.get_bone_global_pose(b).origin
 		p.append(Vector4(o.x, o.y, o.z, 1.0))
+	for i in 2:
+		var x: Vector3 = (_rangka.get_bone_global_pose(_paha[i * 2]).basis * _samping[i]).normalized()
+		p.append(Vector4(x.x, x.y, x.z, 0.0))
 	if _dari_jauh:
 		_jauh.material_override.set_shader_parameter("paha", p)
 	else:
@@ -489,7 +494,7 @@ func _gabung() -> MeshInstance3D:
 		kunci += _nama_bagian[i] + " "
 		var isi: Array = _potong()[_nama_bagian[i]]
 		for s in isi.size():
-			potong.append(isi[s][1])
+			potong.append(isi[s].slice(1))
 			bahan.append(_bagian[i].get_surface_override_material(s))
 	if not _jaring_jauh.has(kunci):
 		if _jaring_jauh.size() > 30:
@@ -574,7 +579,8 @@ static func _jahit(potong: Array) -> ArrayMesh:
 	var nomor := PackedFloat32Array()
 	var ix := PackedInt32Array()
 	for i in potong.size():
-		var p: Array = potong[i]
+		var p: Array = potong[i][0]
+		var letak: PackedVector3Array = potong[i][1] if potong[i].size() > 1 else PackedVector3Array()
 		var awal := v.size()
 		v.append_array(p[Mesh.ARRAY_VERTEX])
 		n.append_array(p[Mesh.ARRAY_NORMAL])
@@ -585,8 +591,13 @@ static func _jahit(potong: Array) -> ArrayMesh:
 		b.append_array(p[Mesh.ARRAY_BONES])
 		w.append_array(p[Mesh.ARRAY_WEIGHTS])
 		var f := PackedFloat32Array()
-		f.resize(v.size() - awal)
-		f.fill(i)
+		f.resize((v.size() - awal) * 4)
+		for k in v.size() - awal:
+			f[k * 4] = i
+			if not letak.is_empty():
+				f[k * 4 + 1] = letak[k].x
+				f[k * 4 + 2] = letak[k].y
+				f[k * 4 + 3] = letak[k].z
 		nomor.append_array(f)
 		for k: int in p[Mesh.ARRAY_INDEX]:
 			ix.append(awal + k)
@@ -601,6 +612,6 @@ static func _jahit(potong: Array) -> ArrayMesh:
 	o[Mesh.ARRAY_CUSTOM0] = nomor
 	o[Mesh.ARRAY_INDEX] = ix
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o, [], {}, Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	return m
 

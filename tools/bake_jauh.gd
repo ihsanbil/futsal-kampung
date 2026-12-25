@@ -3,7 +3,7 @@ extends Node
 ## Jalankan setiap pemain.glb atau perlengkapan.glb berubah:
 ##   xvfb-run godot --path . --rendering-method gl_compatibility res://tools/bake_jauh.tscn
 ## (tanpa --headless: bentuk wajah hanya bisa dibaca lewat penggambar sungguhan)
-## Hasilnya assets/jauh.res: nama potongan -> daftar [nama bahan, larik permukaan]. rupa.gd menggabungkannya jadi satu
+## Hasilnya assets/jauh.res: nama potongan -> daftar [nama bahan, larik permukaan, letak kain saat diam (kaus dan celana saja)]. rupa.gd menggabungkannya jadi satu
 ## permukaan per pemain, jadi satu pemain cukup sekali dihitung dan sekali digambar.
 
 const Rupa = preload("res://scripts/rupa.gd")
@@ -90,6 +90,8 @@ func _potong(mesh: ArrayMesh, nama: String, wajah: Array) -> Array:
 	var out := []
 	for i in mesh.get_surface_count():
 		var a := mesh.surface_get_arrays(i)
+		var letak = a[Mesh.ARRAY_CUSTOM0]      # hanya kaus dan celana: letak kain saat diam
+		a[Mesh.ARRAY_CUSTOM0] = null
 		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 		var besar := nama.begins_with("Badan") or nama.begins_with("Sepatu")
 		var tuju: int = (RAPI if _rapi else PALING).get(nama, idx.size() / ((24 if _rapi else 54) if besar else (7 if _rapi and nama.get_slice("_", 0) not in ["Telapak", "Sarung", "Kaus", "Handuk"] else 9)))      # lapisan tipis tetap rapat supaya kulit tidak menembus
@@ -140,6 +142,7 @@ func _potong(mesh: ArrayMesh, nama: String, wajah: Array) -> Array:
 		var c := PackedColorArray()
 		var bn := PackedInt32Array()
 		var bw := PackedFloat32Array()
+		var lt := PackedVector3Array()
 		var per: int = a[Mesh.ARRAY_BONES].size() / v.size()
 		assert(per == 4)
 		for t in asal:
@@ -151,6 +154,7 @@ func _potong(mesh: ArrayMesh, nama: String, wajah: Array) -> Array:
 				bw.append(a[Mesh.ARRAY_WEIGHTS][t * 4 + q])
 			u.append(a[Mesh.ARRAY_TEX_UV][t])
 			u2.append(a[Mesh.ARRAY_TEX_UV2][t] if a[Mesh.ARRAY_TEX_UV2] != null else Vector2.ZERO)
+			lt.append(Vector3(letak[t * 4], letak[t * 4 + 1], letak[t * 4 + 2]) if letak != null else Vector3.ZERO)
 			c.append(a[Mesh.ARRAY_COLOR][t] if a[Mesh.ARRAY_COLOR] != null else Color.WHITE)
 		o[Mesh.ARRAY_VERTEX] = ov
 		o[Mesh.ARRAY_NORMAL] = on
@@ -161,5 +165,5 @@ func _potong(mesh: ArrayMesh, nama: String, wajah: Array) -> Array:
 		o[Mesh.ARRAY_BONES] = bn
 		o[Mesh.ARRAY_WEIGHTS] = bw
 		o[Mesh.ARRAY_INDEX] = ix
-		out.append([mesh.surface_get_material(i).resource_name, o])
+		out.append([mesh.surface_get_material(i).resource_name, o] + ([lt] if letak != null else []))
 	return out

@@ -154,12 +154,15 @@ Hasil percobaan (Forward+, gang sore, 1080p, di salinan sementara): `_mutu_pc` y
 - [ ] Pantulan genangan di gang, cahaya memantul antar benda
 - [x] Pemain: lipatan kaus dan celana dari simulasi kain (`tools/kain_sim.py`), ujung kaus menggantung lurus dengan jahitan ganda dan terdorong paha yang terangkat (`kain.gdshaderinc` `dorong_paha`)
 - [ ] Pemain: serat kain dari dekat, rambut lebih alami, kulit berkeringat
-- [ ] Lapangan: penonton 3D yang kena cahaya, pohon lebih rimbun, rumput dan kerikil sungguhan di pinggir, tekstur 4K
+- [x] Celana tidak menembus kaus di gerakan apa pun: titik kaus yang tertinggal di dalam didorong keluar dari paha. Diukur di 175 pose, kain yang tembus turun dari 8,8 jadi 0,3 cm² per arah pandang (`kain.gdshaderinc`)
+- [x] Penonton: 16 orang berpakaian sehari-hari (celana panjang, rok, kerudung) dengan 8 sikap, yang bertepuk tangan dan bersorak tangannya bergerak (`tools/foto_warga.gd`, `penonton.gdshader`)
+- [ ] Lapangan: tribun belakang masih gelap, sisi gang seberang rumah masih kosong, pohon lebih rimbun, rumput dan kerikil sungguhan di pinggir, tekstur 4K
 - [x] Tepi halus tanpa gerigi (MSAA 4x), bola 4x lebih rapat (2048 x 1024)
 - [x] Kamera selebrasi tidak tertinggal pencetak gol. Latar buram sudah dicoba dan dibuang: pemainnya ikut buram
 - [ ] Setelan Rendah (OpenGL, laptop lama), Sedang, Tinggi, Ultra; setelan awal dipilih sendiri dari kartu grafisnya, dan kalau gagal dibuka, bukaan berikutnya turun ke yang aman. Batas fps sampai 144
 
 **Tahap 1b, gerakan** (berlaku juga di HP)
+- [x] Paha punya batas puntir seperti sendi pinggul sungguhan: dulu sampai 85°, sekarang paling jauh sekitar 53°, dan sentuhan kaki ke bola tidak berubah (`lembut.gd` `_puntir`)
 - [x] Pemain komputer tidak mondar-mandir: titik tujuannya bergeser pelan, dan bentuk tim baru berubah setelah bola jelas berpindah (`otak.gd` `_menetap`, `_menyerang`)
 - [x] Badan yang bersentuhan mengalir, tidak berhenti seketika seperti menabrak tembok (`match.gd` `_senggol`); terdorong dan tertipu gocekan juga bertahap (`player.gd` `sentak`)
 - [x] Lari menikung mengikuti cengkeraman sepatu, putaran badan diredam, bukan dihentikan

@@ -17,22 +17,25 @@ varying flat float terang;
 void vertex() {
 	float fase = INSTANCE_CUSTOM.a;
 	float s = clamp(riuh * (0.55 + 0.9 * INSTANCE_CUSTOM.g) + 0.10 * sin(TIME * 0.35 + fase * 40.0), 0.0, 1.0);
-	float baris = duduk > 0.5 ? (fase > 0.5 ? 1.0 : 0.0) : 2.0;
+	float cepat = 6.0 + 3.0 * fract(fase * 7.1);
+	float irama = sin(TIME * cepat + fase * 6.283);
+	float baris = duduk > 0.5 ? (fase > 0.5 ? 1.0 : 0.0) : (fract(fase * 5.3) > 0.7 ? 7.0 : 2.0);
+	float lompat = 0.0;
 	if (s > 0.62) {
-		baris = 3.0;
+		baris = irama > -0.25 ? 5.0 : 6.0;      // tangan terangkat lalu ditarik
+		lompat = max(0.0, irama) * 0.16 * s * step(0.45, fract(fase * 3.7));
 	} else if (s > 0.42) {
-		baris = 2.0;
+		baris = sin(TIME * cepat * 2.1 + fase * 31.0) > 0.1 ? 3.0 : 4.0;      // tepuk tangan
 	}
-	float irama = sin(TIME * (6.0 + 3.0 * fract(fase * 7.1)) + fase * 6.283);
 	vec3 pos = MODEL_MATRIX[3].xyz;
 	float besar = length(MODEL_MATRIX[1].xyz);
 	vec3 ke = INV_VIEW_MATRIX[3].xyz - pos;
 	vec3 kanan = normalize(vec3(ke.z, 0.0, -ke.x));
 	float goyang = sin(TIME * 1.1 + fase * 20.0) * 0.03 + irama * 0.05 * s;
-	vec3 w = pos + (kanan * (VERTEX.x + goyang * VERTEX.y) + vec3(0.0, VERTEX.y + max(0.0, irama) * 0.2 * s * step(2.5, baris), 0.0)) * besar;
+	vec3 w = pos + (kanan * (VERTEX.x + goyang * VERTEX.y) + vec3(0.0, VERTEX.y + lompat, 0.0)) * besar;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(w, 1.0);
 	float hadap = fract(fase * 13.0) > 0.5 ? 1.0 - UV.x : UV.x;
-	UV = vec2((floor(INSTANCE_CUSTOM.r * 15.99) + mix(0.02, 0.98, hadap)) / 16.0, (baris + mix(0.01, 0.99, UV.y)) / 4.0);
+	UV = vec2((floor(INSTANCE_CUSTOM.r * 15.99) + mix(0.02, 0.98, hadap)) / 16.0, (baris + mix(0.01, 0.99, UV.y)) / 8.0);
 	baju = COLOR.rgb;
 	terang = INSTANCE_CUSTOM.b * mix(0.62, 1.0, smoothstep(0.1, 0.9, VERTEX.y));
 	if (gedung > 0.5) {
@@ -43,13 +46,13 @@ void vertex() {
 void fragment() {
 	vec4 t = lurus4(texture(orang, UV));
 	// makin kecil gambarnya makin tipis tepinya, jadi ambangnya ikut turun supaya orang jauh tidak bolong
-	vec2 px = fwidth(UV * vec2(2048.0, 1024.0));
+	vec2 px = fwidth(UV * vec2(3072.0));
 	ALPHA = t.a;
 	ALPHA_SCISSOR_THRESHOLD = mix(0.5, 0.22, clamp((max(px.x, px.y) - 1.0) / 3.0, 0.0, 1.0));
 	ALPHA_ANTIALIASING_EDGE = 0.3;
-	ALPHA_TEXTURE_COORDINATE = UV * vec2(2048.0, 1024.0);
+	ALPHA_TEXTURE_COORDINATE = UV * vec2(3072.0);
 	vec3 c = t.rgb / max(t.a, 0.3);
-	c = mix(c, c * baju * 1.25, clamp(texture(topeng, UV).r / max(t.a, 0.3), 0.0, 1.0));
+	c = mix(c, c * baju * 1.6, clamp(texture(topeng, UV).r / max(t.a, 0.3), 0.0, 1.0));
 	ALBEDO = c * terang * lurus(cahaya);
 	ALBEDO = balik(ALBEDO);
 }

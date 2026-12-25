@@ -1,6 +1,6 @@
 extends Node
 ## Rekam laga ke video: godot --write-movie keluar.avi --fixed-fps 60 --path . res://tests/film.tscn
-## KAMERA=dekat|kiper|main|ikut (menempel pembawa bola, atau SIAPA=tim/peran), rute (satu pemain lari-rem-balik-geser), giring (rute sambil membawa bola), POLOS=1 tanpa latar supaya cepat, DETIK=10, MULAI=2, LAPANGAN=gang
+## KAMERA=dekat|kiper|main|ikut (menempel pembawa bola, atau SIAPA=tim/peran), rute (satu pemain lari-rem-balik-geser), giring (rute sambil membawa bola), tendang (mengoper, menembak, melambung sambil lari), POLOS=1 tanpa latar supaya cepat, DETIK=10, MULAI=2, LAPANGAN=gang
 const Match = preload("res://scripts/match.gd")
 const RUTE := [[0.8, Vector3.ZERO, false, false], [2.4, Vector3(1, 0, 0), true, false], [3.6, Vector3.ZERO, false, false],
 	[4.8, Vector3(1, 0, 0), false, false], [6.2, Vector3(-1, 0, 0), true, false], [7.0, Vector3(0, 0, 1), true, false], [7.8, Vector3(1, 0, 0), true, false],
@@ -68,6 +68,33 @@ func _ready() -> void:
 			m.cam.global_position = Vector3(-14.6, 1.3, 3.4)
 			m.cam.fov = 38
 			m.cam.look_at(Vector3(-18.0, 0.8, 0))
+			continue
+		if kam == "tendang":      # sambil lari: mengoper di detik 1, menembak di detik 2.6, melambung di detik 4.2, lalu mengoper dari diam
+			m.set_physics_process(false)
+			var r = m.team_players[0][3]
+			if t < 0.1:
+				r.taruh(Vector3(-12, 0, 0), Vector3(1, 0, 0))
+			for q in m.players:
+				q.move_dir = Vector3.ZERO
+				if q != r:
+					q.visible = false
+					q.global_position = Vector3(20, 0, -10)
+			r.move_dir = Vector3(0.8, 0, 0) if t < 5.4 else Vector3.ZERO
+			for x in [[1.0, "oper"], [2.6, "tembak"], [4.2, "lambung"], [7.0, "oper"]]:
+				if t >= x[0] and t - dt < x[0]:
+					m._ayunkan(r, x[1], Vector3(1, 0, 0), func() -> void:
+						m.ball.kick(Vector3(14, 1, 0), r)
+						r.kick_cool = 0.5)
+			m.state = "play"
+			m._proses_ayunan(dt)
+			if m.ball.holder != r and r.kick_cool <= 0.0 and fposmod(t, 1.6) > 0.1 and fposmod(t, 1.6) < 0.2:
+				m.ball.place(r.global_position + r.facing * 0.45)
+				m.ball.holder = r
+			c = r.global_position
+			fokus = Vector3(c.x, 0, c.z) if t < 0.2 else fokus.lerp(Vector3(c.x, 0, c.z), 1.0 - exp(-dt * 12.0))
+			m.cam.global_position = fokus + Vector3(0.3, 1.0, 4.6)
+			m.cam.fov = 32
+			m.cam.look_at(fokus + Vector3(0.3, 0.85, 0))
 			continue
 		if kam in ["rute", "giring"]:
 			m.set_physics_process(false)

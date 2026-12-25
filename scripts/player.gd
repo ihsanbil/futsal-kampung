@@ -54,6 +54,9 @@ const AKSI := {
 	"joget": ["joget", 1.0, 9.0, 0.4, 3.0], "bangga": ["bangga", 1.0, 12.0, 0.35, 2.6], "lambai": ["lambai", 1.0, 12.0, 0.35, 2.8], "sorak": ["sorak", 1.0, 12.0, 0.3, 1.6],
 }
 
+# menendang sambil berlari: [kaki tumpu, detik kena bola, detik sesudahnya sampai langkah lari meneruskan]
+const TUMPU := {"tembak": [0, 0.13, 0.22], "oper": [0, 0.1, 0.13], "lambung": [0, 0.12, 0.18], "buta_ki": [0, 0.1, 0.13], "buta_ka": [0, 0.1, 0.13],
+	"tumit_oper": [0, 0.14, 0.14], "rabona_ki": [0, 0.2, 0.16], "rabona_ka": [1, 0.2, 0.16]}
 const SAAT_ULUR := 0.30      # detik di klip terbang saat tangan terulur penuh
 
 var team := 0
@@ -332,6 +335,14 @@ func aksi(n: String, lama := -1.0, skala := 1.0) -> void:
 	# klip berulang (joget, sorak) harus dihentikan sendiri
 	_slot_t[_slot] = kunci if GERAKAN.get_animation(d[0]).loop_mode != Animation.LOOP_NONE else 0.0
 	_slot_t[1 - _slot] = 0.0
+	if TUMPU.has(n):
+		menumpu(n, TUMPU[n][1])
+
+## Kaki lain mengenai bola sekian detik lagi.
+func menumpu(n: String, lagi: float) -> void:
+	lembut.menumpu(TUMPU[n][0], lagi)
+	if flat_speed() > 2.0:      # sambil lari: sesudah kena bola langsung melangkah lagi, bukan berdiri menunggu ayunannya selesai
+		_slot_t[_slot] = lagi + float(TUMPU[n][2])
 
 func hentikan_aksi() -> void:
 	if tree == null:
@@ -718,9 +729,9 @@ func _physics_process(dt: float) -> void:
 		if stun > 0.0:
 			kunci = 0.12
 		elif siap:
-			kunci = 0.55
+			kunci = 0.55 if not _searah_tendang() else (0.62 if aksi_nama == "tembak" else 0.8)
 		elif action_t > 0.0:
-			kunci = 0.35 if not wasit else 0.0
+			kunci = 0.0 if wasit else (0.35 if not TUMPU.has(aksi_nama) or not _searah_tendang() else (0.5 if aksi_nama == "tembak" else 0.75))
 		if lintas != "":
 			spd = 2.0
 			want = Vector3.ZERO if lintas == "salto" else want
@@ -784,6 +795,10 @@ func _physics_process(dt: float) -> void:
 	global_position = p
 	hadap = null
 	_condong(dt, (v - v0) / maxf(dt, 0.001))
+
+## Bola ditendang ke arah larinya: larinya tidak perlu dihentikan.
+func _searah_tendang() -> bool:
+	return flat_speed() > 1.5 and arah_tendang.length() > 0.1 and velocity.normalized().dot(arah_tendang.normalized()) > 0.5
 
 ## Pose dihitung tiap bingkai layar, bukan tiap langkah fisika, supaya mulus di fps berapa pun.
 func _process(dt: float) -> void:
@@ -890,6 +905,8 @@ func _update_anim(dt: float) -> void:
 		_atur_tahan()
 		raih.active = tampak and (raih.sibuk() or raih.tahan[0] + raih.tahan[1] > 0.0)      # biasanya tidak perlu dihitung
 	lembut.napas = lerpf(1.0, 0.25, clampf(stamina, 0.0, 1.0)) if jauh < 18.0 else 0.0
+	lembut.laju_badan = s
+	lembut.laju_dunia = velocity
 	lembut.membumi = _slot_t[0] <= 0.0 and _slot_t[1] <= 0.0 and lintas == "" and gocek_t <= 0.0 and lutut_t <= 0.0
 	padan.hemat = not tampak or jauh > 20.0
 	lembut.tapak = (Settings.quality > 0 or jauh < 22.0) and action_salto <= 0.0 and slide_t <= 0.0 and dive_t <= 0.0 and stun < 0.5

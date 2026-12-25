@@ -161,6 +161,8 @@ Hasil percobaan (Forward+, gang sore, 1080p, di salinan sementara): `_mutu_pc` y
 - [x] Lari menikung mengikuti cengkeraman sepatu, putaran badan diredam, bukan dihentikan
 - [x] Tangan kiper saat menangkap, melempar, dan bangun dari terbang tidak meloncat (`raih.gd`)
 - [x] Potongan rekaman dengan tangan terangkat ke depan muka tidak dipakai lagi (`bake_gerakan.gd` `_tangan_tinggi`)
+- [x] Menendang sambil lari: kaki tumpu menancap di samping bola, badan lewat di atasnya, lalu larinya menyambung (`lembut.gd` `_tancap`; luncuran kaki sekitar 1 m jadi 0,2 m)
+- [x] Berjalan tidak lagi melayang, betis tidak saling menembus (`lembut.gd` `LAYANG`, `_pisahkan`)
 - [ ] Dicek pemilik di laptop dan tablet
 
 **Tahap 2, kontrol PC**

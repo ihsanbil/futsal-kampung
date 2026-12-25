@@ -924,6 +924,9 @@ func go_to(p, target: Vector3, urgency := 1.0, sprint := false) -> void:
 	ke_bola.y = 0
 	var mundur := to.dot(ke_bola) < -0.35 * d * ke_bola.length()
 	p.mengintai = d < (1.8 if mundur else 3.4) + (1.2 if p.mengintai else 0.0)
+	# masih melaju menjauhi bola: selesaikan larinya dulu, baru berbalik menghadap bola
+	if mundur and p.flat_speed() > 2.6 and p.velocity.dot(ke_bola) < 0.0:
+		p.mengintai = false
 	if not p.sprinting and p.mengintai:
 		p.face_toward(ball.global_position)
 
@@ -1348,6 +1351,8 @@ func _ayunkan(p, klip: String, arah: Vector3, cb: Callable) -> void:
 	p.arah_tendang = arah
 	p.aksi(klip)
 	p._ayun_t = t
+	if p.TUMPU.has(klip):
+		p.menumpu(klip, t)
 	_antre.append({"p": p, "t": t, "cb": cb})
 
 func _proses_ayunan(dt: float) -> void:
@@ -2444,7 +2449,7 @@ func _adu_bahu() -> void:
 		return
 
 ## Badan yang bersentuhan saling mendorong pelan dan mengalir melewati, bukan berhenti seketika seperti menabrak tembok.
-const LEBAR_BADAN := 0.72
+const LEBAR_BADAN := 0.8
 func _senggol(dt: float) -> void:
 	for i in players.size():
 		var a = players[i]
@@ -2460,13 +2465,13 @@ func _senggol(dt: float) -> void:
 			# yang membawa bola dan kiper lebih kukuh; yang sedang meluncur atau terbang tidak tergeser
 			var ka := 0.0 if a.slide_t > 0.0 or a.dive_t > 0.0 else (0.35 if ball.holder == a or a.role == 0 else 0.65)
 			var kb := 0.0 if b.slide_t > 0.0 or b.dive_t > 0.0 else (0.35 if ball.holder == b or b.role == 0 else 0.65)
-			var geser := minf(masuk * 14.0, 5.0) * dt
+			var geser := minf(masuk * 26.0, 7.0) * dt
 			a.global_position -= d * geser * ka
 			b.global_position += d * geser * kb
 			# laju yang saling mendekat diredam bertahap
 			var dekat: float = (a.velocity - b.velocity).dot(d)
 			if dekat > 0.0:
-				var redam := minf(dekat * 10.0, 30.0) * dt * clampf(masuk * 5.0, 0.0, 1.0)
+				var redam := minf(dekat * 16.0, 50.0) * dt * clampf(masuk * 8.0, 0.0, 1.0)
 				a.velocity -= d * redam * ka
 				b.velocity += d * redam * kb
 

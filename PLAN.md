@@ -94,7 +94,9 @@ Teks baru di halaman: beri `data-teks="nama"`, otomatis muncul di panel. Bagian 
 Suara Gilang dibuat dengan akun ElevenLabs gratis (nonkomersial). Pemilik sudah diberi tahu risikonya dan memilih tetap memakainya (24 Des 2026).
 
 ## Urutan berikutnya
-**Versi PC (Windows)**: disetujui pemilik 25 Des 2026, urutannya di `docs/RENCANA.md`. Semua yang khusus komputer ada di `scripts/pc.gd` (autoload `PC`, hanya hidup di Windows; `UJI_PC=1` menyalakannya di Linux). Tes: `tests/pc.tscn`, `tests/stik.tscn`. Belum rilis publik; hasil rakitannya artefak `FUTSAL-27-Windows-percobaan` di alur "Coba di Windows".
+**Versi PC (Windows)**: disetujui pemilik 25 Des 2026, urutannya di `docs/RENCANA.md`. Semua yang khusus komputer ada di `scripts/pc.gd` (autoload `PC`, hanya hidup di Windows; `UJI_PC=1` menyalakannya di Linux). Tes: `tests/pc.tscn`, `tests/stik.tscn`. Alur "Coba di Windows" membukanya di Windows sungguhan (tanpa kartu grafis) dan memotretnya.
+
+**Versi test 1.0.3** (25 Des 2026, permintaan pemilik): APK dan Windows ada di pra-rilis `v1.0.3-test`, 1.0.2 tetap yang stabil dan bertanda Latest. Diterbitkan `.github/workflows/rilis_test.yml`, yang jalan kalau `docs/RILIS_TEST.md` berubah di cabang `claude/**`. Kode versi Android tetap 21 supaya orang bisa kembali ke 1.0.2. Kalau versinya ganti, ubah juga `web/server/unduhan.js` (`TEST`) dan tautan serta ukurannya di `web/index.html`; tesnya menjaga supaya cocok. Sesudah pemilik puas: hapus akhiran `-test`, naikkan kode versi, baru ke `main`.
 
 1. APK 1.0.2 (kode 21): dirilis ke publik dengan izin pemilik (24 Des 2026).
 2. Dengarkan tanggapan pemain soal 1.0.2 (suara, karier pemain, kelancaran di HP 4 GB).

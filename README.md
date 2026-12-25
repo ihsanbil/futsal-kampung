@@ -1,10 +1,15 @@
 # FUTSAL 27
 
-Futsal 3D 5 lawan 5 untuk tablet dan HP Android. Mulai dari gang belakang rumah, sampai arena nasional.
+Futsal 3D 5 lawan 5 untuk HP dan tablet Android, sekarang juga di PC Windows. Mulai dari gang belakang rumah, sampai arena nasional.
 
 ![FUTSAL 27](docs/foto/logo.jpg)
 
-**[Unduh APK terbaru](https://github.com/ihsanbil/futsal-kampung/releases/latest)** atau buka **[web FUTSAL 27](https://haqstudio.my.id)**
+| Versi | Untuk | Unduh |
+| --- | --- | --- |
+| Stabil 1.0.2 | Android | **[APK](https://github.com/ihsanbil/futsal-kampung/releases/latest)** |
+| Test 1.0.3 | Windows 10/11 dan Android | **[Windows dan APK](https://github.com/ihsanbil/futsal-kampung/releases/tag/v1.0.3-test)** |
+
+Web resmi: **[haqstudio.my.id](https://haqstudio.my.id)**
 
 Dibuat oleh **Bilhaqtech**. TikTok, Instagram, YouTube: **Bilhaqtv**
 
@@ -44,6 +49,8 @@ Dibuat oleh **Bilhaqtech**. TikTok, Instagram, YouTube: **Bilhaqtv**
 
 Android 7.0 dan OpenGL ES 3.0 adalah syarat pasti. RAM dan prosesor masih perkiraan, belum diuji di banyak HP.
 Kalau berat, game mengecilkan resolusi gambarnya sendiri.
+
+Di PC: Windows 10 atau 11 64-bit, pakai stik atau papan ketik. Syarat lainnya belum diketahui karena masih versi test.
 
 ## Cara main
 

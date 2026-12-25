@@ -114,7 +114,7 @@ Tanda [x] hanya untuk yang sudah jadi dan sudah dites.
 - [x] Ikon menggantikan teks yang tidak perlu
 - [x] Logo Haq Studio dipasang di web dan panel
 - [x] Web pindah ke Cloudflare dengan domain haqstudio.my.id
-- [x] Kotak "Versi PC, segera hadir" di sebelah tombol unduh, bisa dimatikan dari panel
+- [x] Tombol unduh PC di sebelah tombol Android, bagian "Versi test 1.0.3" berisi apa yang baru, dan cara pasang di PC; semuanya bisa diatur dari panel
 - [x] Pengumuman dari panel tampil sebagai modal di semua halaman yang terbuka
 - [x] Jumlah unduhan yang berubah langsung, satu perangkat dihitung sekali
 - [x] Kolom saran dan kritik yang langsung tayang, dengan balasan dari pembuat; papan donatur ikut langsung berubah
@@ -196,10 +196,12 @@ Hasil percobaan (Forward+, gang sore, 1080p, di salinan sementara): `_mutu_pc` y
 - [ ] Mabar satu WiFi antara PC dan HP
 
 **Tahap 4, dibagikan**
-- [ ] Angka fps yang menyala sendiri saat pertama dibuka (`pc.gd`) dimatikan sebelum rilis
+- [x] Angka fps tidak lagi menyala sendiri saat pertama dibuka
+- [x] Versi test 1.0.3 (APK dan zip Windows) terbit sebagai pra-rilis, 1.0.2 tetap yang stabil
 - [ ] Satu berkas pemasang (`FUTSAL-27-Setup.exe`) dengan ikon dan pintasan desktop
-- [ ] Rilis GitHub berisi dua berkas: APK dan pemasang Windows
-- [ ] Web: "Segera hadir" jadi tombol unduh, spesifikasi PC, jumlah unduhan digabung
+- [ ] Rilis stabil GitHub berisi dua berkas: APK dan pemasang Windows
+- [x] Web: "Segera hadir" jadi tombol unduh, jumlah unduhan digabung
+- [ ] Web: syarat PC, sesudah kelancarannya diketahui dari laptop pemilik
 
 Batasnya: progres PC dan HP terpisah (belum ada akun). Pemasang tanpa sertifikat berbayar akan memunculkan peringatan biru Windows "Windows protected your PC". Kelancaran tidak bisa diukur di sini karena mesinnya tanpa kartu grafis, jadi butuh dicoba di PC sungguhan sebelum rilis. Mac dan Linux menyusul kalau ada yang minta.
 

@@ -964,7 +964,11 @@ func _pesan(kk: float) -> void:
 		var bawah := "%d  %s   ·   %s" % [_gol["no"], _gol["nama"], String(_gol["cara"]).capitalize() if _gol["cara"] != "" and not _gol["geledek"] else tim["nama"]]
 		if String(_gol.get("assist", "")) != "":
 			bawah += "   ·   Umpan %s" % _gol["assist"]
-		_text(bawah, Vector2(r.position.x, y + 158 * kk), int(25 * kk), UI.TINTA, HORIZONTAL_ALIGNMENT_CENTER, w, false)
+		var sz_bawah := int(25 * kk)
+		var lebar_bawah := UI.badan(800).get_string_size(bawah, HORIZONTAL_ALIGNMENT_LEFT, -1, sz_bawah).x
+		if lebar_bawah > w - 36.0 * kk:
+			sz_bawah = maxi(12, int(sz_bawah * (w - 36.0 * kk) / lebar_bawah))
+		_text(bawah, Vector2(r.position.x, y + 158 * kk), sz_bawah, UI.TINTA, HORIZONTAL_ALIGNMENT_CENTER, w, false)
 	elif _msg_t > 0.0:
 		var a := clampf(_msg_t / 0.3, 0.0, 1.0)
 		var sz := int((58 if _msg.length() > 9 else 84) * kk)

@@ -94,6 +94,10 @@ func _ready() -> void:
 	_bunyi(["jaring", "sorak", "peluit"], func() -> void: m._goal(0))
 	m.state = "play"
 	_bunyi(["ooh"], func() -> void: m._komentari("tiang"))
+	_bunyi(["ooh", "tepuk"], func() -> void: m._komentari("blok", 1))
+	_bunyi(["ooh"], func() -> void: m._komentari("adu_gagal", m.timku))
+	Suara.main("sorak", 1.4)
+	_cek(Suara._pemutar[(Suara._i + Suara._pemutar.size() - 1) % Suara._pemutar.size()].volume_db > 2.0, "sorak gol lebih keras dari sorak biasa")
 	m.state = "play"
 	_bunyi(["peluit_panjang"], func() -> void: m._end_half())
 	for it in [["tiang", Vector3(17.0, 1.0, m.GOAL_HW), Vector3(22, 1.5, 0)], ["pantul", Vector3(0, 1.6, 4), Vector3(0, -7, 0)], ["jaring", Vector3(19.0, 1.0, 0.0), Vector3(16, 0, 0)]]:

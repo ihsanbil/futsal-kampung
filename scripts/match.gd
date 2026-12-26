@@ -1145,9 +1145,11 @@ func _ucap(jenis: String, tim: int, cara: String) -> void:
 			_seru("ooh")
 		"tinggi", "melebar":
 			_seru("ooh", 0.5)
-		"tepis":
+		"tepis", "blok":
 			_seru("ooh", 0.8)
 			_seru("tepuk", 0.6)
+		"adu_gagal":
+			_seru("ooh" if tim == timku or berdua else "tepuk", 0.9)
 		"kecele":
 			_seru("ooh", 0.45)
 		"penalti", "langgar":
@@ -1708,6 +1710,8 @@ func _kick_result(gol: bool, nilai := 1) -> void:
 		setpiece_kicker.aksi("tinju")
 	elif setpiece_kicker != null:
 		setpiece_kicker.aksi("kecewa")
+		_riuh = 0.8
+		_komentari("adu_gagal", _kick_team)
 	hud.show_msg(("GOL!" if gol else "Gagal") + "   %d - %d" % [pen[0], pen[1]], teams[_kick_team]["jersey"] if gol else Color.WHITE, 1.6)
 	state = "adu_hasil"
 	state_t = 0.0
@@ -3156,6 +3160,7 @@ func _pickup() -> void:
 				bd = d
 			elif d < 0.5 and not is_gk and p.team != ball.last_team:
 				catat_laga("blok", p.team)
+				_komentari("blok", p.team)
 				_amati("blok", p.team, p)
 				rapor.catat(p, "blok")
 				if p.action_t <= 0.0 and p.slide_t <= 0.0:

@@ -121,7 +121,7 @@ func main(n: String, keras := 1.0, nada := 1.0, di = null) -> void:
 	if isi.size() > 1 and i == _lalu.get(n, -1):
 		i = (i + 1) % isi.size()
 	_lalu[n] = i
-	var db: float = linear_to_db(clampf(keras, 0.02, 1.0)) + DAFTAR[n]
+	var db: float = linear_to_db(clampf(keras, 0.02, 1.4 if n in ORANG else 1.0)) + DAFTAR[n]      # sorak gol boleh lewat 1, pembatas di Master menjaga puncaknya
 	if di is Vector3 and not n in ORANG:
 		var q := _tempat[_j]
 		_j = (_j + 1) % _tempat.size()

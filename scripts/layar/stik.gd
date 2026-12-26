@@ -39,7 +39,7 @@ func isi() -> void:
 		v.add_child(b)
 	v.add_child(garis())
 	var kaki := baris(10)
-	kaki.add_child(paragraf("Stik kiri lari. Stik kanan gocek, atau ganti pemain ke arah itu saat bertahan.", 16))
+	kaki.add_child(paragraf("Stik kiri lari. Stik kanan gocek, atau ganti pemain ke arah itu saat bertahan. Tombol jurus: ketuk Sodok Lewat, tahan Congkel Putar.", 16))
 	var ba := UI.button("Kembalikan awal", Color.WHITE, Vector2(170, 46), 17)
 	ba.pressed.connect(func() -> void:
 		Settings.pad_tombol = Stik.awal()

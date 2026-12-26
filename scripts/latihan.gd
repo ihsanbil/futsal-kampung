@@ -28,6 +28,7 @@ const TUTORIAL := [
 	["terobos", "Terobos", "Ketuk TEROBOS supaya teman lari menyambut bola.", "Tahan %s sebentar, lalu lepas."],
 	["tembak", "Tembak", "Tahan TEMBAK, arahkan ke gawang, lalu lepas. Cetak gol.", "Tahan %s, arahkan ke gawang, lalu lepas. Cetak gol."],
 	["gocek", "Gocek", "Ketuk GOCEK, atau geser jari di tombolnya.", "Tekan %s, atau dorong stik kanan."],
+	["jurus", "Jurus", "Ketuk JURUS: Sodok Lewat. Tahan JURUS: Congkel Putar.", "Ketuk %s: Sodok Lewat. Tahan %s: Congkel Putar."],
 	["ganti", "Ganti pemain", "Lawan pegang bola. Ketuk GANTI.", "Lawan pegang bola. Tekan %s."],
 	["rebut", "Rebut bola", "Dekati lawan, ketuk REBUT.", "Dekati lawan, tahan %s."]]
 
@@ -309,8 +310,8 @@ func _tahap() -> void:
 	_jeda = 0.0
 	m._last_kick_jenis = ""
 	_judul.text = "%d. %s" % [langkah_ke + 1, t[1]]
-	var fungsi: String = {"lari": "lari", "oper": "oper", "terobos": "terobos", "tembak": "tembak", "gocek": "gocek", "ganti": "ganti", "rebut": "oper"}.get(t[0], "")
-	_teks.text = t[2] if not Pad.aktif else (t[3] % Pad.nama_tombol(Settings.pad_tombol[fungsi]) if "%s" in t[3] else t[3])
+	var fungsi: String = {"lari": "lari", "oper": "oper", "terobos": "terobos", "tembak": "tembak", "gocek": "gocek", "jurus": "jurus", "ganti": "ganti", "rebut": "oper"}.get(t[0], "")
+	_teks.text = t[2] if not Pad.aktif else (t[3] % [Pad.nama_tombol(Settings.pad_tombol[fungsi]), Pad.nama_tombol(Settings.pad_tombol[fungsi])] if t[3].count("%s") > 1 else (t[3] % Pad.nama_tombol(Settings.pad_tombol[fungsi]) if "%s" in t[3] else t[3]))
 	_bilah.queue_redraw()
 	var aku = m.role_of(0, 4)
 	for p in m.team_players[0]:

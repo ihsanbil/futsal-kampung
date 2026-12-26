@@ -24,7 +24,7 @@ class Contoh extends "res://scripts/tata_tombol.gd":
 
 ## [tuts, membawa bola, bertahan]
 const PAPAN_KETIK := [["W A S D", "Bergerak, juga tombol panah", "Bergerak"], ["K", "Oper pendek", "Ganti pemain"], ["L", "Terobos, tahan: lambung", "Sapu bola"],
-	["J", "Tembak (tahan)", "Rebut bola"], ["I", "Gocek, tahan: juggling", ""], ["U O Y H", "Gocek kiri, kanan, atas, bawah", ""], ["Shift", "Lari", "Lari"], ["Esc", "Jeda", "Jeda"], ["F11", "Layar penuh", ""]]
+	["J", "Tembak (tahan)", "Rebut bola"], ["I", "Gocek, tahan: juggling", ""], ["U O Y H", "Gocek kiri, kanan, atas, bawah", ""], ["P", "Jurus: ketuk Sodok Lewat, tahan Congkel Putar", ""], ["Shift", "Lari", "Lari"], ["Esc", "Jeda", "Jeda"], ["F11", "Layar penuh", ""]]
 
 func _papan_ketik() -> void:
 	var v := panel(Rect2(TEPI, 152, 900, 0), "", {}, 8)

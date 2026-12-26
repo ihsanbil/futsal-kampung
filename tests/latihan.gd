@@ -154,6 +154,8 @@ func _tutorial() -> void:
 				m.ball.place(Vector3(20.3, 0.5, 0.0))
 			"gocek":
 				m._gocek_tombol(m.human, "ketuk")
+			"jurus":
+				m.jurus_sodok(m.human, Vector3(1, 0, 0))
 			"ganti":
 				m.switch_player()
 			"rebut":

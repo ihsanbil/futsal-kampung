@@ -42,6 +42,7 @@ Memeriksa laganya:
 | `godot --headless --fixed-fps 60 --path . res://tests/suara.tscn` | Suara tiap kejadian, musik, dan volumenya |
 | `godot --headless --fixed-fps 60 --path . res://tests/atur.tscn` | Mengetik nama, menata tombol, dan stik sungguhan |
 | `godot --headless --fixed-fps 60 --path . res://tests/aturan.tscn` | Rebut, sapu, pelanggaran, gocek, geledek, kiper |
+| `godot --headless --fixed-fps 60 --path . res://tests/jurus.tscn` | Jurus tombol JURUS: Sodok Lewat (ketuk) dan Congkel Putar (tahan), jeda dan napas anti spam, bola lepas pada timing buruk, pemain kedua dan protokol mabar versi 9 |
 | `godot --headless --fixed-fps 60 --path . res://tests/kartu.tscn` | Kartu kuning, kuning kedua, merah, main empat orang, dan masuk lagi |
 | `godot --headless --fixed-fps 60 --path . res://tests/legenda.tscn` | Karier pemain: jadwal, 22 musim, tawaran, simpanan, dan laga yang hanya mengendalikan satu orang |
 | `... res://tests/latihan.tscn`, `bursa.tscn`, `jalan.tscn`, `berdua.tscn`, `otak.tscn` | Latihan; transfer dan toko; Perjalanan; dua orang satu layar; otak pemain dan formasi |

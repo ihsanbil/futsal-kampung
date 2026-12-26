@@ -2839,6 +2839,8 @@ func gocek(p, ke: Vector3, paksa := "") -> bool:
 		p.jurus_cool = JEDA_JURUS
 		if dikendali(p):
 			hud.sorot("CONGKEL PUTAR!", p, Color("ffc21a"))
+			if latihan != null:
+				latihan.beres("jurus")
 	if p == human:
 		charge = -1.0
 	catat_laga("gocek", p.team)
@@ -2947,6 +2949,8 @@ func jurus_sodok(p, ke: Vector3) -> bool:
 		Suara.main("decit", 0.9, rng.randf_range(0.92, 1.1), p.global_position)
 	if dikendali(p):
 		hud.sorot("SODOK LEWAT!", p, Color("ffc21a"))
+		if latihan != null:
+			latihan.beres("jurus")
 		_tambah_semangat(p.team, 0.015)
 		if p.team == 0:
 			stats["gaya"] += 1

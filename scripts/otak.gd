@@ -655,6 +655,23 @@ func _giring(p, dt: float) -> void:
 			continue
 		var n := off / d
 		dir += n * (3.4 - d) * 0.4
+		# lawan menyerbu dari depan: sesekali jurus tombol JURUS yang sama seperti pemain manusia,
+		# makin jago makin berani; jeda dan napasnya sama, jadi tidak bisa di-spam komputer juga
+		if d < 2.1 and -n.dot(p.facing) > 0.45 and p.jurus_cool <= 0.0 and p.stamina > 0.35 and m.state == "play" and o.velocity.dot(n) > 1.2:
+			var mutu_j: float = m.mutu(p, "gocek")
+			var kiri_j := Vector3(n.z, 0, -n.x)
+			var sisi_j: Vector3 = kiri_j if m._lega(p, kiri_j) > m._lega(p, -kiri_j) else -kiri_j
+			if d < 1.5 and m.rng.randf() < lerpf(0.02, 0.5, mutu_j) * dt:
+				m.jurus_congkel(p, sisi_j)
+			elif m.rng.randf() < lerpf(0.02, 0.7, mutu_j) * dt:
+				var arah_j: Vector3 = (p.facing + sisi_j * 0.7).normalized()
+				# hanya menyodok bila ruang di belakang lawan benar-benar lega
+				if m.openness(pos + arah_j * 4.2, p.team) > 2.2 and absf(pos.z + arah_j.z * 4.2) < m.HZ - 1.0:
+					if m.jurus_sodok(p, arah_j):
+						p.move_dir = arah_j
+						p.sprinting = true
+						p.arah_ai = arah_j
+						return
 		# lawan menyerbu dari depan: gocek
 		if d < 2.1 and -n.dot(p.facing) > 0.45 and p.gocek_cool <= 0.0 and p.stamina > 0.3 and m.state == "play":
 			if m.rng.randf() < lerpf(0.3, 3.0, m.mutu(p, "gocek")) * dt and o.velocity.dot(n) > 1.2:

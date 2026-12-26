@@ -249,9 +249,19 @@ Android SDK, dan upload key rilis milik IHSAN untuk hasil yang bisa submit.
 AAB bertanda tangan debug keystore hanya bukti jalur dan TIDAK BISA
 disubmit ke Play.
 
-Status bukti jalur di VM ini dicatat di inventaris mandat dan laporan paket
-ini. Bila AAB debug belum terbukti, jangan mengklaim jalur AAB beres hanya
-karena presetnya ada.
+Status bukti jalur di VM ini, dicoba 26 Desember 2026: template ekspor
+Godot 4.5.1 dan Android build template berhasil dipasang di salinan uji,
+preset Android Play AAB terbaca Godot dan memicu Gradle build, tetapi
+Gradle daemon di VM ini selalu mati sebelum menjawab kliennya, pesan
+persisnya Could not receive a message from the daemon. Ini batas sandbox
+VM yang sama dengan yang sudah tercatat untuk build Android lain, bukan
+kesalahan preset. Jadi AAB debug BELUM terbukti terbentuk, target_sdk 36
+belum terbukti di hasil nyata, dan jalur AAB jangan diklaim beres hanya
+karena presetnya ada. Bukti berikutnya yang masuk akal: jalankan preset
+yang sama di CI GitHub atau di komputer biasa dengan Android SDK, lalu
+periksa targetSdkVersion hasil AAB dan uji pasang di HP. Workflow CI baru
+untuk itu menunggu pemasangan dari akun berscope workflow, sama seperti
+workflow iOS.
 
 ## Langkah submit persis sesudah akun ada
 

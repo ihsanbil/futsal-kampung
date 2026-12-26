@@ -1,14 +1,17 @@
-# FUTSAL 27 online: akun, save awan, dan ruang kode
+# FUTSAL 27 online: akun, save awan, ruang kode, dan chat tersaring
 
-Dokumen rencana dan keadaan nyata per 26 Desember 2026. Server prototipe ada
-di `server-online/` dan tes lokalnya lulus, tetapi belum ada yang di-deploy,
-belum ada surat sungguhan terkirim, dan game belum tersambung ke server ini.
-Jangan mengklaim online sudah jalan di HP pemain sebelum uji dua HP jaringan
-berbeda terbukti.
+Dokumen rencana dan keadaan nyata per 26 Desember 2026. Server ada di
+`server-online/`, game sudah tersambung ke protokolnya, dan tes lokal server
+serta tes integrasi dua klien Godot melawan server lokal penangkap surat uji
+lulus. Tetapi belum ada yang di-deploy ke Altare, belum ada surat sungguhan
+terkirim, dan alamat server di game masih contoh `.invalid` yang jelas belum
+aktif. Jangan mengklaim online sudah jalan di HP pemain sebelum deploy,
+layanan email, dan uji dua HP jaringan berbeda terbukti.
 
 Keputusan yang berlaku dari IHSAN: online memakai akun supaya save pemain
 tersimpan, akun di server kita sendiri bukan penyedia login luar, dan email
-wajib asli terverifikasi kepemilikannya. Pemain harus aman: tanpa chat bebas,
+wajib asli terverifikasi kepemilikannya. Pemain harus aman: chat global dan
+chat ruang teman disaring server, tanpa chat pribadi antar orang asing,
 tanpa nama asli, tanpa nomor HP, tanpa tanggal lahir.
 
 ## Tahapan dan syarat masuk serta berhenti
@@ -31,7 +34,8 @@ uji dua perangkat. Perbaiki dulu, jangan ditambal janji.
 Isi: pemain yang sudah masuk membuat ruang kode enam digit sekali pakai,
 temannya memasukkan kode, lalu laga berjalan lewat WebSocket dengan tuan
 rumah menghitung laga seperti mabar LAN sekarang. Protokol laga versi 10
-wajib sama di kedua HP.
+wajib sama di kedua HP. Chat ruang teman berjalan di kendali teks WebSocket
+yang sama dan kena saringan yang sama dengan chat global.
 
 Syarat masuk: tahap 1 terbukti di dua HP jaringan berbeda, dan integrasi
 Godot memakai protokol persis di `server-online/README.md`. Syarat berhenti:
@@ -39,6 +43,48 @@ ping dan putus sambung membuat laga tidak layak dimainkan pada jaringan
 seluler biasa, atau tuan rumah bisa curang dengan cara yang merusak
 kepercayaan pemain. Ruang kode antar teman yang saling kenal risikonya lebih
 kecil daripada matchmaking orang asing, jadi tahap ini duluan.
+
+### Fondasi chat global bersama tahap 1 dan 2
+
+Keputusan IHSAN 26 Desember 2026: chat global dibangun fondasinya bersama
+akun dan ruang online supaya pemain bisa berinteraksi, dengan keamanan anak
+sebagai syarat utama. Ini bukan chat bebas tanpa pagar:
+
+- Hanya akun email terverifikasi yang sudah masuk yang bisa membaca dan
+  menulis. Nama tampil username saja; email tidak pernah tampil atau
+  dikirim ke klien lain.
+- Server menyaring kata kasar Bahasa Indonesia dan variasinya (huruf
+  berulang, pemisah antar huruf, leet sederhana), tautan, nomor HP
+  Indonesia, alamat email, dan ajakan pindah aplikasi chat lain. Pesan
+  kena saring tidak tampil ke pemain lain dan tidak disimpan; pengirim
+  diberi tahu pesannya ditahan tanpa menyebut kata atau pola persis yang
+  kena, supaya saringan tidak gampang diakali dari umpan baliknya.
+- Batas panjang 200 karakter, jeda antar pesan, batas per menit, pesan
+  berulang sama ditahan, dan bisu sementara otomatis untuk spam atau
+  pesan tertahan berulang.
+- Tiap pesan bisa dilaporkan dan pengirimnya diblokir dari layar chat.
+  Blokir berlaku chat global, chat ruang, dan undangan ruang: yang
+  diblokir tidak bisa gabung ruang pembuat yang memblokirnya dan
+  sebaliknya sejauh server tahu.
+- Moderasi dipegang IHSAN sendiri pada tahap ini, lewat alat admin
+  sederhana membisukan, membuka bisu, menonaktifkan, dan mengaktifkan
+  akun, dilindungi token admin dari variabel lingkungan. Belum ada
+  moderator lain dan belum ada janji jam tanggap; itu keputusan IHSAN
+  sebelum chat dibuka ke pemain sungguhan.
+- Tidak ada chat pribadi antar orang asing pada tahap ini, dan itu
+  keputusan keamanan anak yang disengaja. Yang ada chat global yang
+  terlihat semua pemain terdaftar dan chat ruang teman yang masuk pakai
+  kode. Chat pribadi hanya boleh dipertimbangkan sesudah moderasi dan
+  aturan komunitas terbukti jalan, bukan karena fitur ini mudah dibuat.
+- Saringan kata tidak pernah sempurna. Karena itu lapor, blokir, bisu
+  otomatis, dan alat admin adalah bagian fondasi, bukan tambahan nanti.
+  Daftar kata saringan awal wajib ditinjau IHSAN sebelum dibuka.
+
+Syarat membuka chat ke pemain sungguhan: aturan komunitas tertulis dan
+disetujui IHSAN, kebijakan privasi menyebut chat, token admin terpasang di
+lingkungan server, dan ada kebiasaan memeriksa laporan. Syarat berhenti:
+laporan tidak diperiksa, saringan bocor berulang untuk kata yang sama, atau
+chat dipakai mengajak anak pindah aplikasi lain tanpa tertahan.
 
 ### Tahap 3: uji tertutup
 
@@ -54,9 +100,10 @@ layanan gratis terlampaui tanpa keputusan IHSAN soal membayar.
 ### Tahap 4: matchmaking
 
 Isi: cari lawan otomatis tanpa kode. Ini tahap paling berisiko untuk anak
-karena mempertemukan orang asing, jadi tidak ada chat bebas, tidak ada nama
-asli, username disaring, dan ada tombol laporkan serta blokir sebelum tahap
-ini dibuka.
+karena mempertemukan orang asing, jadi chat tetap hanya yang tersaring
+server, tidak ada chat pribadi orang asing, tidak ada nama asli, username
+disaring, dan lapor serta blokir yang sudah ada wajib terbukti dipakai
+sebelum tahap ini dibuka.
 
 Syarat masuk: uji tertutup bersih, aturan main adil dan putus sambung sudah
 diputuskan, kapasitas server terbukti pada beban uji, dan IHSAN menyetujui
@@ -156,9 +203,10 @@ luar Altare sejak hari pertama produksi, diuji pulihnya, bukan hanya dibuat.
 - Ganti PIN sesudah masuk wajib PIN lama dan mencabut sesi perangkat lain.
 - Hapus akun sesudah masuk dengan konfirmasi PIN menghapus akun, email,
   sesi, dan save.
-- Tidak ada chat bebas, tidak ada kolom nama asli, nomor HP, atau tanggal
-  lahir. Username adalah satu satunya identitas yang terlihat pemain lain,
-  jadi layar daftar wajib mengingatkan jangan memakai nama asli.
+- Tidak ada kolom nama asli, nomor HP, atau tanggal lahir. Username adalah
+  satu satunya identitas yang terlihat pemain lain, jadi layar daftar wajib
+  mengingatkan jangan memakai nama asli. Chat global dan chat ruang
+  disaring server; tidak ada chat pribadi antar orang asing.
 
 ### Pengiriman email: pilihan dan langkah IHSAN
 
@@ -269,8 +317,15 @@ menyuruh memperbarui game.
 
 Data yang disimpan server: username, email, hash PIN, status verifikasi
 email, hash kode verifikasi dan reset yang belum dipakai, hash token sesi,
-save permainan, dan waktu pembuatan akun serta pembaruan save. Tidak ada
-nama asli, nomor HP, tanggal lahir, lokasi, kontak, atau isi chat. Email
+save permainan, waktu pembuatan akun serta pembaruan save, daftar blokir,
+status bisu dan nonaktif, dan laporan moderasi terbatas. Tidak ada nama
+asli, nomor HP, tanggal lahir, lokasi, atau kontak. Isi chat global hanya
+50 pesan terakhir di memori server untuk pemain yang baru masuk, tidak
+ditulis ke basis data dan hilang saat server restart; chat ruang tidak
+disimpan sama sekali. Pesan yang dilaporkan disalin ke laporan moderasi
+supaya pengelola bisa menilai, disimpan maksimal 30 hari dan maksimal 500
+laporan terbaru, lalu dipangkas otomatis. Itu bukan arsip chat selamanya.
+Pesan kena saringan tidak diteruskan dan tidak disimpan. Email
 hanya untuk verifikasi dan pemulihan PIN, tidak ditampilkan pemain lain,
 tidak untuk promosi, dan ikut terhapus saat akun dihapus. Sesi kedaluwarsa
 30 hari. Kode surat kedaluwarsa 15 menit dan hangus sesudah dipakai. Akun
@@ -285,14 +340,17 @@ akun sekarang menjadi mengumpulkan email dan data permainan yang tersimpan
 di server. Itu pekerjaan rilis yang menunggu keputusan IHSAN, dicatat di
 `docs/PLAYSTORE.md` dan `docs/IOS.md` sebagai keadaan sebelum online.
 
-Penyalahgunaan yang ditahan prototipe: tebak PIN dan kode dengan batas dan
-jeda, panen username dan email dengan galat generik dan batas daftar,
-ruang kode ditebak dengan kode sekali pakai dan batas gabung, orang ketiga
-ditolak, pesan besar dan terlalu cepat diputus, save raksasa dan koin
-melonjak ditolak, dan tidak ada endpoint admin publik. Yang belum ditahan:
-username kasar yang lolos pola huruf, akun ganda dengan banyak email, dan
-kecurangan tuan rumah. Saringan kata username dan aturan akun ganda wajib
-diputuskan sebelum uji tertutup yang lebih luas.
+Penyalahgunaan yang ditahan: tebak PIN dan kode dengan batas dan jeda,
+panen username dan email dengan galat generik dan batas daftar, ruang kode
+ditebak dengan kode sekali pakai dan batas gabung, orang ketiga ditolak,
+pesan besar dan terlalu cepat diputus, save raksasa dan koin melonjak
+ditolak, kata kasar dan kontak pribadi di chat ditahan saringan, spam chat
+dibatasi dan dibisukan otomatis, pemain bisa lapor dan blokir, dan endpoint
+admin hanya hidup bila token admin terpasang di variabel lingkungan. Yang
+belum ditahan: username kasar yang lolos pola huruf, akun ganda dengan
+banyak email, kata kasar baru yang belum ada di daftar saringan, dan
+kecurangan tuan rumah. Saringan kata username, daftar kata chat, dan aturan
+akun ganda wajib diputuskan sebelum uji tertutup yang lebih luas.
 
 ## Operasional dan biaya
 
@@ -347,3 +405,8 @@ resmi saat itu.
    dibatasi.
 8. Batas hadiah koin laga online dan syarat peringkat, sebelum matchmaking
    dan peringkat dibuka.
+9. Aturan komunitas chat: kata dan perilaku yang dilarang, hukuman
+   bertingkat dari bisu sementara sampai nonaktif permanen, siapa
+   memoderasi selain IHSAN, jam memeriksa laporan, dan usia minimum
+   pemain chat. Fondasi teknisnya sudah jalan lokal, aturan mainnya belum
+   diputuskan dan chat belum dibuka ke pemain sungguhan.

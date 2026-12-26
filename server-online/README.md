@@ -21,6 +21,10 @@ Isi variabel lingkungan di panel Altare, jangan di repo:
   percobaan per alamat membaca `X-Forwarded-For`. Alamat hanya di-hash di
   memori untuk batas laju, tidak pernah ditulis ke log.
 - `DATA_FILE`: jalur berkas lokal bila tanpa Postgres.
+- `ADMIN_TOKEN`: token alat admin chat dan moderasi, dibuat IHSAN sendiri
+  sebagai nilai acak panjang dan hanya diisi di panel lingkungan server.
+  Tanpa variabel ini endpoint admin menjawab 404 seolah tidak ada. Token
+  tidak pernah di repo, APK, atau log.
 - `MAIL_API_URL`, `MAIL_API_KEY`, `MAIL_FROM`: pengirim surat generik HTTPS.
   Untuk Resend isi `MAIL_API_URL=https://api.resend.com/emails`,
   `MAIL_FROM=FUTSAL 27 <akun@haqstudio.my.id>` sesudah domain terverifikasi
@@ -53,12 +57,22 @@ berlaku 30 hari, disimpan server hanya sebagai hash SHA-256.
 | `POST /v1/rooms` | - | `201 {"code":"123456","roomToken","role":"host","expiresAt":ms}` | `401 belum_masuk`, `503 ruang_penuh` |
 | `POST /v1/rooms/join` | `{"code":"123456"}` | `200 {"roomToken","role":"guest"}` | `404 kode_tidak_ditemukan` (sama untuk kode salah, kedaluwarsa, sudah berpasangan), `429` |
 | `POST /v1/account/delete` | `{"pin":"..."}` | `200 {"ok":true}` | `401 pin_salah` |
+| `POST /v1/chat/report` | `{"messageId":"..."}` wajib masuk | `200 {"ok":true}` | `404 pesan_tidak_ditemukan`, `429` |
+| `GET /v1/chat/blocks` | - wajib masuk | `200 {"blocked":[username]}` | `401 belum_masuk` |
+| `POST /v1/chat/block` | `{"username":"..."}` wajib masuk | `200 {"ok":true}` selalu | `401 belum_masuk` |
+| `POST /v1/chat/unblock` | `{"username":"..."}` wajib masuk | `200 {"ok":true}` selalu | `401 belum_masuk` |
+| `GET /v1/admin/reports` | header `Authorization: Bearer <ADMIN_TOKEN>` | `200 {"reports":[...]}` | `404` bila token admin tidak terpasang, `401 admin_tidak_sah`, `429` |
+| `POST /v1/admin/mute` | `{"username":"...","menit":60}` token admin | `200 {"ok":true,"mutedUntil":ms}` | sama seperti di atas |
+| `POST /v1/admin/unmute` | `{"username":"..."}` token admin | `200 {"ok":true}` | sama seperti di atas |
+| `POST /v1/admin/disable` | `{"username":"..."}` token admin | `200 {"ok":true}` sesi dicabut | sama seperti di atas |
+| `POST /v1/admin/enable` | `{"username":"..."}` token admin | `200 {"ok":true}` | sama seperti di atas |
 
 Aturan akun dan save:
 
 - Username 3 sampai 20 karakter, hanya `a-z 0-9 _`, disimpan huruf kecil.
   Nama cadangan seperti `admin` ditolak. Tidak ada email, nomor HP, nama
-  asli, atau tanggal lahir. Tidak ada chat bebas.
+  asli, atau tanggal lahir. Chat global dan chat ruang disaring server,
+  tidak ada chat pribadi antar orang asing.
 - PIN 6 sampai 12 digit, bukan urutan lurus dan bukan digit sama semua,
   atau kata sandi 8 sampai 64 karakter tanpa spasi dengan minimal satu
   huruf dan satu digit. Kolom kirim tetap bernama `pin`. Di-hash scrypt
@@ -104,8 +118,15 @@ Server menjawab `{"type":"hello","role":"host"|"guest","paired":bool}` lalu
   pesan. Potret tuan rumah sekitar 201 bait dan kiriman stik tamu masuk
   jalur ini. Server tidak menyimpan dan tidak membaca isi biner.
 - Kendali JSON dari klien yang dikenal hanya `{"type":"ping"}` dijawab
-  `{"type":"pong"}`, `{"type":"ready"}` diteruskan ke pasangan, dan
-  `{"type":"bye"}` diteruskan lalu ruang ditutup. Format lain menutup
+  `{"type":"pong"}`, `{"type":"ready"}` diteruskan ke pasangan,
+  `{"type":"bye"}` diteruskan lalu ruang ditutup, dan chat ruang
+  `{"type":"chat","teks":"..."}` yang disaring server sama seperti chat
+  global. Chat ruang yang lolos diteruskan ke pasangan sebagai
+  `{"type":"chat","id","username","teks","waktu","ruang":"ruang"}` dan
+  pengirim menerima `{"type":"chat_terkirim","id"}`. Yang ditahan hanya
+  menerima `{"type":"chat_ditahan"}`, terlalu cepat menerima
+  `{"type":"chat_terlalu_cepat","tungguDetik":N}`, dan yang dibisukan
+  menerima `{"type":"chat_dibisukan","sampai":ms}`. Format lain menutup
   koneksi dengan kode 1003.
 - Server bisa mengirim `{"type":"peer_left"}`, `{"type":"room_expired"}`,
   dan `{"type":"room_closed"}`.
@@ -118,9 +139,69 @@ Server menjawab `{"type":"hello","role":"host"|"guest","paired":bool}` lalu
 - Putus di tengah laga menutup ruang pada tahap ini. Sambung ulang laga
   adalah tahap berikutnya di `docs/ONLINE.md`, bukan perilaku diam diam.
 
+## Protokol WebSocket chat global
+
+Sambung ke `wss://<host>/v1/ws/chat`. Pesan pertama wajib kendali JSON auth
+dalam 5 detik, token tidak masuk URL:
+
+```json
+{"type":"auth","sessionToken":"..."}
+```
+
+Hanya akun email terverifikasi yang sudah masuk dan tidak dinonaktifkan
+yang diterima; selain itu koneksi ditutup 1008. Server mengirim
+`{"type":"riwayat","pesan":[...]}` berisi maksimal 50 pesan global terakhir
+dari memori, tanpa pesan dari pemain yang diblokir salah satu arah. Klien
+mengirim `{"type":"chat","teks":"..."}` maksimal 200 karakter atau
+`{"type":"ping"}`. Pesan lolos disiarkan ke semua pemain chat yang tidak
+saling memblokir sebagai
+`{"type":"chat","id","username","teks","waktu","ruang":"global"}`.
+Nama tampil hanya username; email tidak pernah dikirim ke klien lain.
+
+Saringan server menahan kata kasar Bahasa Indonesia dan variasinya (huruf
+berulang, pemisah antar huruf, leet sederhana), tautan, nomor HP Indonesia,
+alamat email, dan ajakan pindah aplikasi chat lain. Pesan tertahan tidak
+disiarkan, tidak disimpan, dan pengirim hanya menerima pemberitahuan
+generik `chat_ditahan` tanpa kata atau pola yang kena. Batas laju jeda
+1,5 detik antar pesan dan maksimal 6 pesan per menit, pesan berulang sama
+dalam 60 detik ditahan, dan tiga pelanggaran dalam 5 menit memicu bisu
+otomatis 5 menit yang berlaku chat global dan chat ruang. Blokir
+menyembunyikan pesan dua arah dan menolak gabung ruang kode dua arah dengan
+galat generik `kode_tidak_ditemukan`.
+
+Riwayat chat global hanya di memori dan hilang saat server restart.
+Laporan moderasi menyimpan salinan pesan yang dilaporkan, username
+pelapor dan terlapor, dan waktunya, dipangkas otomatis sesudah 30 hari dan
+maksimal 500 laporan. Akun yang dihapus ikut menghapus blokir dan laporan
+yang melibatkannya.
+
+## Alat admin dari terminal
+
+Token admin dibuat IHSAN sendiri, diisi sebagai `ADMIN_TOKEN` di panel
+lingkungan Altare, dan tidak dikirim lewat chat atau commit. Dari terminal
+IHSAN sendiri, dengan token dibaca dari variabel lingkungan shell supaya
+tidak tertulis di riwayat perintah sebagai teks biasa bila shell diatur
+begitu:
+
+```bash
+export FUTSAL_ADMIN_TOKEN='isi token admin dari tempat simpan rahasia IHSAN'
+export FUTSAL_SERVER='https://alamat-server-online'
+# Lihat laporan moderasi terbaru
+curl -s -H "Authorization: Bearer $FUTSAL_ADMIN_TOKEN" "$FUTSAL_SERVER/v1/admin/reports"
+# Bisukan 60 menit, lalu buka lagi
+curl -s -X POST -H "Authorization: Bearer $FUTSAL_ADMIN_TOKEN" -H 'Content-Type: application/json' -d '{"username":"pemain_a","menit":60}' "$FUTSAL_SERVER/v1/admin/mute"
+curl -s -X POST -H "Authorization: Bearer $FUTSAL_ADMIN_TOKEN" -H 'Content-Type: application/json' -d '{"username":"pemain_a"}' "$FUTSAL_SERVER/v1/admin/unmute"
+# Nonaktifkan akun melanggar (sesi dicabut), lalu aktifkan lagi bila keliru
+curl -s -X POST -H "Authorization: Bearer $FUTSAL_ADMIN_TOKEN" -H 'Content-Type: application/json' -d '{"username":"pemain_a"}' "$FUTSAL_SERVER/v1/admin/disable"
+curl -s -X POST -H "Authorization: Bearer $FUTSAL_ADMIN_TOKEN" -H 'Content-Type: application/json' -d '{"username":"pemain_a"}' "$FUTSAL_SERVER/v1/admin/enable"
+```
+
+Token dibandingkan di server sebagai hash dengan perbandingan waktu tetap,
+percobaan salah dibatasi per alamat, dan token tidak ditulis ke log.
+
 ## Tes
 
-`npm test` menjalankan 14 tes lokal: daftar belum aktif tidak bisa masuk,
+`npm test` menjalankan 21 tes lokal: daftar belum aktif tidak bisa masuk,
 kode verifikasi penangkap surat uji mengaktifkan, kode salah, kedaluwarsa,
 dan dipakai ulang ditolak, batas kirim ulang, masuk, PIN salah dengan jeda
 bertambah dan batas percobaan, sesi dan keluar, simpan muat, klien kedua
@@ -128,8 +209,14 @@ membaca save yang sama, bentrok versi, save terlalu besar dan nilai tidak
 masuk akal, ruang kode berpasangan, kode salah, orang ketiga, pesan hanya
 ke pasangan, batas ukuran dan laju, format tak dikenal, ruang kedaluwarsa,
 lupa PIN lewat kode email uji dengan PIN lama mati dan sesi lama dicabut,
-ganti PIN, hapus akun uji sesudahnya, dan bukti PIN serta token mentah tidak
-ada di berkas simpanan.
+ganti PIN, hapus akun uji sesudahnya, bukti PIN serta token mentah tidak
+ada di berkas simpanan, saringan chat kata kasar variasi tautan nomor HP
+email dan ajakan pindah aplikasi, pesan normal tampil hanya dengan
+username, pesan tertahan tidak tampil ke pemain lain, lapor tercatat,
+blokir menyembunyikan dan menolak gabung ruang, spam dibatasi dan bisu
+otomatis, pesan berulang ditahan, admin token salah ditolak dan benar bisa
+membisukan serta menonaktifkan, dan akun belum terverifikasi tidak bisa
+menulis chat.
 
 Jalur Postgres dibuktikan terhadap Postgres lokal sementara pada
 26 Desember 2026: daftar 201 tanpa sesi, masuk sebelum verifikasi 403,

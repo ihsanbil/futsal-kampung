@@ -6,7 +6,7 @@ config_version=5
 
 config/name="FUTSAL 27"
 config/description="Game futsal 3D 5 lawan 5 untuk Android. Dibuat oleh Bilhaqtech."
-config/version="1.0.3-test"
+config/version="1.0.4-test"
 run/main_scene="res://scenes/pembuka.tscn"
 config/project_settings_override="user://grafis.cfg"
 config/features=PackedStringArray("4.4", "Mobile")

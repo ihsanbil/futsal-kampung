@@ -4,6 +4,7 @@ extends Node
 ## gabung, berkas sesi terenkripsi, dan alamat contoh yang jujur belum aktif.
 
 const OnlineSkrip = preload("res://scripts/online.gd")
+const MabarSkrip = preload("res://scripts/mabar.gd")
 
 var salah := 0
 
@@ -17,6 +18,7 @@ func _ready() -> void:
 	_tes_kanonis_dan_ringkasan()
 	_tes_keputusan_sinkron()
 	_tes_sesi_terenkripsi()
+	_tes_bungkus_biner()
 	await _tes_server_belum_aktif()
 	print("ONLINE: SELESAI, salah %d" % salah)
 	get_tree().quit(1 if salah > 0 else 0)
@@ -133,3 +135,46 @@ func _tes_server_belum_aktif() -> void:
 	klien.queue_free()
 
 
+func _tes_bungkus_biner() -> void:
+	var tim := Data.tim_laga(Data.tim)
+	var salam := MabarSkrip.bungkus_salam(MabarSkrip.VERSI, tim)
+	_cek(salam.size() <= MabarSkrip.B_MAKS, "salam tim muat batas server: %d bait" % salam.size())
+	var b := StreamPeerBuffer.new()
+	b.data_array = salam
+	_cek(b.get_u8() == MabarSkrip.B_SALAM and b.get_u8() == MabarSkrip.VERSI,
+		"salam membawa jenis dan versi protokol 10")
+	var tim_buka := MabarSkrip.rapikan(MabarSkrip.buka_tim(b))
+	_cek(tim_buka["nama"] == tim["nama"] and tim_buka["kode"] == tim["kode"]
+		and tim_buka["pemain"][4]["nama"] == tim["pemain"][4]["nama"]
+		and tim_buka["pemain"][4]["nomor"] == tim["pemain"][4]["nomor"]
+		and tim_buka["jersey"] == tim["jersey"]
+		and tim_buka["taktik"] == tim["taktik"] and tim_buka["gocekan"] == tim["gocekan"],
+		"tim bolak balik biner utuh: %s %s" % [tim_buka["nama"], tim_buka["kode"]])
+	var cfg := {"tim": [tim, tim_buka], "lapangan": "gor", "babak_detik": 180.0, "tim_tamu": 1, "bola": 3}
+	var mulai := MabarSkrip.bungkus_mulai(cfg)
+	_cek(mulai.size() <= MabarSkrip.B_MAKS, "isi laga dua tim muat batas server: %d bait" % mulai.size())
+	var b2 := StreamPeerBuffer.new()
+	b2.data_array = mulai
+	b2.get_u8()
+	var cfg_buka := MabarSkrip.buka_mulai(b2)
+	_cek(cfg_buka["lapangan"] == "gor" and cfg_buka["tim_tamu"] == 1 and cfg_buka["bola"] == 3
+		and absf(float(cfg_buka["babak_detik"]) - 180.0) < 0.01
+		and cfg_buka["tim"][0]["nama"] == tim["nama"],
+		"isi laga bolak balik biner utuh")
+	var b3 := StreamPeerBuffer.new()
+	b3.data_array = MabarSkrip.bungkus_tombol("tendang", true, 0.5)
+	b3.get_u8()
+	_cek(MabarSkrip.buka_tombol(b3) == ["tendang", true, 0.5], "tombol bolak balik biner")
+	var b4 := StreamPeerBuffer.new()
+	b4.data_array = MabarSkrip.bungkus_stik(Vector2(0.5, -0.25), true, Vector2(0.3, 1.2))
+	b4.get_u8()
+	var stik := MabarSkrip.buka_stik(b4)
+	_cek(stik[0].is_equal_approx(Vector2(0.5, -0.25)) and stik[1] and stik[2].is_equal_approx(Vector2(0.3, 1.2)),
+		"stik dan bidikan bolak balik biner")
+	var kabar := MabarSkrip.bungkus_kabar(12.5, "gol", [0, Vector3(1, 2, 3), "Asep"])
+	_cek(kabar.size() <= MabarSkrip.B_MAKS and MabarSkrip.buka_kabar(kabar)[1] == "gol",
+		"kabar laga bolak balik biner: %d bait" % kabar.size())
+	_cek(MabarSkrip.buka_kabar(MabarSkrip.bungkus_kabar(1.0, "chat_bebas", ["halo"])).is_empty(),
+		"kabar di luar daftar ditolak, tidak ada chat bebas")
+	_cek(MabarSkrip.buka_tim(StreamPeerBuffer.new()).is_empty(),
+		"kiriman tim kosong ditolak tanpa error")

@@ -1,6 +1,13 @@
 extends Node
-## Main bareng dua tablet lewat WiFi atau hotspot yang sama, tanpa internet dan tanpa server.
+## Main bareng dua tablet. Dua jalur, satu logika laga:
+## WiFi atau hotspot yang sama lewat ENet, tanpa internet dan tanpa server.
+## Online ruang kode lewat WebSocket ke server kita (server-online/): wajib
+## masuk akun, kode enam digit sekali pakai, biner laga diteruskan server
+## apa adanya ke pasangan saja, maksimal 1024 bait per pesan.
 ## Tuan rumah menghitung seluruh laga. Tamu mengirim stik dan tombol, lalu menerima potret keadaan (tamu.gd).
+## Yang dikirim ke lawan hanya data laga mabar yang sudah ada: tim, isi laga,
+## potret, kabar laga, stik, dan tombol. Save, koin, karier, email, username,
+## dan identitas perangkat tidak pernah dikirim ke lawan.
 
 signal ruang_berubah            # daftar ruang yang ditemukan, atau isi ruang sendiri
 signal tersambung               # tamu diterima tuan rumah
@@ -16,8 +23,24 @@ const PORT := 24814             # laga
 const PORT_CARI := 24815        # pencarian ruang
 const SAPAAN := "FUTSAL-KAMPUNG-CARI"
 const JAWAB := "FUTSAL-KAMPUNG-RUANG"
+## Jenis pesan biner ruang kode. Isinya protokol mabar versi 10 yang sama:
+## salam berisi versi dan tim, potret adalah bungkus tamu.gd apa adanya.
+const B_SALAM := 1
+const B_TERIMA := 2
+const B_TOLAK := 3
+const B_MULAI := 4
+const B_SIAP := 5
+const B_TOMBOL := 6
+const B_STIK := 7
+const B_POTRET := 8
+const B_KABAR := 9
+const B_MAKS := 1024            # batas biner server ruang kode
+const TOMBOL_SAH := ["tendang", "oper", "terobos", "gocek", "gocek_tahan", "gocek_atas", "gocek_bawah", "gocek_kiri", "gocek_kanan", "lari", "jurus", "jurus_tahan",
+	"p_oper", "p_umpan", "p_tembak", "p_terobos", "p_lambung", "p_ganti", "p_kuda", "p_arah", "p_cungkil", "p_terarah", "p_satu_dua", "p_tipu", "lewati_ulangan"]
+const KABAR_SAH := ["suara", "pesan", "sorot", "aksi", "henti", "wasit", "kartu", "sudut", "susunan", "tirai", "gol", "komentar", "amati", "statistik", "selesai", "efek", "kilat"]
 
 var peran := ""                 # "", "tuan", "tamu"
+var jalur := ""                 # "", "wifi", "online"
 var teman_tim := {}             # tuan rumah: tim milik tamu
 var ruang := {}                 # tamu: alamat -> {nama, t}
 var siaran := false             # tuan rumah: suara, pesan, dan aksi laga ikut dikirim
@@ -32,6 +55,16 @@ var _teman := 0                 # id jaringan lawan bicara
 var _cari: PacketPeerUDP = null
 var _t := 0.0
 var _antre_cari := []
+var _ws: WebSocketPeer = null
+var _ws_auth := false           # pesan auth JSON pertama sudah terkirim
+var _ws_paired := false
+var _ws_salam := false
+var _ws_sengaja := false        # kita sendiri yang menutup, bukan putus
+var _ws_token_ruang := ""
+var _ws_token_sesi := ""
+var _ping_t := 0.0
+var _potret_kirim_terakhir := 0
+var _stik_kirim_terakhir := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -55,6 +88,7 @@ func buat() -> bool:
 		return false
 	multiplayer.multiplayer_peer = e
 	peran = "tuan"
+	jalur = "wifi"
 	_cari = PacketPeerUDP.new()
 	if _cari.bind(PORT_CARI) != OK:
 		# ruangnya tidak akan ditemukan pencarian teman; gagal yang rapi
@@ -65,6 +99,7 @@ func buat() -> bool:
 
 func cari() -> bool:
 	tutup()
+	jalur = "wifi"
 	_cari = PacketPeerUDP.new()
 	_cari.set_broadcast_enabled(true)
 	if _cari.bind(0) != OK:
@@ -81,15 +116,25 @@ func gabung(alamat: String) -> bool:
 		return false
 	multiplayer.multiplayer_peer = e
 	peran = "tamu"
+	jalur = "wifi"
 	return true
 
 func tutup() -> void:
+	_tutup_ws(true)
 	_tutup_cari()
 	_lepas()
 	ruang.clear()
 
 func _lepas() -> void:
 	siaran = false
+	jalur = ""
+	_ws_auth = false
+	_ws_paired = false
+	_ws_salam = false
+	_ws_token_ruang = ""
+	_ws_token_sesi = ""
+	_potret_kirim_terakhir = 0
+	_stik_kirim_terakhir = 0
 	_teman = 0
 	teman_tim = {}
 	stik_tamu = Vector3.ZERO
@@ -112,8 +157,10 @@ func _tutup_cari() -> void:
 func _selesai(sebab: String) -> void:
 	if peran == "":
 		return
+	_tutup_ws(false)
 	_lepas.call_deferred()
 	peran = ""
+	jalur = ""
 	putus.emit(sebab)
 
 func _masuk(id: int) -> void:
@@ -148,6 +195,8 @@ func alamat() -> PackedStringArray:
 	return out
 
 func _process(dt: float) -> void:
+	if _ws != null:
+		_poll_ws(dt)
 	# koneksi tersendat jangan membekukan laga: stik tamu basi dikosongkan,
 	# tamu diberi tahu potretnya berhenti, sebelum timeout ENet yang lama itu
 	var kini_ms := Time.get_ticks_msec()
@@ -224,8 +273,7 @@ func _lapor_siap() -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _tombol(n: String, turun: bool, lama: float) -> void:
-	if peran == "tuan" and multiplayer.get_remote_sender_id() == _teman and n in ["tendang", "oper", "terobos", "gocek", "gocek_tahan", "gocek_atas", "gocek_bawah", "gocek_kiri", "gocek_kanan", "lari", "jurus", "jurus_tahan",
-			"p_oper", "p_umpan", "p_tembak", "p_terobos", "p_lambung", "p_ganti", "p_kuda", "p_arah", "p_cungkil", "p_terarah", "p_satu_dua", "p_tipu", "lewati_ulangan"]:
+	if peran == "tuan" and multiplayer.get_remote_sender_id() == _teman and n in TOMBOL_SAH:
 		tombol.emit(n, turun, clampf(lama, 0.0, 5.0))
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
@@ -238,15 +286,33 @@ func _stik(arah: Vector2, lari: bool, bidik: Vector2) -> void:
 		_stik_terakhir = Time.get_ticks_msec()
 
 func lapor_siap() -> void:
-	if peran == "tamu":
+	if peran != "tamu":
+		return
+	if jalur == "online":
+		_kirim_biner(PackedByteArray([B_SIAP]))
+	else:
 		_lapor_siap.rpc_id(1)
 
 func kirim_tombol(n: String, turun: bool, lama := 0.0) -> void:
-	if ada_teman():
+	if not ada_teman():
+		return
+	if jalur == "online":
+		_kirim_biner(bungkus_tombol(n, turun, lama))
+	else:
 		_tombol.rpc_id(1, n, turun, lama)
 
 func kirim_stik(arah: Vector3, lari: bool, bidik: Vector2) -> void:
-	if ada_teman():
+	if not ada_teman():
+		return
+	if jalur == "online":
+		# Batas server 90 pesan per detik: stik online 30 kali per detik,
+		# kiriman berikutnya selalu yang terbaru jadi tidak ada yang basi.
+		var kini := Time.get_ticks_msec()
+		if kini - _stik_kirim_terakhir < 33:
+			return
+		_stik_kirim_terakhir = kini
+		_kirim_biner(bungkus_stik(Vector2(arah.x, arah.z), lari, bidik))
+	else:
 		_stik.rpc_id(1, Vector2(arah.x, arah.z), lari, bidik)
 
 # ------------------------------------------------------------------ tuan rumah ke tamu
@@ -272,16 +338,446 @@ func _kabar(t: float, jenis: String, isi: Array) -> void:
 	kabar_masuk.emit(t, jenis, isi)
 
 func mulai_laga(cfg: Dictionary) -> void:
-	if ada_teman():
+	if not ada_teman():
+		return
+	if jalur == "online":
+		_kirim_biner(bungkus_mulai(cfg))
+	else:
 		_mulai.rpc_id(_teman, cfg)
 
 func kirim_potret(isi: PackedByteArray) -> void:
-	if ada_teman():
+	if not ada_teman():
+		return
+	if jalur == "online":
+		# Potret online 30 kali per detik, dihaluskan tamu.gd seperti WiFi
+		# tersendat. Isi potretnya sendiri tidak diubah sama sekali.
+		var kini := Time.get_ticks_msec()
+		if kini - _potret_kirim_terakhir < 33:
+			return
+		_potret_kirim_terakhir = kini
+		var b := PackedByteArray([B_POTRET])
+		b.append_array(isi)
+		_kirim_biner(b)
+	else:
 		_potret.rpc_id(_teman, isi)
 
 func kabar(jenis: String, isi: Array) -> void:
-	if siaran and ada_teman():
+	if not siaran or not ada_teman():
+		return
+	if jalur == "online":
+		_kirim_biner(bungkus_kabar(jam, jenis, isi))
+	else:
 		_kabar.rpc_id(_teman, jam, jenis, isi)
+
+# ------------------------------------------------------------------ online ruang kode
+## Sambung ke ruang kode server. Token ruang dari POST /v1/rooms atau
+## /v1/rooms/join (online.gd), token sesi hanya untuk pesan auth pertama
+## ke server kita sendiri, tidak pernah masuk URL dan tidak ke lawan.
+func sambung_online(peran_baru: String, token_ruang: String, server: String, token_sesi: String) -> bool:
+	tutup()
+	var url := server
+	if url.begins_with("https://"):
+		url = "wss://" + url.trim_prefix("https://")
+	elif url.begins_with("http://"):
+		url = "ws://" + url.trim_prefix("http://")
+	else:
+		return false
+	_ws = WebSocketPeer.new()
+	_ws.inbound_buffer_size = 65536
+	_ws.outbound_buffer_size = 65536
+	if _ws.connect_to_url(url + "/v1/ws") != OK:
+		_ws = null
+		return false
+	peran = peran_baru
+	jalur = "online"
+	_ws_sengaja = false
+	_ws_token_ruang = token_ruang
+	_ws_token_sesi = token_sesi
+	_ping_t = 0.0
+	return true
+
+func online_berpasangan() -> bool:
+	return jalur == "online" and _ws_paired
+
+func _tutup_ws(kirim_bye: bool) -> void:
+	if _ws == null:
+		return
+	_ws_sengaja = true
+	if _ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		if kirim_bye and _ws_auth:
+			_ws.send_text(JSON.stringify({"type": "bye"}))
+		_ws.close(1000, "bye")
+	_ws = null
+	_ws_token_ruang = ""
+	_ws_token_sesi = ""
+
+func _poll_ws(dt: float) -> void:
+	_ws.poll()
+	var keadaan := _ws.get_ready_state()
+	if keadaan == WebSocketPeer.STATE_OPEN:
+		if not _ws_auth:
+			_ws_auth = true
+			_ws.send_text(JSON.stringify({"type": "auth",
+				"sessionToken": _ws_token_sesi, "roomToken": _ws_token_ruang}))
+			_ws_token_ruang = ""
+			_ws_token_sesi = ""
+		_ping_t += dt
+		if _ping_t >= 20.0:
+			# Ruang menunggu dan laga diam tidak boleh diputus server
+			# karena diam 90 detik; ping kendali memang disediakan server.
+			_ping_t = 0.0
+			_ws.send_text(JSON.stringify({"type": "ping"}))
+	if keadaan != WebSocketPeer.STATE_CONNECTING:
+		# Kuras paket dulu sebelum membaca keadaan tertutup, supaya pesan
+		# peer_left atau room_expired yang datang bersama penutupan tidak
+		# tertutup pesan putus generik.
+		while _ws != null and _ws.get_available_packet_count() > 0:
+			var paket := _ws.get_packet()
+			if _ws.was_string_packet():
+				_terima_kendali(paket.get_string_from_utf8())
+			else:
+				_terima_biner(paket)
+	if keadaan == WebSocketPeer.STATE_CLOSED and _ws != null:
+		var kode := _ws.get_close_code()
+		_ws = null
+		if peran != "" and not _ws_sengaja:
+			var sebab := "Sambungan ke server putus. Periksa internet lalu buat ruang baru."
+			if kode == 1008:
+				sebab = "Sambungan diputus server karena terlalu cepat. Buat ruang baru."
+			elif kode == 1009:
+				sebab = "Sambungan diputus server karena pesan terlalu besar. Buat ruang baru."
+			_selesai(sebab)
+
+func _terima_kendali(teks: String) -> void:
+	var d = JSON.parse_string(teks)
+	if typeof(d) != TYPE_DICTIONARY:
+		return
+	match String(d.get("type", "")):
+		"hello":
+			if bool(d.get("paired", false)):
+				_berpasangan()
+		"paired":
+			_berpasangan()
+		"peer_left", "bye":
+			_selesai("Temanmu keluar dari ruang. Laga berhenti.")
+		"room_expired":
+			_selesai("Kode ruang kedaluwarsa. Buat ruang baru lalu beri kode barunya ke temanmu."
+				if not _ws_paired else "Ruang kedaluwarsa. Laga berhenti.")
+		"room_closed":
+			if not _ws_sengaja:
+				_selesai("Ruang ditutup server. Laga berhenti.")
+		"pong", "ready":
+			pass
+
+func _berpasangan() -> void:
+	if _ws_paired:
+		return
+	_ws_paired = true
+	if peran == "tamu" and not _ws_salam:
+		_ws_salam = true
+		_kirim_biner(bungkus_salam(VERSI, Data.tim_laga(Data.tim)))
+	ruang_berubah.emit()
+
+func _kirim_biner(isi: PackedByteArray) -> void:
+	if _ws == null or isi.is_empty():
+		return
+	if isi.size() > B_MAKS:
+		# Server menutup koneksi untuk pesan di atas 1024 bait; pesan
+		# sebesar itu tidak pernah sah dalam protokol ini, jadi dibuang
+		# di sini daripada memutus laga. Isinya tidak dicatat ke log.
+		return
+	if _ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		_ws.send(isi, WebSocketPeer.WRITE_MODE_BINARY)
+
+func _terima_biner(isi: PackedByteArray) -> void:
+	if isi.is_empty() or isi.size() > B_MAKS:
+		return
+	var b := StreamPeerBuffer.new()
+	b.data_array = isi
+	var jenis := b.get_u8()
+	match jenis:
+		B_SALAM:
+			if peran != "tuan":
+				return
+			var versi := b.get_u8() if b.get_available_bytes() >= 1 else -1
+			if versi != VERSI:
+				_kirim_biner(PackedByteArray([B_TOLAK, VERSI]))
+				_selesai("Versi permainan temanmu berbeda. Minta dia memperbarui game, lalu buat ruang baru.")
+				return
+			var tim := buka_tim(b)
+			if tim.is_empty():
+				_selesai("Kiriman temanmu tidak bisa dibaca. Buat ruang baru.")
+				return
+			teman_tim = rapikan(tim)
+			_teman = 1
+			_kirim_biner(PackedByteArray([B_TERIMA, VERSI]))
+			ruang_berubah.emit()
+		B_TERIMA:
+			if peran != "tamu":
+				return
+			var versi := b.get_u8() if b.get_available_bytes() >= 1 else -1
+			if versi != VERSI:
+				_selesai("Versi permainan tuan rumah berbeda. Perbarui game, lalu gabung lagi.")
+				return
+			_teman = 1
+			tersambung.emit()
+			ruang_berubah.emit()
+		B_TOLAK:
+			_selesai("Versi permainan berbeda. Perbarui game di kedua HP, lalu coba lagi.")
+		B_MULAI:
+			if peran != "tamu":
+				return
+			var cfg := buka_mulai(b)
+			if not cfg.is_empty():
+				mulai.emit(cfg)
+		B_SIAP:
+			if peran == "tuan":
+				tamu_siap.emit()
+		B_TOMBOL:
+			if peran != "tuan":
+				return
+			var t := buka_tombol(b)
+			if not t.is_empty():
+				tombol.emit(t[0], t[1], t[2])
+		B_STIK:
+			if peran != "tuan":
+				return
+			var s := buka_stik(b)
+			if s.is_empty():
+				return
+			stik_tamu = Vector3(s[0].x, 0, s[0].y)
+			lari_tamu = s[1]
+			bidik_tamu = s[2]
+			_stik_terakhir = Time.get_ticks_msec()
+		B_POTRET:
+			if peran != "tamu":
+				return
+			_potret_terakhir = Time.get_ticks_msec()
+			potret.emit(isi.slice(1))
+		B_KABAR:
+			if peran != "tamu":
+				return
+			var k := buka_kabar(isi)
+			if not k.is_empty():
+				kabar_masuk.emit(k[0], k[1], k[2])
+
+# ------------------------------------------------------------------ bungkus biner ruang kode
+## Tim dibungkus ringkas supaya salam dan isi laga muat di bawah batas
+## 1024 bait server. Hanya bidang yang dibaca rapikan() yang dikirim;
+## hasil buka_tim tetap melewati rapikan() sebelum dipakai.
+static func _tulis_teks(b: StreamPeerBuffer, t: String, maks: int) -> void:
+	var bait := t.left(maks).to_utf8_buffer()
+	b.put_u8(mini(bait.size(), 255))
+	b.put_data(bait.slice(0, 255))
+
+static func _baca_teks(b: StreamPeerBuffer, maks: int) -> String:
+	if b.get_available_bytes() < 1:
+		return ""
+	var n := mini(b.get_u8(), b.get_available_bytes())
+	if n <= 0:
+		return ""
+	var hasil: Array = b.get_data(n)
+	return (hasil[1] as PackedByteArray).get_string_from_utf8().left(maks)
+
+static func _tulis_warna(b: StreamPeerBuffer, c) -> void:
+	var col := Color("1f5fd1")
+	if c is Color:
+		col = c
+	elif c is String and Color.html_is_valid(c):
+		col = Color(c)
+	b.put_u8(col.r8)
+	b.put_u8(col.g8)
+	b.put_u8(col.b8)
+
+static func _baca_warna(b: StreamPeerBuffer) -> Color:
+	if b.get_available_bytes() < 3:
+		return Color("1f5fd1")
+	return Color8(b.get_u8(), b.get_u8(), b.get_u8())
+
+static func bungkus_tim(b: StreamPeerBuffer, t: Dictionary) -> void:
+	const Skuad = preload("res://scripts/skuad.gd")
+	const Taktik = preload("res://scripts/taktik.gd")
+	const Gaya = preload("res://scripts/gaya.gd")
+	const Selebrasi = preload("res://scripts/selebrasi.gd")
+	_tulis_teks(b, String(t.get("nama", "Tim")), 20)
+	_tulis_teks(b, String(t.get("kode", "TMN")), 4)
+	b.put_u8(clampi(int(t.get("logo_bentuk", 0)), 0, 9))
+	b.put_u8(clampi(int(t.get("logo_isi", 0)), 0, 8))
+	b.put_u8(clampi(int(t.get("motif", 0)), 0, 9))
+	b.put_u8(clampi(int(t.get("gk_motif", 0)), 0, 9))
+	b.put_u16(clampi(int(t.get("benih", 0)), 0, 9999))
+	var hias: Dictionary = t.get("hias", {}) if t.get("hias") is Dictionary else {}
+	for k in ["celana", "kaus", "kilap", "huruf", "logo"]:
+		b.put_u8(clampi(int(hias.get(k, int(k == "logo"))), 0, 2))
+	_tulis_teks(b, String(hias.get("teks", "")), 14)
+	for k in ["jersey", "celana", "kaos", "gk", "logo_warna", "aksen", "gk_celana", "gk_kaos"]:
+		_tulis_warna(b, t.get(k))
+	var taktik: Dictionary = Taktik.sah(t.get("taktik"))
+	b.put_u8(maxi(0, Taktik.FORMASI.keys().find(taktik["formasi"])))
+	for k in ["tekanan", "tempo", "garis", "sudut", "bebas"]:
+		b.put_u8(clampi(int(taktik[k]), 0, 2))
+	b.put_u8(clampi(int(taktik["penendang"]), 0, 99))
+	var gocekan: Dictionary = Gaya.sah(t.get("gocekan"))
+	for k in Gaya.TEMPAT:
+		b.put_u8(maxi(0, Gaya.DAFTAR.keys().find(gocekan[k])))
+	var tampil_kosong: Dictionary = load("res://scripts/rupa.gd").TAMPIL_KOSONG
+	var daftar: Array = t.get("pemain", []) if t.get("pemain") is Array else []
+	var tampil: Array = t.get("tampil", []) if t.get("tampil") is Array else []
+	for i in 5:
+		var p: Dictionary = daftar[i] if i < daftar.size() and daftar[i] is Dictionary else {}
+		_tulis_teks(b, String(p.get("nama", "Pemain %d" % (i + 1))), 14)
+		b.put_u8(clampi(int(p.get("nomor", i + 1)), 1, 99))
+		b.put_u8(Selebrasi.DAFTAR.keys().find(p.get("selebrasi", "")) + 1)
+		var wajah := clampi(int(p.get("wajah", 0)), 0, 1000000)
+		b.put_u8(wajah >> 16 & 255)
+		b.put_u8(wajah >> 8 & 255)
+		b.put_u8(wajah & 255)
+		b.put_u8(clampi(int(p.get("posisi", i)), 0, 4))
+		var mampu: Dictionary = p.get("mampu", {}) if p.get("mampu") is Dictionary else {}
+		b.put_u8(int(not mampu.is_empty()))
+		for k in Skuad.MAMPU:
+			b.put_u8(clampi(int(mampu.get(k, 60)), 20, 99))
+		var d: Dictionary = tampil[i] if i < tampil.size() and tampil[i] is Dictionary else {}
+		for k in tampil_kosong:
+			b.put_8(clampi(int(d.get(k, tampil_kosong[k])), -1, 100))
+
+static func buka_tim(b: StreamPeerBuffer) -> Dictionary:
+	const Skuad = preload("res://scripts/skuad.gd")
+	const Taktik = preload("res://scripts/taktik.gd")
+	const Gaya = preload("res://scripts/gaya.gd")
+	const Selebrasi = preload("res://scripts/selebrasi.gd")
+	if b.get_available_bytes() < 60:
+		return {}
+	var out := {"nama": _baca_teks(b, 20), "kode": _baca_teks(b, 4)}
+	if b.get_available_bytes() < 40:
+		return {}
+	out["logo_bentuk"] = b.get_u8()
+	out["logo_isi"] = b.get_u8()
+	out["motif"] = b.get_u8()
+	out["gk_motif"] = b.get_u8()
+	out["benih"] = b.get_u16()
+	var hias := {}
+	for k in ["celana", "kaus", "kilap", "huruf", "logo"]:
+		hias[k] = b.get_u8()
+	hias["teks"] = _baca_teks(b, 14)
+	out["hias"] = hias
+	for k in ["jersey", "celana", "kaos", "gk", "logo_warna", "aksen", "gk_celana", "gk_kaos"]:
+		out[k] = _baca_warna(b)
+	if b.get_available_bytes() < 30:
+		return {}
+	var formasi := Taktik.FORMASI.keys()
+	out["taktik"] = {"formasi": formasi[clampi(b.get_u8(), 0, formasi.size() - 1)],
+		"tekanan": b.get_u8(), "tempo": b.get_u8(), "garis": b.get_u8(),
+		"sudut": b.get_u8(), "bebas": b.get_u8(), "penendang": b.get_u8()}
+	var gocekan := {}
+	var daftar_gocek := Gaya.DAFTAR.keys()
+	for k in Gaya.TEMPAT:
+		gocekan[k] = daftar_gocek[clampi(b.get_u8(), 0, daftar_gocek.size() - 1)]
+	out["gocekan"] = gocekan
+	var tampil_kosong: Dictionary = load("res://scripts/rupa.gd").TAMPIL_KOSONG
+	var pemain := []
+	var tampil := []
+	for i in 5:
+		if b.get_available_bytes() < 20:
+			return {}
+		var p := {"nama": _baca_teks(b, 14), "nomor": b.get_u8()}
+		var sel := b.get_u8() - 1
+		p["selebrasi"] = Selebrasi.DAFTAR.keys()[sel] if sel >= 0 and sel < Selebrasi.DAFTAR.size() else ""
+		p["wajah"] = b.get_u8() << 16 | b.get_u8() << 8 | b.get_u8()
+		p["posisi"] = b.get_u8()
+		var ada_mampu := b.get_u8() != 0
+		var mampu := {}
+		for k in Skuad.MAMPU:
+			mampu[k] = b.get_u8()
+		if ada_mampu:
+			p["mampu"] = mampu
+		pemain.append(p)
+		var d := {}
+		for k in tampil_kosong:
+			d[k] = b.get_8() if b.get_available_bytes() >= 1 else tampil_kosong[k]
+		tampil.append(d)
+	out["pemain"] = pemain
+	out["tampil"] = tampil
+	return out
+
+static func bungkus_salam(versi: int, tim: Dictionary) -> PackedByteArray:
+	var b := StreamPeerBuffer.new()
+	b.put_u8(B_SALAM)
+	b.put_u8(versi)
+	bungkus_tim(b, tim)
+	return b.data_array
+
+static func bungkus_mulai(cfg: Dictionary) -> PackedByteArray:
+	var b := StreamPeerBuffer.new()
+	b.put_u8(B_MULAI)
+	var tim: Array = cfg.get("tim", [])
+	for i in 2:
+		bungkus_tim(b, tim[i] if i < tim.size() and tim[i] is Dictionary else {})
+	_tulis_teks(b, String(cfg.get("lapangan", "gang")), 16)
+	b.put_float(clampf(float(cfg.get("babak_detik", 180.0)), 30.0, 600.0))
+	b.put_u8(clampi(int(cfg.get("tim_tamu", 1)), 0, 1))
+	b.put_8(clampi(int(cfg.get("bola", -1)), -1, 99))
+	return b.data_array
+
+static func buka_mulai(b: StreamPeerBuffer) -> Dictionary:
+	var tim0 := buka_tim(b)
+	var tim1 := buka_tim(b)
+	if tim0.is_empty() or tim1.is_empty() or b.get_available_bytes() < 7:
+		return {}
+	return {"tim": [tim0, tim1], "lapangan": _baca_teks(b, 16),
+		"babak_detik": b.get_float(), "tim_tamu": b.get_u8(), "bola": b.get_8()}
+
+static func bungkus_tombol(n: String, turun: bool, lama: float) -> PackedByteArray:
+	var b := StreamPeerBuffer.new()
+	b.put_u8(B_TOMBOL)
+	b.put_u8(maxi(0, TOMBOL_SAH.find(n)))
+	b.put_u8(int(turun))
+	b.put_float(clampf(lama, 0.0, 5.0))
+	return b.data_array
+
+static func buka_tombol(b: StreamPeerBuffer) -> Array:
+	if b.get_available_bytes() < 6:
+		return []
+	var i := b.get_u8()
+	if i >= TOMBOL_SAH.size():
+		return []
+	return [TOMBOL_SAH[i], b.get_u8() != 0, clampf(b.get_float(), 0.0, 5.0)]
+
+static func bungkus_stik(arah: Vector2, lari: bool, bidik: Vector2) -> PackedByteArray:
+	var b := StreamPeerBuffer.new()
+	b.put_u8(B_STIK)
+	b.put_float(arah.x)
+	b.put_float(arah.y)
+	b.put_u8(int(lari))
+	b.put_float(bidik.x)
+	b.put_float(bidik.y)
+	return b.data_array
+
+static func buka_stik(b: StreamPeerBuffer) -> Array:
+	if b.get_available_bytes() < 17:
+		return []
+	var arah := Vector2(b.get_float(), b.get_float())
+	var lari := b.get_u8() != 0
+	var bidik := Vector2(b.get_float(), b.get_float())
+	if not arah.is_finite() or not bidik.is_finite():
+		return []
+	return [arah.limit_length(1.0), lari,
+		Vector2(clampf(bidik.x, -1.7, 1.7), clampf(bidik.y, 0.1, 2.4))]
+
+static func bungkus_kabar(t: float, jenis: String, isi: Array) -> PackedByteArray:
+	var b := PackedByteArray([B_KABAR])
+	b.append_array(var_to_bytes([t, jenis, isi]))
+	return b
+
+static func buka_kabar(isi: PackedByteArray) -> Array:
+	var v = bytes_to_var(isi.slice(1))
+	if typeof(v) != TYPE_ARRAY or (v as Array).size() != 3:
+		return []
+	if typeof(v[0]) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(v[0])):
+		return []
+	if String(v[1]) not in KABAR_SAH or typeof(v[2]) != TYPE_ARRAY:
+		return []
+	return [float(v[0]), String(v[1]), v[2]]
 
 # ------------------------------------------------------------------ kiriman luar tidak dipercaya begitu saja
 ## Corak bola kiriman tuan rumah: -1 berarti pakai pilihan sendiri, selain itu nomor corak toko.

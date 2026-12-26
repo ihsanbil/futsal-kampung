@@ -1,5 +1,6 @@
 extends "res://scripts/layar/dasar.gd"
-## Main bareng lewat WiFi atau hotspot: buat ruang, cari ruang, lalu tunggu berdua. Keadaannya di app._mabar.
+## Main bareng dua jalur: WiFi atau hotspot yang sama, dan online ruang
+## kode lewat server kita (wajib masuk akun). Keadaannya di app._mabar.
 
 const Skuad = preload("res://scripts/skuad.gd")
 
@@ -21,19 +22,31 @@ class Pancar extends Control:
 func isi() -> void:
 	var m: Dictionary = app._mabar
 	var langkah: String = m["langkah"]
-	kepala("Main bareng", "Satu WiFi atau hotspot")
+	var online: bool = int(m.get("tab", 0)) == 1
+	kepala("Main bareng", "Ruang kode lewat internet" if online else "Satu WiFi atau hotspot")
+	if langkah in ["", "cari"]:
+		tab(["WiFi / hotspot", "Online pakai kode"], int(m.get("tab", 0)), func(i: int) -> void:
+			m["tab"] = i
+			m["langkah"] = ""
+			m["pesan"] = ""
+			ulang())
 	match langkah:
-		"": _awal()
+		"":
+			if online:
+				_awal_online()
+			else:
+				_awal()
 		"cari": _cari()
+		"kode_tuan": _kode_tuan()
 		_: _ruang(langkah == "tuan")
 	petunjuk([["A", "Pilih"], ["B", "Kembali"]])
 
 func _awal() -> void:
 	var lb := (w - TEPI * 2.0 - 16.0) * 0.5
-	var tg := h - 116.0 - 40.0
+	var tg := h - 152.0 - 40.0
 	for i in 2:
 		var warna: Color = [UI.CABAI, UI.KUNYIT][i]
-		var r := Rect2(TEPI + i * (lb + 16.0), 116, lb, tg)
+		var r := Rect2(TEPI + i * (lb + 16.0), 152, lb, tg)
 		var v := panel(r, "", {"tepi": warna, "tebal": 2.0, "atas": Color(warna.darkened(0.72), 0.86)}, 12)
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
 		var p := Pancar.new()
@@ -67,8 +80,8 @@ func _mulai_cari() -> void:
 
 func _cari() -> void:
 	var lk := minf(420.0, w * 0.34)
-	var tg := h - 116.0 - 40.0
-	var v := panel(Rect2(TEPI, 116, lk, tg), "Mencari ruang", {}, 12)
+	var tg := h - 152.0 - 40.0
+	var v := panel(Rect2(TEPI, 152, lk, tg), "Mencari ruang", {}, 12)
 	var p := Pancar.new()
 	p.custom_minimum_size = Vector2(170, 170)
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -85,7 +98,7 @@ func _cari() -> void:
 	b.pressed.connect(func() -> void: app._gabung_mabar(e.text.strip_edges()))
 	h_.add_child(b)
 	v.add_child(h_)
-	var d := panel(Rect2(TEPI + lk + 16, 116, w - TEPI * 2.0 - lk - 16, tg), "Ruang di sekitarmu", {}, 10)
+	var d := panel(Rect2(TEPI + lk + 16, 152, w - TEPI * 2.0 - lk - 16, tg), "Ruang di sekitarmu", {}, 10)
 	if Mabar.ruang.is_empty():
 		var l := tulisan("Minta temanmu tekan Buat ruang", 21, UI.SAMAR)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -136,7 +149,8 @@ func _ruang(tuan: bool) -> void:
 			v.add_child(l)
 			if tuan:
 				var al := Mabar.alamat()
-				var l2 := tulisan("Alamatmu: %s" % (al[0] if al.size() > 0 else "belum tersambung WiFi"), 17, UI.SAMAR)
+				var l2 := tulisan("Online ruang kode" if Mabar.jalur == "online"
+					else "Alamatmu: %s" % (al[0] if al.size() > 0 else "belum tersambung WiFi"), 17, UI.SAMAR)
 				l2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				v.add_child(l2)
 			v.add_child(sela())
@@ -160,3 +174,139 @@ func _ruang(tuan: bool) -> void:
 	go.disabled = not teman
 	if not teman:
 		go.modulate.a = 0.45
+
+# ------------------------------------------------------------------ online ruang kode
+func _awal_online() -> void:
+	var m: Dictionary = app._mabar
+	if not Online.sudah_masuk():
+		var lebar := minf(820.0, w - TEPI * 2.0)
+		var v := panel(Rect2((w - lebar) * 0.5, 152, lebar, h - 192), "Main online pakai kode", {}, 14)
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.add_child(paragraf("Buat ruang, beri kode enam digit ke temanmu, lalu main dari mana saja. Online wajib masuk akun supaya ruang hanya untuk pemain terdaftar dan tidak ada chat bebas.", 20, UI.SAMAR))
+		if Online.server_belum_aktif():
+			v.add_child(paragraf("Server online belum diaktifkan, jadi ruang kode belum bisa dipakai. Mabar WiFi tetap bisa.", 19, Color("ffc545")))
+		var b := tombol_utama("Masuk / Daftar", "Akun username, email, dan PIN", func() -> void: app.buka_akun("mabar"), 76.0)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		b.custom_minimum_size.x = 420
+		v.add_child(b)
+		return
+	var lb := (w - TEPI * 2.0 - 16.0) * 0.5
+	var tg := h - 152.0 - 40.0
+	for i in 2:
+		var warna: Color = [UI.CABAI, UI.KUNYIT][i]
+		var r := Rect2(TEPI + i * (lb + 16.0), 152, lb, tg)
+		var v := panel(r, "", {"tepi": warna, "tebal": 2.0, "atas": Color(warna.darkened(0.72), 0.86)}, 12)
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		var p := Pancar.new()
+		p.warna = warna
+		p.custom_minimum_size = Vector2(minf(190, tg * 0.36), minf(190, tg * 0.36))
+		p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(p)
+		for t in [[["BUAT RUANG KODE", "GABUNG PAKAI KODE"][i], 32, UI.KAIN],
+				[["Kamu jadi tuan rumah, dapat kode enam digit", "Masukkan kode dari temanmu"][i], 19, UI.SAMAR]]:
+			var l := tulisan(t[0], t[1], t[2], t[1] > 20)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(l)
+		v.add_child(sela(0, 6))
+		if i == 0:
+			var b := UI.button("Buat kode", warna, Vector2(240, 58), 23)
+			b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			b.disabled = bool(m.get("sibuk", false))
+			b.pressed.connect(_buat_online)
+			v.add_child(b)
+		else:
+			var baris_ := baris(10)
+			baris_.alignment = BoxContainer.ALIGNMENT_CENTER
+			var e: LineEdit = app._isian("", 6, 190.0, 30)
+			e.placeholder_text = "123456"
+			e.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+			e.alignment = HORIZONTAL_ALIGNMENT_CENTER
+			baris_.add_child(e)
+			var b := UI.button("Gabung", warna, Vector2(150, 58), 23)
+			b.disabled = bool(m.get("sibuk", false))
+			b.pressed.connect(func() -> void: _gabung_online(e.text.strip_edges()))
+			baris_.add_child(b)
+			v.add_child(baris_)
+	if String(m.get("pesan", "")) != "":
+		var l := tulisan(String(m["pesan"]), 19, Color("ff8a70"))
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		taruh(l, Vector2(TEPI, h - 78), Vector2(w - TEPI * 2.0, 34))
+
+func _buat_online() -> void:
+	var m: Dictionary = app._mabar
+	m["sibuk"] = true
+	m["pesan"] = ""
+	ulang()
+	var r := await Online.buat_ruang()
+	m["sibuk"] = false
+	if not is_instance_valid(self):
+		return
+	if r["ok"]:
+		if Mabar.sambung_online("tuan", String(r["data"].get("roomToken", "")),
+				Online.server, Online.token_sesi()):
+			m["kode"] = String(r["data"].get("code", ""))
+			m["langkah"] = "kode_tuan"
+			app.show_screen("mabar")
+			return
+		m["pesan"] = "Tidak bisa menyambung ke server ruang. Periksa internet lalu coba lagi."
+	elif String(r["error"]) == "belum_masuk":
+		app.buka_akun("mabar")
+		app.toast(Online.pesan_galat("belum_masuk"))
+		return
+	else:
+		m["pesan"] = Online.pesan_galat(String(r["error"]))
+	ulang()
+
+func _gabung_online(kode: String) -> void:
+	var m: Dictionary = app._mabar
+	if kode.length() != 6 or not kode.is_valid_int():
+		m["pesan"] = "Kode ruang enam digit angka dari temanmu."
+		ulang()
+		return
+	m["sibuk"] = true
+	m["pesan"] = ""
+	ulang()
+	var r := await Online.gabung_ruang(kode)
+	m["sibuk"] = false
+	if not is_instance_valid(self):
+		return
+	if r["ok"]:
+		if Mabar.sambung_online("tamu", String(r["data"].get("roomToken", "")),
+				Online.server, Online.token_sesi()):
+			m["kode"] = kode
+			m["langkah"] = "tamu"
+			app.show_screen("mabar")
+			return
+		m["pesan"] = "Tidak bisa menyambung ke server ruang. Periksa internet lalu coba lagi."
+	elif String(r["error"]) == "belum_masuk":
+		app.buka_akun("mabar")
+		app.toast(Online.pesan_galat("belum_masuk"))
+		return
+	else:
+		m["pesan"] = Online.pesan_galat(String(r["error"]))
+	ulang()
+
+func _kode_tuan() -> void:
+	var m: Dictionary = app._mabar
+	var lebar := minf(860.0, w - TEPI * 2.0)
+	var v := panel(Rect2((w - lebar) * 0.5, 116, lebar, h - 156), "Kode ruangmu", {}, 14)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	var kode := String(m.get("kode", ""))
+	var besar := tulisan(kode.left(3) + " " + kode.right(3) if kode.length() == 6 else kode, 118, UI.KAIN, true)
+	besar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(besar)
+	var info := paragraf("Beri kode ini ke temanmu. Kode berlaku 5 menit, hanya bisa dipakai sekali, dan orang ketiga tidak bisa masuk.", 20, UI.SAMAR)
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(info)
+	var tunggu := tulisan("Temanmu tersambung, menunggu timnya..." if Mabar.online_berpasangan()
+		else "Menunggu temanmu memasukkan kode...", 21, UI.DAUN)
+	tunggu.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(tunggu)
+	var batal := UI.button("Batalkan ruang", Color.WHITE, Vector2(260, 56), 20)
+	batal.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	batal.pressed.connect(func() -> void:
+		Mabar.tutup()
+		m["langkah"] = ""
+		m["kode"] = ""
+		ulang())
+	v.add_child(batal)

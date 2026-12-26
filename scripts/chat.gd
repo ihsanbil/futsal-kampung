@@ -303,7 +303,8 @@ func _process(dt: float) -> void:
 			_auth = true
 			# Token sesi hanya di pesan auth pertama ke server kita
 			# sendiri, tidak masuk URL dan tidak ke pemain lain.
-			_ws.send_text(JSON.stringify({"type": "auth", "sessionToken": Online.token_sesi()}))
+			_ws.send_text(JSON.stringify({"type": "auth", "sessionToken": Online.token_sesi(),
+				"aturanChat": true}))
 		_ping_t += dt
 		if _ping_t >= 20.0:
 			_ping_t = 0.0

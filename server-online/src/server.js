@@ -408,6 +408,18 @@ export async function createApp(overrides = {}) {
   // laju, pengulangan, dan bisu otomatis sama di dua duanya. Pesan kena
   // saringan tidak diteruskan dan tidak disimpan; pengirim hanya menerima
   // pemberitahuan generik tanpa kata atau pola yang kena.
+  // Klien lama (APK 1.0.8) tidak mengenal tipe penolakan baru dan
+  // membuangnya diam diam, pesan hilang tanpa penjelasan. Klien baru
+  // menandai auth dengan aturanChat, klien lama menerima tipe lama
+  // yang dikenalnya supaya penolakan tetap tampil di layar.
+  function hasilUntukKlien(hasil, dukungAturan) {
+    if (dukungAturan) return hasil;
+    if (hasil.type === "chat_aturan_belum_disetujui")
+      return { type: "chat_ditahan", alasan: "aturan_belum_disetujui", versi: hasil.versi };
+    if (hasil.type === "chat_dibatasi")
+      return { type: "chat_dibisukan", sampai: hasil.sampai };
+    return hasil;
+  }
   async function prosesChat(account, teksMentah, ruang, platform) {
     const kini = Date.now();
     if (!account.emailVerified || account.disabled) return { type: "chat_ditahan" };
@@ -1226,7 +1238,8 @@ export async function createApp(overrides = {}) {
             ? await store.getAccountById(sesi.accountId) : null;
           if (!akun || !akun.emailVerified || akun.disabled)
             return conn.close(1008, "auth gagal");
-          saya = { conn, accountId: akun.id, username: akun.username, platform: platformSah(sesi.platform) };
+          saya = { conn, accountId: akun.id, username: akun.username, platform: platformSah(sesi.platform),
+            dukungAturan: msg.aturanChat === true };
           chatConns.add(saya);
           clearTimeout(authTimerChat);
           const riwayat = [];
@@ -1260,7 +1273,7 @@ export async function createApp(overrides = {}) {
           if (!akun) return conn.close(1008, "akun tidak ada");
           const hasil = await prosesChat(akun, msg.teks, "teman", saya.platform);
           if (hasil.type !== "chat_terkirim")
-            return conn.sendText(JSON.stringify({ ...hasil, ke }));
+            return conn.sendText(JSON.stringify({ ...hasilUntukKlien(hasil, saya.dukungAturan), ke }));
           const publik = { type: "chat_teman", id: hasil.msg.id,
             dari: akun.username, platform: saya.platform, ke: target.username,
             teks: hasil.msg.teks, waktu: hasil.msg.waktu };
@@ -1279,7 +1292,7 @@ export async function createApp(overrides = {}) {
           if (!akun) return conn.close(1008, "akun tidak ada");
           const hasil = await prosesChat(akun, msg.teks, "global", saya.platform);
           if (hasil.type !== "chat_terkirim")
-            return conn.sendText(JSON.stringify(hasil));
+            return conn.sendText(JSON.stringify(hasilUntukKlien(hasil, saya.dukungAturan)));
           await siarkanChat(hasil.msg);
           return;
         }
@@ -1342,6 +1355,7 @@ export async function createApp(overrides = {}) {
         const akunRuang = await store.getAccountById(side.accountId);
         side.username = akunRuang ? akunRuang.username : side.username || "";
         side.platform = platformSah(s.platform);
+        side.dukungAturan = msg.aturanChat === true;
         clearTimeout(authTimer);
         const lawanHello = room.host === side ? room.guest : room.host;
         if (room.host.conn && room.guest?.conn) room.mulai = true;
@@ -1363,7 +1377,7 @@ export async function createApp(overrides = {}) {
         if (!akun) return conn.close(1008, "akun tidak ada");
         const hasil = await prosesChat(akun, msg.teks, "ruang", side.platform);
         if (hasil.type !== "chat_terkirim")
-          return conn.sendText(JSON.stringify(hasil));
+          return conn.sendText(JSON.stringify(hasilUntukKlien(hasil, side.dukungAturan)));
         conn.sendText(JSON.stringify({ type: "chat_terkirim", id: hasil.id }));
         const p = peer();
         if (p?.conn && !p.conn.closed && !(await diblokirSalahSatu(side.accountId, p.accountId)))

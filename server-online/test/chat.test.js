@@ -48,7 +48,7 @@ async function registerVerified(username) {
   assert.equal(setuju.status, 200, JSON.stringify(setuju.json));
   return ver.json.sessionToken;
 }
-function wsChat(token) {
+function wsChat(token, dukungAturan = true) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(base.replace("http", "ws") + "/v1/ws/chat");
     const queue = [];
@@ -65,14 +65,15 @@ function wsChat(token) {
     });
     ws.closed = new Promise((res) => { ws.onclose = (ev) => res(ev.code); });
     ws.onopen = async () => {
-      ws.send(JSON.stringify({ type: "auth", sessionToken: token }));
+      ws.send(JSON.stringify({ type: "auth", sessionToken: token,
+        ...(dukungAturan ? { aturanChat: true } : {}) }));
       resolve(ws);
     };
     ws.onerror = reject;
   });
 }
-async function chatSiap(token) {
-  const ws = await wsChat(token);
+async function chatSiap(token, dukungAturan = true) {
+  const ws = await wsChat(token, dukungAturan);
   const riwayat = await ws.next();
   assert.equal(riwayat.type, "riwayat");
   return { ws, riwayat: riwayat.pesan };
@@ -305,6 +306,19 @@ test("belum menyetujui aturan tidak bisa menulis, persetujuan tercatat per akun"
   await sleep(150);
   chat.ws.send(JSON.stringify({ type: "chat", teks: "halo semua, sudah setuju" }));
   assert.equal((await chat.ws.next()).type, "chat");
+  chat.ws.close();
+});
+
+test("klien lama tanpa panel aturan menerima penolakan yang dikenalnya, bukan diam", async () => {
+  // Regresi laporan IHSAN 27 Des 2026: APK 1.0.8 membuang tipe
+  // chat_aturan_belum_disetujui karena tidak dikenal, pesan hilang
+  // tanpa penjelasan. Server menjawab chat_ditahan untuk klien lama.
+  const token = await registerBelumSetuju("chat_lama");
+  const chat = await chatSiap(token, false);
+  chat.ws.send(JSON.stringify({ type: "chat", teks: "halo semua" }));
+  const tolak = await chat.ws.next();
+  assert.equal(tolak.type, "chat_ditahan");
+  assert.equal(tolak.alasan, "aturan_belum_disetujui");
   chat.ws.close();
 });
 

@@ -438,7 +438,8 @@ func _poll_ws(dt: float) -> void:
 		if not _ws_auth:
 			_ws_auth = true
 			_ws.send_text(JSON.stringify({"type": "auth",
-				"sessionToken": _ws_token_sesi, "roomToken": _ws_token_ruang}))
+				"sessionToken": _ws_token_sesi, "roomToken": _ws_token_ruang,
+				"aturanChat": true}))
 			_ws_token_ruang = ""
 			_ws_token_sesi = ""
 		_ping_t += dt
@@ -496,7 +497,7 @@ func _terima_kendali(teks: String) -> void:
 			if _chat_menunggu != "":
 				chat_masuk.emit(String(d.get("id", "")), "", _chat_menunggu, Online.platform_saya)
 				_chat_menunggu = ""
-		"chat_ditahan", "chat_terlalu_cepat", "chat_dibisukan":
+		"chat_ditahan", "chat_terlalu_cepat", "chat_dibisukan", "chat_dibatasi", "chat_aturan_belum_disetujui":
 			_chat_menunggu = ""
 			chat_pemberitahuan.emit(Chat.teks_pemberitahuan(String(d.get("type", "")), d))
 		"pong", "ready":

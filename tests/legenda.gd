@@ -59,9 +59,12 @@ func _data() -> void:
 		lokal = lokal and nama.size() == 8 and kode.size() == 8
 	_cek(lokal and L.nama_liga(1) == "Liga Gang" and L.nama_liga(5) == "Liga Nusantara" and String(L.tim(1, 0)["nama"]).begins_with("Gang "), "liga lokal lima tingkat, nama dan kode tim tidak kembar")
 	_cek(naik_terus and L.kuat_tim(1, 0) >= 0.2, "kekuatan tim liga naik bertahap antar tingkat, tingkat pertama tidak terlalu lemah")
+	var asal_nama: Array = L.tim(1, 3)["pemain"].map(func(p: Dictionary) -> String: return String(p["nama"]))
 	var t := L.timku()
 	var nomor: Array = t["pemain"].map(func(p: Dictionary) -> int: return int(p["nomor"]))
-	_cek(t["pemain"].size() == 10 and t["pemain"][4] == L.aku() and nomor.all(func(n: int) -> bool: return nomor.count(n) == 1), "kamu masuk tim di posisimu, nomor tidak kembar")
+	var nama_semua: Array = t["pemain"].map(func(p: Dictionary) -> String: return String(p["nama"]))
+	_cek(t["pemain"].size() == 11 and t["pemain"][4] == L.aku() and nomor.all(func(n: int) -> bool: return nomor.count(n) == 1), "kamu masuk tim di posisimu, nomor tidak kembar")
+	_cek(asal_nama.all(func(n: String) -> bool: return nama_semua.has(n)), "tidak ada pemain asal yang hilang dari skuad saat kamu disisipkan")
 	_cek(Data.tim_laga(t)["pemain"][4]["nama"] == "Rangga" and L.tim(1, 3)["pemain"][4]["nama"] != "Rangga", "tim aslinya tidak berubah")
 	_cek(L.status() <= 1 and not L.sejak_awal() or L.status() >= 2, "pemain baru mulai dari %s (%d dari rata-rata tim %d)" % [L.STATUS[L.status()], L.nilai_aku(), L.rata(1, 3)])
 	var p0 := float(Data.legenda["percaya"])

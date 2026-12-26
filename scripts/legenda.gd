@@ -73,17 +73,24 @@ static func tim(tingkat: int, i: int) -> Dictionary:
 static func rata(tingkat: int, i: int) -> int:
 	return Skuad.rata(tim(tingkat, i))
 
-## Tim dengan kamu di dalamnya: kamu menempati posisimu, pemilik lamanya jadi cadangan.
+## Tim dengan kamu di dalamnya: kamu menempati posisimu, pemilik lamanya jadi
+## cadangan, dan cadangan yang tempatnya dipakai pemilik lama tetap di skuad
+## (pindah ke urutan terakhir). Tidak ada pemain yang hilang dari skuad.
 static func sisipkan(asal: Dictionary, p: Dictionary) -> Dictionary:
 	var t: Dictionary = asal.duplicate(true)
 	var d: Array = t["pemain"]
-	var pos := int(p["posisi"])
+	var pos := clampi(int(p.get("posisi", 4)), 1, 4)
 	for x in d:
 		if int(x["nomor"]) == int(p["nomor"]):
 			x["nomor"] = 30 + int(x["nomor"]) % 60
 		if String(x["nama"]) == String(p["nama"]):
 			x["nama"] = Skuad.NAMA[(Skuad.NAMA.find(x["nama"]) + 11) % Skuad.NAMA.size()]
-	d[5 + pos] = d[pos]
+	if d.size() > 5 + pos:
+		var cadangan = d[5 + pos]
+		d[5 + pos] = d[pos]
+		d.append(cadangan)
+	elif d.size() > pos:
+		d.append(d[pos])
 	d[pos] = p
 	return t
 

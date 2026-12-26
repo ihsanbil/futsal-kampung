@@ -6,6 +6,7 @@ const Potret = preload("res://scripts/potret.gd")
 const Selebrasi = preload("res://scripts/selebrasi.gd")
 const TAB_ORANG := ["Wajah", "Rambut", "Badan", "Perlengkapan", "Selebrasi"]
 const Toko = preload("res://scripts/toko.gd")
+const Legenda = preload("res://scripts/legenda.gd")
 const KAKI := ["Sepatu", "Kaus pendek", "Nyeker", "Sandal jepit"]
 
 static var _bab := 0
@@ -14,7 +15,17 @@ var _t: Dictionary          # tampil pemain ini
 var _p: Dictionary
 
 func isi() -> void:
-	_p = app.tim_dandan()["pemain"][app.i_dandan()]
+	var daftar: Array = app.tim_dandan().get("pemain", [])
+	var i := clampi(app.i_dandan(), 0, maxi(0, daftar.size() - 1))
+	_p = daftar[i] if not daftar.is_empty() and daftar[i] is Dictionary else {}
+	if app.asal_dandan() == "legenda" and Legenda.ada():
+		# Yang diedit wajib pemain karier aslinya, bukan salinan di tim sisipan:
+		# perubahan penampilan dan nomor langsung tersimpan ke Data.legenda.
+		_p = Legenda.aku()
+		if i < daftar.size():
+			daftar[i] = _p
+	if _p.is_empty():
+		_p = {"nama": "Pemain", "nomor": 10}
 	if not _p.has("tampil"):
 		_p["tampil"] = {}
 	_t = _p["tampil"]

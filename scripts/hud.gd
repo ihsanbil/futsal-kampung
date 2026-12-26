@@ -529,7 +529,7 @@ func _draw() -> void:
 	if _main():
 		_nama_kepala(kk)
 		_gambar_sorot(kk)
-		if game.charge >= 0.0 and game.human != null:
+		if game.charge >= 0.0 and game.human != null or game.bidik_aktif():
 			_bidikan(kk)
 			_tenaga(kk, game.charge, "TEMBAK", game.human)
 		elif game.isi[0] > 0.12 and game.human != null:
@@ -911,11 +911,13 @@ func _bidikan(kk: float) -> void:
 	var p: Vector2 = game.screen_pos(t)
 	if not get_viewport_rect().has_point(p):
 		return
-	var masuk: bool = t.y < game.GOAL_H - 0.1
+	var masuk: bool = t.y < game.GOAL_H - 0.1 and absf(t.z) < game.GOAL_HW - 0.1
 	var col: Color = UI.KUNYIT if masuk else UI.CABAI
 	_cincin(p, 15.0 * kk, UI.TINTA, 8.0 * kk)
 	_cincin(p, 15.0 * kk, col, 4.0 * kk)
 	_bulat(p, 4.0 * kk, col)
+	if game.bidik_aktif() and game.charge < 0.0:
+		_tengah("Geser stik untuk membidik, tahan TEMBAK untuk tenaga", Vector2(size.x * 0.5, size.y - 118.0 * kk), int(19 * kk), Color.WHITE)
 
 func _pemain(kk: float) -> void:
 	if game.berdua and game.orang2 != null:

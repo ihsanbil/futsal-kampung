@@ -90,6 +90,9 @@ var shots := 0
 var drill_score := 0
 var clock := 180.0
 var _tempo := 1.0          # pengali tempo pilihan pemain, lihat Settings.TEMPO
+var bidik := Vector2(0.0, 0.6)   # bidikan bola mati ala PES: x = kiri kanan gawang, y = tinggi
+var _bidik_aktif := false
+var _bidik_tinggi := -1.0        # tinggi bidikan yang dipakai tendangan berikutnya
 var half_time := 180.0
 var half := 1
 var state := "kickoff"
@@ -2184,11 +2187,34 @@ func _human_control(dt: float) -> void:
 		charge = minf(1.0, charge + dt * 1.15)
 
 # ------------------------------------------------------------------ aksi
+## Penalti, titik 10 meter, dan tendangan bebas yang diambil pemain: bidikan digeser sendiri.
+func bidik_aktif() -> bool:
+	return human != null and setpiece_taker == human and (state in ["adu_siap", "siap_penalti"] or state == "setpiece" and _jenis_mati in ["penalti", "sepuluh", "bebas"])
+
+func _langkah_bidik(dt: float) -> void:
+	var aktif := bidik_aktif()
+	if aktif and not _bidik_aktif:
+		bidik = Vector2(0.0, 0.6)
+	_bidik_aktif = aktif
+	if not aktif or get_tree().paused:
+		return
+	var j: Vector2 = hud.joy if hud != null else Vector2.ZERO
+	if j.length() < 0.05:
+		var kb := _keyboard_dir()
+		j = Vector2(kb.x, kb.z)
+	if j.length() < 0.05:
+		return
+	# kanan layar ke kiri kanan gawang, atas layar menaikkan bidikan
+	var kanan: Vector3 = cam.global_transform.basis.x
+	bidik.x = clampf(bidik.x + j.x * dt * 2.4 * signf(kanan.z if absf(kanan.z) > 0.1 else 1.0), -1.7, 1.7)
+	bidik.y = clampf(bidik.y - j.y * dt * 1.6, 0.1, 2.4)
+
 func shoot(p, power: float, aim_z := 0.0, ai := false) -> void:
 	if p.siap or ball.holder != p:
 		return
 	var s := attack_sign(p.team)
-	var tz := aim_z if ai else clampf(aim_dir(p).z * 1.6, -1.15, 1.15)
+	_bidik_tinggi = bidik.y if not ai and p == human and bidik_aktif() else -1.0
+	var tz := aim_z if ai else (bidik.x if _bidik_tinggi >= 0.0 else clampf(aim_dir(p).z * 1.6, -1.15, 1.15))
 	var ke: Vector3 = Vector3(HX * s + s * 0.3, 0, tz) - ball.global_position
 	var geledek: bool = geledek_siap(p.team) and power > 0.5 and state == "play" and p.cara_tembak == ""
 	if geledek:
@@ -2205,6 +2231,8 @@ func tinggi_bidik(power: float) -> float:
 
 ## Titik yang sedang dibidik pemain, untuk penanda di layar.
 func titik_bidik() -> Vector3:
+	if bidik_aktif():
+		return Vector3(HX * attack_sign(timku), bidik.y, bidik.x)
 	return Vector3(HX * attack_sign(timku), minf(tinggi_bidik(maxf(charge, 0.0)), 2.7), clampf(aim_dir(human).z * 1.6, -1.15, 1.15))
 
 func _lepas_tembak(p, power: float, tz: float, ai: bool, geledek: bool) -> void:
@@ -2248,6 +2276,10 @@ func _lepas_tembak(p, power: float, tz: float, ai: bool, geledek: bool) -> void:
 		spd = maxf(spd, 23.0) * 1.2
 		_geledek_t = 1.1
 	var tinggi := tinggi_bidik(power) + rng.randfn(0.0, 0.05 + 0.16 * power)
+	if _bidik_tinggi >= 0.0 and not ai:
+		# bidikan bola mati: tenaga di atas 75 persen mengangkat bola, pojok atas makin berisiko melambung
+		tinggi = _bidik_tinggi + maxf(0.0, power - 0.75) * 1.2 + rng.randfn(0.0, 0.04 + 0.14 * power + 0.10 * clampf(absf(tz) / GOAL_HW, 0.0, 1.2))
+		_bidik_tinggi = -1.0
 	if geledek:
 		tinggi = minf(tinggi, 1.2)
 	if ai and (state in ["adu_siap", "siap_penalti"] or _jenis_mati == "penalti" and state == "setpiece"):
@@ -3256,6 +3288,7 @@ func _buka_tirai(cb: Callable) -> void:
 
 var _garis = null
 func _process(dt: float) -> void:
+	_langkah_bidik(dt)
 	_riuh = move_toward(_riuh, clampf(maxf(semangat[0], semangat[1]) * 0.35, 0.0, 0.35), dt * 0.35)
 	Lapangan.set_riuh(_riuh)
 	Lapangan.langkah_jaring(dt)

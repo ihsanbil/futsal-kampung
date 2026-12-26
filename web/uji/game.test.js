@@ -33,3 +33,12 @@ test('jalur game di luar daftar ditolak', async () => {
     { GAME_ADMIN_TOKEN: 't'.repeat(40) }, '/game/hapus-semua');
   assert.equal(r.status, 404);
 });
+
+import { saring } from '../server/atur.js';
+test('setelan update panel tersaring aman', () => {
+  const { atur } = saring({ update: { terbaru: '1.0.10-test', minimum: '1.0.9-test',
+    android: 'https://haqstudio.my.id/unduh', pc: 'javascript:jahat', catatan: 'Menu baru' } });
+  assert.equal(atur.update.terbaru, '1.0.10-test');
+  assert.equal(atur.update.minimum, '1.0.9-test');
+  assert.equal(atur.update.pc, '');
+});

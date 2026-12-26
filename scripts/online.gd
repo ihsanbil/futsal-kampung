@@ -749,6 +749,9 @@ func _unggah(base: int) -> void:
 const WEB := "https://haqstudio.my.id"
 var pengumuman_web := {}
 var pengumuman_belum_dibaca := false
+var update_web := {}
+var wajib_update := false
+var ada_update := false
 
 func muat_pengumuman() -> Dictionary:
 	var req := HTTPRequest.new()
@@ -767,6 +770,8 @@ func muat_pengumuman() -> Dictionary:
 		return {"ok": false, "data": {}}
 	var p: Dictionary = data.get("pengumuman", {}) if data.get("pengumuman", {}) is Dictionary else {}
 	pengumuman_web = p
+	update_web = data.get("update", {}) if data.get("update", {}) is Dictionary else {}
+	_segar_update()
 	var kunci := kunci_pengumuman(p)
 	pengumuman_belum_dibaca = bool(p.get("tampil", false)) and kunci != "" and kunci != _pengumuman_dibaca()
 	return {"ok": true, "data": p}
@@ -835,3 +840,28 @@ func ganti_username(nama_baru: String) -> Dictionary:
 func lapor_hasil_online(kode: String, skor_saya: int, skor_lawan: int) -> Dictionary:
 	return await _minta(HTTPClient.METHOD_POST, "/v1/matches/result",
 		{"code": kode, "skorSaya": skor_saya, "skorLawan": skor_lawan}, true)
+
+
+## Versi game satu sumber dari setelan proyek.
+func versi_game() -> String:
+	return String(ProjectSettings.get_setting("application/config/version", ""))
+
+static func banding_versi(a: String, b: String) -> int:
+	var pa := a.split("-")[0].split(".")
+	var pb := b.split("-")[0].split(".")
+	for i in maxi(pa.size(), pb.size()):
+		var na := int(pa[i]) if i < pa.size() else 0
+		var nb := int(pb[i]) if i < pb.size() else 0
+		if na != nb:
+			return -1 if na < nb else 1
+	return 0
+
+func _segar_update() -> void:
+	var minimum := String(update_web.get("minimum", ""))
+	var terbaru := String(update_web.get("terbaru", ""))
+	wajib_update = minimum != "" and banding_versi(versi_game(), minimum) < 0
+	ada_update = terbaru != "" and banding_versi(versi_game(), terbaru) < 0
+
+func tautan_update() -> String:
+	var t := String(update_web.get("pc" if platform() == "pc" else "android", ""))
+	return t if t.begins_with("https://") else WEB

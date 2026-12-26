@@ -153,7 +153,7 @@ export class Gudang extends DurableObject {
   }
 
   // --- sambungan langsung ke halaman yang sedang terbuka
-  kabarAwal() { return { jenis: 'awal', papan: this.halaman().papan, pengumuman: this.halaman().atur.pengumuman, unduhan: this.unduhan(), ...this.komentar() }; }
+  kabarAwal() { return { jenis: 'awal', papan: this.halaman().papan, pengumuman: this.halaman().atur.pengumuman, update: this.halaman().atur.update, unduhan: this.unduhan(), ...this.komentar() }; }
   fetch(req) {
     const sidik = this.sidik(req.headers.get('cf-connecting-ip') ?? '-');
     if (this.ctx.getWebSockets(sidik).length >= SAMBUNG_SEORANG || this.ctx.getWebSockets().length >= SAMBUNG_SEMUA) return new Response('Penuh', { status: 429 });

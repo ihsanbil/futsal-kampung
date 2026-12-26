@@ -5,6 +5,7 @@ const WARNA = /^[0-9a-f]{6}$/;
 
 export const BAWAAN = {
   pengumuman: { tampil: false, bentuk: 'modal', judul: '', teks: '', aksi: 'tutup', tautan: '', tombol: '' },
+  update: { terbaru: '', minimum: '', android: '', pc: '', catatan: '' },
   bagian: Object.fromEntries(BAGIAN.map((b) => [b, true])),
   teks: {},
   sosial: { tiktok: 'https://www.tiktok.com/@haqstudioid', instagram: 'https://www.instagram.com/haqstudioid/', youtube: 'https://www.youtube.com/@haqstudioid', github: 'https://github.com/ihsanbil/futsal-kampung' },
@@ -53,6 +54,13 @@ export function saring(k) {
       aksi: satuDari(k.pengumuman?.aksi, ['tutup', 'unduh', 'donasi', 'tautan'], k.pengumuman?.tautan ? 'tautan' : 'tutup'),
       tautan: tautan('pengumuman.tautan', k.pengumuman?.tautan, null, 'Tautannya harus diawali https://'),
       tombol: kalimat(k.pengumuman?.tombol, 24),
+    },
+    update: {
+      terbaru: kalimat(k.update?.terbaru, 24).replace(/[^0-9A-Za-z.-]/g, ''),
+      minimum: kalimat(k.update?.minimum, 24).replace(/[^0-9A-Za-z.-]/g, ''),
+      android: tautan('update.android', k.update?.android, null, 'Tautannya harus diawali https://'),
+      pc: tautan('update.pc', k.update?.pc, null, 'Tautannya harus diawali https://'),
+      catatan: paragraf(k.update?.catatan, 400),
     },
     bagian: Object.fromEntries(BAGIAN.map((b) => [b, ya(k.bagian?.[b], true)])),
     teks,

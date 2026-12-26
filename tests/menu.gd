@@ -132,6 +132,10 @@ func _ready() -> void:
 				app.show_screen("ranked")
 		elif a[0] == "awal":
 			app.show_screen("awal")
+			if OS.get_environment("UPDATE") != "":
+				Online.update_web = {"terbaru": "9.9.9", "minimum": "9.9.9", "catatan": "Menu baru, chat lebih aman, ranked lebih adil."}
+				Online._segar_update()
+				app.tampil_update(Online.wajib_update)
 		elif a[0] in ["masukonline", "tanpainternet"]:
 			app.show_screen("akun")
 		elif a[0] == "aturan":

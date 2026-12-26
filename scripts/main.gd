@@ -133,6 +133,7 @@ func _ready() -> void:
 		if _match == null:
 			toast("Stik baru. Kalau tombolnya terasa acak: Atur, Stik, Kenalkan stik"))
 	show_screen("awal")
+	_cek_update()
 	if Jaga.pesan != "":
 		toast(Jaga.pesan)
 
@@ -321,12 +322,18 @@ func toast(t: String) -> void:
 func pilih_offline() -> void:
 	mode = "offline"
 	show_screen("beranda")
+	if Online.wajib_update or Online.ada_update:
+		tampil_update(Online.wajib_update)
 
 ## Mode Online: wajib masuk akun sebelum beranda online. Sesi yang
 ## tersimpan dan masih berlaku langsung lanjut tanpa login ulang,
 ## termasuk saat internet sedang mati, sinkron menyusul.
 func pilih_online() -> void:
+	if Online.wajib_update:
+		tampil_update(true)
+		return
 	mode = "online"
+	_cek_update()
 	if Online.sudah_masuk():
 		show_screen("beranda")
 	else:
@@ -1154,3 +1161,63 @@ func _on_keluar(tujuan: String) -> void:
 			show_screen(String(_last_cfg.get("kembali", "karier")))
 		_:
 			show_screen("beranda")
+
+
+## Periksa update dari panel web saat game dibuka dan masuk online.
+func _cek_update() -> void:
+	var r := await Online.muat_pengumuman()
+	if not is_instance_valid(self) or not bool(r.get("ok", false)):
+		return
+	if Online.wajib_update:
+		if mode == "online":
+			mode = ""
+			show_screen("awal")
+		tampil_update(true)
+	elif Online.ada_update and not bool(_pusat.get("update_tampil", false)):
+		_pusat["update_tampil"] = true
+		tampil_update(false)
+
+## Layar update berikon. Wajib: online terkunci, offline tetap bisa.
+## Ada versi baru: tampil sekali, tombol nanti menutup.
+func tampil_update(wajib: bool) -> void:
+	if _screen == null:
+		return
+	for lama in get_tree().get_nodes_in_group("lapis_update"):
+		lama.queue_free()
+	var u: Dictionary = Online.update_web
+	var tutup := Control.new()
+	tutup.add_to_group("lapis_update")
+	tutup.size = _vs()
+	var g := ColorRect.new()
+	g.color = Color(0, 0, 0, 0.72)
+	g.size = _vs()
+	tutup.add_child(g)
+	var p := UI.panel(UI.EMAS if wajib else UI.KUNYIT, 16, 24)
+	var v := _kolom(12)
+	v.custom_minimum_size.x = 720
+	var kepala := _baris(14)
+	kepala.add_child(UI.icon("unduh", 52, UI.EMAS if wajib else UI.KUNYIT))
+	kepala.add_child(UI.judul("Wajib update" if wajib else "Ada versi baru", 34, UI.KAIN))
+	v.add_child(kepala)
+	v.add_child(UI.label("Versimu %s, versi terbaru %s.%s" % [Online.versi_game(),
+		String(u.get("terbaru", "")), "\n" + String(u.get("catatan", "")) if String(u.get("catatan", "")) != "" else ""], 20, UI.KAIN))
+	if wajib:
+		v.add_child(UI.label("Mode Online dan Ranked terkunci sampai update. Mode Offline tetap bisa main.", 19, UI.SAMAR))
+	var unduh := UI.button("Unduh di haqstudio.my.id", UI.EMAS, Vector2(0, 60), 21)
+	unduh.pressed.connect(func() -> void: OS.shell_open(Online.tautan_update()))
+	v.add_child(unduh)
+	var nanti := UI.button("Main Offline dulu" if wajib else "Nanti saja", Color.WHITE, Vector2(0, 52), 19)
+	nanti.pressed.connect(func() -> void:
+		tutup.queue_free()
+		if wajib:
+			pilih_offline_tanpa_update())
+	v.add_child(nanti)
+	p.add_child(v)
+	tutup.add_child(p)
+	_screen.add_child(tutup)
+	p.reset_size()
+	p.position = (_vs() - p.get_combined_minimum_size()) * 0.5
+
+func pilih_offline_tanpa_update() -> void:
+	mode = "offline"
+	show_screen("beranda")

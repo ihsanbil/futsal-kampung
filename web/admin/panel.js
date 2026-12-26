@@ -220,7 +220,7 @@
           : '<p>Belum ada komentar. Yang baru langsung muncul di sini.</p>'}</section>`;
     },
     pengumuman() {
-      const u = kini.pengumuman;
+      kini.update ??= { terbaru: '', minimum: '', android: '', pc: '', catatan: '' }; const u = kini.pengumuman;
       return `<section class="umum-atur"><div class="baris-kepala"><h1>Pengumuman</h1><input type="checkbox" class="sakelar" data-isi="pengumuman.tampil" aria-label="Tampilkan pengumuman" ${u.tampil ? 'checked' : ''}></div>
           ${pilih('pengumuman.bentuk', 'Bentuk', [['modal', 'Modal', 'cards'], ['baris', 'Baris atas', 'megaphone']])}
           <div class="hanya-modal">${isian('pengumuman.judul', 'Judul', 'maxlength="60" placeholder="Pengumuman"')}</div>
@@ -228,6 +228,13 @@
           ${pilih('pengumuman.aksi', 'Tombol', [['tutup', 'Oke saja', 'check-circle'], ['unduh', 'Unduh game', 'download-simple'], ['donasi', 'Donasi', 'heart'], ['tautan', 'Tautan lain', 'arrow-square-out']])}
           <div class="hanya-tautan">${isian('pengumuman.tautan', 'Tautan', 'inputmode="url" placeholder="https://" autocomplete="off"')}</div>
           <div class="hanya-modal">${isian('pengumuman.tombol', 'Tulisan di tombol', 'maxlength="24" placeholder="Boleh kosong"')}</div>
+          <h2>Update game</h2>
+          ${isian('update.terbaru', 'Versi terbaru', 'maxlength="24" placeholder="1.0.10-test"')}
+          ${isian('update.minimum', 'Versi minimum online', 'maxlength="24" placeholder="Kosong: tidak ada wajib update"')}
+          ${isian('update.android', 'Tautan unduh Android', 'inputmode="url" placeholder="Kosong: haqstudio.my.id"')}
+          ${isian('update.pc', 'Tautan unduh PC', 'inputmode="url" placeholder="Kosong: haqstudio.my.id"')}
+          <div class="kolom"><label for="f-update.catatan">Catatan perubahan</label><textarea id="f-update.catatan" data-isi="update.catatan" maxlength="400">${aman(kini.update?.catatan ?? '')}</textarea></div>
+          <small>Di bawah versi minimum, Mode Online dan Ranked terkunci sampai update. Mode Offline tetap bisa main dengan pengingat.</small>
           <small class="hanya-modal">Pengumuman ini tayang di web dan di game sekaligus. Di game pemain membukanya dari ikon lonceng beranda online, yang bentuk modal tampil sekali saat masuk. Kalau isinya kamu ubah, muncul sekali lagi.</small></section>`;
     },
     game() {

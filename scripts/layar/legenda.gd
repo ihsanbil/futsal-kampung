@@ -147,6 +147,11 @@ func _akhir_musim() -> void:
 	v.add_child(tulisan("%s: peringkat %d" % [L.tim(int(D["tingkat"]), L.klubku())["nama"], int(hs["peringkat"])], 18, UI.SAMAR))
 	if L.juara_musim() >= 0:
 		v.add_child(tulisan("Juara %s: %s" % [L.nama_liga(int(D["tingkat"])), L.tim(int(D["tingkat"]), L.juara_musim())["nama"]], 18, UI.EMAS))
+	if int(hs.get("bonus", 0)) > 0:
+		var bb := baris(8)
+		bb.add_child(tulisan("Bonus akhir musim", 18, UI.SAMAR))
+		bb.add_child(UI.coin_row(int(hs["bonus"]), 20, UI.EMAS))
+		v.add_child(bb)
 	var c := GridContainer.new()
 	c.columns = 2
 	c.add_theme_constant_override("h_separation", 60)

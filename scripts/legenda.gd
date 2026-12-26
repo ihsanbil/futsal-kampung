@@ -312,7 +312,10 @@ static func catat(res: Dictionary) -> Dictionary:
 	Klub.catat_rapor(L, int(l["a"]) if balik else int(l["b"]), res["rapor2"])
 	if int(a["merah"]) > 0:
 		L["skors"] = 1
+	var fase0 := String(L["fase"])
 	_lanjut(l)
+	if fase0 not in ["akhir", "timnas"] and String(L["fase"]) in ["akhir", "timnas"]:
+		naik["bonus"] = int(L.get("hasil_musim", {}).get("bonus", 0))
 	naik["status"] = status()
 	return naik
 
@@ -418,6 +421,32 @@ static func juara_musim() -> int:
 static func rata_nilai(w: Dictionary) -> float:
 	return float(w["nilai"]) / maxf(1.0, float(w["laga"]))
 
+## Bonus koin sekali di akhir musim, menurut sejauh mana timmu melaju.
+## Wajar dibanding hadiah per laga dan harga toko: juara tingkat pertama
+## 300 koin, naik 50 tiap tingkat; gugur lebih awal jauh lebih kecil.
+static func bonus_musim() -> int:
+	var t := int(Data.legenda["tingkat"])
+	if juara_musim() == klubku():
+		return 250 + 50 * t
+	for f in ["final", "semi"]:
+		for l in _laga_fase(f):
+			if int(l["a"]) == klubku() or int(l["b"]) == klubku():
+				return (120 + 30 * t) if f == "final" else (60 + 20 * t)
+	return 30 + 10 * t
+
+## Simpanan yang fasenya tidak cocok dengan laganya (rusak sebagian) digeser
+## maju sampai ada laga berikutnya atau musimnya selesai, bukan macet.
+static func perbaiki() -> void:
+	if not ada() or String(Data.legenda["fase"]) not in ["liga", "semi", "final"]:
+		return
+	if not berikut().is_empty():
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	_majukan(rng)
+	if String(Data.legenda["fase"]) not in ["akhir", "timnas", "pensiun"]:
+		tugas_baru()
+
 static func _akhiri(rng: RandomNumberGenerator) -> void:
 	var L := Data.legenda
 	var ini: Dictionary = L["ini"]
@@ -440,11 +469,14 @@ static func _akhiri(rng: RandomNumberGenerator) -> void:
 		piala.append("Pemain muda terbaik")
 	for x in piala:
 		L["piala"].append({"musim": int(L["musim"]), "nama": x})
-	L["hasil_musim"] = {"peringkat": peringkat(), "piala": piala, "rata": r, "nilai0": nilai_aku()}
+	var bonus := bonus_musim()
+	Data.koin += bonus
+	L["hasil_musim"] = {"peringkat": peringkat(), "piala": piala, "rata": r, "nilai0": nilai_aku(), "bonus": bonus, "juara": hitung(fin)}
 	L["riwayat"].push_front({"musim": int(L["musim"]), "tingkat": int(L["tingkat"]), "klub": klubku(), "umur": int(p["umur"]), "laga": int(ini["laga"]), "gol": int(ini["gol"]),
 		"umpan": int(ini["umpan"]), "rata": r, "peringkat": peringkat(), "piala": piala})
 	for x in piala:
 		_kabar("%s: %s" % [p["nama"], x])
+	_kabar("Bonus akhir musim %d koin" % bonus)
 	if nilai_aku() >= NILAI_TIMNAS and r >= 6.8 and int(L["tingkat"]) >= 4:
 		L["fase"] = "timnas"
 		L["timnas"]["lawan"] = [rng.randi_range(1, 3), 0]

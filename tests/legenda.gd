@@ -77,10 +77,16 @@ func _data() -> void:
 	_cek(L.asah(k) and int(L.aku()["mampu"][k]) == n0 + 1, "poin latihan menaikkan kemampuan")
 	# simpanan bolak-balik
 	Data.simpan()
-	var sebelum := JSON.stringify(L.rapikan(Data.legenda.duplicate(true)))
+	var sebelum_dict: Dictionary = L.rapikan(Data.legenda.duplicate(true))
+	var sebelum := JSON.stringify(sebelum_dict)
 	Data.legenda = {}
 	Data.muat()
-	_cek(JSON.stringify(Data.legenda) == sebelum and L.berikut()["ronde"] is int and int(L.berikut()["ronde"]) == 3, "simpanan kembali sama persis")
+	var sesudah: Dictionary = L.rapikan(Data.legenda.duplicate(true))
+	if JSON.stringify(sesudah) != sebelum:
+		for kunci in sebelum_dict:
+			if JSON.stringify(sesudah.get(kunci)) != JSON.stringify(sebelum_dict[kunci]):
+				print("  simpanan beda di ", kunci, ": ", JSON.stringify(sebelum_dict[kunci]), " -> ", JSON.stringify(sesudah.get(kunci)))
+	_cek(JSON.stringify(sesudah) == sebelum and L.berikut()["ronde"] is int and int(L.berikut()["ronde"]) == 3, "simpanan kembali sama persis")
 	# kartu merah: laga berikutnya ditonton
 	var h := _hasil(5.0, 1, 1)
 	h["aku"]["merah"] = 1
@@ -88,6 +94,31 @@ func _data() -> void:
 	_cek(L.diskors(), "kartu merah: satu laga tidak boleh main")
 	L.lewati()
 	_cek(not L.diskors() and int(L.berikut()["ronde"]) == 5, "sesudah satu laga boleh main lagi")
+	# sisa musim dimainkan sampai tamat: klasemen, juara, bonus, musim baru
+	var koin0 := Data.koin
+	for x in 20:
+		if String(Data.legenda["fase"]) in ["akhir", "timnas"] or L.berikut().is_empty():
+			break
+		if L.diskors():
+			L.lewati()
+		else:
+			L.catat(_hasil(7.6, 2, 1, 1))
+	var klas := L.klasemen()
+	var jumlah := {"main": 0, "gm": 0, "gk": 0, "poin": 0, "menang": 0, "seri": 0}
+	for o in klas:
+		for kunci in jumlah:
+			jumlah[kunci] += int(o[kunci])
+	_cek(klas.all(func(o: Dictionary) -> bool: return int(o["main"]) == 7) and jumlah["main"] == 56
+		and jumlah["gm"] == jumlah["gk"] and jumlah["poin"] == 3 * jumlah["menang"] + jumlah["seri"],
+		"klasemen semusim utuh: tiap tim 7 main, gol dan poin seimbang")
+	_cek(L.juara_musim() >= 0 and int(Data.legenda["hasil_musim"]["juara"]) == L.juara_musim()
+		and int(Data.legenda["hasil_musim"]["bonus"]) > 0 and Data.koin - koin0 == int(Data.legenda["hasil_musim"]["bonus"]),
+		"juara musim tercatat dan bonus akhir musim dibayar sekali: %d koin" % int(Data.legenda["hasil_musim"]["bonus"]))
+	L.pilih(-1 if L.boleh_bertahan() else 0)
+	_cek(int(Data.legenda["musim"]) == 2 and (Data.legenda["laga"] as Array).size() == 28
+		and (Data.legenda["laga"] as Array).all(func(l: Dictionary) -> bool: return l["skor"] == null)
+		and int(Data.legenda["ini"]["laga"]) == 0 and L.juara_musim() == -1,
+		"musim baru dimulai dengan jadwal bersih")
 
 ## Pemain yang selalu main sebagus nilai ini, dari umur 16 sampai pensiun.
 func _karier(nilai: float, benih: int) -> Dictionary:

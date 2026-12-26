@@ -568,6 +568,7 @@ func _hasil_legenda(res: Dictionary) -> Dictionary:
 	var xp := Data.tambah_xp(roundi(Jenjang.xp_laga(menang, s, st, float(_match.teams[1].get("kekuatan", 0.3)), 0) * 0.8) + 25 * int(a["terbaik"]))
 	var koin := 15 + 10 * int(a["gol"]) + 10 * int(a["umpan"]) + maxi(0, roundi((float(a["nilai"]) - 6.0) * 12.0)) + (25 if menang else 0)
 	Data.koin += koin
+	koin += int(naik.get("bonus", 0))      # bonus akhir musim sudah ditambahkan legenda.gd, ini hanya untuk papan hasil
 	Data.simpan()
 	return {"judul": _judul(res), "baris": [""], "koin": koin, "xp": xp, "legenda": naik}
 

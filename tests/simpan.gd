@@ -218,6 +218,21 @@ func _tes_data_rusak_sebagian() -> void:
 	_cek(Data.muat(DATA_PATH) and not Data.karier.is_empty() and Data.laga_berikut() >= 0
 		and Data.karier["grup"] == [[0, 1, 2, 3], [4, 5, 6, 7]] and Data.karier["laga"][0]["skor"] == null,
 		"karier rusak sebagian diteruskan dengan grup dan skor dibersihkan")
+	# karier pemain rusak sebagian diteruskan, karier tim lama tetap terbaca
+	const L = preload("res://scripts/legenda.gd")
+	L.baru({"nama": "Rangga", "nomor": 10, "posisi": 4}, 2)
+	var legenda_rusak := Data.legenda.duplicate(true)
+	legenda_rusak.erase("ini")
+	legenda_rusak.erase("tugas")
+	legenda_rusak.erase("hasil_musim")
+	legenda_rusak["tawaran"] = [{"tingkat": 99, "klub": 99}, "rusak"]
+	legenda_rusak["fase"] = "final"
+	_bersih()
+	_tulis(DATA_PATH, JSON.stringify({"versi": 2, "tim": Data.tim_awal(), "koin": 9, "karier": karier, "legenda": legenda_rusak}))
+	_cek(Data.muat(DATA_PATH) and not Data.legenda.is_empty() and not L.berikut().is_empty()
+		and Data.legenda["ini"]["laga"] == 0 and Data.legenda["tugas"]["jenis"] == "oper"
+		and Data.legenda["fase"] == "liga" and Data.laga_berikut() >= 0,
+		"karier pemain rusak sebagian diteruskan dan karier tim lama tetap terbaca")
 	# kunci yang hilang semua: bawaan aman
 	_bersih()
 	_tulis(DATA_PATH, JSON.stringify({"koin": 42}))

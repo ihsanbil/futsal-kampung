@@ -881,8 +881,14 @@ func _rapikan_legenda(x) -> Dictionary:
 	out["percaya"] = _pecahan(out.get("percaya"), 0.0, -999.0, 999.0)
 	out["poin"] = _angka(out.get("poin"), 3, 0, 9999)
 	out["skors"] = _angka(out.get("skors"), 0, 0, 99)
-	for k in ["riwayat", "piala", "kabar", "tawaran"]:
-		out[k] = (out[k] as Array).slice(-100) if out.get(k) is Array else []
+	for k in ["riwayat", "piala", "kabar"]:
+		out[k] = (out[k] as Array).filter(func(y) -> bool: return y is Dictionary).slice(-100) if out.get(k) is Array else []
+	var tawaran := []
+	if out.get("tawaran") is Array:
+		for y in (out["tawaran"] as Array).slice(0, 3):
+			if y is Dictionary:
+				tawaran.append({"tingkat": _angka(y.get("tingkat"), int(out["tingkat"]), 1, 5), "klub": _angka(y.get("klub"), 0, 0, 7)})
+	out["tawaran"] = tawaran
 	if out.get("laga") is Array:
 		var laga := []
 		for l in (out["laga"] as Array).slice(0, 30):
@@ -897,9 +903,59 @@ func _rapikan_legenda(x) -> Dictionary:
 		out["laga"] = laga
 	else:
 		out["laga"] = []
-	for k in ["karier", "timnas"]:
-		if not out.get(k) is Dictionary:
-			out[k] = {}
+	# catatan musim ini dan sepanjang karier: kunci hilang atau salah tipe
+	# dilengkapi nol, supaya layar dan pencatatan laga tidak pernah error
+	for k in ["ini", "karier"]:
+		var c: Dictionary = out[k] if out.get(k) is Dictionary else {}
+		var bersih := {}
+		for kunci in ["laga", "gol", "umpan"]:
+			bersih[kunci] = _angka(c.get(kunci), 0, 0, 999999)
+		bersih["nilai"] = _pecahan(c.get("nilai"), 0.0, 0.0, 999999.0)
+		for kunci in ["terbaik", "tugas", "kuning", "merah"]:
+			bersih[kunci] = _angka(c.get(kunci), 0, 0, 999999)
+		out[k] = bersih
+	var tn: Dictionary = out["timnas"] if out.get("timnas") is Dictionary else {}
+	var lawan_tn := []
+	if tn.get("lawan") is Array:
+		for y in (tn["lawan"] as Array).slice(0, 2):
+			lawan_tn.append(_angka(y, 0, 0, 3))
+	out["timnas"] = {"main": _angka(tn.get("main"), 0, 0, 9999), "gol": _angka(tn.get("gol"), 0, 0, 9999),
+		"lawan": lawan_tn, "hasil": _teks(tn.get("hasil"), "", 16), "kini": _angka(tn.get("kini"), 0, 0, 1)}
+	if String(out["fase"]) == "timnas" and lawan_tn.size() < 2:
+		out["fase"] = "akhir"      # panggilan timnasnya rusak, musim ditutup saja
+	# tugas pelatih: nomor tugas di luar daftar diganti tugas operan yang aman
+	var tugas: Dictionary = out["tugas"] if out.get("tugas") is Dictionary else {}
+	var ti := _angka(tugas.get("i"), -1, -1, 5)
+	if ti < 0:
+		out["tugas"] = {"i": 2, "jenis": "oper", "sasaran": 6}
+	else:
+		out["tugas"] = {"i": ti, "jenis": _teks(tugas.get("jenis"), "oper", 16), "sasaran": _angka(tugas.get("sasaran"), 1, 1, 99)}
+	var hs: Dictionary = out["hasil_musim"] if out.get("hasil_musim") is Dictionary else {}
+	if hs.is_empty() and String(out["fase"]) not in ["akhir", "pensiun", "timnas"]:
+		out["hasil_musim"] = {}
+	else:
+		out["hasil_musim"] = {"peringkat": _angka(hs.get("peringkat"), 8, 1, 8),
+			"piala": (hs["piala"] as Array).filter(func(y) -> bool: return y is String).slice(0, 10) if hs.get("piala") is Array else [],
+			"rata": _pecahan(hs.get("rata"), 0.0, 0.0, 10.0), "nilai0": _angka(hs.get("nilai0"), 0, 0, 99),
+			"bonus": _angka(hs.get("bonus"), 0, 0, 99999), "juara": _angka(hs.get("juara"), -1, -1, 7)}
+	var orang := {}
+	if out.get("orang") is Dictionary:
+		for kunci in out["orang"]:
+			var o = out["orang"][kunci]
+			if o is Dictionary:
+				orang[String(kunci)] = {"tim": _angka(o.get("tim"), 0, 0, 7), "nama": _teks(o.get("nama"), "Pemain", 24),
+					"nomor": _angka(o.get("nomor"), 1, 1, 99), "gol": _angka(o.get("gol"), 0, 0, 9999), "umpan": _angka(o.get("umpan"), 0, 0, 9999)}
+	out["orang"] = orang
+	# fase gugur tanpa laga gugurnya diturunkan ke fase yang laganya ada;
+	# musim berjalan tanpa jadwal sama sekali dimulai ulang, bukan macet
+	var ada_semi := (out["laga"] as Array).any(func(l: Dictionary) -> bool: return String(l.get("fase", "")) == "semi")
+	var ada_final := (out["laga"] as Array).any(func(l: Dictionary) -> bool: return String(l.get("fase", "")) == "final")
+	if String(out["fase"]) == "final" and not ada_final:
+		out["fase"] = "semi" if ada_semi else "liga"
+	if String(out["fase"]) == "semi" and not ada_semi:
+		out["fase"] = "liga"
+	if String(out["fase"]) in ["liga", "semi", "final"] and (out["laga"] as Array).is_empty():
+		return {}
 	return out
 
 ## Berkas simpanan yang utuh: JSON berupa kamus berisi tim atau koin, versi
@@ -961,6 +1017,8 @@ func muat(path := PATH) -> bool:
 				jurus.append(j)
 	klub = _rapikan_klub(d.get("klub", {}))
 	legenda = _rapikan_legenda(d.get("legenda", {}))
+	if not legenda.is_empty():
+		preload("res://scripts/legenda.gd").perbaiki()
 	bintang = {}
 	# Migrasi bintang: versi 0 dan 1 menyimpan jumlah n (identitasnya sudah
 	# hilang), jadi n menjadi n bintang pertama, sama seperti peta lama

@@ -7,6 +7,14 @@ func _ready() -> void:
 		if not ResourceLoader.exists(b):
 			salah += 1
 			print("PEMBUKA: GAGAL tidak ada ", b)
+	# logo HAQ tampil selebar 300 kali skala layar; raster SVG-nya tidak boleh
+	# sebesar viewBox aslinya (4343 piksel) karena boros memori video
+	var logo: Vector2 = P.LOGO_HAQ.get_size()
+	if logo.x > 1024.0 or absf(logo.x / logo.y - 4343.0 / 1104.0) > 0.05:
+		salah += 1
+		print("PEMBUKA: GAGAL raster logo HAQ ", logo)
+	else:
+		print("PEMBUKA: raster logo HAQ ", logo)
 	await get_tree().process_frame
 	reparent(get_tree().root)
 	var p = load("res://scenes/pembuka.tscn").instantiate()

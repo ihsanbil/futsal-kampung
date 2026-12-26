@@ -25,6 +25,9 @@ var jam := 0.0                  # waktu laga tuan rumah, dicap di setiap kabar
 var stik_tamu := Vector3.ZERO
 var lari_tamu := false
 var bidik_tamu := Vector2(0.0, 0.6)   # bidikan bola mati tamu, digeser di tabletnya dan dikirim bersama stiknya
+var tersendat := false   # tamu: potret dari tuan rumah berhenti datang
+var _stik_terakhir := 0  # tuan rumah: kapan kiriman stik tamu terakhir tiba (ms)
+var _potret_terakhir := 0 # tamu: kapan potret terakhir tiba (ms)
 var _teman := 0                 # id jaringan lawan bicara
 var _cari: PacketPeerUDP = null
 var _t := 0.0
@@ -84,6 +87,9 @@ func _lepas() -> void:
 	teman_tim = {}
 	stik_tamu = Vector3.ZERO
 	lari_tamu = false
+	tersendat = false
+	_stik_terakhir = 0
+	_potret_terakhir = 0
 	bidik_tamu = Vector2(0.0, 0.6)
 	peran = ""
 	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
@@ -135,6 +141,14 @@ func alamat() -> PackedStringArray:
 	return out
 
 func _process(dt: float) -> void:
+	# koneksi tersendat jangan membekukan laga: stik tamu basi dikosongkan,
+	# tamu diberi tahu potretnya berhenti, sebelum timeout ENet yang lama itu
+	var kini_ms := Time.get_ticks_msec()
+	if peran == "tuan" and _teman != 0 and _stik_terakhir > 0 and kini_ms - _stik_terakhir > 2500:
+		stik_tamu = Vector3.ZERO
+		lari_tamu = false
+	if peran == "tamu":
+		tersendat = _potret_terakhir > 0 and kini_ms - _potret_terakhir > 2500
 	if _cari == null:
 		return
 	if peran == "tuan":
@@ -201,6 +215,7 @@ func _stik(arah: Vector2, lari: bool, bidik: Vector2) -> void:
 		stik_tamu = Vector3(arah.x, 0, arah.y)
 		lari_tamu = lari
 		bidik_tamu = Vector2(clampf(bidik.x, -1.7, 1.7), clampf(bidik.y, 0.1, 2.4))
+		_stik_terakhir = Time.get_ticks_msec()
 
 func lapor_siap() -> void:
 	if peran == "tamu":
@@ -229,6 +244,7 @@ func _mulai(cfg: Dictionary) -> void:
 
 @rpc("authority", "call_remote", "unreliable_ordered", 2)
 func _potret(isi: PackedByteArray) -> void:
+	_potret_terakhir = Time.get_ticks_msec()
 	potret.emit(isi)
 
 @rpc("authority", "call_remote", "reliable", 3)

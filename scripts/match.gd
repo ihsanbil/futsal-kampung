@@ -814,7 +814,14 @@ func _sah_nilai(isi: Array) -> Array:
 func juara() -> int:
 	return -1 if score[0] == score[1] else (0 if score[0] > score[1] else 1)
 
+var _tersendat_tampil := false
+
 func _tamu_langkah(dt: float) -> void:
+	if Mabar.tersendat and not _tersendat_tampil:
+		_tersendat_tampil = true
+		hud.show_msg("Koneksi tersendat, menunggu tuan rumah", Color("ffc21a"), 2.6)
+	elif not Mabar.tersendat:
+		_tersendat_tampil = false
 	if isi[0] >= 0.0:
 		isi[0] = minf(1.0, isi[0] + dt * 1.25)
 	Mabar.kirim_stik(arah_stik(), hud.is_down("lari") or Input.is_physical_key_pressed(KEY_SHIFT), bidik[0])

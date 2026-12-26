@@ -10,6 +10,7 @@ import { FileStore } from "./store-file.js";
 import { PgStore } from "./store-pg.js";
 import { acceptUpgrade } from "./ws.js";
 import { createMailer } from "./mailer.js";
+import { saringChat, kunciUlang } from "./filter.js";
 
 const scryptAsync = promisify(scrypt);
 const sha256 = (s) => createHash("sha256").update(s).digest("hex");
@@ -46,6 +47,23 @@ export const DEFAULTS = {
   resendWindowMs: 3600 * 1000,
   resendCooldownMs: 60 * 1000,
   pendingTtlMs: 7 * 24 * 3600 * 1000,
+  // Chat global dan chat ruang: keamanan anak syarat utama. Tidak ada
+  // chat pribadi antar orang asing pada tahap ini.
+  chatMaxChars: 200,
+  chatMinIntervalMs: 1500, // jeda antar pesan satu akun
+  chatMaxPerMinute: 6,
+  chatRepeatMs: 60 * 1000, // pesan sama persis ditahan selama ini
+  chatMuteStrikes: 3, // pelanggaran dalam jendela ini memicu bisu otomatis
+  chatStrikeWindowMs: 5 * 60 * 1000,
+  chatAutoMuteMs: 5 * 60 * 1000,
+  chatHistoryMax: 50, // hanya pesan terakhir di memori untuk yang baru masuk
+  chatMessageMapMax: 200, // pesan yang masih bisa dilaporkan
+  reportRetentionMs: 30 * 24 * 3600 * 1000,
+  reportMaxKeep: 500,
+  reportMaxPerHour: 10,
+  // Token admin hanya dari variabel lingkungan, tidak pernah di repo,
+  // APK, atau log. Kosong berarti endpoint admin tidak ada sama sekali.
+  adminToken: process.env.ADMIN_TOKEN || "",
 };
 
 const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
@@ -157,6 +175,11 @@ export async function createApp(overrides = {}) {
   const rooms = new Map(); // kode -> ruang
   const roomsByToken = new Map(); // hash token ruang -> ruang
   const connsPerIp = new Map();
+  const chatConns = new Set(); // {conn, accountId, username} chat global
+  const chatHistory = []; // pesan global terakhir, hanya di memori
+  const chatMessages = new Map(); // id -> pesan, untuk laporan, terbatas
+  const chatState = new Map(); // accountId -> laju, pengulangan, pelanggaran
+  const blockCache = new Map(); // accountId -> Set id yang diblokirnya
 
   function bumpFailure(key, max, windowMs) {
     const now = Date.now();
@@ -276,7 +299,8 @@ export async function createApp(overrides = {}) {
     const s = await store.getSession(sha256(token));
     if (!s || s.expiresAt < Date.now()) return null;
     const account = await store.getAccountById(s.accountId);
-    return account ? { account, tokenHash: s.tokenHash } : null;
+    if (!account || account.disabled) return null;
+    return { account, tokenHash: s.tokenHash };
   }
 
   function closeRoom(room, reason) {
@@ -303,6 +327,102 @@ export async function createApp(overrides = {}) {
     for (const room of rooms.values())
       if (room.host.accountId === accountId || room.guest?.accountId === accountId) return room;
     return null;
+  }
+
+  // ------------------------------------------------------------ chat
+  async function daftarBlokir(accountId) {
+    if (!blockCache.has(accountId))
+      blockCache.set(accountId, new Set(await store.listBlocks(accountId)));
+    return blockCache.get(accountId);
+  }
+  async function diblokirSalahSatu(a, b) {
+    if (a === b) return false;
+    return (await daftarBlokir(a)).has(b) || (await daftarBlokir(b)).has(a);
+  }
+  function tutupChatAkun(accountId) {
+    for (const c of [...chatConns])
+      if (c.accountId === accountId) c.conn.close(1008, "sesi berakhir");
+  }
+  async function bisukan(account, sampai) {
+    account.mutedUntil = sampai;
+    await store.updateAccount(account.id, { mutedUntil: sampai });
+  }
+  // Satu pintu untuk chat global dan chat ruang: saringan, batas panjang,
+  // laju, pengulangan, dan bisu otomatis sama di dua duanya. Pesan kena
+  // saringan tidak diteruskan dan tidak disimpan; pengirim hanya menerima
+  // pemberitahuan generik tanpa kata atau pola yang kena.
+  async function prosesChat(account, teksMentah, ruang) {
+    const kini = Date.now();
+    if (!account.emailVerified || account.disabled) return { type: "chat_ditahan" };
+    if (account.mutedUntil && account.mutedUntil > kini)
+      return { type: "chat_dibisukan", sampai: account.mutedUntil };
+    const teks = typeof teksMentah === "string" ? teksMentah.trim() : "";
+    let st = chatState.get(account.id);
+    if (!st) {
+      st = { lastAt: 0, window: [], lastKey: "", lastKeyAt: 0, strikes: [] };
+      chatState.set(account.id, st);
+    }
+    const pelanggaran = async () => {
+      st.strikes = st.strikes.filter((t) => kini - t < cfg.chatStrikeWindowMs);
+      st.strikes.push(kini);
+      if (st.strikes.length >= cfg.chatMuteStrikes) {
+        st.strikes = [];
+        await bisukan(account, kini + cfg.chatAutoMuteMs);
+        return { type: "chat_dibisukan", sampai: account.mutedUntil };
+      }
+      return null;
+    };
+    if (teks.length === 0 || teks.length > cfg.chatMaxChars)
+      return (await pelanggaran()) || { type: "chat_ditahan" };
+    if (!saringChat(teks).ok)
+      return (await pelanggaran()) || { type: "chat_ditahan" };
+    const kunci = kunciUlang(teks);
+    if (kunci !== "" && kunci === st.lastKey && kini - st.lastKeyAt < cfg.chatRepeatMs)
+      return (await pelanggaran()) || { type: "chat_ditahan" };
+    st.window = st.window.filter((t) => kini - t < 60 * 1000);
+    if (kini - st.lastAt < cfg.chatMinIntervalMs || st.window.length >= cfg.chatMaxPerMinute) {
+      const bisu = await pelanggaran();
+      if (bisu) return bisu;
+      const tunggu = Math.max(cfg.chatMinIntervalMs - (kini - st.lastAt), 1000);
+      return { type: "chat_terlalu_cepat", tungguDetik: Math.ceil(tunggu / 1000) };
+    }
+    st.lastAt = kini;
+    st.window.push(kini);
+    st.lastKey = kunci;
+    st.lastKeyAt = kini;
+    const msg = {
+      id: randomBytes(8).toString("hex"), accountId: account.id,
+      username: account.username, teks, waktu: kini, ruang,
+    };
+    chatMessages.set(msg.id, msg);
+    while (chatMessages.size > cfg.chatMessageMapMax)
+      chatMessages.delete(chatMessages.keys().next().value);
+    if (ruang === "global") {
+      chatHistory.push(msg);
+      while (chatHistory.length > cfg.chatHistoryMax) chatHistory.shift();
+    }
+    return { type: "chat_terkirim", id: msg.id, msg };
+  }
+  const pesanPublik = (m) => ({
+    type: "chat", id: m.id, username: m.username, teks: m.teks,
+    waktu: m.waktu, ruang: m.ruang,
+  });
+  async function siarkanChat(msg) {
+    for (const c of [...chatConns]) {
+      if (c.conn.closed) continue;
+      // Blokir menyembunyikan dua arah: yang memblokir tidak melihat yang
+      // diblokir, dan yang diblokir tidak melihat yang memblokir.
+      if (await diblokirSalahSatu(c.accountId, msg.accountId)) continue;
+      c.conn.sendText(JSON.stringify(pesanPublik(msg)));
+    }
+  }
+  function adminSah(req) {
+    if (!cfg.adminToken) return false;
+    const h = req.headers.authorization || "";
+    if (!h.startsWith("Bearer ")) return false;
+    const diberi = Buffer.from(sha256(h.slice(7).trim()), "hex");
+    const benar = Buffer.from(sha256(cfg.adminToken), "hex");
+    return timingSafeEqual(diberi, benar);
   }
 
   async function handle(req, res) {
@@ -353,6 +473,7 @@ export async function createApp(overrides = {}) {
         const result = await checkCode(req, account && !account.emailVerified ? account : null, "verify", b.code);
         if (result === "blocked") return fail(res, 429, "terlalu_banyak_percobaan");
         if (result !== "ok") return fail(res, 401, "kode_tidak_sah");
+        if (account.disabled) return fail(res, 403, "akun_dinonaktifkan");
         await store.updateAccount(account.id,
           { emailVerified: true, verifyCodeHash: null, verifyExpiresAt: null });
         return send(res, 200, { username, emailVerified: true, ...(await newSession(account.id)) });
@@ -386,10 +507,12 @@ export async function createApp(overrides = {}) {
         const result = await checkCode(req, account && account.emailVerified ? account : null, "reset", b.code);
         if (result === "blocked") return fail(res, 429, "terlalu_banyak_percobaan");
         if (result !== "ok") return fail(res, 401, "kode_tidak_sah");
+        if (account.disabled) return fail(res, 403, "akun_dinonaktifkan");
         await store.updateAccount(account.id, {
           pinHash: await hashPin(b.newPin), resetCodeHash: null, resetExpiresAt: null,
         });
         await store.deleteSessionsForAccount(account.id);
+        tutupChatAkun(account.id);
         clearFailures("acct:" + sha256(account.username).slice(0, 32));
         return send(res, 200, { username: account.username, ...(await newSession(account.id)) });
       }
@@ -414,7 +537,56 @@ export async function createApp(overrides = {}) {
         }
         clearFailures(acctKey);
         if (!account.emailVerified) return fail(res, 403, "email_belum_terverifikasi");
+        if (account.disabled) return fail(res, 403, "akun_dinonaktifkan");
         return send(res, 200, { username, ...(await newSession(account.id)) });
+      }
+
+      // Alat admin IHSAN: hanya dengan token admin dari variabel
+      // lingkungan. Tanpa ADMIN_TOKEN endpoint ini tidak ada (404).
+      // Token salah dijawab generik dan dibatasi percobaannya.
+      if (path.startsWith("/v1/admin/")) {
+        if (!cfg.adminToken) return fail(res, 404, "tidak_ditemukan");
+        if (failureBlocked(ipKey(req) + ":admin", 10))
+          return fail(res, 429, "terlalu_banyak_percobaan");
+        if (!adminSah(req)) {
+          bumpFailure(ipKey(req) + ":admin", 10, cfg.loginWindowMs);
+          return fail(res, 401, "admin_tidak_sah");
+        }
+        if (method === "GET" && path === "/v1/admin/reports") {
+          await store.pruneReports(Date.now() - cfg.reportRetentionMs, cfg.reportMaxKeep);
+          const reports = await store.listReports(100);
+          return send(res, 200, { reports: reports.map((r) => ({
+            id: r.id, usernameTerlapor: r.usernameTerlapor,
+            usernamePelapor: r.usernamePelapor, teks: r.teks, ruang: r.ruang,
+            waktuPesan: r.waktuPesan, waktuLapor: r.waktuLapor })) });
+        }
+        const b = await readBody(req, 4096);
+        const username = typeof b.username === "string" ? b.username.toLowerCase() : "";
+        const target = validUsername(username) ? await store.getAccountByUsername(username) : null;
+        if (!target) return fail(res, 404, "akun_tidak_ditemukan");
+        if (method === "POST" && path === "/v1/admin/mute") {
+          const menit = Number.isInteger(b.menit) ? Math.min(Math.max(b.menit, 1), 10080) : 60;
+          const sampai = Date.now() + menit * 60 * 1000;
+          await store.updateAccount(target.id, { mutedUntil: sampai });
+          return send(res, 200, { ok: true, username, mutedUntil: sampai });
+        }
+        if (method === "POST" && path === "/v1/admin/unmute") {
+          await store.updateAccount(target.id, { mutedUntil: null });
+          return send(res, 200, { ok: true, username });
+        }
+        if (method === "POST" && path === "/v1/admin/disable") {
+          await store.updateAccount(target.id, { disabled: true });
+          await store.deleteSessionsForAccount(target.id);
+          tutupChatAkun(target.id);
+          const room = accountInRoom(target.id);
+          if (room) closeRoom(room, "room_closed");
+          return send(res, 200, { ok: true, username, disabled: true });
+        }
+        if (method === "POST" && path === "/v1/admin/enable") {
+          await store.updateAccount(target.id, { disabled: false });
+          return send(res, 200, { ok: true, username, disabled: false });
+        }
+        return fail(res, 404, "tidak_ditemukan");
       }
 
       // Semua di bawah ini wajib masuk akun.
@@ -428,6 +600,7 @@ export async function createApp(overrides = {}) {
       }
       if (method === "POST" && path === "/v1/auth/logout-all") {
         await store.deleteSessionsForAccount(account.id);
+        tutupChatAkun(account.id);
         return send(res, 200, { ok: true });
       }
       if (method === "POST" && path === "/v1/auth/change-pin") {
@@ -437,6 +610,7 @@ export async function createApp(overrides = {}) {
         if (!ok) return fail(res, 401, "pin_salah");
         await store.updateAccount(account.id, { pinHash: await hashPin(b.newPin) });
         await store.deleteSessionsExcept(account.id, auth.tokenHash);
+        tutupChatAkun(account.id);
         return send(res, 200, { ok: true });
       }
       if (method === "GET" && path === "/v1/me")
@@ -469,6 +643,57 @@ export async function createApp(overrides = {}) {
         return send(res, 200, { version: row.version, updatedAt: row.updatedAt });
       }
 
+      // Lapor pesan chat dan blokir pemain. Nama tampil hanya username;
+      // email tidak pernah dikirim ke klien lain di jalur mana pun.
+      if (method === "POST" && path === "/v1/chat/report") {
+        const b = await readBody(req, 4096);
+        const msg = typeof b.messageId === "string" ? chatMessages.get(b.messageId) : null;
+        if (!msg) return fail(res, 404, "pesan_tidak_ditemukan");
+        if (msg.accountId === account.id) return fail(res, 400, "tidak_bisa_lapor_sendiri");
+        const kunci = "report:" + account.id;
+        if (failureBlocked(kunci, cfg.reportMaxPerHour))
+          return fail(res, 429, "terlalu_banyak_percobaan");
+        bumpFailure(kunci, cfg.reportMaxPerHour, 3600 * 1000);
+        const lama = await store.listReports(cfg.reportMaxKeep);
+        if (!lama.some((r) => r.pelaporId === account.id && r.messageId === msg.id)) {
+          await store.addReport({
+            id: randomBytes(8).toString("hex"), pelaporId: account.id,
+            terlaporId: msg.accountId, usernameTerlapor: msg.username,
+            usernamePelapor: account.username, messageId: msg.id,
+            teks: msg.teks, ruang: msg.ruang, waktuPesan: msg.waktu,
+            waktuLapor: Date.now(),
+          });
+          await store.pruneReports(Date.now() - cfg.reportRetentionMs, cfg.reportMaxKeep);
+        }
+        return send(res, 200, { ok: true });
+      }
+      if (method === "GET" && path === "/v1/chat/blocks") {
+        const ids = await daftarBlokir(account.id);
+        const usernames = [];
+        for (const id of ids) {
+          const lain = await store.getAccountById(id);
+          if (lain) usernames.push(lain.username);
+        }
+        return send(res, 200, { blocked: usernames });
+      }
+      if (method === "POST" && (path === "/v1/chat/block" || path === "/v1/chat/unblock")) {
+        const b = await readBody(req, 4096);
+        const username = typeof b.username === "string" ? b.username.toLowerCase() : "";
+        const target = validUsername(username) ? await store.getAccountByUsername(username) : null;
+        // Jawaban sama ada akunnya ada atau tidak, supaya blokir tidak
+        // bisa dipakai memanen username terdaftar.
+        if (target && target.id !== account.id) {
+          if (path === "/v1/chat/block") {
+            await store.addBlock(account.id, target.id);
+            (await daftarBlokir(account.id)).add(target.id);
+          } else {
+            await store.removeBlock(account.id, target.id);
+            (await daftarBlokir(account.id)).delete(target.id);
+          }
+        }
+        return send(res, 200, { ok: true });
+      }
+
       if (method === "POST" && path === "/v1/rooms") {
         if (rooms.size >= cfg.maxRooms) return fail(res, 503, "ruang_penuh");
         const existing = accountInRoom(account.id);
@@ -498,7 +723,8 @@ export async function createApp(overrides = {}) {
         // Kode salah, kedaluwarsa, sudah berpasangan, dan ruang sendiri
         // semuanya dijawab sama supaya kode tidak bisa ditebak dari galat.
         if (!room || room.guest || room.host.accountId === account.id ||
-            room.createdAt + cfg.roomTtlMs < Date.now()) {
+            room.createdAt + cfg.roomTtlMs < Date.now() ||
+            (room && await diblokirSalahSatu(room.host.accountId, account.id))) {
           bumpFailure(joinKey, cfg.joinMaxFailures, cfg.loginWindowMs);
           bumpFailure(ipKey(req) + ":join", cfg.joinMaxFailures * 2, cfg.loginWindowMs);
           return fail(res, 404, "kode_tidak_ditemukan");
@@ -522,6 +748,8 @@ export async function createApp(overrides = {}) {
         if (!ok) return fail(res, 401, "pin_salah");
         const room = accountInRoom(account.id);
         if (room) closeRoom(room, "room_closed");
+        tutupChatAkun(account.id);
+        blockCache.delete(account.id);
         await store.deleteAccount(account.id);
         return send(res, 200, { ok: true });
       }
@@ -543,12 +771,69 @@ export async function createApp(overrides = {}) {
 
   server.on("upgrade", (req, socket) => {
     const url = new URL(req.url, "http://x");
-    if (url.pathname !== "/v1/ws") return socket.destroy();
+    if (url.pathname !== "/v1/ws" && url.pathname !== "/v1/ws/chat") return socket.destroy();
+    const jalurChat = url.pathname === "/v1/ws/chat";
     const key = ipKey(req);
     if ((connsPerIp.get(key) || 0) >= cfg.maxConnsPerIp) return socket.destroy();
     const conn = acceptUpgrade(req, socket);
     if (!conn) return socket.destroy();
     connsPerIp.set(key, (connsPerIp.get(key) || 0) + 1);
+
+    if (jalurChat) {
+      // Chat global: auth JSON pertama berisi token sesi, token tidak
+      // pernah masuk URL. Hanya akun email terverifikasi yang sudah
+      // masuk dan tidak dinonaktifkan yang bisa menulis atau membaca.
+      let saya = null;
+      let terakhir = Date.now();
+      const authTimerChat = setTimeout(() => { if (!saya) conn.close(1008, "auth timeout"); }, 5000);
+      const idleTimerChat = setInterval(() => {
+        if (Date.now() - terakhir > cfg.roomIdleMs) conn.close(1000, "idle");
+      }, 5000);
+      idleTimerChat.unref?.();
+      conn.on("text", async (text) => {
+        terakhir = Date.now();
+        if (Buffer.byteLength(text) > cfg.maxTextBytes) return conn.close(1009, "terlalu besar");
+        let msg;
+        try { msg = JSON.parse(text); } catch { return conn.close(1003, "json tidak sah"); }
+        if (!saya) {
+          if (msg.type !== "auth" || typeof msg.sessionToken !== "string")
+            return conn.close(1008, "auth dulu");
+          const sesi = await store.getSession(sha256(msg.sessionToken));
+          const akun = sesi && sesi.expiresAt >= Date.now()
+            ? await store.getAccountById(sesi.accountId) : null;
+          if (!akun || !akun.emailVerified || akun.disabled)
+            return conn.close(1008, "auth gagal");
+          saya = { conn, accountId: akun.id, username: akun.username };
+          chatConns.add(saya);
+          clearTimeout(authTimerChat);
+          const riwayat = [];
+          for (const m of chatHistory)
+            if (!(await diblokirSalahSatu(akun.id, m.accountId)))
+              riwayat.push(pesanPublik(m));
+          conn.sendText(JSON.stringify({ type: "riwayat", pesan: riwayat }));
+          return;
+        }
+        if (msg.type === "ping") return conn.sendText(JSON.stringify({ type: "pong" }));
+        if (msg.type === "chat") {
+          const akun = await store.getAccountById(saya.accountId);
+          if (!akun) return conn.close(1008, "akun tidak ada");
+          const hasil = await prosesChat(akun, msg.teks, "global");
+          if (hasil.type !== "chat_terkirim")
+            return conn.sendText(JSON.stringify(hasil));
+          await siarkanChat(hasil.msg);
+          return;
+        }
+        return conn.close(1003, "pesan tidak dikenal");
+      });
+      conn.on("binary", () => conn.close(1003, "chat hanya teks"));
+      conn.on("close", () => {
+        clearTimeout(authTimerChat);
+        clearInterval(idleTimerChat);
+        connsPerIp.set(key, Math.max(0, (connsPerIp.get(key) || 1) - 1));
+        if (saya) chatConns.delete(saya);
+      });
+      return;
+    }
 
     let side = null;
     let room = null;
@@ -588,12 +873,28 @@ export async function createApp(overrides = {}) {
         room = r;
         side = found;
         side.conn = conn;
+        const akunRuang = await store.getAccountById(side.accountId);
+        side.username = akunRuang ? akunRuang.username : "";
         clearTimeout(authTimer);
         conn.sendText(JSON.stringify({ type: "hello", role: room.host === side ? "host" : "guest", paired: !!room.guest }));
         if (room.guest) conn.sendText(JSON.stringify({ type: "paired", role: room.host === side ? "host" : "guest" }));
         return;
       }
       if (msg.type === "ping") return conn.sendText(JSON.stringify({ type: "pong" }));
+      if (msg.type === "chat") {
+        // Chat ruang teman kena saringan, batas laju, dan blokir yang
+        // sama dengan chat global. Tidak ada chat pribadi orang asing.
+        const akun = await store.getAccountById(side.accountId);
+        if (!akun) return conn.close(1008, "akun tidak ada");
+        const hasil = await prosesChat(akun, msg.teks, "ruang");
+        if (hasil.type !== "chat_terkirim")
+          return conn.sendText(JSON.stringify(hasil));
+        conn.sendText(JSON.stringify({ type: "chat_terkirim", id: hasil.id }));
+        const p = peer();
+        if (p?.conn && !p.conn.closed && !(await diblokirSalahSatu(side.accountId, p.accountId)))
+          p.conn.sendText(JSON.stringify(pesanPublik(hasil.msg)));
+        return;
+      }
       if (msg.type === "ready" || msg.type === "bye") {
         const p = peer();
         if (p?.conn && !p.conn.closed) p.conn.sendText(JSON.stringify({ type: msg.type }));
@@ -632,6 +933,7 @@ export async function createApp(overrides = {}) {
     listen: () => new Promise((resolve) => server.listen(cfg.port, cfg.host, () => resolve(server.address()))),
     close: async () => {
       for (const room of [...rooms.values()]) closeRoom(room, "room_closed");
+      for (const c of [...chatConns]) c.conn.close(1000, "server tutup");
       await new Promise((r) => server.close(r));
       await store.close();
     },

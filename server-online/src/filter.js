@@ -1,0 +1,108 @@
+// Saringan chat FUTSAL 27: keamanan anak syarat utama. Pesan yang kena
+// saringan tidak diteruskan ke pemain lain dan tidak disimpan. Pengirim
+// hanya diberi tahu pesannya ditahan, tanpa menyebut kata atau pola persis
+// yang kena supaya saringan tidak gampang diakali dari umpan baliknya.
+//
+// Yang ditahan: kata kasar Bahasa Indonesia dan variasinya (huruf
+// berulang, pemisah antar huruf, leet sederhana), tautan, nomor HP
+// Indonesia, alamat email, dan ajakan pindah ke aplikasi chat lain.
+// Daftar kata ini fondasi awal; aturan komunitas final menunggu IHSAN.
+// Saringan kata tidak pernah sempurna, karena itu ada lapor, blokir,
+// bisu otomatis, dan alat admin di server.js.
+
+// Kata kasar utuh. Yang pendek hanya dicocokkan sebagai kata utuh atau
+// awalan kata, supaya kata biasa seperti "masuk" tidak kena "asu".
+const KATA_KASAR = [
+  "anjing", "bangsat", "bajingan", "brengsek", "keparat", "sialan",
+  "kampret", "kontol", "memek", "ngentot", "jancok", "jancuk", "sundal",
+  "pelacur", "lonte", "perek", "bokep", "porno", "goblok", "tolol",
+  "idiot", "bego", "dungu", "bodoh", "monyet", "babi", "taik", "asu",
+  "tai", "cok", "fuck", "shit", "bitch", "bastard", "dick", "pussy",
+];
+const APLIKASI_LAIN = [
+  "whatsapp", "telegram", "discord", "instagram", "tiktok", "signal",
+  "wa", "ig", "tele",
+];
+
+const LEET = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s", "!": "i" };
+
+// Huruf kecil, leet sederhana diganti huruf, huruf berulang dilipat satu:
+// "anjiiing" dan "4nj1ng" dua duanya menjadi "anjing".
+export function normalisasi(teks) {
+  let out = "";
+  for (const c of String(teks).toLowerCase()) {
+    const h = LEET[c] || c;
+    if (out[out.length - 1] !== h) out += h;
+  }
+  return out;
+}
+
+function token(teks) {
+  return normalisasi(teks).split(/[^a-z0-9]+/).filter(Boolean);
+}
+
+// Kunci pesan untuk menahan pengulangan persis yang sama.
+export function kunciUlang(teks) {
+  return token(teks).join(" ");
+}
+
+function kenaKataKasar(teks) {
+  const kata = token(teks);
+  for (const k of kata) {
+    for (const kasar of KATA_KASAR) {
+      if (k === kasar) return true;
+      // "anjinglah", "babiku": kata kasar sebagai awalan kata yang lebih panjang.
+      if (kasar.length >= 4 && k.length > kasar.length && k.startsWith(kasar)) return true;
+    }
+  }
+  // Pemisah antar huruf: "a.n.j.i.n.g", "an jing", "a n j i n g".
+  // Hanya kata kasar panjang yang dicari di gabungan tanpa pemisah, supaya
+  // kata biasa tidak kena potongan kata kasar pendek di tengahnya.
+  const gabung = kata.join("");
+  for (const kasar of KATA_KASAR) {
+    if (kasar.length >= 5 && gabung.includes(kasar)) return true;
+  }
+  return false;
+}
+
+function kenaTautan(teks) {
+  const t = String(teks).toLowerCase();
+  if (/https?:\/\//.test(t) || /\bwww\./.test(t)) return true;
+  if (/\b[a-z0-9-]+\.(com|id|net|org|io|gg|xyz|site|online|me|co|info|link|click)\b/.test(t)) return true;
+  if (/\b[a-z0-9-]+\s+(dot|titik)\s+(com|id|net|org|io)\b/.test(t)) return true;
+  return false;
+}
+
+function kenaKontak(teks) {
+  const t = String(teks);
+  if (/[^\s@]+@[^\s@]+\.[^\s@]{2,}/.test(t)) return true; // alamat email
+  // Nomor HP Indonesia: 08..., +628..., 628..., dengan pemisah spasi,
+  // titik, atau strip. Kode ruang enam digit tetap boleh disebut.
+  const calon = t.match(/\+?\d[\d\s.\-]{7,}\d/g) || [];
+  for (const c of calon) {
+    const digit = c.replace(/\D/g, "");
+    if (/^(62|0)8\d{8,12}$/.test(digit)) return true;
+    if (digit.length >= 11 && digit.startsWith("8")) return true;
+  }
+  return false;
+}
+
+function kenaPindahAplikasi(teks) {
+  const kata = token(teks);
+  for (const k of kata) if (APLIKASI_LAIN.includes(k)) return true;
+  const gabung = kata.join(" ");
+  if (/\b(pindah|lanjut|chat|hubung|add|dm)\b.*\b(wa|ig|tele|discord|whatsapp|telegram|instagram)\b/.test(gabung)) return true;
+  return false;
+}
+
+// Hasil hanya untuk server. Klien menerima pesan generik "ditahan".
+export function saringChat(teks) {
+  if (typeof teks !== "string") return { ok: false, alasan: "bentuk" };
+  const bersih = teks.trim();
+  if (bersih.length === 0) return { ok: false, alasan: "kosong" };
+  if (kenaTautan(bersih)) return { ok: false, alasan: "tautan" };
+  if (kenaKontak(bersih)) return { ok: false, alasan: "kontak" };
+  if (kenaPindahAplikasi(bersih)) return { ok: false, alasan: "pindah_aplikasi" };
+  if (kenaKataKasar(bersih)) return { ok: false, alasan: "kata_kasar" };
+  return { ok: true };
+}

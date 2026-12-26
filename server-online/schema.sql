@@ -9,8 +9,31 @@ CREATE TABLE IF NOT EXISTS accounts (
   verify_expires_at BIGINT,
   reset_code_hash TEXT,
   reset_expires_at BIGINT,
+  muted_until     BIGINT,
+  disabled        BOOLEAN NOT NULL DEFAULT FALSE,
   created_at      BIGINT NOT NULL
 );
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS muted_until BIGINT;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS disabled BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE TABLE IF NOT EXISTS blocks (
+  blocker_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  blocked_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  created_at BIGINT NOT NULL,
+  PRIMARY KEY (blocker_id, blocked_id)
+);
+CREATE TABLE IF NOT EXISTS reports (
+  id                TEXT PRIMARY KEY,
+  pelapor_id        TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  terlapor_id       TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  username_terlapor TEXT NOT NULL,
+  username_pelapor  TEXT NOT NULL,
+  message_id        TEXT NOT NULL,
+  teks              TEXT NOT NULL,
+  ruang             TEXT NOT NULL,
+  waktu_pesan       BIGINT NOT NULL,
+  waktu_lapor       BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS reports_waktu_idx ON reports(waktu_lapor);
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash  TEXT PRIMARY KEY,
   account_id  TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,

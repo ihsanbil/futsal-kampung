@@ -9,6 +9,8 @@ const acct = (r) =>
     verifyExpiresAt: r.verify_expires_at && Number(r.verify_expires_at),
     resetCodeHash: r.reset_code_hash,
     resetExpiresAt: r.reset_expires_at && Number(r.reset_expires_at),
+    mutedUntil: r.muted_until && Number(r.muted_until),
+    disabled: !!r.disabled,
     createdAt: Number(r.created_at) };
 
 export class PgStore {
@@ -68,7 +70,8 @@ export class PgStore {
   async updateAccount(id, patch) {
     const cols = { pinHash: "pin_hash", emailVerified: "email_verified",
       verifyCodeHash: "verify_code_hash", verifyExpiresAt: "verify_expires_at",
-      resetCodeHash: "reset_code_hash", resetExpiresAt: "reset_expires_at" };
+      resetCodeHash: "reset_code_hash", resetExpiresAt: "reset_expires_at",
+      mutedUntil: "muted_until", disabled: "disabled" };
     const sets = [], vals = [id];
     for (const [k, v] of Object.entries(patch)) {
       if (!cols[k]) throw new Error("kolom tidak dikenal: " + k);
@@ -105,6 +108,49 @@ export class PgStore {
   }
   async deleteAccount(accountId) {
     await this.pool.query("DELETE FROM accounts WHERE id=$1", [accountId]);
+  }
+  async addBlock(blockerId, blockedId) {
+    await this.pool.query(
+      `INSERT INTO blocks(blocker_id,blocked_id,created_at) VALUES($1,$2,$3)
+       ON CONFLICT DO NOTHING`, [blockerId, blockedId, Date.now()]);
+  }
+  async removeBlock(blockerId, blockedId) {
+    await this.pool.query(
+      "DELETE FROM blocks WHERE blocker_id=$1 AND blocked_id=$2", [blockerId, blockedId]);
+  }
+  async listBlocks(blockerId) {
+    const r = await this.pool.query(
+      "SELECT blocked_id FROM blocks WHERE blocker_id=$1", [blockerId]);
+    return r.rows.map((x) => x.blocked_id);
+  }
+  async isBlockedEither(a, b) {
+    const r = await this.pool.query(
+      `SELECT 1 FROM blocks WHERE (blocker_id=$1 AND blocked_id=$2)
+       OR (blocker_id=$2 AND blocked_id=$1) LIMIT 1`, [a, b]);
+    return r.rows.length > 0;
+  }
+  async addReport(report) {
+    await this.pool.query(
+      `INSERT INTO reports(id,pelapor_id,terlapor_id,username_terlapor,username_pelapor,message_id,teks,ruang,waktu_pesan,waktu_lapor)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      [report.id, report.pelaporId, report.terlaporId, report.usernameTerlapor,
+       report.usernamePelapor, report.messageId, report.teks, report.ruang,
+       report.waktuPesan, report.waktuLapor]);
+    return report;
+  }
+  async listReports(limit = 100) {
+    const r = await this.pool.query(
+      "SELECT * FROM reports ORDER BY waktu_lapor DESC LIMIT $1", [limit]);
+    return r.rows.map((x) => ({ id: x.id, pelaporId: x.pelapor_id, terlaporId: x.terlapor_id,
+      usernameTerlapor: x.username_terlapor, usernamePelapor: x.username_pelapor,
+      messageId: x.message_id, teks: x.teks, ruang: x.ruang,
+      waktuPesan: Number(x.waktu_pesan), waktuLapor: Number(x.waktu_lapor) }));
+  }
+  async pruneReports(beforeMs, maxKeep) {
+    await this.pool.query("DELETE FROM reports WHERE waktu_lapor < $1", [beforeMs]);
+    await this.pool.query(
+      `DELETE FROM reports WHERE id NOT IN
+       (SELECT id FROM reports ORDER BY waktu_lapor DESC LIMIT $1)`, [maxKeep]);
   }
   async close() {
     if (this.pool) await this.pool.end();

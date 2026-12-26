@@ -7,12 +7,13 @@ import { dirname } from "node:path";
 export class FileStore {
   constructor(path) {
     this.path = path;
-    this.data = { accounts: [], sessions: [], saves: [] };
+    this.data = { accounts: [], sessions: [], saves: [], blocks: [], reports: [] };
     this.queue = Promise.resolve();
   }
   async init() {
     try {
-      this.data = JSON.parse(await readFile(this.path, "utf8"));
+      this.data = { accounts: [], sessions: [], saves: [], blocks: [], reports: [],
+        ...JSON.parse(await readFile(this.path, "utf8")) };
     } catch (e) {
       if (e.code !== "ENOENT") throw e;
       await this.persist();
@@ -89,7 +90,49 @@ export class FileStore {
     this.data.accounts = this.data.accounts.filter((a) => a.id !== accountId);
     this.data.sessions = this.data.sessions.filter((s) => s.accountId !== accountId);
     this.data.saves = this.data.saves.filter((s) => s.accountId !== accountId);
+    this.data.blocks = this.data.blocks.filter(
+      (b) => b.blockerId !== accountId && b.blockedId !== accountId);
+    this.data.reports = this.data.reports.filter(
+      (r) => r.pelaporId !== accountId && r.terlaporId !== accountId);
     await this.persist();
+  }
+  // Blokir pemain: berlaku chat global, chat ruang, dan gabung ruang.
+  async addBlock(blockerId, blockedId) {
+    if (!this.data.blocks.some((b) => b.blockerId === blockerId && b.blockedId === blockedId))
+      this.data.blocks.push({ blockerId, blockedId, createdAt: Date.now() });
+    await this.persist();
+  }
+  async removeBlock(blockerId, blockedId) {
+    this.data.blocks = this.data.blocks.filter(
+      (b) => !(b.blockerId === blockerId && b.blockedId === blockedId));
+    await this.persist();
+  }
+  async listBlocks(blockerId) {
+    return this.data.blocks.filter((b) => b.blockerId === blockerId).map((b) => b.blockedId);
+  }
+  async isBlockedEither(a, b) {
+    return this.data.blocks.some((x) =>
+      (x.blockerId === a && x.blockedId === b) || (x.blockerId === b && x.blockedId === a));
+  }
+  // Laporan moderasi: disimpan terbatas, dipangkas server menurut umur
+  // dan jumlah, bukan arsip selamanya.
+  async addReport(report) {
+    this.data.reports.push(report);
+    await this.persist();
+    return report;
+  }
+  async listReports(limit = 100) {
+    return [...this.data.reports].sort((x, y) => y.waktuLapor - x.waktuLapor).slice(0, limit);
+  }
+  async pruneReports(beforeMs, maxKeep) {
+    const keep = this.data.reports
+      .filter((r) => r.waktuLapor >= beforeMs)
+      .sort((x, y) => y.waktuLapor - x.waktuLapor)
+      .slice(0, maxKeep);
+    if (keep.length !== this.data.reports.length) {
+      this.data.reports = keep;
+      await this.persist();
+    }
   }
   async close() {}
 }

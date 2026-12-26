@@ -1,4 +1,4 @@
-# FUTSAL 27 online: akun, save awan, ruang kode, dan chat tersaring
+# FUTSAL 27 online: akun, save awan, seru-seruan, ranked, dan chat tersaring
 
 Dokumen rencana dan keadaan nyata per 26 Desember 2026. Server ada di
 `server-online/`, game sudah tersambung ke protokolnya, dan tes lokal server
@@ -13,6 +13,30 @@ tersimpan, akun di server kita sendiri bukan penyedia login luar, dan email
 wajib asli terverifikasi kepemilikannya. Pemain harus aman: chat global dan
 chat ruang teman disaring server, tanpa chat pribadi antar orang asing,
 tanpa nama asli, tanpa nomor HP, tanpa tanggal lahir.
+
+## Dua mode online yang jelas berbeda
+
+Aturan tetap IHSAN 26 Desember 2026: mode online cuma dua, seru-seruan
+dan ranked, dan keduanya harus beda tetap, tidak dicampur.
+
+- **Seru-seruan**: main online santai. Ruang kode, undang teman, dan cari
+  lawan acak santai boleh lintas platform PC dan mobile. Tidak ada poin
+  peringkat, tidak ada hukuman kalah, putus koneksi tidak mengurangi apa
+  pun. Ikon dunia dan warna hijau santai di kartu kiri layar Main Bareng.
+- **Ranked**: tanding berjenjang. PC hanya ketemu PC, mobile hanya ketemu
+  mobile, karena stik dan papan ketik tidak adil lawan sentuh. Poin dan
+  tingkat peringkat tersimpan per akun dan per platform, mulai 1000 poin
+  tingkat Gang, naik ke Kampung, Kecamatan, Kota, Nusantara. Menang
+  tambah 25, kalah kurang 20, seri tambah 5, dan poin hanya berubah bila
+  dua pemain melaporkan pemenang yang sama. Putus koneksi sesudah laga
+  mulai berarti kalah dan lawan menang, poin berubah sekali; putus
+  sebelum dua duanya tersambung tidak mengubah poin. Ikon piala dan warna
+  emas serius di kartu kanan.
+- Antrean keduanya terpisah di server dan tidak pernah dicampur. Laga
+  seru-seruan tidak pernah mengubah poin ranked, dibuktikan tes server.
+- Tahapan membukanya: seru-seruan ruang teman dibuka lebih dulu sesudah
+  deploy dan email terbukti. Ranked dibuka sesudah ruang teman terbukti
+  di dua HP jaringan berbeda, bukan sebelumnya.
 
 ## Tahapan dan syarat masuk serta berhenti
 
@@ -212,43 +236,40 @@ luar Altare sejak hari pertama produksi, diuji pulihnya, bukan hanya dibuat.
   mengingatkan jangan memakai nama asli. Chat global dan chat ruang
   disaring server; tidak ada chat pribadi antar orang asing.
 
-### Pengiriman email: pilihan dan langkah IHSAN
+### Pengiriman email: haqstudioofficialid@gmail.com lewat SMTP Google
 
-Email Altare bukan gratis: hanya untuk Altare Plus dan Business, dan Always
-Free tidak bisa menambah domain atau mengirim. Altare Plus termasuk 3.000
-email per bulan. Sumber: https://docs.altare.gg/email/limits
+Keputusan IHSAN 26 Desember 2026: surat verifikasi dan lupa PIN dikirim
+dari haqstudioofficialid@gmail.com, email Google, lewat SMTP Google
+dengan kata sandi aplikasi. Bukan Resend, bukan Altare Email.
 
-Rekomendasi skala awal: Resend paket Free 0 dolar, 3.000 email per bulan,
-batas 100 per hari, 3 domain. Sumber: https://resend.com/pricing
-Batas 100 per hari berarti pendaftaran baru yang bisa diverifikasi juga
-sekitar 100 per hari pada paket gratis. Itu cukup untuk uji tertutup dan
-awal kecil, dan menjadi tanda naik paket atau pindah layanan bila antre.
+Konfigurasi contoh di panel Altare, diisi IHSAN sendiri:
 
-Pengirim di server dibuat generik HTTPS supaya bisa Resend sekarang dan
-Altare Email nanti tanpa mengubah alur akun. Kredensial hanya di variabel
-lingkungan Altare: `MAIL_API_URL`, `MAIL_API_KEY`, `MAIL_FROM`. Tidak ada
-kredensial di repo, tidak memakai email pribadi IHSAN, dan akun layanan
-tidak dibuat atas nama IHSAN oleh agent.
+- `MAIL_MODE=smtp`
+- `SMTP_HOST=smtp.gmail.com`
+- `SMTP_PORT=465`
+- `SMTP_USER=haqstudioofficialid@gmail.com`
+- `SMTP_PASS` kata sandi aplikasi dari akun Google itu, dibuat IHSAN
+  sesudah verifikasi dua langkah menyala. Jangan kirim kata sandi itu
+  lewat chat, jangan commit ke repo, jangan taruh di APK.
+- `MAIL_FROM=haqstudioofficialid@gmail.com`
 
-Langkah persis IHSAN bila memilih Resend:
+Tanpa variabel itu surat tidak terkirim dan daftar menjawab
+`mailSent:false`, akun tetap belum aktif. Tidak ada surat sungguhan
+terkirim dari alamat itu sebelum IHSAN mengisi kredensialnya di panel.
 
-1. Buat akun Resend sendiri dan masuk.
-2. Tambahkan domain `haqstudio.my.id`, atau sub domain khusus pengirim bila
-   IHSAN mau memisahkan reputasi surat game dari surat lain.
-3. Salin catatan DNS DKIM dan SPF yang ditampilkan Resend ke pengelola DNS
-   domain itu, tunggu status domain terverifikasi di Resend.
-4. Buat kunci API khusus produksi di Resend. Jangan kirim kunci itu lewat
-   chat dan jangan commit ke repo.
-5. Di panel Altare isi `MAIL_API_URL=https://api.resend.com/emails`,
-   `MAIL_API_KEY` dengan kunci tadi, dan `MAIL_FROM` misalnya
-   `FUTSAL 27 <akun@haqstudio.my.id>` dengan alamat pada domain terverifikasi.
-6. Uji daftar dengan email IHSAN sendiri, pastikan surat masuk kotak masuk
-   bukan spam, pakai kodenya, lalu uji lupa PIN. Baru sesudah itu email
-   terverifikasi boleh diklaim jalan di produksi.
+Batas dan risiko jujur: Gmail biasa membatasi kiriman harian, sekitar
+500 penerima per hari untuk akun Gmail dan lebih tinggi untuk Google
+Workspace, dan batas itu bisa berubah menurut kebijakan Google. Surat
+sistem dari alamat Gmail bisa masuk spam, apalagi bila volume naik atau
+banyak yang menandai spam, dan reputasi alamat itu ikut tercemar untuk
+surat biasa. Itu cukup untuk uji tertutup dan awal kecil. Tanda harus
+pindah layanan kirim khusus: pendaftaran harian mendekati batas,
+surat verifikasi sering masuk spam, atau akun kena pembatasan Google.
 
-Sampai langkah itu selesai, yang terbukti hanya alur lokal dengan penangkap
-surat uji yang jelas ditandai uji. Penangkap itu tidak mengirim surat ke
-mana pun dan dilarang di produksi.
+Sampai kredensial diisi dan uji daftar ke email IHSAN sendiri terbukti
+masuk kotak masuk, yang terbukti hanya alur lokal dengan penangkap surat
+uji yang jelas ditandai uji. Penangkap itu tidak mengirim surat ke mana
+pun dan dilarang di produksi.
 
 ## Save awan: milik server, milik lokal, dan bentrok
 
@@ -419,4 +440,4 @@ resmi saat itu.
 
 Keputusan IHSAN 26 Desember 2026: pemain PC dan pemain mobile dibedakan dengan ikon. Klien menyebut platformnya sekali saat masuk, server menyimpannya melekat pada sesi akun itu dan hanya meneruskan platform sesi tersebut bersama username di chat global, chat teman, daftar teman, kartu undangan, dan ruang. Klien tidak bisa mengklaim platform orang lain karena tidak ada jalur yang menerima platform untuk akun lain. Ikon PC dan HP tampil di samping username, dan profil akun menampilkan platform yang sedang dipakai.
 
-Crossplay diizinkan di ruang teman dan ruang kode: platform lawan terlihat sebelum laga mulai supaya adil, pemain stik atau papan ketik di PC tidak disangka pemain sentuh. Matchmaking dan peringkat dipisah per platform sebagai aturan tetap IHSAN 26 Desember 2026: pemain online PC dan mobile tidak bisa dipertemukan di ranked, PC hanya ketemu PC dan mobile hanya ketemu mobile, karena kontrol stik dan papan ketik beda rasa dengan sentuh. Aturan ini diterapkan di server, antrean ranked ada dua dan tidak pernah dicampur, platform diambil dari sesi akun bukan dari badan permintaan, dan tes server membuktikan PC dan mobile tidak pernah dipasangkan di ranked. Ruang teman dan undang teman tetap boleh lintas platform.
+Crossplay diizinkan di seru-seruan, ruang teman, dan ruang kode: platform lawan terlihat sebelum laga mulai supaya adil, pemain stik atau papan ketik di PC tidak disangka pemain sentuh. Matchmaking dan peringkat dipisah per platform sebagai aturan tetap IHSAN 26 Desember 2026: pemain online PC dan mobile tidak bisa dipertemukan di ranked, PC hanya ketemu PC dan mobile hanya ketemu mobile, karena kontrol stik dan papan ketik beda rasa dengan sentuh. Aturan ini diterapkan di server, antrean ranked ada dua dan tidak pernah dicampur, platform diambil dari sesi akun bukan dari badan permintaan, dan tes server membuktikan PC dan mobile tidak pernah dipasangkan di ranked. Ruang teman dan undang teman tetap boleh lintas platform.

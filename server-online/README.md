@@ -25,13 +25,15 @@ Isi variabel lingkungan di panel Altare, jangan di repo:
   sebagai nilai acak panjang dan hanya diisi di panel lingkungan server.
   Tanpa variabel ini endpoint admin menjawab 404 seolah tidak ada. Token
   tidak pernah di repo, APK, atau log.
-- `MAIL_API_URL`, `MAIL_API_KEY`, `MAIL_FROM`: pengirim surat generik HTTPS.
-  Untuk Resend isi `MAIL_API_URL=https://api.resend.com/emails`,
-  `MAIL_FROM=FUTSAL 27 <akun@haqstudio.my.id>` sesudah domain terverifikasi
-  DNS di Resend, dan kunci API Resend sebagai `MAIL_API_KEY`. Tanpa ketiganya
-  surat tidak terkirim dan daftar menjawab `mailSent:false`, akun tetap
-  belum aktif. `MAIL_MODE=capture` hanya penangkap uji lokal dan ditolak
-  bila `NODE_ENV=production`.
+- `MAIL_MODE=smtp`, `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`,
+  `SMTP_USER=haqstudioofficialid@gmail.com`, `SMTP_PASS` kata sandi
+  aplikasi Google yang diisi IHSAN sendiri di panel, dan
+  `MAIL_FROM=haqstudioofficialid@gmail.com`: surat verifikasi dan lupa
+  PIN dari email Google IHSAN. Kata sandi tidak pernah di repo atau log.
+  Tanpa kredensial surat tidak terkirim dan daftar menjawab
+  `mailSent:false`. Batas kirim harian Gmail dan risiko masuk spam
+  dicatat di docs/ONLINE.md. `MAIL_MODE=capture` hanya penangkap uji
+  lokal dan ditolak bila `NODE_ENV=production`.
 
 ## Protokol HTTP
 
@@ -245,3 +247,13 @@ Jalur Postgres dibuktikan terhadap Postgres lokal sementara pada
 verifikasi kode penangkap uji 200, simpan versi 1, kiriman basi 409, reset
 PIN lewat kode uji 200 dengan sesi lama 401, hapus akun 200. Surat sungguhan
 belum pernah terkirim karena kredensial layanan surat belum dibuat IHSAN. Postgres Altare sendiri belum dicoba karena deploy belum diperintahkan.
+
+
+## Dua mode online
+
+Seru-seruan dan ranked terpisah tetap. `POST /v1/casual/queue` cari
+lawan acak santai boleh lintas platform tanpa poin. `POST
+/v1/ranked/queue` hanya sesama platform, `GET /v1/ranked/me` poin dan
+tingkat akun di platform sesi, `POST /v1/ranked/result` dengan
+`{"code","pemenang"}` dan poin hanya berubah bila dua pemain melaporkan
+pemenang yang sama. Putus sesudah laga ranked mulai berarti kalah.

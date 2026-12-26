@@ -60,3 +60,13 @@ CREATE TABLE IF NOT EXISTS friendships (
   CHECK (a_id < b_id)
 );
 CREATE INDEX IF NOT EXISTS friendships_b_idx ON friendships(b_id);
+CREATE TABLE IF NOT EXISTS ranked_points (
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  platform TEXT NOT NULL CHECK (platform IN ('pc','mobile')),
+  points INTEGER NOT NULL DEFAULT 1000,
+  wins INTEGER NOT NULL DEFAULT 0,
+  losses INTEGER NOT NULL DEFAULT 0,
+  draws INTEGER NOT NULL DEFAULT 0,
+  updated_at BIGINT NOT NULL,
+  PRIMARY KEY (account_id, platform)
+);

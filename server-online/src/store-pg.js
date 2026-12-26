@@ -179,6 +179,22 @@ export class PgStore {
       `DELETE FROM reports WHERE id NOT IN
        (SELECT id FROM reports ORDER BY waktu_lapor DESC LIMIT $1)`, [maxKeep]);
   }
+  async getRanked(accountId, platform) {
+    const r = await this.pool.query("SELECT * FROM ranked_points WHERE account_id=$1 AND platform=$2", [accountId, platform]);
+    const x = r.rows[0];
+    return x && { accountId: x.account_id, platform: x.platform, points: x.points,
+      wins: x.wins, losses: x.losses, draws: x.draws, updatedAt: Number(x.updated_at) };
+  }
+  async putRanked(row) {
+    await this.pool.query(
+      `INSERT INTO ranked_points(account_id,platform,points,wins,losses,draws,updated_at)
+       VALUES($1,$2,$3,$4,$5,$6,$7)
+       ON CONFLICT(account_id,platform) DO UPDATE SET points=EXCLUDED.points,
+         wins=EXCLUDED.wins, losses=EXCLUDED.losses, draws=EXCLUDED.draws,
+         updated_at=EXCLUDED.updated_at`,
+      [row.accountId, row.platform, row.points, row.wins, row.losses, row.draws, row.updatedAt]);
+    return row;
+  }
   async close() {
     if (this.pool) await this.pool.end();
   }

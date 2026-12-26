@@ -7,12 +7,12 @@ import { dirname } from "node:path";
 export class FileStore {
   constructor(path) {
     this.path = path;
-    this.data = { accounts: [], sessions: [], saves: [], blocks: [], reports: [], friendships: [], friendships: [] };
+    this.data = { accounts: [], sessions: [], saves: [], blocks: [], reports: [], friendships: [], ranked: [] };
     this.queue = Promise.resolve();
   }
   async init() {
     try {
-      this.data = { accounts: [], sessions: [], saves: [], blocks: [], reports: [], friendships: [],
+      this.data = { accounts: [], sessions: [], saves: [], blocks: [], reports: [], friendships: [], ranked: [],
         ...JSON.parse(await readFile(this.path, "utf8")) };
     } catch (e) {
       if (e.code !== "ENOENT") throw e;
@@ -96,6 +96,7 @@ export class FileStore {
       (r) => r.pelaporId !== accountId && r.terlaporId !== accountId);
     this.data.friendships = this.data.friendships.filter(
       (f) => f.aId !== accountId && f.bId !== accountId);
+    this.data.ranked = (this.data.ranked || []).filter((r) => r.accountId !== accountId);
     await this.persist();
   }
   // Blokir pemain: berlaku chat global, chat ruang, dan gabung ruang.
@@ -157,6 +158,16 @@ export class FileStore {
       this.data.reports = keep;
       await this.persist();
     }
+  }
+  async getRanked(accountId, platform) {
+    return (this.data.ranked || []).find((r) => r.accountId === accountId && r.platform === platform) || null;
+  }
+  async putRanked(row) {
+    this.data.ranked = this.data.ranked || [];
+    const lama = await this.getRanked(row.accountId, row.platform);
+    if (lama) Object.assign(lama, row); else this.data.ranked.push(row);
+    await this.persist();
+    return row;
   }
   async close() {}
 }

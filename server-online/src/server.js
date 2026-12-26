@@ -196,6 +196,14 @@ export async function createApp(overrides = {}) {
   // Ruang teman dan undang teman tetap boleh lintas platform.
   const rankedQueues = { pc: [], mobile: [] }; // [{accountId, username, platform, sejak}]
   const rankedMatches = new Map(); // accountId -> {code, roomToken, role, lawan, kedaluwarsa}
+  // Dua mode online yang jelas berbeda, aturan tetap IHSAN 26 Des 2026.
+  // Seru-seruan: santai, ruang kode, undang teman, cari lawan acak boleh
+  // lintas platform, tanpa poin dan tanpa hukuman kalah.
+  // Ranked: berjenjang, PC hanya ketemu PC, mobile hanya ketemu mobile,
+  // poin per akun per platform. Antrean keduanya tidak pernah dicampur.
+  const casualQueue = []; // satu antrean lintas platform
+  const casualMatches = new Map();
+  const rankedReports = new Map(); // code -> {platform, pemain:[id,id], laporan:Map, selesai}
 
   function bumpFailure(key, max, windowMs) {
     const now = Date.now();
@@ -505,10 +513,38 @@ export async function createApp(overrides = {}) {
   // teman tetap diizinkan, ini hanya penanda keadilan.
   const pairedMsg = (room, side) => {
     const lawan = room.host === side ? room.guest : room.host;
-    return { type: "paired", role: room.host === side ? "host" : "guest",
+    return { type: "paired", mode: room.mode || "seru", role: room.host === side ? "host" : "guest",
       saya: { username: side.username || "", platform: platformSah(side.platform) },
       lawan: lawan ? { username: lawan.username || "", platform: platformSah(lawan.platform) } : null };
   };
+
+  const tingkatRanked = (poin) => poin >= 1600 ? "Nusantara" : poin >= 1400 ? "Kota"
+    : poin >= 1200 ? "Kecamatan" : poin >= 1050 ? "Kampung" : "Gang";
+  async function profilRanked(accountId, platform) {
+    const r = await store.getRanked(accountId, platform);
+    const poin = r ? r.points : 1000;
+    return { platform, poin, tingkat: tingkatRanked(poin),
+      menang: r ? r.wins : 0, kalah: r ? r.losses : 0, seri: r ? r.draws : 0 };
+  }
+  // Poin ranked hanya berubah lewat fungsi ini, hanya untuk laga ranked
+  // sesama platform yang hasilnya disepakati dua pemain atau putus
+  // sesudah laga mulai. Laga seru-seruan tidak pernah menyentuhnya.
+  async function terapkanHasilRanked(code, pemenangId) {
+    const info = rankedReports.get(code);
+    if (!info || info.selesai) return false;
+    info.selesai = true;
+    for (const id of info.pemain) {
+      const lama = await store.getRanked(id, info.platform);
+      const row = lama || { accountId: id, platform: info.platform, points: 1000,
+        wins: 0, losses: 0, draws: 0, updatedAt: Date.now() };
+      if (pemenangId === null) { row.points += 5; row.draws++; }
+      else if (id === pemenangId) { row.points += 25; row.wins++; }
+      else { row.points = Math.max(0, row.points - 20); row.losses++; }
+      row.updatedAt = Date.now();
+      await store.putRanked(row);
+    }
+    return true;
+  }
 
   async function handle(req, res) {
     const url = new URL(req.url, "http://x");
@@ -901,48 +937,62 @@ export async function createApp(overrides = {}) {
         return send(res, 200, { ok: true, code: undangan.code });
       }
 
-      // Antrean ranked: platform diambil dari sesi, bukan badan
-      // permintaan, jadi pemain tidak bisa mengaku platform lain untuk
-      // masuk antrean sebelah. Pasangan hanya dari antrean platform
-      // yang sama; yang menunggu di platform lain tidak pernah diambil.
-      if (method === "POST" && path === "/v1/ranked/queue") {
-        const b = await readBody(req, 4096);
+      // Dua mode, dua antrean yang tidak pernah dicampur.
+      // Seru-seruan (/v1/casual/queue): cari lawan acak santai, boleh
+      // lintas platform PC dan mobile, tanpa poin peringkat.
+      // Ranked (/v1/ranked/queue): platform diambil dari sesi, bukan
+      // badan permintaan, pasangan hanya dari antrean platform sama.
+      const modeAntre = path === "/v1/casual/queue" ? "seru"
+        : path === "/v1/ranked/queue" ? "ranked" : null;
+      if (modeAntre && (method === "POST" || method === "GET")) {
         const plat = auth.platform;
-        if (b.action === "leave") {
-          rankedQueues[plat] = rankedQueues[plat].filter((q) => q.accountId !== account.id);
-          return send(res, 200, { ok: true, status: "keluar", platform: plat });
+        const antrean = modeAntre === "seru" ? casualQueue : rankedQueues[plat];
+        const pasangan = modeAntre === "seru" ? casualMatches : rankedMatches;
+        if (method === "GET") {
+          const sudah = pasangan.get(account.id);
+          if (sudah && sudah.kedaluwarsa > Date.now())
+            return send(res, 200, { ok: true, status: "berpasangan", mode: modeAntre, platform: plat, ...sudah });
+          const menunggu = antrean.some((q) => q.accountId === account.id);
+          return send(res, 200, { ok: true, status: menunggu ? "menunggu" : "keluar",
+            mode: modeAntre, platform: plat, antre: antrean.length });
         }
-        const sudah = rankedMatches.get(account.id);
+        const b = await readBody(req, 4096);
+        if (b.action === "leave") {
+          const sisa = antrean.filter((q) => q.accountId !== account.id);
+          antrean.length = 0; antrean.push(...sisa);
+          return send(res, 200, { ok: true, status: "keluar", mode: modeAntre, platform: plat });
+        }
+        const sudah = pasangan.get(account.id);
         if (sudah && sudah.kedaluwarsa > Date.now())
-          return send(res, 200, { ok: true, status: "berpasangan", platform: plat, ...sudah });
-        rankedMatches.delete(account.id);
-        if (rankedQueues[plat].some((q) => q.accountId === account.id))
-          return send(res, 200, { ok: true, status: "menunggu", platform: plat,
-            antre: rankedQueues[plat].length });
-        // Cari penunggu platform sama yang tidak saling memblokir.
+          return send(res, 200, { ok: true, status: "berpasangan", mode: modeAntre, platform: plat, ...sudah });
+        pasangan.delete(account.id);
+        if (antrean.some((q) => q.accountId === account.id))
+          return send(res, 200, { ok: true, status: "menunggu", mode: modeAntre, platform: plat,
+            antre: antrean.length });
         let lawan = null;
-        for (const q of rankedQueues[plat]) {
+        for (const q of antrean) {
           if (q.accountId === account.id) continue;
+          if (modeAntre === "ranked" && q.platform !== plat) continue;
           if (await diblokirSalahSatu(account.id, q.accountId)) continue;
           lawan = q;
           break;
         }
         if (!lawan) {
-          rankedQueues[plat].push({ accountId: account.id, username: account.username,
+          antrean.push({ accountId: account.id, username: account.username,
             platform: plat, sejak: Date.now() });
-          return send(res, 200, { ok: true, status: "menunggu", platform: plat,
-            antre: rankedQueues[plat].length });
+          return send(res, 200, { ok: true, status: "menunggu", mode: modeAntre, platform: plat,
+            antre: antrean.length });
         }
-        rankedQueues[plat] = rankedQueues[plat].filter((q) => q.accountId !== lawan.accountId);
-        // Pasangan ranked masuk ruang yang sama seperti ruang kode,
-        // penunggu jadi tuan rumah. Platform keduanya sama persis.
+        const sisa = antrean.filter((q) => q.accountId !== lawan.accountId);
+        antrean.length = 0; antrean.push(...sisa);
         let code;
         do { code = String(randomInt(0, 1_000_000)).padStart(6, "0"); } while (rooms.has(code));
         const tokenTuan = randomBytes(32).toString("base64url");
         const tokenTamu = randomBytes(32).toString("base64url");
         const room = {
-          code, createdAt: Date.now(), pairedAt: Date.now(), closed: false, timer: null,
-          host: { accountId: lawan.accountId, username: lawan.username, platform: plat,
+          code, mode: modeAntre, createdAt: Date.now(), pairedAt: Date.now(),
+          closed: false, timer: null, mulai: false,
+          host: { accountId: lawan.accountId, username: lawan.username, platform: lawan.platform,
             tokenHash: sha256(tokenTuan), conn: null },
           guest: { accountId: account.id, username: account.username, platform: plat,
             tokenHash: sha256(tokenTamu), conn: null },
@@ -951,22 +1001,49 @@ export async function createApp(overrides = {}) {
         roomsByToken.set(room.host.tokenHash, room);
         roomsByToken.set(room.guest.tokenHash, room);
         armRoomTimer(room);
+        if (modeAntre === "ranked")
+          rankedReports.set(code, { platform: plat,
+            pemain: [lawan.accountId, account.id], laporan: new Map(), selesai: false });
         const kedaluwarsa = Date.now() + cfg.roomTtlMs;
-        rankedMatches.set(lawan.accountId, { code, roomToken: tokenTuan, role: "host",
+        pasangan.set(lawan.accountId, { code, roomToken: tokenTuan, role: "host",
           lawan: { username: account.username, platform: plat }, kedaluwarsa });
         const milikku = { code, roomToken: tokenTamu, role: "guest",
-          lawan: { username: lawan.username, platform: plat }, kedaluwarsa };
-        rankedMatches.set(account.id, milikku);
-        return send(res, 200, { ok: true, status: "berpasangan", platform: plat, ...milikku });
+          lawan: { username: lawan.username, platform: lawan.platform }, kedaluwarsa };
+        pasangan.set(account.id, milikku);
+        return send(res, 200, { ok: true, status: "berpasangan", mode: modeAntre, platform: plat, ...milikku });
       }
-      if (method === "GET" && path === "/v1/ranked/queue") {
-        const plat = auth.platform;
-        const sudah = rankedMatches.get(account.id);
-        if (sudah && sudah.kedaluwarsa > Date.now())
-          return send(res, 200, { ok: true, status: "berpasangan", platform: plat, ...sudah });
-        const menunggu = rankedQueues[plat].some((q) => q.accountId === account.id);
-        return send(res, 200, { ok: true, status: menunggu ? "menunggu" : "keluar",
-          platform: plat, antre: rankedQueues[plat].length });
+      if (method === "GET" && path === "/v1/ranked/me")
+        return send(res, 200, { ok: true, ...(await profilRanked(account.id, auth.platform)) });
+      // Hasil ranked: dua pemain wajib melaporkan pemenang yang sama,
+      // baru poin berubah sekali. Laporan beda tidak mengubah apa pun.
+      if (method === "POST" && path === "/v1/ranked/result") {
+        const b = await readBody(req, 4096);
+        const info = typeof b.code === "string" ? rankedReports.get(b.code) : null;
+        if (!info || !info.pemain.includes(account.id) || info.platform !== auth.platform)
+          return fail(res, 404, "laga_ranked_tidak_ditemukan");
+        if (info.selesai)
+          return send(res, 200, { ok: true, status: "sudah_dicatat",
+            ...(await profilRanked(account.id, auth.platform)) });
+        const pemenangNama = typeof b.pemenang === "string" ? b.pemenang.toLowerCase() : "";
+        let pemenangId = null;
+        if (pemenangNama !== "seri") {
+          for (const id of info.pemain) {
+            const a = await store.getAccountById(id);
+            if (a && a.username === pemenangNama) pemenangId = id;
+          }
+          if (!pemenangId) return fail(res, 400, "pemenang_tidak_sah");
+        }
+        info.laporan.set(account.id, pemenangId);
+        const nilai = [...info.laporan.values()];
+        if (info.laporan.size < 2)
+          return send(res, 200, { ok: true, status: "menunggu_lawan" });
+        if (nilai[0] !== nilai[1]) {
+          info.laporan.clear();
+          return fail(res, 409, "hasil_beda");
+        }
+        await terapkanHasilRanked(b.code, nilai[0]);
+        return send(res, 200, { ok: true, status: "dicatat",
+          ...(await profilRanked(account.id, auth.platform)) });
       }
 
       if (method === "POST" && path === "/v1/rooms") {
@@ -977,7 +1054,7 @@ export async function createApp(overrides = {}) {
         do { code = String(randomInt(0, 1_000_000)).padStart(6, "0"); } while (rooms.has(code));
         const roomToken = randomBytes(32).toString("base64url");
         const room = {
-          code, createdAt: Date.now(), pairedAt: null, closed: false, timer: null,
+          code, mode: "seru", createdAt: Date.now(), pairedAt: null, closed: false, timer: null, mulai: false,
           host: { accountId: account.id, username: account.username, platform: auth.platform, tokenHash: sha256(roomToken), conn: null },
           guest: null,
         };
@@ -1026,6 +1103,12 @@ export async function createApp(overrides = {}) {
         if (room) closeRoom(room, "room_closed");
         tutupChatAkun(account.id);
         blockCache.delete(account.id);
+        for (const q of [casualQueue, rankedQueues.pc, rankedQueues.mobile]) {
+          const sisa = q.filter((x) => x.accountId !== account.id);
+          q.length = 0; q.push(...sisa);
+        }
+        casualMatches.delete(account.id);
+        rankedMatches.delete(account.id);
         for (const [id, u] of [...roomInvites])
           if (u.fromId === account.id || u.toId === account.id) roomInvites.delete(id);
         for (const k of [...friendHistory.keys()])
@@ -1199,7 +1282,8 @@ export async function createApp(overrides = {}) {
         side.platform = platformSah(s.platform);
         clearTimeout(authTimer);
         const lawanHello = room.host === side ? room.guest : room.host;
-        conn.sendText(JSON.stringify({ type: "hello", role: room.host === side ? "host" : "guest",
+        if (room.host.conn && room.guest?.conn) room.mulai = true;
+        conn.sendText(JSON.stringify({ type: "hello", mode: room.mode || "seru", role: room.host === side ? "host" : "guest",
           paired: !!room.guest,
           saya: { username: side.username, platform: side.platform },
           lawan: lawanHello ? { username: lawanHello.username || "", platform: platformSah(lawanHello.platform) } : null }));
@@ -1250,8 +1334,12 @@ export async function createApp(overrides = {}) {
         side.conn = null;
         const p = peer();
         if (p?.conn && !p.conn.closed) p.conn.sendText(JSON.stringify({ type: "peer_left" }));
-        // Ruang yang sudah berpasangan ditutup; sambung ulang laga adalah
-        // tahap berikutnya, bukan diam diam membuka kode lagi.
+        // Aturan putus ranked jelas: putus sesudah laga mulai berarti
+        // kalah, lawan menang, poin berubah sekali. Putus sebelum dua
+        // duanya tersambung tidak mengubah poin. Seru-seruan tidak ada
+        // hukuman apa pun.
+        if (room.mode === "ranked" && room.mulai && p)
+          terapkanHasilRanked(room.code, p.accountId).catch(() => {});
         if (room.guest) closeRoom(room, "room_closed");
       }
     });

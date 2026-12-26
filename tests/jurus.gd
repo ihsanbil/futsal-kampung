@@ -116,5 +116,46 @@ func _ready() -> void:
 	_cek(m.ball.holder == null and m.ball.linear_velocity.x < -8.0, "pemain kedua bisa Sodok Lewat lewat tombol jurus")
 	_cek(Mabar.VERSI >= 9, "protokol mabar naik versi untuk kiriman jurus tamu (versi %d)" % Mabar.VERSI)
 
+	# Congkel Putar terpicu: bola melayang, badan berbalik arah, bola tetap dikuasai
+	await _baru()
+	p = m.role_of(0, 4)
+	m.human = m.role_of(0, 1)
+	_bola_ke(p, Vector3.ZERO, Vector3(1, 0, 0))
+	napas0 = p.stamina
+	_cek(m.jurus_congkel(p, Vector3(0.2, 0, -1)), "Congkel Putar terpicu")
+	_cek(p.gocek_jenis == "congkel_putar" and p.jurus_cool > 1.5, "jeda jurus mulai sesudah Congkel Putar")
+	_cek(p.stamina < napas0 - 0.13, "napas Congkel Putar terkuras %.2f" % (napas0 - p.stamina))
+	await _tunggu(0.36)
+	_cek(m.ball.global_position.y > 0.4, "bola Congkel Putar melayang (tinggi %.2f)" % m.ball.global_position.y)
+	await _tunggu(0.6)
+	_cek(m.ball.holder == p and p.facing.x < -0.5, "keluar Congkel Putar menghadap berlawanan, bola dikuasai (hadap %.2f)" % p.facing.x)
+
+	# jeda bersama: sesudah Congkel Putar, Sodok Lewat dan Congkel Putar berikutnya ditolak
+	_cek(not m.jurus_sodok(p, Vector3(-1, 0, 0)), "Sodok Lewat ditolak selama jeda Congkel Putar")
+	p.gocek_cool = 0.0
+	p.rantai_t = 0.0
+	_cek(not m.jurus_congkel(p, Vector3.ZERO), "Congkel Putar ditolak selama jeda")
+
+	# timing buruk: lawan sabar menunggu di sisi tujuan dan merebut saat bola turun
+	await _baru()
+	p = m.role_of(0, 4)
+	o = m.role_of(1, 4)
+	_bola_ke(p, Vector3.ZERO, Vector3(1, 0, 0))
+	o.taruh(Vector3(-1.05, 0, -0.85), Vector3(0.9, 0, 0.4).normalized())
+	m.human = o      # lawan sabar menunggu di sisi tujuan congkelan
+	m.jurus_congkel(p, Vector3(0.2, 0, -1))
+	await _tunggu(0.45)
+	m.try_tackle(o, false)
+	await _tunggu(0.6)
+	_cek(m.ball.holder != p, "Congkel Putar ke sisi yang dijaga lawan sabar bisa direbut")
+
+	# pemain kedua bisa Congkel Putar lewat tombol jurus ditahan
+	await _baru()
+	q = m.role_of(1, 4)
+	m.orang2 = q
+	_bola_ke(q, Vector3.ZERO, Vector3(-1, 0, 0))
+	m._sebagai_teman(m._on_press.bind("jurus_tahan"))
+	_cek(q.gocek_jenis == "congkel_putar", "pemain kedua bisa Congkel Putar lewat jurus_tahan")
+
 	print("JURUS: SELESAI salah %d" % _gagal)
 	get_tree().quit(1 if _gagal > 0 else 0)

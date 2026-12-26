@@ -33,6 +33,7 @@ var _sumbu := {}
 var _dpad := {}
 var _kanan_siap := true
 var _gocek_t := -1.0
+var _jurus_t := -1.0
 var _t := 0.0
 
 static func awal() -> Dictionary:
@@ -93,7 +94,7 @@ func _pencet(f: String, bebas: bool) -> void:
 				_mulai(f, "p_kuda")
 		"jurus":
 			if bawa.call():
-				tekan.emit("jurus")
+				_jurus_t = _t
 		"terobos":
 			_mulai(f, "p_lambung" if _turun.has("ganti") else "p_terobos")
 		"oper":
@@ -123,6 +124,9 @@ func _angkat(f: String) -> void:
 	if f == "gocek" and _gocek_t >= 0.0:
 		_gocek_t = -1.0
 		tekan.emit("gocek")
+	if f == "jurus" and _jurus_t >= 0.0:
+		_jurus_t = -1.0
+		tekan.emit("jurus")
 	if _kirim.has(f):
 		var n: String = _kirim[f]
 		_kirim.erase(f)
@@ -147,6 +151,9 @@ func langkah(dt: float, bebas: bool) -> void:
 	if _gocek_t >= 0.0 and _t - _gocek_t > TAHAN:
 		_gocek_t = -1.0
 		_mulai("gocek", "gocek_tahan")
+	if _jurus_t >= 0.0 and _t - _jurus_t > TAHAN:
+		_jurus_t = -1.0
+		_mulai("jurus", "jurus_tahan")
 	var v := Vector2(float(_dpad.get(JOY_BUTTON_DPAD_RIGHT, false)) - float(_dpad.get(JOY_BUTTON_DPAD_LEFT, false)),
 		float(_dpad.get(JOY_BUTTON_DPAD_DOWN, false)) - float(_dpad.get(JOY_BUTTON_DPAD_UP, false))).normalized()
 	if v == Vector2.ZERO:
@@ -157,6 +164,7 @@ func langkah(dt: float, bebas: bool) -> void:
 ## Stiknya putus atau layar disentuh: semua yang masih tertekan dilepas.
 func bersih() -> void:
 	_gocek_t = -1.0
+	_jurus_t = -1.0
 	for f in _turun.keys():
 		_angkat(f)
 	_sumbu.clear()

@@ -17,7 +17,7 @@ const Raih = preload("res://scripts/raih.gd")
 const Tangan = preload("res://scripts/tangan.gd")
 const Padan = preload("res://scripts/padan.gd")
 
-const LAMA_GOCEK := {"geser": 0.38, "gunting": 0.48, "tarik": 0.46, "elastico": 0.44, "putar": 0.62, "pelangi": 1.3, "cungkil": 0.95}
+const LAMA_GOCEK := {"geser": 0.38, "gunting": 0.48, "tarik": 0.46, "elastico": 0.44, "putar": 0.62, "pelangi": 1.3, "cungkil": 0.95, "congkel_putar": 0.72}
 # jalur bola yang mengikuti klip: [detik, kiri, tinggi, maju, lengkung]. lengkung = puncak di atas garis lurus dari
 # titik sebelumnya; untuk bola bebas besarnya 1,225 x lama x lama. Titik kena dicetak tools/bake_gerakan.gd.
 const LINTAS := {
@@ -497,7 +497,7 @@ func gocek(jenis: String, maju: Vector3, sisi: Vector3) -> void:
 			aksi("gunting_ki" if ke_kiri else "gunting_ka")
 		"elastico":
 			aksi("elastico_ki" if ke_kiri else "elastico_ka")
-		"putar":
+		"putar", "congkel_putar":
 			aksi("putar_ki" if ke_kiri else "putar_ka")
 		"tarik", "pelangi", "cungkil":
 			aksi(jenis)
@@ -531,6 +531,9 @@ func _laju_gocek() -> Vector3:
 			return gocek_maju * lerpf(maxf(_gocek_v * 0.6, 2.0), 4.6, u) + gocek_sisi * 3.0 * sin(PI * u)
 		"pelangi", "cungkil":
 			return gocek_maju * lerpf(maxf(_gocek_v * 0.7, 1.5), 5.2, smoothstep(0.2, 0.7, u)) + gocek_sisi * 1.9 * sin(PI * clampf((u - 0.25) / 0.6, 0.0, 1.0))
+		"congkel_putar":
+			# badan melambat, bergeser ke sisi congkelan, lalu melesat berbalik arah
+			return gocek_maju * lerpf(maxf(_gocek_v * 0.55, 0.8), -3.8, smoothstep(0.25, 1.0, u)) + gocek_sisi * 2.6 * sin(PI * u)
 	return gocek_maju * (_gocek_v * maxf(0.0, 1.0 - u * 3.0) - 3.8 * smoothstep(0.3, 1.0, u))
 
 ## Tempat bola selama gocekan.
@@ -569,10 +572,14 @@ func _ke_dunia(v: Vector3) -> Vector3:
 
 ## Tempat bola seharusnya sekian detik lagi selagi melayang mengikuti gaya; null bila bola di lantai seperti biasa.
 func jalur_bola(dt: float) -> Variant:
-	if gocek_t > 0.0 and gocek_jenis in ["pelangi", "cungkil"]:
+	if gocek_t > 0.0 and gocek_jenis in ["pelangi", "cungkil", "congkel_putar"]:
 		var t := float(LAMA_GOCEK[gocek_jenis]) - gocek_t + dt
 		var kr := Vector3(gocek_maju.z, 0, -gocek_maju.x)
 		var p := global_position + velocity * dt
+		if gocek_jenis == "congkel_putar":
+			# bola dicongkel melayang melewati kaki lawan yang menjulur, mendarat di belakang arah awal
+			var u := clampf(t / 0.72, 0.0, 1.0)
+			return _lintas_awal.lerp(p - gocek_maju * 0.52 + gocek_sisi * 0.28 + Vector3(0, 0.13, 0), u) + Vector3(0, 3.4 * u * (1.0 - u), 0)
 		if gocek_jenis == "cungkil":
 			var u := clampf(t / 0.95, 0.0, 1.0)
 			return _lintas_awal.lerp(p + gocek_maju * 0.5 + Vector3(0, 0.13, 0), u) + Vector3(0, 5.2 * u * (1.0 - u), 0)
@@ -729,9 +736,9 @@ func _physics_process(dt: float) -> void:
 			_turn_toward((-gocek_maju + kiri() * 0.05).normalized(), dt, 13.0)
 		if gocek_jenis == "tembok" and gocek_t > 0.8 and lama_gocek("tembok") - gocek_t < 0.13:
 			_lintas_awal = game.ball.global_position
-		var putaran: float = 1.0 if gocek_jenis == "putar" else (0.0 if LAMA_GOCEK.has(gocek_jenis) else float(Gaya.DAFTAR[gocek_jenis].get("putar", 0.0)))
+		var putaran: float = 1.0 if gocek_jenis == "putar" else (0.5 if gocek_jenis == "congkel_putar" else (0.0 if LAMA_GOCEK.has(gocek_jenis) else float(Gaya.DAFTAR[gocek_jenis].get("putar", 0.0))))
 		if putaran != 0.0:
-			# satu putaran penuh, membelakangi lawan di tengahnya
+			# putar: satu putaran penuh; congkel_putar: setengah putaran, keluar menghadap berlawanan
 			var ke := 1.0 if gocek_sisi.dot(Vector3(gocek_maju.z, 0, -gocek_maju.x)) > 0.0 else -1.0
 			rotation.y = wrapf(_gocek_yaw + ke * putaran * TAU * smoothstep(0.0, 1.0, _fase_gocek()), -PI, PI)
 			facing = Vector3(-sin(rotation.y), 0, -cos(rotation.y))

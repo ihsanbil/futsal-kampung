@@ -300,6 +300,10 @@ func _process(dt: float) -> void:
 		var i := _gocek_idx
 		_gocek_idx = -1
 		_press("gocek_tahan", i)
+	if _jurus_idx != -1 and _clock - _jurus_mulai > TAHAN:
+		var j := _jurus_idx
+		_jurus_idx = -1
+		_press("jurus_tahan", j)
 	_fps_t += dt
 	if _fps_t > 0.5:
 		_fps_t = 0.0
@@ -331,6 +335,19 @@ func _lepas_gocek(idx: int) -> void:
 	if idx == _gocek_idx:
 		_gocek_idx = -1
 		aksi_tekan.emit("gocek")
+
+# Tombol jurus: ketuk Sodok Lewat, tahan Congkel Putar. Diputuskan paling lama 0,16 detik sesudah disentuh.
+var _jurus_idx := -1
+var _jurus_mulai := 0.0
+
+func _mulai_jurus(idx: int) -> void:
+	_jurus_idx = idx
+	_jurus_mulai = _clock
+
+func _lepas_jurus(idx: int) -> void:
+	if idx == _jurus_idx:
+		_jurus_idx = -1
+		aksi_tekan.emit("jurus")
 
 func _press(n: String, idx: int) -> void:
 	_btn_touch[idx] = n
@@ -376,6 +393,9 @@ func _input(event: InputEvent) -> void:
 			if n == "gocek":
 				_mulai_gocek(e.index, e.position)
 				return
+			if n == "jurus":
+				_mulai_jurus(e.index)
+				return
 			if n != "":
 				_press(n, e.index)
 				return
@@ -390,6 +410,7 @@ func _input(event: InputEvent) -> void:
 				joy_active = false
 				joy = Vector2.ZERO
 			_lepas_gocek(e.index)
+			_lepas_jurus(e.index)
 			_release_idx(e.index)
 	elif event is InputEventScreenDrag:
 		var d: InputEventScreenDrag = event
@@ -419,10 +440,13 @@ func _input(event: InputEvent) -> void:
 			var idx := 1000 + int(ke.physical_keycode)
 			if ke.pressed and n == "gocek":
 				_mulai_gocek(idx, Vector2.ZERO)
+			elif ke.pressed and n == "jurus":
+				_mulai_jurus(idx)
 			elif ke.pressed:
 				_press(n, idx)
 			else:
 				_lepas_gocek(idx)
+				_lepas_jurus(idx)
 				_release_idx(idx)
 		elif ke.pressed and ke.physical_keycode in [KEY_Y, KEY_H, KEY_U, KEY_O]:
 			aksi_tekan.emit({KEY_Y: "gocek_atas", KEY_H: "gocek_bawah", KEY_U: "gocek_kiri", KEY_O: "gocek_kanan"}[ke.physical_keycode])
@@ -542,7 +566,7 @@ func _perbarui_lapis(dt: float) -> void:
 		_tanda_stik = stik
 		_stik_l.queue_redraw()
 	# sentuhan, ganti pemain, dan pindah bola langsung terlihat; denyut warnanya cukup 20 kali sedetik
-	var tombol := [_main(), size, Settings.button_scale, _down.duplicate(), _gocek_idx, game.human, game.ball.holder, pad1._turun.size(), pakai_pad(), pakai_ketik(), game.orang2]
+	var tombol := [_main(), size, Settings.button_scale, _down.duplicate(), _gocek_idx, _jurus_idx, game.human, game.ball.holder, pad1._turun.size(), pakai_pad(), pakai_ketik(), game.orang2]
 	if tombol != _tanda_tombol or _tombol_t > 0.05:
 		_tanda_tombol = tombol
 		_tombol_t = 0.0
@@ -838,7 +862,7 @@ func _tombol(kk: float) -> void:
 		var c := btn_center(n)
 		var r := btn_radius(n)
 		var b: Dictionary = BTN[n]
-		var tekan: bool = is_down(n) or (n == "gocek" and (_gocek_idx != -1 or is_down("gocek_tahan")))
+		var tekan: bool = is_down(n) or (n == "gocek" and (_gocek_idx != -1 or is_down("gocek_tahan"))) or (n == "jurus" and (_jurus_idx != -1 or is_down("jurus_tahan")))
 		var col: Color = b["col"]
 		var fg := Color.WHITE
 		var nyala := 0.0      # seberapa tombol berwarna; biasanya kaca bening

@@ -1861,6 +1861,9 @@ func _on_press(n: String) -> void:
 		"jurus":
 			if has and state == "play":
 				jurus_sodok(human, arah_stik())
+		"jurus_tahan":
+			if has and state == "play":
+				jurus_congkel(human, arah_stik())
 		"terobos":
 			if not has and satu != null and satu.minta(true):
 				return
@@ -2786,7 +2789,10 @@ func dari_belakang(p, c) -> bool:
 func gocek(p, ke: Vector3, paksa := "") -> bool:
 	if (p.gocek_cool > 0.0 and p.rantai_t <= 0.0) or p.gocek_t > 0.0 or p.siap or p.stun > 0.0 or ball.holder != p or ball.in_hands or p.role == 0:
 		return false
-	if p.stamina < NAPAS_GOCEK:
+	if paksa == "congkel_putar" and p.jurus_cool > 0.0:
+		return false
+	var biaya := NAPAS_CONGKEL if paksa == "congkel_putar" else NAPAS_GOCEK
+	if p.stamina < biaya:
 		if dikendali(p):
 			hud.sorot("NAPAS HABIS", p, Color.WHITE)
 		return false
@@ -2825,8 +2831,14 @@ func gocek(p, ke: Vector3, paksa := "") -> bool:
 		_tambah_semangat(p.team, 0.05 if pamer else 0.015)
 		if p.team == 0:
 			stats["gaya"] += 1
-	p.stamina -= NAPAS_GOCEK * (1.0 - 0.25 * beda(p, "gocek"))
-	p.kebal_t = 0.45 if pamer else p.gocek_t * 0.85
+	p.stamina -= biaya * (1.0 - 0.25 * beda(p, "gocek"))
+	# Congkel Putar: bola melayang dan mendarat terbuka di belakang, jadi perlindungan rebutnya
+	# lebih pendek daripada gocekan biasa; lawan sabar di sisi tujuan bisa merebut saat bola turun
+	p.kebal_t = 0.45 if pamer else p.gocek_t * (0.55 if jenis == "congkel_putar" else 0.85)
+	if jenis == "congkel_putar":
+		p.jurus_cool = JEDA_JURUS
+		if dikendali(p):
+			hud.sorot("CONGKEL PUTAR!", p, Color("ffc21a"))
 	if p == human:
 		charge = -1.0
 	catat_laga("gocek", p.team)
@@ -2956,6 +2968,14 @@ func jurus_sodok(p, ke: Vector3) -> bool:
 			if p.team == 0:
 				stats["kecele"] += 1
 	return true
+
+## Jurus tombol JURUS, tahan: Congkel Putar. Bola dicongkel melayang ke sisi stik (atau sisi yang
+## lebih lega) melewati kaki lawan yang menjulur, badan berputar setengah, dan keluar menghadap
+## berlawanan dengan bola di kaki. Napas paling terkuras dan jedanya bersama Sodok Lewat.
+func jurus_congkel(p, ke: Vector3) -> bool:
+	if state != "play":
+		return false
+	return gocek(p, ke, "congkel_putar")
 
 func _pantul_papan(di: Vector3) -> void:
 	Efek.kick_flash(self, di)

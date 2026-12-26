@@ -64,3 +64,7 @@ Keputusan IHSAN 26 Desember 2026: biasakan pakai ikon. Aksi memakai ikon yang ko
 Ikon digambar dengan kode di `scripts/icons.gd`, satu gaya garis dan bidang, jangan ambil ikon berhak cipta dari internet. Pemetaan teks aksi ke ikon satu tempat di `UI.ikon_untuk` pada `scripts/ui.gd`, dipakai `UI.button`, tombol utama, dan tab, supaya semua layar seragam. Ukuran sentuh tetap besar, ikon tidak gepeng dan tidak terpotong, keadaan tertekan dan mati harus terlihat beda.
 
 Platform pemain juga ditandai ikon: PC dan HP kecil di samping username di chat global, chat teman, daftar teman, kartu undangan, dan ruang. Platform melekat pada sesi akun di server, bukan klaim klien.
+
+## Catatan bahan konten
+
+Video cara membelokkan bola saat shooting, permintaan pemain @andra.alf_ di Threads yang dijawab IHSAN akan dibuatkan videonya, adalah bahan konten chat sosmed @haqstudioid. Bukan pekerjaan kode game, cukup dicatat di sini supaya tidak hilang.

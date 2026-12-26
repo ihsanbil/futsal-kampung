@@ -45,6 +45,8 @@ func _cara_main(v: VBoxContainer) -> void:
 	_teks(v, "Stik layar menggerakkan pemain. OPER mengumpan, TEMBAK menendang dan ditahan untuk tenaga, LARI membuat sprint tetapi menguras napas, JURUS mengeluarkan gocekan khusus. Posisi dan ukuran tombol bisa digeser lewat tombol Atur tombol di Atur, atau menu jeda saat laga. Nama tim diganti di Tim saya, tab Logo & nama.")
 	_judul(v, "taktik", "Penalti dan tendangan bebas")
 	_teks(v, "Penanda bidikan muncul di mulut gawang. Geser bidikan dengan stik, tahan TEMBAK untuk tenaga. Tenaga di atas 75 persen dan bidikan pojok membuat bola mudah melambung, jadi bidikan tengah lebih aman tetapi mudah ditangkap kiper.")
+	_judul(v, "unduh", "Unduh dan update")
+	_teks(v, "Versi terbaru selalu di haqstudio.my.id. Android: ketuk Unduh Android di bagian atas halaman, berkasnya sekitar 250 MB, siapkan ruang kosong 600 MB, tunggu selesai, buka berkas APK dari notifikasi atau folder Unduhan, izinkan memasang dari browser bila Android bertanya, lalu ketuk Pasang. PC: ketuk Unduh PC, berkas zip 159 MB, klik kanan Extract All, lalu buka FUTSAL 27.exe. Progres dari versi lama tetap ada.")
 	_judul(v, "latihan", "Baru mulai dari mana")
 	_teks(v, "Perjalanan mengajarkan dasar sambil naik wilayah. Latihan bagian Belajar memperagakan gocekan. Karier pemain membawamu dari Liga Gang sampai Nusantara. Misi harian di Misi dan toko memberi koin dari bermain, tidak ada yang dijual dengan uang.")
 

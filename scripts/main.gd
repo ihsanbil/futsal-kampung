@@ -47,7 +47,7 @@ func buka_atur(i: int) -> void:
 ## 4 turnamen, 5 profil pemain.
 func buka_pusat(tab_pusat: int, nama := "") -> void:
 	var Pusat = preload("res://scripts/layar/pusat.gd")
-	Pusat._kini = clampi(tab_pusat, 0, 5)
+	Pusat._kini = clampi(tab_pusat, 0, 7)
 	Pusat.profil_nama = nama
 	show_screen("pusat")
 

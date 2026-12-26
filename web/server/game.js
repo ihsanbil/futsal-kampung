@@ -8,7 +8,7 @@ export const GAME_SERVER = 'https://futsal-kampung.go.altare.global';
 const JALUR = new Set([
   'GET /game/overview', 'GET /game/reports',
   'POST /game/season', 'POST /game/tournament', 'POST /game/tournament/delete',
-  'POST /game/reward', 'POST /game/missions',
+  'POST /game/reward', 'POST /game/event', 'POST /game/event/delete', 'POST /game/gacha', 'POST /game/missions',
   'POST /game/mute', 'POST /game/unmute',
 ]);
 

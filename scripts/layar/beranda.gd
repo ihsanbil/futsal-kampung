@@ -6,6 +6,7 @@ const Kartu = preload("res://scripts/layar/kartu.gd")
 const Jalan = preload("res://scripts/jalan.gd")
 const Legenda = preload("res://scripts/legenda.gd")
 const Bahasa = preload("res://scripts/bahasa.gd")
+static var kelompok := ""
 const G := "res://assets/menu/%s.png"
 
 func _kartu(r: Rect2, isi_: Dictionary, tekan: Callable) -> Button:
@@ -23,31 +24,18 @@ func isi() -> void:
 	var lg := LogoGame.new()
 	taruh(lg, Vector2(TEPI, 14), Vector2(392, 140))
 	var y := 166.0
-	var ber := Jalan.berikut()
-	var wil: int = ber[0] if not ber.is_empty() else 4
-	_kartu(Rect2(TEPI, y, 330, 268), {"judul": [Bahasa.t("Main")], "sub": "Lawan komputer atau teman", "besar": true, "pita": "SATU LAYAR"}, func() -> void: app.buka_vs())
-	_kartu(Rect2(TEPI + 340, y, 312, 128), {"judul": [Bahasa.t("Perjalanan")], "sub": Jalan.nama_berikut(), "gambar": load(G % ("piala%d" % mini(wil, 4))), "miring": 10.0, "panas": true,
-		"isi_batang": Jalan.persen(), "ukuran_gambar": 86.0, "pita": "LANJUT" if Jalan.persen() > 0.0 else "MULAI DI SINI", "pita_warna": UI.EMAS}, app.show_screen.bind("jalan"))
-	_karier(Rect2(TEPI + 340, y + 140, 312, 128))
-	if app.mode == "online":
-		# Ranked menu sendiri berikon piala emas sejajar menu utama,
-		# bukan numpang di Main bareng. Main bareng isinya seru-seruan.
-		_kartu(Rect2(TEPI, y + 280, 150, 122), {"judul": [Bahasa.t("Tim saya")], "sub": "Seragam", "gambar": load(G % "seragam"), "miring": 0.0, "ukuran_gambar": 42.0, "rendah": true, "huruf": 24}, app.show_screen.bind("tim"))
-		_kartu(Rect2(TEPI + 160, y + 280, 150, 122), {"judul": [Bahasa.t("Latihan")], "sub": "Asah skill", "gambar": load(G % "kerucut"), "miring": 0.0, "ukuran_gambar": 42.0, "rendah": true, "huruf": 24}, app.show_screen.bind("latihan"))
-		_kartu(Rect2(TEPI + 320, y + 280, 160, 122), {"judul": [Bahasa.t("Main bareng")], "sub": "Seru-seruan", "gambar": null, "ikon": "teman", "miring": 0.0, "huruf": 23}, app.show_screen.bind("mabar"))
-		_kartu(Rect2(TEPI + 490, y + 280, 151, 122), {"judul": ["Ranked"], "sub": "Poin dan papan", "gambar": null, "ikon": "piala", "miring": 0.0, "huruf": 26, "panas": true}, app.show_screen.bind("ranked"))
-	else:
-		_kartu(Rect2(TEPI, y + 280, 206, 122), {"judul": [Bahasa.t("Tim saya")], "sub": "Seragam dan pemain", "gambar": load(G % "seragam"), "miring": 0.0, "ukuran_gambar": 46.0, "rendah": true}, app.show_screen.bind("tim"))
-		_kartu(Rect2(TEPI + 217, y + 280, 206, 122), {"judul": [Bahasa.t("Latihan")], "sub": "Asah, lalu tantangan", "gambar": load(G % "kerucut"), "miring": 0.0, "ukuran_gambar": 46.0, "rendah": true}, app.show_screen.bind("latihan"))
-		_kartu(Rect2(TEPI + 434, y + 280, 207, 122), {"judul": [Bahasa.t("Main bareng")], "sub": "WiFi atau kode online", "gambar": null, "ikon": "teman", "miring": 0.0}, app.show_screen.bind("mabar"))
+	# Beranda berkelompok: empat kartu besar saja, pilihan di dalamnya.
+	# Semua menu lama tetap tercapai dua ketuk, home tidak menumpuk.
 	var siap := 0
 	Data.segarkan_misi()
 	for m in Data.misi.get("daftar", []):
 		siap += int(not m["diambil"] and int(m["progres"]) >= int(m["target"]))
-	_kartu(Rect2(TEPI, y + 414, 194, 62), {"judul": [Bahasa.t("Misi & toko")], "ikon": "bintang", "huruf": 22, "miring": 0.0, "pita": "%d HADIAH" % siap if siap > 0 else "", "pita_warna": UI.EMAS}, app.show_screen.bind("toko"))
-	_kartu(Rect2(TEPI + 204, y + 414, 157, 62), {"judul": [Bahasa.t("Turnamen")], "ikon": "piala", "huruf": 22, "miring": 0.0}, app.show_screen.bind("karier"))
-	_kartu(Rect2(TEPI + 371, y + 414, 150, 62), {"judul": [Bahasa.t("Transfer")], "ikon": "ganti", "huruf": 22, "miring": 0.0}, app.show_screen.bind("transfer"))
-	_kartu(Rect2(TEPI + 531, y + 414, 110, 62), {"judul": [Bahasa.t("Piala")], "ikon": "piala", "huruf": 22, "miring": 0.0}, app.show_screen.bind("lemari"))
+	_kartu(Rect2(TEPI, y, 330, 268), {"judul": [Bahasa.t("Main")], "sub": "Cepat, karier, latihan", "besar": true, "pita": "SATU LAYAR"}, func() -> void: _buka_kelompok("main"))
+	_kartu(Rect2(TEPI + 340, y, 312, 268), {"judul": ["Online"], "sub": "Seru-seruan, Ranked, teman, chat" if app.mode == "online" else "WiFi, kode, masuk online", "gambar": null, "ikon": "dunia", "miring": 10.0, "panas": app.mode == "online", "pita": "ONLINE" if app.mode == "online" else "OFFLINE", "pita_warna": UI.KUNYIT}, func() -> void: _buka_kelompok("online"))
+	_kartu(Rect2(TEPI, y + 280, 330, 196), {"judul": ["Tim"], "sub": "Tim saya, transfer, piala", "gambar": load(G % "seragam"), "miring": 0.0, "ukuran_gambar": 72.0, "huruf": 34}, func() -> void: _buka_kelompok("tim"))
+	_kartu(Rect2(TEPI + 340, y + 280, 312, 196), {"judul": ["Toko"], "sub": "Misi, kotak hadiah, perlengkapan", "ikon": "hadiah", "miring": 0.0, "huruf": 34, "pita": "%d HADIAH" % siap if siap > 0 else "", "pita_warna": UI.EMAS}, func() -> void: _buka_kelompok("toko"))
+	if kelompok != "":
+		_panel_kelompok(kelompok)
 	_profil()
 	var kaki := baris(12)
 	kaki.add_child(tulisan("Bilhaqtech", 16, UI.SAMAR))
@@ -148,3 +136,73 @@ func _tampil_pengumuman_penting() -> void:
 			and not bool(app._pusat.get("pengumuman_tampil", false)):
 		app._pusat["pengumuman_tampil"] = true
 		app.buka_pusat(0)
+
+
+## Panel kelompok di atas beranda: kartu pilihan besar berikon.
+func _buka_kelompok(nama: String) -> void:
+	kelompok = nama
+	ulang()
+
+func _pilihan() -> Array:
+	match kelompok:
+		"main":
+			return [["bola", "Main cepat", "Lawan komputer atau teman", func() -> void: app.buka_vs()],
+				["piala", Bahasa.t("Perjalanan"), Jalan.nama_berikut(), func() -> void: app.show_screen("jalan")],
+				["bintang", Bahasa.t("Karier pemain"), "Jadi satu pemain, dari kampung", func() -> void: app.buka_legenda()],
+				["kerucut", Bahasa.t("Latihan"), "Asah skill dan tantangan", func() -> void: app.show_screen("latihan")],
+				["piala", Bahasa.t("Turnamen"), "Liga lokal dan piala", func() -> void: app.show_screen("karier")]]
+		"online":
+			if app.mode == "online":
+				return [["teman", "Seru-seruan", "Santai, lintas platform", func() -> void: app.show_screen("mabar")],
+					["piala", "Ranked", "Sesama platform, poin dan papan", func() -> void: app.show_screen("ranked")],
+					["teman", "Teman", "Daftar teman dan undangan", func() -> void: Chat.buka_teman()],
+					["chat", "Chat global", "Ngobrol sopan bareng pemain", func() -> void: Chat.buka()],
+					["riwayat", "Riwayat laga", "Hasil online terakhir", func() -> void: app.buka_pusat(1)],
+					["piala", "Turnamen online", "Jadwal dan bagan", func() -> void: app.buka_pusat(4)],
+					["bintang", "Misi online", "Misi harian khusus online", func() -> void: app.buka_pusat(3)],
+				["kalender", "Event", "Event berjalan dan hadiahnya", func() -> void: app.buka_pusat(6)]]
+			return [["teman", Bahasa.t("Main bareng"), "WiFi atau kode online", func() -> void: app.show_screen("mabar")],
+				["dunia", "Masuk Online", "Chat, teman, Seru-seruan, Ranked", func() -> void: app.pilih_online()],
+				["lonceng", "Pengumuman", "Kabar dari HAQ Studio", func() -> void: app.buka_pusat(0)]]
+		"tim":
+			return [["seragam", Bahasa.t("Tim saya"), "Seragam dan pemain", func() -> void: app.show_screen("tim")],
+				["ganti", Bahasa.t("Transfer"), "Bursa pemain", func() -> void: app.show_screen("transfer")],
+				["piala", Bahasa.t("Piala"), "Lemari piala", func() -> void: app.show_screen("lemari")]]
+		"toko":
+			return [["bintang", Bahasa.t("Misi & toko"), "Misi harian dan jalur hadiah", func() -> void: app.show_screen("toko")],
+				["hadiah", "Kotak hadiah", "Hadiah misi dan musim", func() -> void: app.buka_pusat(2)],
+				["seragam", "Perlengkapan", "Bola, seragam, selebrasi", func() -> void: app.show_screen("toko")],
+				["bintang", "Misi online", "Khusus Mode Online", func() -> void: app.buka_pusat(3)],
+				["hadiah", "Gacha", "Koin hasil main, kosmetik saja", func() -> void: app.buka_pusat(7)]]
+	return []
+
+func _panel_kelompok(nama: String) -> void:
+	var gelap := ColorRect.new()
+	gelap.color = Color(0, 0, 0, 0.62)
+	gelap.size = Vector2(w, h)
+	add_child(gelap)
+	var judul: String = {"main": "Main", "online": "Online", "tim": "Tim", "toko": "Toko"}.get(nama, nama)
+	var p := panel(Rect2(TEPI + 70, 150, 560, h - 210), "", {"tepi": UI.KUNYIT, "tebal": 2.0}, 14)
+	var kepala := baris(12)
+	kepala.add_child(UI.judul(judul, 32, UI.KAIN))
+	var tutup_b := UI.button("Tutup", Color.WHITE, Vector2(120, 48), 18)
+	tutup_b.pressed.connect(func() -> void:
+		kelompok = ""
+		ulang())
+	kepala.add_child(tutup_b)
+	p.add_child(kepala)
+	var gl := ScrollContainer.new()
+	gl.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	gl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	p.add_child(gl)
+	var v := kolom(10)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gl.add_child(v)
+	for it in _pilihan():
+		var b := UI.button(String(it[1]) + "\n" + String(it[2]), UI.KUNYIT, Vector2(0, 76), 20)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var tekan: Callable = it[3]
+		b.pressed.connect(func() -> void:
+			kelompok = ""
+			tekan.call())
+		v.add_child(b)

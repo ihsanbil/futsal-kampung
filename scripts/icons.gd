@@ -210,6 +210,12 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 		"hp":
 			ci.draw_rect(Rect2(c + Vector2(-0.22, -0.44) * s, Vector2(0.44, 0.88) * s), col, false, 0.09 * s)
 			_line(ci, c, s, [Vector2(-0.08, 0.32), Vector2(0.08, 0.32)], col, 0.07)
+		"kalender":
+			ci.draw_rect(Rect2(c + Vector2(-0.4, -0.3) * s, Vector2(0.8, 0.72) * s), col, false, 0.09 * s)
+			_line(ci, c, s, [Vector2(-0.4, -0.08), Vector2(0.4, -0.08)], col, 0.08)
+			_line(ci, c, s, [Vector2(-0.2, -0.44), Vector2(-0.2, -0.18)], col, 0.09)
+			_line(ci, c, s, [Vector2(0.2, -0.44), Vector2(0.2, -0.18)], col, 0.09)
+			ci.draw_circle(c + Vector2(0, 0.16) * s, 0.09 * s, col)
 		"lonceng":
 			_poly(ci, c, s, [Vector2(-0.3, 0.24), Vector2(-0.24, -0.12), Vector2(-0.12, -0.32), Vector2(0.12, -0.32), Vector2(0.24, -0.12), Vector2(0.3, 0.24)], col)
 			ci.draw_rect(Rect2(c + Vector2(-0.38, 0.24) * s, Vector2(0.76, 0.1) * s), col)

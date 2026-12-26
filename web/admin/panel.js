@@ -257,6 +257,25 @@
         <div class="kolom"><label>Mulai</label><input id="gt-mulai" type="datetime-local" required></div>
         <div class="kolom"><label>Platform</label><select id="gt-platform"><option value="semua">Semua</option><option value="mobile">HP</option><option value="pc">PC</option></select></div>
         <button class="utama">Jadwalkan turnamen</button></form>
+        <h2>Event</h2>${(game.event || []).length ? `<ul>${game.event.map((e) => `<li><b>${aman(e.judul)}</b> ${aman(e.status)} ${e.jumlahPeserta} peserta <button data-game="hapus-event" data-id="${aman(e.id)}">Hapus</button></li>`).join('')}</ul>` : '<p>Belum ada event.</p>'}
+        <form id="game-event"><div class="kolom"><label>Judul event</label><input id="ge-judul" maxlength="60" required></div>
+        <div class="kolom"><label>Warna</label><input id="ge-warna" maxlength="20" value="emas"></div>
+        <div class="kolom"><label>Mulai</label><input id="ge-mulai" type="datetime-local" required></div>
+        <div class="kolom"><label>Selesai</label><input id="ge-selesai" type="datetime-local" required></div>
+        <div class="kolom"><label>Syarat ikut</label><input id="ge-syarat" maxlength="300" placeholder="Main online 3 kali"></div>
+        <div class="kolom"><label>Target</label><input id="ge-target" type="number" min="1" max="100" value="3"></div>
+        <div class="kolom"><label>Jenis target</label><select id="ge-jenis"><option value="laga">Main online</option><option value="menang">Menang online</option><option value="gol">Gol online</option></select></div>
+        <div class="kolom"><label>Hadiah koin</label><input id="ge-koin" type="number" min="0" max="100000" value="500"></div>
+        <div class="kolom"><label>Hadiah perlengkapan</label><input id="ge-perlengkapan" maxlength="60" placeholder="Boleh kosong"></div>
+        <button class="utama">Buat event</button></form>
+        <h2>Gacha</h2><form id="game-gacha">
+        <div class="kolom"><label>Harga koin hasil main</label><input id="gg-harga" type="number" min="1" max="10000" value="${game.gacha?.harga ?? 100}"></div>
+        <div class="kolom"><label>Pity jaminan Epik atau Legenda</label><input id="gg-pity" type="number" min="5" max="100" value="${game.gacha?.pityTarget ?? 25}"></div>
+        ${['biasa','langka','epik','legenda'].map((t) => `<div class="kolom"><label>Peluang ${t} persen</label><input id="gg-${t}" type="number" min="0" max="100" value="${game.gacha?.peluang?.[t] ?? 0}"></div>`).join('')}
+        <div class="kolom"><label>Mulai</label><input id="gg-mulai" type="datetime-local"></div>
+        <div class="kolom"><label>Selesai</label><input id="gg-selesai" type="datetime-local"></div>
+        <small>Isi bawaan kosmetik dan koleksi saja. Peluang wajib jumlah 100 persen, tampil jelas di game. Tidak ada uang asli dan tidak ada pembelian koin.</small>
+        <button class="utama">Simpan gacha</button></form>
         <h2>Kirim hadiah</h2><form id="game-hadiah"><div class="kolom"><label>Username pemain</label><input id="gh-nama" maxlength="20" required></div>
         <div class="kolom"><label>Judul</label><input id="gh-judul" maxlength="60" required></div>
         <div class="kolom"><label>Koin</label><input id="gh-koin" type="number" min="1" max="100000" value="100" required></div>
@@ -330,6 +349,7 @@
       if (b.dataset.game === 'segar') muatGame();
       if (b.dataset.game === 'bisu') { const r = await panggil('/game/mute', 'POST', { username: b.dataset.nama, menit: 1440 }); kabar(r.ok ? b.dataset.nama + ' dibisu 24 jam' : r.pesan, !r.ok); muatGame(); }
       if (b.dataset.game === 'buka-bisu') { const r = await panggil('/game/unmute', 'POST', { username: b.dataset.nama }); kabar(r.ok ? 'Bisu ' + b.dataset.nama + ' dibuka' : r.pesan, !r.ok); muatGame(); }
+      if (b.dataset.game === 'hapus-event' && confirm('Hapus event ini?')) { const r = await panggil('/game/event/delete', 'POST', { id: b.dataset.id }); kabar(r.ok ? 'Event dihapus' : r.pesan, !r.ok); muatGame(); }
       if (b.dataset.game === 'hapus-turnamen' && confirm('Hapus turnamen ini?')) { const r = await panggil('/game/tournament/delete', 'POST', { id: b.dataset.id }); kabar(r.ok ? 'Turnamen dihapus' : r.pesan, !r.ok); muatGame(); }
       return;
     }
@@ -352,6 +372,15 @@
     if (e.target.id === 'game-turnamen') {
       const r = await panggil('/game/tournament', 'POST', { nama: $('#gt-nama').value, mulai: Date.parse($('#gt-mulai').value), platform: $('#gt-platform').value });
       kabar(r.ok ? 'Turnamen terjadwal' : r.pesan, !r.ok); muatGame();
+    }
+    if (e.target.id === 'game-event') {
+      const r = await panggil('/game/event', 'POST', { judul: $('#ge-judul').value, warna: $('#ge-warna').value, mulai: Date.parse($('#ge-mulai').value), selesai: Date.parse($('#ge-selesai').value), syarat: $('#ge-syarat').value, target: Number($('#ge-target').value), jenis: $('#ge-jenis').value, hadiahKoin: Number($('#ge-koin').value), hadiahPerlengkapan: $('#ge-perlengkapan').value });
+      kabar(r.ok ? 'Event dibuat' : r.pesan, !r.ok); muatGame();
+    }
+    if (e.target.id === 'game-gacha') {
+      const peluang = Object.fromEntries(['biasa','langka','epik','legenda'].map((t) => [t, Number($('#gg-' + t).value) || 0]));
+      const r = await panggil('/game/gacha', 'POST', { harga: Number($('#gg-harga').value), pityTarget: Number($('#gg-pity').value), peluang, isi: game.gacha?.isi, mulai: $('#gg-mulai').value ? Date.parse($('#gg-mulai').value) : 0, selesai: $('#gg-selesai').value ? Date.parse($('#gg-selesai').value) : 4102444800000 });
+      kabar(r.ok ? 'Gacha tersimpan' : r.pesan, !r.ok); muatGame();
     }
     if (e.target.id === 'game-hadiah') {
       const r = await panggil('/game/reward', 'POST', { username: $('#gh-nama').value, judul: $('#gh-judul').value, koin: Number($('#gh-koin').value) });

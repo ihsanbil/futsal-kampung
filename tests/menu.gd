@@ -106,6 +106,9 @@ func _ready() -> void:
 				"username": "garuda_muda", "online": true, "platform": "pc", "sejak": 1798761600000,
 				"ranked": {"mobile": {"poin": 1120, "tingkat": "Kampung", "menang": 8, "kalah": 3, "seri": 1},
 					"pc": {"poin": 1240, "tingkat": "Kecamatan", "menang": 14, "kalah": 3, "seri": 1}},
+				"event": [{"id": "contoh", "judul": "Event Contoh: Main Bareng Akhir Pekan", "status": "berjalan", "mulai": 1798761600000, "selesai": 1801440000000, "syarat": "Main online 3 kali selama event", "progres": 2, "target": 3, "hadiahKoin": 500, "hadiahPerlengkapan": "Bola panda", "terdaftar": true}],
+				"gacha": {"harga": 100, "pityTarget": 25, "peluang": {"biasa": 60, "langka": 28, "epik": 9, "legenda": 3}, "isi": [{"nama": "Seragam Emas Arena", "tingkat": "epik", "jenis": "seragam"}, {"nama": "Kartu Koleksi Legenda Gang", "tingkat": "legenda", "jenis": "kartu pemain"}]},
+				"pity": 24, "hasil": {"item": {"nama": "Seragam Emas Arena", "tingkat": "epik", "jenis": "seragam"}, "duplikat": false, "kembaliKoin": 0},
 				"statistik": {"lagaOnline": 26, "menang": 22, "kalah": 3, "seri": 1, "gol": 61}}}
 			app.buka_pusat(int(a[1]) if a.size() > 1 else 0, "garuda_muda")
 		if a[0] in ["berandaonline", "ranked"]:
@@ -124,6 +127,7 @@ func _ready() -> void:
 						{"peringkat": 3, "username": "bima_11", "platform": "mobile", "poin": 1100, "tingkat": "Kampung", "menang": 7, "kalah": 3, "seri": 2, "saya": false},
 						{"peringkat": 4, "username": "pemain_a", "platform": "mobile", "poin": 1075, "tingkat": "Kampung", "menang": 5, "kalah": 2, "seri": 1, "saya": true},
 						{"peringkat": 5, "username": "dodi_rt05", "platform": "mobile", "poin": 1020, "tingkat": "Gang", "menang": 3, "kalah": 2, "seri": 0, "saya": false}]}
+			load("res://scripts/layar/beranda.gd").set("kelompok", OS.get_environment("KELOMPOK"))
 			app.show_screen("beranda" if a[0] == "berandaonline" else "ranked")
 			if a[0] == "ranked":
 				app._ranked["musim"] = {"nama": "Musim Januari 2027", "mulai": 1798761600000, "selesai": 1801440000000}

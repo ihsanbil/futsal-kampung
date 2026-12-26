@@ -865,3 +865,16 @@ func _segar_update() -> void:
 func tautan_update() -> String:
 	var t := String(update_web.get("pc" if platform() == "pc" else "android", ""))
 	return t if t.begins_with("https://") else WEB
+
+
+func event_online() -> Dictionary:
+	return await _minta(HTTPClient.METHOD_GET, "/v1/events", {}, true)
+func ikut_event(id_event: String) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/events/join", {"id": id_event}, true)
+func klaim_event(id_event: String) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/events/claim", {"id": id_event}, true)
+
+func gacha_online() -> Dictionary:
+	return await _minta(HTTPClient.METHOD_GET, "/v1/gacha", {}, true)
+func putar_gacha() -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/gacha/spin", {}, true)

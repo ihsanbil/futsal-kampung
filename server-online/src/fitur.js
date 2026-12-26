@@ -97,7 +97,7 @@ export async function tanganiFitur(ctx, req, res, url) {
       return send(res, 200, { ok: true, pemainOnline: pemainOnline(),
         akunTerdaftar: await store.countAccounts(), leaderboard: papan,
         riwayat, musim: await musimKini(store, kini),
-        turnamen: await daftarTurnamen(store, kini),
+        turnamen: await daftarTurnamen(store, kini), event: await daftarEvent(store, kini), gacha: await gachaKini(store),
         misi: await misiKini(store) });
     }
     const b = method === "POST" ? await readBody(req, 16384) : {};
@@ -128,6 +128,31 @@ export async function tanganiFitur(ctx, req, res, url) {
     if (method === "POST" && path === "/v1/admin/game/tournament/delete") {
       await store.deleteFeature("tournament", teks(b.id, 60));
       return send(res, 200, { ok: true });
+    }
+    if (method === "POST" && path === "/v1/admin/game/event") {
+      const e = { id: teks(b.id, 40) || "event-" + idBaru(),
+        judul: teks(b.judul, 60) || "Event FUTSAL 27",
+        warna: teks(b.warna, 20) || "emas", gambar: teks(b.gambar, 300),
+        mulai: tanggal(b.mulai, kini), selesai: tanggal(b.selesai, kini + 7 * 86400e3),
+        syarat: teks(b.syarat, 300), hadiahKoin: angka(b.hadiahKoin, 0, 100000, 500),
+        hadiahPerlengkapan: teks(b.hadiahPerlengkapan, 60),
+        target: angka(b.target, 1, 100, 3),
+        jenis: ["laga", "menang", "gol"].includes(b.jenis) ? b.jenis : "laga",
+        peserta: [] };
+      if (e.selesai <= e.mulai) return fail(res, 422, "tanggal_tidak_sah");
+      const lama = await store.getFeature("event", e.id);
+      if (lama) e.peserta = lama.data.peserta || [];
+      await store.putFeature({ kind: "event", id: e.id, accountId: null, data: e, updatedAt: kini });
+      return send(res, 200, { ok: true, event: bentukEvent(e, kini) });
+    }
+    if (method === "POST" && path === "/v1/admin/game/event/delete") {
+      await store.deleteFeature("event", teks(b.id, 60));
+      return send(res, 200, { ok: true });
+    }
+    if (method === "POST" && path === "/v1/admin/game/gacha") {
+      const g = gachaSaring(b);
+      await store.putFeature({ kind: "gacha", id: "kini", accountId: null, data: g, updatedAt: kini });
+      return send(res, 200, { ok: true, gacha: g });
     }
     if (method === "POST" && path === "/v1/admin/game/reward") {
       const username = teks(b.username, 30).toLowerCase();
@@ -236,6 +261,49 @@ export async function tanganiFitur(ctx, req, res, url) {
       isi: "Hadiah misi online hari ini.", koin: misi.koin, waktu: kini, diambil: false };
     await store.putFeature({ kind: "reward", id: hadiah.id,
       accountId: account.id, data: hadiah, updatedAt: kini });
+    return send(res, 200, { ok: true, hadiah });
+  }
+  if (method === "GET" && path === "/v1/gacha") {
+    const g = await gachaKini(store);
+    const st = await gachaState(store, account.id);
+    return send(res, 200, { ok: true, gacha: g, pity: st.pity, koleksi: st.koleksi });
+  }
+  if (method === "POST" && path === "/v1/gacha/spin") {
+    const g = await gachaKini(store);
+    if (kini < g.mulai || kini >= g.selesai) return fail(res, 409, "gacha_tutup");
+    const st = await gachaState(store, account.id);
+    const hasil = putarGacha(g, st, Math.random);
+    await store.putFeature({ kind: "gacha_state", id: account.id, accountId: account.id, data: st, updatedAt: kini });
+    return send(res, 200, { ok: true, ...hasil, harga: g.harga, pity: st.pity, koleksi: st.koleksi });
+  }
+  if (method === "GET" && path === "/v1/events")
+    return send(res, 200, { ok: true, event: await daftarEvent(store, kini, account) });
+  if (method === "POST" && path === "/v1/events/join") {
+    const b = await readBody(req, 4096);
+    const row = await store.getFeature("event", teks(b.id, 60));
+    if (!row) return fail(res, 404, "event_tidak_ditemukan");
+    if (kini >= row.data.selesai) return fail(res, 409, "event_selesai");
+    row.data.peserta = row.data.peserta || [];
+    if (!row.data.peserta.includes(account.username)) {
+      row.data.peserta.push(account.username);
+      await store.putFeature({ ...row, updatedAt: kini });
+    }
+    return send(res, 200, { ok: true, event: bentukEvent(row.data, kini, account.username, await progresEvent(store, account.id, row.data)) });
+  }
+  if (method === "POST" && path === "/v1/events/claim") {
+    const b = await readBody(req, 4096);
+    const row = await store.getFeature("event", teks(b.id, 60));
+    if (!row) return fail(res, 404, "event_tidak_ditemukan");
+    const e = row.data;
+    if (!(e.peserta || []).includes(account.username)) return fail(res, 403, "belum_ikut_event");
+    const kunci = account.id + ":" + e.id;
+    if (await store.getFeature("event_claim", kunci)) return fail(res, 409, "hadiah_sudah_diambil");
+    if (await progresEvent(store, account.id, e) < e.target) return fail(res, 409, "misi_belum_selesai");
+    await store.putFeature({ kind: "event_claim", id: kunci, accountId: account.id, data: { eventId: e.id }, updatedAt: kini });
+    const hadiah = { id: idBaru(), judul: "Event: " + e.judul,
+      isi: e.hadiahPerlengkapan ? "Perlengkapan: " + e.hadiahPerlengkapan : "Hadiah event masuk kotak hadiah.",
+      koin: e.hadiahKoin, waktu: kini, diambil: false };
+    await store.putFeature({ kind: "reward", id: hadiah.id, accountId: account.id, data: hadiah, updatedAt: kini });
     return send(res, 200, { ok: true, hadiah });
   }
   if (method === "GET" && path === "/v1/tournaments")
@@ -350,4 +418,83 @@ async function daftarTurnamen(store, kini, username = "") {
   return (await store.listFeatures("tournament"))
     .map((r) => bentukTurnamen(r.data, kini, username))
     .sort((a, b) => a.mulai - b.mulai);
+}
+
+
+function bentukEvent(e, kini, username = "", progres = 0) {
+  return { ...e, peserta: undefined, jumlahPeserta: (e.peserta || []).length,
+    terdaftar: username ? (e.peserta || []).includes(username) : false,
+    progres: Math.min(progres, e.target || 1),
+    status: kini < e.mulai ? "akan_datang" : kini >= e.selesai ? "selesai" : "berjalan" };
+}
+async function progresEvent(store, accountId, e) {
+  const riwayat = (await store.listFeatures("history", accountId))
+    .filter((r) => r.data.waktu >= e.mulai && r.data.waktu <= e.selesai);
+  return e.jenis === "menang" ? riwayat.filter((r) => r.data.hasil === "menang").length
+    : e.jenis === "gol" ? riwayat.reduce((n, r) => n + Number(r.data.skorSaya || 0), 0)
+    : riwayat.length;
+}
+async function daftarEvent(store, kini, account = null) {
+  const daftar = [];
+  for (const r of await store.listFeatures("event"))
+    daftar.push(bentukEvent(r.data, kini, account?.username || "",
+      account ? await progresEvent(store, account.id, r.data) : 0));
+  return daftar.sort((a, b) => a.mulai - b.mulai);
+}
+
+
+export function gachaBawaan() {
+  return { harga: 100, pityTarget: 25, mulai: 0, selesai: 4102444800000,
+    peluang: { biasa: 60, langka: 28, epik: 9, legenda: 3 },
+    isi: [
+      { id: "seragam-biru", nama: "Seragam Biru Kampung", tingkat: "biasa", jenis: "seragam" },
+      { id: "bola-bintang", nama: "Bola Bintang", tingkat: "biasa", jenis: "bola" },
+      { id: "efek-konfeti", nama: "Efek Gol Konfeti", tingkat: "langka", jenis: "efek gol" },
+      { id: "kartu-kiper", nama: "Kartu Koleksi Kiper", tingkat: "langka", jenis: "kartu pemain" },
+      { id: "seragam-emas", nama: "Seragam Emas Arena", tingkat: "epik", jenis: "seragam" },
+      { id: "bola-panda", nama: "Bola Panda", tingkat: "epik", jenis: "bola" },
+      { id: "kartu-legenda", nama: "Kartu Koleksi Legenda Gang", tingkat: "legenda", jenis: "kartu pemain" },
+    ] };
+}
+function gachaSaring(b) {
+  const d = gachaBawaan();
+  const peluang = {};
+  let total = 0;
+  for (const t of ["biasa", "langka", "epik", "legenda"]) {
+    peluang[t] = angka(b.peluang?.[t], 0, 100, d.peluang[t]); total += peluang[t];
+  }
+  if (total !== 100) return d;
+  const isi = Array.isArray(b.isi) ? b.isi.slice(0, 50).map((x, i) => ({
+    id: teks(x.id, 40) || "isi-" + i, nama: teks(x.nama, 60),
+    tingkat: ["biasa", "langka", "epik", "legenda"].includes(x.tingkat) ? x.tingkat : "biasa",
+    jenis: teks(x.jenis, 30) || "koleksi" })).filter((x) => x.nama) : d.isi;
+  return { harga: angka(b.harga, 1, 10000, d.harga),
+    pityTarget: angka(b.pityTarget, 5, 100, d.pityTarget),
+    mulai: tanggal(b.mulai, 0), selesai: tanggal(b.selesai, d.selesai),
+    peluang, isi: isi.length ? isi : d.isi };
+}
+async function gachaKini(store) {
+  const row = await store.getFeature("gacha", "kini");
+  return row ? gachaSaring(row.data) : gachaBawaan();
+}
+async function gachaState(store, accountId) {
+  const row = await store.getFeature("gacha_state", accountId);
+  return row ? row.data : { pity: 0, koleksi: [] };
+}
+export function putarGacha(g, st, acak) {
+  st.pity = (st.pity || 0) + 1;
+  let tingkat;
+  if (st.pity >= g.pityTarget) tingkat = acak() < 0.25 ? "legenda" : "epik";
+  else {
+    const r = acak() * 100;
+    tingkat = r < g.peluang.biasa ? "biasa"
+      : r < g.peluang.biasa + g.peluang.langka ? "langka"
+      : r < g.peluang.biasa + g.peluang.langka + g.peluang.epik ? "epik" : "legenda";
+  }
+  if (tingkat === "epik" || tingkat === "legenda") st.pity = 0;
+  const calon = g.isi.filter((x) => x.tingkat === tingkat);
+  const item = calon[Math.floor(acak() * calon.length)] || g.isi[0];
+  const duplikat = st.koleksi.includes(item.id);
+  if (!duplikat) st.koleksi.push(item.id);
+  return { item, duplikat, kembaliKoin: duplikat ? Math.floor(g.harga * 0.2) : 0 };
 }

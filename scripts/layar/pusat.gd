@@ -4,7 +4,7 @@ extends "res://scripts/layar/dasar.gd"
 ## kartu mengikuti bahasa visual beranda, ikon gaya yang sama.
 
 const Bahasa = preload("res://scripts/bahasa.gd")
-const TAB := ["Pengumuman", "Riwayat", "Kotak hadiah", "Misi online", "Turnamen online", "Profil"]
+const TAB := ["Pengumuman", "Riwayat", "Kotak hadiah", "Misi online", "Turnamen online", "Profil", "Event", "Gacha"]
 static var _kini := 0
 static var profil_nama := ""
 var _isi: VBoxContainer
@@ -53,6 +53,8 @@ func _muat() -> void:
 		3: r = await Online.misi_online()
 		4: r = await Online.turnamen_online()
 		5: r = await Online.profil_pemain(profil_nama if profil_nama != "" else Online.username)
+		6: r = await Online.event_online()
+		7: r = await Online.gacha_online()
 		_: r = {"ok": true, "data": {}}
 	if not is_instance_valid(_isi):
 		return
@@ -75,6 +77,8 @@ func _gambar() -> void:
 		3: _misi()
 		4: _turnamen()
 		5: _profil()
+		6: _event()
+		7: _gacha()
 
 func _kartu(ikon: String, warna: Color, judul: String, isi_teks: String,
 		tombol := "", tekan := Callable(), mati := false) -> void:
@@ -240,3 +244,79 @@ func _undang(nama: String) -> void:
 	if is_instance_valid(self):
 		app.toast("Undangan teman terkirim" if bool(r.get("ok", false))
 			else Online.pesan_galat(String(r.get("error", ""))))
+
+
+func _event() -> void:
+	var daftar: Array = _data.get("event", [])
+	if daftar.is_empty():
+		_kosong("kalender", "Belum ada event", "Event dari panel admin HAQ Studio akan tampil di sini.")
+		return
+	for e in daftar:
+		var status := String(e.get("status", "berjalan"))
+		var teks_status: String = {"berjalan": "Berjalan", "akan_datang": "Akan datang", "selesai": "Selesai"}.get(status, status)
+		var id_e := String(e.get("id", ""))
+		var progres := int(e.get("progres", 0))
+		var target := int(e.get("target", 1))
+		var tombol := "Ikut event"
+		var mati := status == "selesai"
+		if bool(e.get("terdaftar", false)):
+			tombol = "Klaim hadiah" if progres >= target else "Sedang ikut"
+			mati = progres < target
+		_kartu("kalender", UI.EMAS, String(e.get("judul", "Event")),
+			"%s, %s sampai %s\n%s\nTarget %d dari %d, hadiah %d koin%s" % [teks_status,
+				Time.get_date_string_from_unix_time(int(int(e.get("mulai", 0)) / 1000)),
+				Time.get_date_string_from_unix_time(int(int(e.get("selesai", 0)) / 1000)),
+				String(e.get("syarat", "")), progres, target, int(e.get("hadiahKoin", 0)),
+				", " + String(e.get("hadiahPerlengkapan", "")) if String(e.get("hadiahPerlengkapan", "")) != "" else ""],
+			tombol, func() -> void: _aksi_event(id_e, bool(e.get("terdaftar", false))), mati)
+
+func _aksi_event(id_e: String, sudah_ikut: bool) -> void:
+	var r := await Online.klaim_event(id_e) if sudah_ikut else await Online.ikut_event(id_e)
+	if is_instance_valid(self):
+		app.toast("Hadiah event masuk kotak hadiah" if sudah_ikut and bool(r.get("ok", false)) else "Kamu ikut event" if bool(r.get("ok", false)) else Online.pesan_galat(String(r.get("error", ""))))
+		if bool(r.get("ok", false)):
+			_muat()
+
+
+func _gacha() -> void:
+	var g: Dictionary = _data.get("gacha", {})
+	if g.is_empty():
+		_kosong("hadiah", "Gacha belum dibuka", "Isi gacha diatur dari panel admin HAQ Studio.")
+		return
+	var peluang: Dictionary = g.get("peluang", {})
+	var hasil: Dictionary = _data.get("hasil", {})
+	if not hasil.is_empty():
+		var item: Dictionary = hasil.get("item", {})
+		_kartu("hadiah", UI.EMAS, "Dapat: " + String(item.get("nama", "")),
+			"Tingkat %s, %s.%s" % [String(item.get("tingkat", "")), String(item.get("jenis", "")),
+				" Duplikat, kembali %d koin." % int(hasil.get("kembaliKoin", 0)) if bool(hasil.get("duplikat", false)) else ""])
+	_kartu("hadiah", UI.KUNYIT, "Gacha kosmetik",
+		"Harga %d koin hasil main. Tidak ada uang asli, tidak ada pembelian koin. Isinya kosmetik dan koleksi, tidak mengubah kekuatan laga.\nPeluang: Biasa %d%%, Langka %d%%, Epik %d%%, Legenda %d%%.\nPity: Epik atau Legenda dijamin pada putaran ke-%d, sekarang %d. Duplikat kembali 20%% koin." % [
+			int(g.get("harga", 100)), int(peluang.get("biasa", 60)), int(peluang.get("langka", 28)),
+			int(peluang.get("epik", 9)), int(peluang.get("legenda", 3)),
+			int(g.get("pityTarget", 25)), int(_data.get("pity", 0))],
+		"Putar %d koin" % int(g.get("harga", 100)), _putar_gacha,
+		Data.koin < int(g.get("harga", 100)))
+	for item in g.get("isi", []):
+		_kartu("bintang", UI.EMAS if String(item.get("tingkat", "")) in ["epik", "legenda"] else UI.KUNYIT,
+			String(item.get("nama", "")), "Tingkat %s, %s" % [String(item.get("tingkat", "")), String(item.get("jenis", ""))])
+
+func _putar_gacha() -> void:
+	var g: Dictionary = _data.get("gacha", {})
+	var harga := int(g.get("harga", 100))
+	if Data.koin < harga:
+		app.toast("Koin hasil main belum cukup")
+		return
+	var r := await Online.putar_gacha()
+	if not is_instance_valid(self):
+		return
+	if bool(r.get("ok", false)):
+		Data.koin = Data.koin - harga + int(r["data"].get("kembaliKoin", 0))
+		Data.simpan()
+		Online.unggah_sekarang()
+		_data["hasil"] = r["data"]
+		_data["pity"] = int(r["data"].get("pity", 0))
+		_data["koleksi"] = r["data"].get("koleksi", [])
+		_gambar()
+	else:
+		app.toast(Online.pesan_galat(String(r.get("error", ""))))

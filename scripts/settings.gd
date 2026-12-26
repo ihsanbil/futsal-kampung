@@ -2,6 +2,12 @@ extends Node
 ## Pengaturan yang disimpan di tablet: bantuan bidik, ukuran tombol, kualitas grafis.
 
 const PATH := "user://pengaturan.cfg"
+## Nomor versi format pengaturan. Pengaturan lama tanpa nomor ini dianggap
+## versi 0 dan tetap dibaca apa adanya; pengaturan berformat lebih baru dari
+## yang dikenal tidak dibaca dan tidak ditimpa, melainkan diamankan ke
+## ".rusak" oleh simpan_aman.gd.
+const VERSI_FORMAT := 1
+const SimpanAman = preload("res://scripts/simpan_aman.gd")
 
 var assist := 0          # 0 penuh, 1 sedang, 2 manual
 var susunan := "umum"     # letak bawaan tombol: "umum" atau "lama", lihat hud.gd SUSUNAN
@@ -90,10 +96,26 @@ static func _vs_sah(v) -> Dictionary:
 	return {"cara": clampi(int(v.get("cara", 0)), 0, 2), "kiri": clampi(int(v.get("kiri", 0)), 0, 40), "kanan": clampi(int(v.get("kanan", 1)), 0, 40), "kit": [clampi(int(v["kit"][0]), 0, 1), clampi(int(v["kit"][1]), 0, 1)],
 		"lapangan": v["lapangan"] if v.get("lapangan") in ["gang", "gang_malam", "gor", "arena"] else "gor", "gugur": bool(v.get("gugur", false))}
 
-func load_settings() -> void:
+## Berkas pengaturan yang utuh: bisa dibaca ConfigFile, punya bagian "main",
+## dan versi formatnya tidak lebih baru dari yang dikenal. Berkas kosong atau
+## setengah tertulis dianggap rusak.
+static func _sah_berkas(path: String) -> bool:
 	var c := ConfigFile.new()
-	if c.load(PATH) != OK:
-		return
+	if c.load(path) != OK or not c.has_section("main"):
+		return false
+	var versi = c.get_value("main", "versi_format", 0)
+	return typeof(versi) in [TYPE_INT, TYPE_FLOAT] and int(versi) <= VERSI_FORMAT
+
+## Muat pengaturan. Berkas utama yang rusak diamankan ke ".rusak" dan
+## cadangan baik terakhir dipulihkan dulu oleh simpan_aman.gd. false kalau
+## memang tidak ada pengaturan yang bisa dipakai. Jalur bisa diganti hanya
+## untuk tes, supaya pengaturan asli tidak tersentuh.
+func load_settings(path := PATH) -> bool:
+	if not SimpanAman.siapkan(path, _sah_berkas):
+		return false
+	var c := ConfigFile.new()
+	if c.load(path) != OK:
+		return false
 	assist = int(c.get_value("main", "assist", 0))
 	button_scale = clampf(float(c.get_value("main", "button_scale", 1.0)), 0.7, 1.6)
 	susunan = "lama" if String(c.get_value("main", "susunan", "umum")) == "lama" else "umum"
@@ -149,6 +171,7 @@ func load_settings() -> void:
 	level = clampi(int(c.get_value("main", "level", 1)), 0, 2)
 	half_minutes = int(c.get_value("main", "half_minutes", 3))
 	kecepatan = clampi(int(c.get_value("main", "kecepatan", 0)), -2, 2)
+	return true
 
 const LEVEL := ["Mudah", "Normal", "Sulit"]
 # Pengali tempo tiap tingkat kecepatan. Langkah 15 persen supaya bedanya terasa jelas
@@ -160,8 +183,11 @@ func tempo() -> float:
 func kuat_lawan(k: float) -> float:
 	return [k * 0.4, k, lerpf(k, 1.0, 0.4)][level]
 
-func save_settings() -> void:
+## Simpan lewat berkas sementara dan cadangan, lihat simpan_aman.gd.
+## Jalur bisa diganti hanya untuk tes, supaya pengaturan asli tidak tersentuh.
+func save_settings(path := PATH) -> bool:
 	var c := ConfigFile.new()
+	c.set_value("main", "versi_format", VERSI_FORMAT)
 	c.set_value("main", "assist", assist)
 	c.set_value("main", "button_scale", button_scale)
 	c.set_value("main", "susunan", susunan)
@@ -188,4 +214,7 @@ func save_settings() -> void:
 	c.set_value("main", "level", level)
 	c.set_value("main", "half_minutes", half_minutes)
 	c.set_value("main", "kecepatan", kecepatan)
-	c.save(PATH)
+	if c.save(SimpanAman.sementara(path)) != OK:
+		push_warning("Tidak bisa menulis berkas sementara untuk " + path)
+		return false
+	return SimpanAman.pasang(path, _sah_berkas)

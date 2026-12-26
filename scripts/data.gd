@@ -3,6 +3,13 @@ extends Node
 ## Disimpan sebagai JSON di user://simpan.json.
 
 const PATH := "user://simpan.json"
+## Nomor versi format simpanan. Simpanan lama tanpa nomor ini dianggap versi 0
+## dan tetap dibaca apa adanya, karena semua isinya memang sudah dibaca dengan
+## nilai bawaan kalau tidak ada; simpanan berikutnya menulis versi ini.
+## Simpanan berformat lebih baru dari yang dikenal tidak dibaca dan tidak
+## ditimpa, melainkan diamankan ke ".rusak" oleh simpan_aman.gd.
+const VERSI_FORMAT := 1
+const SimpanAman = preload("res://scripts/simpan_aman.gd")
 const Jenjang = preload("res://scripts/jenjang.gd")
 const Skuad = preload("res://scripts/skuad.gd")
 const Klub = preload("res://scripts/klub.gd")
@@ -536,23 +543,52 @@ func hasil_latihan(jenis: String, skor: int, sulit: int) -> Dictionary:
 	return out
 
 # ------------------------------------------------------------------ simpan dan muat
-func simpan() -> void:
-	var f := FileAccess.open(PATH, FileAccess.WRITE)
-	if f == null:
-		return
-	f.store_string(JSON.stringify({"tim": tim, "koin": koin, "karier": karier, "misi": misi, "rekor": rekor,
+## Simpan lewat berkas sementara dan cadangan, lihat simpan_aman.gd.
+## Jalur bisa diganti hanya untuk tes, supaya simpanan asli tidak tersentuh.
+func simpan(path := PATH) -> bool:
+	return SimpanAman.tulis_teks(path, JSON.stringify({"versi": VERSI_FORMAT, "tim": tim, "koin": koin, "karier": karier, "misi": misi, "rekor": rekor,
 		"warna_terbuka": warna_terbuka, "tingkat_terbuka": tingkat_terbuka, "juara": juara,
-		"level": level, "xp": xp, "runtun": runtun, "jurus": jurus, "bintang": bintang, "klub": klub, "legenda": legenda}))
+		"level": level, "xp": xp, "runtun": runtun, "jurus": jurus, "bintang": bintang, "klub": klub, "legenda": legenda}), _sah_berkas)
 
-func muat() -> void:
-	if not FileAccess.file_exists(PATH):
-		return
-	var f := FileAccess.open(PATH, FileAccess.READ)
+## Baca JSON tanpa mencetak galat ke log: berkas rusak memang kejadian yang
+## ditangani di sini, bukan kesalahan program.
+static func _baca_json(path: String):
+	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
-		return
-	var d = JSON.parse_string(f.get_as_text())
+		return null
+	var json := JSON.new()
+	if json.parse(f.get_as_text()) != OK:
+		return null
+	return json.data
+
+## Berkas simpanan yang utuh: JSON berupa kamus berisi tim atau koin, versi
+## formatnya tidak lebih baru dari yang dikenal, dan bagian-bagiannya bertipe
+## benar. Kamus kosong atau JSON setengah tertulis dianggap rusak.
+static func _sah_berkas(path: String) -> bool:
+	var d = _baca_json(path)
 	if typeof(d) != TYPE_DICTIONARY:
-		return
+		return false
+	var versi = d.get("versi", 0)
+	if typeof(versi) not in [TYPE_INT, TYPE_FLOAT] or int(versi) > VERSI_FORMAT:
+		return false
+	for k in ["tim", "karier", "misi", "rekor", "bintang", "klub", "legenda"]:
+		if d.has(k) and typeof(d[k]) != TYPE_DICTIONARY:
+			return false
+	for k in ["warna_terbuka", "juara", "jurus"]:
+		if d.has(k) and typeof(d[k]) != TYPE_ARRAY:
+			return false
+	return d.has("tim") or d.has("koin")
+
+## Muat simpanan. Berkas utama yang rusak diamankan ke ".rusak" dan cadangan
+## baik terakhir dipulihkan dulu oleh simpan_aman.gd, jadi keadaan kosong di
+## sini tidak pernah menimpa simpanan yang rusak. false kalau memang tidak
+## ada simpanan yang bisa dipakai.
+func muat(path := PATH) -> bool:
+	if not SimpanAman.siapkan(path, _sah_berkas):
+		return false
+	var d = _baca_json(path)
+	if typeof(d) != TYPE_DICTIONARY:
+		return false
 	tim = d.get("tim", {})
 	koin = int(d.get("koin", 0))
 	karier = d.get("karier", {})
@@ -602,6 +638,7 @@ func muat() -> void:
 	for x in juara:
 		j.append(int(x))
 	juara = j
+	return true
 
 ## Dandanan bawaan tim kamu, urut peran: Joko kiper, Cecep bek, Budi gelandang, Ujang sayap, Asep penyerang.
 const TAMPIL_KAMU := [

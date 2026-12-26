@@ -3,6 +3,8 @@ extends CanvasLayer
 
 const UI = preload("res://scripts/ui.gd")
 const GAMBAR := preload("res://assets/menu/muat.jpg")
+const LOGO_HAQ := preload("res://assets/menu/haq.svg")
+const LOGO_GODOT := preload("res://assets/menu/godot.svg")
 ## Yang berat didahulukan sendiri-sendiri. Yang terakhir harus adegan utama.
 const BAHAN := ["res://assets/menu/latar.jpg", "res://assets/menu/logo.png", "res://assets/pemain.glb", "res://assets/pemain/kulit_a.jpg", "res://assets/pemain/kulit_b.jpg",
 	"res://assets/pemain/kulit_n.png", "res://assets/pemain/kain_n.png", "res://assets/rambut.glb", "res://assets/perlengkapan.glb", "res://assets/gerakan.res", "res://assets/tangan.res",
@@ -27,6 +29,12 @@ class Papan extends Control:
 		var k := maxf(s.x / g.x, s.y / g.y)
 		var r := Rect2((s - g * k) * Vector2(0.5, 0.72), g * k)      # di layar lebar kaki pemainnya tetap di atas bilah
 		draw_texture_rect(GAMBAR, r, false)
+		# logo studio di kiri bawah dan penanda mesin di kanan bawah, di atas tulisan kaki
+		var skala := clampf(s.y / 800.0, 0.6, 1.4)
+		var haq := Vector2(300.0, 300.0 * LOGO_HAQ.get_size().y / LOGO_HAQ.get_size().x) * skala
+		draw_texture_rect(LOGO_HAQ, Rect2(Vector2(28, s.y - 44.0 - haq.y), haq), false)
+		var godot := Vector2(190.0, 190.0 * LOGO_GODOT.get_size().y / LOGO_GODOT.get_size().x) * skala
+		draw_texture_rect(LOGO_GODOT, Rect2(Vector2(s.x - 28.0 - godot.x, s.y - 44.0 - godot.y), godot), false)
 		var p := Rect2((s.x - 560.0) * 0.5, s.y - 120.0, 560, 76)
 		var kotak := StyleBoxFlat.new()
 		kotak.bg_color = Color(0.13, 0.19, 0.26, 0.62)

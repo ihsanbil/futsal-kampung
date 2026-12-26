@@ -32,22 +32,22 @@ function toast(pesan) {
 
 // Data contoh pratinjau lokal. Bukan surat sungguhan, ditandai contoh.
 const CONTOH = [
-  { id: "c1", kotak: "masuk", dari: "FUTSAL 27", alamat: "noreply@" + (CFG.DOMAIN || "haqstudio.my.id"),
-    judul: "Kode verifikasi akun kamu", tag: "game", waktu: "09.41", belum: true,
-    ringkas: "Kode enam digit untuk mengaktifkan akun game dan email kamu.",
-    isi: "Halo pemain,\n\nKode verifikasi akun FUTSAL 27 kamu adalah 123456. Kode ini berlaku 15 menit dan hanya bisa dipakai sekali.\n\nJangan berikan kode ini ke siapa pun, termasuk yang mengaku dari HAQ Studio.\n\nSalam,\nTim HAQ Studio\n\n[Surat contoh pratinjau, bukan surat sungguhan.]" },
+  { id: "c1", kotak: "masuk", dari: "Sistem FUTSAL 27", alamat: "noreply@" + (CFG.DOMAIN || "haqstudio.my.id"),
+    judul: "Laporan pengiriman kode verifikasi", tag: "sistem", waktu: "09.41", belum: true,
+    ringkas: "Kode verifikasi pemain terkirim dari alamat domain kamu.",
+    isi: "Halo IHSAN,\n\nSurat kode verifikasi akun pemain terkirim dari noreply@" + (CFG.DOMAIN || "haqstudio.my.id") + " ke email pribadi pemain itu. Pemain tidak mendapat kotak surat domain.\n\n[Surat contoh pratinjau, bukan surat sungguhan.]" },
   { id: "c2", kotak: "masuk", dari: "HAQ Studio", alamat: "halo@" + (CFG.DOMAIN || "haqstudio.my.id"),
-    judul: "Selamat datang di HAQ Mail", tag: "sistem", waktu: "Kemarin", belum: true,
-    ringkas: "Satu akun untuk web, email, dan game. Ini cara memulainya.",
-    isi: "Selamat datang di HAQ Mail.\n\nAkun yang kamu pakai masuk di sini adalah akun yang sama dengan akun FUTSAL 27 kamu. Save karier, teman, dan peringkat ranked tersimpan di akun yang sama.\n\nAlamat email domain kamu tampil di menu Alamat email saya.\n\n[Surat contoh pratinjau, bukan surat sungguhan.]" },
-  { id: "c3", kotak: "masuk", dari: "FUTSAL 27", alamat: "noreply@" + (CFG.DOMAIN || "haqstudio.my.id"),
-    judul: "Peringkat ranked minggu ini", tag: "game", waktu: "Senin", belum: false,
-    ringkas: "Poin ranked HP kamu naik. Lihat tingkatmu sekarang.",
-    isi: "Halo pemain,\n\nPoin ranked kamu di HP naik minggu ini. Ranked PC dan ranked HP tetap terpisah supaya adil.\n\n[Surat contoh pratinjau, bukan surat sungguhan.]" },
-  { id: "c4", kotak: "terkirim", dari: "Kamu", alamat: "teman@contoh.id",
-    judul: "Kode ruang seru-seruan malam ini", tag: "", waktu: "20.15", belum: false,
-    ringkas: "Masuk ruang kode ini ya, kita main santai lintas HP dan PC.",
-    isi: "Masuk ruang kode ini ya, kita main seru-seruan santai. PC dan HP boleh bareng di mode ini, tidak ada poin yang berubah.\n\n[Surat contoh pratinjau, bukan surat sungguhan.]" },
+    judul: "Kotak surat khusus pengelola siap diatur", tag: "sistem", waktu: "Kemarin", belum: true,
+    ringkas: "Panel ini hanya untuk kamu, bukan untuk pemain atau pengguna lain.",
+    isi: "Halo IHSAN,\n\nHAQ Mail adalah panel pengelola khusus kamu. Alamat domain seperti ihsan@" + (CFG.DOMAIN || "haqstudio.my.id") + " dan halo@" + (CFG.DOMAIN || "haqstudio.my.id") + " hanya milikmu.\n\n[Surat contoh pratinjau, bukan surat sungguhan.]" },
+  { id: "c3", kotak: "masuk", dari: "Cloud Mail", alamat: "sistem@" + (CFG.DOMAIN || "haqstudio.my.id"),
+    judul: "Status kotak masuk domain", tag: "sistem", waktu: "Senin", belum: false,
+    ringkas: "Surat masuk ke alamat domain kamu tampil di panel pengelola ini.",
+    isi: "Halo IHSAN,\n\nSurat yang masuk ke alamat domain kamu dikelola dari panel ini. Akun pemain tetap terpisah dari kotak surat domain.\n\n[Surat contoh pratinjau, bukan surat sungguhan.]" },
+  { id: "c4", kotak: "terkirim", dari: "IHSAN", alamat: "teman@contoh.id",
+    judul: "Kabar dari HAQ Studio", tag: "", waktu: "20.15", belum: false,
+    ringkas: "Surat keluar dari alamat domain kamu sebagai pengelola.",
+    isi: "Halo, ini surat dari HAQ Studio.\n\n[Surat contoh pratinjau, bukan surat sungguhan.]" },
 ];
 let suratLokal = JSON.parse(localStorage.getItem("haqmail-contoh") || "null") || CONTOH;
 function simpanContoh() { localStorage.setItem("haqmail-contoh", JSON.stringify(suratLokal)); }
@@ -85,12 +85,12 @@ function halamanAkun(judul, sub, isi) {
   <div class="akun-wrap">
     <section class="akun-kiri">
       <div class="merek"><img src="haq-ikon.svg" alt="HAQ Studio"><div class="nama">HAQ Mail<small>email ${esc(CFG.DOMAIN || "haqstudio.my.id")}</small></div></div>
-      <h1>Satu akun untuk email dan FUTSAL 27.</h1>
-      <p class="lead">Daftar sekali, dipakai di mana mana. Kotak surat domain sendiri, save game, teman, dan peringkat ranked tersimpan di akun yang sama.</p>
+      <h1>Panel email khusus IHSAN.</h1>
+      <p class="lead">Kotak surat domain ini hanya untuk kamu sebagai pengelola. Pemain tidak mendapat alamat email domain dan tidak bisa masuk panel ini.</p>
       <div class="fitur">
-        <div>${ik("surat")}<div><b>Email domain sendiri</b><span>Alamat ${esc(CFG.DOMAIN || "haqstudio.my.id")} yang kamu kelola sendiri, menerima dan mengirim.</span></div></div>
-        <div>${ik("bola")}<div><b>Nyambung ke game</b><span>Akun yang sama untuk masuk FUTSAL 27, save awan, dan ranked sesama platform.</span></div></div>
-        <div>${ik("perisai")}<div><b>Aman dan jelas</b><span>Email wajib terverifikasi, kata sandi tidak pernah tampil, percobaan masuk dibatasi.</span></div></div>
+        <div>${ik("surat")}<div><b>Email domain milikmu</b><span>Alamat seperti ihsan@${esc(CFG.DOMAIN || "haqstudio.my.id")} dan halo@${esc(CFG.DOMAIN || "haqstudio.my.id")} menerima dan mengirim dari panel ini.</span></div></div>
+        <div>${ik("bola")}<div><b>Pengirim kode pemain</b><span>Pemain daftar game dengan email mereka sendiri. Kode verifikasi dikirim dari noreply@${esc(CFG.DOMAIN || "haqstudio.my.id")}.</span></div></div>
+        <div>${ik("perisai")}<div><b>Khusus pengelola</b><span>Tidak ada pendaftaran kotak surat untuk umum. Pembuatan admin pertama hanya sekali, lalu tertutup.</span></div></div>
       </div>
     </section>
     <section class="akun-kanan"><div class="kartu">
@@ -113,20 +113,20 @@ function pasangLihatSandi() {
 }
 
 function tampilMasuk(pesan) {
-  halamanAkun("Selamat datang lagi", "Masuk dengan akun HAQ Studio kamu. Akun yang sama dengan akun game FUTSAL 27.", `
+  halamanAkun("Masuk khusus pengelola", "Panel ini hanya untuk IHSAN. Pemain FUTSAL 27 masuk dari game, bukan dari panel email ini.", `
     ${pesan ? `<div class="kabar">${esc(pesan)}</div>` : ""}<div id="galat"></div>
     <form id="form-masuk">
-      <label class="isian"><span>Username</span><input type="text" id="username" autocomplete="username" required placeholder="contoh: pemain_a"></label>
-      ${isianSandi("sandi", "Kata sandi atau PIN")}
+      <label class="isian"><span>Username</span><input type="text" id="username" autocomplete="username" required placeholder="contoh: ihsan"></label>
+      ${isianSandi("sandi", "Kata sandi admin")}
       <button class="btn penuh" type="submit">${ik("masuk")} Masuk</button>
     </form>
-    <div class="baris-antar"><a href="#lupa">Lupa kata sandi?</a><span>Belum punya akun? <a href="#daftar">Daftar</a></span></div>
+    <div class="baris-antar"><a href="#lupa">Lupa kata sandi admin?</a><span>Admin belum dibuat? <a href="#buat-admin">Buat admin pertama</a></span></div>
     ${PRATINJAU ? `<div class="baris-antar"><button class="btn garis penuh" id="btn-pratinjau" type="button">${ik("mata")} Lihat pratinjau panel dengan data contoh</button></div>` : ""}
   `);
   pasangLihatSandi();
   const bp = document.getElementById("btn-pratinjau");
   if (bp) bp.onclick = () => {
-    simpanSesi({ username: "pemain_contoh", email: "pemain@contoh.id", pratinjau: true });
+    simpanSesi({ username: "ihsan", email: "ihsan@" + (CFG.DOMAIN || "haqstudio.my.id"), pratinjau: true });
     location.hash = "#kotak";
   };
   document.getElementById("form-masuk").onsubmit = async (ev) => {
@@ -149,37 +149,43 @@ function tampilMasuk(pesan) {
   };
 }
 
-function tampilDaftar() {
-  halamanAkun("Buat akun HAQ Studio", "Satu akun untuk email domain, web, dan game FUTSAL 27. Email kamu wajib asli, kami kirim kode verifikasi ke sana.", `
+function tampilBuatAdmin() {
+  const sudah = CFG.ADMIN_SUDAH_DIBUAT || localStorage.getItem("haqmail-admin-dibuat") === "1";
+  if (sudah) {
+    halamanAkun("Pembuatan admin tertutup", "Akun admin pertama sudah dibuat. Panel ini khusus IHSAN dan tidak menerima pendaftaran baru.", `
+      <div class="kabar">Tidak ada pendaftaran kotak surat untuk umum. Pemain daftar akun game dengan email mereka sendiri dari FUTSAL 27.</div>
+      <div class="baris-antar"><a href="#masuk">Kembali masuk khusus pengelola</a></div>
+    `);
+    return;
+  }
+  halamanAkun("Buat akun admin pertama", "Hanya IHSAN yang boleh membuat akun ini. Sesudah dibuat, halaman ini tertutup dan tidak ada pendaftaran untuk pengguna lain.", `
     <div id="galat"></div>
-    <form id="form-daftar">
-      <label class="isian"><span>Username</span><input type="text" id="username" autocomplete="username" required placeholder="contoh: pemain_a">
-      <small>3 sampai 20 karakter, huruf kecil, angka, garis bawah. Ini nama tampilmu di game dan chat.</small></label>
-      <label class="isian"><span>Email asli kamu</span><input type="email" id="email" autocomplete="email" required placeholder="nama@emailkamu.id">
-      <small>Untuk kode verifikasi dan lupa kata sandi. Tidak tampil ke pemain lain, tidak untuk promosi.</small></label>
-      ${isianSandi("sandi", "Kata sandi", "8 sampai 64 karakter tanpa spasi, ada huruf dan angka.")}
-      <button class="btn penuh hijau" type="submit">${ik("cek")} Daftar dan kirim kode</button>
+    <form id="form-buat-admin">
+      <label class="isian"><span>Username admin</span><input type="text" id="username" autocomplete="username" required placeholder="contoh: ihsan">
+      <small>Username pengelola panel. Ini bukan akun pemain dan tidak membuat alamat email untuk pemain.</small></label>
+      <label class="isian"><span>Email pemulihan IHSAN</span><input type="email" id="email" autocomplete="email" required placeholder="email pemulihan kamu">
+      <small>Untuk verifikasi admin dan lupa kata sandi. Kotak surat domain tetap hanya milikmu.</small></label>
+      ${isianSandi("sandi", "Kata sandi admin", "8 sampai 64 karakter tanpa spasi, ada huruf dan angka.")}
+      <button class="btn penuh hijau" type="submit">${ik("perisai")} Buat admin pertama lalu tutup</button>
     </form>
-    <div class="baris-antar"><span>Sudah punya akun? <a href="#masuk">Masuk</a></span></div>
+    <div class="baris-antar"><span>Sudah punya akun admin? <a href="#masuk">Masuk</a></span></div>
   `);
   pasangLihatSandi();
-  document.getElementById("form-daftar").onsubmit = async (ev) => {
+  document.getElementById("form-buat-admin").onsubmit = async (ev) => {
     ev.preventDefault();
     const username = document.getElementById("username").value.trim().toLowerCase();
-    const email = document.getElementById("email").value.trim();
-    const pin = document.getElementById("sandi").value;
     const galat = document.getElementById("galat");
     if (!/^[a-z0-9_]{3,20}$/.test(username)) { galat.innerHTML = `<div class="galat">${GALAT.username_tidak_sah}</div>`; return; }
-    if (PRATINJAU) { location.hash = "#verifikasi/" + encodeURIComponent(username); return; }
-    try {
-      await apiAkun("/v1/auth/register", { username, email, pin });
+    if (PRATINJAU) {
+      localStorage.setItem("haqmail-admin-dibuat", "1");
       location.hash = "#verifikasi/" + encodeURIComponent(username);
-    } catch (e) { galat.innerHTML = `<div class="galat">${esc(pesanGalat(e))}</div>`; }
+      return;
+    }
+    galat.innerHTML = `<div class="galat">Pembuatan admin pertama harus lewat endpoint admin khusus sekali pakai di server. Endpoint itu belum disambungkan, jadi akun admin belum dibuat dari panel ini.</div>`;
   };
 }
-
 function tampilVerifikasi(username) {
-  halamanAkun("Periksa email kamu", `Kami mengirim kode enam digit ke email akun <b>${esc(username)}</b>. Masukkan kodenya di sini, berlaku 15 menit.`, `
+  halamanAkun("Verifikasi admin", `Kami mengirim kode enam digit ke email pemulihan admin <b>${esc(username)}</b>. Masukkan kodenya di sini, berlaku 15 menit.`, `
     ${PRATINJAU ? `<div class="kabar">Mode pratinjau: tidak ada surat yang dikirim. Ketik enam digit apa saja untuk melihat panelnya.</div>` : ""}
     <div id="galat"></div>
     <form id="form-verifikasi">
@@ -198,7 +204,7 @@ function tampilVerifikasi(username) {
     const galat = document.getElementById("galat");
     if (!/^\d{6}$/.test(code)) { galat.innerHTML = `<div class="galat">Kodenya enam digit angka.</div>`; return; }
     if (PRATINJAU) {
-      simpanSesi({ username, email: username + "@contoh.id", pratinjau: true });
+      simpanSesi({ username, email: username + "@" + (CFG.DOMAIN || "haqstudio.my.id"), pratinjau: true });
       location.hash = "#kotak"; return;
     }
     try {
@@ -210,10 +216,10 @@ function tampilVerifikasi(username) {
 }
 
 function tampilLupa() {
-  halamanAkun("Lupa kata sandi", "Masukkan email yang terdaftar. Kami kirim kode enam digit untuk membuat kata sandi baru.", `
+  halamanAkun("Lupa kata sandi admin", "Masukkan email pemulihan IHSAN. Kami kirim kode enam digit untuk membuat kata sandi admin baru.", `
     <div id="galat"></div><div id="kabar"></div>
     <form id="form-lupa">
-      <label class="isian"><span>Email terdaftar</span><input type="email" id="email" autocomplete="email" required placeholder="nama@emailkamu.id"></label>
+      <label class="isian"><span>Email pemulihan admin</span><input type="email" id="email" autocomplete="email" required placeholder="nama@emailkamu.id"></label>
       <button class="btn penuh" type="submit">${ik("kirim")} Kirim kode pemulihan</button>
     </form>
     <form id="form-reset" hidden>
@@ -258,7 +264,7 @@ function kerangkaPanel(aktif, judul, sub, isi, adaCari) {
     ["kotak", "surat", "Kotak masuk", belum || ""],
     ["terkirim", "kirim", "Surat terkirim", ""],
     ["alamat", "alamat", "Alamat email saya", ""],
-    ["pengaturan", "atur", "Pengaturan akun", ""],
+    ["pengaturan", "atur", "Pengaturan admin", ""],
   ];
   app.innerHTML = bilahPratinjau() + `
   <div class="panel">
@@ -269,8 +275,8 @@ function kerangkaPanel(aktif, judul, sub, isi, adaCari) {
         `<a href="#${r}" class="${aktif === r ? "aktif" : ""}">${ik(i)} ${t}${l ? `<span class="lencana">${l}</span>` : ""}</a>`).join("")}
       </nav>
       <div class="bawah">
-        <div class="kartu-akun"><b>${esc(sesi.username)}</b><br>${esc(sesi.email || sesi.username + "@" + (CFG.DOMAIN || "haqstudio.my.id"))}
-          <br><span class="status-cek">${ik("cek", "kecil")} Email game terverifikasi</span></div>
+        <div class="kartu-akun"><b>IHSAN</b><br>${esc(sesi.email || "ihsan@" + (CFG.DOMAIN || "haqstudio.my.id"))}
+          <br><span class="status-cek">${ik("perisai", "kecil")} Khusus pengelola</span></div>
         <button class="btn garis" id="btn-keluar" style="color:#fff;border-color:rgba(255,255,255,.35)">${ik("keluar")} Keluar</button>
       </div>
     </aside>
@@ -302,7 +308,7 @@ function barisSurat(s) {
 function tampilKotak(kotak) {
   const daftar = suratLokal.filter((s) => s.kotak === kotak);
   kerangkaPanel(kotak, kotak === "masuk" ? "Kotak masuk" : "Surat terkirim",
-    kotak === "masuk" ? "Surat untuk alamat domain kamu dan kabar FUTSAL 27." : "Surat yang sudah kamu kirim dari panel ini.",
+    kotak === "masuk" ? "Surat masuk ke alamat domain milikmu, khusus pengelola." : "Surat yang sudah kamu kirim dari alamat domainmu.",
     `<div class="daftar" id="daftar">${daftar.length ? daftar.map(barisSurat).join("") :
       `<div class="kosong">${ik("surat")}<b>Belum ada surat</b>Surat yang masuk akan tampil di sini.</div>`}</div>`, true);
   const cari = document.getElementById("cari");
@@ -348,7 +354,7 @@ function tampilSurat(id) {
 function tampilTulis() {
   const draf = JSON.parse(sessionStorage.getItem("haqmail-draf") || "{}");
   sessionStorage.removeItem("haqmail-draf");
-  kerangkaPanel("tulis", "Tulis surat", `Dari alamat domain kamu di ${esc(CFG.DOMAIN || "haqstudio.my.id")}.`, `
+  kerangkaPanel("tulis", "Tulis surat", `Dari alamat domain milikmu di ${esc(CFG.DOMAIN || "haqstudio.my.id")}, khusus pengelola.`, `
     <div class="lembar"><div id="galat"></div>
     <form id="form-tulis">
       <label class="isian"><span>Kepada</span><input type="email" id="ke" required placeholder="nama@alamat.id" value="${esc(draf.ke || "")}"></label>
@@ -365,7 +371,7 @@ function tampilTulis() {
     const judul = document.getElementById("judul").value.trim();
     const isi = document.getElementById("isi").value.trim();
     if (!CFG.API_SURAT) {
-      suratLokal.unshift({ id: "c" + Date.now(), kotak: "terkirim", dari: "Kamu", alamat: ke,
+      suratLokal.unshift({ id: "c" + Date.now(), kotak: "terkirim", dari: "IHSAN", alamat: ke,
         judul, tag: "", waktu: "Baru saja", belum: false, ringkas: isi.slice(0, 90),
         isi: isi + "\n\n[Surat contoh pratinjau, belum terkirim sungguhan.]" });
       simpanContoh();
@@ -380,32 +386,32 @@ function tampilTulis() {
 
 function tampilAlamat() {
   const domain = CFG.DOMAIN || "haqstudio.my.id";
-  kerangkaPanel("alamat", "Alamat email saya", "Alamat domain kamu dan status verifikasi email game.", `
+  kerangkaPanel("alamat", "Alamat email saya", "Alamat domain milik IHSAN dan peran alamat pengirim untuk pemain.", `
     <div class="grid2">
-      <div class="kotak"><h3>${ik("surat")} Alamat domain kamu</h3>
-        <p>Surat yang dikirim ke alamat ini masuk ke kotak masuk panel ini.</p>
-        <div class="alamat-besar">${esc(sesi.username)}@${esc(domain)}</div>
+      <div class="kotak"><h3>${ik("surat")} Kotak surat khusus IHSAN</h3>
+        <p>Surat yang dikirim ke alamat ini masuk ke kotak masuk panel pengelola ini. Hanya kamu yang bisa membukanya.</p>
+        <div class="alamat-besar">ihsan@${esc(domain)}</div>
+        <div class="alamat-besar" style="margin-top:10px">halo@${esc(domain)}</div>
         <p style="margin-top:10px"><span class="status-cek">${ik("cek", "kecil")} Siap menerima sesudah Cloud Mail aktif</span></p>
       </div>
-      <div class="kotak"><h3>${ik("bola")} Email akun game</h3>
-        <p>Email yang kamu pakai daftar akun FUTSAL 27. Kode verifikasi dan lupa kata sandi dikirim ke sini.</p>
-        <div class="alamat-besar">${esc(sesi.email || "tersimpan di server akun")}</div>
-        <p style="margin-top:10px"><span class="status-cek">${ik("cek", "kecil")} Terverifikasi</span></p>
+      <div class="kotak"><h3>${ik("bola")} Pengirim kode untuk pemain</h3>
+        <p>Pemain daftar akun game dengan email mereka sendiri. Kode verifikasi dan lupa kata sandi dikirim ke email pribadi pemain dari alamat pengirim ini.</p>
+        <div class="alamat-besar">noreply@${esc(domain)}</div>
+        <p style="margin-top:10px">Alamat ini alamat pengirim sistem, bukan kotak surat pemain.</p>
       </div>
-      <div class="kotak"><h3>${ik("piala")} Satu akun, semua nyambung</h3>
-        <p>Username <b>${esc(sesi.username)}</b> yang sama dipakai di panel email ini, di web, dan di game. Save awan, teman, chat tersaring, dan poin ranked sesama platform tersimpan di akun yang sama.</p>
+      <div class="kotak"><h3>${ik("perisai")} Pemain tidak dapat alamat domain</h3>
+        <p>Tidak ada pendaftaran kotak surat untuk umum dan tidak ada alamat email domain untuk pemain. Akun game dan database akun tetap satu integrasi, tetapi kotak surat domain hanya milik IHSAN.</p>
       </div>
-      <div class="kotak"><h3>${ik("perisai")} Yang tidak pernah tampil</h3>
-        <p>Email daftar kamu tidak tampil ke pemain lain, tidak dipakai promosi, dan ikut terhapus bila akun dihapus. Kata sandi tidak pernah tampil di panel ini.</p>
+      <div class="kotak"><h3>${ik("kunci")} Yang tidak pernah tampil</h3>
+        <p>Email pribadi pemain tidak tampil ke pemain lain, tidak dipakai promosi, dan ikut terhapus bila akun game dihapus. Kata sandi admin tidak pernah tampil di panel ini.</p>
       </div>
     </div>`, false);
 }
-
 function tampilPengaturan() {
-  kerangkaPanel("pengaturan", "Pengaturan akun", "Kata sandi, sesi, dan tampilan panel.", `
+  kerangkaPanel("pengaturan", "Pengaturan admin", "Kata sandi admin, sesi pengelola, dan tampilan panel.", `
     <div class="grid2">
       <div class="kotak"><h3>${ik("kunci")} Ganti kata sandi</h3>
-        <p>Sesudah diganti, sesi di perangkat lain keluar. Akun game memakai kata sandi yang sama.</p>
+        <p>Sesudah diganti, sesi admin di perangkat lain keluar. Ini kata sandi panel pengelola khusus IHSAN.</p>
         <div id="galat"></div>
         <form id="form-ganti">
           ${isianSandi("sandi-lama", "Kata sandi lama")}
@@ -417,7 +423,7 @@ function tampilPengaturan() {
         <div class="kotak" style="margin-bottom:18px"><h3>${ik("mata")} Tampilan</h3>
           <div class="saklar"><div><b>Mode gelap</b><small>Nyaman di malam hari, pilihan tersimpan di perangkat ini.</small></div>
           <input type="checkbox" class="saklar-cek" id="cek-tema" ${document.documentElement.dataset.tema === "gelap" ? "checked" : ""}></div>
-          <div class="saklar"><div><b>Kabar FUTSAL 27 di kotak masuk</b><small>Kode verifikasi dan kabar penting game tampil sebagai surat.</small></div>
+          <div class="saklar"><div><b>Laporan sistem FUTSAL 27</b><small>Laporan pengiriman kode dan kabar sistem tampil di kotak masuk pengelola.</small></div>
           <input type="checkbox" class="saklar-cek" id="cek-kabar" checked></div>
         </div>
         <div class="kotak"><h3>${ik("orang")} Sesi dan keamanan</h3>
@@ -429,7 +435,7 @@ function tampilPengaturan() {
   pasangLihatSandi();
   document.getElementById("cek-tema").onchange = gantiTema;
   document.getElementById("cek-kabar").onchange = (e) =>
-    toast(e.target.checked ? "Kabar game ditampilkan di kotak masuk." : "Kabar game disembunyikan dari kotak masuk.");
+    toast(e.target.checked ? "Laporan sistem ditampilkan di kotak masuk." : "Laporan sistem disembunyikan dari kotak masuk.");
   document.getElementById("btn-keluar-semua").onclick = async () => {
     if (!PRATINJAU && sesi.token) { try { await apiAkun("/v1/auth/logout-all", {}); } catch {} }
     simpanSesi(null);
@@ -453,9 +459,9 @@ function tampilPengaturan() {
 function rute() {
   const h = (location.hash || "#masuk").slice(1);
   const [halaman, arg] = h.split("/");
-  const halamanAkunDaftar = ["masuk", "daftar", "lupa", "verifikasi"];
+  const halamanAkunDaftar = ["masuk", "buat-admin", "lupa", "verifikasi"];
   if (!halamanAkunDaftar.includes(halaman) && !sesi) { location.hash = "#masuk"; return; }
-  if (halaman === "daftar") return tampilDaftar();
+  if (halaman === "buat-admin" || halaman === "daftar") return tampilBuatAdmin();
   if (halaman === "lupa") return tampilLupa();
   if (halaman === "verifikasi") return tampilVerifikasi(decodeURIComponent(arg || ""));
   if (halaman === "kotak") return tampilKotak("masuk");

@@ -405,6 +405,9 @@ func _input(event: InputEvent) -> void:
 				_release_idx(idx)
 		elif ke.pressed and ke.physical_keycode in [KEY_Y, KEY_H, KEY_U, KEY_O]:
 			aksi_tekan.emit({KEY_Y: "gocek_atas", KEY_H: "gocek_bawah", KEY_U: "gocek_kiri", KEY_O: "gocek_kanan"}[ke.physical_keycode])
+		elif ke.pressed and ke.physical_keycode in [KEY_SPACE, KEY_ENTER] and game != null and game.state in ["ulang", "kartu"] and _bebas():
+			_lewati()
+			get_viewport().set_input_as_handled()
 		elif ke.pressed and ke.physical_keycode == KEY_ESCAPE:
 			get_viewport().set_input_as_handled()      # kalau tidak, menu jeda yang baru terbuka langsung ditutup lagi oleh Pad
 			jeda_ditekan.emit()
@@ -1025,8 +1028,7 @@ func _bingkai_ulangan(kk: float) -> void:
 		nm = "%d  %s" % [c.number, c.nama]
 	if nm != "":
 		_text(nm, Vector2(0, size.y - h * 0.5 + 9 * kk), int(24 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, size.x)
-	if game.jar != "tamu":
-		_text("Ketuk untuk lewati", Vector2(0, h * 0.5 + 8 * kk), int(19 * kk), Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 30 * kk)
+	_text("Ketuk untuk lewati", Vector2(0, h * 0.5 + 8 * kk), int(19 * kk), Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 30 * kk)
 
 func _gambar_tirai() -> void:
 	if _tirai_t < 0.0:

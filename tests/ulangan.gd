@@ -144,12 +144,26 @@ func _ready() -> void:
 	await _sampai("ulang", 14.0)
 	for i in 50:
 		await get_tree().process_frame
+	var jam_sebelum: float = m.clock
 	m.lewati_ulangan()
 	lama = 0.0
 	while m.state == "ulang" and lama < 5.0:
 		lama += 1.0 / 60.0
 		await get_tree().process_frame
 	_cek(m.score[0] == 2 and m.state == "kickoff" and lama < 1.0, "ketuk melewati ulangan dalam %.1f detik" % lama)
+	_cek(absf(m.clock - jam_sebelum) < 0.05 and absf(Engine.time_scale - m._tempo) < 0.001, "jam dan tempo tidak berubah oleh ulangan: %.2f, %.2f" % [m.clock, Engine.time_scale])
+	# tamu mabar tidak melewati sendiri; permintaannya diputuskan tuan rumah
+	m.state = "ulang"
+	m.ulangan.habis = false
+	m.jar = "tamu"
+	m.lewati_ulangan()
+	_cek(not m.ulangan.habis, "tamu meminta lewati, tidak memotong ulangannya sendiri")
+	m.jar = "tuan"
+	m._tombol_teman("lewati_ulangan", true, 0.0)
+	_cek(m.ulangan.habis, "tuan rumah menerima permintaan lewati dari tamu")
+	m.jar = ""
+	m.state = "kickoff"
+	m.ulangan.habis = false
 	# beban merekam: 10 pemain, satu foto
 	var t0 := Time.get_ticks_usec()
 	for i in 100:

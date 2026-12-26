@@ -692,6 +692,10 @@ func _tukar() -> void:
 	_kend = 1 - _kend
 
 func _tombol_teman(n: String, turun: bool, lama: float) -> void:
+	if n == "lewati_ulangan":      # permintaan tamu; yang memutuskan tetap tuan rumah, jadi kedua HP serempak
+		if turun:
+			lewati_ulangan()
+		return
 	_sebagai_teman(_on_press.bind(n) if turun else _on_release.bind(n, lama))
 
 func _kendali(dt: float) -> void:
@@ -3451,9 +3455,13 @@ func _langkah_ulangan(dt: float) -> void:
 		if state == "goal" and jar != "tamu":
 			ulangan.simpan()
 
-## Mabar: hanya tuan rumah yang bisa melewati, supaya kedua HP tetap serempak.
+## Mabar: tamu meminta, tuan rumah yang melewati, supaya kedua HP tetap serempak.
 func lewati_ulangan() -> void:
-	if state == "ulang" and jar != "tamu" and not _tirai:
+	if state != "ulang" or _tirai:
+		return
+	if jar == "tamu":
+		Mabar.kirim_tombol("lewati_ulangan", true)
+	else:
 		ulangan.habis = true
 
 func lewati_kartu() -> void:

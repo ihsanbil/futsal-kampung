@@ -100,7 +100,7 @@ for i in range(N):
 g=garis(V[klip(15.3)[0]+30])
 for i in range(112):
     u=min(1,i/18); im=Image.fromarray(np.clip(g*(.42-.12*u),0,255).astype(np.uint8)); w=int(660+i*.5); l=logo.resize((w,int(w*logo.height/logo.width)),Image.LANCZOS); l.putalpha(l.getchannel('A').point(lambda v:int(v*u))); im.paste(l,((W-w)//2,int(250-l.height/2)),l); d=ImageDraw.Draw(im,'RGBA'); al=int(255*np.clip((i-16)/14,0,1))
-    d.text((W/2,408),'haqstudio.my.id',font=BO(44),fill=KN+(al,),anchor='mm'); d.text((W/2,470),'Android 1.0.2     PC versi test 1.0.3     Gratis',font=font(27),fill=(255,255,255,al),anchor='mm'); d.text((W/2,650),'Bilhaqtech, Haq Studio     @bilhaqtv',font=font(20),fill=(255,255,255,int(al*.75)),anchor='mm')
+    d.text((W/2,408),'haqstudio.my.id',font=BO(44),fill=KN+(al,),anchor='mm'); d.text((W/2,470),'Android 1.0.2     PC versi test 1.0.3     Gratis',font=font(27),fill=(255,255,255,al),anchor='mm'); d.text((W/2,650),'HAQ Studio     @haqstudioid',font=font(20),fill=(255,255,255,int(al*.75)),anchor='mm')
     a=np.asarray(im).astype(np.float32); a*=np.clip((111-i)/12,0,1); tulis(a)
 D=len(out)/F; print('detik',D,ev)
 sr=48000; t=np.zeros((int(D*sr),2),np.float32); rg=np.random.default_rng(2)

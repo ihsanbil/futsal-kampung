@@ -11,7 +11,7 @@ Futsal 3D 5 lawan 5 untuk HP dan tablet Android, sekarang juga di PC Windows. Mu
 
 Web resmi: **[haqstudio.my.id](https://haqstudio.my.id)**
 
-Dibuat oleh **Bilhaqtech**. TikTok, Instagram, YouTube: **Bilhaqtv**
+Dibuat oleh **Bilhaqtech**. TikTok, Instagram, YouTube: **@haqstudioid**
 
 ## Isi game
 

@@ -7,7 +7,7 @@ export const BAWAAN = {
   pengumuman: { tampil: false, bentuk: 'modal', judul: '', teks: '', aksi: 'tutup', tautan: '', tombol: '' },
   bagian: Object.fromEntries(BAGIAN.map((b) => [b, true])),
   teks: {},
-  sosial: { tiktok: 'https://www.tiktok.com/@bilhaqtv', instagram: 'https://www.instagram.com/bilhaq_tv/', youtube: '', github: 'https://github.com/ihsanbil/futsal-kampung' },
+  sosial: { tiktok: 'https://www.tiktok.com/@haqstudioid', instagram: 'https://www.instagram.com/haqstudioid/', youtube: 'https://www.youtube.com/@haqstudioid', github: 'https://github.com/ihsanbil/futsal-kampung' },
   unduh: '',                                    // kosong: rilis terbaru di GitHub
   pc: true,                                     // unduhan versi PC dan cara pasangnya
   hitungan: true,                               // jumlah unduhan tampil di halaman

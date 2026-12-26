@@ -1006,7 +1006,7 @@ func _sosmed(tinggi: float, warna: Color, garis: bool) -> HBoxContainer:
 	g.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	g.custom_minimum_size = Vector2(tinggi * 3.0, tinggi)
 	h.add_child(g)
-	var l := UI.label("Bilhaqtv", 17, warna)
+	var l := UI.label("@haqstudioid", 17, warna)
 	if garis:
 		l.add_theme_color_override("font_outline_color", UI.TINTA)
 		l.add_theme_constant_override("outline_size", 6)

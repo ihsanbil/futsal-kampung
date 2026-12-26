@@ -43,7 +43,7 @@ func _ready() -> void:
 		if mode == "seragam":      # motif, tulisan dada, logo, sepatu
 			var t: Dictionary = Data.tim_laga(Data.lawan(3 + i % 3, i, RandomNumberGenerator.new()))
 			t["motif"] = [6, 7, 8, 9, 1][i % 5]
-			t["hias"] = {"kaus": i % 3, "celana": i % 2, "kilap": i % 2, "huruf": i % 3, "teks": ["Bilhaqtv", "Futsal 27", "Warga RW", "", "Bakso Pak Min"][i % 5]}
+			t["hias"] = {"kaus": i % 3, "celana": i % 2, "kilap": i % 2, "huruf": i % 3, "teks": ["HAQ Studio", "Futsal 27", "Warga RW", "", "Bakso Pak Min"][i % 5]}
 			var kt: Dictionary = Rupa.seragam(t, i % 5 + (1 if i % 5 == 0 else 0))
 			kt["Tampil"] = {"kaki": 0, "rambut": i % 4, "sepatu": i * 2, "sepatu2": i * 2 + 1, "pola": i % 4}
 			Pemain.dandani(m, kt, i)

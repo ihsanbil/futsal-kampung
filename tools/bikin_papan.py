@@ -58,13 +58,18 @@ def ikon(d, k, x, y, r, warna, latar):
 def sosmed(d, x, w, h, latar=(16, 17, 24)):
     d.rectangle((x, 0, x + w, h), fill=latar)
     r = h * .26
+    nama = 'HAQSTUDIOID'
     f1, f2 = huruf(int(h * .47)), huruf(int(h * .26), 800)
-    tw = max(d.textlength('BILHAQTV', font=f1), d.textlength('SUBSCRIBE', font=f2))
+    tw = max(d.textlength(nama, font=f1), d.textlength('SUBSCRIBE', font=f2))
     pj = r * 7.4 + r * .5 + tw
+    if pj > w - h * .2:  # nama akun lebih panjang, huruf dikecilkan sampai muat
+        f1 = huruf(int(h * .47 * (w - h * .2 - r * 7.9) / tw))
+        tw = max(d.textlength(nama, font=f1), d.textlength('SUBSCRIBE', font=f2))
+        pj = r * 7.4 + r * .5 + tw
     a = x + (w - pj) / 2
     for i, k in enumerate(('tt', 'ig', 'yt')):
         ikon(d, k, a + r * (1 + i * 2.45 + (.12 if k == 'yt' else 0)), h / 2, r, '#fff', latar)
-    d.text((a + pj - tw, h * .54), 'BILHAQTV', font=f1, fill='#ffffff', anchor='ls')
+    d.text((a + pj - tw, h * .54), nama, font=f1, fill='#ffffff', anchor='ls')
     d.text((a + pj - tw + 4, h * .85), 'SUBSCRIBE', font=f2, fill='#ffc83a', anchor='ls')
 P = [((13, 42, 104), '#ffffff', 'B', '#ff7a1a', '#ffffff', 'BILHAQTECH', 'PEMBUAT GAME FUTSAL 27'),
      ((196, 26, 40), '#ffffff', 'perisai', '#ffffff', '#c41a28', 'PIALA NASIONAL', 'DARI GANG KE ARENA'),

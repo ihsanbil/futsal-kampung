@@ -83,7 +83,7 @@ class Papan extends Control:
 		var fk := UI.badan(600)
 		draw_string(fk, Vector2(28, s.y - 16), "Versi %s" % ProjectSettings.get_setting("application/config/version", ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(UI.KAIN, 0.75))
 		draw_string(fk, Vector2(0, s.y - 16), "Dibuat oleh Bilhaqtech", HORIZONTAL_ALIGNMENT_CENTER, s.x, 16, Color(UI.KAIN, 0.75))
-		draw_string(fk, Vector2(0, s.y - 16), "Bilhaqtv", HORIZONTAL_ALIGNMENT_RIGHT, s.x - 28.0, 16, Color(UI.KAIN, 0.75))
+		draw_string(fk, Vector2(0, s.y - 16), "@haqstudioid", HORIZONTAL_ALIGNMENT_RIGHT, s.x - 28.0, 16, Color(UI.KAIN, 0.75))
 
 func _ready() -> void:
 	_papan = Papan.new()

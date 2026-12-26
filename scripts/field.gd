@@ -1140,7 +1140,7 @@ static func _spanduk(parent: Node, tk: Tukang, t: Transform3D, teks: String, h: 
 	var l := tulis(parent, teks, t * Vector3(0, 0, 0.14), h * 0.52, huruf)
 	l.basis = t.basis
 
-## Spanduk kain TikTok, Instagram, YouTube: Bilhaqtv.
+## Spanduk kain TikTok, Instagram, YouTube: @haqstudioid.
 static func _sosmed(parent: Node, t: Transform3D, w: float) -> void:
 	var mi := MeshInstance3D.new()
 	var q := QuadMesh.new()

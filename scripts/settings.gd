@@ -24,7 +24,7 @@ var penonton := 2        # 0 sedikit, 1 sedang, 2 ramai
 var halus_tepi := true
 var otomatis := true     # turun naik sendiri mengikuti kesanggupan HP (lancar.gd)
 var hemat_baterai := false      # menu cukup 30 fps
-var pad_tombol := {"oper": "A", "umpan": "B", "tembak": "X", "terobos": "Y", "lari": "RB", "gocek": "RT", "ganti": "LB"}
+var pad_tombol := {"oper": "A", "umpan": "B", "tembak": "X", "terobos": "Y", "lari": "RB", "gocek": "RT", "ganti": "LB", "jurus": "R3"}
 var petunjuk_tombol := false      # gambar tombol stik atau huruf papan ketik di layar laga
 var getar_pad := true     # hanya di komputer
 var gambar_pad := 0       # 0 menurut nama stiknya, 1 Xbox, 2 PlayStation
@@ -151,8 +151,10 @@ func load_settings(path := PATH) -> bool:
 	stik_diam = _benar(c.get_value("main", "stik_diam", false), false)
 	tembus = _pecahan(c.get_value("main", "tembus", 1.0), 1.0, 0.3, 1.0)
 	var pt = c.get_value("main", "pad_tombol", {})
-	if pt is Dictionary and pt.size() == pad_tombol.size() and pt.keys().all(func(x) -> bool: return pad_tombol.has(x)) and pt.values().all(func(x) -> bool: return x is String):
-		pad_tombol = pt
+	if pt is Dictionary and pt.keys().all(func(x) -> bool: return pad_tombol.has(x)) and pt.values().all(func(x) -> bool: return x is String):
+		# simpanan lama belum punya fungsi baru (jurus): yang kurang diisi bawaan, susunan pemain tetap dipakai
+		for f in pt:
+			pad_tombol[f] = pt[f]
 	vs = _vs_sah(c.get_value("main", "vs", {}))
 	ganti_otomatis = _angka(c.get_value("main", "ganti_otomatis", 1), 1, 0, 2)
 	if c.has_section("grafis"):

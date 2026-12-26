@@ -4,7 +4,7 @@ extends "res://scripts/hud.gd"
 
 signal selesai
 
-const NAMA := {"tendang": "Tembak", "oper": "Oper", "terobos": "Terobos", "lari": "Lari", "gocek": "Gocek", "stik": "Stik"}
+const NAMA := {"tendang": "Tembak", "oper": "Oper", "terobos": "Terobos", "lari": "Lari", "gocek": "Gocek", "jurus": "Jurus", "stik": "Stik"}
 const ATAS := 112.0        # jalur papan skor dan papan pengaturan ini
 
 var pilih := ""            # kosong berarti semua tombol

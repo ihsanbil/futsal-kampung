@@ -45,12 +45,13 @@ const BTN := {
 	"terobos": {"col": Color("1b9a45"), "icon": "terobos", "teks": "TEROBOS"},
 	"lari": {"col": Color("ffc21a"), "icon": "lari", "teks": "LARI"},
 	"gocek": {"col": Color("7a3fb8"), "icon": "gocek", "teks": "GOCEK"},
+	"jurus": {"col": Color("d6336c"), "icon": "terobos", "teks": "JURUS"},
 }
 ## Letak bawaan: [jarak dari pojok kanan bawah, jari-jari]. "umum" sama dengan kebanyakan game bola di HP:
 ## lari di pojok tempat jempol beristirahat, tembak di atasnya, oper di kiri, terobos di atas oper.
 const SUSUNAN := {
-	"umum": {"tendang": [Vector2(124, 262), 72.0], "oper": [Vector2(268, 92), 60.0], "terobos": [Vector2(268, 226), 56.0], "lari": [Vector2(112, 108), 62.0], "gocek": [Vector2(396, 160), 50.0]},
-	"lama": {"tendang": [Vector2(132, 128), 78.0], "oper": [Vector2(296, 88), 56.0], "terobos": [Vector2(272, 226), 56.0], "lari": [Vector2(118, 294), 52.0], "gocek": [Vector2(238, 352), 52.0]},
+	"umum": {"tendang": [Vector2(124, 262), 72.0], "oper": [Vector2(268, 92), 60.0], "terobos": [Vector2(268, 226), 56.0], "lari": [Vector2(112, 108), 62.0], "gocek": [Vector2(396, 160), 50.0], "jurus": [Vector2(396, 276), 46.0]},
+	"lama": {"tendang": [Vector2(132, 128), 78.0], "oper": [Vector2(296, 88), 56.0], "terobos": [Vector2(272, 226), 56.0], "lari": [Vector2(118, 294), 52.0], "gocek": [Vector2(238, 352), 52.0], "jurus": [Vector2(392, 352), 46.0]},
 }
 const BERTAHAN := {"tendang": ["sepatu", "REBUT"], "oper": ["ganti", "GANTI"], "terobos": ["sapu", "SAPU"], "lari": ["lari", "LARI"]}
 
@@ -69,7 +70,7 @@ func _ready() -> void:
 func k() -> float:
 	return Settings.button_scale * clampf(size.y / 720.0, 0.75, 1.6)
 
-## Tombol gocek hanya ada saat pemain membawa bola.
+## Tombol gocek dan jurus hanya ada saat pemain membawa bola.
 func ada_gocek() -> bool:
 	return _boleh_gocek(game.human if game != null else null)
 
@@ -85,9 +86,9 @@ func sorot(t: String, p, col: Color) -> void:
 ## Stik sungguhan dibaca stik.gd; tombol layar berganti petunjuk kecil selama stik dipakai.
 const Stik = preload("res://scripts/stik.gd")
 const PAD := {"terobos": Vector2(150, 176), "tembak": Vector2(212, 118), "umpan": Vector2(88, 118), "oper": Vector2(150, 60),
-	"ganti": Vector2(300, 60), "gocek": Vector2(300, 118), "lari": Vector2(300, 176)}
+	"ganti": Vector2(300, 60), "gocek": Vector2(300, 118), "lari": Vector2(300, 176), "jurus": Vector2(392, 118)}
 const PAD_TEKS := {"oper": ["OPER", "TEKAN"], "umpan": ["UMPAN", "SAPU"], "tembak": ["TEMBAK", "BANTU"], "terobos": ["TEROBOS", "KIPER"],
-	"lari": ["LARI", "LARI"], "gocek": ["GOCEK", "JAGA"], "ganti": ["KOMBINASI", "GANTI"]}
+	"lari": ["LARI", "LARI"], "gocek": ["GOCEK", "JAGA"], "ganti": ["KOMBINASI", "GANTI"], "jurus": ["JURUS", "JURUS"]}
 const PADUAN_TEKS := {"ganti": {"oper": "SATU-DUA", "tembak": "CUNGKIL", "terobos": "LAMBUNG"}, "tembak": {"gocek": "TERARAH", "oper": "TIPU"}}
 var pad1 := Stik.new()
 var _pad_lalu := false
@@ -96,7 +97,7 @@ func pakai_pad() -> bool:
 	return pad1.alat >= 0 if pad2 != null else Pad.aktif
 
 ## Pemain 1 memakai papan ketik: tombol layar diganti petunjuk huruf. Letaknya seperti di papan ketik, dari pojok kanan bawah.
-const TUTS := {"tendang": ["J", Vector2(256, 58)], "oper": ["K", Vector2(166, 58)], "terobos": ["L", Vector2(76, 58)], "gocek": ["I", Vector2(166, 136)], "lari": ["Shift", Vector2(346, 58)]}
+const TUTS := {"tendang": ["J", Vector2(256, 58)], "oper": ["K", Vector2(166, 58)], "terobos": ["L", Vector2(76, 58)], "gocek": ["I", Vector2(166, 136)], "lari": ["Shift", Vector2(346, 58)], "jurus": ["P", Vector2(76, 136)]}
 func pakai_ketik() -> bool:
 	return PC.ketik and not pakai_pad()
 
@@ -221,7 +222,7 @@ func tombol_di(pos: Vector2) -> String:
 	var dekat := 1.25
 	for n in BTN:
 		var d := pos.distance_to(btn_center(n)) / btn_radius(n)
-		if d < dekat and (n != "gocek" or ada_gocek()):
+		if d < dekat and (n not in ["gocek", "jurus"] or ada_gocek()):
 			dekat = d
 			pilih = n
 	return pilih
@@ -412,7 +413,7 @@ func _input(event: InputEvent) -> void:
 		var ke: InputEventKey = event
 		if ke.echo:
 			return
-		var map := {KEY_J: "tendang", KEY_K: "oper", KEY_L: "terobos", KEY_I: "gocek", KEY_SHIFT: "lari"}
+		var map := {KEY_J: "tendang", KEY_K: "oper", KEY_L: "terobos", KEY_I: "gocek", KEY_SHIFT: "lari", KEY_P: "jurus"}
 		if map.has(ke.physical_keycode):
 			var n: String = map[ke.physical_keycode]
 			var idx := 1000 + int(ke.physical_keycode)
@@ -832,7 +833,7 @@ func _tombol(kk: float) -> void:
 		game.flat_dist(game.human.global_position, lawan.global_position) < 3.0 and game.dari_belakang(game.human, lawan)
 	var sk := clampf(size.y / 720.0, 0.75, 1.6)
 	for n in BTN:
-		if n == "gocek" and not ada_gocek():
+		if n in ["gocek", "jurus"] and not ada_gocek():
 			continue
 		var c := btn_center(n)
 		var r := btn_radius(n)
@@ -876,6 +877,9 @@ func _tombol(kk: float) -> void:
 		var mati: bool = penalti and (n != "tendang" or kiperku)
 		if n == "gocek" and ((game.human.gocek_cool > 0.0 and game.human.rantai_t <= 0.0 and game.human.lintas == "") or game.human.stamina < game.NAPAS_GOCEK):
 			mati = true
+		if n == "jurus" and game.human != null and (game.human.jurus_cool > 0.0 or game.human.stamina < game.NAPAS_SODOK):
+			mati = true
+			teks = "JEDA" if game.human.jurus_cool > 0.0 else "NAPAS"
 		if mati:
 			col = Color("6d716f")
 			fg = Color(1, 1, 1, 0.4)

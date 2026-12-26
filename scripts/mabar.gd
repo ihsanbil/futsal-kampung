@@ -11,7 +11,7 @@ signal tombol(n: String, turun: bool, lama: float)
 signal potret(isi: PackedByteArray)
 signal kabar_masuk(t: float, jenis: String, isi: Array)
 
-const VERSI := 8                # naik dari 7: tamu boleh meminta ulangan gol dilewati; kedua tablet wajib versi sama
+const VERSI := 9                # naik dari 8: tamu boleh mengirim jurus tombol JURUS (Sodok Lewat dan Congkel Putar); kedua tablet wajib versi sama
 const PORT := 24814             # laga
 const PORT_CARI := 24815        # pencarian ruang
 const SAPAAN := "FUTSAL-KAMPUNG-CARI"
@@ -224,7 +224,7 @@ func _lapor_siap() -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _tombol(n: String, turun: bool, lama: float) -> void:
-	if peran == "tuan" and multiplayer.get_remote_sender_id() == _teman and n in ["tendang", "oper", "terobos", "gocek", "gocek_tahan", "gocek_atas", "gocek_bawah", "gocek_kiri", "gocek_kanan", "lari",
+	if peran == "tuan" and multiplayer.get_remote_sender_id() == _teman and n in ["tendang", "oper", "terobos", "gocek", "gocek_tahan", "gocek_atas", "gocek_bawah", "gocek_kiri", "gocek_kanan", "lari", "jurus",
 			"p_oper", "p_umpan", "p_tembak", "p_terobos", "p_lambung", "p_ganti", "p_kuda", "p_arah", "p_cungkil", "p_terarah", "p_satu_dua", "p_tipu", "lewati_ulangan"]:
 		tombol.emit(n, turun, clampf(lama, 0.0, 5.0))
 

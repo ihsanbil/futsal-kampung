@@ -46,6 +46,9 @@ const GOAL_H := 2.0
 const SPOT := 6.0
 const SPOT2 := 10.0           # titik penalti kedua
 const NAPAS_GOCEK := 0.13
+const NAPAS_SODOK := 0.16      # Sodok Lewat lebih menguras daripada gocek biasa
+const NAPAS_CONGKEL := 0.17    # Congkel Putar paling menguras
+const JEDA_JURUS := 2.2        # jeda bersama dua jurus tombol JURUS, anti spam
 const BATAS_LANGGAR := 5      # pelanggaran ke-6 dan seterusnya di satu babak: tendangan 10 meter
 
 # lama ayunan sebelum kaki menyentuh bola, detik
@@ -1855,6 +1858,9 @@ func _on_press(n: String) -> void:
 		"gocek_atas", "gocek_bawah", "gocek_kiri", "gocek_kanan":
 			if has and state == "play":
 				_gocek_tombol(human, n.trim_prefix("gocek_"))
+		"jurus":
+			if has and state == "play":
+				jurus_sodok(human, arah_stik())
 		"terobos":
 			if not has and satu != null and satu.minta(true):
 				return
@@ -2892,6 +2898,65 @@ func _gocek_tombol(p, cara: String) -> void:
 	if gocek(p, ke, pilih[tempat]) and latihan != null:
 		latihan.digocek(pilih[tempat])
 
+## Jurus tombol JURUS, ketuk: Sodok Lewat. Berbeda dari gocekan yang bolanya terlindung di kaki,
+## bola disodok bebas melewati lawan ke ruang kosong lalu dikejar dengan ledakan lari. Taruhannya
+## nyata: bola bebas bisa diambil lawan yang membaca arahnya, dan penyodok tidak bisa langsung
+## mengambilnya lagi (kick_cool), jadi sodokan ke arah lawan yang sabar hampir pasti hilang.
+func jurus_sodok(p, ke: Vector3) -> bool:
+	if state != "play" or p.jurus_cool > 0.0 or p.gocek_t > 0.0 or p.siap or p.stun > 0.0 or ball.holder != p or ball.in_hands or p.role == 0:
+		return false
+	if p.stamina < NAPAS_SODOK:
+		if dikendali(p):
+			hud.sorot("NAPAS HABIS", p, Color.WHITE)
+		return false
+	var arah: Vector3 = p.facing
+	if ke.length() > 0.2:
+		var mau := Vector3(ke.x, 0, ke.z).normalized()
+		# sodokan paling jauh menyimpang sekitar 70 derajat dari arah badan; ke belakang bukan sodokan
+		arah = p.facing.rotated(Vector3.UP, clampf(p.facing.signed_angle_to(mau, Vector3.UP), -1.2, 1.2))
+	p.face_dir(arah)
+	p.aksi("oper")
+	p.jurus_cool = JEDA_JURUS
+	p.stamina -= NAPAS_SODOK * (1.0 - 0.25 * beda(p, "gocek"))
+	p.ledak_t = 0.65
+	if p == human:
+		charge = -1.0
+	var laju := minf(8.6 + p.flat_speed() * 0.45, 11.2)
+	ball.kick(arah * laju + Vector3(0, 0.35, 0), p)
+	p.kick_cool = 0.55      # bola benar-benar lepas dulu sebelum boleh diambil lagi
+	pass_target = p
+	_last_kicker = p
+	_last_kind = "sodok"
+	_last_kick = "sodok tim%d" % p.team
+	catat_laga("sodok", p.team)
+	_amati("sodok", p.team, p)
+	Suara.main("oper", 0.9, 1.05, ball.global_position)
+	if Suara.dalam_gedung:
+		Suara.main("decit", 0.9, rng.randf_range(0.92, 1.1), p.global_position)
+	if dikendali(p):
+		hud.sorot("SODOK LEWAT!", p, Color("ffc21a"))
+		_tambah_semangat(p.team, 0.015)
+		if p.team == 0:
+			stats["gaya"] += 1
+	# lawan yang terlanjur menjulurkan kaki ke arah sodokan kecele; yang sabar tetap bisa mengambil bolanya
+	for o in team_players[1 - p.team]:
+		if o.role == 0 or o.stun > 0.0 or o.rebut_t <= 0.0:
+			continue
+		var d: Vector3 = o.global_position - p.global_position
+		d.y = 0
+		if d.length() < 2.0 and d.normalized().dot(arah) > 0.3:
+			o.rebut_t = 0.0
+			o.stun = maxf(o.stun, 0.4)
+			o.tackle_cool = maxf(o.tackle_cool, 0.5)
+			if o.slide_t <= 0.0:
+				o.aksi("sandung")
+			hud.sorot("KECELE!", o, Color("ffc21a"))
+			catat_laga("kecele", p.team)
+			rapor.catat(p, "kecele")
+			if p.team == 0:
+				stats["kecele"] += 1
+	return true
+
 func _pantul_papan(di: Vector3) -> void:
 	Efek.kick_flash(self, di)
 	Suara.main("papan", 0.8, 1.0, di)
@@ -3160,7 +3225,8 @@ func _pickup() -> void:
 			reach = 1.2
 		if d < reach and b.y < hmax and d < bd:
 			var rel: float = (ball.linear_velocity - p.velocity).length()
-			if rel < (11.0 if is_gk else 12.5):
+			# bola Sodok Lewat rendah dan terkendali, bukan tembakan: lawan yang membaca arahnya bisa menguasainya
+			if rel < (11.0 if is_gk else (16.0 if _last_kind == "sodok" and p.team != ball.last_team else 12.5)):
 				best = p
 				bd = d
 			elif d < 0.5 and not is_gk and p.team != ball.last_team:

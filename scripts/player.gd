@@ -100,6 +100,7 @@ var rebut_t := 0.0        # kaki sedang menjulur merebut bola
 var kebal_t := 0.0        # baru menguasai bola, belum bisa direbut
 var gocek_t := 0.0        # sedang mengocek: gerak badan dan bola ditentukan gocekannya
 var gocek_cool := 0.0
+var jurus_cool := 0.0     # jeda jurus tombol JURUS (Sodok Lewat dan Congkel Putar), supaya tidak bisa di-spam
 var ledak_t := 0.0        # sesaat sesudah gocekan: melesat
 var gocek_jenis := ""
 var gocek_maju := Vector3.ZERO
@@ -691,6 +692,7 @@ func _physics_process(dt: float) -> void:
 		aksi(aksi_nanti[0], aksi_nanti[1], aksi_nanti[2])
 	action_t = maxf(0.0, action_t - dt)
 	gocek_cool = maxf(0.0, gocek_cool - dt)
+	jurus_cool = maxf(0.0, jurus_cool - dt)
 	rantai_t = maxf(0.0, rantai_t - dt)
 	_maju_lintas(dt)
 	ledak_t = maxf(0.0, ledak_t - dt)

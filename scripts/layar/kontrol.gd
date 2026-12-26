@@ -3,9 +3,9 @@ extends "res://scripts/layar/dasar.gd"
 
 const SUSUNAN := {
 	"Bawaan": {},
-	"Rapat": {"tendang": Vector2(0.905, 0.80), "oper": Vector2(0.795, 0.87), "terobos": Vector2(0.810, 0.665), "lari": Vector2(0.925, 0.565), "gocek": Vector2(0.722, 0.72), "stik": Vector2(0.115, 0.76)},
-	"Lebar": {"tendang": Vector2(0.905, 0.80), "oper": Vector2(0.755, 0.885), "terobos": Vector2(0.775, 0.62), "lari": Vector2(0.925, 0.50), "gocek": Vector2(0.655, 0.755), "stik": Vector2(0.15, 0.72)},
-	"Kidal": {"tendang": Vector2(0.095, 0.80), "oper": Vector2(0.225, 0.88), "terobos": Vector2(0.210, 0.66), "lari": Vector2(0.080, 0.54), "gocek": Vector2(0.310, 0.74), "stik": Vector2(0.87, 0.75)},
+	"Rapat": {"tendang": Vector2(0.905, 0.80), "oper": Vector2(0.795, 0.87), "terobos": Vector2(0.810, 0.665), "lari": Vector2(0.925, 0.565), "gocek": Vector2(0.722, 0.72), "jurus": Vector2(0.722, 0.53), "stik": Vector2(0.115, 0.76)},
+	"Lebar": {"tendang": Vector2(0.905, 0.80), "oper": Vector2(0.755, 0.885), "terobos": Vector2(0.775, 0.62), "lari": Vector2(0.925, 0.50), "gocek": Vector2(0.655, 0.755), "jurus": Vector2(0.655, 0.56), "stik": Vector2(0.15, 0.72)},
+	"Kidal": {"tendang": Vector2(0.095, 0.80), "oper": Vector2(0.225, 0.88), "terobos": Vector2(0.210, 0.66), "lari": Vector2(0.080, 0.54), "gocek": Vector2(0.310, 0.74), "jurus": Vector2(0.310, 0.55), "stik": Vector2(0.87, 0.75)},
 }
 
 class Contoh extends "res://scripts/tata_tombol.gd":

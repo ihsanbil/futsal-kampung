@@ -4,7 +4,7 @@ extends "res://scripts/layar/tim.gd"
 const L = preload("res://scripts/legenda.gd")
 const Klub = preload("res://scripts/klub.gd")
 const Piala3D = preload("res://scripts/piala3d.gd")
-const HALAMAN := ["Laga", "Kemampuan", "Klasemen", "Riwayat"]
+const HALAMAN := ["Laga", "Jadwal", "Kemampuan", "Klasemen", "Riwayat"]
 
 static var _halaman := 0
 
@@ -12,7 +12,7 @@ func isi() -> void:
 	var D := Data.legenda
 	var fase := String(D["fase"])
 	var t := _tim()
-	kepala("Karier pemain", "%s, %s" % [t["nama"], "timnas" if fase == "timnas" else "%s musim %d" % [L.nama_liga(int(D["tingkat"])), int(D["musim"])]])
+	kepala("Karier pemain", "Timnas Indonesia" if fase == "timnas" else "%s, musim %d" % [L.nama_liga(int(D["tingkat"])), int(D["musim"])])
 	tab(HALAMAN, _halaman, func(i: int) -> void:
 		_halaman = i
 		ulang())
@@ -24,9 +24,10 @@ func isi() -> void:
 				_pensiun()
 			else:
 				_laga()
-		1: _kemampuan()
-		2: _klasemen()
-		3: _riwayat()
+		1: _jadwal()
+		2: _kemampuan()
+		3: _klasemen()
+		4: _riwayat()
 	petunjuk([["A", "Pilih"], ["L1", "Tab"], ["R3", "Putar pemain"], ["B", "Kembali"]])
 
 func _tim() -> Dictionary:
@@ -144,6 +145,8 @@ func _akhir_musim() -> void:
 	var ini: Dictionary = D["ini"]
 	var v := panel(Rect2(TEPI, 150, 400, h - 150 - 24), "Musim %d selesai" % int(D["musim"]), {"tepi": UI.EMAS, "tebal": 2.0} if not (hs["piala"] as Array).is_empty() else {}, 9)
 	v.add_child(tulisan("%s: peringkat %d" % [L.tim(int(D["tingkat"]), L.klubku())["nama"], int(hs["peringkat"])], 18, UI.SAMAR))
+	if L.juara_musim() >= 0:
+		v.add_child(tulisan("Juara %s: %s" % [L.nama_liga(int(D["tingkat"])), L.tim(int(D["tingkat"]), L.juara_musim())["nama"]], 18, UI.EMAS))
 	var c := GridContainer.new()
 	c.columns = 2
 	c.add_theme_constant_override("h_separation", 60)
@@ -243,6 +246,85 @@ func _ganti_karier() -> void:
 	_halaman = 0
 	app.show_screen("legenda_baru")
 
+# ------------------------------------------------------------------ jadwal
+## Jadwal semusim: tujuh pekan liga, lalu semifinal dan final. Skor yang
+## sudah dimainkan, VS yang belum, laga timmu disorot dan laga berikutnya ditandai.
+func _jadwal() -> void:
+	var D := Data.legenda
+	var lb := (w - TEPI * 2.0) * 0.62
+	var v := panel(Rect2(TEPI, 150, lb, h - 150 - 24), "%s, jadwal musim %d" % [L.nama_liga(int(D["tingkat"])), int(D["musim"])], {}, 6)
+	var gl := ScrollContainer.new()
+	gl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	gl.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(gl)
+	var isi_ := kolom(4)
+	isi_.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gl.add_child(isi_)
+	var berikut := L.berikut()
+	var ronde_lalu := 0
+	for l in D["laga"]:
+		if int(l["ronde"]) != ronde_lalu:
+			ronde_lalu = int(l["ronde"])
+			var judul := "Pekan %d" % ronde_lalu if String(l["fase"]) == "liga" else ("Semifinal" if String(l["fase"]) == "semi" else "Final")
+			var jt := tulisan(judul.to_upper(), 16, UI.DAUN, true)
+			isi_.add_child(jt)
+		isi_.add_child(_baris_jadwal(l, l == berikut))
+	var kx := TEPI + lb + 14
+	var p := panel(Rect2(kx, 150, w - TEPI - kx, h - 150 - 24), "Timmu musim ini", {}, 8)
+	var aku_tim := {}
+	for o in L.klasemen():
+		if int(o["i"]) == L.klubku():
+			aku_tim = o
+	p.add_child(tulisan(String(L.tim(int(D["tingkat"]), L.klubku())["nama"]), 24, UI.KUNYIT, true))
+	for it in [["Peringkat", str(L.peringkat())], ["Poin", str(int(aku_tim.get("poin", 0)))],
+			["Menang seri kalah", "%d-%d-%d" % [int(aku_tim.get("menang", 0)), int(aku_tim.get("seri", 0)), int(aku_tim.get("kalah", 0))]],
+			["Gol", "%d-%d" % [int(aku_tim.get("gm", 0)), int(aku_tim.get("gk", 0))]],
+			["Selisih gol", "%+d" % (int(aku_tim.get("gm", 0)) - int(aku_tim.get("gk", 0)))]]:
+		var b := baris(8)
+		b.add_child(tulisan(it[0], 18, UI.SAMAR))
+		b.add_child(sela())
+		b.add_child(tulisan(it[1], 22, UI.KAIN, true))
+		p.add_child(b)
+	var juara := L.juara_musim()
+	if juara >= 0:
+		p.add_child(garis())
+		var jb := baris(8)
+		jb.add_child(UI.icon("bintang", 28, UI.EMAS))
+		jb.add_child(paragraf("Juara %s: %s" % [L.nama_liga(int(D["tingkat"])), L.tim(int(D["tingkat"]), juara)["nama"]], 19, UI.EMAS))
+		p.add_child(jb)
+	p.add_child(sela())
+	if berikut.is_empty():
+		p.add_child(paragraf("Musim selesai. Pilih klubmu untuk musim depan di tab Laga.", 17))
+	elif L.diskors():
+		p.add_child(paragraf("Kamu kena kartu merah, laga berikutnya kamu menonton.", 17, UI.CABAI))
+	else:
+		p.add_child(paragraf("Laga berikutnya: %s lawan %s." % [L.nama_fase(berikut).to_lower(), L.lawan_berikut()["nama"]], 17))
+		p.add_child(tombol_utama("Main laga berikutnya", "", app.main_legenda, 66.0))
+
+func _baris_jadwal(l: Dictionary, berikutnya: bool) -> Control:
+	var tingkat := int(Data.legenda["tingkat"])
+	var b := baris(8)
+	b.custom_minimum_size.y = 40
+	for s in ["a", "b"]:
+		var t := L.tim(tingkat, int(l[s]))
+		var nama := tulisan(String(t["nama"]), 18, UI.KUNYIT if int(l[s]) == L.klubku() else UI.KAIN, int(l[s]) == L.klubku())
+		nama.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nama.clip_text = true
+		if s == "a":
+			nama.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			b.add_child(nama)
+			b.add_child(app._logo(Data.tim_laga(t), 30))
+			var sk := tulisan("VS" if l["skor"] == null else "%d - %d" % [l["skor"][0], l["skor"][1]] + ("  (%d-%d)" % [l["pen"][0], l["pen"][1]] if l["pen"] != null and String(l["fase"]) != "liga" else ""), 19, UI.DAUN if berikutnya else UI.KAIN, true)
+			sk.custom_minimum_size.x = 92
+			sk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			b.add_child(sk)
+		else:
+			b.add_child(app._logo(Data.tim_laga(t), 30))
+			b.add_child(nama)
+			if berikutnya:
+				b.add_child(tulisan("BERIKUTNYA", 13, UI.DAUN, true))
+	return b
+
 # ------------------------------------------------------------------ kemampuan
 func _kemampuan() -> void:
 	var p := L.aku()
@@ -314,7 +396,7 @@ func _baris_tabel(isi_: Array, col: Color, i := -1, lolos := false) -> Control:
 	b.add_child(kiri)
 	for n in range(1, isi_.size()):
 		var l := tulisan(str(isi_[n]), 20 if n == isi_.size() - 1 and i >= 0 else 17, UI.KUNYIT if i == L.klubku() else col)
-		l.custom_minimum_size.x = 70 if n >= 5 else 46
+		l.custom_minimum_size.x = 76 if n == 5 else (52 if n == 6 else (60 if n >= 7 else 44))
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.add_child(l)
 	return b
@@ -322,11 +404,11 @@ func _baris_tabel(isi_: Array, col: Color, i := -1, lolos := false) -> Control:
 func _klasemen() -> void:
 	var lb := (w - TEPI * 2.0) * 0.62
 	var v := panel(Rect2(TEPI, 150, lb, h - 150 - 24), "", {}, 6)
-	v.add_child(_baris_tabel([L.nama_liga(int(Data.legenda["tingkat"])), "Main", "M", "S", "K", "Gol", "Poin"], UI.SAMAR))
+	v.add_child(_baris_tabel([L.nama_liga(int(Data.legenda["tingkat"])), "Main", "M", "S", "K", "Gol", "SG", "Poin"], UI.SAMAR))
 	v.add_child(garis())
 	var n := 0
 	for o in L.klasemen():
-		var b := _baris_tabel(["", o["main"], o["menang"], o["seri"], o["kalah"], "%d-%d" % [o["gm"], o["gk"]], o["poin"]], UI.KAIN, int(o["i"]), n < 4)
+		var b := _baris_tabel(["", o["main"], o["menang"], o["seri"], o["kalah"], "%d-%d" % [o["gm"], o["gk"]], "%+d" % (int(o["gm"]) - int(o["gk"])), o["poin"]], UI.KAIN, int(o["i"]), n < 4)
 		b.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		v.add_child(b)
 		n += 1
@@ -345,7 +427,7 @@ func _klasemen() -> void:
 				q.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if s == "a" else HORIZONTAL_ALIGNMENT_LEFT
 				b.add_child(q)
 				if s == "a":
-					var sk := tulisan("VS" if l["skor"] == null else "%d - %d" % [l["skor"][0], l["skor"][1]] + ("  (%d-%d)" % [l["pen"][0], l["pen"][1]] if l["pen"] != null else ""), 19, UI.SAMAR)
+					var sk := tulisan("VS" if l["skor"] == null else "%d - %d" % [l["skor"][0], l["skor"][1]] + ("  (%d-%d)" % [l["pen"][0], l["pen"][1]] if l["pen"] != null and String(l["fase"]) != "liga" else ""), 19, UI.SAMAR)
 					sk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 					sk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 					b.add_child(sk)

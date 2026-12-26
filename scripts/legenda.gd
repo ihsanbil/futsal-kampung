@@ -306,7 +306,7 @@ static func catat(res: Dictionary) -> Dictionary:
 	var l := berikut()
 	var balik: bool = int(l["b"]) == klubku()
 	l["skor"] = [int(s[1]), int(s[0])] if balik else [int(s[0]), int(s[1])]
-	if res["pen"] != null:
+	if res["pen"] != null and String(l["fase"]) != "liga":      # liga boleh seri, tidak ada adu penalti
 		l["pen"] = [int(res["pen"][1]), int(res["pen"][0])] if balik else [int(res["pen"][0]), int(res["pen"][1])]
 	Klub.catat_rapor(L, klubku(), res["rapor"])
 	Klub.catat_rapor(L, int(l["a"]) if balik else int(l["b"]), res["rapor2"])

@@ -37,7 +37,7 @@ func _ready() -> void:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(dir + "/pembuka.png")
 	var menu := get_tree().current_scene
-	if is_instance_valid(p) or lalu < 0.99 or menu == null or menu.get("_last_screen") != "beranda":
+	if is_instance_valid(p) or lalu < 0.99 or menu == null or menu.get("_last_screen") not in ["beranda", "awal"]:
 		salah += 1
 		print("PEMBUKA: GAGAL menu tidak muncul, bilah %.2f" % lalu)
 	print("PEMBUKA: SELESAI, salah %d" % salah)

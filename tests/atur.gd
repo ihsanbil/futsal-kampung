@@ -313,6 +313,23 @@ func _tombol(app: Node) -> void:
 	_cek(h.joy_active, "di laga, stik ada di tempat barunya")
 	_sentuh(h, Vector2(vs.x * 0.55, vs.y - 110), false)
 	await _pad(m)
+	# tombol kamera di HUD: sudut berganti berurutan, kembali ke awal, dan tersimpan
+	Settings.kamera = 0
+	var kr: Rect2 = h.kamera_rect()
+	_cek(kr.size.x > 0.0 and not kr.intersects(h.pause_rect()), "tombol kamera di samping tombol jeda")
+	_sentuh(h, kr.get_center(), true)
+	_sentuh(h, kr.get_center(), false)
+	_cek(Settings.kamera == 1, "ketuk tombol kamera mengganti sudut")
+	for i in 4:
+		m.ganti_kamera()
+	_cek(Settings.kamera == 0, "sudut kamera berputar melewati Dekat kembali ke Siaran")
+	Settings.kamera = 4
+	Settings.save_settings()
+	Settings.kamera = 0
+	Settings.load_settings()
+	_cek(Settings.kamera == 4, "sudut Dekat tersimpan")
+	Settings.kamera = 0
+	Settings.save_settings()
 	m.toggle_pause()
 	m._atur_tombol()
 	_cek(h.menata and not m.papan.visible, "buka dari jeda")

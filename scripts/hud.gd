@@ -5,6 +5,7 @@ extends Control
 signal aksi_tekan(nama: String)
 signal aksi_lepas(nama: String, lama: float)
 signal jeda_ditekan
+signal kamera_ditekan
 signal stik_lepas(siapa: int)      # stik pemain 1 atau 2 terputus saat main berdua
 
 const Jenjang = preload("res://scripts/jenjang.gd")
@@ -200,6 +201,20 @@ func pause_rect() -> Rect2:
 	var s := 58.0 * k()
 	return Rect2(Vector2(size.x - 206.0 * k() - s - 16.0, 16), Vector2(s, s))
 
+## Tombol ganti sudut kamera, di kiri tombol jeda. Hanya di laga dan latihan oper, tempat sudut pilihan dipakai.
+func kamera_rect() -> Rect2:
+	if game == null or menata or not visible or not game.mode in ["laga", "oper"]:
+		return Rect2()
+	var pr := pause_rect()
+	return Rect2(Vector2(pr.position.x - pr.size.x - 10.0 * k(), 16), pr.size)
+
+var _kam_t := 0.0
+var _kam_nama := ""
+## Nama sudut yang baru dipilih ditunjukkan sebentar di bawah tombolnya.
+func tandai_kamera(nama: String) -> void:
+	_kam_nama = nama
+	_kam_t = 1.4
+
 ## Tombol yang paling dekat dengan jari; kosong kalau tidak ada yang kena.
 func tombol_di(pos: Vector2) -> String:
 	var pilih := ""
@@ -263,6 +278,7 @@ func _process(dt: float) -> void:
 		s["u"] += dt
 	_sorot = _sorot.filter(func(s) -> bool: return s["u"] < 0.9 and is_instance_valid(s["p"]))
 	_msg_t = maxf(0.0, _msg_t - dt)
+	_kam_t = maxf(0.0, _kam_t - dt)
 	_skor_t = maxf(0.0, _skor_t - dt)
 	if _gol_t >= 0.0:
 		_gol_t += dt / maxf(0.2, Engine.time_scale)
@@ -338,11 +354,15 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventScreenTouch:
 		var e: InputEventScreenTouch = event
-		if pakai_ketik() and e.device == InputEvent.DEVICE_ID_EMULATION and not (e.pressed and (pause_rect().grow(10).has_point(e.position) or (game != null and game.state in ["ulang", "kartu"]))):
+		if pakai_ketik() and e.device == InputEvent.DEVICE_ID_EMULATION and not (e.pressed and (pause_rect().grow(10).has_point(e.position) or kamera_rect().grow(10).has_point(e.position) or (game != null and game.state in ["ulang", "kartu"]))):
 			return      # klik tetikus bukan jempol
 		if e.pressed:
 			if pause_rect().grow(10).has_point(e.position):
 				jeda_ditekan.emit()
+				get_viewport().set_input_as_handled()
+				return
+			if kamera_rect().grow(10).has_point(e.position) and not menata:
+				kamera_ditekan.emit()
 				get_viewport().set_input_as_handled()
 				return
 			if get_tree().paused:
@@ -405,6 +425,9 @@ func _input(event: InputEvent) -> void:
 				_release_idx(idx)
 		elif ke.pressed and ke.physical_keycode in [KEY_Y, KEY_H, KEY_U, KEY_O]:
 			aksi_tekan.emit({KEY_Y: "gocek_atas", KEY_H: "gocek_bawah", KEY_U: "gocek_kiri", KEY_O: "gocek_kanan"}[ke.physical_keycode])
+		elif ke.pressed and ke.physical_keycode == KEY_C and _bebas():
+			kamera_ditekan.emit()
+			get_viewport().set_input_as_handled()
 		elif ke.pressed and ke.physical_keycode in [KEY_SPACE, KEY_ENTER] and game != null and game.state in ["ulang", "kartu"] and _bebas():
 			_lewati()
 			get_viewport().set_input_as_handled()
@@ -545,6 +568,12 @@ func _draw() -> void:
 				_tenaga(kk, game.charge2, "TEMBAK", game.orang2)
 			elif game.isi[1] > 0.12:
 				_tenaga(kk, game.isi[1], "UMPAN" if game.isi_jenis[1] == "p_umpan" else "TEROBOS", game.orang2)
+	if _kam_t > 0.0 and kamera_rect().size.x > 0.0:
+		var kr := kamera_rect()
+		var w := 150.0 * kk
+		var r := Rect2(Vector2(kr.get_center().x - w * 0.5, kr.end.y + 8.0 * kk), Vector2(w, 34.0 * kk))
+		_kaca(r, 8 * kk)
+		_tengah("Kamera " + _kam_nama, r.get_center(), int(18 * kk), Color.WHITE)
 	if game.state == "ulang":
 		_bingkai_ulangan(kk)
 	if game.state == "kartu" and game.kartu.kini.has("arah"):
@@ -713,6 +742,10 @@ func _peta(kk: float) -> void:
 	_kaca(pr, 10 * kk)
 	for s in [-1.0, 1.0]:
 		_ci.draw_rect(Rect2(pr.get_center() + Vector2(s * 7.5 * kk - 3.5 * kk, -11 * kk), Vector2(7, 22) * kk), Color.WHITE)
+	var kr := kamera_rect()
+	if kr.size.x > 0.0:
+		_kaca(kr, 10 * kk)
+		Ikon.draw(_ci, "kamera", kr.get_center(), 34 * kk, Color.WHITE)
 	if game.practice and not game.mode in ["oper", "rondo", "santai"]:
 		return
 	var mm := Rect2(size.x - 206.0 * kk, 16, 188.0 * kk, 96.0 * kk)

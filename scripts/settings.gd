@@ -42,7 +42,7 @@ var keras_penonton := 3
 var komentar := true      # komentator laga
 var komentar_ramai := true      # false: hanya momen besar
 var ulangan := true       # tayangan ulang sesudah gol
-var kamera := 0           # urutan Kamera.NAMA: siaran, atas, lebar, belakang
+var kamera := 0           # urutan Kamera.NAMA: siaran, atas, lebar, belakang, dekat
 var kam_tinggi := 0       # -5 sampai 5
 var kam_jarak := 0
 var kam_sudut := 0
@@ -175,7 +175,7 @@ func load_settings(path := PATH) -> bool:
 	else:
 		pindahan = true      # dari versi sebelum layar Grafis: setelan buram yang dulu tersimpan otomatis dibuang
 		pilih_grafis(0 if _angka(c.get_value("main", "quality", 1), 1, 0, 1) == 0 else (2 if RenderingServer.get_current_rendering_method() != "gl_compatibility" else 1))
-	kamera = _angka(c.get_value("main", "kamera", 0), 0, 0, 3)
+	kamera = _angka(c.get_value("main", "kamera", 0), 0, 0, 4)
 	kam_tinggi = _angka(c.get_value("main", "kam_tinggi", 0), 0, -5, 5)
 	kam_jarak = _angka(c.get_value("main", "kam_jarak", 0), 0, -5, 5)
 	kam_sudut = _angka(c.get_value("main", "kam_sudut", 0), 0, -5, 5)

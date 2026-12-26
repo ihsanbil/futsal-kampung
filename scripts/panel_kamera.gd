@@ -34,7 +34,7 @@ func _susun() -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
 	for i in Kamera.NAMA.size():
-		var b := UI.button(Kamera.NAMA[i], UI.KUNYIT if i == Settings.kamera else Color.WHITE, Vector2(112, 56), 18)
+		var b := UI.button(Kamera.NAMA[i], UI.KUNYIT if i == Settings.kamera else Color.WHITE, Vector2(104, 56), 18)
 		b.pressed.connect(func() -> void:
 			Settings.kamera = i
 			_simpan())

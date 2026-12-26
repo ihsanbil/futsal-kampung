@@ -247,6 +247,7 @@ func _ready() -> void:
 	hud.aksi_tekan.connect(_on_press)
 	hud.aksi_lepas.connect(_on_release)
 	hud.jeda_ditekan.connect(toggle_pause)
+	hud.kamera_ditekan.connect(ganti_kamera)
 	if berdua:
 		hud.berdua(cfg["berdua"]["alat"])
 		hud.pad2.tekan.connect(func(n: String) -> void: _tombol_teman(n, true, 0.0))
@@ -3728,6 +3729,13 @@ func nilai_tim(t: int) -> Array:
 				out.append({"i": i, "nama": skuad[t][i].get("nama", ""), "nomor": int(skuad[t][i].get("nomor", 0)), "nilai": x[0], "gol": x[1], "umpan": x[2]})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["nilai"] > b["nilai"])
 	return out
+
+## Tombol kamera di HUD: sudut berikutnya, langsung terasa dan tersimpan.
+func ganti_kamera() -> void:
+	Settings.kamera = (Settings.kamera + 1) % Kamera.NAMA.size()
+	Settings.save_settings()
+	Suara.main("klik", 0.5)
+	hud.tandai_kamera(Kamera.NAMA[Settings.kamera])
 
 ## Papan kamera di atas laga yang dijeda: perubahan langsung terlihat di lapangan.
 func _atur_kamera() -> void:

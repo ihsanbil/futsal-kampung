@@ -553,7 +553,7 @@ func main_legenda() -> void:
 	if not awal:
 		satu.merge(Legenda.babak_satu(me, opp))
 	start_match({"mode": "laga", "tim": [me, opp], "lapangan": Legenda.lapangan(), "gugur": tn or l["fase"] != "liga", "karier": true, "langsung": not awal, "satu": satu,
-		"judul": "%s, %s" % ["Timnas" if tn else String(Data.TINGKAT[int(Data.legenda["tingkat"]) - 1]["nama"]), Legenda.nama_fase(l).to_lower()], "hasil_cb": _hasil_legenda, "kembali": "legenda"})
+		"judul": "%s, %s" % ["Timnas" if tn else Legenda.nama_liga(int(Data.legenda["tingkat"])), Legenda.nama_fase(l).to_lower()], "hasil_cb": _hasil_legenda, "kembali": "legenda"})
 
 func _hasil_legenda(res: Dictionary) -> Dictionary:
 	var st: Dictionary = res["stats"]

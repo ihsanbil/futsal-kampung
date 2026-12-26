@@ -12,7 +12,7 @@ func isi() -> void:
 	var D := Data.legenda
 	var fase := String(D["fase"])
 	var t := _tim()
-	kepala("Karier pemain", "%s, %s" % [t["nama"], "timnas" if fase == "timnas" else "musim %d" % int(D["musim"])])
+	kepala("Karier pemain", "%s, %s" % [t["nama"], "timnas" if fase == "timnas" else "%s musim %d" % [L.nama_liga(int(D["tingkat"])), int(D["musim"])]])
 	tab(HALAMAN, _halaman, func(i: int) -> void:
 		_halaman = i
 		ulang())
@@ -203,7 +203,7 @@ func _baris_klub(v: Control, tingkat: int, klub: int, i: int) -> void:
 	var k := kolom(0)
 	k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	k.add_child(tulisan(String(t["nama"]).to_upper(), 23, UI.KAIN, true))
-	k.add_child(tulisan(String(Data.TINGKAT[tingkat - 1]["nama"]), 17, UI.SAMAR))
+	k.add_child(tulisan(L.nama_liga(tingkat), 17, UI.SAMAR))
 	var per := float(Data.legenda["percaya"]) * 0.8 + 8.0 if i < 0 else L.percaya_awal(tingkat, klub)
 	var st := 0
 	for q in L.STATUS.size():
@@ -322,7 +322,7 @@ func _baris_tabel(isi_: Array, col: Color, i := -1, lolos := false) -> Control:
 func _klasemen() -> void:
 	var lb := (w - TEPI * 2.0) * 0.62
 	var v := panel(Rect2(TEPI, 150, lb, h - 150 - 24), "", {}, 6)
-	v.add_child(_baris_tabel([String(Data.TINGKAT[int(Data.legenda["tingkat"]) - 1]["nama"]), "Main", "M", "S", "K", "Gol", "Poin"], UI.SAMAR))
+	v.add_child(_baris_tabel([L.nama_liga(int(Data.legenda["tingkat"])), "Main", "M", "S", "K", "Gol", "Poin"], UI.SAMAR))
 	v.add_child(garis())
 	var n := 0
 	for o in L.klasemen():

@@ -56,10 +56,10 @@ const NAMA_PEMAIN := ["Agus", "Budi", "Cecep", "Dedi", "Eko", "Feri", "Gilang", 
 	"Nanang", "Opik", "Panji", "Rudi", "Slamet", "Tono", "Ujang", "Wawan", "Yudi", "Zaki", "Asep", "Bagas", "Danu", "Ilham", "Reza", "Tegar", "Yoga"]
 
 const NAMA_LAWAN := [
-	["RT 01 Melati", "RT 02 Kenanga", "RT 04 Flamboyan", "RT 05 Cempaka", "RT 06 Anggrek", "RT 07 Dahlia", "RT 08 Teratai", "RT 09 Kamboja"],
-	["Kel. Sukamaju", "Kel. Sukajadi", "Kel. Mekarsari", "Kel. Tanjung", "Kel. Cibening", "Kel. Kebonsari", "Kel. Rawamangun", "Kel. Pasirjaya"],
+	["Gang Melati", "Gang Kenanga", "Gang Flamboyan", "Gang Cempaka", "Gang Anggrek", "Gang Dahlia", "Gang Teratai", "Gang Kamboja"],
+	["Kampung Sukamaju", "Kampung Sukajadi", "Kampung Mekarsari", "Kampung Tanjung", "Kampung Cibening", "Kampung Kebonsari", "Kampung Rawabaru", "Kampung Pasirjaya"],
 	["Kec. Ciwaru", "Kec. Lembah Hijau", "Kec. Batu Ampar", "Kec. Sungai Tiga", "Kec. Kalimas", "Kec. Pandan", "Kec. Sidomulyo", "Kec. Bukit Asri"],
-	["Kota Pelabuhan", "Kota Bunga", "Kota Seribu Sungai", "Kota Pesisir", "Kota Hujan Timur", "Kota Lembah", "Kota Gunung", "Kota Batik"],
+	["Kota Pelabuhan", "Kota Bunga", "Kota Seribu Sungai", "Kota Pesisir", "Kota Hujan", "Kota Lembah", "Kota Gunung", "Kota Batik"],
 	["Rajawali Utara", "Banteng Timur", "Elang Barat", "Harimau Selatan", "Badak Tengah", "Merak Raya", "Kijang Pesisir", "Cendrawasih"],
 ]
 
@@ -131,7 +131,7 @@ static func _konsonan(w: String, n: int) -> String:
 static func kode_dari(nama: String) -> String:
 	var words := []
 	for w in nama.split(" ", false):
-		if w == "RT" or w.is_valid_int() or w.ends_with(".") or w == "Kota":
+		if w in ["RT", "Gang", "Kampung", "Kota"] or w.is_valid_int() or w.ends_with("."):
 			continue
 		words.append(w)
 	if words.is_empty():

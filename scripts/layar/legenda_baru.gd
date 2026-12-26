@@ -1,5 +1,5 @@
 extends "res://scripts/layar/tim.gd"
-## Karier pemain: membuat pemainmu sendiri dan memilih tim RT pertamanya.
+## Karier pemain: membuat pemainmu sendiri dan memilih tim gang pertamanya di Liga Gang.
 
 const L = preload("res://scripts/legenda.gd")
 const Rupa = preload("res://scripts/rupa.gd")
@@ -78,7 +78,7 @@ func isi() -> void:
 		q.position = Vector2(98, 54)
 		b.add_child(q)
 		k.add_child(b)
-	k.add_child(paragraf("Main bagus supaya dipercaya pelatih, lalu dilirik klub yang lebih besar.", 16))
+	k.add_child(paragraf("Mulai di Liga Gang. Main bagus supaya dipercaya pelatih, lalu dilirik klub kampung, kecamatan, kota, sampai nusantara.", 16))
 	utama("Mulai karier", "", _mulai, Rect2(w - TEPI - 372, h - 98, 372, 74))
 	petunjuk([["A", "Pilih"], ["R3", "Putar pemain"], ["B", "Kembali"]])
 

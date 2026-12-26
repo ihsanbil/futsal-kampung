@@ -46,6 +46,19 @@ func _data() -> void:
 			tiap["%d-%d" % [mini(l["a"], l["b"]), maxi(l["a"], l["b"])]] = 1
 		sepekan = sepekan and ikut.size() == 8
 	_cek(j.size() == 28 and tiap.size() == 28 and sepekan, "tujuh pekan, semua tim bertemu sekali")
+	var lokal := true
+	var naik_terus := true
+	for t in range(1, 6):
+		var nama := {}
+		var kode := {}
+		for i in 8:
+			nama[L.tim(t, i)["nama"]] = 1
+			kode[L.tim(t, i)["kode"]] = 1
+			if t > 1 and L.kuat_tim(t, i) <= L.kuat_tim(t - 1, i):
+				naik_terus = false
+		lokal = lokal and nama.size() == 8 and kode.size() == 8
+	_cek(lokal and L.nama_liga(1) == "Liga Gang" and L.nama_liga(5) == "Liga Nusantara" and String(L.tim(1, 0)["nama"]).begins_with("Gang "), "liga lokal lima tingkat, nama dan kode tim tidak kembar")
+	_cek(naik_terus and L.kuat_tim(1, 0) >= 0.2, "kekuatan tim liga naik bertahap antar tingkat, tingkat pertama tidak terlalu lemah")
 	var t := L.timku()
 	var nomor: Array = t["pemain"].map(func(p: Dictionary) -> int: return int(p["nomor"]))
 	_cek(t["pemain"].size() == 10 and t["pemain"][4] == L.aku() and nomor.all(func(n: int) -> bool: return nomor.count(n) == 1), "kamu masuk tim di posisimu, nomor tidak kembar")

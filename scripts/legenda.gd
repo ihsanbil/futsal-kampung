@@ -1,6 +1,9 @@
 extends RefCounted
-## Karier pemain: satu orang buatanmu, dari tim RT sampai timnas. Semua simpanannya di Data.legenda.
-## Satu musim: 7 pekan liga antardelapan tim, lalu semifinal dan final untuk empat teratas, lalu tawaran klub.
+## Karier pemain: satu orang buatanmu, dari tim gang sampai timnas. Semua simpanannya di Data.legenda.
+## Karier ini berjalan di dalam Liga Lokal Indonesia: lima tingkat liga fiktif
+## (gang, kampung, kecamatan, kota, nusantara), delapan tim lokal tiap tingkat.
+## Satu musim: 7 pekan liga, semua tim bertemu sekali, lalu semifinal dan final
+## untuk empat teratas, juara di akhir musim, lalu tawaran klub untuk musim baru.
 ## Yang mengurus laganya sendiri: satu_orang.gd. Layarnya: layar/legenda.gd dan layar/legenda_baru.gd.
 
 const Skuad = preload("res://scripts/skuad.gd")
@@ -10,6 +13,14 @@ const UMUR_AWAL := 16
 const UMUR_TURUN := 31             # mulai umur ini kemampuan menurun tiap musim
 const UMUR_HABIS := 37             # musim terakhir
 const PEKAN := 7
+## Nama liga tiap tingkat. Nama timnya fiktif lokal di Data.NAMA_LAWAN:
+## tim gang berbunga, kampung, kecamatan, kota, lalu julukan daerah nusantara.
+## Tidak memakai nama klub atau merek nyata mana pun.
+const NAMA_LIGA := ["Liga Gang", "Liga Kampung", "Liga Kecamatan", "Liga Kota", "Liga Nusantara"]
+## Kekuatan dasar tim liga tiap tingkat, naik bertahap. Tingkat pertama pun
+## sudah cukup kompeten supaya laga tidak berakhir belasan gol sebelah pihak,
+## dan timmu sendiri sama kuatnya, jadi yang membedakan adalah permainanmu.
+const KUAT_DASAR := [0.27, 0.39, 0.51, 0.63, 0.75]
 const STATUS := ["Cadangan", "Rotasi", "Pemain inti", "Andalan"]
 const BATAS_STATUS := [0.0, 35.0, 52.0, 80.0]
 const NILAI_TIMNAS := 70
@@ -40,12 +51,23 @@ static func nilai_aku() -> int:
 	return Skuad.nilai(aku(), int(aku()["posisi"]))
 
 # ------------------------------------------------------------------ tim
+static func nama_liga(tingkat: int) -> String:
+	return NAMA_LIGA[clampi(tingkat, 1, NAMA_LIGA.size()) - 1]
+
+## Kekuatan satu tim liga: dasar tingkatnya, digeser sedikit dan tetap
+## menurut nomor timnya, supaya ada tim unggulan dan tim lemah tiap musim
+## tanpa berubah-ubah di tengah musim.
+static func kuat_tim(tingkat: int, i: int) -> float:
+	return clampf(KUAT_DASAR[clampi(tingkat, 1, KUAT_DASAR.size()) - 1] + float((i * 5 + tingkat * 3) % 5 - 2) * 0.02, 0.0, 1.0)
+
 static func tim(tingkat: int, i: int) -> Dictionary:
 	var k := "%d/%d" % [tingkat, i]
 	if not _simpan_tim.has(k):
 		var rng := RandomNumberGenerator.new()
 		rng.seed = tingkat * 100 + i
-		_simpan_tim[k] = Skuad.lengkap(Data.lawan(tingkat, i, rng))
+		var t := Data.lawan(tingkat, i, rng)
+		t["kekuatan"] = kuat_tim(tingkat, i)
+		_simpan_tim[k] = Skuad.lengkap(t)
 	return _simpan_tim[k]
 
 static func rata(tingkat: int, i: int) -> int:
@@ -385,6 +407,13 @@ static func peringkat() -> int:
 			return i + 1
 	return 8
 
+## Juara liga musim ini (nomor tim pemenang final), atau -1 bila final belum dimainkan.
+static func juara_musim() -> int:
+	for l in _laga_fase("final"):
+		if l["skor"] != null:
+			return hitung(l)
+	return -1
+
 # ------------------------------------------------------------------ akhir musim
 static func rata_nilai(w: Dictionary) -> float:
 	return float(w["nilai"]) / maxf(1.0, float(w["laga"]))
@@ -393,10 +422,10 @@ static func _akhiri(rng: RandomNumberGenerator) -> void:
 	var L := Data.legenda
 	var ini: Dictionary = L["ini"]
 	var fin: Dictionary = _laga_fase("final")[0]
-	var nama_liga: String = Data.TINGKAT[int(L["tingkat"]) - 1]["nama"]
+	var nama_liga_: String = nama_liga(int(L["tingkat"]))
 	var piala := []
 	if hitung(fin) == klubku():
-		piala.append("Juara %s" % nama_liga)
+		piala.append("Juara %s" % nama_liga_)
 	var top := Klub.teratas(L, "gol", 1)
 	var p := aku()
 	var aku_top := func(d: Array) -> bool: return not d.is_empty() and int(d[0]["tim"]) == klubku() and int(d[0]["nomor"]) == int(p["nomor"])

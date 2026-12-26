@@ -85,9 +85,9 @@ func _ready() -> void:
 	Mabar.putus.connect(_mabar_putus)
 	Mabar.mulai.connect(_mabar_tamu)
 	Mabar.tamu_siap.connect(_mabar_tuan)
-	Mabar.chat_masuk.connect(func(id: String, username: String, teks: String) -> void:
+	Mabar.chat_masuk.connect(func(id: String, username: String, teks: String, platform: String) -> void:
 		_mabar["chat"].append({"id": id,
-			"username": Online.username if username == "" else username, "teks": teks})
+			"username": Online.username if username == "" else username, "platform": platform, "teks": teks})
 		while _mabar["chat"].size() > 30:
 			_mabar["chat"].pop_front()
 		if _last_screen == "mabar":

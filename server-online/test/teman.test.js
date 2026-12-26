@@ -108,7 +108,7 @@ test("undang teman harus diterima dulu, tolak menghapus undangan", async () => {
   const kabar = await wsB.tunggu("undangan_teman");
   assert.equal(kabar.dari, "teman_a");
   r = await api("/v1/friends", { token: tokenB });
-  assert.deepEqual(r.json.undanganMasuk, [{ username: "teman_a" }]);
+  assert.deepEqual(r.json.undanganMasuk, [{ username: "teman_a", platform: "mobile" }]);
   assert.deepEqual(r.json.teman, []);
   r = await api("/v1/friends", { token: tokenA });
   assert.deepEqual(r.json.undanganKeluar, [{ username: "teman_b" }]);
@@ -132,9 +132,9 @@ test("undang teman harus diterima dulu, tolak menghapus undangan", async () => {
   assert.equal(r.status, 200);
   assert.equal((await wsA.tunggu("undangan_teman_dijawab")).terima, true);
   r = await api("/v1/friends", { token: tokenA });
-  assert.deepEqual(r.json.teman, [{ username: "teman_b", online: true }]);
+  assert.deepEqual(r.json.teman, [{ username: "teman_b", online: true, platform: "mobile" }]);
   r = await api("/v1/friends", { token: tokenB });
-  assert.deepEqual(r.json.teman, [{ username: "teman_a", online: true }]);
+  assert.deepEqual(r.json.teman, [{ username: "teman_a", online: true, platform: "mobile" }]);
 });
 
 test("undang username tidak ada dan diri sendiri ditolak generik sama", async () => {
@@ -215,7 +215,7 @@ test("status online berubah saat teman putus dan sambung lagi", async () => {
   const mati = await wsA.tunggu("teman_status");
   assert.deepEqual([mati.username, mati.online], ["teman_b", false]);
   let r = await api("/v1/friends", { token: tokenA });
-  assert.deepEqual(r.json.teman, [{ username: "teman_b", online: false }]);
+  assert.deepEqual(r.json.teman, [{ username: "teman_b", online: false, platform: "" }]);
   // Teman offline tidak bisa diundang ke ruang baru.
   r = await api("/v1/rooms", { method: "POST", token: tokenA, body: {} });
   const kode = r.json.code;

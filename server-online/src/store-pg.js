@@ -55,14 +55,14 @@ export class PgStore {
   }
   async createSession(s) {
     await this.pool.query(
-      "INSERT INTO sessions(token_hash,account_id,expires_at,created_at) VALUES($1,$2,$3,$4)",
-      [s.tokenHash, s.accountId, s.expiresAt, s.createdAt]
+      "INSERT INTO sessions(token_hash,account_id,platform,expires_at,created_at) VALUES($1,$2,$3,$4,$5)",
+      [s.tokenHash, s.accountId, s.platform || "mobile", s.expiresAt, s.createdAt]
     );
   }
   async getSession(tokenHash) {
     const r = await this.pool.query("SELECT * FROM sessions WHERE token_hash=$1", [tokenHash]);
     const x = r.rows[0];
-    return x && { tokenHash: x.token_hash, accountId: x.account_id, expiresAt: Number(x.expires_at), createdAt: Number(x.created_at) };
+    return x && { tokenHash: x.token_hash, accountId: x.account_id, platform: x.platform || "mobile", expiresAt: Number(x.expires_at), createdAt: Number(x.created_at) };
   }
   async deleteSession(tokenHash) {
     await this.pool.query("DELETE FROM sessions WHERE token_hash=$1", [tokenHash]);

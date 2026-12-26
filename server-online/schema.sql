@@ -37,9 +37,11 @@ CREATE INDEX IF NOT EXISTS reports_waktu_idx ON reports(waktu_lapor);
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash  TEXT PRIMARY KEY,
   account_id  TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  platform    TEXT NOT NULL DEFAULT 'mobile',
   expires_at  BIGINT NOT NULL,
   created_at  BIGINT NOT NULL
 );
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS platform TEXT NOT NULL DEFAULT 'mobile';
 CREATE INDEX IF NOT EXISTS sessions_account_idx ON sessions(account_id);
 CREATE TABLE IF NOT EXISTS saves (
   account_id  TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,

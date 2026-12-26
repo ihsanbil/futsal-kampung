@@ -17,7 +17,7 @@ signal tamu_siap                # tuan rumah: laga di tablet tamu sudah termuat
 signal tombol(n: String, turun: bool, lama: float)
 signal potret(isi: PackedByteArray)
 signal kabar_masuk(t: float, jenis: String, isi: Array)
-signal chat_masuk(id: String, username: String, teks: String)  # chat ruang tersaring; username kosong berarti pesan sendiri yang diterima server
+signal chat_masuk(id: String, username: String, teks: String, platform: String)  # chat ruang tersaring; username kosong berarti pesan sendiri yang diterima server
 signal chat_pemberitahuan(teks: String)
 
 const VERSI := 10               # naik dari 9: isi laga tuan rumah membawa corak bola (termasuk bola panda) supaya kedua tablet melihat bola yang sama; kedua tablet wajib versi sama
@@ -44,6 +44,8 @@ const KABAR_SAH := ["suara", "pesan", "sorot", "aksi", "henti", "wasit", "kartu"
 var peran := ""                 # "", "tuan", "tamu"
 var jalur := ""                 # "", "wifi", "online"
 var teman_tim := {}             # tuan rumah: tim milik tamu
+var lawan_username := ""        # online: username lawan dari server
+var lawan_platform := ""        # online: platform lawan dari sesi server, pc atau mobile
 var ruang := {}                 # tamu: alamat -> {nama, t}
 var siaran := false             # tuan rumah: suara, pesan, dan aksi laga ikut dikirim
 var jam := 0.0                  # waktu laga tuan rumah, dicap di setiap kabar
@@ -140,6 +142,8 @@ func _lepas() -> void:
 	_stik_kirim_terakhir = 0
 	_teman = 0
 	teman_tim = {}
+	lawan_username = ""
+	lawan_platform = ""
 	stik_tamu = Vector3.ZERO
 	lari_tamu = false
 	tersendat = false
@@ -469,11 +473,14 @@ func _terima_kendali(teks: String) -> void:
 	if typeof(d) != TYPE_DICTIONARY:
 		return
 	match String(d.get("type", "")):
-		"hello":
-			if bool(d.get("paired", false)):
+		"hello", "paired":
+			var lawan = d.get("lawan", null)
+			if typeof(lawan) == TYPE_DICTIONARY:
+				lawan_username = String(lawan.get("username", ""))
+				lawan_platform = String(lawan.get("platform", ""))
+			if String(d.get("type", "")) == "paired" or bool(d.get("paired", false)):
 				_berpasangan()
-		"paired":
-			_berpasangan()
+			ruang_berubah.emit()
 		"peer_left", "bye":
 			_selesai("Temanmu keluar dari ruang. Laga berhenti.")
 		"room_expired":
@@ -484,10 +491,10 @@ func _terima_kendali(teks: String) -> void:
 				_selesai("Ruang ditutup server. Laga berhenti.")
 		"chat":
 			chat_masuk.emit(String(d.get("id", "")), String(d.get("username", "")),
-				String(d.get("teks", "")).left(200))
+				String(d.get("teks", "")).left(200), String(d.get("platform", "")))
 		"chat_terkirim":
 			if _chat_menunggu != "":
-				chat_masuk.emit(String(d.get("id", "")), "", _chat_menunggu)
+				chat_masuk.emit(String(d.get("id", "")), "", _chat_menunggu, Online.platform_saya)
 				_chat_menunggu = ""
 		"chat_ditahan", "chat_terlalu_cepat", "chat_dibisukan":
 			_chat_menunggu = ""

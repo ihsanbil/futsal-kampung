@@ -135,6 +135,11 @@ func _ruang(tuan: bool) -> void:
 			k.add_child(n)
 			pas(n, lb - 190.0)
 			k.add_child(tulisan("Siap", 19, UI.DAUN))
+			if chat_online and s == 1 and Mabar.lawan_platform != "":
+				var pb := baris(6)
+				pb.add_child(UI.icon(Online.ikon_platform(Mabar.lawan_platform), 24, UI.KAIN))
+				pb.add_child(tulisan("%s main di %s" % [Mabar.lawan_username, Online.nama_platform(Mabar.lawan_platform)], 17, UI.SAMAR))
+				k.add_child(pb)
 			a.add_child(k)
 			v.add_child(a)
 		else:
@@ -238,11 +243,54 @@ func _awal_online() -> void:
 			v.add_child(baris_)
 	var chat_b := UI.button("Chat dan teman", Color.WHITE, Vector2(230, 52), 19)
 	chat_b.pressed.connect(func() -> void: Chat.buka())
-	taruh(chat_b, Vector2((w - 230) * 0.5, h - 84), Vector2(230, 52))
+	taruh(chat_b, Vector2(w * 0.5 - 250, h - 84), Vector2(230, 52))
+	var ranked_b := UI.button("Ranked sesama %s" % Online.nama_platform(Online.platform()), UI.EMAS, Vector2(230, 52), 19)
+	ranked_b.tooltip_text = "Ranked dipisah per platform: PC lawan PC, HP lawan HP"
+	ranked_b.disabled = bool(m.get("sibuk", false))
+	ranked_b.pressed.connect(_antre_ranked)
+	taruh(ranked_b, Vector2(w * 0.5 + 20, h - 84), Vector2(230, 52))
 	if String(m.get("pesan", "")) != "":
 		var l := tulisan(String(m["pesan"]), 19, Color("ff8a70"))
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		taruh(l, Vector2(TEPI, h - 120), Vector2(w - TEPI * 2.0, 30))
+
+## Ranked: antre di platform sendiri, server yang memasangkan hanya
+## dengan platform yang sama. Sesudah berpasangan masuk ruangnya.
+func _antre_ranked() -> void:
+	var m: Dictionary = app._mabar
+	m["sibuk"] = true
+	m["pesan"] = "Mencari lawan ranked sesama %s..." % Online.nama_platform(Online.platform())
+	ulang()
+	for coba in 40:
+		var r := await Online.antre_ranked() if coba == 0 else await Online.status_ranked()
+		if not is_instance_valid(self):
+			return
+		if not r["ok"]:
+			m["sibuk"] = false
+			m["pesan"] = Online.pesan_galat(String(r["error"]))
+			ulang()
+			return
+		if String(r["data"].get("status", "")) == "berpasangan":
+			m["sibuk"] = false
+			var peran_ranked := "tuan" if String(r["data"].get("role", "")) == "host" else "tamu"
+			if Mabar.sambung_online(peran_ranked, String(r["data"].get("roomToken", "")),
+					Online.server, Online.token_sesi()):
+				m["kode"] = String(r["data"].get("code", ""))
+				m["chat"] = []
+				m["langkah"] = peran_ranked
+				m["pesan"] = ""
+				app.show_screen("mabar")
+				return
+			m["pesan"] = "Tidak bisa menyambung ke ruang ranked. Coba lagi."
+			ulang()
+			return
+		await get_tree().create_timer(2.0).timeout
+		if not is_instance_valid(self):
+			return
+	m["sibuk"] = false
+	m["pesan"] = "Belum ada lawan ranked sesama %s. Coba lagi nanti atau main ruang kode." % Online.nama_platform(Online.platform())
+	await Online.keluar_antre_ranked()
+	ulang()
 
 func _buat_online() -> void:
 	var m: Dictionary = app._mabar
@@ -341,7 +389,8 @@ func _chat_ruang(r: Rect2) -> void:
 	var daftar: Array = app._mabar.get("chat", [])
 	var baris_teks: Array = []
 	for m in daftar.slice(maxi(0, daftar.size() - 3)):
-		baris_teks.append("%s: %s" % [m["username"], m["teks"]] if String(m["username"]) != ""
+		var plat := Online.nama_platform(String(m.get("platform", "")))
+		baris_teks.append(("%s (%s): %s" % [m["username"], plat, m["teks"]] if plat != "" else "%s: %s" % [m["username"], m["teks"]]) if String(m["username"]) != ""
 			else String(m["teks"]))
 	var l := paragraf("\n".join(baris_teks) if not baris_teks.is_empty()
 		else "Sapa temanmu dengan sopan. Jangan kirim tautan, nomor HP, atau email.", 17, UI.SAMAR)

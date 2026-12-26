@@ -324,9 +324,11 @@ func _terima(teks: String) -> void:
 			for t in teman:
 				if String(t.get("username", "")) == String(d.get("username", "")):
 					t["online"] = bool(d.get("online", false))
+					t["platform"] = String(d.get("platform", ""))
 		"undangan_ruang":
 			_undangan_ruang.append({"id": String(d.get("id", "")),
 				"dari": String(d.get("dari", "")),
+				"platform": String(d.get("platform", "")),
 				"kedaluwarsa": int(d.get("kedaluwarsa", 0))})
 			_segar_kartu()
 		"undangan_ruang_dijawab":
@@ -361,7 +363,7 @@ func _tambah(m: Dictionary) -> void:
 	for lama in pesan:
 		if id != "" and String(lama.get("id", "")) == id:
 			return
-	pesan.append({"id": id, "username": username,
+	pesan.append({"id": id, "username": username, "platform": String(m.get("platform", "")),
 		"teks": String(m.get("teks", "")).left(MAKS_KARAKTER), "sistem": false})
 	while pesan.size() > MAKS_TAMPIL:
 		pesan.pop_front()
@@ -397,7 +399,7 @@ func _tambah_chat_teman(d: Dictionary) -> void:
 	for lama in daftar:
 		if id != "" and String(lama.get("id", "")) == id:
 			return
-	daftar.append({"id": id, "username": dari,
+	daftar.append({"id": id, "username": dari, "platform": String(d.get("platform", "")),
 		"teks": String(d.get("teks", "")).left(MAKS_KARAKTER), "sistem": false})
 	while daftar.size() > MAKS_TAMPIL:
 		daftar.pop_front()
@@ -410,7 +412,7 @@ func _pasang_riwayat_teman(username: String, isi: Array) -> void:
 	var daftar: Array = []
 	for m in isi:
 		daftar.append({"id": String(m.get("id", "")),
-			"username": String(m.get("dari", "")),
+			"username": String(m.get("dari", "")), "platform": String(m.get("platform", "")),
 			"teks": String(m.get("teks", "")).left(MAKS_KARAKTER), "sistem": false})
 	# Pesan sistem lokal yang belum ada di server tetap di bawah.
 	for lama in _daftar_chat_teman(username):
@@ -542,7 +544,9 @@ func _segar_kartu() -> void:
 	if _undangan_ruang.is_empty():
 		return
 	var u: Dictionary = _undangan_ruang[0]
-	_kartu_label.text = "%s mengundangmu main bareng di ruangnya." % String(u.get("dari", ""))
+	var plat := Online.nama_platform(String(u.get("platform", "")))
+	_kartu_label.text = "%s (%s) mengundangmu main bareng di ruangnya." % [String(u.get("dari", "")), plat] \
+		if plat != "" else "%s mengundangmu main bareng di ruangnya." % String(u.get("dari", ""))
 	_kartu_sisa.text = "+%d undangan lain menunggu" % (_undangan_ruang.size() - 1) \
 		if _undangan_ruang.size() > 1 else ""
 	_kartu_sisa.visible = _undangan_ruang.size() > 1
@@ -667,7 +671,8 @@ func _bangun() -> void:
 	v.add_child(_baris_kirim)
 	# Bilah chat melayang pojok bawah kiri ala lobi: pesan terakhir
 	# bergulir di sini, ketuk untuk membuka panel dari sisi kiri.
-	_bilah = UI.button("", Color.WHITE, Vector2(520, 46), 17)
+	_bilah = UI.button("Chat global", Color.WHITE, Vector2(520, 46), 17)
+	_bilah.tooltip_text = "Chat global dan teman"
 	_bilah.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_bilah.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_bilah.anchor_top = 1.0
@@ -825,7 +830,11 @@ func _isi_teman() -> void:
 			var username := String(t.get("username", ""))
 			var kotak := VBoxContainer.new()
 			kotak.add_theme_constant_override("separation", 4)
-			kotak.add_child(UI.label("%s mengundangmu jadi teman" % username, 18, UI.KAIN, false))
+			var kepala_undang := HBoxContainer.new()
+			kepala_undang.add_theme_constant_override("separation", 6)
+			kepala_undang.add_child(_baris_nama(username, String(t.get("platform", "")), UI.KAIN, 18))
+			kepala_undang.add_child(UI.label("mengundangmu jadi teman", 18, UI.KAIN, false))
+			kotak.add_child(kepala_undang)
 			var terima := _tombol_kecil("Terima", UI.KUNYIT, 104)
 			terima.pressed.connect(func() -> void: _jawab_teman(username, true))
 			var tolak := _tombol_kecil("Tolak", Color.WHITE, 92)
@@ -844,9 +853,8 @@ func _isi_teman() -> void:
 		kotak.add_theme_constant_override("separation", 4)
 		var kepala := HBoxContainer.new()
 		kepala.add_theme_constant_override("separation", 8)
-		var nama := UI.label(username, 19, UI.KAIN, false)
+		var nama := _baris_nama(username, String(t.get("platform", "")), UI.KAIN, 19)
 		nama.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		nama.clip_text = true
 		kepala.add_child(nama)
 		var belum := int(belum_dibaca.get(username, 0))
 		kepala.add_child(UI.label("%d pesan baru" % belum if belum > 0
@@ -882,6 +890,23 @@ func _isi_teman() -> void:
 			kotak.add_child(_baris_tombol([batal]))
 			_daftar.add_child(kotak)
 
+## Username dengan ikon platform kecil di sampingnya: PC atau HP,
+## supaya pemain stik tidak disangka pemain sentuh. Platform datang
+## dari sesi server, bukan klaim klien.
+func _baris_nama(username: String, platform: String, warna: Color, ukuran := 18) -> HBoxContainer:
+	var baris_ := HBoxContainer.new()
+	baris_.add_theme_constant_override("separation", 6)
+	var kind := Online.ikon_platform(platform)
+	if kind != "":
+		var ic := UI.icon(kind, ukuran + 4, warna)
+		ic.tooltip_text = "Main di " + Online.nama_platform(platform)
+		baris_.add_child(ic)
+	var nama := UI.label(username, ukuran, warna, false)
+	baris_.add_child(nama)
+	if kind != "":
+		baris_.add_child(UI.label(Online.nama_platform(platform), ukuran - 3, UI.SAMAR, false))
+	return baris_
+
 func _baris_pesan(m: Dictionary, lawan := "") -> Control:
 	var kotak := VBoxContainer.new()
 	kotak.add_theme_constant_override("separation", 2)
@@ -891,8 +916,8 @@ func _baris_pesan(m: Dictionary, lawan := "") -> Control:
 		kotak.add_child(l)
 		return kotak
 	var username := String(m.get("username", ""))
-	var nama := UI.label(username, 17, UI.KUNYIT if username == Online.username else UI.DAUN, false)
-	kotak.add_child(nama)
+	kotak.add_child(_baris_nama(username, String(m.get("platform", "")),
+		UI.KUNYIT if username == Online.username else UI.DAUN, 17))
 	var isi := UI.label(String(m.get("teks", "")), 18, UI.KAIN, false)
 	isi.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	kotak.add_child(isi)
@@ -915,16 +940,16 @@ func _contoh_dasar() -> void:
 	_foto = true
 	Online.username = "pemain_a"
 	teman = [
-		{"username": "garuda_muda", "online": true},
-		{"username": "bintang_kecil", "online": true},
-		{"username": "kiper_kampung", "online": false},
+		{"username": "garuda_muda", "online": true, "platform": "pc"},
+		{"username": "bintang_kecil", "online": true, "platform": "mobile"},
+		{"username": "kiper_kampung", "online": false, "platform": ""},
 	]
-	undangan_masuk = [{"username": "sayap_kiri"}]
+	undangan_masuk = [{"username": "sayap_kiri", "platform": "mobile"}]
 	undangan_keluar = [{"username": "pivo_muda"}]
 	chat_teman = {"garuda_muda": [
-		{"id": "foto1", "username": "garuda_muda", "teks": "Halo, nanti main bareng lagi ya", "sistem": false},
-		{"id": "foto2", "username": "pemain_a", "teks": "Ayo, aku buat ruangnya lalu undang kamu", "sistem": false},
-		{"id": "foto3", "username": "garuda_muda", "teks": "Siap, aku online sekarang", "sistem": false},
+		{"id": "foto1", "username": "garuda_muda", "platform": "pc", "teks": "Halo, nanti main bareng lagi ya", "sistem": false},
+		{"id": "foto2", "username": "pemain_a", "platform": "mobile", "teks": "Ayo, aku buat ruangnya lalu undang kamu", "sistem": false},
+		{"id": "foto3", "username": "garuda_muda", "platform": "pc", "teks": "Siap, aku online sekarang", "sistem": false},
 	]}
 	status = "Tersambung. Jaga kata kata ya."
 	status_teman = "Undang teman pakai username yang kamu kenal."
@@ -933,9 +958,9 @@ func contoh_untuk_foto() -> void:
 	_contoh_dasar()
 	mode = "global"
 	pesan = [
-		{"id": "foto1", "username": "garuda_muda", "teks": "Halo semua, ada yang mau main ruang kode?", "sistem": false},
-		{"id": "foto2", "username": "pemain_a", "teks": "Ayo, aku buat ruangnya. Kode aku kirim ke teman sekelas saja.", "sistem": false},
-		{"id": "foto3", "username": "bintang_kecil", "teks": "Gol terakhir tadi keren banget", "sistem": false},
+		{"id": "foto1", "username": "garuda_muda", "platform": "pc", "teks": "Halo semua, ada yang mau main ruang kode?", "sistem": false},
+		{"id": "foto2", "username": "pemain_a", "platform": "mobile", "teks": "Ayo, aku buat ruangnya. Kode aku kirim ke teman sekelas saja.", "sistem": false},
+		{"id": "foto3", "username": "bintang_kecil", "platform": "mobile", "teks": "Gol terakhir tadi keren banget", "sistem": false},
 		{"id": "", "username": "", "teks": teks_pemberitahuan("chat_ditahan", {}), "sistem": true},
 	]
 	buka()
@@ -955,7 +980,7 @@ func contoh_undangan_untuk_foto() -> void:
 	_contoh_dasar()
 	tutup()
 	bilah_tampil(true)
-	_undangan_ruang = [{"id": "foto", "dari": "garuda_muda",
+	_undangan_ruang = [{"id": "foto", "dari": "garuda_muda", "platform": "pc",
 		"kedaluwarsa": int(Time.get_unix_time_from_system() * 1000.0) + 3600000}]
 	_segar_kartu()
 	_segar_bilah()

@@ -191,6 +191,11 @@ export async function createApp(overrides = {}) {
   const blockCache = new Map(); // accountId -> Set id yang diblokirnya
   const roomInvites = new Map(); // id -> undangan ruang, hanya di memori
   const friendHistory = new Map(); // kunci pasangan -> pesan teman terakhir
+  // Ranked dipisah per platform, aturan tetap IHSAN: PC hanya ketemu PC,
+  // mobile hanya ketemu mobile. Antreannya dua, tidak pernah dicampur.
+  // Ruang teman dan undang teman tetap boleh lintas platform.
+  const rankedQueues = { pc: [], mobile: [] }; // [{accountId, username, platform, sejak}]
+  const rankedMatches = new Map(); // accountId -> {code, roomToken, role, lawan, kedaluwarsa}
 
   function bumpFailure(key, max, windowMs) {
     const now = Date.now();
@@ -293,14 +298,20 @@ export async function createApp(overrides = {}) {
     });
   }
 
-  async function newSession(accountId) {
+  // Platform melekat pada sesi akun yang masuk: klien menyebutkannya
+  // sekali saat masuk, server menyimpannya di sesi dan hanya meneruskan
+  // platform sesi itu. Klien tidak bisa mengklaim platform orang lain
+  // karena tidak ada jalur yang menerima platform untuk akun lain.
+  const platformSah = (v) => (v === "pc" ? "pc" : "mobile");
+  async function newSession(accountId, platform) {
     const token = randomBytes(32).toString("base64url");
     const now = Date.now();
+    const plat = platformSah(platform);
     await store.createSession({
-      tokenHash: sha256(token), accountId,
+      tokenHash: sha256(token), accountId, platform: plat,
       expiresAt: now + cfg.sessionTtlMs, createdAt: now,
     });
-    return { sessionToken: token, expiresAt: now + cfg.sessionTtlMs };
+    return { sessionToken: token, expiresAt: now + cfg.sessionTtlMs, platform: plat };
   }
   async function authAccount(req) {
     const h = req.headers.authorization || "";
@@ -311,7 +322,7 @@ export async function createApp(overrides = {}) {
     if (!s || s.expiresAt < Date.now()) return null;
     const account = await store.getAccountById(s.accountId);
     if (!account || account.disabled) return null;
-    return { account, tokenHash: s.tokenHash };
+    return { account, tokenHash: s.tokenHash, platform: platformSah(s.platform) };
   }
 
   function closeRoom(room, reason) {
@@ -362,7 +373,7 @@ export async function createApp(overrides = {}) {
   // laju, pengulangan, dan bisu otomatis sama di dua duanya. Pesan kena
   // saringan tidak diteruskan dan tidak disimpan; pengirim hanya menerima
   // pemberitahuan generik tanpa kata atau pola yang kena.
-  async function prosesChat(account, teksMentah, ruang) {
+  async function prosesChat(account, teksMentah, ruang, platform) {
     const kini = Date.now();
     if (!account.emailVerified || account.disabled) return { type: "chat_ditahan" };
     if (account.mutedUntil && account.mutedUntil > kini)
@@ -403,7 +414,7 @@ export async function createApp(overrides = {}) {
     st.lastKeyAt = kini;
     const msg = {
       id: randomBytes(8).toString("hex"), accountId: account.id,
-      username: account.username, teks, waktu: kini, ruang,
+      username: account.username, platform: platformSah(platform), teks, waktu: kini, ruang,
     };
     chatMessages.set(msg.id, msg);
     while (chatMessages.size > cfg.chatMessageMapMax)
@@ -415,7 +426,7 @@ export async function createApp(overrides = {}) {
     return { type: "chat_terkirim", id: msg.id, msg };
   }
   const pesanPublik = (m) => ({
-    type: "chat", id: m.id, username: m.username, teks: m.teks,
+    type: "chat", id: m.id, username: m.username, platform: platformSah(m.platform), teks: m.teks,
     waktu: m.waktu, ruang: m.ruang,
   });
   async function siarkanChat(msg) {
@@ -434,6 +445,11 @@ export async function createApp(overrides = {}) {
     for (const c of chatConns) if (c.accountId === accountId && !c.conn.closed) return true;
     return false;
   };
+  const platformAkun = (accountId) => {
+    for (const c of chatConns)
+      if (c.accountId === accountId && !c.conn.closed) return platformSah(c.platform);
+    return "";
+  };
   function kirimKeAkun(accountId, obj) {
     for (const c of [...chatConns])
       if (c.accountId === accountId && !c.conn.closed)
@@ -450,11 +466,11 @@ export async function createApp(overrides = {}) {
       const lain = await store.getAccountById(lainId);
       if (!lain || lain.disabled) continue;
       if (f.status === "accepted")
-        teman.push({ username: lain.username, online: akunOnline(lainId) });
+        teman.push({ username: lain.username, online: akunOnline(lainId), platform: platformAkun(lainId) });
       else if (f.requestedBy === account.id)
         undanganKeluar.push({ username: lain.username });
       else
-        undanganMasuk.push({ username: lain.username });
+        undanganMasuk.push({ username: lain.username, platform: platformAkun(lainId) });
     }
     const urut = (x, y) => x.username.localeCompare(y.username);
     return { teman: teman.sort(urut), undanganMasuk: undanganMasuk.sort(urut),
@@ -468,11 +484,11 @@ export async function createApp(overrides = {}) {
       if ((u.fromId === a && u.toId === b) || (u.fromId === b && u.toId === a))
         roomInvites.delete(id);
   }
-  async function kabariStatusTeman(account, online) {
+  async function kabariStatusTeman(account, online, platform) {
     for (const f of await store.listFriendships(account.id)) {
       if (f.status !== "accepted") continue;
       const lainId = f.aId === account.id ? f.bId : f.aId;
-      kirimKeAkun(lainId, { type: "teman_status", username: account.username, online });
+      kirimKeAkun(lainId, { type: "teman_status", username: account.username, online, platform: platformSah(platform) });
     }
   }
   function adminSah(req) {
@@ -483,6 +499,16 @@ export async function createApp(overrides = {}) {
     const benar = Buffer.from(sha256(cfg.adminToken), "hex");
     return timingSafeEqual(diberi, benar);
   }
+
+  // Lawan terlihat sebelum laga mulai: username dan platformnya, supaya
+  // pemain stik di PC tidak disangka pemain sentuh. Crossplay ruang
+  // teman tetap diizinkan, ini hanya penanda keadilan.
+  const pairedMsg = (room, side) => {
+    const lawan = room.host === side ? room.guest : room.host;
+    return { type: "paired", role: room.host === side ? "host" : "guest",
+      saya: { username: side.username || "", platform: platformSah(side.platform) },
+      lawan: lawan ? { username: lawan.username || "", platform: platformSah(lawan.platform) } : null };
+  };
 
   async function handle(req, res) {
     const url = new URL(req.url, "http://x");
@@ -535,7 +561,7 @@ export async function createApp(overrides = {}) {
         if (account.disabled) return fail(res, 403, "akun_dinonaktifkan");
         await store.updateAccount(account.id,
           { emailVerified: true, verifyCodeHash: null, verifyExpiresAt: null });
-        return send(res, 200, { username, emailVerified: true, ...(await newSession(account.id)) });
+        return send(res, 200, { username, emailVerified: true, ...(await newSession(account.id, b.platform)) });
       }
 
       if (method === "POST" && path === "/v1/auth/resend-verification") {
@@ -573,7 +599,7 @@ export async function createApp(overrides = {}) {
         await store.deleteSessionsForAccount(account.id);
         tutupChatAkun(account.id);
         clearFailures("acct:" + sha256(account.username).slice(0, 32));
-        return send(res, 200, { username: account.username, ...(await newSession(account.id)) });
+        return send(res, 200, { username: account.username, ...(await newSession(account.id, b.platform)) });
       }
 
       if (method === "POST" && path === "/v1/auth/login") {
@@ -597,7 +623,7 @@ export async function createApp(overrides = {}) {
         clearFailures(acctKey);
         if (!account.emailVerified) return fail(res, 403, "email_belum_terverifikasi");
         if (account.disabled) return fail(res, 403, "akun_dinonaktifkan");
-        return send(res, 200, { username, ...(await newSession(account.id)) });
+        return send(res, 200, { username, ...(await newSession(account.id, b.platform)) });
       }
 
       // Alat admin IHSAN: hanya dengan token admin dari variabel
@@ -673,7 +699,7 @@ export async function createApp(overrides = {}) {
         return send(res, 200, { ok: true });
       }
       if (method === "GET" && path === "/v1/me")
-        return send(res, 200, { username: account.username, emailVerified: account.emailVerified, createdAt: account.createdAt });
+        return send(res, 200, { username: account.username, emailVerified: account.emailVerified, createdAt: account.createdAt, platform: auth.platform });
 
       if (method === "GET" && path === "/v1/save") {
         const row = await store.getSave(account.id);
@@ -791,12 +817,12 @@ export async function createApp(overrides = {}) {
         if (lama) {
           // Dia sudah mengundangmu lebih dulu: undanganmu berarti terima.
           await store.putFriendship({ ...lama, status: "accepted", updatedAt: kini });
-          kirimKeAkun(target.id, { type: "undangan_teman_dijawab", username: account.username, terima: true });
+          kirimKeAkun(target.id, { type: "undangan_teman_dijawab", username: account.username, platform: auth.platform, terima: true });
           return send(res, 200, { ok: true, status: "teman" });
         }
         await store.putFriendship({ aId, bId, requestedBy: account.id,
           status: "pending", createdAt: kini, updatedAt: kini });
-        kirimKeAkun(target.id, { type: "undangan_teman", dari: account.username });
+        kirimKeAkun(target.id, { type: "undangan_teman", dari: account.username, platform: auth.platform });
         return send(res, 200, { ok: true, status: "menunggu" });
       }
       if (method === "POST" && path === "/v1/friends/respond") {
@@ -813,7 +839,7 @@ export async function createApp(overrides = {}) {
           putusSisaHubungan(account.id, target.id);
         }
         kirimKeAkun(target.id, { type: "undangan_teman_dijawab",
-          username: account.username, terima: b.terima === true });
+          username: account.username, platform: auth.platform, terima: b.terima === true });
         return send(res, 200, { ok: true });
       }
       if (method === "POST" && path === "/v1/friends/remove") {
@@ -848,11 +874,11 @@ export async function createApp(overrides = {}) {
         for (const [id, u] of [...roomInvites])
           if (u.fromId === account.id && u.toId === target.id) roomInvites.delete(id);
         const undangan = { id: randomBytes(8).toString("hex"), fromId: account.id,
-          fromUsername: account.username, toId: target.id, code,
+          fromUsername: account.username, fromPlatform: auth.platform, toId: target.id, code,
           expiresAt: Date.now() + cfg.roomInviteTtlMs };
         roomInvites.set(undangan.id, undangan);
         kirimKeAkun(target.id, { type: "undangan_ruang", id: undangan.id,
-          dari: account.username, kedaluwarsa: undangan.expiresAt });
+          dari: account.username, platform: undangan.fromPlatform, kedaluwarsa: undangan.expiresAt });
         return send(res, 200, { ok: true, id: undangan.id, kedaluwarsa: undangan.expiresAt });
       }
       if (method === "POST" && path === "/v1/rooms/invite/respond") {
@@ -864,7 +890,7 @@ export async function createApp(overrides = {}) {
         }
         roomInvites.delete(undangan.id);
         kirimKeAkun(undangan.fromId, { type: "undangan_ruang_dijawab",
-          username: account.username, terima: b.terima === true });
+          username: account.username, platform: auth.platform, terima: b.terima === true });
         if (b.terima !== true) return send(res, 200, { ok: true });
         const room = rooms.get(undangan.code);
         if (!room || room.guest || room.host.accountId !== undangan.fromId ||
@@ -873,6 +899,74 @@ export async function createApp(overrides = {}) {
             (await diblokirSalahSatu(account.id, undangan.fromId)))
           return fail(res, 404, "kode_tidak_ditemukan");
         return send(res, 200, { ok: true, code: undangan.code });
+      }
+
+      // Antrean ranked: platform diambil dari sesi, bukan badan
+      // permintaan, jadi pemain tidak bisa mengaku platform lain untuk
+      // masuk antrean sebelah. Pasangan hanya dari antrean platform
+      // yang sama; yang menunggu di platform lain tidak pernah diambil.
+      if (method === "POST" && path === "/v1/ranked/queue") {
+        const b = await readBody(req, 4096);
+        const plat = auth.platform;
+        if (b.action === "leave") {
+          rankedQueues[plat] = rankedQueues[plat].filter((q) => q.accountId !== account.id);
+          return send(res, 200, { ok: true, status: "keluar", platform: plat });
+        }
+        const sudah = rankedMatches.get(account.id);
+        if (sudah && sudah.kedaluwarsa > Date.now())
+          return send(res, 200, { ok: true, status: "berpasangan", platform: plat, ...sudah });
+        rankedMatches.delete(account.id);
+        if (rankedQueues[plat].some((q) => q.accountId === account.id))
+          return send(res, 200, { ok: true, status: "menunggu", platform: plat,
+            antre: rankedQueues[plat].length });
+        // Cari penunggu platform sama yang tidak saling memblokir.
+        let lawan = null;
+        for (const q of rankedQueues[plat]) {
+          if (q.accountId === account.id) continue;
+          if (await diblokirSalahSatu(account.id, q.accountId)) continue;
+          lawan = q;
+          break;
+        }
+        if (!lawan) {
+          rankedQueues[plat].push({ accountId: account.id, username: account.username,
+            platform: plat, sejak: Date.now() });
+          return send(res, 200, { ok: true, status: "menunggu", platform: plat,
+            antre: rankedQueues[plat].length });
+        }
+        rankedQueues[plat] = rankedQueues[plat].filter((q) => q.accountId !== lawan.accountId);
+        // Pasangan ranked masuk ruang yang sama seperti ruang kode,
+        // penunggu jadi tuan rumah. Platform keduanya sama persis.
+        let code;
+        do { code = String(randomInt(0, 1_000_000)).padStart(6, "0"); } while (rooms.has(code));
+        const tokenTuan = randomBytes(32).toString("base64url");
+        const tokenTamu = randomBytes(32).toString("base64url");
+        const room = {
+          code, createdAt: Date.now(), pairedAt: Date.now(), closed: false, timer: null,
+          host: { accountId: lawan.accountId, username: lawan.username, platform: plat,
+            tokenHash: sha256(tokenTuan), conn: null },
+          guest: { accountId: account.id, username: account.username, platform: plat,
+            tokenHash: sha256(tokenTamu), conn: null },
+        };
+        rooms.set(code, room);
+        roomsByToken.set(room.host.tokenHash, room);
+        roomsByToken.set(room.guest.tokenHash, room);
+        armRoomTimer(room);
+        const kedaluwarsa = Date.now() + cfg.roomTtlMs;
+        rankedMatches.set(lawan.accountId, { code, roomToken: tokenTuan, role: "host",
+          lawan: { username: account.username, platform: plat }, kedaluwarsa });
+        const milikku = { code, roomToken: tokenTamu, role: "guest",
+          lawan: { username: lawan.username, platform: plat }, kedaluwarsa };
+        rankedMatches.set(account.id, milikku);
+        return send(res, 200, { ok: true, status: "berpasangan", platform: plat, ...milikku });
+      }
+      if (method === "GET" && path === "/v1/ranked/queue") {
+        const plat = auth.platform;
+        const sudah = rankedMatches.get(account.id);
+        if (sudah && sudah.kedaluwarsa > Date.now())
+          return send(res, 200, { ok: true, status: "berpasangan", platform: plat, ...sudah });
+        const menunggu = rankedQueues[plat].some((q) => q.accountId === account.id);
+        return send(res, 200, { ok: true, status: menunggu ? "menunggu" : "keluar",
+          platform: plat, antre: rankedQueues[plat].length });
       }
 
       if (method === "POST" && path === "/v1/rooms") {
@@ -884,13 +978,13 @@ export async function createApp(overrides = {}) {
         const roomToken = randomBytes(32).toString("base64url");
         const room = {
           code, createdAt: Date.now(), pairedAt: null, closed: false, timer: null,
-          host: { accountId: account.id, tokenHash: sha256(roomToken), conn: null },
+          host: { accountId: account.id, username: account.username, platform: auth.platform, tokenHash: sha256(roomToken), conn: null },
           guest: null,
         };
         rooms.set(code, room);
         roomsByToken.set(room.host.tokenHash, room);
         armRoomTimer(room);
-        return send(res, 201, { code, roomToken, role: "host", expiresAt: room.createdAt + cfg.roomTtlMs });
+        return send(res, 201, { code, roomToken, role: "host", platform: auth.platform, expiresAt: room.createdAt + cfg.roomTtlMs });
       }
 
       if (method === "POST" && path === "/v1/rooms/join") {
@@ -913,14 +1007,15 @@ export async function createApp(overrides = {}) {
         const existing = accountInRoom(account.id);
         if (existing) closeRoom(existing, "room_closed");
         const roomToken = randomBytes(32).toString("base64url");
-        room.guest = { accountId: account.id, tokenHash: sha256(roomToken), conn: null };
+        room.guest = { accountId: account.id, username: account.username, platform: auth.platform, tokenHash: sha256(roomToken), conn: null };
         room.pairedAt = Date.now();
         roomsByToken.set(room.guest.tokenHash, room);
         armRoomTimer(room);
         for (const side of [room.host, room.guest])
           if (side.conn && !side.conn.closed)
-            side.conn.sendText(JSON.stringify({ type: "paired", role: side === room.host ? "host" : "guest" }));
-        return send(res, 200, { roomToken, role: "guest" });
+            side.conn.sendText(JSON.stringify(pairedMsg(room, side)));
+        return send(res, 200, { roomToken, role: "guest", platform: auth.platform,
+          lawan: { username: room.host.username, platform: room.host.platform } });
       }
 
       if (method === "POST" && path === "/v1/account/delete") {
@@ -988,7 +1083,7 @@ export async function createApp(overrides = {}) {
             ? await store.getAccountById(sesi.accountId) : null;
           if (!akun || !akun.emailVerified || akun.disabled)
             return conn.close(1008, "auth gagal");
-          saya = { conn, accountId: akun.id, username: akun.username };
+          saya = { conn, accountId: akun.id, username: akun.username, platform: platformSah(sesi.platform) };
           chatConns.add(saya);
           clearTimeout(authTimerChat);
           const riwayat = [];
@@ -996,7 +1091,7 @@ export async function createApp(overrides = {}) {
             if (!(await diblokirSalahSatu(akun.id, m.accountId)))
               riwayat.push(pesanPublik(m));
           conn.sendText(JSON.stringify({ type: "riwayat", pesan: riwayat }));
-          kabariStatusTeman(akun, true);
+          kabariStatusTeman(akun, true, saya.platform);
           return;
         }
         if (msg.type === "ping") return conn.sendText(JSON.stringify({ type: "pong" }));
@@ -1018,15 +1113,15 @@ export async function createApp(overrides = {}) {
             return conn.sendText(JSON.stringify({ type: "chat_teman_ditolak", ke }));
           const akun = await store.getAccountById(saya.accountId);
           if (!akun) return conn.close(1008, "akun tidak ada");
-          const hasil = await prosesChat(akun, msg.teks, "teman");
+          const hasil = await prosesChat(akun, msg.teks, "teman", saya.platform);
           if (hasil.type !== "chat_terkirim")
             return conn.sendText(JSON.stringify({ ...hasil, ke }));
           const publik = { type: "chat_teman", id: hasil.msg.id,
-            dari: akun.username, ke: target.username,
+            dari: akun.username, platform: saya.platform, ke: target.username,
             teks: hasil.msg.teks, waktu: hasil.msg.waktu };
           const kunci = kunciPasangan(saya.accountId, target.id);
           const riwayatTeman = friendHistory.get(kunci) || [];
-          riwayatTeman.push({ id: hasil.msg.id, dari: akun.username,
+          riwayatTeman.push({ id: hasil.msg.id, dari: akun.username, platform: saya.platform,
             teks: hasil.msg.teks, waktu: hasil.msg.waktu });
           while (riwayatTeman.length > cfg.friendHistoryMax) riwayatTeman.shift();
           friendHistory.set(kunci, riwayatTeman);
@@ -1037,7 +1132,7 @@ export async function createApp(overrides = {}) {
         if (msg.type === "chat") {
           const akun = await store.getAccountById(saya.accountId);
           if (!akun) return conn.close(1008, "akun tidak ada");
-          const hasil = await prosesChat(akun, msg.teks, "global");
+          const hasil = await prosesChat(akun, msg.teks, "global", saya.platform);
           if (hasil.type !== "chat_terkirim")
             return conn.sendText(JSON.stringify(hasil));
           await siarkanChat(hasil.msg);
@@ -1054,7 +1149,7 @@ export async function createApp(overrides = {}) {
           chatConns.delete(saya);
           if (!akunOnline(saya.accountId))
             store.getAccountById(saya.accountId).then((akun) => {
-              if (akun) kabariStatusTeman(akun, false);
+              if (akun) kabariStatusTeman(akun, false, saya.platform);
             }).catch(() => {});
         }
       });
@@ -1100,10 +1195,18 @@ export async function createApp(overrides = {}) {
         side = found;
         side.conn = conn;
         const akunRuang = await store.getAccountById(side.accountId);
-        side.username = akunRuang ? akunRuang.username : "";
+        side.username = akunRuang ? akunRuang.username : side.username || "";
+        side.platform = platformSah(s.platform);
         clearTimeout(authTimer);
-        conn.sendText(JSON.stringify({ type: "hello", role: room.host === side ? "host" : "guest", paired: !!room.guest }));
-        if (room.guest) conn.sendText(JSON.stringify({ type: "paired", role: room.host === side ? "host" : "guest" }));
+        const lawanHello = room.host === side ? room.guest : room.host;
+        conn.sendText(JSON.stringify({ type: "hello", role: room.host === side ? "host" : "guest",
+          paired: !!room.guest,
+          saya: { username: side.username, platform: side.platform },
+          lawan: lawanHello ? { username: lawanHello.username || "", platform: platformSah(lawanHello.platform) } : null }));
+        if (room.guest) conn.sendText(JSON.stringify(pairedMsg(room, side)));
+        const pHello = peer();
+        if (room.guest && pHello?.conn && !pHello.conn.closed)
+          pHello.conn.sendText(JSON.stringify(pairedMsg(room, pHello)));
         return;
       }
       if (msg.type === "ping") return conn.sendText(JSON.stringify({ type: "pong" }));
@@ -1112,7 +1215,7 @@ export async function createApp(overrides = {}) {
         // sama dengan chat global. Tidak ada chat pribadi orang asing.
         const akun = await store.getAccountById(side.accountId);
         if (!akun) return conn.close(1008, "akun tidak ada");
-        const hasil = await prosesChat(akun, msg.teks, "ruang");
+        const hasil = await prosesChat(akun, msg.teks, "ruang", side.platform);
         if (hasil.type !== "chat_terkirim")
           return conn.sendText(JSON.stringify(hasil));
         conn.sendText(JSON.stringify({ type: "chat_terkirim", id: hasil.id }));

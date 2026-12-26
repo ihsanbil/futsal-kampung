@@ -245,6 +245,9 @@ test("buat ruang hanya sesudah masuk, gabung kode benar berpasangan, kode salah 
   const guest = await wsAuth(tokenB, join.json.roomToken);
   assert.equal((await guest.next()).text.type, "hello");
   assert.equal((await guest.next()).text.type, "paired");
+  const hostPaired = await host.next();
+  assert.equal(hostPaired.text.type, "paired");
+  assert.equal(hostPaired.text.lawan.username, "pemain_d");
   const potret = Buffer.alloc(201, 7);
   host.send(potret);
   assert.deepEqual((await guest.next()).binary, potret);

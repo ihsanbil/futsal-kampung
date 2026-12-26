@@ -333,7 +333,15 @@ func _sesudah_masuk(pesan: String) -> void:
 func _profil() -> void:
 	var v := _panel_form("Profil")
 	var r := Online.ringkasan(Data.isi_simpan())
-	v.add_child(tulisan(Online.username, 34, UI.KAIN, true))
+	var nama_baris := baris(8)
+	nama_baris.alignment = BoxContainer.ALIGNMENT_CENTER
+	var kind_saya := Online.ikon_platform(Online.platform_saya if Online.platform_saya != "" else Online.platform())
+	if kind_saya != "":
+		nama_baris.add_child(UI.icon(kind_saya, 34, UI.KAIN))
+	nama_baris.add_child(tulisan(Online.username, 34, UI.KAIN, true))
+	if kind_saya != "":
+		nama_baris.add_child(tulisan("main di " + Online.nama_platform(Online.platform_saya if Online.platform_saya != "" else Online.platform()), 18, UI.SAMAR))
+	v.add_child(nama_baris)
 	v.add_child(paragraf("Tim %s, level %d, koin %d, bintang %d" % [r["tim"], r["level"], r["koin"], r["bintang"]], 19, UI.SAMAR))
 	_status_label = paragraf(_teks_status(), 18, UI.KUNYIT)
 	v.add_child(_status_label)

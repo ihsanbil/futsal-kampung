@@ -414,3 +414,9 @@ resmi saat itu.
    memoderasi selain IHSAN, jam memeriksa laporan, dan usia minimum
    pemain chat. Fondasi teknisnya sudah jalan lokal, aturan mainnya belum
    diputuskan dan chat belum dibuka ke pemain sungguhan.
+
+## Platform PC dan mobile
+
+Keputusan IHSAN 26 Desember 2026: pemain PC dan pemain mobile dibedakan dengan ikon. Klien menyebut platformnya sekali saat masuk, server menyimpannya melekat pada sesi akun itu dan hanya meneruskan platform sesi tersebut bersama username di chat global, chat teman, daftar teman, kartu undangan, dan ruang. Klien tidak bisa mengklaim platform orang lain karena tidak ada jalur yang menerima platform untuk akun lain. Ikon PC dan HP tampil di samping username, dan profil akun menampilkan platform yang sedang dipakai.
+
+Crossplay diizinkan di ruang teman dan ruang kode: platform lawan terlihat sebelum laga mulai supaya adil, pemain stik atau papan ketik di PC tidak disangka pemain sentuh. Matchmaking dan peringkat dipisah per platform sebagai aturan tetap IHSAN 26 Desember 2026: pemain online PC dan mobile tidak bisa dipertemukan di ranked, PC hanya ketemu PC dan mobile hanya ketemu mobile, karena kontrol stik dan papan ketik beda rasa dengan sentuh. Aturan ini diterapkan di server, antrean ranked ada dua dan tidak pernah dicampur, platform diambil dari sesi akun bukan dari badan permintaan, dan tes server membuktikan PC dan mobile tidak pernah dipasangkan di ranked. Ruang teman dan undang teman tetap boleh lintas platform.

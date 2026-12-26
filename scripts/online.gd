@@ -36,6 +36,8 @@ var berkas_sesi := BERKAS_SESI   # tes memakai berkasnya sendiri
 var kunci_uji := ""             # hanya tes: kunci berkas sesi tetap
 
 var username := ""
+var platform_saya := ""   # platform sesi ini menurut server: pc atau mobile
+var platform_uji := ""    # hanya tes integrasi: memaksa platform klien kedua
 var keadaan_save := "belum_masuk"   # belum_masuk, server_belum_aktif, memeriksa, tersinkron, menunggu, mengunggah, bentrok, gagal, ditolak
 var pesan_save := ""
 var base_version := -1              # versi save server terakhir yang dipegang perangkat ini
@@ -115,6 +117,20 @@ func sudah_masuk() -> bool:
 ## pesan auth pertama WebSocket). Jangan dicatat, jangan dikirim ke lawan.
 func token_sesi() -> String:
 	return _token
+
+## Platform perangkat ini, dikirim sekali saat masuk dan melekat pada
+## sesi di server. Server yang meneruskannya ke pemain lain, klien tidak
+## bisa mengklaim platform orang lain.
+func platform() -> String:
+	if platform_uji != "":
+		return platform_uji
+	return "mobile" if OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios") else "pc"
+
+static func nama_platform(p: String) -> String:
+	return "PC" if p == "pc" else "HP" if p == "mobile" else ""
+
+static func ikon_platform(p: String) -> String:
+	return "pc" if p == "pc" else "hp" if p == "mobile" else ""
 
 func _save_lokal() -> Dictionary:
 	if ambil_save_lokal.is_valid():
@@ -258,7 +274,7 @@ func daftar(u: String, email: String, pin: String) -> Dictionary:
 
 func verifikasi(u: String, kode: String) -> Dictionary:
 	var r := await _minta(HTTPClient.METHOD_POST, "/v1/auth/verify",
-		{"username": u.strip_edges().to_lower(), "code": kode.strip_edges()})
+		{"username": u.strip_edges().to_lower(), "code": kode.strip_edges(), "platform": platform()})
 	if r["ok"]:
 		_pasang_sesi(r["data"])
 	return r
@@ -269,7 +285,7 @@ func kirim_ulang(u: String) -> Dictionary:
 
 func masuk(u: String, pin: String) -> Dictionary:
 	var r := await _minta(HTTPClient.METHOD_POST, "/v1/auth/login",
-		{"username": u.strip_edges().to_lower(), "pin": pin})
+		{"username": u.strip_edges().to_lower(), "pin": pin, "platform": platform()})
 	if r["ok"]:
 		_pasang_sesi(r["data"])
 	return r
@@ -280,7 +296,7 @@ func lupa(email: String) -> Dictionary:
 
 func reset(email: String, kode: String, pin_baru: String) -> Dictionary:
 	var r := await _minta(HTTPClient.METHOD_POST, "/v1/auth/reset",
-		{"email": email.strip_edges().to_lower(), "code": kode.strip_edges(), "newPin": pin_baru})
+		{"email": email.strip_edges().to_lower(), "code": kode.strip_edges(), "newPin": pin_baru, "platform": platform()})
 	if r["ok"]:
 		_pasang_sesi(r["data"])
 	return r
@@ -310,6 +326,17 @@ func hapus_akun(pin: String) -> Dictionary:
 
 func buat_ruang() -> Dictionary:
 	return await _minta(HTTPClient.METHOD_POST, "/v1/rooms", {}, true)
+
+## Antrean ranked dipisah per platform di server: PC hanya ketemu PC,
+## mobile hanya ketemu mobile. Platform diambil server dari sesi.
+func antre_ranked() -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/ranked/queue", {"action": "join"}, true)
+
+func keluar_antre_ranked() -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/ranked/queue", {"action": "leave"}, true)
+
+func status_ranked() -> Dictionary:
+	return await _minta(HTTPClient.METHOD_GET, "/v1/ranked/queue", {}, true)
 
 func gabung_ruang(kode: String) -> Dictionary:
 	return await _minta(HTTPClient.METHOD_POST, "/v1/rooms/join", {"code": kode.strip_edges()}, true)
@@ -406,6 +433,7 @@ func _pasang_sesi(data: Dictionary) -> void:
 		base_version = -1
 		_hash_sinkron = ""
 	username = u
+	platform_saya = String(data.get("platform", platform()))
 	_token = String(data.get("sessionToken", ""))
 	_kedaluwarsa = int(data.get("expiresAt", 0))
 	_simpan_sesi()
@@ -416,6 +444,7 @@ func _pasang_sesi(data: Dictionary) -> void:
 
 func _buang_sesi() -> void:
 	username = ""
+	platform_saya = ""
 	_token = ""
 	_kedaluwarsa = 0
 	base_version = -1

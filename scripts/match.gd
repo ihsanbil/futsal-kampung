@@ -549,9 +549,13 @@ func atur_kecepatan(i: int) -> void:
 func _lambat_sesaat(laju: float, lama: float) -> void:
 	Engine.time_scale = _tempo * laju
 	var lemah: WeakRef = weakref(self)
+	var gen := _generasi_tempo
 	get_tree().create_timer(lama, true, false, true).timeout.connect(func() -> void:
 		var laga = lemah.get_ref()
-		if laga != null and laga._generasi != 0 and laga._generasi == _generasi_tempo:
+		# generasi berubah berarti laga ini keluar atau diganti laga lain;
+		# laga otomatis yang beralih manual generasinya 0 tetapi tetap
+		# berhak memulihkan temponya selama belum ada yang mengambil alih
+		if laga != null and _generasi_tempo == gen:
 			Engine.time_scale = laga._tempo)
 
 ## Jam laga berjalan normal di semua tempo: dt fisika sudah dikali tempo, jadi dibagi lagi.

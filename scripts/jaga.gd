@@ -37,6 +37,8 @@ func _exit_tree() -> void:
 static func kuat(kartu: String, ram_gb: float) -> bool:
 	if ram_gb > 0.0 and ram_gb < 3.4:
 		return false
+	if kartu.to_lower().contains("apple"):    # iPhone/iPad: GPU Apple selalu sanggup Vulkan lewat MoltenVK
+		return true
 	var k := _kelas(kartu)
 	return k[1] >= 640 if k[0] == "adreno" else k[1] >= 310
 
@@ -44,6 +46,8 @@ static func kuat(kartu: String, ram_gb: float) -> bool:
 static func lemah(kartu: String, ram_gb: float) -> bool:
 	if ram_gb > 0.0 and ram_gb < 3.4:
 		return true
+	if kartu.to_lower().contains("apple"):
+		return false
 	var k := _kelas(kartu)
 	return k[1] < 612 if k[0] == "adreno" else k[1] < 57
 

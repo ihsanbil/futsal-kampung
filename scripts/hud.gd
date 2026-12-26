@@ -241,8 +241,8 @@ func show_msg(t: String, col := Color.WHITE, dur := 2.2) -> void:
 	_msg_t = dur
 
 ## Spanduk gol turun dari atas layar.
-func gol(tim: Dictionary, nama: String, no: int, geledek: bool, cara := "") -> void:
-	_gol = {"tim": tim, "nama": nama, "no": no, "geledek": geledek, "cara": cara}
+func gol(tim: Dictionary, nama: String, no: int, geledek: bool, cara := "", assist := "") -> void:
+	_gol = {"tim": tim, "nama": nama, "no": no, "geledek": geledek, "cara": cara, "assist": assist}
 	_gol_t = 0.0
 
 ## Terpal bergaris menutup layar; isi ditata ulang di baliknya, lalu terpal dibuka lagi.
@@ -959,7 +959,10 @@ func _pesan(kk: float) -> void:
 		var tim: Dictionary = _gol["tim"]
 		UI.gambar_spanduk(self, r, UI.KAIN, 12.0 * kk, _clock * 3.0, 200.0 * kk)
 		UI.tulis_judul(self, "GOL!" if not _gol["geledek"] else "GOL GELEDEK!", Vector2(r.position.x, y + (112.0 if not _gol["geledek"] else 98.0) * kk), w, int((96 if not _gol["geledek"] else 58) * kk), UI.KUNYIT if (tim["jersey"] as Color).get_luminance() > 0.6 else tim["jersey"])
-		_text("%d  %s   ·   %s" % [_gol["no"], _gol["nama"], String(_gol["cara"]).capitalize() if _gol["cara"] != "" and not _gol["geledek"] else tim["nama"]], Vector2(r.position.x, y + 158 * kk), int(25 * kk), UI.TINTA, HORIZONTAL_ALIGNMENT_CENTER, w, false)
+		var bawah := "%d  %s   ·   %s" % [_gol["no"], _gol["nama"], String(_gol["cara"]).capitalize() if _gol["cara"] != "" and not _gol["geledek"] else tim["nama"]]
+		if String(_gol.get("assist", "")) != "":
+			bawah += "   ·   Umpan %s" % _gol["assist"]
+		_text(bawah, Vector2(r.position.x, y + 158 * kk), int(25 * kk), UI.TINTA, HORIZONTAL_ALIGNMENT_CENTER, w, false)
 	elif _msg_t > 0.0:
 		var a := clampf(_msg_t / 0.3, 0.0, 1.0)
 		var sz := int((58 if _msg.length() > 9 else 84) * kk)

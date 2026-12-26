@@ -52,6 +52,9 @@ class Lapang extends Control:
 				if c[a].distance_to(c[b]) < size.x * 0.44:
 					draw_line(c[a], c[b], Color(UI.KUNYIT, 0.55), 2.0, true)
 
+## Warna tiap posisi, supaya kartu terbaca sekilas: kiper kuning, fixo biru, ala hijau, pivo merah.
+const WARNA_POSISI := [Color("ffd21a"), Color("3fa9f5"), Color("4be36a"), Color("4be36a"), Color("ff5a3c")]
+
 class Kartu extends Button:
 	var papan
 	var i := 0
@@ -73,8 +76,9 @@ class Kartu extends Button:
 	func segarkan() -> void:
 		var p: Dictionary = papan.pemain[i]
 		var ini: bool = papan.pilih == i
+		var wp: Color = WARNA_POSISI[int(p["posisi"])]
 		for k in ["normal", "hover", "pressed", "hover_pressed"]:
-			var g = Kaca.buat({"sudut": [7.0, 7.0, 7.0, 7.0], "atas": Color(0.07, 0.15, 0.23, 0.95), "bawah": Color(0.04, 0.09, 0.15, 0.95)})
+			var g = Kaca.buat({"sudut": [7.0, 7.0, 7.0, 7.0], "atas": Color(0.07, 0.15, 0.23, 0.95).lerp(wp, 0.28), "bawah": Color(0.04, 0.09, 0.15, 0.95).lerp(wp, 0.12), "tepi": Color(wp, 0.55), "tebal": 1.5})
 			if ini:
 				g.tepi = UI.EMAS if papan._siap_tukar else UI.KUNYIT
 				g.tebal = 2.5
@@ -88,8 +92,11 @@ class Kartu extends Button:
 	func _draw() -> void:
 		var p: Dictionary = papan.pemain[i]
 		var peran: int = i if i < 5 else int(p["posisi"])
-		draw_string(UI.JUDUL, Vector2(8, 27), Skuad.SINGKAT[int(p["posisi"])], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, UI.SAMAR)
-		draw_string(UI.JUDUL, Vector2(82, 33), str(Skuad.nilai(p, peran)), HORIZONTAL_ALIGNMENT_LEFT, -1, 27, UI.KAIN)
+		var wp: Color = WARNA_POSISI[int(p["posisi"])]
+		draw_rect(Rect2(6, 8, 30, 18), Color(wp, 0.9))
+		draw_string(UI.JUDUL, Vector2(6, 22), Skuad.SINGKAT[int(p["posisi"])], HORIZONTAL_ALIGNMENT_CENTER, 30, 14, UI.TINTA)
+		var nilai: int = Skuad.nilai(p, peran)
+		draw_string(UI.JUDUL, Vector2(80, 36), str(nilai), HORIZONTAL_ALIGNMENT_LEFT, -1, 32, UI.EMAS if nilai >= 80 else (UI.KAIN if nilai >= 65 else UI.SAMAR))
 		var s: float = papan.segar[i] if i < papan.segar.size() else 1.0
 		draw_rect(Rect2(8, 45, KW - 16, 3), Color(UI.GARIS, 0.5))
 		draw_rect(Rect2(8, 45, (KW - 16) * s, 3), UI.DAUN if s > 0.6 else (UI.EMAS if s > 0.35 else UI.CABAI))

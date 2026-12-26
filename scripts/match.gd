@@ -1038,7 +1038,7 @@ func _goal(team: int) -> void:
 		stats["salto"] += 1
 	log_goals.append("gol tim%d: %s, cara %s, kiper %s" % [team, _last_kick, cara, str(shot_eval.get(ball.shot_id, "tidak sempat"))])
 	celebrate_p = scorer
-	_nilai_gol(team, scorer)
+	var pemberi := _nilai_gol(team, scorer)
 	if kartu != null:
 		kartu.kebobolan(1 - team)
 	if ulangan != null:
@@ -1071,7 +1071,7 @@ func _goal(team: int) -> void:
 	daftar_gol.append([team, scorer.nama, menit()])
 	_komentari("gol", team, cara)
 	Mabar.kabar("gol", [team, ball.global_position, ball.linear_velocity, scorer.nama, scorer.number, _last_kind == "geledek", cara, semua.find(scorer), _t - _tembak_t])
-	hud.gol(teams[team], scorer.nama if scorer.nama != "" else hud.ROLE_NAMES[scorer.role], scorer.number, _last_kind == "geledek", cara)
+	hud.gol(teams[team], scorer.nama if scorer.nama != "" else hud.ROLE_NAMES[scorer.role], scorer.number, _last_kind == "geledek", cara, pemberi)
 
 ## Komentar di HP ini dan di HP teman. Tiap HP memilih kalimatnya sendiri, dari pihaknya sendiri.
 func _komentari(jenis: String, tim := -1, cara := "") -> void:
@@ -1135,13 +1135,17 @@ func _cek_tiang(_b: Node) -> void:
 		_komentari("tiang")
 		_getar(null, 0.7, 0.3, 0.18)
 
-func _nilai_gol(team: int, scorer) -> void:
+## Mengembalikan nama pemberi assist, kosong bila tidak ada.
+func _nilai_gol(team: int, scorer) -> String:
 	rapor.catat(scorer, "gol")
 	var o: Dictionary = _oper_akhir
+	var pemberi := ""
 	if not o.is_empty() and o["ke"] == scorer and o["p"] != scorer and _last_kicker == scorer and _tembak_t - o["t"] < 4.0:
 		rapor.catat(o["p"], "umpan_gol")
+		pemberi = o["p"].nama
 	for p in team_players[1 - team]:
 		rapor.catat(p, "bobol_kiper" if p.role == 0 else "bobol")
+	return pemberi
 
 func _efek_gol(team: int, pos: Vector3, laju: Vector3) -> void:
 	guncang = 1.0

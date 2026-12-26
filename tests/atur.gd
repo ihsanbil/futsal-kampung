@@ -126,7 +126,7 @@ func _pad_pes(m: Node) -> void:
 	await _dorong(JOY_AXIS_LEFT_X, 0.0)
 	# O: makin lama ditahan makin jauh jatuhnya
 	var jauh := []
-	for tahan in [14, 42]:
+	for tahan in [14, 54]:
 		_atur_laga(m, 0)
 		for r in [1, 2, 3]:
 			m.role_of(0, r).taruh(Vector3([0, 6.0, 9.0, 17.0][r], 0, [0, 3.0, -3.0, 1.0][r]), Vector3(1, 0, 0))

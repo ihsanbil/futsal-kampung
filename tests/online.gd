@@ -55,8 +55,9 @@ func _tes_pesan() -> void:
 		"galat masuk generik")
 	_cek(OnlineSkrip.pesan_galat("server_belum_aktif").contains("belum diaktifkan"),
 		"server belum aktif dikatakan jujur")
-	_cek(OnlineSkrip.pesan_galat("jaringan").contains("tetap bisa"),
-		"galat jaringan menyebut main tanpa akun tetap bisa")
+	_cek(OnlineSkrip.pesan_galat("jaringan").contains("Mode Online butuh internet")
+		and OnlineSkrip.pesan_galat("jaringan").contains("Mode Offline tetap bisa"),
+		"galat jaringan menjelaskan Online butuh internet, Offline tetap jalan")
 	_cek(OnlineSkrip.pesan_galat("kode_tidak_ditemukan").contains("kedaluwarsa"),
 		"kode ruang salah atau kedaluwarsa satu pesan generik")
 

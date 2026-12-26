@@ -89,7 +89,10 @@ func _profil() -> void:
 	# Teman dan akun sejajar ikon keluar dan atur, tidak menimpa pemain.
 	# Panel teman melebar dari kiri, jadi daftarnya tidak menabrak
 	# tombol utama beranda di tengah.
-	var ikon_baris := [["teman", "Teman", func() -> void: Chat.buka_teman()],
+	var ikon_baris := [["ganti", "Mode", func() -> void:
+			app.mode = ""
+			app.show_screen("awal")],
+		["teman", "Teman", func() -> void: Chat.buka_teman()],
 		["akun", "Akun", func() -> void: app.buka_akun("beranda")]]
 	for i in ikon_baris.size():
 		var it: Array = ikon_baris[i]

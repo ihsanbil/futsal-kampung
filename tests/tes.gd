@@ -21,6 +21,8 @@ func _ready() -> void:
 	_app = App.new()
 	add_child(_app)
 	await get_tree().create_timer(0.3).timeout
+	if not _tes_mode_awal():
+		return
 	# semua layar dengan semua tabnya
 	for l in [["karier", 4], ["mabar", 1], ["latihan", 5], ["tim", 7], ["orang", 5], ["transfer", 4], ["toko", 3], ["lemari", 4], ["atur", 1], ["grafis", 1], ["kontrol", 1], ["beranda", 1]]:
 		for i in l[1]:
@@ -47,6 +49,46 @@ func _ready() -> void:
 		_gagal("laga karier tidak dimulai")
 		return
 	print("TES: laga karier otomatis dimulai di ", _m().cfg.get("lapangan"))
+
+## Pilihan awal: Offline langsung beranda tanpa akun, Online wajib
+## masuk akun, sesi tersimpan memilih Online langsung beranda.
+func _tes_mode_awal() -> bool:
+	var username_lama := Online.username
+	var token_lama := Online._token
+	Online.username = ""
+	Online._token = ""
+	_app.mode = ""
+	_app.show_screen("awal")
+	if _app._last_screen != "awal":
+		_gagal("layar pertama bukan pilihan Offline atau Online")
+		return false
+	_app.pilih_offline()
+	if _app.mode != "offline" or _app._last_screen != "beranda":
+		_gagal("Mode Offline tidak langsung beranda")
+		return false
+	_app.mode = ""
+	_app.show_screen("awal")
+	_app.pilih_online()
+	if _app.mode != "online" or _app._last_screen != "akun":
+		_gagal("Mode Online belum masuk tidak diarahkan ke login")
+		return false
+	_app.show_screen("beranda")
+	if _app._last_screen != "akun":
+		_gagal("Mode Online belum masuk bisa lolos ke beranda")
+		return false
+	Online.username = "pemain_uji"
+	Online._token = "sesi-uji"
+	_app.mode = ""
+	_app.show_screen("awal")
+	_app.pilih_online()
+	if _app._last_screen != "beranda":
+		_gagal("sesi tersimpan memilih Online tidak langsung beranda")
+		return false
+	Online.username = username_lama
+	Online._token = token_lama
+	_app.pilih_offline()
+	print("TES: pilihan awal Offline langsung beranda, Online wajib masuk, sesi tersimpan langsung lanjut")
+	return true
 
 ## Kecepatan permainan ala PES: pengali tiap tingkat, jam laga tetap normal, mabar dipaksa normal.
 func _tes_tempo() -> bool:

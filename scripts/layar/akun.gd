@@ -12,19 +12,21 @@ func isi() -> void:
 	var a: Dictionary = app._akun
 	if Online.sudah_masuk() and a["langkah"] in ["masuk", "daftar", "verifikasi", "lupa", "reset"]:
 		a["langkah"] = "profil"
-	kepala("Akun online", _subjudul(), null, String(a.get("kembali", "beranda")))
+	kepala("Akun online", _subjudul(), null, String(a.get("kembali", "awal")))
 	_formulir()
 	_catatan()
 	petunjuk([["A", "Pilih"], ["B", "Kembali"]])
 	if not Online.status_berubah.is_connected(_segar_status):
 		Online.status_berubah.connect(_segar_status)
+	if not Online.sudah_masuk() and String(a.get("jaringan", "")) == "":
+		_cek_jaringan()
 
 func _subjudul() -> String:
 	if Online.server_belum_aktif():
 		return "Server belum diaktifkan"
 	if Online.sudah_masuk():
 		return "Masuk sebagai " + Online.username
-	return "Save awan dan ruang kode"
+	return "Mode Online wajib masuk akun"
 
 func _ke(langkah: String, pesan := "", galat := false) -> void:
 	app._akun["langkah"] = langkah
@@ -39,6 +41,37 @@ func _pesan(teks: String, galat := true) -> void:
 	if is_instance_valid(_pesan_label):
 		_pesan_label.text = teks
 		_pesan_label.add_theme_color_override("font_color", Color("ff8a70") if galat else UI.DAUN)
+
+## Periksa server bisa dihubungi. Tanpa internet, layar masuk
+## menjelaskan Mode Online butuh internet dan Offline tetap jalan.
+func _cek_jaringan() -> void:
+	if Online.server_belum_aktif():
+		return
+	app._akun["jaringan"] = "memeriksa"
+	var req := HTTPRequest.new()
+	req.timeout = 6.0
+	add_child(req)
+	var err := req.request(Online.server + "/healthz")
+	if err != OK:
+		req.queue_free()
+		app._akun["jaringan"] = "tidak"
+		if is_instance_valid(self):
+			ulang()
+		return
+	var jawab: Array = await req.request_completed
+	req.queue_free()
+	if not is_instance_valid(self):
+		return
+	app._akun["jaringan"] = "ada" if int(jawab[0]) == HTTPRequest.RESULT_SUCCESS \
+		and int(jawab[1]) >= 200 and int(jawab[1]) < 300 else "tidak"
+	ulang()
+
+func _galat(r: Dictionary) -> void:
+	if String(r["error"]) == "jaringan":
+		app._akun["jaringan"] = "tidak"
+		ulang()
+	else:
+		_pesan(Online.pesan_galat(String(r["error"])))
 
 func _sibuk(ya: bool) -> void:
 	app._akun["sibuk"] = ya
@@ -70,9 +103,17 @@ func _panel_form(judul: String) -> VBoxContainer:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	_form_v = v
 	if Online.server_belum_aktif():
-		var b := paragraf("Server belum aktif. Main biasa dan save di HP tetap bisa.", 17, Color("ffc545"))
+		var b := paragraf("Server belum aktif. Mode Offline tetap bisa dimainkan.", 17, Color("ffc545"))
 		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(b)
+	elif not Online.sudah_masuk() and String(app._akun.get("jaringan", "")) == "tidak":
+		var b := paragraf("Mode Online butuh internet untuk masuk atau daftar. Periksa koneksimu, atau main Mode Offline dulu, save di HP ini tetap aman.", 17, Color("ffc545"))
+		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(b)
+		var coba := UI.button("Coba lagi", UI.KUNYIT, Vector2(240, 52), 19)
+		coba.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		coba.pressed.connect(func() -> void: _cek_jaringan())
+		v.add_child(coba)
 	if String(app._akun.get("pesan", "")) != "":
 		_pesan_label = paragraf(String(app._akun["pesan"]), 18,
 			Color("ff8a70") if bool(app._akun.get("galat", false)) else UI.DAUN)
@@ -137,7 +178,7 @@ func _catatan() -> void:
 	if _form_v == null:
 		return
 	_form_v.add_child(garis())
-	var t := paragraf("Username jangan nama asli. Email hanya untuk verifikasi dan lupa PIN, tidak tampil ke pemain lain. Main tanpa akun tetap bisa.", 16, UI.SAMAR)
+	var t := paragraf("Username jangan nama asli. Email hanya untuk verifikasi dan lupa PIN, tidak tampil ke pemain lain. Save lokal Mode Offline diunggah sesudah kamu daftar dan verifikasi.", 16, UI.SAMAR)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_form_v.add_child(t)
 
@@ -183,7 +224,7 @@ func _kirim_masuk() -> void:
 	elif String(r["error"]) == "email_belum_terverifikasi":
 		_ke("verifikasi", Online.pesan_galat("email_belum_terverifikasi"), true)
 	else:
-		_pesan(Online.pesan_galat(String(r["error"])))
+		_galat(r)
 
 func _daftar() -> void:
 	var v := _panel_form("Daftar akun")
@@ -220,7 +261,7 @@ func _kirim_daftar() -> void:
 		else:
 			_ke("verifikasi", "Akun dibuat, tetapi surat kode belum terkirim dari server. Coba tombol Kirim ulang kode sebentar lagi.", true)
 	else:
-		_pesan(Online.pesan_galat(String(r["error"])))
+		_galat(r)
 
 func _verifikasi() -> void:
 	var v := _panel_form("Verifikasi email")
@@ -248,7 +289,7 @@ func _kirim_verifikasi() -> void:
 	if r["ok"]:
 		_sesudah_masuk("Email terverifikasi. Selamat datang, %s." % Online.username)
 	else:
-		_pesan(Online.pesan_galat(String(r["error"])))
+		_galat(r)
 
 func _kirim_ulang() -> void:
 	var u := _nilai("username").to_lower()
@@ -263,7 +304,7 @@ func _kirim_ulang() -> void:
 	if r["ok"]:
 		_pesan("Bila username itu terdaftar dan belum terverifikasi, kode baru dikirim ke emailnya. Tunggu semenit sebelum minta lagi.", false)
 	else:
-		_pesan(Online.pesan_galat(String(r["error"])))
+		_galat(r)
 
 func _lupa() -> void:
 	var v := _panel_form("Lupa PIN")
@@ -287,7 +328,7 @@ func _kirim_lupa() -> void:
 	if r["ok"]:
 		_ke("reset", "Bila email itu terdaftar, kode enam digit dikirim ke sana. Kode berlaku 15 menit.", false)
 	else:
-		_pesan(Online.pesan_galat(String(r["error"])))
+		_galat(r)
 
 func _reset() -> void:
 	var v := _panel_form("Atur PIN baru")
@@ -319,10 +360,16 @@ func _kirim_reset() -> void:
 	if r["ok"]:
 		_sesudah_masuk("PIN baru terpasang. Sesi perangkat lain sudah dicabut.")
 	else:
-		_pesan(Online.pesan_galat(String(r["error"])))
+		_galat(r)
 
 func _sesudah_masuk(pesan: String) -> void:
-	if String(app._akun.get("kembali", "")) == "mabar":
+	app.mode = "online"
+	app._akun["jaringan"] = "ada"
+	if String(app._akun.get("kembali", "")) == "awal":
+		app._akun["pesan"] = ""
+		app.show_screen("beranda")
+		app.toast(pesan)
+	elif String(app._akun.get("kembali", "")) == "mabar":
 		app._mabar["tab"] = 1
 		app._akun["pesan"] = ""
 		app.show_screen("mabar")
@@ -359,14 +406,24 @@ func _profil() -> void:
 	_dua(v, "Keluar", _tanya_keluar, "Keluar semua perangkat", _tanya_keluar_semua)
 	_kecil(v, "Hapus akun", func() -> void: _ke("hapus"), Color("ff8a70"))
 
+## Keluar akun kembali ke pilihan Mode Offline atau Mode Online.
+func _ke_awal(pesan: String) -> void:
+	app.mode = ""
+	app._akun["langkah"] = "masuk"
+	app._akun["jaringan"] = ""
+	app._akun["pesan"] = ""
+	app._akun["sibuk"] = false
+	app.show_screen("awal")
+	app.toast(pesan)
+
 func _tanya_keluar() -> void:
 	tanya("Keluar dari akun?", "Save di HP ini tetap ada. Kamu bisa masuk lagi kapan pun.", "Keluar",
 		func() -> void:
 			_sibuk(true)
 			var r := await Online.keluar()
 			if is_instance_valid(self):
-				_ke("masuk", "Sudah keluar dari perangkat ini." if r["ok"]
-					else "Sudah keluar dari perangkat ini. Server tidak terjangkau, jadi sesi di server berakhir sendiri nanti.", false))
+				_ke_awal("Sudah keluar dari perangkat ini." if r["ok"]
+					else "Sudah keluar dari perangkat ini. Server tidak terjangkau, jadi sesi di server berakhir sendiri nanti."))
 
 func _tanya_keluar_semua() -> void:
 	tanya("Keluar semua perangkat?", "Semua HP yang masuk akun ini akan dikeluarkan, termasuk HP ini.", "Keluar semua",
@@ -375,10 +432,10 @@ func _tanya_keluar_semua() -> void:
 			var r := await Online.keluar_semua()
 			if is_instance_valid(self):
 				if r["ok"]:
-					_ke("masuk", "Semua perangkat sudah dikeluarkan.", false)
+					_ke_awal("Semua perangkat sudah dikeluarkan.")
 				else:
 					_sibuk(false)
-					_pesan(Online.pesan_galat(String(r["error"]))))
+					_galat(r))
 
 func _ganti_pin() -> void:
 	var v := _panel_form("Ganti PIN")
@@ -401,11 +458,11 @@ func _kirim_ganti_pin() -> void:
 	if r["ok"]:
 		_ke("profil", "PIN diganti. Perangkat lain sudah dikeluarkan.", false)
 	else:
-		_pesan(Online.pesan_galat(String(r["error"])))
+		_galat(r)
 
 func _hapus() -> void:
 	var v := _panel_form("Hapus akun")
-	v.add_child(paragraf("Akun, email, sesi, dan save di server dihapus permanen dan tidak bisa dikembalikan. Save di HP ini tetap ada untuk main tanpa akun.", 18, Color("ff8a70")))
+	v.add_child(paragraf("Akun, email, sesi, dan save di server dihapus permanen dan tidak bisa dikembalikan. Save di HP ini tetap ada untuk Mode Offline.", 18, Color("ff8a70")))
 	_isian(v, "pin", "PIN untuk konfirmasi", "", 64, true)
 	_utama_form(v, "Hapus akun saya", _tanya_hapus)
 	_kecil(v, "Batal", func() -> void: _ke("profil"))
@@ -421,7 +478,7 @@ func _tanya_hapus() -> void:
 			var r := await Online.hapus_akun(pin)
 			if is_instance_valid(self):
 				if r["ok"]:
-					_ke("masuk", "Akun sudah dihapus. Save di HP ini tetap ada.", false)
+					_ke_awal("Akun sudah dihapus. Save di HP ini tetap ada untuk Mode Offline.")
 				else:
 					_sibuk(false)
-					_pesan(Online.pesan_galat(String(r["error"]))))
+					_galat(r))

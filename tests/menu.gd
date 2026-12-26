@@ -17,6 +17,7 @@ func _ready() -> void:
 	_contoh()
 	var app = App.new()
 	add_child(app)
+	app.mode = "offline"      # foto layar lama seperti sesudah memilih Mode Offline
 	var datar := OS.get_environment("DATAR") != ""      # tanpa latar 3D: jauh lebih cepat
 	get_viewport().disable_3d = true
 	for l in OS.get_environment("LAYAR").split(","):
@@ -59,9 +60,20 @@ func _ready() -> void:
 				app._mabar["langkah"] = ["", "cari", "tuan", "tamu"][langkah_mabar]
 			Mabar.ruang = {"192.168.1.7": {"nama": "Putra Cibening", "cocok": true, "t": 0}}
 			Mabar.teman_tim = Mabar.rapikan(Data.tim_laga(app.semua_tim()[9])) if a.size() > 2 else {}
+		if a[0] in ["awal", "masukonline", "tanpainternet"]:
+			Online.username = ""
+			Online._token = ""
+			app.mode = "" if a[0] == "awal" else "online"
+			app._akun["langkah"] = "masuk"
+			app._akun["kembali"] = "awal"
+			app._akun["username"] = "pemain_a"
+			app._akun["jaringan"] = "tidak" if a[0] == "tanpainternet" else "ada"
 		if a[0] == "akun":
 			var langkah_akun := ["masuk", "daftar", "verifikasi", "lupa", "reset", "profil", "ganti_pin", "hapus"]
 			app._akun["langkah"] = langkah_akun[int(a[1]) if a.size() > 1 else 0]
+			app._akun["kembali"] = "awal"
+			app._akun["jaringan"] = "ada"
+			app.mode = "online"
 			app._akun["username"] = "pemain_a"
 			app._akun["email"] = "pemain@contoh.id"
 			if app._akun["langkah"] in ["profil", "ganti_pin", "hapus"]:
@@ -80,19 +92,28 @@ func _ready() -> void:
 			app._akun["langkah"] = "profil"
 			app.show_screen("akun")
 			app.tampil_bentrok()
-		if a[0] == "aturan":
+		if a[0] == "awal":
+			app.show_screen("awal")
+		elif a[0] in ["masukonline", "tanpainternet"]:
+			app.show_screen("akun")
+		elif a[0] == "aturan":
+			app.mode = "online"
 			app.show_screen("beranda")
 			Chat.contoh_aturan_untuk_foto()
 		elif a[0] == "chat":
+			app.mode = "online"
 			app.show_screen("beranda")
 			Chat.contoh_untuk_foto()
 		elif a[0] == "teman":
+			app.mode = "online"
 			app.show_screen("beranda")
 			Chat.contoh_teman_untuk_foto()
 		elif a[0] == "chatteman":
+			app.mode = "online"
 			app.show_screen("beranda")
 			Chat.contoh_chat_teman_untuk_foto()
 		elif a[0] == "undangan":
+			app.mode = "online"
 			app.show_screen("beranda")
 			Chat.contoh_undangan_untuk_foto()
 		elif a[0] == "masuk":

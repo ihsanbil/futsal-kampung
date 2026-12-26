@@ -33,7 +33,7 @@ const LAPANGAN_NAMA := {"gang": "Gang sore", "gang_malam": "Gang malam", "gor": 
 const LATAR := preload("res://assets/menu/latar.jpg")
 const Panggung = preload("res://scripts/panggung.gd")
 const Skuad = preload("res://scripts/skuad.gd")
-const LAYAR := {"jalan": preload("res://scripts/layar/jalan.gd"), "beranda": preload("res://scripts/layar/beranda.gd"), "vs": preload("res://scripts/layar/vs.gd"), "susunan": preload("res://scripts/layar/susunan.gd"),
+const LAYAR := {"awal": preload("res://scripts/layar/awal.gd"), "jalan": preload("res://scripts/layar/jalan.gd"), "beranda": preload("res://scripts/layar/beranda.gd"), "vs": preload("res://scripts/layar/vs.gd"), "susunan": preload("res://scripts/layar/susunan.gd"),
 	"karier": preload("res://scripts/layar/turnamen.gd"), "latihan": preload("res://scripts/layar/latihan.gd"), "transfer": preload("res://scripts/layar/transfer.gd"), "toko": preload("res://scripts/layar/toko.gd"), "mabar": preload("res://scripts/layar/mabar.gd"), "akun": preload("res://scripts/layar/akun.gd"), "lemari": preload("res://scripts/layar/lemari.gd"), "legenda": preload("res://scripts/layar/legenda.gd"), "legenda_baru": preload("res://scripts/layar/legenda_baru.gd"), "tim": preload("res://scripts/layar/tim.gd"), "orang": preload("res://scripts/layar/orang.gd"),
 	"atur": preload("res://scripts/layar/atur.gd"), "kontrol": preload("res://scripts/layar/kontrol.gd"),
 	"stik": preload("res://scripts/layar/stik.gd"), "kenal": preload("res://scripts/layar/kenal.gd"), "grafis": preload("res://scripts/layar/grafis.gd"), "bunyi": preload("res://scripts/layar/bunyi.gd")}
@@ -66,7 +66,10 @@ var susunan_pilih := 4
 var _last_cfg := {}
 var _mabar := {"langkah": "", "jenis": 0, "lapangan": 0, "alamat": "", "tab": 0, "kode": "", "pesan": "", "sibuk": false, "chat": []}
 ## Layar akun online: langkah formulir dan isian yang bukan rahasia. PIN tidak pernah disimpan di sini.
-var _akun := {"langkah": "masuk", "username": "", "email": "", "pesan": "", "galat": false, "sibuk": false, "kembali": "beranda"}
+var _akun := {"langkah": "masuk", "username": "", "email": "", "pesan": "", "galat": false, "sibuk": false, "kembali": "awal", "jaringan": ""}
+## Pilihan cara main di awal: "" belum memilih, "offline" langsung
+## beranda tanpa akun, "online" wajib masuk akun sebelum beranda online.
+var mode := ""
 var _bentrok_menunggu := false
 var _mabar_cfg := {}
 var _orang := 4              # pemain yang sedang didandani di layar Tim
@@ -74,7 +77,7 @@ var dandan := {}             # {"tim", "i", "ke"}: pemain karier yang sedang did
 var _cam: Camera3D = null
 var _putar := 0.0
 var _seret := 0.0
-var _last_screen := "beranda"
+var _last_screen := "awal"
 var _dari_jalan := false      # tantangan, latihan, atau piala dibuka dari Perjalanan, jadi pulangnya ke sana
 
 func _ready() -> void:
@@ -103,7 +106,10 @@ func _ready() -> void:
 	Chat.undangan_ruang_diterima.connect(gabung_ruang_kode)
 	Online.bentrok_save.connect(_bentrok_save)
 	Online.sesi_berakhir.connect(func() -> void:
-		if _match == null:
+		if _match == null and mode == "online":
+			buka_akun("awal")
+			toast("Sesi akun berakhir. Masuk lagi untuk lanjut online.")
+		elif _match == null:
 			toast("Sesi akun berakhir. Masuk lagi dari Akun online."))
 	Online.save_dimuat.connect(func() -> void:
 		if _match == null and _last_screen in ["beranda", "akun"]:
@@ -114,7 +120,7 @@ func _ready() -> void:
 	Pad.asing.connect(func() -> void:
 		if _match == null:
 			toast("Stik baru. Kalau tombolnya terasa acak: Atur, Stik, Kenalkan stik"))
-	show_screen("beranda")
+	show_screen("awal")
 	if Jaga.pesan != "":
 		toast(Jaga.pesan)
 
@@ -143,11 +149,22 @@ func _mundur() -> void:
 	if _match != null:
 		if _match.state != "end":
 			_match.toggle_pause()
-	elif _last_screen != "beranda":
-		show_screen({"kamera": "atur", "tombol": "kontrol", "kenal": "stik", "orang": asal_dandan()}.get(_last_screen, "beranda"))
-	else:
+	elif _last_screen == "awal":
 		Data.simpan()
 		get_tree().quit()
+	elif _last_screen == "akun" and not Online.sudah_masuk():
+		if String(_akun.get("langkah", "masuk")) != "masuk":
+			_akun["langkah"] = "masuk"
+			_akun["pesan"] = ""
+			show_screen("akun")
+		else:
+			mode = ""
+			show_screen("awal")
+	elif _last_screen == "beranda":
+		mode = ""
+		show_screen("awal")
+	elif _last_screen != "beranda":
+		show_screen({"kamera": "atur", "tombol": "kontrol", "kenal": "stik", "orang": asal_dandan()}.get(_last_screen, "beranda"))
 
 func _process(dt: float) -> void:
 	if _match == null and _layer != null:
@@ -288,8 +305,28 @@ func toast(t: String) -> void:
 	_toast_t = 2.2
 	_toast.move_to_front()
 
+## Mode Offline: langsung beranda, main tanpa akun, save lokal.
+func pilih_offline() -> void:
+	mode = "offline"
+	show_screen("beranda")
+
+## Mode Online: wajib masuk akun sebelum beranda online. Sesi yang
+## tersimpan dan masih berlaku langsung lanjut tanpa login ulang,
+## termasuk saat internet sedang mati, sinkron menyusul.
+func pilih_online() -> void:
+	mode = "online"
+	if Online.sudah_masuk():
+		show_screen("beranda")
+	else:
+		buka_akun("awal")
+
 func show_screen(n: String) -> void:
-	Chat.bilah_tampil(n == "beranda")
+	if mode == "online" and not Online.sudah_masuk() and n not in ["akun", "awal"]:
+		_akun["kembali"] = "awal"
+		if String(_akun.get("langkah", "masuk")) == "profil":
+			_akun["langkah"] = "masuk"
+		n = "akun"
+	Chat.bilah_tampil(n == "beranda" and mode == "online")
 	get_tree().paused = false
 	if n != "mabar":
 		_mabar["langkah"] = ""
@@ -731,6 +768,8 @@ func _hasil_cepat(res: Dictionary) -> Dictionary:
 
 # ------------------------------------------------------------------ akun online
 func buka_akun(kembali := "beranda") -> void:
+	if kembali == "awal":
+		mode = "online"
 	_akun["kembali"] = kembali
 	_akun["langkah"] = "profil" if Online.sudah_masuk() else "masuk"
 	_akun["pesan"] = ""
@@ -1015,6 +1054,9 @@ func _sosmed(tinggi: float, warna: Color, garis: bool) -> HBoxContainer:
 
 # ------------------------------------------------------------------ pertandingan
 func start_match(cfg: Dictionary) -> void:
+	if mode == "online" and not Online.sudah_masuk():
+		buka_akun("awal")
+		return
 	_last_cfg = cfg
 	# level komputer; babak tantangan punya takaran sendiri, dan lawan teman tidak diubah
 	if cfg.get("mode", "laga") == "laga" and not cfg.has("babak") and int(cfg.get("berdua", {}).get("tim2", 0)) == 0 and (cfg.get("jaringan", "") == "" or (cfg["jaringan"] == "tuan" and cfg.get("tim_tamu", 1) == 0)) and (cfg.get("tim", []) as Array).size() > 1:

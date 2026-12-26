@@ -16,6 +16,20 @@ wajib asli terverifikasi kepemilikannya. Pemain harus aman: chat global dan
 chat ruang teman disaring server, tanpa chat pribadi antar orang asing,
 tanpa nama asli, tanpa nomor HP, tanpa tanggal lahir.
 
+## Pilihan awal: Mode Offline atau Mode Online
+
+Keputusan IHSAN 27 Desember 2026: layar pertama sesudah pembuka ada dua
+pilihan besar berikon. **Mode Offline** langsung beranda dan main tanpa
+akun, karier, liga, toko, dan laga jalan dengan save lokal di HP.
+**Mode Online** diarahkan ke login atau daftar, wajib masuk akun sebelum
+beranda online, chat, teman, Seru-seruan, dan Ranked. Pemain yang sesinya
+tersimpan dan masih berlaku memilih Online langsung lanjut tanpa login
+ulang. Keluar akun kembali ke pilihan Offline atau Online. Save lokal
+Mode Offline tetap bisa diunggah sesudah daftar dan verifikasi online,
+bentrok save ditanya memilih, tidak ditimpa diam diam. Tanpa internet,
+pilihan Online menjelaskan butuh internet untuk masuk atau daftar, Mode
+Offline tetap jalan.
+
 ## Dua mode online yang jelas berbeda
 
 Aturan tetap IHSAN 26 Desember 2026: mode online cuma dua, seru-seruan

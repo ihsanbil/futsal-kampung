@@ -5,8 +5,9 @@ extends Node
 ##
 ## Alamat server hanya satu konstanta di berkas ini. Server produksi live
 ## di Altare Singapore sejak 27 Desember 2026 dan pengirim kode Cloud Mail
-## khusus IHSAN lewat Resend. Main tanpa akun tetap bisa, save lokal tetap
-## jalan seperti biasa bila jaringan atau server sedang tidak terjangkau.
+## khusus IHSAN lewat Resend. Awal game pemain memilih Mode Offline
+## langsung beranda tanpa akun, atau Mode Online wajib masuk akun.
+## Save lokal Mode Offline diunggah sesudah daftar dan verifikasi.
 ##
 ## Token sesi tidak pernah ditulis ke log dan hanya dikirim ke server ini
 ## sebagai header Authorization atau pesan auth pertama WebSocket ruang.
@@ -185,9 +186,9 @@ static func pin_sah(p: String) -> bool:
 static func pesan_galat(kode: String) -> String:
 	match kode:
 		"server_belum_aktif":
-			return "Server online belum diaktifkan, jadi akun dan ruang kode belum bisa dipakai. Main biasa dan save di HP tetap bisa."
+			return "Server online belum diaktifkan, jadi Mode Online belum bisa dipakai. Mode Offline tetap bisa dimainkan."
 		"jaringan":
-			return "Server belum bisa dihubungi. Periksa internet lalu coba lagi. Main tanpa akun tetap bisa."
+			return "Mode Online butuh internet. Server belum bisa dihubungi, periksa koneksi lalu coba lagi. Mode Offline tetap bisa dimainkan."
 		"username_tidak_sah":
 			return "Username harus 3 sampai 20 karakter: huruf kecil, angka, atau garis bawah. Jangan pakai nama asli."
 		"email_tidak_sah":

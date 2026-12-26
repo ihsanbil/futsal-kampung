@@ -338,6 +338,27 @@ func keluar_antre_ranked() -> Dictionary:
 func status_ranked() -> Dictionary:
 	return await _minta(HTTPClient.METHOD_GET, "/v1/ranked/queue", {}, true)
 
+## Seru-seruan: cari lawan acak santai, boleh lintas platform PC dan
+## mobile, tanpa poin peringkat dan tanpa hukuman kalah.
+func antre_seru() -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/casual/queue", {"action": "join"}, true)
+
+func keluar_antre_seru() -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/casual/queue", {"action": "leave"}, true)
+
+func status_seru() -> Dictionary:
+	return await _minta(HTTPClient.METHOD_GET, "/v1/casual/queue", {}, true)
+
+## Poin dan tingkat ranked akun ini di platform yang sedang dipakai.
+func profil_ranked() -> Dictionary:
+	return await _minta(HTTPClient.METHOD_GET, "/v1/ranked/me", {}, true)
+
+## Laporkan pemenang laga ranked. Poin hanya berubah bila lawan
+## melaporkan pemenang yang sama.
+func lapor_hasil_ranked(kode: String, pemenang: String) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/ranked/result",
+		{"code": kode, "pemenang": pemenang}, true)
+
 func gabung_ruang(kode: String) -> Dictionary:
 	return await _minta(HTTPClient.METHOD_POST, "/v1/rooms/join", {"code": kode.strip_edges()}, true)
 

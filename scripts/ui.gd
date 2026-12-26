@@ -99,7 +99,7 @@ static func ikon_untuk(t: String) -> String:
 		return ""
 	var aturan := [
 		["sembunyi", "mata_tutup"], ["lihat", "mata"], ["tayangan ulang", "kamera"],
-		["ranked", "piala"], ["chat dan teman", "chat"], ["chat global", "dunia"], ["chat", "chat"],
+		["seru-seruan", "dunia"], ["cari lawan santai", "cari"], ["ranked", "piala"], ["chat dan teman", "chat"], ["chat global", "dunia"], ["chat", "chat"],
 		["undang", "undang"], ["teman", "teman"], ["global", "dunia"],
 		["lapor", "lapor"], ["blokir", "blokir"], ["kirim", "kirim"],
 		["verifikasi", "surat"], ["kode verifikasi", "surat"], ["kirim ulang", "ulang"],

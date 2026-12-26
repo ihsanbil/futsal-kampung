@@ -13,6 +13,7 @@ var panas := false             # kartu bernuansa jingga
 var miring := 14.0
 var ukuran_gambar := 104.0
 var rendah := false            # gambar di pojok bawah, supaya tidak menimpa tulisan di kartu sempit
+var ikon := ""                # ikon gambar kode bila kartu tanpa gambar
 var huruf := 28                # besar huruf judul
 var isi_batang := -1.0         # 0 sampai 1: batang kemajuan di bawah
 
@@ -36,6 +37,9 @@ func _draw() -> void:
 	var x := miring + 24.0
 	var u := 32 if besar else huruf
 	var y := 42.0 if besar else 38.0
+	if gambar == null and ikon != "":
+		var uk := minf(size.y - 34.0, 46.0) if size.y > 90.0 else 26.0
+		UI.Ikon.draw(self, ikon, Vector2(size.x - miring - uk * 0.5 - 10, size.y - uk * 0.5 - 8), uk, Color(UI.KAIN, 0.9))
 	if gambar != null:
 		var r := gambar.get_size() * (ukuran_gambar / gambar.get_size().y)
 		draw_texture_rect(gambar, Rect2(Vector2(size.x - miring - r.x - 20, size.y - r.y - 8.0 if rendah else (size.y - r.y) * 0.5 + (12.0 if pita != "" else 0.0)), r), false)

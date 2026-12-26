@@ -152,6 +152,11 @@ func tab(nama: Array, kini: int, pilih: Callable, y := 92.0) -> void:
 	for i in nama.size():
 		var t := Button.new()
 		t.text = String(nama[i]).to_upper()
+		var kind_tab := UI.ikon_untuk(String(nama[i]))
+		if kind_tab != "":
+			var ic_tab := UI.icon(kind_tab, 26, UI.KAIN if i == kini else UI.SAMAR)
+			ic_tab.position = Vector2(10, 9)
+			t.add_child(ic_tab)
 		t.focus_mode = Control.FOCUS_NONE
 		t.add_to_group("pilihan")
 		t.custom_minimum_size = Vector2(0, 44)
@@ -161,7 +166,10 @@ func tab(nama: Array, kini: int, pilih: Callable, y := 92.0) -> void:
 			t.add_theme_color_override(k, UI.KAIN if i == kini else UI.SAMAR)
 		var g = Kaca.buat({"atas": Color(UI.KUNYIT, 0.10), "bawah": Color(UI.KUNYIT, 0.34), "tepi": Color(UI.KUNYIT, 0.0), "tebal": 0.0, "sudut": [0.0, 0.0, 0.0, 0.0], "miring": 8.0} if i == kini else {"atas": Color(0, 0, 0, 0), "bawah": Color(0, 0, 0, 0), "tebal": 0.0})
 		for k in ["normal", "hover", "pressed", "hover_pressed"]:
-			t.add_theme_stylebox_override(k, g.isian(20, 6))
+			var sb_tab = g.isian(20, 6)
+			if kind_tab != "":
+				sb_tab.content_margin_left = 44
+			t.add_theme_stylebox_override(k, sb_tab)
 		t.pressed.connect(func() -> void:
 			Suara.main("klik", 0.5)
 			pilih.call(i))
@@ -199,8 +207,16 @@ static func tombol_utama(t: String, sub: String, tekan: Callable, tinggi := 76.0
 			g.pijar = 0.0
 			g.bawah = g.atas
 		b.add_theme_stylebox_override(k[0], g)
+	var kind_utama := UI.ikon_untuk(t)
+	if kind_utama != "":
+		var ic_utama := UI.icon(kind_utama, 40, UI.KAIN)
+		ic_utama.position = Vector2(18, (tinggi - 40) * 0.5)
+		b.add_child(ic_utama)
+		b.resized.connect(func() -> void: ic_utama.position.y = (b.size.y - 40) * 0.5)
 	var v := kolom(-4)
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	if kind_utama != "":
+		v.offset_left = 52
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for x in [[t.to_upper(), 28, UI.KAIN, true], [sub, 16, UI.SAMAR, false]]:

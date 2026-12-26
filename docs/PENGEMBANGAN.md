@@ -56,3 +56,11 @@ Foto penonton dibuat oleh `tools/foto_warga.gd`. Ikon dibuat oleh `tools/bikin_i
 
 Setiap push ke `main` menjalankan GitHub Actions: Godot dipasang, tes pertandingan tanpa layar dijalankan,
 lalu APK dibuat. Kalau `config/version` di `project.godot` naik, rilis baru terbit dengan catatan dari `docs/RILIS.md`. APK di Releases ditandatangani dengan `android/debug.keystore`; versi Play Store memakai kunci terpisah.
+
+## Patokan ikon antarmuka
+
+Keputusan IHSAN 26 Desember 2026: biasakan pakai ikon. Aksi memakai ikon yang konsisten dengan gaya game, teks hanya label yang memang perlu dibaca. Tombol kecil teks polos melayang dilarang. Tombol besar utama boleh ikon plus teks, aksi yang sudah jelas dari gambarnya boleh ikon saja dengan keterangan singkat, aksi yang bisa membingungkan ikon plus label pendek. Pilihan murni seperti nama tim, tingkat, dan angka tidak diberi ikon karena teksnya sendiri isinya.
+
+Ikon digambar dengan kode di `scripts/icons.gd`, satu gaya garis dan bidang, jangan ambil ikon berhak cipta dari internet. Pemetaan teks aksi ke ikon satu tempat di `UI.ikon_untuk` pada `scripts/ui.gd`, dipakai `UI.button`, tombol utama, dan tab, supaya semua layar seragam. Ukuran sentuh tetap besar, ikon tidak gepeng dan tidak terpotong, keadaan tertekan dan mati harus terlihat beda.
+
+Platform pemain juga ditandai ikon: PC dan HP kecil di samping username di chat global, chat teman, daftar teman, kartu undangan, dan ruang. Platform melekat pada sesi akun di server, bukan klaim klien.

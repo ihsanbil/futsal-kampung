@@ -131,5 +131,80 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 			_poly(ci, c, s, [Vector2(-0.42, -0.36), Vector2(0.42, -0.36), Vector2(0.42, 0.18), Vector2(0.08, 0.18), Vector2(-0.18, 0.44), Vector2(-0.18, 0.18), Vector2(-0.42, 0.18)], col)
 			for x in [-0.2, 0.0, 0.2]:
 				ci.draw_circle(c + Vector2(x, -0.09) * s, 0.055 * s, Color("1d1a2b"))
+		"mata":
+			ci.draw_arc(c, 0.34 * s, PI * 0.08, PI * 0.92, 20, col, 0.09 * s, true)
+			ci.draw_arc(c, 0.34 * s, PI * 1.08, PI * 1.92, 20, col, 0.09 * s, true)
+			ci.draw_circle(c, 0.13 * s, col)
+		"mata_tutup":
+			ci.draw_arc(c, 0.34 * s, PI * 0.08, PI * 0.92, 20, col, 0.09 * s, true)
+			ci.draw_arc(c, 0.34 * s, PI * 1.08, PI * 1.92, 20, col, 0.09 * s, true)
+			ci.draw_circle(c, 0.13 * s, col)
+			_line(ci, c, s, [Vector2(-0.4, 0.4), Vector2(0.4, -0.4)], col, 0.1)
+		"surat":
+			ci.draw_rect(Rect2(c + Vector2(-0.44, -0.3) * s, Vector2(0.88, 0.6) * s), col, false, 0.09 * s)
+			_line(ci, c, s, [Vector2(-0.44, -0.3), Vector2(0.0, 0.08), Vector2(0.44, -0.3)], col, 0.09)
+		"kirim":
+			_poly(ci, c, s, [Vector2(-0.44, 0.02), Vector2(0.44, -0.4), Vector2(0.18, 0.42), Vector2(0.02, 0.14), Vector2(-0.44, 0.02)], col)
+			_line(ci, c, s, [Vector2(0.02, 0.14), Vector2(0.44, -0.4)], Color("1d1a2b"), 0.05)
+		"lapor":
+			_line(ci, c, s, [Vector2(-0.3, -0.44), Vector2(-0.3, 0.44)], col, 0.1)
+			_poly(ci, c, s, [Vector2(-0.24, -0.42), Vector2(0.42, -0.28), Vector2(-0.24, -0.1)], col)
+		"blokir":
+			ci.draw_arc(c, 0.36 * s, 0, TAU, 36, col, 0.1 * s, true)
+			_line(ci, c, s, [Vector2(-0.26, 0.26), Vector2(0.26, -0.26)], col, 0.1)
+		"tambah":
+			_line(ci, c, s, [Vector2(-0.34, 0.0), Vector2(0.34, 0.0)], col, 0.13)
+			_line(ci, c, s, [Vector2(0.0, -0.34), Vector2(0.0, 0.34)], col, 0.13)
+		"cek":
+			_line(ci, c, s, [Vector2(-0.38, 0.02), Vector2(-0.12, 0.3), Vector2(0.4, -0.34)], col, 0.14)
+		"undang":
+			ci.draw_circle(c + Vector2(-0.16, -0.2) * s, 0.17 * s, col)
+			_poly(ci, c, s, [Vector2(-0.48, 0.42), Vector2(-0.44, 0.12), Vector2(-0.3, 0.0), Vector2(-0.02, 0.0), Vector2(0.06, 0.12), Vector2(0.1, 0.42)], col)
+			_line(ci, c, s, [Vector2(0.2, 0.14), Vector2(0.44, 0.14)], col, 0.11)
+			_line(ci, c, s, [Vector2(0.32, 0.02), Vector2(0.32, 0.26)], col, 0.11)
+		"dunia":
+			ci.draw_arc(c, 0.38 * s, 0, TAU, 36, col, 0.08 * s, true)
+			ci.draw_arc(c, 0.38 * s, 0, TAU, 36, col, 0.05 * s, true)
+			_line(ci, c, s, [Vector2(-0.38, 0.0), Vector2(0.38, 0.0)], col, 0.06)
+			for q in [-0.18, 0.18]:
+				ci.draw_arc(c + Vector2(q, 0) * s, 0.2 * s, -PI * 0.5, PI * 0.5, 16, col, 0.05 * s, true)
+		"sampah":
+			_line(ci, c, s, [Vector2(-0.38, -0.28), Vector2(0.38, -0.28)], col, 0.1)
+			_line(ci, c, s, [Vector2(-0.14, -0.42), Vector2(0.14, -0.42)], col, 0.1)
+			_poly(ci, c, s, [Vector2(-0.3, -0.18), Vector2(0.3, -0.18), Vector2(0.24, 0.42), Vector2(-0.24, 0.42)], col)
+		"simpan":
+			ci.draw_arc(c + Vector2(0, 0.08) * s, 0.3 * s, PI, TAU, 24, col, 0.1 * s, true)
+			_line(ci, c, s, [Vector2(-0.3, 0.08), Vector2(-0.3, 0.3), Vector2(0.34, 0.3), Vector2(0.34, 0.08)], col, 0.1)
+			_line(ci, c, s, [Vector2(0.02, -0.42), Vector2(0.02, -0.02)], col, 0.11)
+			_poly(ci, c, s, [Vector2(-0.16, -0.16), Vector2(0.2, -0.16), Vector2(0.02, 0.04)], col)
+		"unduh":
+			_line(ci, c, s, [Vector2(0.0, -0.42), Vector2(0.0, 0.14)], col, 0.12)
+			_poly(ci, c, s, [Vector2(-0.2, 0.0), Vector2(0.2, 0.0), Vector2(0.0, 0.26)], col)
+			_line(ci, c, s, [Vector2(-0.36, 0.4), Vector2(0.36, 0.4)], col, 0.1)
+		"cari":
+			ci.draw_arc(c + Vector2(-0.1, -0.1) * s, 0.26 * s, 0, TAU, 32, col, 0.1 * s, true)
+			_line(ci, c, s, [Vector2(0.1, 0.1), Vector2(0.4, 0.4)], col, 0.12)
+		"wifi":
+			for i in 3:
+				ci.draw_arc(c + Vector2(0, 0.3) * s, (0.16 + i * 0.15) * s, -PI * 0.78, -PI * 0.22, 20, col, 0.09 * s, true)
+			ci.draw_circle(c + Vector2(0, 0.3) * s, 0.07 * s, col)
+		"kode":
+			for x in [-0.18, 0.14]:
+				_line(ci, c, s, [Vector2(x + 0.06, -0.4), Vector2(x - 0.06, 0.4)], col, 0.1)
+			for y in [-0.14, 0.14]:
+				_line(ci, c, s, [Vector2(-0.42, y), Vector2(0.42, y)], col, 0.1)
+		"taktik":
+			ci.draw_rect(Rect2(c + Vector2(-0.4, -0.34) * s, Vector2(0.8, 0.68) * s), col, false, 0.07 * s)
+			_line(ci, c, s, [Vector2(0.0, -0.34), Vector2(0.0, 0.34)], col, 0.05)
+			ci.draw_arc(c, 0.14 * s, 0, TAU, 24, col, 0.05 * s, true)
+			ci.draw_circle(c + Vector2(-0.26, 0.14) * s, 0.06 * s, col)
+			ci.draw_circle(c + Vector2(0.26, -0.14) * s, 0.06 * s, col)
+		"pc":
+			ci.draw_rect(Rect2(c + Vector2(-0.44, -0.36) * s, Vector2(0.88, 0.56) * s), col, false, 0.09 * s)
+			_line(ci, c, s, [Vector2(0.0, 0.2), Vector2(0.0, 0.34)], col, 0.09)
+			_line(ci, c, s, [Vector2(-0.24, 0.4), Vector2(0.24, 0.4)], col, 0.09)
+		"hp":
+			ci.draw_rect(Rect2(c + Vector2(-0.22, -0.44) * s, Vector2(0.44, 0.88) * s), col, false, 0.09 * s)
+			_line(ci, c, s, [Vector2(-0.08, 0.32), Vector2(0.08, 0.32)], col, 0.07)
 		_:
 			ci.draw_circle(c, 0.3 * s, col)

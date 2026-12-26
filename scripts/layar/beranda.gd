@@ -28,15 +28,15 @@ func isi() -> void:
 	_karier(Rect2(TEPI + 340, y + 140, 312, 128))
 	_kartu(Rect2(TEPI, y + 280, 206, 122), {"judul": ["Tim saya"], "sub": "Seragam dan pemain", "gambar": load(G % "seragam"), "miring": 0.0, "ukuran_gambar": 46.0, "rendah": true}, app.show_screen.bind("tim"))
 	_kartu(Rect2(TEPI + 217, y + 280, 206, 122), {"judul": ["Latihan"], "sub": "Asah, lalu tantangan", "gambar": load(G % "kerucut"), "miring": 0.0, "ukuran_gambar": 46.0, "rendah": true}, app.show_screen.bind("latihan"))
-	_kartu(Rect2(TEPI + 434, y + 280, 207, 122), {"judul": ["Main bareng"], "sub": "WiFi atau kode online", "gambar": null, "miring": 0.0}, app.show_screen.bind("mabar"))
+	_kartu(Rect2(TEPI + 434, y + 280, 207, 122), {"judul": ["Main bareng"], "sub": "WiFi atau kode online", "gambar": null, "ikon": "teman", "miring": 0.0}, app.show_screen.bind("mabar"))
 	var siap := 0
 	Data.segarkan_misi()
 	for m in Data.misi.get("daftar", []):
 		siap += int(not m["diambil"] and int(m["progres"]) >= int(m["target"]))
-	_kartu(Rect2(TEPI, y + 414, 194, 62), {"judul": ["Misi & toko"], "huruf": 25, "miring": 0.0, "pita": "%d HADIAH" % siap if siap > 0 else "", "pita_warna": UI.EMAS}, app.show_screen.bind("toko"))
-	_kartu(Rect2(TEPI + 204, y + 414, 157, 62), {"judul": ["Turnamen"], "huruf": 25, "miring": 0.0}, app.show_screen.bind("karier"))
-	_kartu(Rect2(TEPI + 371, y + 414, 150, 62), {"judul": ["Transfer"], "huruf": 25, "miring": 0.0}, app.show_screen.bind("transfer"))
-	_kartu(Rect2(TEPI + 531, y + 414, 110, 62), {"judul": ["Piala"], "huruf": 25, "miring": 0.0}, app.show_screen.bind("lemari"))
+	_kartu(Rect2(TEPI, y + 414, 194, 62), {"judul": ["Misi & toko"], "ikon": "bintang", "huruf": 22, "miring": 0.0, "pita": "%d HADIAH" % siap if siap > 0 else "", "pita_warna": UI.EMAS}, app.show_screen.bind("toko"))
+	_kartu(Rect2(TEPI + 204, y + 414, 157, 62), {"judul": ["Turnamen"], "ikon": "piala", "huruf": 22, "miring": 0.0}, app.show_screen.bind("karier"))
+	_kartu(Rect2(TEPI + 371, y + 414, 150, 62), {"judul": ["Transfer"], "ikon": "ganti", "huruf": 22, "miring": 0.0}, app.show_screen.bind("transfer"))
+	_kartu(Rect2(TEPI + 531, y + 414, 110, 62), {"judul": ["Piala"], "ikon": "piala", "huruf": 22, "miring": 0.0}, app.show_screen.bind("lemari"))
 	_profil()
 	var kaki := baris(12)
 	kaki.add_child(tulisan("Bilhaqtech", 16, UI.SAMAR))
@@ -53,7 +53,7 @@ func _karier(r: Rect2) -> void:
 	if ada:
 		var l := Legenda.berikut()
 		sub = "%s, %s" % [Legenda.aku()["nama"], Legenda.timku()["nama"] if not l.is_empty() else "musim selesai"]
-	var k := _kartu(r, {"judul": ["Karier pemain"], "sub": sub, "gambar": null, "miring": 10.0, "panas": not ada, "pita": "" if ada else "BARU", "pita_warna": UI.DAUN}, app.buka_legenda)
+	var k := _kartu(r, {"judul": ["Karier pemain"], "sub": sub, "gambar": null, "ikon": "" if ada else "bintang", "miring": 10.0, "panas": not ada, "pita": "" if ada else "BARU", "pita_warna": UI.DAUN}, app.buka_legenda)
 	if ada:
 		var f: Control = app._wajah(Data.tim_laga(Legenda.timku()), int(Legenda.aku()["posisi"]), 62)
 		f.mouse_filter = Control.MOUSE_FILTER_IGNORE

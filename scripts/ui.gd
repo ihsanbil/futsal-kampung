@@ -87,6 +87,49 @@ static func _tombol_sb(col: Color, tekan: bool) -> StyleBox:
 		k.bawah = k.bawah.lightened(0.14)
 	return k.isian(10, 8)
 
+
+## Patokan ikon: aksi pakai ikon konsisten gaya game, teks hanya label
+## yang perlu dibaca. Tombol kecil teks polos melayang dilarang; tombol
+## besar utama boleh ikon plus teks. Pemetaan ini satu tempat supaya
+## semua layar seragam. Pilihan murni (nama tim, tingkat, angka) tidak
+## diberi ikon karena teksnya sendiri isinya.
+static func ikon_untuk(t: String) -> String:
+	var x := t.to_lower().strip_edges()
+	if x == "" or x in ["-", "+", "<", ">", "‹", "›"]:
+		return ""
+	var aturan := [
+		["sembunyi", "mata_tutup"], ["lihat", "mata"], ["tayangan ulang", "kamera"],
+		["ranked", "piala"], ["chat dan teman", "chat"], ["chat global", "dunia"], ["chat", "chat"],
+		["undang", "undang"], ["teman", "teman"], ["global", "dunia"],
+		["lapor", "lapor"], ["blokir", "blokir"], ["kirim", "kirim"],
+		["verifikasi", "surat"], ["kode verifikasi", "surat"], ["kirim ulang", "ulang"],
+		["lupa pin", "kunci"], ["ganti pin", "kunci"], ["pin baru", "kunci"],
+		["masuk / daftar", "akun"], ["daftar", "tambah"], ["masuk", "akun"],
+		["keluar", "keluar"], ["hapus", "sampah"], ["simpan", "simpan"],
+		["pilih save", "simpan"], ["pakai yang ini", "cek"], ["sinkron", "ulang"],
+		["ruang kode", "kode"], ["buat kode", "kode"], ["gabung", "teman"],
+		["batalkan ruang", "silang"], ["batal", "silang"], ["tolak", "silang"],
+		["terima", "cek"], ["tutup", "silang"], ["selesai", "cek"],
+		["kembali", "kembali"], ["nanti saja", "kembali"], ["ingat pin", "kunci"],
+		["sudah punya akun", "akun"], ["main lagi", "ulang"], ["mulai ulang", "ulang"],
+		["kembalikan awal", "ulang"], ["cari lagi", "cari"], ["cari", "cari"],
+		["buat", "tambah"], ["tambah", "tambah"], ["ambil", "unduh"],
+		["online", "dunia"], ["wifi", "wifi"], ["pakai", "cek"], ["tidak ada tombol", "silang"], ["tidak", "silang"],
+		["coba di lapangan", "main"], ["belajar gocekan", "gocek"],
+		["geser sendiri", "atur"], ["susunan lain", "ganti"], ["letak tombol", "atur"],
+		["taktik", "taktik"], ["kamera", "kamera"], ["atur", "atur"],
+		["ubah", "atur"], ["pensiun", "keluar"], ["bertahan", "sapu"],
+		["pindah", "ganti"], ["latih", "latihan"], ["incar", "bintang"],
+		["tawar", "ganti"], ["jual", "ganti"], ["beli", "tambah"],
+		["cap jejak", "bola"], ["jalur baru", "tambah"], ["kenal", "atur"],
+		["lewati", "terobos"], ["lanjut", "terobos"], ["kick off", "bola"],
+		["main", "main"], ["mulai", "main"], ["wifi", "wifi"], ["online", "dunia"],
+	]
+	for a in aturan:
+		if x.begins_with(a[0]) or (" " + a[0]) in (" " + x):
+			return a[1]
+	return ""
+
 ## KAIN atau putih: biasa. KUNYIT: terpilih atau disarankan. CABAI: tombol utama. REDUP: terkunci. Lainnya: warnanya sendiri.
 static func button(t: String, col: Color, size := Vector2(180, 64), font := 24) -> Button:
 	var b := Button.new()
@@ -101,11 +144,33 @@ static func button(t: String, col: Color, size := Vector2(180, 64), font := 24) 
 	b.add_theme_color_override("font_disabled_color", Color(KAIN, 0.4))
 	var biasa := _tombol_sb(col, false)
 	var tekan := _tombol_sb(col, true)
+	var mati := _tombol_sb(REDUP, false)
+	var kind := ikon_untuk(t)
+	if kind != "":
+		# Ikon di kiri, label bergeser lewat margin isi supaya tidak
+		# tertimpa ikon walau teks diganti sesudah tombol dibuat.
+		var geser := float(font) + 26.0
+		for sb in [biasa, tekan, mati]:
+			sb.content_margin_left = geser
+			if size.x > 0.0:
+				b.custom_minimum_size.x = size.x + geser - 10.0
+		var ic := IconDraw.new()
+		ic.kind = kind
+		ic.col = KAIN if col != REDUP else SAMAR
+		var uk := float(font) + 8.0
+		ic.custom_minimum_size = Vector2(uk, uk)
+		ic.size = Vector2(uk, uk)
+		ic.position = Vector2(12, maxf(4.0, (size.y - uk) * 0.5) if size.y > 0.0 else 8.0)
+		b.add_child(ic)
+		b.resized.connect(func() -> void:
+			ic.position.y = maxf(4.0, (b.size.y - uk) * 0.5))
+		if b.tooltip_text == "":
+			b.tooltip_text = t
 	b.add_theme_stylebox_override("normal", biasa)
 	b.add_theme_stylebox_override("hover", biasa)
 	b.add_theme_stylebox_override("pressed", tekan)
 	b.add_theme_stylebox_override("hover_pressed", tekan)
-	b.add_theme_stylebox_override("disabled", _tombol_sb(REDUP, false))
+	b.add_theme_stylebox_override("disabled", mati)
 	b.pressed.connect(func() -> void: Suara.main("klik", 0.5))
 	return b
 
@@ -144,6 +209,11 @@ static func coin_row(n: int, size := 28, col := TINTA) -> HBoxContainer:
 class IconDraw extends Control:
 	var kind := "bola"
 	var col := Color.WHITE
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _process(_d: float) -> void:
+		var induk := get_parent() as Button
+		modulate.a = 0.4 if induk != null and induk.disabled else 1.0
 	func _draw() -> void:
 		Ikon.draw(self, kind, size / 2.0, minf(size.x, size.y), col)
 

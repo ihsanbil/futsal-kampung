@@ -755,7 +755,9 @@ func _physics_process(dt: float) -> void:
 		var want := _mau
 		var sprint_now := sprinting and stamina > 0.05 and want.length() > 0.6
 		if sprint_now:
-			spd = sprint_speed * (1.0 - 0.09 * game.lelah(self))
+			# Napas menipis membuat sprint melambat bertahap, paling lambat 85 persen,
+			# supaya mengoper dan bergantian sprint terasa untungnya tanpa menghukum pemula.
+			spd = sprint_speed * (1.0 - 0.09 * game.lelah(self)) * lerpf(0.85, 1.0, clampf(stamina / 0.5, 0.0, 1.0))
 			stamina = maxf(0.0, stamina - dt * (1.0 + 0.4 * game.lelah(self)) * (0.12 if not game.jurus(team, "kilat") else 0.08))
 		else:
 			stamina = minf(1.0, stamina + dt * (0.1 if want.length() < 0.3 else 0.055))

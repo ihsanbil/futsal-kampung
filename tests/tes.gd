@@ -36,7 +36,9 @@ func _ready() -> void:
 	_app.buka_vs("bebas")
 	await get_tree().process_frame
 	print("TES: koin awal ", Data.koin, " tingkat ", Data.karier["tingkat"], " fase ", Data.karier["fase"])
-	if not _tes_tempo() or not _tes_data() or not _tes_jenjang():
+	if not await _tes_tempo():
+		return
+	if not _tes_data() or not _tes_jenjang():
 		return
 	# simpanan putaran lalu bisa berisi karier yang sudah tamat; selalu mulai dari piala baru
 	Data.mulai_karier(1)
@@ -71,8 +73,38 @@ func _tes_tempo() -> bool:
 		_gagal("jam laga ikut berubah tempo: %f" % m.clock)
 		return false
 	m.free()
+	# Mulai ulang: laga lama dibebaskan di akhir frame, sesudah laga baru memasang
+	# temponya. Keluarnya laga lama tidak boleh mengembalikan tempo ke normal, dan
+	# jam laga baru tetap berjalan normal. Keluar ke menu tetap kembali normal.
+	for tingkat in [-2, 2]:
+		Settings.kecepatan = tingkat
+		var tempo := Settings.tempo()
+		_app.start_match({"mode": "laga", "langsung": true, "lapangan": "gang"})
+		var lama = _m()
+		if lama == null or not is_equal_approx(Engine.time_scale, tempo):
+			_gagal("tempo laga tingkat %d tidak terpasang: %f" % [tingkat, Engine.time_scale])
+			return false
+		lama._restart()
+		var baru = _m()
+		if baru == null or baru == lama:
+			_gagal("mulai ulang tingkat %d tidak membuat laga baru" % tingkat)
+			return false
+		await get_tree().process_frame
+		await get_tree().process_frame
+		baru.clock = 180.0
+		if not is_equal_approx(Engine.time_scale, tempo) or not is_equal_approx(baru._tempo, tempo) or baru._kurangi_jam(tempo) or not is_equal_approx(baru.clock, 179.0):
+			_gagal("mulai ulang tingkat %d: time_scale %f, tempo %f, jam %f" % [tingkat, Engine.time_scale, baru._tempo, baru.clock])
+			return false
+		_app.show_screen("beranda")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if _app._match != null or Engine.time_scale != 1.0:
+			_gagal("keluar ke menu tingkat %d: time_scale %f" % [tingkat, Engine.time_scale])
+			return false
 	Settings.kecepatan = 0
-	print("TES: tempo -2 sampai +2 benar, jam laga normal, mabar normal")
+	Settings.save_settings()
+	Engine.time_scale = 3.0      # kecepatan tes ini sendiri, lihat _ready
+	print("TES: tempo -2 sampai +2 benar, jam laga normal, mabar normal, mulai ulang menjaga tempo")
 	return true
 
 ## Latihan tim dan gaya lawan: aturan yang tidak terlihat dari jalannya laga.

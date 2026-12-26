@@ -90,6 +90,8 @@ var shots := 0
 var drill_score := 0
 var clock := 180.0
 var _tempo := 1.0          # pengali tempo pilihan pemain, lihat Settings.TEMPO
+static var _generasi_tempo := 0   # laga bukan auto terakhir yang memasang Engine.time_scale
+var _generasi := 0         # generasi laga ini; 0 berarti tidak memasang tempo (auto)
 var bidik := [Vector2(0.0, 0.6), Vector2(0.0, 0.6)]   # bidikan bola mati ala PES tiap pengendali (0 aku, 1 teman: pemain 2 atau tamu mabar): x = kiri kanan gawang, y = tinggi
 var _bidik_nyala := [false, false]                    # bidikan pengendali itu sedang aktif; baru aktif berarti mulai lagi dari tengah
 var half_time := 180.0
@@ -180,6 +182,8 @@ func _ready() -> void:
 	jar = String(cfg.get("jaringan", ""))
 	_tempo = _tempo_dasar()
 	if not auto:
+		_generasi_tempo += 1
+		_generasi = _generasi_tempo
 		Engine.time_scale = _tempo
 	practice = mode != "laga"
 	Settings.pasang_fps(true)
@@ -3693,11 +3697,18 @@ func _tutup_atur() -> void:
 		hud.visible = false
 
 func _exit_tree() -> void:
+	Settings.save_settings()
+	# Mulai ulang membuat laga baru di frame yang sama, sedangkan laga lama baru
+	# dibebaskan di akhir frame. Bila laga baru sudah mengambil alih, keluarnya
+	# laga lama tidak boleh menimpa tempo dan keadaan laganya. Tanpa laga
+	# pengganti (keluar ke menu) pengembalian ke normal di bawah tetap jalan.
+	if _generasi != 0 and _generasi != _generasi_tempo:
+		return
 	Mabar.siaran = false
 	Lancar.menu(get_viewport())
 	Settings.pasang_fps(false)
-	Settings.save_settings()
-	Engine.time_scale = 1.0 if not auto else Engine.time_scale
+	if not auto:
+		Engine.time_scale = 1.0
 	Suara.sorak_latar(0.0)
 
 func _restart() -> void:

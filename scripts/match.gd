@@ -998,6 +998,7 @@ func start_kickoff(team: int) -> void:
 	state_t = 0.0
 	celebrate_p = null
 	charge = -1.0
+	charge2 = -1.0
 	pass_target = null
 	_antre.clear()
 	if kartu != null:
@@ -1036,6 +1037,7 @@ func _goal(team: int) -> void:
 	state = "goal"
 	state_t = 0.0
 	charge = -1.0
+	charge2 = -1.0
 	var sentuh = ball.last_touch
 	var bunuh: bool = sentuh != null and sentuh.team != team and not sentuh.keluar
 	var scorer = sentuh
@@ -1310,6 +1312,7 @@ func _setpiece(team: int, kind: String, pos: Vector3) -> void:
 	state = "ambil"
 	state_t = 0.0
 	charge = -1.0
+	charge2 = -1.0
 	pass_target = null
 	_antre.clear()
 	_tujuan_mati = pos
@@ -1738,6 +1741,7 @@ func _finish() -> void:
 	state = "end"
 	state_t = 0.0
 	charge = -1.0
+	charge2 = -1.0
 	nilai_akhir = rapor.hasil(semua, juara() if pen[0] == pen[1] else (0 if pen[0] > pen[1] else 1)) if mode == "laga" else []
 	Mabar.kabar("statistik", papan_statistik())
 	Mabar.kabar("selesai", nilai_akhir)
@@ -2321,7 +2325,8 @@ func _lepas_tembak(p, power: float, tz: float, ai: bool, geledek: bool, bidik_ti
 		if dikendali(p):
 			_pesan_tim(p.team, "SALTO!", Color("ffc21a"), 1.0)
 		_riuh = 1.0
-	if not ai and not salto:
+	# bidikan bola mati adalah pilihan penendang sendiri: bantuan bidik tidak boleh menggesernya
+	if not ai and not salto and bidik_tinggi < 0.0:
 		var face: Vector3 = p.facing
 		match Settings.assist:
 			1:

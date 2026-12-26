@@ -59,9 +59,11 @@ func _buat() -> void:
 		app.toast("Ruang tidak bisa dibuat. Tutup permainan lain lalu coba lagi.")
 
 func _mulai_cari() -> void:
-	Mabar.cari()
-	app._mabar["langkah"] = "cari"
-	app.show_screen("mabar")
+	if Mabar.cari():
+		app._mabar["langkah"] = "cari"
+		app.show_screen("mabar")
+	else:
+		app.toast("Pencarian ruang tidak bisa dimulai. Periksa WiFi lalu coba lagi.")
 
 func _cari() -> void:
 	var lk := minf(420.0, w * 0.34)

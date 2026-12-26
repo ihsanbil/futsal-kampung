@@ -56,15 +56,22 @@ func buat() -> bool:
 	multiplayer.multiplayer_peer = e
 	peran = "tuan"
 	_cari = PacketPeerUDP.new()
-	_cari.bind(PORT_CARI)
+	if _cari.bind(PORT_CARI) != OK:
+		# ruangnya tidak akan ditemukan pencarian teman; gagal yang rapi
+		# lebih baik daripada menunggu tanpa kabar
+		tutup()
+		return false
 	return true
 
-func cari() -> void:
+func cari() -> bool:
 	tutup()
 	_cari = PacketPeerUDP.new()
 	_cari.set_broadcast_enabled(true)
-	_cari.bind(0)
+	if _cari.bind(0) != OK:
+		_tutup_cari()
+		return false
 	_t = 99.0
+	return true
 
 func gabung(alamat: String) -> bool:
 	_tutup_cari()
@@ -159,15 +166,28 @@ func _process(dt: float) -> void:
 				_cari.put_packet(("%s|%d|%s" % [JAWAB, VERSI, String(Data.tim.get("nama", "Tim")).replace("|", " ")]).to_utf8_buffer())
 		return
 	_t += dt
-	if _t > 2.5:
-		# Banyak HP membuang pesan siaran, jadi setiap alamat di jaringan juga disapa satu per satu.
+	if _t > 4.0 and _antre_cari.is_empty():
+		# Banyak HP membuang pesan siaran, jadi setiap alamat di jaringan juga
+		# disapa satu per satu. Sapaan siaran didahulukan, alamat yang sama
+		# tidak disapa dua kali, dan lajunya dibatasi di bawah supaya
+		# pencarian tidak membanjiri jaringan.
 		_t = 0.0
-		_antre_cari = ["255.255.255.255", "127.0.0.1"]
+		var terlihat := {}
+		_antre_cari = []
+		for a in ["255.255.255.255", "127.0.0.1"]:
+			terlihat[a] = true
+			_antre_cari.append(a)
 		for ip in alamat():
 			var awal := ip.substr(0, ip.rfind(".") + 1)
+			if not terlihat.has(awal + "255"):
+				terlihat[awal + "255"] = true
+				_antre_cari.append(awal + "255")
 			for i in range(1, 255):
-				_antre_cari.append(awal + str(i))
-	for i in mini(12, _antre_cari.size()):
+				var a := awal + str(i)
+				if a != ip and not terlihat.has(a):
+					terlihat[a] = true
+					_antre_cari.append(a)
+	for i in mini(3, _antre_cari.size()):
 		if _cari.set_dest_address(_antre_cari.pop_front(), PORT_CARI) == OK:
 			_cari.put_packet(SAPAAN.to_utf8_buffer())
 	var ubah := false

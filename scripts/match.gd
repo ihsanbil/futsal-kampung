@@ -8,6 +8,7 @@ extends Node3D
 signal keluar(tujuan: String)
 
 const Jejak = preload("res://scripts/jejak.gd")
+const CapPanda = preload("res://scripts/cap_panda.gd")
 const Gaya = preload("res://scripts/gaya.gd")
 const Pemain = preload("res://scripts/player.gd")
 const Bola = preload("res://scripts/ball.gd")
@@ -216,6 +217,8 @@ func _ready() -> void:
 	add_child(cam)
 	cam.current = true
 	ball = Bola.new()
+	if cfg.has("bola"):      # mabar: kedua tablet memakai bola pilihan tuan rumah
+		ball.corak = Mabar.corak_bola(cfg["bola"])
 	add_child(ball)
 	ball.setup()
 	_spawn_teams()
@@ -3508,6 +3511,7 @@ func _buka_tirai(cb: Callable) -> void:
 		_tirai = false)
 
 var _garis = null
+var _cap = null
 func _process(dt: float) -> void:
 	_langkah_bidik(dt)
 	_riuh = move_toward(_riuh, clampf(maxf(semangat[0], semangat[1]) * 0.35, 0.0, 0.35), dt * 0.35)
@@ -3527,6 +3531,11 @@ func _process(dt: float) -> void:
 		_garis.m = self
 		add_child(_garis)
 	_garis.langkah(dt)
+	if _cap == null:
+		_cap = CapPanda.new()
+		_cap.m = self
+		add_child(_cap)
+	_cap.langkah(dt)
 	lancar.langkah(dt / maxf(0.05, Engine.time_scale))
 
 ## Merekam laga, atau memutar rekamannya selama keadaan "ulang". Tamu mabar mengikuti keadaan kiriman tuan rumah.

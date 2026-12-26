@@ -235,6 +235,15 @@ func _rak() -> void:
 		ulang(), Rect2(x + 14, h - 100, lk - 28, 62))
 	u.disabled = not bisa
 	u.modulate.a = 1.0 if bisa else 0.55
+	if _pilih == "bola/%d" % Toko.PANDA:
+		var ket := paragraf("Menggelinding meninggalkan cap kaki panda di lantai.", 16, UI.SAMAR)
+		taruh(ket, Vector2(x + 18, 232), Vector2(lk - 36, 48))
+		var cap := UI.button("Cap jejak: %s" % ("Nyala" if Settings.cap_panda else "Mati"), UI.KUNYIT if Settings.cap_panda else Color.WHITE, Vector2(lk - 28, 52), 19)
+		cap.pressed.connect(func() -> void:
+			Settings.cap_panda = not Settings.cap_panda
+			Settings.save_settings()
+			ulang())
+		taruh(cap, Vector2(x + 14, h - 172), Vector2(lk - 28, 52))
 
 func _kotak(id: String, dis: String) -> Button:
 	var ada := Toko.punya(id)

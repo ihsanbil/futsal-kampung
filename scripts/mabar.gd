@@ -11,7 +11,7 @@ signal tombol(n: String, turun: bool, lama: float)
 signal potret(isi: PackedByteArray)
 signal kabar_masuk(t: float, jenis: String, isi: Array)
 
-const VERSI := 9                # naik dari 8: tamu boleh mengirim jurus tombol JURUS (Sodok Lewat dan Congkel Putar); kedua tablet wajib versi sama
+const VERSI := 10               # naik dari 9: isi laga tuan rumah membawa corak bola (termasuk bola panda) supaya kedua tablet melihat bola yang sama; kedua tablet wajib versi sama
 const PORT := 24814             # laga
 const PORT_CARI := 24815        # pencarian ruang
 const SAPAAN := "FUTSAL-KAMPUNG-CARI"
@@ -284,6 +284,12 @@ func kabar(jenis: String, isi: Array) -> void:
 		_kabar.rpc_id(_teman, jam, jenis, isi)
 
 # ------------------------------------------------------------------ kiriman luar tidak dipercaya begitu saja
+## Corak bola kiriman tuan rumah: -1 berarti pakai pilihan sendiri, selain itu nomor corak toko.
+static func corak_bola(v) -> int:
+	if not (v is int or v is float):
+		return -1
+	return clampi(int(v), -1, preload("res://scripts/toko.gd").BARANG["bola"].size() - 1)
+
 static func rapikan(t: Dictionary) -> Dictionary:
 	var out := {"nama": _teks(t.get("nama"), "Tim teman", 20), "kode": _teks(t.get("kode"), "TMN", 4), "gaya": "", "latih": {}, "jurus": [],
 		"logo_bentuk": _angka(t.get("logo_bentuk"), 0, 9), "logo_isi": _angka(t.get("logo_isi"), 0, 8), "motif": _angka(t.get("motif"), 0, 9), "gk_motif": _angka(t.get("gk_motif"), 0, 9), "hias": {}, "benih": _angka(t.get("benih"), 0, 9999), "kekuatan": 0.7, "pemain": []}

@@ -52,6 +52,7 @@ var nama_pemain := 1       # nama di atas kepala: 0 mati, 1 pemain aktif, 2 timk
 var level := 1             # kepintaran lawan: 0 mudah, 1 normal, 2 sulit
 var half_minutes := 3     # lama satu babak: 2, 3 atau 5 menit
 var kecepatan := 0        # tempo permainan ala PES: -2 sampai 2, 0 = tempo biasa
+var cap_panda := true     # cap kaki bola panda di lantai; dimatikan dari toko saat bola panda dipilih
 
 func _ready() -> void:
 	load_settings()
@@ -194,6 +195,7 @@ func load_settings(path := PATH) -> bool:
 	half_minutes = _angka(c.get_value("main", "half_minutes", 3), 3, 0, 9999)
 	half_minutes = half_minutes if half_minutes in [2, 3, 5] else 3
 	kecepatan = _angka(c.get_value("main", "kecepatan", 0), 0, -2, 2)
+	cap_panda = _benar(c.get_value("main", "cap_panda", true), true)
 	return true
 
 const LEVEL := ["Mudah", "Normal", "Sulit"]
@@ -237,6 +239,7 @@ func save_settings(path := PATH) -> bool:
 	c.set_value("main", "level", level)
 	c.set_value("main", "half_minutes", half_minutes)
 	c.set_value("main", "kecepatan", kecepatan)
+	c.set_value("main", "cap_panda", cap_panda)
 	if c.save(SimpanAman.sementara(path)) != OK:
 		push_warning("Tidak bisa menulis berkas sementara untuk " + path)
 		return false

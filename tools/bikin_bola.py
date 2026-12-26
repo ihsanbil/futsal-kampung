@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Melukis sepuluh corak bola, jahitannya (normal), dan gambar kecilnya untuk toko.
+"""Melukis sebelas corak bola, jahitannya (normal), dan gambar kecilnya untuk toko.
 python3 tools/bikin_bola.py assets/bola   lalu impor ulang proyeknya."""
 import sys
 import numpy as np
@@ -87,10 +87,36 @@ def corak(n, d):
         a = ((np.floor(lon / np.pi * 40) + np.floor(np.arcsin(np.clip(y, -1, 1)) / np.pi * 40)) % 2)
         c = campur(o * lin("23262c"), o * lin("33373f"), a)
         c = campur(c, o * lin("ff7a1a"), pen * halus(0.945, 0.955, dekat))
-    else:                                        # es
+    elif n == 9:                                 # es
         k = bintik(d, 4.0, 12)
         c = campur(o * lin("eaf8ff"), o * lin("58c4f0"), halus(0.45, 0.8, k))
         c = campur(c, o * lin("1c6fb0"), pen * 0.8)
+    else:                                        # panda: panel hitam putih, wajah panda empat sisi, digambar sendiri
+        hitam = lin("1b1c20")
+        c = campur(o * lin("f7f5ef"), o * hitam, pen)
+        for lon0 in (0.0, np.pi / 2, np.pi, 3 * np.pi / 2):
+            f = np.array([np.sin(lon0), 0.05, np.cos(lon0)])
+            f = f / np.linalg.norm(f)
+            kanan = np.cross(np.array([0.0, 1.0, 0.0]), f)
+            kanan = kanan / np.linalg.norm(kanan)
+            atas = np.cross(f, kanan)
+            muka = d @ f
+            x = (d @ kanan) / np.maximum(muka, 0.2)
+            y = (d @ atas) / np.maximum(muka, 0.2)
+            hidup = halus(0.45, 0.62, muka)
+            def elips(cx, cy, rx, ry, putar=0.0):
+                px, py = x - cx, y - cy
+                qx = px * np.cos(putar) + py * np.sin(putar)
+                qy = -px * np.sin(putar) + py * np.cos(putar)
+                return halus(1.06, 0.88, np.sqrt((qx / rx) ** 2 + (qy / ry) ** 2)) * hidup
+            for s in (-1.0, 1.0):
+                c = campur(c, o * hitam, elips(s * 0.54, 0.48, 0.27, 0.27))                    # telinga
+                c = campur(c, o * lin("f2b8c6"), elips(s * 0.48, -0.22, 0.15, 0.10) * 0.75)    # pipi
+                c = campur(c, o * hitam, elips(s * 0.28, 0.08, 0.14, 0.23, s * 0.45))          # bercak mata
+                c = campur(c, o * lin("ffffff"), elips(s * 0.28, 0.12, 0.062, 0.062))          # mata
+                c = campur(c, o * hitam, elips(s * 0.28, 0.12, 0.032, 0.032))
+            c = campur(c, o * hitam, elips(0.0, -0.18, 0.13, 0.085))                           # hidung
+            c = campur(c, o * hitam, elips(0.0, -0.34, 0.16, 0.045) * 0.85)                    # mulut
     gelap = np.where((c @ np.array([.3, .6, .1])) > 0.25, 0.55, 1.6)
     return np.clip(campur(c, c * gelap[..., None], jahit * 0.75), 0, 1)
 
@@ -126,8 +152,8 @@ def ikon(n, s=160):
 
 out = sys.argv[1]
 d = arah()
-kecil = Image.new("RGBA", (160 * 5, 320))
-for n in range(10):
+kecil = Image.new("RGBA", (160 * 5, 480))
+for n in range(11):
     Image.fromarray((corak(n, d) * 255).astype("uint8")).save(f"{out}/bola{n}.png", optimize=True)
     kecil.paste(ikon(n), (160 * (n % 5), 160 * (n // 5)))
 kecil.save(f"{out}/ikon.png", optimize=True)

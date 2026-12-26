@@ -740,7 +740,8 @@ func _mulai_mabar() -> void:
 	else:
 		var semua: Array = semua_tim().slice(1, 1 + 8 * Data.tingkat_terbuka)
 		lain = _siapkan_lawan(mine, Data.tim_laga(semua[randi() % semua.size()]))
-	_mabar_cfg = {"mode": "laga", "tim": [mine, lain], "lapangan": _daftar_lapangan()[_mabar["lapangan"]], "babak_detik": Settings.half_minutes * 60.0, "tim_tamu": 1 if lawan_teman else 0}
+	_mabar_cfg = {"mode": "laga", "tim": [mine, lain], "lapangan": _daftar_lapangan()[_mabar["lapangan"]], "babak_detik": Settings.half_minutes * 60.0, "tim_tamu": 1 if lawan_teman else 0,
+		"bola": preload("res://scripts/toko.gd").pakai("bola")}
 	Mabar.mulai_laga(_mabar_cfg)
 	toast("Menunggu tablet temanmu memuat lapangan...")
 
@@ -759,7 +760,7 @@ func _mabar_tamu(cfg: Dictionary) -> void:
 		return
 	var lap := str(cfg.get("lapangan"))
 	start_match({"mode": "laga", "jaringan": "tamu", "tim": [Mabar.rapikan(tim[0]), Mabar.rapikan(tim[1])], "lapangan": lap if lap in _daftar_lapangan() else "gang",
-		"babak_detik": clampf(float(cfg.get("babak_detik", 180.0)), 30.0, 600.0), "tim_tamu": clampi(int(cfg.get("tim_tamu", 1)), 0, 1), "hasil_cb": _hasil_mabar})
+		"babak_detik": clampf(float(cfg.get("babak_detik", 180.0)), 30.0, 600.0), "tim_tamu": clampi(int(cfg.get("tim_tamu", 1)), 0, 1), "bola": Mabar.corak_bola(cfg.get("bola", -1)), "hasil_cb": _hasil_mabar})
 
 func _hasil_mabar(res: Dictionary) -> Dictionary:
 	var s: Array = res["skor"]

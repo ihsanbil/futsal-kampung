@@ -4,10 +4,11 @@ extends RefCounted
 
 const Skuad = preload("res://scripts/skuad.gd")
 const SEPATU_AWAL := 12        # warna sepatu sebelum nomor ini gratis untuk semua
+const PANDA := 10              # nomor corak bola panda di BARANG["bola"]; menggelinding meninggalkan cap kaki (cap_panda.gd)
 
 ## jenis -> [[nama, harga], ...]; yang pertama gratis dan sudah terpasang. Untuk sepatu nomornya dihitung dari SEPATU_AWAL.
 const BARANG := {
-	"bola": [["Klasik", 0], ["Merah Putih", 350], ["Neon", 500], ["Api", 700], ["Emas", 1200], ["Batik", 600], ["Galaksi", 900], ["Daun", 400], ["Karbon", 800], ["Es", 600]],
+	"bola": [["Klasik", 0], ["Merah Putih", 350], ["Neon", 500], ["Api", 700], ["Emas", 1200], ["Batik", 600], ["Galaksi", 900], ["Daun", 400], ["Karbon", 800], ["Es", 600], ["Panda", 700]],
 	"jejak": [["Biru", 0], ["Api", 300], ["Hijau", 300], ["Emas", 500], ["Merah Putih", 400], ["Pelangi", 900]],
 	"gol": [["Kertas", 0], ["Semburan api", 500], ["Merah Putih", 400], ["Hujan emas", 900]],
 	"sepatu": [["Toska neon", 350], ["Pink neon", 350], ["Perak", 500], ["Lava", 600]],

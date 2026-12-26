@@ -7,6 +7,7 @@ const Toko = preload("res://scripts/toko.gd")
 const FASE_SENTUH := [0.93, 0.43]     # fase langkah saat kaki kiri dan kanan terayun ke depan, sesaat sebelum menapak
 const SISI := {"punggung": 0.10, "dalam": 0.05, "luar": 0.15, "sol": 0.10}      # letak bola dari tengah badan
 
+var corak := -1          # corak bola laga ini; -1 = pilihan toko sendiri, mabar diisi pilihan tuan rumah
 var boneka := false      # tablet tamu: posisinya datang dari tuan rumah
 var laju := Vector3.ZERO  # kecepatan kiriman saat boneka
 var holder = null        # pemain yang menguasai bola
@@ -49,7 +50,7 @@ func setup() -> void:
 	sh.radius = R
 	cs.shape = sh
 	add_child(cs)
-	var wujud := bentuk()
+	var wujud := bentuk(corak)
 	add_child(wujud)
 	if preload("res://scripts/rupa.gd").cermin:
 		var pm2 := ShaderMaterial.new()
@@ -64,6 +65,13 @@ func setup() -> void:
 	contact_monitor = true
 	max_contacts_reported = 2
 	body_entered.connect(_pantul)
+
+## Corak yang benar-benar dipakai bola ini, dan apakah itu bola panda bercap.
+func corak_pakai() -> int:
+	return corak if corak >= 0 else Toko.pakai("bola")
+
+func panda() -> bool:
+	return corak_pakai() == Toko.PANDA
 
 ## Wujud bola saja, dipakai juga di menu.
 static func bentuk(corak := -1) -> MeshInstance3D:

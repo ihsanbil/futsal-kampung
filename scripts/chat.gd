@@ -1,9 +1,11 @@
 extends CanvasLayer
 ## Chat global, teman, dan chat teman FUTSAL 27 dalam satu panel kiri.
 ## Hanya akun email terverifikasi yang sudah masuk yang bisa membaca dan
-## menulis; nama tampil username saja, email tidak pernah tampil. Semua
-## pesan lewat saringan server yang sama: kata kasar, tautan, nomor HP,
-## email, dan ajakan pindah aplikasi ditahan. Chat teman hanya antar
+## menulis; nama tampil username saja, email tidak pernah tampil. Aturan
+## chat docs/ATURAN-CHAT.md ditampilkan sebelum pertama kali menulis dan
+## persetujuannya tercatat di server per akun; tombol Aturan berikon
+## membuka aturan lagi kapan pun. Semua pesan lewat saringan server yang
+## sama. Chat teman hanya antar
 ## teman yang saling menerima undangan, tidak ada chat pribadi dengan
 ## orang asing. Sambungan sosial tetap hidup selama akun masuk supaya
 ## status online teman, undangan teman, dan kartu undangan ruang sampai
@@ -30,6 +32,8 @@ var belum_dibaca := {}          # username -> jumlah pesan teman belum dibaca
 var teman_aktif := ""           # lawan chat teman yang sedang dibuka
 var kode_undang_ruang := ""     # terisi saat memilih teman untuk ruang kode
 var status_teman := ""
+var aturan_terbuka := false     # panel aturan menggantikan daftar pesan
+var _aturan_diketahui := false  # status persetujuan sudah ditanya ke server
 
 var _ws: WebSocketPeer = null
 var _auth := false
@@ -52,6 +56,7 @@ var _baris_kirim: HBoxContainer
 var _isian: LineEdit
 var _status_label: Label
 var _tombol_masuk: Button
+var _tombol_aturan: Button
 var _tombol_kirim: Button
 var _bilah: Button
 var _bilah_boleh := false   # bilah hanya di beranda atau lobi
@@ -86,6 +91,8 @@ func _bersihkan_sesi() -> void:
 	teman_aktif = ""
 	kode_undang_ruang = ""
 	_undangan_ruang.clear()
+	aturan_terbuka = false
+	_aturan_diketahui = false
 	_username_tersambung = ""
 	_segar_kartu()
 	_segar_bilah()
@@ -99,6 +106,7 @@ func _status_online_berubah() -> void:
 			_sambung()
 			_muat_blokir()
 			_muat_teman()
+			_muat_aturan()
 	else:
 		_putus()
 		if _username_tersambung != "":
@@ -147,6 +155,7 @@ func buka(tab := "") -> void:
 		_sambung()
 		_muat_blokir()
 		_muat_teman()
+		_muat_aturan()
 
 func buka_teman() -> void:
 	buka("teman")
@@ -207,6 +216,37 @@ func _muat_blokir() -> void:
 			return bool(m.get("sistem", false)) or not diblokir.has(String(m.get("username", ""))))
 		if terbuka:
 			_segar()
+
+## Status persetujuan aturan dari server. Belum menyetujui berarti panel
+## aturan tampil sebelum bisa menulis, sesuai docs/ATURAN-CHAT.md.
+func _muat_aturan() -> void:
+	if _foto or not Online.sudah_masuk() or Online.server_belum_aktif():
+		return
+	var r := await Online.status_aturan_chat()
+	if not r["ok"]:
+		return
+	_aturan_diketahui = true
+	if not Online.aturan_chat_disetujui and terbuka and mode == "global":
+		aturan_terbuka = true
+	if terbuka:
+		_segar()
+
+func _setujui_aturan() -> void:
+	if _foto:
+		Online.aturan_chat_disetujui = true
+		aturan_terbuka = false
+		_segar()
+		return
+	status = "Menyimpan persetujuan aturan..."
+	_segar()
+	var r := await Online.setujui_aturan_chat()
+	if r["ok"]:
+		_aturan_diketahui = true
+		aturan_terbuka = false
+		status = "Terima kasih. Selamat ngobrol yang sopan."
+	else:
+		status = Online.pesan_galat(String(r["error"]))
+	_segar()
 
 func _muat_teman() -> void:
 	if _foto or _memuat_teman or not Online.sudah_masuk() or Online.server_belum_aktif():
@@ -291,16 +331,28 @@ func _terima(teks: String) -> void:
 			pesan.clear()
 			for m in d.get("pesan", []):
 				_tambah(m)
+			var aturan: Dictionary = d.get("aturan", {}) if d.get("aturan") is Dictionary else {}
+			if not aturan.is_empty():
+				Online.aturan_chat_versi = int(aturan.get("versi", Online.aturan_chat_versi))
+				Online.aturan_chat_disetujui = bool(aturan.get("disetujui", false))
+				_aturan_diketahui = true
+				if not Online.aturan_chat_disetujui and terbuka and mode == "global":
+					aturan_terbuka = true
 			status = "Tersambung. Jaga kata kata ya."
 		"chat":
 			_tambah(d)
-		"chat_ditahan", "chat_terlalu_cepat", "chat_dibisukan":
+		"chat_ditahan", "chat_terlalu_cepat", "chat_dibisukan", "chat_dibatasi", "chat_aturan_belum_disetujui":
 			var pemberitahuan := teks_pemberitahuan(String(d.get("type", "")), d)
 			var ke := String(d.get("ke", ""))
 			if ke != "":
 				_tambah_sistem_teman(ke, pemberitahuan)
 			else:
 				_tambah_sistem(pemberitahuan)
+			if String(d.get("type", "")) == "chat_aturan_belum_disetujui":
+				Online.aturan_chat_disetujui = false
+				_aturan_diketahui = true
+				if terbuka:
+					aturan_terbuka = true
 		"chat_teman":
 			_tambah_chat_teman(d)
 		"riwayat_teman":
@@ -353,7 +405,21 @@ static func teks_pemberitahuan(jenis: String, d: Dictionary) -> String:
 			return "Terlalu cepat. Tunggu %d detik sebelum kirim lagi." % maxi(1, int(d.get("tungguDetik", 2)))
 		"chat_dibisukan":
 			return "Kamu dibisukan sementara karena spam atau pesan tertahan berulang. Coba lagi nanti."
+		"chat_dibatasi":
+			return "Akunmu dibatasi dari chat dan ranked karena pelanggaran berat berulang. Mode Seru-seruan tetap bisa dimainkan."
+		"chat_aturan_belum_disetujui":
+			return "Baca dan setujui aturan chat dulu sebelum menulis."
 	return ""
+
+## Teks aturan ringkas di game. Lengkapnya docs/ATURAN-CHAT.md.
+static func teks_aturan() -> Array:
+	return [
+		["BOLEH", "Ngobrol sopan soal game, cari teman main, tanya cara main, rayakan gol, dan bahasa daerah yang sopan."],
+		["DILARANG", "Kata kasar, hinaan, perundungan, SARA, konten dewasa, ancaman, spam, tautan, nomor HP, email, alamat, ajakan pindah aplikasi, jual beli akun atau koin, curang, menyamar jadi admin atau HAQ Studio, dan membuka data pribadi orang lain."],
+		["AKIBATNYA", "Pesan melanggar ditahan. Spam dan pesan tertahan berulang dibisukan sementara, bisu berikutnya makin lama. Pelanggaran berat berulang membatasi akun dari chat dan ranked."],
+		["LAPOR DAN BLOKIR", "Tombol Lapor di bawah pesan mengirim laporan ke pengelola. Tombol Blokir menghentikan pesan, undangan teman, dan undangan ruang dari pemain itu."],
+		["JAGA AKUNMU", "Admin tidak pernah meminta kata sandi, PIN, atau kode verifikasi di chat. Yang meminta itu bukan admin, laporkan dan blokir."],
+	]
 
 func _tambah(m: Dictionary) -> void:
 	var username := String(m.get("username", ""))
@@ -427,6 +493,10 @@ func kirim(teks: String) -> bool:
 	var bersih := teks.strip_edges().left(MAKS_KARAKTER)
 	if bersih == "":
 		return false
+	if not _foto and _aturan_diketahui and not Online.aturan_chat_disetujui:
+		aturan_terbuka = true
+		_segar()
+		return false
 	if not _ws_siap():
 		_tambah_sistem("Chat belum tersambung. Tunggu sebentar lalu coba lagi.")
 		_segar()
@@ -437,6 +507,10 @@ func kirim(teks: String) -> bool:
 func kirim_teman(username: String, teks: String) -> bool:
 	var bersih := teks.strip_edges().left(MAKS_KARAKTER)
 	if bersih == "" or username == "":
+		return false
+	if not _foto and _aturan_diketahui and not Online.aturan_chat_disetujui:
+		aturan_terbuka = true
+		_segar()
 		return false
 	if not _ws_siap():
 		_tambah_sistem_teman(username, "Chat belum tersambung. Tunggu sebentar lalu coba lagi.")
@@ -601,6 +675,12 @@ func _bangun() -> void:
 	_judul_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_judul_label.clip_text = true
 	kepala.add_child(_judul_label)
+	_tombol_aturan = UI.button("Aturan", UI.KUNYIT, Vector2(104, 48), 18)
+	_tombol_aturan.tooltip_text = "Aturan chat"
+	_tombol_aturan.pressed.connect(func() -> void:
+		aturan_terbuka = true
+		_segar())
+	kepala.add_child(_tombol_aturan)
 	var tutup_b := UI.button("Tutup", Color.WHITE, Vector2(104, 48), 18)
 	tutup_b.pressed.connect(tutup)
 	kepala.add_child(tutup_b)
@@ -611,6 +691,7 @@ func _bangun() -> void:
 	_tab_global.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tab_global.pressed.connect(func() -> void:
 		mode = "global"
+		aturan_terbuka = _aturan_diketahui and not Online.aturan_chat_disetujui and not _foto
 		_segar())
 	tab_baris.add_child(_tab_global)
 	_tab_teman = UI.button("Teman", Color.WHITE, Vector2(0, 48), 19)
@@ -618,6 +699,7 @@ func _bangun() -> void:
 	_tab_teman.pressed.connect(func() -> void:
 		mode = "teman"
 		teman_aktif = ""
+		aturan_terbuka = false
 		_segar()
 		_muat_teman())
 	tab_baris.add_child(_tab_teman)
@@ -738,13 +820,16 @@ func _segar() -> void:
 	if _daftar == null:
 		return
 	var masuk := Online.sudah_masuk() or _foto
-	_judul_label.text = "CHAT GLOBAL" if mode == "global" \
+	_judul_label.add_theme_font_size_override("font_size", 23 if aturan_terbuka else 28)
+	_judul_label.text = "ATURAN CHAT" if aturan_terbuka \
+		else "CHAT GLOBAL" if mode == "global" \
 		else "TEMAN" if mode == "teman" else teman_aktif.to_upper()
 	_warna_tab(_tab_global, mode == "global")
 	_warna_tab(_tab_teman, mode != "global")
 	var lencana := _jumlah_lencana()
 	_tab_teman.text = "Teman (%d)" % lencana if lencana > 0 else "Teman"
-	_aturan_label.text = "Username saja yang tampil. Pesan disaring server, jaga kata kata ya." \
+	_aturan_label.text = "Baca dulu ya. Aturan ini menjaga semua pemain, terutama anak." if aturan_terbuka else \
+		"Username saja yang tampil. Pesan disaring server, jaga kata kata ya." \
 		if mode == "global" else \
 		"Tambah teman pakai username. Undangan harus diterima dulu, chat teman disaring server." \
 		if mode == "teman" else \
@@ -753,6 +838,9 @@ func _segar() -> void:
 		_status_label.text = "Server online belum diaktifkan, jadi chat dan teman belum bisa dipakai."
 	elif not masuk:
 		_status_label.text = "Chat dan teman hanya untuk akun email terverifikasi. Masuk dulu ya."
+	elif aturan_terbuka:
+		_status_label.text = "Setujui sekali untuk bisa menulis. Tombol Aturan membuka ini lagi kapan pun." \
+			if not Online.aturan_chat_disetujui else "Kamu sudah menyetujui aturan ini."
 	elif mode == "global":
 		_status_label.text = status
 	elif mode == "teman":
@@ -760,28 +848,53 @@ func _segar() -> void:
 	else:
 		_status_label.text = "%s sedang online." % teman_aktif if _teman_online(teman_aktif) \
 			else "%s sedang offline. Pesan tampil saat dia membuka chat teman." % teman_aktif
-	_tombol_masuk.visible = not masuk
-	_baris_tambah.visible = masuk and mode == "teman"
-	_baris_kirim.visible = masuk and mode != "teman"
+	_tombol_masuk.visible = not masuk and not aturan_terbuka
+	_baris_tambah.visible = masuk and mode == "teman" and not aturan_terbuka
+	_baris_kirim.visible = masuk and mode != "teman" and not aturan_terbuka
 	_isian.placeholder_text = "Tulis pesan untuk %s..." % teman_aktif \
 		if mode == "chat_teman" else "Tulis pesan yang sopan..."
-	_isian.editable = masuk and (not Online.server_belum_aktif() or _foto)
+	_isian.editable = masuk and (not Online.server_belum_aktif() or _foto) \
+		and (not _aturan_diketahui or Online.aturan_chat_disetujui or _foto)
 	_tombol_kirim.disabled = not _isian.editable
 	for anak in _daftar.get_children():
 		anak.queue_free()
-	match mode:
-		"global":
-			_isi_global()
-		"teman":
-			_isi_teman()
-		"chat_teman":
-			_isi_chat_teman()
-	_gulung.set_deferred("scroll_vertical", 100000 if mode != "teman" else 0)
+	if aturan_terbuka:
+		_isi_aturan()
+	else:
+		match mode:
+			"global":
+				_isi_global()
+			"teman":
+				_isi_teman()
+			"chat_teman":
+				_isi_chat_teman()
+	_gulung.set_deferred("scroll_vertical", 0 if aturan_terbuka or mode == "teman" else 100000)
 
 func _label_kosong(teks: String) -> Label:
 	var l := UI.label(teks, 17, UI.SAMAR, false)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l
+
+func _isi_aturan() -> void:
+	for bagian in teks_aturan():
+		_daftar.add_child(_judul_bagian(String(bagian[0])))
+		var isi := UI.label(String(bagian[1]), 17, UI.KAIN, false)
+		isi.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_daftar.add_child(isi)
+	if Online.aturan_chat_disetujui:
+		var kembali := UI.button("Kembali ke chat", Color.WHITE, Vector2(0, 52), 19)
+		kembali.pressed.connect(func() -> void:
+			aturan_terbuka = false
+			_segar())
+		_daftar.add_child(kembali)
+	else:
+		var setuju := UI.button("Saya setuju", UI.CABAI, Vector2(0, 56), 20)
+		setuju.pressed.connect(_setujui_aturan)
+		_daftar.add_child(setuju)
+		var nanti := UI.button("Nanti saja", Color.WHITE, Vector2(0, 48), 17)
+		nanti.pressed.connect(tutup)
+		_daftar.add_child(nanti)
+		_daftar.add_child(_label_kosong("Belum setuju berarti belum bisa menulis. Membaca chat dan main tetap bisa."))
 
 func _isi_global() -> void:
 	if pesan.is_empty():
@@ -939,6 +1052,9 @@ func _baris_pesan(m: Dictionary, lawan := "") -> Control:
 func _contoh_dasar() -> void:
 	_foto = true
 	Online.username = "pemain_a"
+	Online.aturan_chat_disetujui = true
+	_aturan_diketahui = true
+	aturan_terbuka = false
 	teman = [
 		{"username": "garuda_muda", "online": true, "platform": "pc"},
 		{"username": "bintang_kecil", "online": true, "platform": "mobile"},
@@ -964,6 +1080,15 @@ func contoh_untuk_foto() -> void:
 		{"id": "", "username": "", "teks": teks_pemberitahuan("chat_ditahan", {}), "sistem": true},
 	]
 	buka()
+
+func contoh_aturan_untuk_foto() -> void:
+	_contoh_dasar()
+	Online.aturan_chat_disetujui = false
+	mode = "global"
+	aturan_terbuka = true
+	buka()
+	aturan_terbuka = true
+	_segar()
 
 func contoh_teman_untuk_foto() -> void:
 	_contoh_dasar()

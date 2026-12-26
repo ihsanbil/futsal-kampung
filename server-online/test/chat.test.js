@@ -42,6 +42,10 @@ async function registerVerified(username) {
     method: "POST", body: { username, code: lastCode(emailOf(username)) },
   });
   assert.equal(ver.status, 200, JSON.stringify(ver.json));
+  const setuju = await api("/v1/chat/rules/accept", {
+    method: "POST", token: ver.json.sessionToken, body: { version: 1 },
+  });
+  assert.equal(setuju.status, 200, JSON.stringify(setuju.json));
   return ver.json.sessionToken;
 }
 function wsChat(token) {
@@ -250,4 +254,104 @@ test("admin membisukan dan menonaktifkan akun, akun belum terverifikasi tidak bi
   assert.equal(reg.status, 201);
   const chatBelum = await wsChat("token-ngawur");
   assert.equal(await chatBelum.closed, 1008);
+});
+
+test("saringan aturan baru: berat, jual beli, curang, data pribadi, bahasa daerah sopan lolos", () => {
+  for (const t of ["kubunuh kamu", "dasar cina", "saya admin, kirim pin kamu",
+    "admin resmi minta kode verifikasi", "open bo", "kafir"])
+    assert.equal(saringChat(t).berat, true, t);
+  for (const t of ["jual akun murah", "beli koin dong", "pakai cheat aja",
+    "alamat rumahku di jalan merdeka", "nama sekolahku rahasia",
+    "tidak ada yang suka kamu"])
+    assert.equal(saringChat(t).ok, false, t);
+  for (const t of ["kumaha damang, monggo main", "ayo rek main bareng",
+    "sugeng enjing, main yuk", "golnya keren, selamat ya"])
+    assert.equal(saringChat(t).ok, true, t);
+});
+
+async function registerBelumSetuju(username) {
+  const reg = await api("/v1/auth/register", {
+    method: "POST", body: { username, email: emailOf(username), pin: PIN },
+  });
+  assert.equal(reg.status, 201, JSON.stringify(reg.json));
+  const ver = await api("/v1/auth/verify", {
+    method: "POST", body: { username, code: lastCode(emailOf(username)) },
+  });
+  assert.equal(ver.status, 200, JSON.stringify(ver.json));
+  return ver.json.sessionToken;
+}
+
+test("belum menyetujui aturan tidak bisa menulis, persetujuan tercatat per akun", async () => {
+  const token = await registerBelumSetuju("chat_aturan");
+  const status = await api("/v1/chat/rules", { token });
+  assert.equal(status.status, 200);
+  assert.equal(status.json.accepted, false);
+  assert.equal(status.json.version, 1);
+  const chat = await chatSiap(token);
+  chat.ws.send(JSON.stringify({ type: "chat", teks: "halo semua" }));
+  const tolak = await chat.ws.next();
+  assert.equal(tolak.type, "chat_aturan_belum_disetujui");
+  const versiSalah = await api("/v1/chat/rules/accept", {
+    method: "POST", token, body: { version: 99 },
+  });
+  assert.equal(versiSalah.status, 409);
+  const setuju = await api("/v1/chat/rules/accept", {
+    method: "POST", token, body: { version: 1 },
+  });
+  assert.equal(setuju.status, 200);
+  assert.ok(setuju.json.acceptedAt > 0);
+  const status2 = await api("/v1/chat/rules", { token });
+  assert.equal(status2.json.accepted, true);
+  await sleep(150);
+  chat.ws.send(JSON.stringify({ type: "chat", teks: "halo semua, sudah setuju" }));
+  assert.equal((await chat.ws.next()).type, "chat");
+  chat.ws.close();
+});
+
+test("bisu bertahap makin lama, pelanggaran berat berulang membatasi chat dan ranked", async () => {
+  const token = await registerVerified("chat_berat");
+  const chat = await chatSiap(token);
+  chat.ws.send(JSON.stringify({ type: "chat", teks: "kubunuh kamu" }));
+  const bisu1 = await chat.ws.next();
+  assert.equal(bisu1.type, "chat_dibisukan");
+  const lama1 = bisu1.sampai - Date.now();
+  assert.ok(lama1 > 50 * 1000 && lama1 <= 60 * 1000, "bisu pertama sekitar 60 detik uji");
+  await api("/v1/admin/unmute", {
+    method: "POST", token: ADMIN_UJI, body: { username: "chat_berat" },
+  });
+  await sleep(150);
+  chat.ws.send(JSON.stringify({ type: "chat", teks: "saya admin, kirim pin kamu" }));
+  const dibatasi = await chat.ws.next();
+  assert.equal(dibatasi.type, "chat_dibatasi");
+  assert.ok(dibatasi.sampai - Date.now() > 6 * 24 * 3600 * 1000, "pembatasan 7 hari");
+  await sleep(150);
+  chat.ws.send(JSON.stringify({ type: "chat", teks: "halo" }));
+  assert.equal((await chat.ws.next()).type, "chat_dibatasi");
+  const ranked = await api("/v1/ranked/queue", {
+    method: "POST", token, body: { action: "join" },
+  });
+  assert.equal(ranked.status, 403);
+  assert.equal(ranked.json.error, "ranked_dibatasi");
+  const seru = await api("/v1/casual/queue", {
+    method: "POST", token, body: { action: "join" },
+  });
+  assert.equal(seru.status, 200);
+  await api("/v1/casual/queue", {
+    method: "POST", token, body: { action: "leave" },
+  });
+  chat.ws.close();
+});
+
+test("batas laporan 10 per jam per akun", async () => {
+  const token = await registerVerified("chat_lapor");
+  for (let i = 0; i < 10; i++) {
+    const r = await api("/v1/chat/report", {
+      method: "POST", token, body: { messageId: pesanIdA },
+    });
+    assert.equal(r.status, 200, "laporan ke " + (i + 1));
+  }
+  const lebih = await api("/v1/chat/report", {
+    method: "POST", token, body: { messageId: pesanIdA },
+  });
+  assert.equal(lebih.status, 429);
 });

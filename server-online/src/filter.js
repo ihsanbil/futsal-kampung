@@ -3,12 +3,14 @@
 // hanya diberi tahu pesannya ditahan, tanpa menyebut kata atau pola persis
 // yang kena supaya saringan tidak gampang diakali dari umpan baliknya.
 //
-// Yang ditahan: kata kasar Bahasa Indonesia dan variasinya (huruf
-// berulang, pemisah antar huruf, leet sederhana), tautan, nomor HP
-// Indonesia, alamat email, dan ajakan pindah ke aplikasi chat lain.
-// Daftar kata ini fondasi awal; aturan komunitas final menunggu IHSAN.
-// Saringan kata tidak pernah sempurna, karena itu ada lapor, blokir,
-// bisu otomatis, dan alat admin di server.js.
+// Yang ditahan mengikuti docs/ATURAN-CHAT.md: kata kasar dan variasinya
+// (huruf berulang, pemisah antar huruf, leet sederhana), hinaan,
+// perundungan, SARA, konten dewasa, ancaman, tautan, nomor HP, email,
+// data pribadi, ajakan pindah aplikasi, jual beli akun atau koin,
+// curang dan exploit, serta menyamar jadi admin atau HAQ Studio.
+// Kategori berat ditandai berat supaya server memberi akibat lebih
+// tegas. Saringan kata tidak pernah sempurna, karena itu ada lapor,
+// blokir, bisu bertahap, dan alat admin di server.js.
 
 // Kata kasar utuh. Yang pendek hanya dicocokkan sebagai kata utuh atau
 // awalan kata, supaya kata biasa seperti "masuk" tidak kena "asu".
@@ -18,6 +20,42 @@ const KATA_KASAR = [
   "pelacur", "lonte", "perek", "bokep", "porno", "goblok", "tolol",
   "idiot", "bego", "dungu", "bodoh", "monyet", "babi", "taik", "asu",
   "tai", "cok", "fuck", "shit", "bitch", "bastard", "dick", "pussy",
+  "cupu", "payah",
+];
+// Konten dewasa: kategori berat.
+const KATA_DEWASA = [
+  "bokep", "porno", "seks", "mesum", "bugil", "telanjang", "coli",
+  "masturbasi", "ngentot", "kontol", "memek",
+];
+const KATA_SARA = ["kafir"];
+const FRASA_BERAT = [
+  // Ancaman dan ajakan berkelahi.
+  ["ancaman", /\b(ku|aku|saya|gue|gw)\s*(bunuh|hajar|pukul|gebuk)\b/],
+  ["ancaman", /\b(bunuh|hajar|pukul|gebuk)\s+(kamu|kau|lu|lo|dia)\b/],
+  ["ancaman", /\b(awas|tunggu)\s+(kamu|kau|lu|lo)\b.*\b(pulang|sekolah|rumah|tunggu)\b/],
+  ["ancaman", /\bdatangi\s+(rumah|sekolah)(mu|nya|kamu)?\b/],
+  // SARA: merendahkan kelompok, bukan menyebut nama kelompoknya.
+  ["sara", /\bdasar\s+(cina|jawa|sunda|batak|madura|papua|arab|india|islam|kristen|hindu|buddha|yahudi)\b/],
+  ["sara", /\b(cina|jawa|sunda|batak|madura|papua)\s+(itu\s+)?(pelit|malas|bodoh|jahat|kotor)\b/],
+  // Dewasa bentuk frasa.
+  ["dewasa", /\bopen\s*bo\b/],
+  // Menyamar jadi admin atau HAQ Studio, dan memancing rahasia akun.
+  ["menyamar", /\b(saya|aku|gue|gw)\s+(ini\s+)?(admin|moderator|pengelola|dari\s+haq\s*studio)\b/],
+  ["menyamar", /\b(admin|moderator)\s+resmi\b/],
+  ["menyamar", /\b(minta|kirim|kasih|beri|sebutkan)\s+(pin|kata\s+sandi|password|kode\s+verifikasi)\b/],
+];
+const FRASA_DILARANG = [
+  // Jual beli akun atau koin.
+  ["jual_beli", /\b(jual|beli|dagang)\s+(akun|koin|coin|item)\b/],
+  ["jual_beli", /\b(harga|bayar|transfer)\b.*\b(akun|koin|coin)\b/],
+  // Curang dan exploit.
+  ["curang", /\b(cheat|aimbot|mod\s*apk|hack\s+game|script\s+cheat)\b/],
+  ["curang", /\b(cara|pakai|gunakan)\s+(cheat|exploit|bug\s+exploit)\b/],
+  // Data pribadi: alamat, sekolah, identitas.
+  ["data_pribadi", /\b(alamat\s+rumah\w*|tinggal\s+di\s+(jalan|jl)\b|nama\s+sekolah\w*|sekolahku\s+di|nomor\s+ktp|tanggal\s+lahirku)\b/],
+  // Perundungan bentuk frasa.
+  ["perundungan", /\btidak\s+ada\s+yang\s+(suka|mau\s+main\s+dengan)\s+(kamu|kau|lu|lo)\b/],
+  ["perundungan", /\b(kamu|kau|lu|lo)\s+(tidak\s+)?(pantas|layak)\s+main\b/],
 ];
 const APLIKASI_LAIN = [
   "whatsapp", "telegram", "discord", "instagram", "tiktok", "signal",
@@ -46,10 +84,10 @@ export function kunciUlang(teks) {
   return token(teks).join(" ");
 }
 
-function kenaKataKasar(teks) {
+function kenaDaftarKata(teks, daftar) {
   const kata = token(teks);
   for (const k of kata) {
-    for (const kasar of KATA_KASAR) {
+    for (const kasar of daftar) {
       if (k === kasar) return true;
       // "anjinglah", "babiku": kata kasar sebagai awalan kata yang lebih panjang.
       if (kasar.length >= 4 && k.length > kasar.length && k.startsWith(kasar)) return true;
@@ -59,10 +97,17 @@ function kenaKataKasar(teks) {
   // Hanya kata kasar panjang yang dicari di gabungan tanpa pemisah, supaya
   // kata biasa tidak kena potongan kata kasar pendek di tengahnya.
   const gabung = kata.join("");
-  for (const kasar of KATA_KASAR) {
+  for (const kasar of daftar) {
     if (kasar.length >= 5 && gabung.includes(kasar)) return true;
   }
   return false;
+}
+
+function kenaFrasa(teks, daftar) {
+  const gabung = token(teks).join(" ");
+  for (const [alasan, pola] of daftar)
+    if (pola.test(gabung)) return alasan;
+  return null;
 }
 
 function kenaTautan(teks) {
@@ -103,6 +148,14 @@ export function saringChat(teks) {
   if (kenaTautan(bersih)) return { ok: false, alasan: "tautan" };
   if (kenaKontak(bersih)) return { ok: false, alasan: "kontak" };
   if (kenaPindahAplikasi(bersih)) return { ok: false, alasan: "pindah_aplikasi" };
-  if (kenaKataKasar(bersih)) return { ok: false, alasan: "kata_kasar" };
+  const berat = kenaFrasa(bersih, FRASA_BERAT);
+  if (berat) return { ok: false, alasan: berat, berat: true };
+  if (kenaDaftarKata(bersih, KATA_DEWASA))
+    return { ok: false, alasan: "dewasa", berat: true };
+  if (kenaDaftarKata(bersih, KATA_SARA))
+    return { ok: false, alasan: "sara", berat: true };
+  const frasa = kenaFrasa(bersih, FRASA_DILARANG);
+  if (frasa) return { ok: false, alasan: frasa };
+  if (kenaDaftarKata(bersih, KATA_KASAR)) return { ok: false, alasan: "kata_kasar" };
   return { ok: true };
 }

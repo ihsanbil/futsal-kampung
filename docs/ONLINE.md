@@ -79,15 +79,26 @@ sebagai syarat utama. Ini bukan chat bebas tanpa pagar:
 - Hanya akun email terverifikasi yang sudah masuk yang bisa membaca dan
   menulis. Nama tampil username saja; email tidak pernah tampil atau
   dikirim ke klien lain.
+- Aturan chat tertulis di `docs/ATURAN-CHAT.md`, dibuat 27 Desember 2026.
+  Panel aturan tampil di chat global sebelum pertama kali menulis,
+  pemain menyetujui sekali, persetujuan tercatat di server per akun
+  beserta versi aturannya, dan tombol Aturan berikon membuka aturan lagi
+  kapan pun. Belum menyetujui versi yang berlaku berarti belum bisa
+  menulis di chat mana pun.
 - Server menyaring kata kasar Bahasa Indonesia dan variasinya (huruf
-  berulang, pemisah antar huruf, leet sederhana), tautan, nomor HP
-  Indonesia, alamat email, dan ajakan pindah aplikasi chat lain. Pesan
+  berulang, pemisah antar huruf, leet sederhana), hinaan, perundungan,
+  SARA, konten dewasa, ancaman, tautan, nomor HP Indonesia, alamat
+  email, data pribadi, ajakan pindah aplikasi chat lain, jual beli akun
+  atau koin, curang dan exploit, serta menyamar jadi admin atau HAQ
+  Studio. Bahasa daerah yang sopan boleh. Pesan
   kena saring tidak tampil ke pemain lain dan tidak disimpan; pengirim
   diberi tahu pesannya ditahan tanpa menyebut kata atau pola persis yang
   kena, supaya saringan tidak gampang diakali dari umpan baliknya.
 - Batas panjang 200 karakter, jeda antar pesan, batas per menit, pesan
-  berulang sama ditahan, dan bisu sementara otomatis untuk spam atau
-  pesan tertahan berulang.
+  berulang sama ditahan, dan bisu sementara otomatis bertahap untuk spam
+  atau pesan tertahan berulang: 5 menit, 30 menit, 2 jam, 24 jam.
+  Pelanggaran berat berulang membatasi akun dari chat dan ranked 7 hari;
+  mode Seru-seruan tetap bisa dimainkan, chatnya tertutup.
 - Tiap pesan bisa dilaporkan dan pengirimnya diblokir dari layar chat.
   Blokir berlaku chat global, chat ruang, dan undangan ruang: yang
   diblokir tidak bisa gabung ruang pembuat yang memblokirnya dan
@@ -110,9 +121,10 @@ sebagai syarat utama. Ini bukan chat bebas tanpa pagar:
   otomatis, dan alat admin adalah bagian fondasi, bukan tambahan nanti.
   Daftar kata saringan awal wajib ditinjau IHSAN sebelum dibuka.
 
-Syarat membuka chat ke pemain sungguhan: aturan komunitas tertulis dan
-disetujui IHSAN, kebijakan privasi menyebut chat, token admin terpasang di
-lingkungan server, dan ada kebiasaan memeriksa laporan. Syarat berhenti:
+Syarat membuka chat ke pemain sungguhan: aturan komunitas tertulis di
+`docs/ATURAN-CHAT.md` dan tertanam di game serta server, kebijakan privasi
+menyebut chat, token admin terpasang di lingkungan server, dan ada
+kebiasaan memeriksa laporan. Syarat berhenti:
 laporan tidak diperiksa, saringan bocor berulang untuk kata yang sama, atau
 chat dipakai mengajak anak pindah aplikasi lain tanpa tertahan.
 

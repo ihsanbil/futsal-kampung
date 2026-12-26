@@ -40,6 +40,10 @@ async function registerVerified(username, platform) {
   });
   assert.equal(ver.status, 200, JSON.stringify(ver.json));
   assert.equal(ver.json.platform, platform);
+  const setuju = await api("/v1/chat/rules/accept", {
+    method: "POST", token: ver.json.sessionToken, body: { version: 1 },
+  });
+  assert.equal(setuju.status, 200, JSON.stringify(setuju.json));
   return ver.json.sessionToken;
 }
 function wsChat(token) {

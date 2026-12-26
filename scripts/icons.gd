@@ -203,6 +203,10 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 			ci.draw_rect(Rect2(c + Vector2(-0.44, -0.36) * s, Vector2(0.88, 0.56) * s), col, false, 0.09 * s)
 			_line(ci, c, s, [Vector2(0.0, 0.2), Vector2(0.0, 0.34)], col, 0.09)
 			_line(ci, c, s, [Vector2(-0.24, 0.4), Vector2(0.24, 0.4)], col, 0.09)
+		"aturan":
+			# Perisai dengan centang: aturan yang menjaga pemain.
+			_poly(ci, c, s, [Vector2(-0.34, -0.4), Vector2(0.34, -0.4), Vector2(0.34, 0.05), Vector2(0.0, 0.44), Vector2(-0.34, 0.05)], col)
+			_line(ci, c, s, [Vector2(-0.18, -0.08), Vector2(-0.05, 0.08), Vector2(0.2, -0.22)], Color("1d1a2b"), 0.11)
 		"hp":
 			ci.draw_rect(Rect2(c + Vector2(-0.22, -0.44) * s, Vector2(0.44, 0.88) * s), col, false, 0.09 * s)
 			_line(ci, c, s, [Vector2(-0.08, 0.32), Vector2(0.08, 0.32)], col, 0.07)

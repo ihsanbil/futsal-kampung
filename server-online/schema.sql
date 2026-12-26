@@ -15,6 +15,14 @@ CREATE TABLE IF NOT EXISTS accounts (
 );
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS muted_until BIGINT;
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS disabled BOOLEAN NOT NULL DEFAULT FALSE;
+-- Aturan chat docs/ATURAN-CHAT.md: persetujuan tercatat per akun beserta
+-- versi, bisu bertahap, dan pembatasan chat serta ranked pelanggaran berat.
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS chat_rules_version INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS chat_rules_accepted_at BIGINT;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS chat_mute_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS chat_severe_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS chat_last_mute_at BIGINT;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS chat_restricted_until BIGINT;
 CREATE TABLE IF NOT EXISTS blocks (
   blocker_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
   blocked_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,

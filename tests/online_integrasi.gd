@@ -148,6 +148,12 @@ func _jalan() -> void:
 	_cek(not r["ok"] and String(r["error"]) == "kode_tidak_sah", "kode salah ditolak")
 	r = await ka.verifikasi(username, kode)
 	_cek(r["ok"] and ka.sudah_masuk(), "verifikasi kode uji mengaktifkan dan memberi sesi")
+	r = await ka.status_aturan_chat()
+	_cek(r["ok"] and not ka.aturan_chat_disetujui,
+		"akun baru belum menyetujui aturan chat")
+	r = await ka.setujui_aturan_chat()
+	_cek(r["ok"] and ka.aturan_chat_disetujui,
+		"persetujuan aturan chat tercatat di server")
 
 	# Save awan: server kosong, save lokal A diunggah sebagai versi pertama.
 	_cek(await _tunggu(func() -> bool: return ka.keadaan_save == "tersinkron" and ka.base_version == 1),
@@ -188,6 +194,8 @@ func _jalan() -> void:
 	var kode_c := await _kode_dari_surat("teman" + unik + "@contoh.id", baris_c)
 	r = await kc.verifikasi("teman_" + unik, kode_c)
 	_cek(r["ok"] and kc.sudah_masuk(), "akun teman C terverifikasi dan masuk")
+	r = await kc.setujui_aturan_chat()
+	_cek(r["ok"] and kc.aturan_chat_disetujui, "akun teman C menyetujui aturan chat")
 	var tuan = MabarSkrip.new()
 	var tamu = MabarSkrip.new()
 	add_child(tuan)
@@ -211,10 +219,10 @@ func _jalan() -> void:
 
 	# Chat ruang tersaring: normal sampai, kata kasar ditahan di server.
 	var chat_tamu := {"isi": []}
-	tamu.chat_masuk.connect(func(id: String, username: String, teks: String) -> void:
+	tamu.chat_masuk.connect(func(id: String, username: String, teks: String, _platform: String) -> void:
 		chat_tamu["isi"].append([id, username, teks]))
 	var chat_tuan := {"isi": []}
-	tuan.chat_masuk.connect(func(id: String, username: String, teks: String) -> void:
+	tuan.chat_masuk.connect(func(id: String, username: String, teks: String, _platform: String) -> void:
 		chat_tuan["isi"].append([id, username, teks]))
 	var pemberitahuan_tamu := {"isi": []}
 	tamu.chat_pemberitahuan.connect(func(teks: String) -> void:
@@ -290,6 +298,8 @@ func _jalan() -> void:
 	# Chat global: autoload Chat sebagai akun A, klien mentah sebagai C.
 	Online.server = server
 	Online.username = username
+	Online.aturan_chat_disetujui = true
+	Chat._aturan_diketahui = true
 	Online._token = ka.token_sesi()
 	Chat.buka()
 	var mentah_c := _chat_mentah(kc.token_sesi())

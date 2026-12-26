@@ -44,6 +44,10 @@ async function registerVerified(username) {
     method: "POST", body: { username, code: lastCode(emailOf(username)) },
   });
   assert.equal(ver.status, 200, JSON.stringify(ver.json));
+  const setuju = await api("/v1/chat/rules/accept", {
+    method: "POST", token: ver.json.sessionToken, body: { version: 1 },
+  });
+  assert.equal(setuju.status, 200, JSON.stringify(setuju.json));
   return ver.json.sessionToken;
 }
 function wsChat(token) {

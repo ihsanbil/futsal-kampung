@@ -55,7 +55,10 @@ export const DEFAULTS = {
   chatRepeatMs: 60 * 1000, // pesan sama persis ditahan selama ini
   chatMuteStrikes: 3, // pelanggaran dalam jendela ini memicu bisu otomatis
   chatStrikeWindowMs: 5 * 60 * 1000,
-  chatAutoMuteMs: 5 * 60 * 1000,
+  chatAutoMuteMs: 5 * 60 * 1000, // bisu pertama; berikutnya berlipat
+  chatRulesVersion: 1, // versi docs/ATURAN-CHAT.md yang wajib disetujui
+  chatRestrictionMs: 7 * 24 * 3600 * 1000, // dibatasi chat dan ranked
+  chatMuteDecayMs: 30 * 24 * 3600 * 1000, // hitungan bisu luruh sesudah ini
   chatHistoryMax: 50, // hanya pesan terakhir di memori untuk yang baru masuk
   chatMessageMapMax: 200, // pesan yang masih bisa dilaporkan
   reportRetentionMs: 30 * 24 * 3600 * 1000,
@@ -76,7 +79,7 @@ export const DEFAULTS = {
 };
 
 const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
-const RESERVED = new Set(["admin", "futsal27", "futsal", "muse", "sistem", "system", "moderator", "official"]);
+const RESERVED = new Set(["admin", "futsal27", "futsal", "muse", "sistem", "system", "moderator", "official", "haqstudio", "haq_studio", "pengelola"]);
 const SAVE_KEYS = new Set([
   "versi", "tim", "koin", "karier", "misi", "rekor", "warna_terbuka",
   "tingkat_terbuka", "juara", "level", "xp", "runtun", "jurus", "bintang",
@@ -377,6 +380,30 @@ export async function createApp(overrides = {}) {
     account.mutedUntil = sampai;
     await store.updateAccount(account.id, { mutedUntil: sampai });
   }
+  // Bisu bertahap aturan chat: 5 menit, 30 menit, 2 jam, 24 jam.
+  // Hitungan luruh bila 30 hari tanpa bisu. Pelanggaran berat berulang
+  // atau bisu kelima membatasi akun dari chat dan ranked 7 hari.
+  async function bisuBertahap(account, kini, berat) {
+    let muteCount = account.chatMuteCount || 0;
+    let severeCount = account.chatSevereCount || 0;
+    if (!account.chatLastMuteAt || kini - account.chatLastMuteAt > cfg.chatMuteDecayMs) {
+      muteCount = 0;
+      severeCount = 0;
+    }
+    muteCount++;
+    if (berat) severeCount++;
+    const lipat = [1, 6, 24, 288][Math.min(muteCount - 1, 3)];
+    const sampai = kini + cfg.chatAutoMuteMs * lipat;
+    const patch = { mutedUntil: sampai, chatMuteCount: muteCount,
+      chatSevereCount: severeCount, chatLastMuteAt: kini };
+    if (severeCount >= 2 || muteCount >= 5)
+      patch.chatRestrictedUntil = kini + cfg.chatRestrictionMs;
+    Object.assign(account, patch);
+    await store.updateAccount(account.id, patch);
+    return account.chatRestrictedUntil && account.chatRestrictedUntil > kini
+      ? { type: "chat_dibatasi", sampai: account.chatRestrictedUntil }
+      : { type: "chat_dibisukan", sampai };
+  }
   // Satu pintu untuk chat global dan chat ruang: saringan, batas panjang,
   // laju, pengulangan, dan bisu otomatis sama di dua duanya. Pesan kena
   // saringan tidak diteruskan dan tidak disimpan; pengirim hanya menerima
@@ -384,6 +411,12 @@ export async function createApp(overrides = {}) {
   async function prosesChat(account, teksMentah, ruang, platform) {
     const kini = Date.now();
     if (!account.emailVerified || account.disabled) return { type: "chat_ditahan" };
+    // Persetujuan aturan tercatat per akun: belum menyetujui versi yang
+    // berlaku berarti belum boleh menulis di chat mana pun.
+    if ((account.chatRulesVersion || 0) < cfg.chatRulesVersion)
+      return { type: "chat_aturan_belum_disetujui", versi: cfg.chatRulesVersion };
+    if (account.chatRestrictedUntil && account.chatRestrictedUntil > kini)
+      return { type: "chat_dibatasi", sampai: account.chatRestrictedUntil };
     if (account.mutedUntil && account.mutedUntil > kini)
       return { type: "chat_dibisukan", sampai: account.mutedUntil };
     const teks = typeof teksMentah === "string" ? teksMentah.trim() : "";
@@ -392,20 +425,21 @@ export async function createApp(overrides = {}) {
       st = { lastAt: 0, window: [], lastKey: "", lastKeyAt: 0, strikes: [] };
       chatState.set(account.id, st);
     }
-    const pelanggaran = async () => {
+    const pelanggaran = async (berat = false) => {
       st.strikes = st.strikes.filter((t) => kini - t < cfg.chatStrikeWindowMs);
-      st.strikes.push(kini);
+      // Pelanggaran berat langsung mencapai ambang bisu.
+      for (let i = 0; i < (berat ? cfg.chatMuteStrikes : 1); i++) st.strikes.push(kini);
       if (st.strikes.length >= cfg.chatMuteStrikes) {
         st.strikes = [];
-        await bisukan(account, kini + cfg.chatAutoMuteMs);
-        return { type: "chat_dibisukan", sampai: account.mutedUntil };
+        return await bisuBertahap(account, kini, berat);
       }
       return null;
     };
     if (teks.length === 0 || teks.length > cfg.chatMaxChars)
       return (await pelanggaran()) || { type: "chat_ditahan" };
-    if (!saringChat(teks).ok)
-      return (await pelanggaran()) || { type: "chat_ditahan" };
+    const saring = saringChat(teks);
+    if (!saring.ok)
+      return (await pelanggaran(!!saring.berat)) || { type: "chat_ditahan" };
     const kunci = kunciUlang(teks);
     if (kunci !== "" && kunci === st.lastKey && kini - st.lastKeyAt < cfg.chatRepeatMs)
       return (await pelanggaran()) || { type: "chat_ditahan" };
@@ -578,6 +612,9 @@ export async function createApp(overrides = {}) {
           emailVerified: false, pinHash: await hashPin(b.pin),
           verifyCodeHash: null, verifyExpiresAt: null,
           resetCodeHash: null, resetExpiresAt: null, createdAt: Date.now(),
+          chatRulesVersion: 0, chatRulesAcceptedAt: null,
+          chatMuteCount: 0, chatSevereCount: 0, chatLastMuteAt: null,
+          chatRestrictedUntil: null,
         };
         if (!(await store.createAccount(account)))
           // Tidak menyebut username atau email yang bentrok.
@@ -692,7 +729,8 @@ export async function createApp(overrides = {}) {
           return send(res, 200, { ok: true, username, mutedUntil: sampai });
         }
         if (method === "POST" && path === "/v1/admin/unmute") {
-          await store.updateAccount(target.id, { mutedUntil: null });
+          await store.updateAccount(target.id,
+            { mutedUntil: null, chatRestrictedUntil: null });
           return send(res, 200, { ok: true, username });
         }
         if (method === "POST" && path === "/v1/admin/disable") {
@@ -735,7 +773,24 @@ export async function createApp(overrides = {}) {
         return send(res, 200, { ok: true });
       }
       if (method === "GET" && path === "/v1/me")
-        return send(res, 200, { username: account.username, emailVerified: account.emailVerified, createdAt: account.createdAt, platform: auth.platform });
+        return send(res, 200, { username: account.username, emailVerified: account.emailVerified, createdAt: account.createdAt, platform: auth.platform,
+          chatRulesVersion: cfg.chatRulesVersion,
+          chatRulesAccepted: (account.chatRulesVersion || 0) >= cfg.chatRulesVersion });
+
+      // Aturan chat docs/ATURAN-CHAT.md: persetujuan tercatat per akun.
+      if (method === "GET" && path === "/v1/chat/rules")
+        return send(res, 200, { version: cfg.chatRulesVersion,
+          accepted: (account.chatRulesVersion || 0) >= cfg.chatRulesVersion,
+          acceptedAt: account.chatRulesAcceptedAt || null });
+      if (method === "POST" && path === "/v1/chat/rules/accept") {
+        const b = await readBody(req, 4096);
+        if (b.version !== cfg.chatRulesVersion)
+          return fail(res, 409, "aturan_chat_berubah", { version: cfg.chatRulesVersion });
+        const kini = Date.now();
+        await store.updateAccount(account.id,
+          { chatRulesVersion: cfg.chatRulesVersion, chatRulesAcceptedAt: kini });
+        return send(res, 200, { ok: true, version: cfg.chatRulesVersion, acceptedAt: kini });
+      }
 
       if (method === "GET" && path === "/v1/save") {
         const row = await store.getSave(account.id);
@@ -962,6 +1017,11 @@ export async function createApp(overrides = {}) {
           antrean.length = 0; antrean.push(...sisa);
           return send(res, 200, { ok: true, status: "keluar", mode: modeAntre, platform: plat });
         }
+        // Pelanggaran berat chat membatasi ranked juga. Seru-seruan
+        // tetap boleh, chatnya yang tertutup selama masa pembatasan.
+        if (modeAntre === "ranked" && account.chatRestrictedUntil &&
+            account.chatRestrictedUntil > Date.now())
+          return fail(res, 403, "ranked_dibatasi", { sampai: account.chatRestrictedUntil });
         const sudah = pasangan.get(account.id);
         if (sudah && sudah.kedaluwarsa > Date.now())
           return send(res, 200, { ok: true, status: "berpasangan", mode: modeAntre, platform: plat, ...sudah });
@@ -1173,7 +1233,9 @@ export async function createApp(overrides = {}) {
           for (const m of chatHistory)
             if (!(await diblokirSalahSatu(akun.id, m.accountId)))
               riwayat.push(pesanPublik(m));
-          conn.sendText(JSON.stringify({ type: "riwayat", pesan: riwayat }));
+          conn.sendText(JSON.stringify({ type: "riwayat", pesan: riwayat,
+            aturan: { versi: cfg.chatRulesVersion,
+              disetujui: (akun.chatRulesVersion || 0) >= cfg.chatRulesVersion } }));
           kabariStatusTeman(akun, true, saya.platform);
           return;
         }

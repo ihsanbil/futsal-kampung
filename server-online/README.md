@@ -181,7 +181,8 @@ dalam 5 detik, token tidak masuk URL:
 
 Hanya akun email terverifikasi yang sudah masuk dan tidak dinonaktifkan
 yang diterima; selain itu koneksi ditutup 1008. Server mengirim
-`{"type":"riwayat","pesan":[...]}` berisi maksimal 50 pesan global terakhir
+`{"type":"riwayat","pesan":[...],"aturan":{"versi":1,"disetujui":bool}}`
+berisi maksimal 50 pesan global terakhir
 dari memori, tanpa pesan dari pemain yang diblokir salah satu arah. Klien
 mengirim `{"type":"chat","teks":"..."}` maksimal 200 karakter atau
 `{"type":"ping"}`. Pesan lolos disiarkan ke semua pemain chat yang tidak
@@ -189,14 +190,27 @@ saling memblokir sebagai
 `{"type":"chat","id","username","teks","waktu","ruang":"global"}`.
 Nama tampil hanya username; email tidak pernah dikirim ke klien lain.
 
+Aturan chat lengkap ada di `docs/ATURAN-CHAT.md`. Persetujuan aturan
+tercatat per akun: `GET /v1/chat/rules` memberi versi dan status,
+`POST /v1/chat/rules/accept` dengan `{"version":1}` mencatat persetujuan.
+Akun yang belum menyetujui versi berlaku menerima
+`chat_aturan_belum_disetujui` dan tidak bisa menulis di chat mana pun.
+
 Saringan server menahan kata kasar Bahasa Indonesia dan variasinya (huruf
-berulang, pemisah antar huruf, leet sederhana), tautan, nomor HP Indonesia,
-alamat email, dan ajakan pindah aplikasi chat lain. Pesan tertahan tidak
-disiarkan, tidak disimpan, dan pengirim hanya menerima pemberitahuan
-generik `chat_ditahan` tanpa kata atau pola yang kena. Batas laju jeda
-1,5 detik antar pesan dan maksimal 6 pesan per menit, pesan berulang sama
-dalam 60 detik ditahan, dan tiga pelanggaran dalam 5 menit memicu bisu
-otomatis 5 menit yang berlaku chat global dan chat ruang. Blokir
+berulang, pemisah antar huruf, leet sederhana), hinaan, perundungan, SARA,
+konten dewasa, ancaman, tautan, nomor HP Indonesia, alamat email, data
+pribadi, ajakan pindah aplikasi chat lain, jual beli akun atau koin,
+curang dan exploit, serta menyamar jadi admin atau HAQ Studio. Pesan
+tertahan tidak disiarkan, tidak disimpan, dan pengirim hanya menerima
+pemberitahuan generik `chat_ditahan` tanpa kata atau pola yang kena.
+Batas laju jeda 1,5 detik antar pesan dan maksimal 6 pesan per menit,
+pesan berulang sama dalam 60 detik ditahan, dan tiga pelanggaran dalam
+5 menit memicu bisu otomatis bertahap 5 menit, 30 menit, 2 jam, 24 jam
+yang berlaku chat global, chat teman, dan chat ruang. Pelanggaran berat
+langsung mencapai ambang bisu; pelanggaran berat berulang membatasi akun
+dari chat dan ranked 7 hari (`chat_dibatasi`, antrean ranked menjawab
+403 `ranked_dibatasi`), mode Seru-seruan tetap bisa. Laporan dibatasi
+10 per jam per akun. Blokir
 menyembunyikan pesan dua arah dan menolak gabung ruang kode dua arah dengan
 galat generik `kode_tidak_ditemukan`.
 

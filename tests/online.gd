@@ -179,8 +179,18 @@ func _tes_bungkus_biner() -> void:
 		"kabar laga di luar daftar ditolak, chat hanya lewat jalur tersaring server")
 	_cek(Chat.teks_pemberitahuan("chat_ditahan", {}).contains("ditahan")
 		and Chat.teks_pemberitahuan("chat_terlalu_cepat", {"tungguDetik": 3}).contains("3 detik")
-		and Chat.teks_pemberitahuan("chat_dibisukan", {}).contains("dibisukan"),
+		and Chat.teks_pemberitahuan("chat_dibisukan", {}).contains("dibisukan")
+		and Chat.teks_pemberitahuan("chat_dibatasi", {}).contains("ranked")
+		and Chat.teks_pemberitahuan("chat_aturan_belum_disetujui", {}).contains("aturan"),
 		"pemberitahuan chat generik Bahasa Indonesia tanpa pola saringan")
+	var aturan_gabung := ""
+	for bagian in Chat.teks_aturan():
+		aturan_gabung += String(bagian[0]) + " " + String(bagian[1]) + " "
+	_cek(aturan_gabung.contains("bahasa daerah") and aturan_gabung.contains("SARA")
+		and aturan_gabung.contains("jual beli akun") and aturan_gabung.contains("menyamar")
+		and aturan_gabung.contains("Lapor") and aturan_gabung.contains("Blokir")
+		and aturan_gabung.contains("tidak pernah meminta kata sandi"),
+		"teks aturan ringkas memuat boleh, dilarang, akibat, lapor blokir, jaga akun")
 	_cek(OnlineSkrip.pesan_galat("akun_dinonaktifkan").contains("dinonaktifkan")
 		and OnlineSkrip.pesan_galat("pesan_ditahan").contains("ditahan"),
 		"pesan galat akun dinonaktifkan dan pesan ditahan jelas")

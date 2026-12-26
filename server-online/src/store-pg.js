@@ -11,6 +11,12 @@ const acct = (r) =>
     resetExpiresAt: r.reset_expires_at && Number(r.reset_expires_at),
     mutedUntil: r.muted_until && Number(r.muted_until),
     disabled: !!r.disabled,
+    chatRulesVersion: r.chat_rules_version || 0,
+    chatRulesAcceptedAt: r.chat_rules_accepted_at && Number(r.chat_rules_accepted_at),
+    chatMuteCount: r.chat_mute_count || 0,
+    chatSevereCount: r.chat_severe_count || 0,
+    chatLastMuteAt: r.chat_last_mute_at && Number(r.chat_last_mute_at),
+    chatRestrictedUntil: r.chat_restricted_until && Number(r.chat_restricted_until),
     createdAt: Number(r.created_at) };
 
 export class PgStore {
@@ -71,7 +77,12 @@ export class PgStore {
     const cols = { pinHash: "pin_hash", emailVerified: "email_verified",
       verifyCodeHash: "verify_code_hash", verifyExpiresAt: "verify_expires_at",
       resetCodeHash: "reset_code_hash", resetExpiresAt: "reset_expires_at",
-      mutedUntil: "muted_until", disabled: "disabled" };
+      mutedUntil: "muted_until", disabled: "disabled",
+      chatRulesVersion: "chat_rules_version",
+      chatRulesAcceptedAt: "chat_rules_accepted_at",
+      chatMuteCount: "chat_mute_count", chatSevereCount: "chat_severe_count",
+      chatLastMuteAt: "chat_last_mute_at",
+      chatRestrictedUntil: "chat_restricted_until" };
     const sets = [], vals = [id];
     for (const [k, v] of Object.entries(patch)) {
       if (!cols[k]) throw new Error("kolom tidak dikenal: " + k);

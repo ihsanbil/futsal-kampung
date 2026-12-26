@@ -33,6 +33,8 @@ var kunci_uji := ""             # hanya tes: kunci berkas sesi tetap
 
 var username := ""
 var platform_saya := ""   # platform sesi ini menurut server: pc atau mobile
+var aturan_chat_versi := 0        # versi aturan chat server, 0 belum tahu
+var aturan_chat_disetujui := false # persetujuan tercatat di server per akun
 var platform_uji := ""    # hanya tes integrasi: memaksa platform klien kedua
 var keadaan_save := "belum_masuk"   # belum_masuk, server_belum_aktif, memeriksa, tersinkron, menunggu, mengunggah, bentrok, gagal, ditolak
 var pesan_save := ""
@@ -218,6 +220,10 @@ static func pesan_galat(kode: String) -> String:
 			return "Akun ini dinonaktifkan pengelola karena melanggar aturan. Hubungi pengelola bila menurutmu ini keliru."
 		"pesan_ditahan":
 			return "Pesanmu ditahan dan tidak ditampilkan ke pemain lain. Jaga kata kata, jangan kirim tautan, nomor HP, email, atau ajakan pindah aplikasi."
+		"aturan_chat_berubah":
+			return "Aturan chat berubah. Baca aturan terbaru lalu setujui lagi untuk bisa menulis."
+		"ranked_dibatasi":
+			return "Akunmu sedang dibatasi dari chat dan ranked karena pelanggaran aturan chat. Mode Seru-seruan tetap bisa dimainkan."
 		"pesan_tidak_ditemukan":
 			return "Pesan itu sudah tidak bisa dilaporkan, mungkin sudah terlalu lama."
 		"tidak_bisa_undang":
@@ -377,6 +383,29 @@ func buka_blokir(username_lain: String) -> Dictionary:
 func daftar_blokir() -> Dictionary:
 	return await _minta(HTTPClient.METHOD_GET, "/v1/chat/blocks", {}, true)
 
+## Aturan chat docs/ATURAN-CHAT.md: server mencatat persetujuan per akun.
+## Belum menyetujui versi yang berlaku berarti belum boleh menulis.
+func status_aturan_chat() -> Dictionary:
+	var r := await _minta(HTTPClient.METHOD_GET, "/v1/chat/rules", {}, true)
+	if r["ok"]:
+		aturan_chat_versi = int(r["data"].get("version", 0))
+		aturan_chat_disetujui = bool(r["data"].get("accepted", false))
+	return r
+
+func setujui_aturan_chat() -> Dictionary:
+	if aturan_chat_versi <= 0:
+		var st := await status_aturan_chat()
+		if not st["ok"]:
+			return st
+	var r := await _minta(HTTPClient.METHOD_POST, "/v1/chat/rules/accept",
+		{"version": aturan_chat_versi}, true)
+	if r["ok"]:
+		aturan_chat_disetujui = true
+	elif String(r["error"]) == "aturan_chat_berubah":
+		aturan_chat_versi = int(r["data"].get("version", aturan_chat_versi))
+		aturan_chat_disetujui = false
+	return r
+
 # ------------------------------------------------------------------ teman dan undang ruang
 ## Daftar teman akun yang masuk: teman beserta status online, undangan
 ## masuk, dan undangan terkirim. Hanya username, email tidak pernah ada.
@@ -462,6 +491,8 @@ func _pasang_sesi(data: Dictionary) -> void:
 func _buang_sesi() -> void:
 	username = ""
 	platform_saya = ""
+	aturan_chat_versi = 0
+	aturan_chat_disetujui = false
 	_token = ""
 	_kedaluwarsa = 0
 	base_version = -1

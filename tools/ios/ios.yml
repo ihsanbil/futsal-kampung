@@ -1,0 +1,122 @@
+name: Bangun iOS (tanpa tanda tangan)
+
+# Merakit proyek Xcode dari preset iOS lalu membangunnya di mesin macOS GitHub
+# TANPA tanda tangan (CODE_SIGNING_ALLOWED=NO). Hasilnya bukti bahwa kode dan
+# aset lolos kompilasi untuk iPhone, BUKAN berkas yang bisa dipasang di iPhone
+# asli: iOS hanya menjalankan aplikasi bertanda tangan. Untuk memasang di
+# perangkat sungguhan perlu Xcode di Mac dengan Apple ID (gratis, 7 hari) atau
+# Apple Developer Program berbayar, lihat docs/IOS.md.
+#
+# Berkas ini tinggal di tools/ios karena token yang dipakai Muse tidak punya
+# scope workflow, jadi push ke .github/workflows ditolak GitHub. Untuk
+# mengaktifkannya, salin berkas ini ke .github/workflows/ios.yml lalu commit
+# dan push dari akun yang punya scope workflow (lihat docs/IOS.md).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["muse/perbaikan-kritik-tester"]
+    paths: ["export_presets.cfg", "project.godot", ".github/workflows/ios.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_TAG: "4.5.1-stable"
+
+jobs:
+  ios:
+    runs-on: macos-14
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pasang Godot dan template iOS
+        run: |
+          set -e
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_TAG}"
+          curl -fsSL -o godot.zip "${base}/Godot_v${GODOT_TAG}_macos.universal.zip"
+          unzip -q godot.zip && rm godot.zip
+          echo "$PWD/Godot.app/Contents/MacOS" >> "$GITHUB_PATH"
+          curl -fsSL -o templates.tpz "${base}/Godot_v${GODOT_TAG}_export_templates.tpz"
+          tpl="$HOME/Library/Application Support/Godot/export_templates/${GODOT_TAG/-/.}"
+          mkdir -p "$tpl"
+          unzip -q -j templates.tpz templates/version.txt templates/ios.zip -d "$tpl"
+          rm templates.tpz
+          ls -la "$tpl"
+
+      - name: Impor aset dan ekspor proyek Xcode
+        run: |
+          set -e
+          Godot --version
+          Godot --headless --path . --import 2>&1 | tail -n 5 || true
+          mkdir -p build/ios
+          # Godot menulis isi proyek Xcode langsung ke folder tujuan, bukan satu berkas zip.
+          Godot --headless --path . --export-release "iOS" build/ios/futsal-27-ios.zip 2>&1 | tee export-ios.log
+          test -d build/ios/futsal-27-ios.xcodeproj
+          test -s build/ios/futsal-27-ios.pck
+          ls -la build/ios
+          (cd build/ios && zip -qr ../futsal-27-ios-proyek-xcode.zip .)
+
+      - name: Bangun tanpa tanda tangan dengan Xcode
+        run: |
+          set -e
+          cd build/ios
+          proj=$(ls -d *.xcodeproj | head -n 1)
+          echo "Proyek: $proj"
+          xcodebuild -list -project "$proj" | tee xcode-list.log
+          scheme=$(xcodebuild -list -json -project "$proj" | python3 -c "import json,sys; print(json.load(sys.stdin)['project']['schemes'][0])")
+          echo "Skema: $scheme"
+          xcodebuild -project "$proj" -scheme "$scheme" -configuration Release \
+            -sdk iphoneos -destination "generic/platform=iOS" \
+            -derivedDataPath DerivedData \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            build 2>&1 | tee xcode-build.log
+          app=$(find DerivedData -name "*.app" -maxdepth 6 | head -n 1)
+          test -n "$app"
+          echo "Aplikasi tak bertanda tangan: $app"
+          codesign -dv "$app" 2>&1 || echo "Memang tidak bertanda tangan, sesuai rencana."
+          ditto -c -k --keepParent "$app" futsal-27-ios-tanpa-tanda-tangan.zip
+          ls -la
+
+      - name: Bangun untuk simulator tanpa tanda tangan
+        continue-on-error: true
+        run: |
+          set -e
+          cd build/ios
+          proj=$(ls -d *.xcodeproj | head -n 1)
+          scheme=$(xcodebuild -list -json -project "$proj" | python3 -c "import json,sys; print(json.load(sys.stdin)['project']['schemes'][0])")
+          xcodebuild -project "$proj" -scheme "$scheme" -configuration Release \
+            -sdk iphonesimulator -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath DerivedDataSim \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            build 2>&1 | tee xcode-build-simulator.log
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: futsal-27-ios-proyek-xcode
+          path: build/futsal-27-ios-proyek-xcode.zip
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: futsal-27-ios-tanpa-tanda-tangan
+          path: build/ios/futsal-27-ios-tanpa-tanda-tangan.zip
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-ios
+          path: |
+            export-ios.log
+            build/ios/xcode-list.log
+            build/ios/xcode-build.log
+            build/ios/xcode-build-simulator.log
+          if-no-files-found: warn

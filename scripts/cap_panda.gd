@@ -8,7 +8,7 @@ const MAKS := 90
 const MAKS_HEMAT := 30
 const JARAK := 0.45          # meter gelindingan antar cap
 const JARAK_HEMAT := 0.9
-const UKURAN := 0.34         # lebar cap dalam meter
+const UKURAN := 0.26         # lebar cap dalam meter
 
 var m = null                 # laga, untuk bola dan keadaannya
 var _cap := []               # [waktu lahir, posisi, arah Vector2, sisi -1/1]

@@ -96,6 +96,12 @@ var legenda := {}            # karier satu pemain: lihat legenda.gd
 
 func _ready() -> void:
 	muat()
+	_siapkan()
+	simpan()
+
+## Lengkapi keadaan sesudah muat: tim dan karier kosong dibuatkan, misi
+## disegarkan. Dipakai juga sesudah save awan diterapkan (online.gd).
+func _siapkan() -> void:
 	if tim.is_empty():
 		tim = tim_awal()
 	Skuad.lengkap(tim)
@@ -103,7 +109,6 @@ func _ready() -> void:
 	if karier.is_empty():
 		mulai_karier(tingkat_terbuka)
 	segarkan_misi()
-	simpan()
 
 # ------------------------------------------------------------------ tim
 func tim_awal() -> Dictionary:
@@ -579,12 +584,35 @@ func hasil_latihan(jenis: String, skor: int, sulit: int) -> Dictionary:
 	return out
 
 # ------------------------------------------------------------------ simpan dan muat
+## Isi simpanan persis seperti yang ditulis ke berkas dan dikirim ke save
+## awan. Kuncinya hanya yang dikenal server (server-online/README.md).
+func isi_simpan() -> Dictionary:
+	return {"versi": VERSI_FORMAT, "tim": tim, "koin": koin, "karier": karier, "misi": misi, "rekor": rekor,
+		"warna_terbuka": warna_terbuka, "tingkat_terbuka": tingkat_terbuka, "juara": juara,
+		"level": level, "xp": xp, "runtun": runtun, "jurus": jurus, "bintang": bintang, "klub": klub, "legenda": legenda}
+
 ## Simpan lewat berkas sementara dan cadangan, lihat simpan_aman.gd.
 ## Jalur bisa diganti hanya untuk tes, supaya simpanan asli tidak tersentuh.
 func simpan(path := PATH) -> bool:
-	return SimpanAman.tulis_teks(path, JSON.stringify({"versi": VERSI_FORMAT, "tim": tim, "koin": koin, "karier": karier, "misi": misi, "rekor": rekor,
-		"warna_terbuka": warna_terbuka, "tingkat_terbuka": tingkat_terbuka, "juara": juara,
-		"level": level, "xp": xp, "runtun": runtun, "jurus": jurus, "bintang": bintang, "klub": klub, "legenda": legenda}), _sah_berkas)
+	return SimpanAman.tulis_teks(path, JSON.stringify(isi_simpan()), _sah_berkas)
+
+## Terapkan save dari server awan sebagai simpanan lokal. Ditulis lewat
+## jalur aman yang sama, jadi simpanan lokal sebelumnya menjadi cadangan
+## ".cadangan" dan tidak hilang begitu saja. Save berformat lebih baru
+## dari yang dikenal ditolak tanpa mengubah apa pun.
+func terapkan_simpan(d: Dictionary) -> bool:
+	if d.is_empty():
+		return false
+	var versi = d.get("versi", 0)
+	if typeof(versi) not in [TYPE_INT, TYPE_FLOAT] or int(versi) > VERSI_FORMAT:
+		return false
+	if not SimpanAman.tulis_teks(PATH, JSON.stringify(d), _sah_berkas):
+		return false
+	if not muat():
+		return false
+	_siapkan()
+	simpan()
+	return true
 
 ## Baca JSON tanpa mencetak galat ke log: berkas rusak memang kejadian yang
 ## ditangani di sini, bukan kesalahan program.

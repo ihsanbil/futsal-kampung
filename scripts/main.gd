@@ -34,7 +34,7 @@ const LATAR := preload("res://assets/menu/latar.jpg")
 const Panggung = preload("res://scripts/panggung.gd")
 const Skuad = preload("res://scripts/skuad.gd")
 const LAYAR := {"jalan": preload("res://scripts/layar/jalan.gd"), "beranda": preload("res://scripts/layar/beranda.gd"), "vs": preload("res://scripts/layar/vs.gd"), "susunan": preload("res://scripts/layar/susunan.gd"),
-	"karier": preload("res://scripts/layar/turnamen.gd"), "latihan": preload("res://scripts/layar/latihan.gd"), "transfer": preload("res://scripts/layar/transfer.gd"), "toko": preload("res://scripts/layar/toko.gd"), "mabar": preload("res://scripts/layar/mabar.gd"), "lemari": preload("res://scripts/layar/lemari.gd"), "legenda": preload("res://scripts/layar/legenda.gd"), "legenda_baru": preload("res://scripts/layar/legenda_baru.gd"), "tim": preload("res://scripts/layar/tim.gd"), "orang": preload("res://scripts/layar/orang.gd"),
+	"karier": preload("res://scripts/layar/turnamen.gd"), "latihan": preload("res://scripts/layar/latihan.gd"), "transfer": preload("res://scripts/layar/transfer.gd"), "toko": preload("res://scripts/layar/toko.gd"), "mabar": preload("res://scripts/layar/mabar.gd"), "akun": preload("res://scripts/layar/akun.gd"), "lemari": preload("res://scripts/layar/lemari.gd"), "legenda": preload("res://scripts/layar/legenda.gd"), "legenda_baru": preload("res://scripts/layar/legenda_baru.gd"), "tim": preload("res://scripts/layar/tim.gd"), "orang": preload("res://scripts/layar/orang.gd"),
 	"atur": preload("res://scripts/layar/atur.gd"), "kontrol": preload("res://scripts/layar/kontrol.gd"),
 	"stik": preload("res://scripts/layar/stik.gd"), "kenal": preload("res://scripts/layar/kenal.gd"), "grafis": preload("res://scripts/layar/grafis.gd"), "bunyi": preload("res://scripts/layar/bunyi.gd")}
 const TAB_ATUR := ["Permainan", "Tombol", "Stik", "Grafis", "Suara"]
@@ -64,7 +64,10 @@ var vs := {"jenis": "bebas", "cara": 0, "kiri": 0, "kanan": 1, "kit": [0, 0], "t
 var _semua_tim := []
 var susunan_pilih := 4
 var _last_cfg := {}
-var _mabar := {"langkah": "", "jenis": 0, "lapangan": 0, "alamat": ""}
+var _mabar := {"langkah": "", "jenis": 0, "lapangan": 0, "alamat": "", "tab": 0, "kode": "", "pesan": "", "sibuk": false}
+## Layar akun online: langkah formulir dan isian yang bukan rahasia. PIN tidak pernah disimpan di sini.
+var _akun := {"langkah": "masuk", "username": "", "email": "", "pesan": "", "galat": false, "sibuk": false, "kembali": "beranda"}
+var _bentrok_menunggu := false
 var _mabar_cfg := {}
 var _orang := 4              # pemain yang sedang didandani di layar Tim
 var dandan := {}             # {"tim", "i", "ke"}: pemain karier yang sedang didandani; kosong berarti pemain timmu
@@ -82,6 +85,13 @@ func _ready() -> void:
 	Mabar.putus.connect(_mabar_putus)
 	Mabar.mulai.connect(_mabar_tamu)
 	Mabar.tamu_siap.connect(_mabar_tuan)
+	Online.bentrok_save.connect(_bentrok_save)
+	Online.sesi_berakhir.connect(func() -> void:
+		if _match == null:
+			toast("Sesi akun berakhir. Masuk lagi dari Akun online."))
+	Online.save_dimuat.connect(func() -> void:
+		if _match == null and _last_screen in ["beranda", "akun"]:
+			_segarkan())
 	Pad.kembali.connect(func() -> void:
 		if _match != null or _last_screen != "beranda":      # B di beranda tidak menutup game
 			_mundur())
@@ -293,6 +303,8 @@ func show_screen(n: String) -> void:
 		if baru:
 			UI.masuk(l.get_children().filter(func(c: Node) -> bool: return c is Control and not c.has_meta("diam")))
 		_screen.add_child(_toast)
+		if _bentrok_menunggu:
+			tampil_bentrok.call_deferred()
 		return
 	if _bg == null:
 		_paint_bg()
@@ -700,8 +712,79 @@ func _hasil_cepat(res: Dictionary) -> Dictionary:
 	Data.simpan()
 	return {"judul": _judul(res), "baris": ["%s %d - %d %s" % [Data.tim.get("kode", ""), int(s[0]), int(s[1]), _lawan_kode()]], "koin": koin, "xp": xp, "runtun": Data.runtun}
 
+# ------------------------------------------------------------------ akun online
+func buka_akun(kembali := "beranda") -> void:
+	_akun["kembali"] = kembali
+	_akun["langkah"] = "profil" if Online.sudah_masuk() else "masuk"
+	_akun["pesan"] = ""
+	show_screen("akun")
+
+func _bentrok_save(_lokal: Dictionary, _server: Dictionary) -> void:
+	if _match != null:
+		_bentrok_menunggu = true
+		return
+	tampil_bentrok()
+
+static func _ringkas_save(r: Dictionary) -> String:
+	var fase: String = {"grup": "fase grup", "semi": "semifinal", "final": "final",
+		"juara": "juara", "runner": "runner-up", "gugur": "tersingkir"}.get(String(r.get("fase", "")), "")
+	var t := "Tim %s\nLevel %d, koin %d, bintang %d" % [r.get("tim", ""), r.get("level", 1), r.get("koin", 0), r.get("bintang", 0)]
+	if int(r.get("tingkat", 0)) > 0:
+		t += "\nTurnamen tingkat %d%s" % [r["tingkat"], ", " + fase if fase != "" else ""]
+	if int(r.get("musim", 0)) > 0:
+		t += "\nKarier pemain musim %d" % r["musim"]
+	return t
+
+## Pilihan save bentrok. Pemain yang memilih; tidak ada yang ditimpa
+## sebelum tombol ditekan, dan "Nanti" membiarkan dua duanya utuh.
+func tampil_bentrok() -> void:
+	if _screen == null or Online.keadaan_save != "bentrok":
+		return
+	_bentrok_menunggu = false
+	var ringkas := Online.ringkasan_bentrok()
+	var tutup := Control.new()
+	tutup.add_to_group("lapis")
+	tutup.size = _vs()
+	var g := ColorRect.new()
+	g.color = Color(0, 0, 0, 0.66)
+	g.size = _vs()
+	tutup.add_child(g)
+	var p := UI.panel(UI.KAIN, 16, 24)
+	var v := _kolom(14)
+	v.custom_minimum_size.x = 760
+	v.add_child(UI.judul("Pilih save yang dipakai", 30, UI.KAIN))
+	v.add_child(UI.label("Save di HP ini dan save di server berbeda. Yang tidak dipilih akan diganti, jadi bandingkan dulu.", 19, UI.SAMAR))
+	var baris_ := _baris(14)
+	for it in [["Save di HP ini", ringkas[0], false], ["Save di server", ringkas[1], true]]:
+		var kotak := UI.panel(UI.KAIN, 12, 16)
+		kotak.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var kv := _kolom(8)
+		kv.add_child(UI.judul(it[0], 24, UI.KUNYIT if it[2] else UI.CABAI))
+		kv.add_child(UI.label(_ringkas_save(it[1]), 19, UI.KAIN))
+		var b := UI.button("Pakai yang ini", UI.KUNYIT if it[2] else UI.CABAI, Vector2(0, 56), 20)
+		var pakai_server: bool = it[2]
+		b.pressed.connect(func() -> void:
+			tutup.queue_free()
+			Online.pilih_bentrok(pakai_server)
+			show_screen(_last_screen))
+		kv.add_child(b)
+		kotak.add_child(kv)
+		baris_.add_child(kotak)
+	v.add_child(baris_)
+	var nanti := UI.button("Nanti saja, jangan ubah apa pun", Color.WHITE, Vector2(0, 52), 19)
+	nanti.pressed.connect(func() -> void: tutup.queue_free())
+	v.add_child(nanti)
+	p.add_child(v)
+	tutup.add_child(p)
+	_screen.add_child(tutup)
+	p.reset_size()
+	p.position = (_vs() - p.get_combined_minimum_size()) * 0.5
+	_toast.move_to_front()
+
 # ------------------------------------------------------------------ main bareng teman
 func _segar_mabar() -> void:
+	if _mabar["langkah"] == "kode_tuan" and Mabar.ada_teman():
+		_mabar["langkah"] = "tuan"
 	if _last_screen == "mabar":
 		_segarkan()
 
@@ -712,6 +795,8 @@ func _mabar_putus(sebab: String) -> void:
 	elif _last_screen == "mabar":
 		if Mabar.peran == "":
 			_mabar["langkah"] = ""
+			_mabar["kode"] = ""
+			_mabar["pesan"] = sebab
 		show_screen("mabar")
 	else:
 		return
@@ -744,7 +829,7 @@ func _mulai_mabar() -> void:
 	_mabar_cfg = {"mode": "laga", "tim": [mine, lain], "lapangan": _daftar_lapangan()[_mabar["lapangan"]], "babak_detik": Settings.half_minutes * 60.0, "tim_tamu": 1 if lawan_teman else 0,
 		"bola": preload("res://scripts/toko.gd").pakai("bola")}
 	Mabar.mulai_laga(_mabar_cfg)
-	toast("Menunggu tablet temanmu memuat lapangan...")
+	toast("Menunggu HP temanmu memuat lapangan...")
 
 func _mabar_tuan() -> void:
 	if _mabar_cfg.is_empty():

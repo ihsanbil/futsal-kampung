@@ -28,7 +28,7 @@ func isi() -> void:
 	_karier(Rect2(TEPI + 340, y + 140, 312, 128))
 	_kartu(Rect2(TEPI, y + 280, 206, 122), {"judul": ["Tim saya"], "sub": "Seragam dan pemain", "gambar": load(G % "seragam"), "miring": 0.0, "ukuran_gambar": 46.0, "rendah": true}, app.show_screen.bind("tim"))
 	_kartu(Rect2(TEPI + 217, y + 280, 206, 122), {"judul": ["Latihan"], "sub": "Asah, lalu tantangan", "gambar": load(G % "kerucut"), "miring": 0.0, "ukuran_gambar": 46.0, "rendah": true}, app.show_screen.bind("latihan"))
-	_kartu(Rect2(TEPI + 434, y + 280, 207, 122), {"judul": ["Mabar WiFi"], "sub": "Tiap orang pakai HP", "gambar": null, "miring": 0.0}, app.show_screen.bind("mabar"))
+	_kartu(Rect2(TEPI + 434, y + 280, 207, 122), {"judul": ["Main bareng"], "sub": "WiFi atau kode online", "gambar": null, "miring": 0.0}, app.show_screen.bind("mabar"))
 	var siap := 0
 	Data.segarkan_misi()
 	for m in Data.misi.get("daftar", []):
@@ -86,6 +86,10 @@ func _profil() -> void:
 	b.bg = UI.KAIN
 	b.pressed.connect(func() -> void: app.show_screen("atur"))
 	taruh(b, Vector2(w - TEPI - 52, 122), Vector2(52, 52))
+	var akun := UI.button("Akun: " + Online.username if Online.sudah_masuk() else "Akun online",
+		UI.KUNYIT if Online.sudah_masuk() else Color.WHITE, Vector2(230, 52), 19)
+	akun.pressed.connect(func() -> void: app.buka_akun("beranda"))
+	taruh(akun, Vector2(w - TEPI - 230, 186), Vector2(230, 52))
 	var k := IconButton.new()
 	k.kind = "keluar"
 	k.bg = UI.KAIN

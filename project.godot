@@ -22,6 +22,7 @@ Jaga="*res://scripts/jaga.gd"
 Data="*res://scripts/data.gd"
 Suara="*res://scripts/suara.gd"
 Mabar="*res://scripts/mabar.gd"
+Online="*res://scripts/online.gd"
 Pad="*res://scripts/pad.gd"
 PC="*res://scripts/pc.gd"
 

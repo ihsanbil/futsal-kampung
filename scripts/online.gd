@@ -1,0 +1,576 @@
+extends Node
+## Klien online FUTSAL 27: akun username, email terverifikasi, dan PIN di
+## server kita sendiri (server-online/), save awan berversi, dan token ruang
+## kode. Protokolnya persis server-online/README.md, jangan diubah sepihak.
+##
+## Alamat server hanya satu konstanta di berkas ini. Nilai sekarang alamat
+## contoh berakhiran .invalid yang memang tidak pernah bisa dihubungi,
+## karena server belum di-deploy ke Altare dan layanan email belum dibuat.
+## Sesudah deploy, ganti SERVER menjadi alamat HTTPS Altare yang sebenarnya,
+## misalnya "https://futsal27.altare.app" (contoh bentuk saja). Selama masih
+## .invalid, layar akun berkata jujur server belum aktif dan tidak ada
+## permintaan jaringan yang dicoba. Main tanpa akun tetap bisa, save lokal
+## tetap jalan seperti biasa.
+##
+## Token sesi tidak pernah ditulis ke log dan hanya dikirim ke server ini
+## sebagai header Authorization atau pesan auth pertama WebSocket ruang.
+## Di perangkat, token disimpan terenkripsi (FileAccess encrypted) dengan
+## kunci turunan identitas perangkat yang hanya dipakai lokal sebagai kunci,
+## tidak pernah dikirim ke mana pun. Godot Android tidak membuka Android
+## Keystore, jadi ini pengikatan ke perangkat plus pengaburan, bukan
+## keystore perangkat keras; token berlaku 30 hari dan bisa dicabut dari
+## server lewat Keluar semua perangkat atau ganti PIN.
+
+signal status_berubah
+signal bentrok_save(ringkasan_lokal: Dictionary, ringkasan_server: Dictionary)
+signal sesi_berakhir
+signal save_dimuat
+
+const SERVER := "https://server-online-belum-aktif.invalid"
+const BERKAS_SESI := "user://akun_sesi.bin"
+const JEDA_UNGGAH := 3.0        # detik tenang sesudah progres berubah sebelum unggah
+const JEDA_COBA_LAGI := 30.0    # detik sebelum mencoba lagi sesudah gagal jaringan
+
+var server := SERVER            # tes integrasi menggantinya ke server lokal uji
+var berkas_sesi := BERKAS_SESI   # tes memakai berkasnya sendiri
+var kunci_uji := ""             # hanya tes: kunci berkas sesi tetap
+
+var username := ""
+var keadaan_save := "belum_masuk"   # belum_masuk, server_belum_aktif, memeriksa, tersinkron, menunggu, mengunggah, bentrok, gagal, ditolak
+var pesan_save := ""
+var base_version := -1              # versi save server terakhir yang dipegang perangkat ini
+
+var _token := ""
+var _kedaluwarsa := 0
+var _hash_sinkron := ""             # hash save lokal terakhir yang sama dengan server
+var _save_server_bentrok := {}
+var _versi_server_bentrok := -1
+var _sedang_unggah := false
+var _perlu_sinkron_awal := false
+var _kotor_sejak := -1.0
+var _hash_dilihat := ""
+var _coba_lagi_pada := 0.0
+var _poll_t := 0.0
+
+## Sumber save lokal dan penerima save server. Bawaan memakai Data; tes
+## integrasi klien kedua menggantinya dengan penampungnya sendiri supaya
+## dua klien bisa hidup di satu proses tanpa saling menimpa Data.
+var ambil_save_lokal := Callable()
+var terapkan_save := Callable()
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_muat_sesi()
+	if sudah_masuk():
+		if server_belum_aktif():
+			keadaan_save = "server_belum_aktif"
+			pesan_save = "Server online belum diaktifkan. Save di HP ini tetap aman."
+		else:
+			keadaan_save = "memeriksa"
+			_perlu_sinkron_awal = true
+			sinkron_awal.call_deferred()
+
+func _notification(what: int) -> void:
+	# Pindah aplikasi: coba unggah progres terakhir, tanpa menunggu jeda.
+	if what == NOTIFICATION_APPLICATION_PAUSED and sudah_masuk() and keadaan_save in ["menunggu", "gagal"]:
+		unggah_sekarang()
+
+func _process(dt: float) -> void:
+	if not sudah_masuk() or server_belum_aktif() or _sedang_unggah:
+		return
+	if keadaan_save == "bentrok" or keadaan_save == "memeriksa" or keadaan_save == "mengunggah":
+		return
+	_poll_t += dt
+	if _poll_t < 1.0:
+		return
+	_poll_t = 0.0
+	var kini := Time.get_ticks_msec() / 1000.0
+	if _perlu_sinkron_awal and kini >= _coba_lagi_pada:
+		_perlu_sinkron_awal = false
+		sinkron_awal()
+		return
+	if base_version < 0:
+		return
+	var hash_kini := hash_save(_save_lokal())
+	if hash_kini != _hash_sinkron and hash_kini != _hash_dilihat:
+		_hash_dilihat = hash_kini
+		_kotor_sejak = kini
+		if keadaan_save == "tersinkron":
+			keadaan_save = "menunggu"
+			pesan_save = "Ada progres baru, akan disimpan ke server."
+			status_berubah.emit()
+	if _kotor_sejak >= 0.0 and hash_kini != _hash_sinkron \
+			and kini - _kotor_sejak >= JEDA_UNGGAH and kini >= _coba_lagi_pada:
+		_kotor_sejak = -1.0
+		_unggah(base_version)
+
+# ------------------------------------------------------------------ keadaan
+func server_belum_aktif() -> bool:
+	return server.ends_with(".invalid")
+
+func sudah_masuk() -> bool:
+	return _token != "" and username != ""
+
+## Token sesi hanya untuk auth ke server kita sendiri (header HTTP dan
+## pesan auth pertama WebSocket). Jangan dicatat, jangan dikirim ke lawan.
+func token_sesi() -> String:
+	return _token
+
+func _save_lokal() -> Dictionary:
+	if ambil_save_lokal.is_valid():
+		var d = ambil_save_lokal.call()
+		return d if d is Dictionary else {}
+	return Data.isi_simpan()
+
+func _terapkan(d: Dictionary) -> bool:
+	if terapkan_save.is_valid():
+		return bool(terapkan_save.call(d))
+	return Data.terapkan_simpan(d)
+
+# ------------------------------------------------------------------ validasi dan pesan
+## Aturan yang sama dengan server, untuk umpan balik cepat di layar.
+## Server tetap penentu akhir.
+static func username_sah(u: String) -> bool:
+	if u.length() < 3 or u.length() > 20:
+		return false
+	for c in u:
+		if not (c >= "a" and c <= "z" or c >= "0" and c <= "9" or c == "_"):
+			return false
+	return u not in ["admin", "futsal27", "futsal", "muse", "sistem", "system", "moderator", "official"]
+
+static func email_sah(e: String) -> bool:
+	var t := e.strip_edges()
+	if t.length() > 254 or t.count("@") != 1 or t.contains(" "):
+		return false
+	var bagian := t.split("@")
+	return bagian[0] != "" and bagian[1].contains(".") and bagian[1].get_slice(".", bagian[1].get_slice_count(".") - 1).length() >= 2
+
+static func pin_sah(p: String) -> bool:
+	if p.length() >= 6 and p.length() <= 12 and p.is_valid_int() and p == str(int(p)).pad_zeros(p.length()):
+		var sama_semua := true
+		for c in p:
+			if c != p[0]:
+				sama_semua = false
+		if sama_semua or "0123456789".contains(p) or "9876543210".contains(p):
+			return false
+		return true
+	if p.length() < 8 or p.length() > 64 or p.contains(" ") or p.contains("\t"):
+		return false
+	var ada_huruf := false
+	var ada_digit := false
+	for c in p:
+		if c >= "a" and c <= "z" or c >= "A" and c <= "Z":
+			ada_huruf = true
+		if c >= "0" and c <= "9":
+			ada_digit = true
+	return ada_huruf and ada_digit
+
+## Pesan galat Bahasa Indonesia. Galat daftar, masuk, kirim ulang, dan lupa
+## PIN sengaja generik: tidak membocorkan username atau email mana yang
+## terdaftar, sama seperti jawaban server.
+static func pesan_galat(kode: String) -> String:
+	match kode:
+		"server_belum_aktif":
+			return "Server online belum diaktifkan, jadi akun dan ruang kode belum bisa dipakai. Main biasa dan save di HP tetap bisa."
+		"jaringan":
+			return "Server belum bisa dihubungi. Periksa internet lalu coba lagi. Main tanpa akun tetap bisa."
+		"username_tidak_sah":
+			return "Username harus 3 sampai 20 karakter: huruf kecil, angka, atau garis bawah. Jangan pakai nama asli."
+		"email_tidak_sah":
+			return "Alamat email tidak sah. Pakai email yang bisa kamu buka, kode verifikasi dikirim ke sana."
+		"pin_tidak_sah":
+			return "PIN harus 6 sampai 12 digit dan bukan urutan lurus atau digit sama semua. Boleh juga kata sandi 8 sampai 64 karakter berisi huruf dan angka, tanpa spasi."
+		"username_atau_email_sudah_dipakai":
+			return "Username atau email itu tidak bisa dipakai. Coba username lain, atau masuk bila kamu sudah punya akun."
+		"kode_tidak_sah":
+			return "Kode salah atau sudah kedaluwarsa. Periksa emailmu lalu coba lagi, atau minta kode baru."
+		"username_atau_pin_salah":
+			return "Username atau PIN salah."
+		"email_belum_terverifikasi":
+			return "Emailmu belum terverifikasi. Masukkan kode enam digit dari emailmu untuk mengaktifkan akun."
+		"pin_salah":
+			return "PIN salah."
+		"belum_masuk":
+			return "Sesi berakhir. Masuk lagi untuk melanjutkan."
+		"terlalu_banyak_percobaan":
+			return "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi."
+		"kode_tidak_ditemukan":
+			return "Kode ruang tidak ditemukan. Periksa kodenya, mungkin sudah kedaluwarsa atau sudah dipakai."
+		"ruang_penuh":
+			return "Ruang sedang penuh. Coba lagi sebentar lagi."
+		"save_bentrok":
+			return "Save di server berubah dari perangkat lain. Pilih save mana yang mau dipakai."
+		"save_terlalu_besar":
+			return "Save terlalu besar untuk disimpan ke server. Save di HP ini tetap aman."
+		"save_tidak_sah":
+			return "Save ditolak server, misalnya koin naik terlalu besar dalam satu kiriman. Save di HP ini tetap aman dan tidak hilang."
+	return "Ada yang gagal di server. Coba lagi sebentar lagi."
+
+# ------------------------------------------------------------------ HTTP
+## Satu permintaan JSON ke server kita. Hasil: {ok, status, data, error}.
+## Token dan PIN tidak pernah masuk log; galat jaringan tidak mencetak URL
+## berisi apa pun selain alamat server yang memang konstanta publik.
+func _minta(metode: HTTPClient.Method, jalur: String, badan := {}, pakai_token := false) -> Dictionary:
+	if server_belum_aktif():
+		return {"ok": false, "status": 0, "data": {}, "error": "server_belum_aktif"}
+	var req := HTTPRequest.new()
+	req.timeout = 15.0
+	add_child(req)
+	var kepala := PackedStringArray(["Content-Type: application/json"])
+	if pakai_token and _token != "":
+		kepala.append("Authorization: Bearer " + _token)
+	var isi := "" if badan.is_empty() else JSON.stringify(badan)
+	var err := req.request(server + jalur, kepala, metode, isi)
+	if err != OK:
+		req.queue_free()
+		return {"ok": false, "status": 0, "data": {}, "error": "jaringan"}
+	var jawab: Array = await req.request_completed
+	req.queue_free()
+	if int(jawab[0]) != HTTPRequest.RESULT_SUCCESS:
+		return {"ok": false, "status": 0, "data": {}, "error": "jaringan"}
+	var status := int(jawab[1])
+	var teks := (jawab[3] as PackedByteArray).get_string_from_utf8()
+	var data = JSON.parse_string(teks)
+	if typeof(data) != TYPE_DICTIONARY:
+		data = {}
+	return {"ok": status >= 200 and status < 300, "status": status, "data": data,
+		"error": String(data.get("error", "")) if status >= 300 else ""}
+
+func daftar(u: String, email: String, pin: String) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/auth/register",
+		{"username": u.strip_edges().to_lower(), "email": email.strip_edges().to_lower(), "pin": pin})
+
+func verifikasi(u: String, kode: String) -> Dictionary:
+	var r := await _minta(HTTPClient.METHOD_POST, "/v1/auth/verify",
+		{"username": u.strip_edges().to_lower(), "code": kode.strip_edges()})
+	if r["ok"]:
+		_pasang_sesi(r["data"])
+	return r
+
+func kirim_ulang(u: String) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/auth/resend-verification",
+		{"username": u.strip_edges().to_lower()})
+
+func masuk(u: String, pin: String) -> Dictionary:
+	var r := await _minta(HTTPClient.METHOD_POST, "/v1/auth/login",
+		{"username": u.strip_edges().to_lower(), "pin": pin})
+	if r["ok"]:
+		_pasang_sesi(r["data"])
+	return r
+
+func lupa(email: String) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/auth/forgot",
+		{"email": email.strip_edges().to_lower()})
+
+func reset(email: String, kode: String, pin_baru: String) -> Dictionary:
+	var r := await _minta(HTTPClient.METHOD_POST, "/v1/auth/reset",
+		{"email": email.strip_edges().to_lower(), "code": kode.strip_edges(), "newPin": pin_baru})
+	if r["ok"]:
+		_pasang_sesi(r["data"])
+	return r
+
+func ganti_pin(pin_lama: String, pin_baru: String) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/auth/change-pin",
+		{"oldPin": pin_lama, "newPin": pin_baru}, true)
+
+## Keluar dari perangkat ini. Token lokal selalu dibuang atas kehendak
+## pemain; bila server tidak terjangkau, sesi di server hidup sampai
+## kedaluwarsa atau dicabut lewat keluar semua dari perangkat lain.
+func keluar() -> Dictionary:
+	var r := await _minta(HTTPClient.METHOD_POST, "/v1/auth/logout", {}, true)
+	_buang_sesi()
+	return r
+
+func keluar_semua() -> Dictionary:
+	var r := await _minta(HTTPClient.METHOD_POST, "/v1/auth/logout-all", {}, true)
+	_buang_sesi()
+	return r
+
+func hapus_akun(pin: String) -> Dictionary:
+	var r := await _minta(HTTPClient.METHOD_POST, "/v1/account/delete", {"pin": pin}, true)
+	if r["ok"]:
+		_buang_sesi()
+	return r
+
+func buat_ruang() -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/rooms", {}, true)
+
+func gabung_ruang(kode: String) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/rooms/join", {"code": kode.strip_edges()}, true)
+
+# ------------------------------------------------------------------ sesi di perangkat
+func _kunci_sesi() -> String:
+	if kunci_uji != "":
+		return kunci_uji
+	return (OS.get_unique_id() + "|futsal27-akun-v1").sha256_text()
+
+func _simpan_sesi() -> void:
+	if not sudah_masuk():
+		return
+	var f := FileAccess.open_encrypted_with_pass(berkas_sesi, FileAccess.WRITE, _kunci_sesi())
+	if f == null:
+		return
+	f.store_string(JSON.stringify({"username": username, "token": _token,
+		"kedaluwarsa": _kedaluwarsa, "base_version": base_version, "hash": _hash_sinkron}))
+	f.close()
+
+func _muat_sesi() -> void:
+	if not FileAccess.file_exists(berkas_sesi):
+		return
+	var f := FileAccess.open_encrypted_with_pass(berkas_sesi, FileAccess.READ, _kunci_sesi())
+	if f == null:
+		return    # kunci berubah atau berkas rusak: pemain masuk lagi, tidak ada yang bocor
+	var d = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(d) != TYPE_DICTIONARY:
+		return
+	username = String(d.get("username", ""))
+	_token = String(d.get("token", ""))
+	_kedaluwarsa = int(d.get("kedaluwarsa", 0))
+	base_version = int(d.get("base_version", -1))
+	_hash_sinkron = String(d.get("hash", ""))
+	if _kedaluwarsa > 0 and _kedaluwarsa < int(Time.get_unix_time_from_system() * 1000.0):
+		_buang_sesi()
+
+func _pasang_sesi(data: Dictionary) -> void:
+	var u := String(data.get("username", ""))
+	if u != username:
+		base_version = -1
+		_hash_sinkron = ""
+	username = u
+	_token = String(data.get("sessionToken", ""))
+	_kedaluwarsa = int(data.get("expiresAt", 0))
+	_simpan_sesi()
+	keadaan_save = "memeriksa"
+	pesan_save = "Memeriksa save di server..."
+	status_berubah.emit()
+	sinkron_awal()
+
+func _buang_sesi() -> void:
+	username = ""
+	_token = ""
+	_kedaluwarsa = 0
+	base_version = -1
+	_hash_sinkron = ""
+	_save_server_bentrok = {}
+	_versi_server_bentrok = -1
+	_perlu_sinkron_awal = false
+	keadaan_save = "belum_masuk"
+	pesan_save = ""
+	if FileAccess.file_exists(berkas_sesi):
+		DirAccess.remove_absolute(berkas_sesi)
+	status_berubah.emit()
+
+func _sesi_mati() -> void:
+	_buang_sesi()
+	sesi_berakhir.emit()
+
+# ------------------------------------------------------------------ save awan
+## Bentuk kanonis untuk membandingkan save: kunci urut abjad, angka bulat
+## ditulis tanpa desimal, supaya save yang sama dari JSON server dan dari
+## Data lokal menghasilkan hash yang sama.
+static func kanonis(v) -> String:
+	match typeof(v):
+		TYPE_DICTIONARY:
+			var kunci: Array = (v as Dictionary).keys()
+			kunci.sort()
+			var bagian := PackedStringArray()
+			for k in kunci:
+				bagian.append(JSON.stringify(String(k)) + ":" + kanonis(v[k]))
+			return "{" + ",".join(bagian) + "}"
+		TYPE_ARRAY:
+			var bagian := PackedStringArray()
+			for x in v:
+				bagian.append(kanonis(x))
+			return "[" + ",".join(bagian) + "]"
+		TYPE_FLOAT, TYPE_INT:
+			var f := float(v)
+			return str(int(f)) if f == floorf(f) and absf(f) < 9007199254740992.0 else str(f)
+		TYPE_STRING:
+			return JSON.stringify(v)
+		TYPE_BOOL:
+			return "true" if v else "false"
+		TYPE_NIL:
+			return "null"
+	return JSON.stringify(str(v))
+
+static func hash_save(d: Dictionary) -> String:
+	return kanonis(d).sha256_text()
+
+## Ringkasan yang bisa dibandingkan pemain saat memilih save.
+static func ringkasan(d: Dictionary) -> Dictionary:
+	var bintang_total := 0
+	if d.get("bintang") is Dictionary:
+		for k in d["bintang"]:
+			var mask := int(d["bintang"][k]) & 0b111
+			for i in 3:
+				bintang_total += int((mask & (1 << i)) != 0)
+	var karier: Dictionary = d.get("karier", {}) if d.get("karier") is Dictionary else {}
+	var legenda: Dictionary = d.get("legenda", {}) if d.get("legenda") is Dictionary else {}
+	return {"level": int(d.get("level", 1)), "koin": int(d.get("koin", 0)),
+		"tingkat": int(karier.get("tingkat", 0)), "fase": String(karier.get("fase", "")),
+		"bintang": bintang_total, "musim": int(legenda.get("musim", 0)),
+		"tim": String((d.get("tim", {}) as Dictionary).get("nama", "")) if d.get("tim") is Dictionary else ""}
+
+## Keputusan sinkron pertama. "sama": tidak ada yang perlu dilakukan.
+## "unggah": hanya lokal yang berubah sejak sinkron terakhir.
+## "muat": hanya server yang berubah. "tanya": dua duanya berubah, atau
+## perangkat ini belum pernah sinkron dan isinya beda. Pemain yang memilih,
+## tidak pernah ditimpa diam diam.
+static func putuskan(hash_lokal: String, hash_server: String, base: int, versi_server: int, hash_sinkron: String) -> String:
+	if hash_lokal == hash_server:
+		return "sama"
+	if base < 0:
+		return "tanya"
+	if versi_server == base:
+		return "unggah" if hash_lokal != hash_sinkron else "tanya"
+	return "muat" if hash_lokal == hash_sinkron else "tanya"
+
+## Sesudah masuk atau aplikasi dibuka dengan sesi tersimpan: muat save
+## server dan putuskan menurut aturan di atas.
+func sinkron_awal() -> void:
+	if not sudah_masuk() or server_belum_aktif() or _sedang_unggah:
+		return
+	keadaan_save = "memeriksa"
+	pesan_save = "Memeriksa save di server..."
+	status_berubah.emit()
+	var r := await _minta(HTTPClient.METHOD_GET, "/v1/save", {}, true)
+	if not sudah_masuk():
+		return
+	if r["status"] == 401:
+		_sesi_mati()
+		return
+	if not r["ok"]:
+		keadaan_save = "gagal"
+		pesan_save = pesan_galat(String(r["error"]))
+		_perlu_sinkron_awal = true
+		_coba_lagi_pada = Time.get_ticks_msec() / 1000.0 + JEDA_COBA_LAGI
+		status_berubah.emit()
+		return
+	var versi_server := int(r["data"].get("version", 0))
+	var save_server = r["data"].get("save")
+	var lokal := _save_lokal()
+	if save_server == null or typeof(save_server) != TYPE_DICTIONARY:
+		# Server kosong, lokal ada: unggah lokal sebagai versi pertama.
+		await _unggah(0)
+		return
+	var keputusan := putuskan(hash_save(lokal), hash_save(save_server),
+		base_version, versi_server, _hash_sinkron)
+	match keputusan:
+		"sama":
+			base_version = versi_server
+			_hash_sinkron = hash_save(lokal)
+			_simpan_sesi()
+			_tersinkron("Save sudah sama dengan server.")
+		"unggah":
+			await _unggah(base_version)
+		"muat":
+			_pakai_server(save_server, versi_server)
+		_:
+			_mulai_bentrok(save_server, versi_server)
+
+func _tersinkron(pesan: String) -> void:
+	keadaan_save = "tersinkron"
+	pesan_save = pesan
+	_hash_dilihat = _hash_sinkron
+	status_berubah.emit()
+
+func _pakai_server(save_server: Dictionary, versi_server: int) -> void:
+	if not _terapkan(save_server.duplicate(true)):
+		keadaan_save = "gagal"
+		pesan_save = "Save dari server tidak bisa dipakai di versi game ini. Save di HP tidak diubah."
+		status_berubah.emit()
+		return
+	base_version = versi_server
+	_hash_sinkron = hash_save(_save_lokal())
+	_simpan_sesi()
+	_tersinkron("Save dari server dimuat.")
+	save_dimuat.emit()
+
+func _mulai_bentrok(save_server: Dictionary, versi_server: int) -> void:
+	_save_server_bentrok = save_server.duplicate(true)
+	_versi_server_bentrok = versi_server
+	keadaan_save = "bentrok"
+	pesan_save = pesan_galat("save_bentrok")
+	status_berubah.emit()
+	bentrok_save.emit(ringkasan(_save_lokal()), ringkasan(save_server))
+
+## Pilihan pemain sesudah bentrok. Pakai server berarti save lokal diganti
+## (cadangan lokal terakhir tetap disimpan simpan_aman). Pakai HP ini
+## berarti save lokal diunggah menimpa server dengan versi dasar terbaru.
+func pilih_bentrok(pakai_server: bool) -> void:
+	if keadaan_save != "bentrok":
+		return
+	var save_server := _save_server_bentrok
+	var versi_server := _versi_server_bentrok
+	_save_server_bentrok = {}
+	_versi_server_bentrok = -1
+	if pakai_server:
+		_pakai_server(save_server, versi_server)
+	else:
+		await _unggah(versi_server)
+
+## Ringkasan dua save yang bentrok: [lokal, server]. Kosong bila tidak bentrok.
+func ringkasan_bentrok() -> Array:
+	if keadaan_save != "bentrok":
+		return [ringkasan(_save_lokal()), ringkasan(_save_lokal())]
+	return [ringkasan(_save_lokal()), ringkasan(_save_server_bentrok)]
+
+func unggah_sekarang() -> void:
+	if sudah_masuk() and not server_belum_aktif() and base_version >= 0 \
+			and keadaan_save not in ["bentrok", "memeriksa", "mengunggah"]:
+		_unggah(base_version)
+
+func _unggah(base: int) -> void:
+	if _sedang_unggah or not sudah_masuk():
+		return
+	_sedang_unggah = true
+	keadaan_save = "mengunggah"
+	pesan_save = "Menyimpan ke server..."
+	status_berubah.emit()
+	var lokal := _save_lokal()
+	var hash_kirim := hash_save(lokal)
+	var r := await _minta(HTTPClient.METHOD_PUT, "/v1/save",
+		{"baseVersion": base, "save": lokal}, true)
+	_sedang_unggah = false
+	if not sudah_masuk():
+		return
+	if r["ok"]:
+		base_version = int(r["data"].get("version", base + 1))
+		_hash_sinkron = hash_kirim
+		_simpan_sesi()
+		if hash_save(_save_lokal()) != hash_kirim:
+			keadaan_save = "menunggu"
+			pesan_save = "Ada progres baru, akan disimpan ke server."
+			_kotor_sejak = Time.get_ticks_msec() / 1000.0
+			_hash_dilihat = hash_save(_save_lokal())
+			status_berubah.emit()
+		else:
+			_tersinkron("Tersimpan di server.")
+		return
+	if r["status"] == 409:
+		# Bentrok: muat save server dan tanya pemain, jangan menimpa.
+		var g := await _minta(HTTPClient.METHOD_GET, "/v1/save", {}, true)
+		if g["ok"] and typeof(g["data"].get("save")) == TYPE_DICTIONARY:
+			_mulai_bentrok(g["data"]["save"], int(g["data"].get("version", 0)))
+		else:
+			keadaan_save = "gagal"
+			pesan_save = pesan_galat("save_bentrok")
+			status_berubah.emit()
+		return
+	if r["status"] == 401:
+		_sesi_mati()
+		return
+	if r["status"] in [413, 422]:
+		keadaan_save = "ditolak"
+		pesan_save = pesan_galat(String(r["error"]))
+		_hash_dilihat = hash_kirim
+		status_berubah.emit()
+		return
+	# Gagal jaringan: save lokal utuh, coba lagi sesudah jeda.
+	keadaan_save = "gagal"
+	pesan_save = pesan_galat(String(r["error"])) + " Progresmu tetap tersimpan di HP ini."
+	_coba_lagi_pada = Time.get_ticks_msec() / 1000.0 + JEDA_COBA_LAGI
+	_kotor_sejak = Time.get_ticks_msec() / 1000.0
+	_hash_dilihat = hash_kirim
+	status_berubah.emit()

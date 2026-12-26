@@ -535,6 +535,8 @@ func _draw() -> void:
 		elif game.isi[0] > 0.12 and game.human != null:
 			_tenaga(kk, game.isi[0], "UMPAN" if game.isi_jenis[0] == "p_umpan" else "TEROBOS", game.human)
 		if game.berdua and game.orang2 != null:
+			if game.charge2 >= 0.0 or game.bidik_aktif(1):
+				_bidikan(kk, 1)
 			if game.charge2 >= 0.0:
 				_tenaga(kk, game.charge2, "TEMBAK", game.orang2)
 			elif game.isi[1] > 0.12:
@@ -904,8 +906,9 @@ func _tenaga(kk: float, isi: float, nama: String, siapa) -> void:
 	_tengah("%d%%" % int(isi * 100.0), tp + Vector2(0, 20.0 * kk), int(20 * kk), Color("ffd23a") if isi < 0.93 else Color("ff5a3c"))
 
 ## Titik jatuh tembakan di mulut gawang: kiri kanan mengikuti stik, tinggi mengikuti tenaga.
-func _bidikan(kk: float) -> void:
-	var t: Vector3 = game.titik_bidik()
+## siapa: pengendali pemilik penanda ini; di mabar bidikan tamu tidak digambar di layar tuan rumah.
+func _bidikan(kk: float, siapa := 0) -> void:
+	var t: Vector3 = game.titik_bidik(siapa)
 	if game.cam.is_position_behind(t):
 		return
 	var p: Vector2 = game.screen_pos(t)
@@ -916,7 +919,7 @@ func _bidikan(kk: float) -> void:
 	_cincin(p, 15.0 * kk, UI.TINTA, 8.0 * kk)
 	_cincin(p, 15.0 * kk, col, 4.0 * kk)
 	_bulat(p, 4.0 * kk, col)
-	if game.bidik_aktif() and game.charge < 0.0:
+	if game.bidik_aktif(siapa) and (game.charge if siapa == 0 else game.charge2) < 0.0:
 		_tengah("Geser stik untuk membidik, tahan TEMBAK untuk tenaga", Vector2(size.x * 0.5, size.y - 118.0 * kk), int(19 * kk), Color.WHITE)
 
 func _pemain(kk: float) -> void:

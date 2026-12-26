@@ -11,7 +11,7 @@ signal tombol(n: String, turun: bool, lama: float)
 signal potret(isi: PackedByteArray)
 signal kabar_masuk(t: float, jenis: String, isi: Array)
 
-const VERSI := 5
+const VERSI := 6                # naik dari 5: kiriman stik tamu kini membawa bidikan bola matinya
 const PORT := 24814             # laga
 const PORT_CARI := 24815        # pencarian ruang
 const SAPAAN := "FUTSAL-KAMPUNG-CARI"
@@ -24,6 +24,7 @@ var siaran := false             # tuan rumah: suara, pesan, dan aksi laga ikut d
 var jam := 0.0                  # waktu laga tuan rumah, dicap di setiap kabar
 var stik_tamu := Vector3.ZERO
 var lari_tamu := false
+var bidik_tamu := Vector2(0.0, 0.6)   # bidikan bola mati tamu, digeser di tabletnya dan dikirim bersama stiknya
 var _teman := 0                 # id jaringan lawan bicara
 var _cari: PacketPeerUDP = null
 var _t := 0.0
@@ -83,6 +84,7 @@ func _lepas() -> void:
 	teman_tim = {}
 	stik_tamu = Vector3.ZERO
 	lari_tamu = false
+	bidik_tamu = Vector2(0.0, 0.6)
 	peran = ""
 	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		multiplayer.multiplayer_peer.close()
@@ -193,11 +195,12 @@ func _tombol(n: String, turun: bool, lama: float) -> void:
 		tombol.emit(n, turun, clampf(lama, 0.0, 5.0))
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
-func _stik(arah: Vector2, lari: bool) -> void:
-	if peran == "tuan" and multiplayer.get_remote_sender_id() == _teman and arah.is_finite():
+func _stik(arah: Vector2, lari: bool, bidik: Vector2) -> void:
+	if peran == "tuan" and multiplayer.get_remote_sender_id() == _teman and arah.is_finite() and bidik.is_finite():
 		arah = arah.limit_length(1.0)
 		stik_tamu = Vector3(arah.x, 0, arah.y)
 		lari_tamu = lari
+		bidik_tamu = Vector2(clampf(bidik.x, -1.7, 1.7), clampf(bidik.y, 0.1, 2.4))
 
 func lapor_siap() -> void:
 	if peran == "tamu":
@@ -207,9 +210,9 @@ func kirim_tombol(n: String, turun: bool, lama := 0.0) -> void:
 	if ada_teman():
 		_tombol.rpc_id(1, n, turun, lama)
 
-func kirim_stik(arah: Vector3, lari: bool) -> void:
+func kirim_stik(arah: Vector3, lari: bool, bidik: Vector2) -> void:
 	if ada_teman():
-		_stik.rpc_id(1, Vector2(arah.x, arah.z), lari)
+		_stik.rpc_id(1, Vector2(arah.x, arah.z), lari, bidik)
 
 # ------------------------------------------------------------------ tuan rumah ke tamu
 @rpc("authority", "call_remote", "reliable")

@@ -26,6 +26,25 @@ func _tombol(alat: int, b: int, turun: bool) -> void:
 	e.pressed = turun
 	Input.parse_input_event(e)
 
+## Kecepatan bola sesaat sesudah lepas dari kaki penendang.
+func _bola_lepas() -> Vector3:
+	for i in 60:
+		await get_tree().physics_frame
+		if m.ball.holder == null and m.ball.linear_velocity.length() > 5.0:
+			return m.ball.linear_velocity
+	return Vector3.ZERO
+
+## Taruh p sebagai penendang penalti timnya, bola di titik penalti.
+func _penalti(p) -> void:
+	var s: float = m.attack_sign(p.team)
+	m._antre.clear()
+	m.state = "setpiece"
+	m._jenis_mati = "penalti"
+	m.setpiece_taker = p
+	p.taruh(Vector3(s * (m.HX - m.SPOT - 0.5), 0, 0), Vector3(s, 0, 0))
+	m.ball.place(Vector3(s * (m.HX - m.SPOT), 0, 0))
+	m._give(p)
+
 func _laga(tim2: int, alat: Array) -> void:
 	if m != null:
 		m.queue_free()
@@ -84,6 +103,57 @@ func _ready() -> void:
 		_tombol(1, JOY_BUTTON_X, false)
 		await _tunggu(25)
 		_cek(m._last_kicker == b and m._last_kind in ["tembak", "geledek"], "pemain 2 menembak")
+		# bidikan penalti tiap pengendali sendiri: stik 2 menggeser bidikan pemain 2 saja, stik 1 tidak ikut
+		_penalti(b)
+		m.bidik = [Vector2(-1.2, 0.2), Vector2(1.2, 1.8)]
+		m.hud.joy = Vector2(-1, 1)
+		m.hud.joy2 = Vector2(1, -1)
+		m._langkah_bidik(0.25)
+		_cek(m.bidik_aktif(1) and not m.bidik_aktif(0), "penalti pemain 2: bidikan pemain 2 yang aktif (tim %d)" % tim2)
+		_cek(absf(absf(m.bidik[1].x) - 0.6) < 0.01 and absf(m.bidik[1].y - 1.0) < 0.01, "stik 2 menggeser bidikan pemain 2 dari tengah: %s" % m.bidik[1])
+		_cek(m.bidik[0] == Vector2(-1.2, 0.2), "bidikan pemain 1 tidak ikut bergeser: %s" % m.bidik[0])
+		_cek(m.titik_bidik(1) == Vector3(m.HX * s, m.bidik[1].y, m.bidik[1].x), "penanda pemain 2 di bidikannya sendiri")
+		# tendangan pemain 2 memakai bidikannya sendiri, bukan bidikan pemain 1 yang berlawanan
+		m.bidik[1] = Vector2(1.2, 1.8)
+		m.hud.joy = Vector2.ZERO
+		m.hud.joy2 = Vector2.ZERO
+		m._tombol_teman("tendang", true, 0.0)
+		m._tombol_teman("tendang", false, 0.0)
+		var v := await _bola_lepas()
+		_cek(v.z > 0.5 and v.y > 4.0, "penalti pemain 2 ke bidikannya sendiri (vz %.1f vy %.1f)" % [v.z, v.y])
+		_cek(m.bidik[0] == Vector2(-1.2, 0.2), "bidikan pemain 1 utuh sesudah penalti pemain 2")
+		# giliran pemain 1: stik 1 menggeser bidikannya, bidikan pemain 2 diam
+		_penalti(a)
+		m.bidik[0] = Vector2(0.0, 0.6)
+		m.hud.joy = Vector2(1, -1)
+		m.hud.joy2 = Vector2(-1, 1)
+		m._langkah_bidik(0.25)
+		_cek(m.bidik_aktif(0) and not m.bidik_aktif(1), "penalti pemain 1: bidikan pemain 1 yang aktif (tim %d)" % tim2)
+		_cek(absf(absf(m.bidik[0].x) - 0.6) < 0.01 and absf(m.bidik[0].y - 1.0) < 0.01, "stik 1 menggeser bidikan pemain 1 dari tengah: %s" % m.bidik[0])
+		_cek(m.bidik[1] == Vector2(1.2, 1.8), "bidikan pemain 2 tidak ikut bergeser: %s" % m.bidik[1])
+		m.hud.joy = Vector2.ZERO
+		m.hud.joy2 = Vector2.ZERO
+	# tamu mabar: bidikan yang dikirim tamu dibatasi tuan rumah, lalu dipakai untuk tendangan tamu
+	Mabar.peran = "tuan"
+	Mabar._teman = 0
+	Mabar._stik(Vector2.ZERO, false, Vector2(9, 9))
+	_cek(Mabar.bidik_tamu == Vector2(1.7, 2.4), "bidikan tamu di luar batas dipotong tuan rumah: %s" % Mabar.bidik_tamu)
+	Mabar._stik(Vector2.ZERO, false, Vector2(-1.1, 1.9))
+	m.jar = "tuan"
+	_penalti(m.orang2)
+	m.bidik = [Vector2(1.2, 0.2), Vector2(0.0, 0.6)]
+	m._langkah_bidik(0.016)
+	_cek(m.bidik[1] == Vector2(-1.1, 1.9), "tuan rumah memakai bidikan kiriman tamu: %s" % m.bidik[1])
+	m._tombol_teman("tendang", true, 0.0)
+	m._tombol_teman("tendang", false, 0.0)
+	m.jar = ""      # sisanya laga biasa lagi; potret tuan rumah tidak ikut diuji di sini
+	var vt := await _bola_lepas()
+	_cek(vt.z < -0.5 and vt.y > 4.0, "penalti tamu ke bidikan kirimannya sendiri (vz %.1f vy %.1f)" % [vt.z, vt.y])
+	Mabar.peran = ""
+	Mabar._teman = 0
+	Mabar.stik_tamu = Vector3.ZERO
+	Mabar.lari_tamu = false
+	Mabar.bidik_tamu = Vector2(0.0, 0.6)
 	# stik 2 lepas
 	m.hud._stik_berubah(1, false)
 	await get_tree().process_frame

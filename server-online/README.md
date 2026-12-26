@@ -12,28 +12,51 @@ npm test
 PORT=3000 npm start
 ```
 
-Di Altare: root directory `server-online`, perintah start `npm start`
-(atau Procfile `web: node src/server.js`). Server dengar di `0.0.0.0:$PORT`.
-Isi variabel lingkungan di panel Altare, jangan di repo:
+Di Altare: satu slot app Singapore RAM 4 GiB disk 15 GiB, bukan VM
+penuh. Root directory `server-online`. Dua jalur jalan yang sama:
+Dockerfile di folder ini (perintah jalan bawaan `node src/server.js`,
+pemeriksaan kesehatan `GET /healthz`), atau perintah start `npm start`
+sesudah `npm ci --omit=dev` (Procfile `web: node src/server.js` sama).
+Server dengar di `0.0.0.0:$PORT`, HTTPS dan wss di belakang Altare.
+Migrasi database jalan sendiri saat server mulai: `schema.sql` yang
+idempoten diterapkan ke Postgres, jadi tidak ada langkah migrasi manual.
+Postgres itu database akun tunggal untuk web, email, dan game. Isi
+surat Cloud Mail tetap di D1 dan R2 Cloudflare khusus IHSAN, akun dan
+izinnya satu pintu lewat server ini.
 
-- `DATABASE_URL`: alamat Postgres Altare. Wajib untuk produksi.
+Variabel lingkungan yang diisi di panel Altare, jangan di repo:
+
+- `NODE_ENV=production`
+- `PORT`: port dari Altare bila disediakan panel, bila tidak isi `3000`.
+- `DATABASE_URL`: alamat Postgres terkelola Altare 1 GB. Wajib produksi.
 - `TRUST_PROXY=1`: hanya bila di belakang proxy HTTPS Altare, supaya batas
   percobaan per alamat membaca `X-Forwarded-For`. Alamat hanya di-hash di
   memori untuk batas laju, tidak pernah ditulis ke log.
-- `DATA_FILE`: jalur berkas lokal bila tanpa Postgres.
-- `ADMIN_TOKEN`: token alat admin chat dan moderasi, dibuat IHSAN sendiri
-  sebagai nilai acak panjang dan hanya diisi di panel lingkungan server.
-  Tanpa variabel ini endpoint admin menjawab 404 seolah tidak ada. Token
-  tidak pernah di repo, APK, atau log.
-- `MAIL_MODE=smtp`, `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`,
-  `SMTP_USER=haqstudioofficialid@gmail.com`, `SMTP_PASS` kata sandi
-  aplikasi Google yang diisi IHSAN sendiri di panel, dan
-  `MAIL_FROM=haqstudioofficialid@gmail.com`: surat verifikasi dan lupa
-  PIN dari email Google IHSAN. Kata sandi tidak pernah di repo atau log.
-  Tanpa kredensial surat tidak terkirim dan daftar menjawab
-  `mailSent:false`. Batas kirim harian Gmail dan risiko masuk spam
-  dicatat di docs/ONLINE.md. `MAIL_MODE=capture` hanya penangkap uji
-  lokal dan ditolak bila `NODE_ENV=production`.
+- `ADMIN_TOKEN`: token alat admin chat dan moderasi, nilai acak panjang
+  hanya di panel lingkungan server. Tanpa variabel ini endpoint admin
+  menjawab 404 seolah tidak ada. Tidak pernah di repo, APK, atau log.
+- `MAIL_MODE=cloudmail`
+- `CLOUD_MAIL_BASE_URL=https://mail.haqstudio.my.id`
+- `CLOUD_MAIL_EMAIL=admin@haqstudio.my.id`
+- `CLOUD_MAIL_PASSWORD`: kata sandi panel Cloud Mail IHSAN, hanya di
+  panel Altare, tidak pernah di repo, APK, chat, atau log.
+- `MAIL_FROM=noreply@haqstudio.my.id`: pengirim surat verifikasi dan
+  lupa PIN ke email pribadi pemain. Alamat itu milik IHSAN di Cloud
+  Mail, dibuat server sekali bila belum ada. Pemain tidak diberi kotak
+  surat domain, pendaftaran kotak surat umum tertutup.
+- `CLOUD_MAIL_ACCOUNT_ID`: boleh kosong, server mencari alamat pengirim
+  sendiri. Isi hanya bila pencarian alamat perlu dipatok.
+- `DATA_FILE`: hanya jalur berkas lokal tanpa Postgres, jangan di produksi.
+
+Pengiriman keluar Cloud Mail lewat Resend domain haqstudio.my.id yang
+sudah Verified, uji kirim dan terima berhasil 26 Desember 2026. Tanpa
+kredensial Cloud Mail surat tidak terkirim dan daftar menjawab
+`mailSent:false`. `MAIL_MODE=capture` hanya penangkap uji lokal yang
+ditandai jelas dan ditolak bila `NODE_ENV=production`.
+
+Pemeriksaan sesudah deploy: `GET /healthz` menjawab `{"ok":true}`,
+lalu daftar akun uji dengan email IHSAN sendiri dan pastikan kode dari
+noreply@haqstudio.my.id sampai, sebelum pendaftaran dibuka ke pemain.
 
 ## Protokol HTTP
 
@@ -245,8 +268,11 @@ menulis chat.
 Jalur Postgres dibuktikan terhadap Postgres lokal sementara pada
 26 Desember 2026: daftar 201 tanpa sesi, masuk sebelum verifikasi 403,
 verifikasi kode penangkap uji 200, simpan versi 1, kiriman basi 409, reset
-PIN lewat kode uji 200 dengan sesi lama 401, hapus akun 200. Surat sungguhan
-belum pernah terkirim karena kredensial layanan surat belum dibuat IHSAN. Postgres Altare sendiri belum dicoba karena deploy belum diperintahkan.
+PIN lewat kode uji 200 dengan sesi lama 401, hapus akun 200. Cloud Mail khusus IHSAN dan Resend domain terverifikasi sudah terbukti
+kirim terima 26 Desember 2026, tetapi surat kode dari server ini belum
+terbukti sampai server terpasang di Altare dengan kredensial Cloud Mail
+di variabel lingkungannya dan uji daftar email IHSAN sendiri lulus.
+Postgres Altare sendiri belum dicoba karena deploy belum jalan.
 
 
 ## Dua mode online

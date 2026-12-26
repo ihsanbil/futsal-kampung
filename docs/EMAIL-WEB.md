@@ -64,17 +64,13 @@ jalan.
 
 Keputusan IHSAN 26 Desember 2026 malam: kata sandi aplikasi Google untuk
 haqstudioofficialid@gmail.com diblokir Google, jadi jalur email domain
-sendiri lewat Cloud Mail yang dipilih. Pengirim verifikasi dan lupa kata
-sandi pemain diarahkan dari alamat domain haqstudio.my.id, contoh
-`noreply@haqstudio.my.id`, lewat Cloudflare Email atau Resend sesuai
-batas paket yang terbukti di akun Cloudflare IHSAN. Di paket Cloudflare
-gratis Worker hanya bisa mengirim ke alamat tujuan terverifikasi, jadi
-mengirim kode ke email pemain mana pun kemungkinan butuh Workers berbayar
-atau Resend gratis. Itu keputusan biaya IHSAN, belum dibeli apa pun.
-
-Konfigurasi SMTP Gmail di `server-online/` tetap ada sebagai cadangan
-tertulis, bukan jalur utama, dan tidak ada surat sungguhan terkirim dari
-jalur mana pun sampai kredensialnya diisi IHSAN sendiri di panel server.
+sendiri lewat Cloud Mail yang dipilih dan sudah terpasang: panel
+mail.haqstudio.my.id khusus IHSAN, pendaftaran umum tertutup,
+pengiriman keluar lewat Resend domain haqstudio.my.id Verified, uji
+kirim dan terima berhasil 26 Desember 2026. Pengirim verifikasi dan
+lupa PIN pemain noreply@haqstudio.my.id lewat API Cloud Mail dari
+server game saja, kredensialnya variabel lingkungan Altare. Jalur
+SMTP Gmail lama sudah dihapus dari server-online.
 
 ## Panel webmail/
 
@@ -101,11 +97,11 @@ jalur mana pun sampai kredensialnya diisi IHSAN sendiri di panel server.
 
 ## Urutan menghidupkan
 
-1. Cloud Mail terpasang di Cloudflare IHSAN untuk haqstudio.my.id,
-   panel di mail.haqstudio.my.id, catatan MX dan SPF tidak mengganggu
-   web futsal27 di domain utama.
-2. Jalur kirim keluar terbukti ke alamat uji di luar akun, termasuk
-   batas paket gratis dan keputusan Workers berbayar atau Resend.
+1. Selesai 26 Desember 2026: Cloud Mail terpasang di Cloudflare IHSAN
+   untuk haqstudio.my.id, panel mail.haqstudio.my.id khusus IHSAN,
+   web futsal27 tidak terganggu.
+2. Selesai: jalur kirim keluar lewat Resend domain Verified, uji
+   kirim dan terima berhasil. Kuota paket Resend belum diperiksa.
 3. Server online di-deploy ke Altare dengan PostgreSQL, variabel
    lingkungan diisi IHSAN sendiri, CORS panel dibatasi subdomain
    panel, endpoint admin pertama sekali pakai aktif dan admin kedua

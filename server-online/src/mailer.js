@@ -1,10 +1,10 @@
-// Pengirim surat verifikasi dan lupa PIN. Keputusan IHSAN 26 Desember
-// 2026: dari haqstudioofficialid@gmail.com lewat SMTP Google dengan kata
-// sandi aplikasi. Kata sandi aplikasi hanya di variabel lingkungan
-// Altare yang diisi IHSAN sendiri, tidak pernah di repo, APK, atau log,
-// dan tidak ada surat sungguhan terkirim sebelum itu diisi.
-// Jalur HTTPS generik lama tetap ada sebagai cadangan pilihan lain.
-import { connect as tlsConnect } from "node:tls";
+// Pengirim surat verifikasi dan lupa PIN lewat Cloud Mail khusus IHSAN
+// di https://mail.haqstudio.my.id, pengiriman keluarnya lewat Resend
+// domain haqstudio.my.id yang sudah Verified dan uji kirim terima
+// berhasil 26 Desember 2026. Surat dikirim dari noreply@haqstudio.my.id
+// ke email pribadi pemain. Pemain tidak diberi kotak surat domain.
+// Kredensial Cloud Mail hanya di variabel lingkungan server Altare,
+// tidak pernah di repo, APK, atau log.
 
 // Penangkap surat UJI LOKAL saja. Surat tidak terkirim ke mana pun, hanya
 // ditampung di memori supaya tes bisa membaca kode verifikasi dan reset.
@@ -14,6 +14,7 @@ export class CaptureMailer {
   constructor() {
     this.sent = [];
     this.isCapture = true;
+    this.configured = true;
   }
   async send({ to, subject, text }) {
     this.sent.push({ to, subject: "[UJI LOKAL] " + subject, text });
@@ -21,100 +22,119 @@ export class CaptureMailer {
   }
 }
 
-// SMTP Google, port 465 TLS langsung. AUTH LOGIN dengan kata sandi
-// aplikasi, bukan kata sandi utama akun. Satu sambungan per surat,
-// cukup untuk skala awal dan batas kirim Gmail.
-export class SmtpMailer {
-  constructor({ host, port, user, pass, from }) {
-    this.host = host; this.port = port; this.user = user;
-    this.pass = pass; this.from = from;
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+  .replace(/>/g, "&gt;");
+
+// Cloud Mail API resmi: POST /api/login {email,password} memberi token,
+// header Authorization berisi token itu tanpa awalan Bearer. Alamat
+// pengirim ditentukan accountId alamat di Cloud Mail, jadi pengirim
+// noreply@haqstudio.my.id dicari di daftar alamat akun admin IHSAN dan
+// dibuat sekali bila belum ada. POST /api/email/send mengirim suratnya,
+// keluar lewat Resend yang sudah tersambung di panel Cloud Mail.
+export class CloudMailMailer {
+  constructor({ baseUrl, email, password, from, accountId, fetchFn }) {
+    this.baseUrl = String(baseUrl || "").replace(/\/+$/, "");
+    this.email = email; this.password = password;
+    this.from = from || "noreply@haqstudio.my.id";
+    this.accountId = accountId ? Number(accountId) : null;
+    this.fetch = fetchFn || fetch;
     this.isCapture = false; this.configured = true;
+    this.token = null;
+  }
+  async _api(path, { method = "GET", body, token } = {}) {
+    const res = await this.fetch(this.baseUrl + path, {
+      method,
+      headers: {
+        "content-type": "application/json",
+        ...(token ? { authorization: token } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.timeout(15000),
+    });
+    let data = null;
+    try { data = await res.json(); } catch { /* badan kosong */ }
+    if (!res.ok || (data && data.code && data.code !== 200)) {
+      const err = new Error("Cloud Mail menjawab " + res.status);
+      err.status = res.status;
+      throw err;
+    }
+    return data ? data.data : null;
+  }
+  async _login() {
+    const data = await this._api("/api/login", {
+      method: "POST",
+      body: { email: this.email, password: this.password },
+    });
+    if (!data || !data.token) throw new Error("Cloud Mail login tanpa token");
+    this.token = data.token;
+    return this.token;
+  }
+  async _pastikanAccountId(token) {
+    if (this.accountId) return this.accountId;
+    const daftar = await this._api("/api/account/list?size=30", { token });
+    const ketemu = (daftar || []).find(
+      (a) => String(a.email).toLowerCase() === this.from.toLowerCase());
+    if (ketemu) { this.accountId = ketemu.accountId; return this.accountId; }
+    // Alamat pengirim sistem belum ada di akun IHSAN, buat sekali.
+    // Ini alamat milik IHSAN sendiri, bukan kotak surat pemain.
+    const dibuat = await this._api("/api/account/add", {
+      method: "POST", token, body: { email: this.from },
+    });
+    if (!dibuat || !dibuat.accountId)
+      throw new Error("alamat pengirim Cloud Mail tidak bisa dibuat");
+    this.accountId = dibuat.accountId;
+    return this.accountId;
   }
   async send({ to, subject, text }) {
-    const b64 = (v) => Buffer.from(v, "utf8").toString("base64");
-    const dari = this.from || this.user;
-    const isi = [
-      `From: FUTSAL 27 <${dari}>`, `To: ${to}`,
-      `Subject: =?UTF-8?B?${b64(subject)}?=`,
-      "MIME-Version: 1.0", "Content-Type: text/plain; charset=utf-8", "",
-      text.replace(/\r?\n/g, "\r\n").replace(/^\./gm, ".."), ".",
-    ].join("\r\n");
-    const langkah = [
-      [220, null], [250, `EHLO futsal27`], [334, "AUTH LOGIN"],
-      [334, b64(this.user)], [235, b64(this.pass)],
-      [250, `MAIL FROM:<${this.user}>`], [250, `RCPT TO:<${to}>`],
-      [354, "DATA"], [250, isi], [221, "QUIT"],
-    ];
-    await new Promise((resolve, reject) => {
-      const sock = tlsConnect({ host: this.host, port: this.port,
-        servername: this.host }, () => {});
-      let buf = "", i = 0, selesai = false;
-      const gagal = (e) => { if (!selesai) { selesai = true; sock.destroy(); reject(e); } };
-      sock.setTimeout(15000, () => gagal(new Error("SMTP timeout")));
-      sock.on("error", gagal);
-      sock.on("data", (d) => {
-        buf += d.toString("utf8");
-        let m;
-        while ((m = buf.match(/^(\d{3}) ([^\r\n]*)\r\n/))) {
-          buf = buf.slice(m[0].length);
-          const kode = Number(m[1]);
-          if (kode !== langkah[i][0])
-            return gagal(new Error("SMTP menjawab " + kode));
-          i++;
-          if (i >= langkah.length) {
-            selesai = true; sock.end(); return resolve();
-          }
-          if (langkah[i][1] !== null) sock.write(langkah[i][1] + "\r\n");
-        }
+    const kirim = async () => {
+      const token = this.token || await this._login();
+      const accountId = await this._pastikanAccountId(token);
+      await this._api("/api/email/send", {
+        method: "POST", token,
+        body: {
+          accountId,
+          name: "FUTSAL 27",
+          receiveEmail: [to],
+          subject,
+          content: "<div>" + esc(text).replace(/\n/g, "<br>") + "</div>",
+          text,
+          sendType: "",
+        },
       });
-    });
-    return true;
+      return true;
+    };
+    try {
+      return await kirim();
+    } catch (e) {
+      // Token kedaluwarsa: masuk sekali lagi lalu ulangi satu kali.
+      if (e.status !== 401 && e.status !== 403) throw e;
+      this.token = null;
+      return kirim();
+    }
   }
 }
 
 export function createMailer(cfg = {}) {
   if (cfg.mailer) return cfg.mailer;
-  if (process.env.MAIL_MODE === "smtp") {
-    const user = process.env.SMTP_USER || "";
-    const pass = process.env.SMTP_PASS || "";
-    if (!user || !pass)
-      return { isCapture: false, configured: false, async send() { return false; } };
-    return new SmtpMailer({
-      host: process.env.SMTP_HOST || "smtp.gmail.com",
-      port: Number(process.env.SMTP_PORT || 465),
-      user, pass, from: process.env.MAIL_FROM || user,
-    });
-  }
-  const url = process.env.MAIL_API_URL || "";
-  const key = process.env.MAIL_API_KEY || "";
-  const from = process.env.MAIL_FROM || "";
   if (process.env.MAIL_MODE === "capture") {
     if (process.env.NODE_ENV === "production")
       throw new Error("MAIL_MODE=capture dilarang di produksi");
     console.log("PERINGATAN: penangkap surat uji lokal aktif, surat tidak terkirim");
     return new CaptureMailer();
   }
-  if (!url || !key || !from) {
+  const baseUrl = process.env.CLOUD_MAIL_BASE_URL || "https://mail.haqstudio.my.id";
+  const email = process.env.CLOUD_MAIL_EMAIL || "";
+  const password = process.env.CLOUD_MAIL_PASSWORD || "";
+  if (!email || !password) {
     return {
       isCapture: false,
       configured: false,
       async send() { return false; },
     };
   }
-  return {
-    isCapture: false,
-    configured: true,
-    async send({ to, subject, text }) {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          authorization: "Bearer " + key,
-        },
-        body: JSON.stringify({ from, to: [to], subject, text }),
-      });
-      if (!res.ok) throw new Error("layanan surat menjawab " + res.status);
-      return true;
-    },
-  };
+  return new CloudMailMailer({
+    baseUrl, email, password,
+    from: process.env.MAIL_FROM || "noreply@haqstudio.my.id",
+    accountId: process.env.CLOUD_MAIL_ACCOUNT_ID || "",
+  });
 }

@@ -3,8 +3,8 @@
 Dokumen rencana dan keadaan nyata per 26 Desember 2026. Server ada di
 `server-online/`, game sudah tersambung ke protokolnya, dan tes lokal server
 serta tes integrasi dua klien Godot melawan server lokal penangkap surat uji
-lulus. Tetapi belum ada yang di-deploy ke Altare, belum ada surat sungguhan
-terkirim, dan alamat server di game masih contoh `.invalid` yang jelas belum
+lulus. Tetapi belum ada yang di-deploy ke Altare, surat kode dari server produksi belum terbukti,
+dan alamat server di game masih contoh `.invalid` yang jelas belum
 aktif. Jangan mengklaim online sudah jalan di HP pemain sebelum deploy,
 layanan email, dan uji dua HP jaringan berbeda terbukti.
 
@@ -236,40 +236,44 @@ luar Altare sejak hari pertama produksi, diuji pulihnya, bukan hanya dibuat.
   mengingatkan jangan memakai nama asli. Chat global dan chat ruang
   disaring server; tidak ada chat pribadi antar orang asing.
 
-### Pengiriman email: haqstudioofficialid@gmail.com lewat SMTP Google
+### Pengiriman email: Cloud Mail khusus IHSAN lewat Resend
 
-Keputusan IHSAN 26 Desember 2026: surat verifikasi dan lupa PIN dikirim
-dari haqstudioofficialid@gmail.com, email Google, lewat SMTP Google
-dengan kata sandi aplikasi. Bukan Resend, bukan Altare Email.
+Keputusan dan keadaan terbukti 26 Desember 2026 malam: kata sandi
+aplikasi Google untuk haqstudioofficialid@gmail.com diblokir Google,
+jadi jalur itu ditinggalkan. Cloud Mail open source khusus IHSAN
+terpasang di https://mail.haqstudio.my.id dengan admin
+admin@haqstudio.my.id, pendaftaran kotak surat umum tertutup, dan
+pengiriman keluar lewat Resend domain haqstudio.my.id berstatus
+Verified. Uji kirim dari domain dan uji terima ke admin berhasil.
+Mail ini hanya untuk IHSAN, pemain tidak diberi kotak surat domain dan
+tetap daftar akun game dengan email pribadi mereka sendiri.
 
-Konfigurasi contoh di panel Altare, diisi IHSAN sendiri:
+Server game mengirim kode verifikasi dan lupa PIN dari
+noreply@haqstudio.my.id lewat API Cloud Mail dari sisi server saja:
+POST /api/login untuk token, lalu POST /api/email/send dengan
+accountId alamat pengirim, receiveEmail email pemain, subject, dan
+content. Token dan kata sandi panel tidak pernah masuk klien pemain,
+repo, APK, atau log.
 
-- `MAIL_MODE=smtp`
-- `SMTP_HOST=smtp.gmail.com`
-- `SMTP_PORT=465`
-- `SMTP_USER=haqstudioofficialid@gmail.com`
-- `SMTP_PASS` kata sandi aplikasi dari akun Google itu, dibuat IHSAN
-  sesudah verifikasi dua langkah menyala. Jangan kirim kata sandi itu
-  lewat chat, jangan commit ke repo, jangan taruh di APK.
-- `MAIL_FROM=haqstudioofficialid@gmail.com`
+Konfigurasi di panel Altare, nilai rahasia hanya di sana:
 
-Tanpa variabel itu surat tidak terkirim dan daftar menjawab
-`mailSent:false`, akun tetap belum aktif. Tidak ada surat sungguhan
-terkirim dari alamat itu sebelum IHSAN mengisi kredensialnya di panel.
+- `MAIL_MODE=cloudmail`
+- `CLOUD_MAIL_BASE_URL=https://mail.haqstudio.my.id`
+- `CLOUD_MAIL_EMAIL=admin@haqstudio.my.id`
+- `CLOUD_MAIL_PASSWORD` kata sandi panel Cloud Mail IHSAN
+- `MAIL_FROM=noreply@haqstudio.my.id`
+- `CLOUD_MAIL_ACCOUNT_ID` boleh kosong
 
-Batas dan risiko jujur: Gmail biasa membatasi kiriman harian, sekitar
-500 penerima per hari untuk akun Gmail dan lebih tinggi untuk Google
-Workspace, dan batas itu bisa berubah menurut kebijakan Google. Surat
-sistem dari alamat Gmail bisa masuk spam, apalagi bila volume naik atau
-banyak yang menandai spam, dan reputasi alamat itu ikut tercemar untuk
-surat biasa. Itu cukup untuk uji tertutup dan awal kecil. Tanda harus
-pindah layanan kirim khusus: pendaftaran harian mendekati batas,
-surat verifikasi sering masuk spam, atau akun kena pembatasan Google.
+Tanpa kredensial itu surat tidak terkirim dan daftar menjawab
+`mailSent:false`, akun tetap belum aktif. Batas kirim mengikuti paket
+Resend IHSAN dan belum diperiksa kuotanya. Penangkap surat uji lokal
+ditandai jelas, tidak mengirim ke mana pun, dan dilarang di produksi.
 
-Sampai kredensial diisi dan uji daftar ke email IHSAN sendiri terbukti
-masuk kotak masuk, yang terbukti hanya alur lokal dengan penangkap surat
-uji yang jelas ditandai uji. Penangkap itu tidak mengirim surat ke mana
-pun dan dilarang di produksi.
+Sampai server terpasang di Altare dan uji daftar ke email IHSAN sendiri
+terbukti kodenya sampai dari noreply@haqstudio.my.id, yang terbukti
+adalah Cloud Mail dan Resend kirim terima, plus alur server lokal
+dengan penangkap uji dan fetch palsu API Cloud Mail. Belum terbukti
+surat kode dari server produksi.
 
 ## Save awan: milik server, milik lokal, dan bentrok
 
@@ -414,19 +418,18 @@ resmi saat itu.
 
 ## Keputusan menunggu IHSAN
 
-1. Layanan kirim email: rekomendasi Resend Free, atau Altare Plus, atau
-   layanan lain. Akun dan kredensial dibuat IHSAN sendiri mengikuti langkah
-   di atas.
-2. Alamat pengirim dan domain: `haqstudio.my.id` atau sub domain khusus,
-   dan siapa memegang akses DNS untuk catatan DKIM dan SPF.
-3. Kapan tahap akun dan save dibuka, dan untuk siapa dulu: uji tertutup
+1. Layanan kirim email sudah diputuskan dan terbukti: Cloud Mail khusus
+   IHSAN lewat Resend, pengirim noreply@haqstudio.my.id. Yang tersisa
+   mengisi kredensial Cloud Mail di panel Altare saat deploy dan uji
+   daftar email IHSAN sendiri.
+2. Kapan tahap akun dan save dibuka, dan untuk siapa dulu: uji tertutup
    kelas, komunitas, atau langsung publik.
-4. Aturan putus sambung: laga batal, tuan rumah menang, atau tunggu sambung
+3. Aturan putus sambung: laga batal, tuan rumah menang, atau tunggu sambung
    ulang berapa lama.
-5. Saringan kata username dan aturan akun ganda.
-6. Kebijakan privasi: teks final dan tempat terbitnya, serta perubahan
+4. Saringan kata username dan aturan akun ganda.
+5. Kebijakan privasi: teks final dan tempat terbitnya, serta perubahan
    deklarasi toko sesudah online.
-7. Verifikasi Altare sebelum 8 Januari 2027 supaya Always Free tidak
+6. Verifikasi Altare sebelum 8 Januari 2027 supaya Always Free tidak
    dibatasi.
 8. Batas hadiah koin laga online dan syarat peringkat, sebelum matchmaking
    dan peringkat dibuka.

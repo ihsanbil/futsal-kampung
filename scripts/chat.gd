@@ -1,65 +1,171 @@
 extends CanvasLayer
-## Chat global FUTSAL 27. Hanya akun email terverifikasi yang sudah masuk
-## yang bisa membaca dan menulis; nama tampil username saja, email tidak
-## pernah tampil. Semua pesan lewat saringan server: kata kasar, tautan,
-## nomor HP, email, dan ajakan pindah aplikasi ditahan dan tidak tampil
-## ke pemain lain. Tidak ada chat pribadi antar orang asing; yang ada
-## chat global ini dan chat ruang teman (mabar.gd), saringannya sama.
-## Panel dibuka tutup dari menu tanpa mengganggu laga.
+## Chat global, teman, dan chat teman FUTSAL 27 dalam satu panel kiri.
+## Hanya akun email terverifikasi yang sudah masuk yang bisa membaca dan
+## menulis; nama tampil username saja, email tidak pernah tampil. Semua
+## pesan lewat saringan server yang sama: kata kasar, tautan, nomor HP,
+## email, dan ajakan pindah aplikasi ditahan. Chat teman hanya antar
+## teman yang saling menerima undangan, tidak ada chat pribadi dengan
+## orang asing. Sambungan sosial tetap hidup selama akun masuk supaya
+## status online teman, undangan teman, dan kartu undangan ruang sampai
+## walau panel tertutup. Panel dibuka tutup tanpa mengganggu laga.
 
 signal minta_masuk
+signal undangan_ruang_diterima(kode: String)
+signal pemberitahuan(teks: String)
 
 const UI = preload("res://scripts/ui.gd")
 const MAKS_TAMPIL := 100
 const MAKS_KARAKTER := 200
 
 var terbuka := false
-var pesan: Array = []           # {id, username, teks, sistem}
+var mode := "global"            # global, teman, chat_teman
+var pesan: Array = []           # chat global {id, username, teks, sistem}
 var diblokir := {}              # username -> true, cermin daftar blokir server
 var status := ""
+var teman: Array = []           # {username, online}
+var undangan_masuk: Array = []  # {username}
+var undangan_keluar: Array = [] # {username}
+var chat_teman := {}            # username -> Array pesan seperti pesan global
+var belum_dibaca := {}          # username -> jumlah pesan teman belum dibaca
+var teman_aktif := ""           # lawan chat teman yang sedang dibuka
+var kode_undang_ruang := ""     # terisi saat memilih teman untuk ruang kode
+var status_teman := ""
+
 var _ws: WebSocketPeer = null
 var _auth := false
 var _ping_t := 0.0
 var _sambung_lagi_t := -1.0
 var _foto := false              # contoh untuk foto layar, tanpa jaringan
+var _username_tersambung := ""
+var _memuat_teman := false
+var _undangan_ruang: Array = [] # antre kartu {id, dari, kedaluwarsa}
 var _akar: Control
+var _judul_label: Label
+var _tab_global: Button
+var _tab_teman: Button
+var _aturan_label: Label
 var _daftar: VBoxContainer
 var _gulung: ScrollContainer
+var _baris_tambah: HBoxContainer
+var _isian_teman: LineEdit
+var _baris_kirim: HBoxContainer
 var _isian: LineEdit
 var _status_label: Label
 var _tombol_masuk: Button
 var _tombol_kirim: Button
+var _bilah: Button
+var _bilah_boleh := false   # bilah hanya di beranda atau lobi
+var _kartu: PanelContainer
+var _kartu_label: Label
+var _kartu_sisa: Label
 
 func _ready() -> void:
 	layer = 50
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_bangun()
 	_akar.visible = false
+	_kartu.visible = false
 	Online.sesi_berakhir.connect(func() -> void:
 		_putus()
-		pesan.clear()
-		diblokir.clear()
+		_bersihkan_sesi()
 		if terbuka:
 			_segar())
+	Online.status_berubah.connect(_status_online_berubah)
+	if Online.sudah_masuk() and not Online.server_belum_aktif():
+		_sambung.call_deferred()
+		_muat_teman.call_deferred()
+
+func _bersihkan_sesi() -> void:
+	pesan.clear()
+	diblokir.clear()
+	teman.clear()
+	undangan_masuk.clear()
+	undangan_keluar.clear()
+	chat_teman.clear()
+	belum_dibaca.clear()
+	teman_aktif = ""
+	kode_undang_ruang = ""
+	_undangan_ruang.clear()
+	_username_tersambung = ""
+	_segar_kartu()
+	_segar_bilah()
+
+func _status_online_berubah() -> void:
+	if _foto:
+		return
+	if Online.sudah_masuk() and not Online.server_belum_aktif():
+		if _username_tersambung != Online.username:
+			_username_tersambung = Online.username
+			_sambung()
+			_muat_blokir()
+			_muat_teman()
+	else:
+		_putus()
+		if _username_tersambung != "":
+			_bersihkan_sesi()
+			if terbuka:
+				_segar()
 
 # ------------------------------------------------------------------ buka tutup
-func buka() -> void:
+func bilah_tampil(boleh: bool) -> void:
+	_bilah_boleh = boleh
+	_segar_bilah()
+
+func _jumlah_lencana() -> int:
+	var n := undangan_masuk.size()
+	for u in belum_dibaca:
+		n += int(belum_dibaca[u])
+	return n
+
+func _segar_bilah() -> void:
+	if _bilah == null:
+		return
+	_bilah.visible = _bilah_boleh and not terbuka
+	var lencana := _jumlah_lencana()
+	var teks := "Chat global: masuk akun dulu untuk ngobrol"
+	if Online.sudah_masuk() or _foto:
+		teks = "Chat global: ketuk untuk ngobrol"
+	for m in pesan:
+		if not bool(m.get("sistem", false)):
+			teks = "%s: %s" % [m["username"], m["teks"]]
+	if lencana > 0:
+		teks = "Teman: %d undangan atau pesan baru, ketuk untuk membuka" % lencana
+	_bilah.text = teks.left(64)
+
+func buka(tab := "") -> void:
+	if tab in ["global", "teman"]:
+		mode = tab
+		if tab == "teman":
+			teman_aktif = ""
 	terbuka = true
 	_akar.visible = true
+	_segar_bilah()
 	_segar()
 	if _foto:
 		return
 	if Online.sudah_masuk() and not Online.server_belum_aktif():
 		_sambung()
 		_muat_blokir()
+		_muat_teman()
+
+func buka_teman() -> void:
+	buka("teman")
+
+## Dari layar ruang kode: pilih teman online untuk diundang ke ruang ini.
+func buka_undang_ruang(kode: String) -> void:
+	kode_undang_ruang = kode
+	status_teman = "Pilih teman online untuk diundang ke ruangmu."
+	buka("teman")
 
 func tutup() -> void:
+	# Panel tertutup, sambungan sosial tetap hidup untuk undangan dan
+	# status online selama akun masuk.
 	terbuka = false
 	_akar.visible = false
-	_putus()
+	_segar_bilah()
 
 func _sambung() -> void:
-	if _ws != null or not Online.sudah_masuk() or Online.server_belum_aktif():
+	if _ws != null or not Online.sudah_masuk() or Online.server_belum_aktif() or _foto:
 		return
 	var url := Online.server
 	if url.begins_with("https://"):
@@ -90,6 +196,8 @@ func _putus() -> void:
 	_sambung_lagi_t = -1.0
 
 func _muat_blokir() -> void:
+	if _foto:
+		return
 	var r := await Online.daftar_blokir()
 	if r["ok"]:
 		diblokir.clear()
@@ -100,11 +208,52 @@ func _muat_blokir() -> void:
 		if terbuka:
 			_segar()
 
+func _muat_teman() -> void:
+	if _foto or _memuat_teman or not Online.sudah_masuk() or Online.server_belum_aktif():
+		return
+	_memuat_teman = true
+	var r := await Online.daftar_teman()
+	_memuat_teman = false
+	if not r["ok"]:
+		if terbuka and mode != "global":
+			status_teman = Online.pesan_galat(String(r["error"]))
+			_segar()
+		return
+	teman = r["data"].get("teman", [])
+	undangan_masuk = r["data"].get("undanganMasuk", [])
+	undangan_keluar = r["data"].get("undanganKeluar", [])
+	if teman_aktif != "" and not _adalah_teman(teman_aktif):
+		teman_aktif = ""
+		if mode == "chat_teman":
+			mode = "teman"
+	_segar_bilah()
+	if terbuka:
+		_segar()
+
+func _adalah_teman(username: String) -> bool:
+	for t in teman:
+		if String(t.get("username", "")) == username:
+			return true
+	return false
+
+func _teman_online(username: String) -> bool:
+	for t in teman:
+		if String(t.get("username", "")) == username:
+			return bool(t.get("online", false))
+	return false
+
 func _process(dt: float) -> void:
 	if _sambung_lagi_t >= 0.0:
 		_sambung_lagi_t -= dt
-		if _sambung_lagi_t < 0.0 and terbuka and Online.sudah_masuk():
+		if _sambung_lagi_t < 0.0 and Online.sudah_masuk():
 			_sambung()
+	if not _undangan_ruang.is_empty():
+		var kini := int(Time.get_unix_time_from_system() * 1000.0)
+		var sebelum := _undangan_ruang.size()
+		_undangan_ruang = _undangan_ruang.filter(func(u: Dictionary) -> bool:
+			return int(u.get("kedaluwarsa", 0)) > kini)
+		if _undangan_ruang.size() != sebelum:
+			_segar_kartu()
 	if _ws == null:
 		return
 	_ws.poll()
@@ -127,11 +276,12 @@ func _process(dt: float) -> void:
 	if keadaan == WebSocketPeer.STATE_CLOSED and _ws != null:
 		_ws = null
 		_auth = false
-		if terbuka and Online.sudah_masuk() and not Online.server_belum_aktif():
+		if Online.sudah_masuk() and not Online.server_belum_aktif():
 			status = "Sambungan chat putus. Mencoba lagi..."
 			_sambung_lagi_t = 5.0
 			_segar()
 
+# ------------------------------------------------------------------ terima pesan
 func _terima(teks: String) -> void:
 	var d = JSON.parse_string(teks)
 	if typeof(d) != TYPE_DICTIONARY:
@@ -145,9 +295,49 @@ func _terima(teks: String) -> void:
 		"chat":
 			_tambah(d)
 		"chat_ditahan", "chat_terlalu_cepat", "chat_dibisukan":
-			_tambah_sistem(teks_pemberitahuan(String(d.get("type", "")), d))
+			var pemberitahuan := teks_pemberitahuan(String(d.get("type", "")), d)
+			var ke := String(d.get("ke", ""))
+			if ke != "":
+				_tambah_sistem_teman(ke, pemberitahuan)
+			else:
+				_tambah_sistem(pemberitahuan)
+		"chat_teman":
+			_tambah_chat_teman(d)
+		"riwayat_teman":
+			_pasang_riwayat_teman(String(d.get("username", "")), d.get("pesan", []))
+		"chat_teman_ditolak":
+			_tambah_sistem_teman(String(d.get("ke", "")),
+				"Pesan tidak terkirim. Chat teman hanya untuk teman yang sudah saling menerima.")
+			_muat_teman()
+		"undangan_teman":
+			pemberitahuan.emit("%s mengundangmu jadi teman. Buka panel Teman untuk menjawab."
+				% String(d.get("dari", "")))
+			_muat_teman()
+		"undangan_teman_dijawab":
+			pemberitahuan.emit("%s menerima undangan temanmu." % String(d.get("username", ""))
+				if bool(d.get("terima", false))
+				else "%s belum menerima undangan temanmu." % String(d.get("username", "")))
+			_muat_teman()
+		"teman_berubah":
+			_muat_teman()
+		"teman_status":
+			for t in teman:
+				if String(t.get("username", "")) == String(d.get("username", "")):
+					t["online"] = bool(d.get("online", false))
+		"undangan_ruang":
+			_undangan_ruang.append({"id": String(d.get("id", "")),
+				"dari": String(d.get("dari", "")),
+				"kedaluwarsa": int(d.get("kedaluwarsa", 0))})
+			_segar_kartu()
+		"undangan_ruang_dijawab":
+			pemberitahuan.emit("%s menerima undangan ruangmu." % String(d.get("username", ""))
+				if bool(d.get("terima", false))
+				else "%s menolak undangan ruangmu." % String(d.get("username", "")))
+			if bool(d.get("terima", false)):
+				kode_undang_ruang = ""
 		"pong":
 			pass
+	_segar_bilah()
 	if terbuka:
 		_segar()
 
@@ -183,21 +373,84 @@ func _tambah_sistem(teks: String) -> void:
 	while pesan.size() > MAKS_TAMPIL:
 		pesan.pop_front()
 
+func _daftar_chat_teman(username: String) -> Array:
+	if not chat_teman.has(username):
+		chat_teman[username] = []
+	return chat_teman[username]
+
+func _tambah_sistem_teman(username: String, teks: String) -> void:
+	if username == "" or teks == "":
+		return
+	var daftar := _daftar_chat_teman(username)
+	daftar.append({"id": "", "username": "", "teks": teks, "sistem": true})
+	while daftar.size() > MAKS_TAMPIL:
+		daftar.pop_front()
+
+func _tambah_chat_teman(d: Dictionary) -> void:
+	var dari := String(d.get("dari", ""))
+	var ke := String(d.get("ke", ""))
+	var lawan := ke if dari == Online.username else dari
+	if lawan == "" or diblokir.has(dari):
+		return
+	var daftar := _daftar_chat_teman(lawan)
+	var id := String(d.get("id", ""))
+	for lama in daftar:
+		if id != "" and String(lama.get("id", "")) == id:
+			return
+	daftar.append({"id": id, "username": dari,
+		"teks": String(d.get("teks", "")).left(MAKS_KARAKTER), "sistem": false})
+	while daftar.size() > MAKS_TAMPIL:
+		daftar.pop_front()
+	if dari != Online.username and not (terbuka and mode == "chat_teman" and teman_aktif == lawan):
+		belum_dibaca[lawan] = int(belum_dibaca.get(lawan, 0)) + 1
+
+func _pasang_riwayat_teman(username: String, isi: Array) -> void:
+	if username == "":
+		return
+	var daftar: Array = []
+	for m in isi:
+		daftar.append({"id": String(m.get("id", "")),
+			"username": String(m.get("dari", "")),
+			"teks": String(m.get("teks", "")).left(MAKS_KARAKTER), "sistem": false})
+	# Pesan sistem lokal yang belum ada di server tetap di bawah.
+	for lama in _daftar_chat_teman(username):
+		if bool(lama.get("sistem", false)):
+			daftar.append(lama)
+	chat_teman[username] = daftar
+
+func _ws_siap() -> bool:
+	return _ws != null and _ws.get_ready_state() == WebSocketPeer.STATE_OPEN and _auth
+
 func kirim(teks: String) -> bool:
 	var bersih := teks.strip_edges().left(MAKS_KARAKTER)
 	if bersih == "":
 		return false
-	if _ws == null or _ws.get_ready_state() != WebSocketPeer.STATE_OPEN or not _auth:
+	if not _ws_siap():
 		_tambah_sistem("Chat belum tersambung. Tunggu sebentar lalu coba lagi.")
 		_segar()
 		return false
 	_ws.send_text(JSON.stringify({"type": "chat", "teks": bersih}))
 	return true
 
-func _lapor(m: Dictionary) -> void:
+func kirim_teman(username: String, teks: String) -> bool:
+	var bersih := teks.strip_edges().left(MAKS_KARAKTER)
+	if bersih == "" or username == "":
+		return false
+	if not _ws_siap():
+		_tambah_sistem_teman(username, "Chat belum tersambung. Tunggu sebentar lalu coba lagi.")
+		_segar()
+		return false
+	_ws.send_text(JSON.stringify({"type": "chat_teman", "ke": username, "teks": bersih}))
+	return true
+
+func _lapor(m: Dictionary, lawan := "") -> void:
 	var r := await Online.lapor_pesan(String(m.get("id", "")))
-	_tambah_sistem("Laporan terkirim ke pengelola. Terima kasih." if r["ok"]
-		else Online.pesan_galat(String(r["error"])))
+	var teks := "Laporan terkirim ke pengelola. Terima kasih." if r["ok"] \
+		else Online.pesan_galat(String(r["error"]))
+	if lawan != "":
+		_tambah_sistem_teman(lawan, teks)
+	else:
+		_tambah_sistem(teks)
 	if terbuka:
 		_segar()
 
@@ -205,9 +458,108 @@ func _blokir(username: String) -> void:
 	diblokir[username] = true
 	pesan = pesan.filter(func(m: Dictionary) -> bool:
 		return bool(m.get("sistem", false)) or String(m.get("username", "")) != username)
-	_tambah_sistem("%s diblokir. Pesannya tidak tampil lagi dan dia tidak bisa gabung ruang kodemu." % username)
+	teman = teman.filter(func(t: Dictionary) -> bool:
+		return String(t.get("username", "")) != username)
+	undangan_masuk = undangan_masuk.filter(func(t: Dictionary) -> bool:
+		return String(t.get("username", "")) != username)
+	undangan_keluar = undangan_keluar.filter(func(t: Dictionary) -> bool:
+		return String(t.get("username", "")) != username)
+	chat_teman.erase(username)
+	belum_dibaca.erase(username)
+	if teman_aktif == username:
+		teman_aktif = ""
+		mode = "teman"
+	_tambah_sistem("%s diblokir. Pertemanan dan undangannya terputus, pesannya tidak tampil lagi." % username)
+	_segar_bilah()
 	_segar()
 	await Online.blokir_pemain(username)
+	_muat_teman()
+
+# ------------------------------------------------------------------ aksi teman
+func _undang_teman_dari_isian() -> void:
+	var username := _isian_teman.text.strip_edges().to_lower()
+	if username == "":
+		return
+	if not Online.username_sah(username):
+		status_teman = Online.pesan_galat("username_tidak_sah")
+		_segar()
+		return
+	status_teman = "Mengirim undangan ke %s..." % username
+	_segar()
+	var r := await Online.undang_teman(username)
+	if r["ok"]:
+		_isian_teman.text = ""
+		status_teman = "%s sudah jadi temanmu." % username \
+			if String(r["data"].get("status", "")) == "teman" \
+			else "Undangan terkirim. %s harus menerima dulu sebelum jadi teman." % username
+	else:
+		status_teman = Online.pesan_galat(String(r["error"]))
+	_muat_teman()
+	_segar()
+
+func _jawab_teman(username: String, terima: bool) -> void:
+	var r := await Online.jawab_undangan_teman(username, terima)
+	status_teman = ("%s sekarang temanmu. Selamat main bareng." % username if terima
+		else "Undangan %s ditolak." % username) if r["ok"] \
+		else Online.pesan_galat(String(r["error"]))
+	_muat_teman()
+	_segar()
+
+func _hapus_teman(username: String, batal_undangan := false) -> void:
+	var r := await Online.hapus_teman(username)
+	status_teman = ("Undangan ke %s dibatalkan." % username if batal_undangan
+		else "%s dihapus dari daftar teman." % username) if r["ok"] \
+		else Online.pesan_galat(String(r["error"]))
+	chat_teman.erase(username)
+	belum_dibaca.erase(username)
+	_muat_teman()
+	_segar()
+
+func _buka_chat_teman(username: String) -> void:
+	teman_aktif = username
+	mode = "chat_teman"
+	belum_dibaca.erase(username)
+	_segar_bilah()
+	_segar()
+	if _ws_siap() and not _foto:
+		_ws.send_text(JSON.stringify({"type": "riwayat_teman", "username": username}))
+
+func _undang_ke_ruang(username: String) -> void:
+	if kode_undang_ruang == "":
+		return
+	status_teman = "Mengundang %s ke ruangmu..." % username
+	_segar()
+	var r := await Online.undang_ke_ruang(username, kode_undang_ruang)
+	status_teman = "Undangan ruang terkirim ke %s. Tunggu dia menerima." % username \
+		if r["ok"] else Online.pesan_galat(String(r["error"]))
+	_segar()
+
+# ------------------------------------------------------------------ kartu undangan ruang
+func _segar_kartu() -> void:
+	if _kartu == null:
+		return
+	_kartu.visible = not _undangan_ruang.is_empty()
+	if _undangan_ruang.is_empty():
+		return
+	var u: Dictionary = _undangan_ruang[0]
+	_kartu_label.text = "%s mengundangmu main bareng di ruangnya." % String(u.get("dari", ""))
+	_kartu_sisa.text = "+%d undangan lain menunggu" % (_undangan_ruang.size() - 1) \
+		if _undangan_ruang.size() > 1 else ""
+	_kartu_sisa.visible = _undangan_ruang.size() > 1
+
+func _jawab_kartu(terima: bool) -> void:
+	if _undangan_ruang.is_empty():
+		return
+	var u: Dictionary = _undangan_ruang.pop_front()
+	_segar_kartu()
+	if _foto:
+		return
+	var r := await Online.jawab_undangan_ruang(String(u.get("id", "")), terima)
+	if terima:
+		if r["ok"] and String(r["data"].get("code", "")) != "":
+			undangan_ruang_diterima.emit(String(r["data"]["code"]))
+		else:
+			pemberitahuan.emit(Online.pesan_galat(String(r["error"])))
 
 # ------------------------------------------------------------------ tampilan
 func _bangun() -> void:
@@ -216,38 +568,59 @@ func _bangun() -> void:
 	_akar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_akar)
 	var gelap := ColorRect.new()
-	gelap.color = Color(0, 0, 0, 0.45)
+	gelap.color = Color(0, 0, 0, 0.28)
 	gelap.set_anchors_preset(Control.PRESET_FULL_RECT)
 	gelap.mouse_filter = Control.MOUSE_FILTER_STOP
 	gelap.gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed:
 			tutup())
 	_akar.add_child(gelap)
+	# Panel melebar dari sisi kiri, sama untuk chat global dan teman,
+	# supaya tombol utama beranda di tengah dan kanan tetap terlihat.
 	var p := UI.panel(UI.KAIN, 16, 18)
-	p.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	p.anchor_left = 1.0
+	p.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	p.anchor_left = 0.0
+	p.anchor_right = 0.0
 	p.anchor_top = 0.0
 	p.anchor_bottom = 1.0
-	p.offset_left = -500
-	p.offset_right = -40
-	p.offset_top = 40
-	p.offset_bottom = -40
+	p.offset_left = 16
+	p.offset_right = 476
+	p.offset_top = 16
+	p.offset_bottom = -16
 	_akar.add_child(p)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	p.add_child(v)
 	var kepala := HBoxContainer.new()
 	kepala.add_theme_constant_override("separation", 10)
-	var judul := UI.judul("CHAT GLOBAL", 28, UI.KAIN)
-	judul.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	kepala.add_child(judul)
+	_judul_label = UI.judul("CHAT GLOBAL", 28, UI.KAIN)
+	_judul_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_judul_label.clip_text = true
+	kepala.add_child(_judul_label)
 	var tutup_b := UI.button("Tutup", Color.WHITE, Vector2(104, 48), 18)
 	tutup_b.pressed.connect(tutup)
 	kepala.add_child(tutup_b)
 	v.add_child(kepala)
-	var aturan := UI.label("Hanya username yang tampil, email tidak pernah. Pesan disaring: jangan kata kasar, tautan, nomor HP, email, atau ajakan pindah aplikasi. Tidak ada chat pribadi dengan orang asing.", 16, UI.SAMAR, false)
-	aturan.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(aturan)
+	var tab_baris := HBoxContainer.new()
+	tab_baris.add_theme_constant_override("separation", 8)
+	_tab_global = UI.button("Global", UI.KUNYIT, Vector2(0, 48), 19)
+	_tab_global.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tab_global.pressed.connect(func() -> void:
+		mode = "global"
+		_segar())
+	tab_baris.add_child(_tab_global)
+	_tab_teman = UI.button("Teman", Color.WHITE, Vector2(0, 48), 19)
+	_tab_teman.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tab_teman.pressed.connect(func() -> void:
+		mode = "teman"
+		teman_aktif = ""
+		_segar()
+		_muat_teman())
+	tab_baris.add_child(_tab_teman)
+	v.add_child(tab_baris)
+	_aturan_label = UI.label("", 16, UI.SAMAR, false)
+	_aturan_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(_aturan_label)
 	_status_label = UI.label("", 16, UI.KUNYIT, false)
 	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_status_label)
@@ -256,6 +629,20 @@ func _bangun() -> void:
 		tutup()
 		minta_masuk.emit())
 	v.add_child(_tombol_masuk)
+	_baris_tambah = HBoxContainer.new()
+	_baris_tambah.add_theme_constant_override("separation", 8)
+	_isian_teman = LineEdit.new()
+	_isian_teman.max_length = 20
+	_isian_teman.placeholder_text = "Username teman"
+	_isian_teman.custom_minimum_size = Vector2(0, 52)
+	_isian_teman.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UI.isian(_isian_teman, 19)
+	_isian_teman.text_submitted.connect(func(_t: String) -> void: _undang_teman_dari_isian())
+	_baris_tambah.add_child(_isian_teman)
+	var undang_b := UI.button("Undang", UI.KUNYIT, Vector2(104, 52), 19)
+	undang_b.pressed.connect(_undang_teman_dari_isian)
+	_baris_tambah.add_child(undang_b)
+	v.add_child(_baris_tambah)
 	_gulung = ScrollContainer.new()
 	_gulung.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_gulung.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -264,8 +651,8 @@ func _bangun() -> void:
 	_daftar.add_theme_constant_override("separation", 8)
 	_daftar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_gulung.add_child(_daftar)
-	var baris_kirim := HBoxContainer.new()
-	baris_kirim.add_theme_constant_override("separation", 8)
+	_baris_kirim = HBoxContainer.new()
+	_baris_kirim.add_theme_constant_override("separation", 8)
 	_isian = LineEdit.new()
 	_isian.max_length = MAKS_KARAKTER
 	_isian.placeholder_text = "Tulis pesan yang sopan..."
@@ -273,40 +660,229 @@ func _bangun() -> void:
 	_isian.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UI.isian(_isian, 19)
 	_isian.text_submitted.connect(func(_t: String) -> void: _kirim_dari_isian())
-	baris_kirim.add_child(_isian)
+	_baris_kirim.add_child(_isian)
 	_tombol_kirim = UI.button("Kirim", UI.KUNYIT, Vector2(104, 52), 19)
 	_tombol_kirim.pressed.connect(_kirim_dari_isian)
-	baris_kirim.add_child(_tombol_kirim)
-	v.add_child(baris_kirim)
+	_baris_kirim.add_child(_tombol_kirim)
+	v.add_child(_baris_kirim)
+	# Bilah chat melayang pojok bawah kiri ala lobi: pesan terakhir
+	# bergulir di sini, ketuk untuk membuka panel dari sisi kiri.
+	_bilah = UI.button("", Color.WHITE, Vector2(520, 46), 17)
+	_bilah.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_bilah.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_bilah.anchor_top = 1.0
+	_bilah.anchor_bottom = 1.0
+	_bilah.offset_left = 40
+	_bilah.offset_right = 560
+	_bilah.offset_top = -58
+	_bilah.offset_bottom = -12
+	_bilah.pressed.connect(func() -> void:
+		buka("teman" if _jumlah_lencana() > 0 else "global"))
+	add_child(_bilah)
+	# Kartu undangan ruang kecil pojok kanan bawah: tidak menutupi layar
+	# dan tidak menimpa bilah chat di kiri atau tombol utama di tengah.
+	_kartu = UI.panel(UI.KUNYIT, 14, 14)
+	_kartu.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_kartu.anchor_left = 1.0
+	_kartu.anchor_right = 1.0
+	_kartu.anchor_top = 1.0
+	_kartu.anchor_bottom = 1.0
+	_kartu.offset_left = -416
+	_kartu.offset_right = -16
+	_kartu.offset_top = -184
+	_kartu.offset_bottom = -16
+	add_child(_kartu)
+	var kv := VBoxContainer.new()
+	kv.add_theme_constant_override("separation", 8)
+	_kartu.add_child(kv)
+	kv.add_child(UI.judul("UNDANGAN MAIN BARENG", 18, UI.KUNYIT))
+	_kartu_label = UI.label("", 19, UI.KAIN, false)
+	_kartu_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	kv.add_child(_kartu_label)
+	_kartu_sisa = UI.label("", 15, UI.SAMAR, false)
+	kv.add_child(_kartu_sisa)
+	var kartu_baris := HBoxContainer.new()
+	kartu_baris.add_theme_constant_override("separation", 8)
+	var terima_b := UI.button("Terima", UI.CABAI, Vector2(0, 50), 19)
+	terima_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	terima_b.pressed.connect(func() -> void: _jawab_kartu(true))
+	kartu_baris.add_child(terima_b)
+	var tolak_b := UI.button("Tolak", Color.WHITE, Vector2(0, 50), 19)
+	tolak_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tolak_b.pressed.connect(func() -> void: _jawab_kartu(false))
+	kartu_baris.add_child(tolak_b)
+	kv.add_child(kartu_baris)
+	_segar_bilah()
+	_segar_kartu()
 
 func _kirim_dari_isian() -> void:
-	if kirim(_isian.text):
+	var terkirim := kirim_teman(teman_aktif, _isian.text) if mode == "chat_teman" \
+		else kirim(_isian.text)
+	if terkirim:
 		_isian.text = ""
 
+func _warna_tab(b: Button, aktif: bool) -> void:
+	var warna := UI.KUNYIT if aktif else Color.WHITE
+	b.add_theme_stylebox_override("normal", UI._tombol_sb(warna, false))
+	b.add_theme_stylebox_override("hover", UI._tombol_sb(warna, false))
+	b.add_theme_stylebox_override("pressed", UI._tombol_sb(warna, true))
+	b.add_theme_stylebox_override("hover_pressed", UI._tombol_sb(warna, true))
+
 func _segar() -> void:
+	_segar_bilah()
 	if _daftar == null:
 		return
-	var masuk := Online.sudah_masuk()
+	var masuk := Online.sudah_masuk() or _foto
+	_judul_label.text = "CHAT GLOBAL" if mode == "global" \
+		else "TEMAN" if mode == "teman" else teman_aktif.to_upper()
+	_warna_tab(_tab_global, mode == "global")
+	_warna_tab(_tab_teman, mode != "global")
+	var lencana := _jumlah_lencana()
+	_tab_teman.text = "Teman (%d)" % lencana if lencana > 0 else "Teman"
+	_aturan_label.text = "Username saja yang tampil. Pesan disaring server, jaga kata kata ya." \
+		if mode == "global" else \
+		"Tambah teman pakai username. Undangan harus diterima dulu, chat teman disaring server." \
+		if mode == "teman" else \
+		"Chat hanya dengan temanmu ini. Pesan disaring server, jaga kata kata ya."
 	if Online.server_belum_aktif() and not _foto:
-		_status_label.text = "Server online belum diaktifkan, jadi chat global belum bisa dipakai."
-	elif not masuk and not _foto:
-		_status_label.text = "Chat global hanya untuk akun email terverifikasi. Masuk dulu ya."
-	else:
+		_status_label.text = "Server online belum diaktifkan, jadi chat dan teman belum bisa dipakai."
+	elif not masuk:
+		_status_label.text = "Chat dan teman hanya untuk akun email terverifikasi. Masuk dulu ya."
+	elif mode == "global":
 		_status_label.text = status
-	_tombol_masuk.visible = not masuk and not _foto
-	_isian.editable = (masuk or _foto) and not Online.server_belum_aktif() or _foto
+	elif mode == "teman":
+		_status_label.text = status_teman
+	else:
+		_status_label.text = "%s sedang online." % teman_aktif if _teman_online(teman_aktif) \
+			else "%s sedang offline. Pesan tampil saat dia membuka chat teman." % teman_aktif
+	_tombol_masuk.visible = not masuk
+	_baris_tambah.visible = masuk and mode == "teman"
+	_baris_kirim.visible = masuk and mode != "teman"
+	_isian.placeholder_text = "Tulis pesan untuk %s..." % teman_aktif \
+		if mode == "chat_teman" else "Tulis pesan yang sopan..."
+	_isian.editable = masuk and (not Online.server_belum_aktif() or _foto)
 	_tombol_kirim.disabled = not _isian.editable
 	for anak in _daftar.get_children():
 		anak.queue_free()
+	match mode:
+		"global":
+			_isi_global()
+		"teman":
+			_isi_teman()
+		"chat_teman":
+			_isi_chat_teman()
+	_gulung.set_deferred("scroll_vertical", 100000 if mode != "teman" else 0)
+
+func _label_kosong(teks: String) -> Label:
+	var l := UI.label(teks, 17, UI.SAMAR, false)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+func _isi_global() -> void:
 	if pesan.is_empty():
-		var kosong := UI.label("Belum ada pesan. Sapa pemain lain dengan sopan.", 17, UI.SAMAR, false)
-		kosong.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_daftar.add_child(kosong)
+		_daftar.add_child(_label_kosong("Belum ada pesan. Sapa pemain lain dengan sopan."))
 	for m in pesan:
 		_daftar.add_child(_baris_pesan(m))
-	_gulung.set_deferred("scroll_vertical", 100000)
 
-func _baris_pesan(m: Dictionary) -> Control:
+func _isi_chat_teman() -> void:
+	var kembali := UI.button("Kembali ke daftar teman", Color.WHITE, Vector2(0, 44), 16)
+	kembali.pressed.connect(func() -> void:
+		mode = "teman"
+		teman_aktif = ""
+		_segar())
+	_daftar.add_child(kembali)
+	var daftar := _daftar_chat_teman(teman_aktif)
+	if daftar.is_empty():
+		_daftar.add_child(_label_kosong("Belum ada pesan dengan %s. Sapa dia dengan sopan." % teman_aktif))
+	for m in daftar:
+		_daftar.add_child(_baris_pesan(m, teman_aktif))
+
+func _judul_bagian(teks: String) -> Label:
+	return UI.judul(teks, 19, UI.KUNYIT)
+
+func _tombol_kecil(teks: String, warna: Color, lebar: float) -> Button:
+	return UI.button(teks, warna, Vector2(lebar, 42), 15)
+
+func _baris_tombol(tombol: Array) -> HBoxContainer:
+	var baris_ := HBoxContainer.new()
+	baris_.add_theme_constant_override("separation", 6)
+	for b in tombol:
+		baris_.add_child(b)
+	return baris_
+
+func _isi_teman() -> void:
+	if kode_undang_ruang != "":
+		_daftar.add_child(_label_kosong("Undang teman online ke ruang kodemu, atau beri kode ruang seperti biasa."))
+		var selesai := _tombol_kecil("Selesai memilih", Color.WHITE, 170)
+		selesai.pressed.connect(func() -> void:
+			kode_undang_ruang = ""
+			status_teman = ""
+			_segar())
+		_daftar.add_child(selesai)
+	if not undangan_masuk.is_empty():
+		_daftar.add_child(_judul_bagian("UNDANGAN MASUK"))
+		for t in undangan_masuk:
+			var username := String(t.get("username", ""))
+			var kotak := VBoxContainer.new()
+			kotak.add_theme_constant_override("separation", 4)
+			kotak.add_child(UI.label("%s mengundangmu jadi teman" % username, 18, UI.KAIN, false))
+			var terima := _tombol_kecil("Terima", UI.KUNYIT, 104)
+			terima.pressed.connect(func() -> void: _jawab_teman(username, true))
+			var tolak := _tombol_kecil("Tolak", Color.WHITE, 92)
+			tolak.pressed.connect(func() -> void: _jawab_teman(username, false))
+			var blokir := _tombol_kecil("Blokir", Color.WHITE, 92)
+			blokir.pressed.connect(func() -> void: _blokir(username))
+			kotak.add_child(_baris_tombol([terima, tolak, blokir]))
+			_daftar.add_child(kotak)
+	_daftar.add_child(_judul_bagian("TEMANMU"))
+	if teman.is_empty():
+		_daftar.add_child(_label_kosong("Belum ada teman. Undang pakai username teman yang kamu kenal, dia harus menerima dulu."))
+	for t in teman:
+		var username := String(t.get("username", ""))
+		var online := bool(t.get("online", false))
+		var kotak := VBoxContainer.new()
+		kotak.add_theme_constant_override("separation", 4)
+		var kepala := HBoxContainer.new()
+		kepala.add_theme_constant_override("separation", 8)
+		var nama := UI.label(username, 19, UI.KAIN, false)
+		nama.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nama.clip_text = true
+		kepala.add_child(nama)
+		var belum := int(belum_dibaca.get(username, 0))
+		kepala.add_child(UI.label("%d pesan baru" % belum if belum > 0
+			else "online" if online else "offline", 16,
+			UI.EMAS if belum > 0 else UI.DAUN if online else UI.SAMAR, false))
+		kotak.add_child(kepala)
+		var tombol: Array = []
+		if kode_undang_ruang != "":
+			var undang := _tombol_kecil("Undang ke ruang", UI.CABAI, 150)
+			undang.disabled = not online
+			undang.pressed.connect(func() -> void: _undang_ke_ruang(username))
+			tombol.append(undang)
+		var chat_b := _tombol_kecil("Chat", UI.KUNYIT, 84)
+		chat_b.pressed.connect(func() -> void: _buka_chat_teman(username))
+		tombol.append(chat_b)
+		var blokir := _tombol_kecil("Blokir", Color.WHITE, 84)
+		blokir.pressed.connect(func() -> void: _blokir(username))
+		tombol.append(blokir)
+		var hapus := _tombol_kecil("Hapus", Color.WHITE, 84)
+		hapus.pressed.connect(func() -> void: _hapus_teman(username))
+		tombol.append(hapus)
+		kotak.add_child(_baris_tombol(tombol))
+		_daftar.add_child(kotak)
+	if not undangan_keluar.is_empty():
+		_daftar.add_child(_judul_bagian("UNDANGAN TERKIRIM"))
+		for t in undangan_keluar:
+			var username := String(t.get("username", ""))
+			var kotak := VBoxContainer.new()
+			kotak.add_theme_constant_override("separation", 4)
+			kotak.add_child(UI.label("%s, menunggu dia menerima" % username, 17, UI.SAMAR, false))
+			var batal := _tombol_kecil("Batalkan", Color.WHITE, 118)
+			batal.pressed.connect(func() -> void: _hapus_teman(username, true))
+			kotak.add_child(_baris_tombol([batal]))
+			_daftar.add_child(kotak)
+
+func _baris_pesan(m: Dictionary, lawan := "") -> Control:
 	var kotak := VBoxContainer.new()
 	kotak.add_theme_constant_override("separation", 2)
 	if bool(m.get("sistem", false)):
@@ -323,25 +899,63 @@ func _baris_pesan(m: Dictionary) -> Control:
 	if username != Online.username and String(m.get("id", "")) != "":
 		var baris_ := HBoxContainer.new()
 		baris_.add_theme_constant_override("separation", 8)
-		var lapor := UI.button("Lapor", Color.WHITE, Vector2(92, 38), 15)
+		var lapor := UI.button("Lapor", Color.WHITE, Vector2(76, 34), 14)
 		var salinan: Dictionary = m.duplicate()
-		lapor.pressed.connect(func() -> void: _lapor(salinan))
+		lapor.pressed.connect(func() -> void: _lapor(salinan, lawan))
 		baris_.add_child(lapor)
-		var blokir := UI.button("Blokir", Color.WHITE, Vector2(92, 38), 15)
+		var blokir := UI.button("Blokir", Color.WHITE, Vector2(76, 34), 14)
 		blokir.pressed.connect(func() -> void: _blokir(username))
 		baris_.add_child(blokir)
 		kotak.add_child(baris_)
 	return kotak
 
+# ------------------------------------------------------------------ contoh foto
 ## Contoh isi untuk foto layar menu (tests/menu.gd), tanpa jaringan.
-func contoh_untuk_foto() -> void:
+func _contoh_dasar() -> void:
 	_foto = true
 	Online.username = "pemain_a"
+	teman = [
+		{"username": "garuda_muda", "online": true},
+		{"username": "bintang_kecil", "online": true},
+		{"username": "kiper_kampung", "online": false},
+	]
+	undangan_masuk = [{"username": "sayap_kiri"}]
+	undangan_keluar = [{"username": "pivo_muda"}]
+	chat_teman = {"garuda_muda": [
+		{"id": "foto1", "username": "garuda_muda", "teks": "Halo, nanti main bareng lagi ya", "sistem": false},
+		{"id": "foto2", "username": "pemain_a", "teks": "Ayo, aku buat ruangnya lalu undang kamu", "sistem": false},
+		{"id": "foto3", "username": "garuda_muda", "teks": "Siap, aku online sekarang", "sistem": false},
+	]}
+	status = "Tersambung. Jaga kata kata ya."
+	status_teman = "Undang teman pakai username yang kamu kenal."
+
+func contoh_untuk_foto() -> void:
+	_contoh_dasar()
+	mode = "global"
 	pesan = [
 		{"id": "foto1", "username": "garuda_muda", "teks": "Halo semua, ada yang mau main ruang kode?", "sistem": false},
 		{"id": "foto2", "username": "pemain_a", "teks": "Ayo, aku buat ruangnya. Kode aku kirim ke teman sekelas saja.", "sistem": false},
 		{"id": "foto3", "username": "bintang_kecil", "teks": "Gol terakhir tadi keren banget", "sistem": false},
 		{"id": "", "username": "", "teks": teks_pemberitahuan("chat_ditahan", {}), "sistem": true},
 	]
-	status = "Tersambung. Jaga kata kata ya."
 	buka()
+
+func contoh_teman_untuk_foto() -> void:
+	_contoh_dasar()
+	kode_undang_ruang = "482913"
+	status_teman = "Pilih teman online untuk diundang ke ruangmu."
+	buka("teman")
+
+func contoh_chat_teman_untuk_foto() -> void:
+	_contoh_dasar()
+	buka("teman")
+	_buka_chat_teman("garuda_muda")
+
+func contoh_undangan_untuk_foto() -> void:
+	_contoh_dasar()
+	tutup()
+	bilah_tampil(true)
+	_undangan_ruang = [{"id": "foto", "dari": "garuda_muda",
+		"kedaluwarsa": int(Time.get_unix_time_from_system() * 1000.0) + 3600000}]
+	_segar_kartu()
+	_segar_bilah()

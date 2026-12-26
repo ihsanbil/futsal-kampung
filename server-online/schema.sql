@@ -47,3 +47,14 @@ CREATE TABLE IF NOT EXISTS saves (
   save        JSONB NOT NULL,
   updated_at  BIGINT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS friendships (
+  a_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  b_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  requested_by TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  status TEXT NOT NULL CHECK (status IN ('pending','accepted')),
+  created_at BIGINT NOT NULL,
+  updated_at BIGINT NOT NULL,
+  PRIMARY KEY (a_id, b_id),
+  CHECK (a_id < b_id)
+);
+CREATE INDEX IF NOT EXISTS friendships_b_idx ON friendships(b_id);

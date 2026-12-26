@@ -61,6 +61,12 @@ berlaku 30 hari, disimpan server hanya sebagai hash SHA-256.
 | `GET /v1/chat/blocks` | - wajib masuk | `200 {"blocked":[username]}` | `401 belum_masuk` |
 | `POST /v1/chat/block` | `{"username":"..."}` wajib masuk | `200 {"ok":true}` selalu | `401 belum_masuk` |
 | `POST /v1/chat/unblock` | `{"username":"..."}` wajib masuk | `200 {"ok":true}` selalu | `401 belum_masuk` |
+| `GET /v1/friends` | - wajib masuk | `200 {"teman":[{"username","online"}],"undanganMasuk":[{"username"}],"undanganKeluar":[{"username"}]}` | `401 belum_masuk` |
+| `POST /v1/friends/request` | `{"username":"..."}` wajib masuk | `200 {"ok":true,"status":"menunggu"\|"teman"}` | `400 tidak_bisa_undang` generik, `429` |
+| `POST /v1/friends/respond` | `{"username":"...","terima":true}` wajib masuk | `200 {"ok":true}` | `404 undangan_tidak_ditemukan` |
+| `POST /v1/friends/remove` | `{"username":"..."}` wajib masuk | `200 {"ok":true}` selalu, hapus teman atau batal undangan | `401 belum_masuk` |
+| `POST /v1/rooms/invite` | `{"username":"...","code":"123456"}` wajib masuk | `200 {"ok":true,"id","kedaluwarsa":ms}` | `403 bukan_teman`, `404 kode_tidak_ditemukan`, `409 teman_tidak_online` atau `ruang_penuh` |
+| `POST /v1/rooms/invite/respond` | `{"id":"...","terima":true}` wajib masuk | `200 {"ok":true,"code":"123456"}` bila diterima | `404 undangan_kedaluwarsa` atau `kode_tidak_ditemukan` |
 | `GET /v1/admin/reports` | header `Authorization: Bearer <ADMIN_TOKEN>` | `200 {"reports":[...]}` | `404` bila token admin tidak terpasang, `401 admin_tidak_sah`, `429` |
 | `POST /v1/admin/mute` | `{"username":"...","menit":60}` token admin | `200 {"ok":true,"mutedUntil":ms}` | sama seperti di atas |
 | `POST /v1/admin/unmute` | `{"username":"..."}` token admin | `200 {"ok":true}` | sama seperti di atas |
@@ -168,6 +174,22 @@ dalam 60 detik ditahan, dan tiga pelanggaran dalam 5 menit memicu bisu
 otomatis 5 menit yang berlaku chat global dan chat ruang. Blokir
 menyembunyikan pesan dua arah dan menolak gabung ruang kode dua arah dengan
 galat generik `kode_tidak_ditemukan`.
+
+Sambungan yang sama juga kanal sosial teman selama akun masuk. Server
+mengirim `undangan_teman`, `undangan_teman_dijawab`, `teman_berubah`,
+`teman_status` berisi username dan online, `undangan_ruang` berisi id dan
+username pengundang tanpa kode ruang, serta `undangan_ruang_dijawab`.
+Klien mengirim chat teman `{"type":"chat_teman","ke":"username","teks":"..."}`
+yang hanya diteruskan bila dua akun sudah saling menerima undangan teman
+dan tidak saling memblokir; selain itu dijawab `chat_teman_ditolak`.
+Saringan, batas laju, bisu otomatis, lapor, dan blokirnya sama dengan chat
+global. Riwayat chat teman sesingkat mungkin: maksimal 20 pesan terakhir
+per pasangan hanya di memori, diminta dengan
+`{"type":"riwayat_teman","username":"..."}`, hilang saat server restart,
+blokir, atau putus teman. Blokir memutus pertemanan dan undangan dua arah.
+Undang ke ruang hanya untuk teman yang sedang online; kode ruang baru
+diberikan server sesudah undangan diterima, lalu gabung memakai jalur kode
+biasa. Kode ruang manual tetap jalan seperti sebelumnya.
 
 Riwayat chat global hanya di memori dan hilang saat server restart.
 Laporan moderasi menyimpan salinan pesan yang dilaporkan, username

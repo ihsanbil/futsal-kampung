@@ -7,12 +7,12 @@ import { dirname } from "node:path";
 export class FileStore {
   constructor(path) {
     this.path = path;
-    this.data = { accounts: [], sessions: [], saves: [], blocks: [], reports: [] };
+    this.data = { accounts: [], sessions: [], saves: [], blocks: [], reports: [], friendships: [], friendships: [] };
     this.queue = Promise.resolve();
   }
   async init() {
     try {
-      this.data = { accounts: [], sessions: [], saves: [], blocks: [], reports: [],
+      this.data = { accounts: [], sessions: [], saves: [], blocks: [], reports: [], friendships: [],
         ...JSON.parse(await readFile(this.path, "utf8")) };
     } catch (e) {
       if (e.code !== "ENOENT") throw e;
@@ -94,6 +94,8 @@ export class FileStore {
       (b) => b.blockerId !== accountId && b.blockedId !== accountId);
     this.data.reports = this.data.reports.filter(
       (r) => r.pelaporId !== accountId && r.terlaporId !== accountId);
+    this.data.friendships = this.data.friendships.filter(
+      (f) => f.aId !== accountId && f.bId !== accountId);
     await this.persist();
   }
   // Blokir pemain: berlaku chat global, chat ruang, dan gabung ruang.
@@ -113,6 +115,28 @@ export class FileStore {
   async isBlockedEither(a, b) {
     return this.data.blocks.some((x) =>
       (x.blockerId === a && x.blockedId === b) || (x.blockerId === b && x.blockedId === a));
+  }
+  // Hubungan teman: satu baris per pasangan, aId dan bId urut abjad id,
+  // requestedBy penanda arah undangan, status pending atau accepted.
+  async listFriendships(accountId) {
+    return this.data.friendships.filter((f) => f.aId === accountId || f.bId === accountId);
+  }
+  async getFriendship(aId, bId) {
+    const [a, b] = [aId, bId].sort();
+    return this.data.friendships.find((f) => f.aId === a && f.bId === b) || null;
+  }
+  async putFriendship(row) {
+    const lama = await this.getFriendship(row.aId, row.bId);
+    if (lama) Object.assign(lama, row);
+    else this.data.friendships.push(row);
+    await this.persist();
+    return row;
+  }
+  async deleteFriendship(aId, bId) {
+    const [a, b] = [aId, bId].sort();
+    this.data.friendships = this.data.friendships.filter(
+      (f) => !(f.aId === a && f.bId === b));
+    await this.persist();
   }
   // Laporan moderasi: disimpan terbatas, dipangkas server menurut umur
   // dan jumlah, bukan arsip selamanya.

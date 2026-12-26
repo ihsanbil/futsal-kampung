@@ -208,6 +208,16 @@ static func pesan_galat(kode: String) -> String:
 			return "Pesanmu ditahan dan tidak ditampilkan ke pemain lain. Jaga kata kata, jangan kirim tautan, nomor HP, email, atau ajakan pindah aplikasi."
 		"pesan_tidak_ditemukan":
 			return "Pesan itu sudah tidak bisa dilaporkan, mungkin sudah terlalu lama."
+		"tidak_bisa_undang":
+			return "Tidak bisa mengundang username itu. Periksa ejaannya, mungkin dia belum terdaftar atau tidak menerima undangan."
+		"undangan_tidak_ditemukan":
+			return "Undangan itu sudah tidak ada. Minta dia mengundang lagi."
+		"bukan_teman":
+			return "Hanya teman yang sudah saling menerima yang bisa diundang ke ruang."
+		"teman_tidak_online":
+			return "Temanmu sedang tidak online. Coba lagi saat dia membuka game."
+		"undangan_kedaluwarsa":
+			return "Undangan ruang sudah kedaluwarsa. Minta temanmu mengundang lagi atau pakai kode ruang."
 		"save_tidak_sah":
 			return "Save ditolak server, misalnya koin naik terlalu besar dalam satu kiriman. Save di HP ini tetap aman dan tidak hilang."
 	return "Ada yang gagal di server. Coba lagi sebentar lagi."
@@ -310,8 +320,8 @@ func gabung_ruang(kode: String) -> Dictionary:
 func lapor_pesan(id_pesan: String) -> Dictionary:
 	return await _minta(HTTPClient.METHOD_POST, "/v1/chat/report", {"messageId": id_pesan}, true)
 
-## Blokir pemain: pesannya disembunyikan dua arah dan dia tidak bisa
-## gabung ruang kodemu, kamu juga tidak bisa gabung ruangnya.
+## Blokir pemain: pesannya disembunyikan dua arah, dia tidak bisa
+## gabung ruang kodemu, dan pertemanan serta undangan kalian terputus.
 func blokir_pemain(username_lain: String) -> Dictionary:
 	return await _minta(HTTPClient.METHOD_POST, "/v1/chat/block",
 		{"username": username_lain.strip_edges().to_lower()}, true)
@@ -322,6 +332,39 @@ func buka_blokir(username_lain: String) -> Dictionary:
 
 func daftar_blokir() -> Dictionary:
 	return await _minta(HTTPClient.METHOD_GET, "/v1/chat/blocks", {}, true)
+
+# ------------------------------------------------------------------ teman dan undang ruang
+## Daftar teman akun yang masuk: teman beserta status online, undangan
+## masuk, dan undangan terkirim. Hanya username, email tidak pernah ada.
+func daftar_teman() -> Dictionary:
+	return await _minta(HTTPClient.METHOD_GET, "/v1/friends", {}, true)
+
+## Undang teman pakai username. Hubungan baru jadi teman sesudah dia
+## menerima; sebelum itu statusnya menunggu.
+func undang_teman(username_lain: String) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/friends/request",
+		{"username": username_lain.strip_edges().to_lower()}, true)
+
+func jawab_undangan_teman(username_lain: String, terima: bool) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/friends/respond",
+		{"username": username_lain.strip_edges().to_lower(), "terima": terima}, true)
+
+## Hapus teman, atau batalkan undangan yang belum dijawab.
+func hapus_teman(username_lain: String) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/friends/remove",
+		{"username": username_lain.strip_edges().to_lower()}, true)
+
+## Undang teman online ke ruang kode milikmu. Dia menerima kartu
+## undangan di game; kode ruang baru diberikan server sesudah diterima.
+func undang_ke_ruang(username_lain: String, kode: String) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/rooms/invite",
+		{"username": username_lain.strip_edges().to_lower(), "code": kode.strip_edges()}, true)
+
+## Jawab undangan ruang. Bila diterima, jawaban berisi code untuk gabung
+## lewat jalur kode yang sama seperti biasa.
+func jawab_undangan_ruang(id_undangan: String, terima: bool) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/rooms/invite/respond",
+		{"id": id_undangan, "terima": terima}, true)
 
 # ------------------------------------------------------------------ sesi di perangkat
 func _kunci_sesi() -> String:

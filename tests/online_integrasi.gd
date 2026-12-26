@@ -344,6 +344,128 @@ func _jalan() -> void:
 		jawab_admin = await _admin("/v1/admin/unmute", token_admin,
 			{"username": "teman_" + unik})
 		_cek(jawab_admin["status"] == 200, "admin membuka bisu lagi")
+	# Teman: undang pakai username, harus diterima dulu, status online,
+	# chat teman tersaring, undang ke ruang, tolak, dan blokir memutus.
+	var nama_teman := "teman_" + unik
+	r = await ka.undang_teman(nama_teman)
+	_cek(r["ok"] and String(r["data"].get("status", "")) == "menunggu",
+		"undangan teman terkirim dan menunggu diterima")
+	r = await kc.daftar_teman()
+	_cek(r["ok"] and r["data"].get("undanganMasuk", []).size() == 1
+		and String(r["data"]["undanganMasuk"][0].get("username", "")) == username
+		and not JSON.stringify(r["data"]).contains("@contoh.id"),
+		"undangan masuk tampil hanya dengan username, tanpa email")
+	var syarat_kabar_undang := func() -> bool:
+		for m in mentah_c["masuk"]:
+			if String(m.get("type", "")) == "undangan_teman" and String(m.get("dari", "")) == username:
+				return true
+		return false
+	_cek(await _tunggu(syarat_kabar_undang), "kabar undangan teman sampai ke penerima")
+	r = await kc.jawab_undangan_teman(username, true)
+	_cek(r["ok"], "undangan teman diterima")
+	r = await ka.daftar_teman()
+	_cek(r["ok"] and r["data"].get("teman", []).size() == 1
+		and String(r["data"]["teman"][0].get("username", "")) == nama_teman
+		and bool(r["data"]["teman"][0].get("online", false)),
+		"daftar teman memuat teman yang sedang online")
+	Chat._muat_teman()
+	_cek(await _tunggu(func() -> bool: return Chat._adalah_teman(nama_teman)),
+		"panel teman klien A memuat teman baru")
+	await get_tree().create_timer(0.3).timeout
+	_cek(Chat.kirim_teman(nama_teman, "halo teman dari chat teman"), "chat teman terkirim")
+	var syarat_chat_teman := func() -> bool:
+		for m in mentah_c["masuk"]:
+			if String(m.get("type", "")) == "chat_teman" and String(m.get("teks", "")) == "halo teman dari chat teman":
+				return String(m.get("dari", "")) == username and not m.has("email")
+		return false
+	_cek(await _tunggu(syarat_chat_teman), "chat teman sampai hanya dengan username pengirim")
+	mentah_c["ws"].send_text(JSON.stringify({"type": "chat_teman", "ke": username,
+		"teks": "halo juga dari teman"}))
+	var syarat_balas_teman := func() -> bool:
+		for m in Chat.chat_teman.get(nama_teman, []):
+			if String(m.get("teks", "")) == "halo juga dari teman":
+				return true
+		return false
+	_cek(await _tunggu(syarat_balas_teman), "balasan chat teman masuk ke panel klien A")
+	await get_tree().create_timer(0.3).timeout
+	Chat.kirim_teman(nama_teman, "dasar anjing")
+	var syarat_teman_ditahan := func() -> bool:
+		for m in Chat.chat_teman.get(nama_teman, []):
+			if bool(m.get("sistem", false)) and String(m.get("teks", "")).contains("ditahan"):
+				return true
+		return false
+	_cek(await _tunggu(syarat_teman_ditahan), "chat teman kata kasar ditahan saringan yang sama")
+	await get_tree().create_timer(0.3).timeout
+	var bocor_teman := false
+	for m in mentah_c["masuk"]:
+		if String(m.get("teks", "")).contains("anjing"):
+			bocor_teman = true
+	_cek(not bocor_teman, "chat teman tertahan tidak sampai ke teman")
+
+	# Tolak undangan teman dari akun keempat.
+	var d := _klien("d", _save_uji(10, "Tim Uji D"))
+	var kd = d["klien"]
+	var baris_d := _baris_surat()
+	r = await kd.daftar("asing_" + unik, "asing" + unik + "@contoh.id", pin)
+	var kode_d := await _kode_dari_surat("asing" + unik + "@contoh.id", baris_d)
+	r = await kd.verifikasi("asing_" + unik, kode_d)
+	_cek(r["ok"], "akun keempat terverifikasi untuk uji tolak")
+	r = await kd.undang_teman(username)
+	_cek(r["ok"], "akun keempat mengundang A jadi teman")
+	r = await ka.jawab_undangan_teman("asing_" + unik, false)
+	_cek(r["ok"], "undangan teman ditolak A")
+	r = await kd.daftar_teman()
+	_cek(r["ok"] and r["data"].get("undanganKeluar", []).is_empty()
+		and r["data"].get("teman", []).is_empty(),
+		"undangan yang ditolak hilang dan tidak jadi teman")
+
+	# Undang teman online ke ruang kode: tolak dulu, lalu terima dan gabung.
+	r = await ka.buat_ruang()
+	_cek(r["ok"], "ruang kode baru dibuat untuk undangan teman")
+	var kode_undang := String(r["data"].get("code", ""))
+	r = await ka.undang_ke_ruang(nama_teman, kode_undang)
+	_cek(r["ok"], "teman online diundang ke ruang")
+	var id_undangan := ""
+	var syarat_undang_ruang := func() -> bool:
+		for m in mentah_c["masuk"]:
+			if String(m.get("type", "")) == "undangan_ruang" and String(m.get("dari", "")) == username:
+				return not m.has("code")
+		return false
+	_cek(await _tunggu(syarat_undang_ruang),
+		"kartu undangan ruang sampai tanpa kode ruang di dalamnya")
+	for m in mentah_c["masuk"]:
+		if String(m.get("type", "")) == "undangan_ruang":
+			id_undangan = String(m.get("id", ""))
+	r = await kc.jawab_undangan_ruang(id_undangan, false)
+	_cek(r["ok"], "undangan ruang ditolak teman")
+	r = await ka.undang_ke_ruang(nama_teman, kode_undang)
+	_cek(r["ok"], "teman diundang lagi ke ruang yang sama")
+	_cek(await _tunggu(func() -> bool:
+		var n := 0
+		for m in mentah_c["masuk"]:
+			if String(m.get("type", "")) == "undangan_ruang":
+				n += 1
+		return n >= 2), "undangan ruang kedua sampai ke teman")
+	for m in mentah_c["masuk"]:
+		if String(m.get("type", "")) == "undangan_ruang":
+			id_undangan = String(m.get("id", ""))
+	r = await kc.jawab_undangan_ruang(id_undangan, true)
+	_cek(r["ok"] and String(r["data"].get("code", "")) == kode_undang,
+		"undangan ruang diterima, server memberi kode ruang")
+	r = await kc.gabung_ruang(String(r["data"].get("code", "")))
+	_cek(r["ok"], "teman gabung ruang lewat kode dari undangan")
+
+	# Blokir memutus pertemanan dua arah.
+	r = await kc.blokir_pemain(username)
+	_cek(r["ok"], "teman memblokir A")
+	r = await ka.daftar_teman()
+	_cek(r["ok"] and r["data"].get("teman", []).is_empty(),
+		"blokir memutus daftar teman pihak yang diblokir")
+	r = await kc.daftar_teman()
+	_cek(r["ok"] and r["data"].get("teman", []).is_empty(),
+		"blokir memutus daftar teman pihak yang memblokir")
+	r = await kc.buka_blokir(username)
+	_cek(r["ok"], "blokir dibuka lagi sesudah uji teman")
 	Chat.tutup()
 
 	# Lupa PIN lewat surat uji, PIN lama mati, sesi lama dicabut.

@@ -129,6 +129,33 @@ export class PgStore {
        OR (blocker_id=$2 AND blocked_id=$1) LIMIT 1`, [a, b]);
     return r.rows.length > 0;
   }
+  async listFriendships(accountId) {
+    const r = await this.pool.query(
+      "SELECT * FROM friendships WHERE a_id=$1 OR b_id=$1", [accountId]);
+    return r.rows.map((x) => ({ aId: x.a_id, bId: x.b_id, requestedBy: x.requested_by,
+      status: x.status, createdAt: Number(x.created_at), updatedAt: Number(x.updated_at) }));
+  }
+  async getFriendship(aId, bId) {
+    const [a, b] = [aId, bId].sort();
+    const r = await this.pool.query(
+      "SELECT * FROM friendships WHERE a_id=$1 AND b_id=$2", [a, b]);
+    const x = r.rows[0];
+    return x && { aId: x.a_id, bId: x.b_id, requestedBy: x.requested_by,
+      status: x.status, createdAt: Number(x.created_at), updatedAt: Number(x.updated_at) };
+  }
+  async putFriendship(row) {
+    await this.pool.query(
+      `INSERT INTO friendships(a_id,b_id,requested_by,status,created_at,updated_at)
+       VALUES($1,$2,$3,$4,$5,$6)
+       ON CONFLICT(a_id,b_id) DO UPDATE SET requested_by=EXCLUDED.requested_by,
+         status=EXCLUDED.status, updated_at=EXCLUDED.updated_at`,
+      [row.aId, row.bId, row.requestedBy, row.status, row.createdAt, row.updatedAt]);
+    return row;
+  }
+  async deleteFriendship(aId, bId) {
+    const [a, b] = [aId, bId].sort();
+    await this.pool.query("DELETE FROM friendships WHERE a_id=$1 AND b_id=$2", [a, b]);
+  }
   async addReport(report) {
     await this.pool.query(
       `INSERT INTO reports(id,pelapor_id,terlapor_id,username_terlapor,username_pelapor,message_id,teks,ruang,waktu_pesan,waktu_lapor)

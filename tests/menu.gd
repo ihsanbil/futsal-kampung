@@ -21,7 +21,10 @@ func _ready() -> void:
 	get_viewport().disable_3d = true
 	for l in OS.get_environment("LAYAR").split(","):
 		var a := l.split(":")
-		if a[0] != "chat":
+		if a[0] != "undangan":
+			Chat._undangan_ruang.clear()
+			Chat._segar_kartu()
+		if a[0] not in ["chat", "teman", "chatteman", "undangan"]:
 			Chat.tutup()
 			Chat._foto = false
 		if a.size() > 1 and App.LAYAR.has(a[0]) and "_kini" in App.LAYAR[a[0]]:
@@ -80,6 +83,15 @@ func _ready() -> void:
 		if a[0] == "chat":
 			app.show_screen("beranda")
 			Chat.contoh_untuk_foto()
+		elif a[0] == "teman":
+			app.show_screen("beranda")
+			Chat.contoh_teman_untuk_foto()
+		elif a[0] == "chatteman":
+			app.show_screen("beranda")
+			Chat.contoh_chat_teman_untuk_foto()
+		elif a[0] == "undangan":
+			app.show_screen("beranda")
+			Chat.contoh_undangan_untuk_foto()
 		elif a[0] == "masuk":
 			var ms = app.Masuk.new()
 			ms.tim = [Data.tim_laga(Data.tim), Data.tim_laga(app.semua_tim()[9])]

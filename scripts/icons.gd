@@ -119,5 +119,17 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 			_poly(ci, c, s, [Vector2(-0.3, -0.4), Vector2(0.3, -0.4), Vector2(0.24, -0.05), Vector2(0.08, 0.1), Vector2(0.08, 0.26), Vector2(0.22, 0.38), Vector2(-0.22, 0.38), Vector2(-0.08, 0.26), Vector2(-0.08, 0.1), Vector2(-0.24, -0.05)], col)
 			ci.draw_arc(c + Vector2(-0.3, -0.24) * s, 0.12 * s, PI * 0.5, PI * 1.5, 12, col, 0.06 * s, true)
 			ci.draw_arc(c + Vector2(0.3, -0.24) * s, 0.12 * s, -PI * 0.5, PI * 0.5, 12, col, 0.06 * s, true)
+		"akun":
+			ci.draw_circle(c + Vector2(0, -0.2) * s, 0.18 * s, col)
+			_poly(ci, c, s, [Vector2(-0.34, 0.42), Vector2(-0.3, 0.12), Vector2(-0.14, 0.0), Vector2(0.14, 0.0), Vector2(0.3, 0.12), Vector2(0.34, 0.42)], col)
+		"teman":
+			ci.draw_circle(c + Vector2(-0.18, -0.18) * s, 0.16 * s, col)
+			_poly(ci, c, s, [Vector2(-0.48, 0.42), Vector2(-0.44, 0.14), Vector2(-0.3, 0.02), Vector2(-0.06, 0.02), Vector2(0.02, 0.14), Vector2(0.06, 0.42)], col)
+			ci.draw_circle(c + Vector2(0.24, -0.24) * s, 0.14 * s, col)
+			_poly(ci, c, s, [Vector2(0.08, 0.42), Vector2(0.12, 0.1), Vector2(0.24, 0.0), Vector2(0.38, 0.1), Vector2(0.44, 0.42)], col)
+		"chat":
+			_poly(ci, c, s, [Vector2(-0.42, -0.36), Vector2(0.42, -0.36), Vector2(0.42, 0.18), Vector2(0.08, 0.18), Vector2(-0.18, 0.44), Vector2(-0.18, 0.18), Vector2(-0.42, 0.18)], col)
+			for x in [-0.2, 0.0, 0.2]:
+				ci.draw_circle(c + Vector2(x, -0.09) * s, 0.055 * s, Color("1d1a2b"))
 		_:
 			ci.draw_circle(c, 0.3 * s, col)

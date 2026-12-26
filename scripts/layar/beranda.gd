@@ -86,13 +86,22 @@ func _profil() -> void:
 	b.bg = UI.KAIN
 	b.pressed.connect(func() -> void: app.show_screen("atur"))
 	taruh(b, Vector2(w - TEPI - 52, 122), Vector2(52, 52))
-	var akun := UI.button("Akun: " + Online.username if Online.sudah_masuk() else "Akun online",
-		UI.KUNYIT if Online.sudah_masuk() else Color.WHITE, Vector2(230, 52), 19)
-	akun.pressed.connect(func() -> void: app.buka_akun("beranda"))
-	taruh(akun, Vector2(w - TEPI - 230, 186), Vector2(230, 52))
-	var chat := UI.button("Chat global", Color.WHITE, Vector2(230, 52), 19)
-	chat.pressed.connect(func() -> void: Chat.buka())
-	taruh(chat, Vector2(w - TEPI - 230, 248), Vector2(230, 52))
+	# Teman dan akun sejajar ikon keluar dan atur, tidak menimpa pemain.
+	# Panel teman melebar dari kiri, jadi daftarnya tidak menabrak
+	# tombol utama beranda di tengah.
+	var ikon_baris := [["teman", "Teman", func() -> void: Chat.buka_teman()],
+		["akun", "Akun", func() -> void: app.buka_akun("beranda")]]
+	for i in ikon_baris.size():
+		var it: Array = ikon_baris[i]
+		var b2 := IconButton.new()
+		b2.kind = it[0]
+		b2.bg = UI.KUNYIT if it[0] == "akun" and Online.sudah_masuk() else UI.KAIN
+		b2.pressed.connect(it[2])
+		var x := w - TEPI - 52 - 116 - (ikon_baris.size() - 1 - i) * 64
+		taruh(b2, Vector2(x, 122), Vector2(52, 52))
+		var cap := tulisan(it[1], 15, UI.SAMAR, true)
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		taruh(cap, Vector2(x - 6, 176), Vector2(64, 20))
 	var k := IconButton.new()
 	k.kind = "keluar"
 	k.bg = UI.KAIN

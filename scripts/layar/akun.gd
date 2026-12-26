@@ -14,7 +14,7 @@ func isi() -> void:
 		a["langkah"] = "profil"
 	kepala("Akun online", _subjudul(), null, String(a.get("kembali", "beranda")))
 	_formulir()
-	_info()
+	_catatan()
 	petunjuk([["A", "Pilih"], ["B", "Kembali"]])
 	if not Online.status_berubah.is_connected(_segar_status):
 		Online.status_berubah.connect(_segar_status)
@@ -62,10 +62,16 @@ func _teks_status() -> String:
 	return t
 
 # ------------------------------------------------------------------ bahan formulir
+var _form_v: VBoxContainer
+
 func _panel_form(judul: String) -> VBoxContainer:
-	var v := panel(Rect2(TEPI, 116, 648, h - 156), judul, {}, 10)
+	var lebar := minf(720.0, w - TEPI * 2.0)
+	var v := panel(Rect2((w - lebar) * 0.5, 108, lebar, h - 148), judul, {}, 12)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	_form_v = v
 	if Online.server_belum_aktif():
-		var b := paragraf("Server online belum diaktifkan, jadi akun belum bisa dibuat atau dipakai. Layar ini contoh alurnya. Main biasa dan save di HP tetap bisa.", 17, Color("ffc545"))
+		var b := paragraf("Server belum aktif. Main biasa dan save di HP tetap bisa.", 17, Color("ffc545"))
+		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(b)
 	if String(app._akun.get("pesan", "")) != "":
 		_pesan_label = paragraf(String(app._akun["pesan"]), 18,
@@ -127,19 +133,15 @@ func _dua(v: VBoxContainer, a_teks: String, a_tekan: Callable, b_teks: String, b
 func _nilai(nama: String) -> String:
 	return (_f[nama] as LineEdit).text.strip_edges() if _f.has(nama) else ""
 
-func _info() -> void:
-	var x := TEPI + 648 + 16
-	var v := panel(Rect2(x, 116, w - TEPI - x, h - 156), "Aman untuk pemain", {}, 10)
-	for t in [
-		"Username jangan nama asli. Itu satu satunya nama yang dilihat pemain lain.",
-		"Email wajib asli dan bisa kamu buka. Kode verifikasi dan kode lupa PIN dikirim ke sana.",
-		"Email hanya untuk akun dan pemulihan PIN. Tidak ditampilkan ke pemain lain, tidak untuk promosi.",
-		"Chat global dan chat ruang disaring server. Tidak ada chat pribadi dengan orang asing, dan emailmu tidak pernah tampil.",
-		"Main tanpa akun tetap bisa. Save di HP tetap jalan, akun hanya menambah save awan dan ruang kode.",
-	]:
-		v.add_child(paragraf(t, 18, UI.SAMAR))
+func _catatan() -> void:
+	if _form_v == null:
+		return
+	_form_v.add_child(garis())
+	var t := paragraf("Username jangan nama asli. Email hanya untuk verifikasi dan lupa PIN, tidak tampil ke pemain lain. Main tanpa akun tetap bisa.", 16, UI.SAMAR)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_form_v.add_child(t)
 
-# ------------------------------------------------------------------ formulir per langkah
+# -+ formulir per langkah
 func _formulir() -> void:
 	match String(app._akun["langkah"]):
 		"daftar": _daftar()

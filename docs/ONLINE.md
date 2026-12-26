@@ -71,11 +71,15 @@ sebagai syarat utama. Ini bukan chat bebas tanpa pagar:
   akun, dilindungi token admin dari variabel lingkungan. Belum ada
   moderator lain dan belum ada janji jam tanggap; itu keputusan IHSAN
   sebelum chat dibuka ke pemain sungguhan.
-- Tidak ada chat pribadi antar orang asing pada tahap ini, dan itu
-  keputusan keamanan anak yang disengaja. Yang ada chat global yang
-  terlihat semua pemain terdaftar dan chat ruang teman yang masuk pakai
-  kode. Chat pribadi hanya boleh dipertimbangkan sesudah moderasi dan
-  aturan komunitas terbukti jalan, bukan karena fitur ini mudah dibuat.
+- Tidak ada chat pribadi antar orang asing, dan itu keputusan keamanan
+  anak yang disengaja. Fondasi teman dibangun 26 Desember 2026: tambah
+  teman pakai username, undangan harus diterima dulu, tolak dan blokir
+  tersedia, blokir memutus pertemanan dan undangan. Chat teman hanya
+  antar teman yang saling menerima dengan saringan, lapor, dan blokir
+  yang sama seperti chat global; riwayatnya maksimal 20 pesan terakhir
+  per pasangan hanya di memori server. Teman online bisa diundang ke
+  ruang kode dari layar ruang, menerima kartu undangan kecil di game,
+  dan kode ruang manual tetap jalan sebagai jalur lain.
 - Saringan kata tidak pernah sempurna. Karena itu lapor, blokir, bisu
   otomatis, dan alat admin adalah bagian fondasi, bukan tambahan nanti.
   Daftar kata saringan awal wajib ditinjau IHSAN sebelum dibuka.

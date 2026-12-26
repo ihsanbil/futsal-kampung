@@ -97,6 +97,10 @@ func _ready() -> void:
 		if _last_screen == "mabar":
 			_segarkan())
 	Chat.minta_masuk.connect(func() -> void: buka_akun("beranda"))
+	Chat.pemberitahuan.connect(func(teks: String) -> void:
+		if _match == null:
+			toast(teks))
+	Chat.undangan_ruang_diterima.connect(gabung_ruang_kode)
 	Online.bentrok_save.connect(_bentrok_save)
 	Online.sesi_berakhir.connect(func() -> void:
 		if _match == null:
@@ -285,6 +289,7 @@ func toast(t: String) -> void:
 	_toast.move_to_front()
 
 func show_screen(n: String) -> void:
+	Chat.bilah_tampil(n == "beranda")
 	get_tree().paused = false
 	if n != "mabar":
 		_mabar["langkah"] = ""
@@ -730,6 +735,29 @@ func buka_akun(kembali := "beranda") -> void:
 	_akun["langkah"] = "profil" if Online.sudah_masuk() else "masuk"
 	_akun["pesan"] = ""
 	show_screen("akun")
+
+## Undangan ruang dari teman diterima: gabung lewat jalur kode yang sama
+## seperti memasukkan kode sendiri di layar Main bareng.
+func gabung_ruang_kode(kode: String) -> void:
+	if _match != null:
+		toast("Selesaikan laga ini dulu, lalu minta temanmu mengundang lagi.")
+		return
+	_mabar["tab"] = 1
+	_mabar["sibuk"] = true
+	_mabar["pesan"] = ""
+	var r := await Online.gabung_ruang(kode)
+	_mabar["sibuk"] = false
+	if r["ok"] and Mabar.sambung_online("tamu", String(r["data"].get("roomToken", "")),
+			Online.server, Online.token_sesi()):
+		_mabar["kode"] = kode
+		_mabar["chat"] = []
+		_mabar["langkah"] = "tamu"
+		show_screen("mabar")
+		return
+	_mabar["langkah"] = ""
+	_mabar["pesan"] = Online.pesan_galat(String(r["error"])) if not r["ok"] \
+		else "Tidak bisa menyambung ke server ruang. Periksa internet lalu coba lagi."
+	show_screen("mabar")
 
 func _bentrok_save(_lokal: Dictionary, _server: Dictionary) -> void:
 	if _match != null:

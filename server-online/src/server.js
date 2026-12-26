@@ -61,6 +61,15 @@ export const DEFAULTS = {
   reportRetentionMs: 30 * 24 * 3600 * 1000,
   reportMaxKeep: 500,
   reportMaxPerHour: 10,
+  // Teman: undangan harus diterima dulu, chat teman hanya antar teman
+  // yang saling menerima. Riwayat chat teman sesingkat mungkin: hanya
+  // di memori, pesan terakhir per pasangan, hilang saat server restart,
+  // blokir, atau putus teman.
+  friendMax: 200,
+  friendPendingMax: 50,
+  friendRequestMaxPerHour: 30,
+  friendHistoryMax: 20,
+  roomInviteTtlMs: 90 * 1000,
   // Token admin hanya dari variabel lingkungan, tidak pernah di repo,
   // APK, atau log. Kosong berarti endpoint admin tidak ada sama sekali.
   adminToken: process.env.ADMIN_TOKEN || "",
@@ -180,6 +189,8 @@ export async function createApp(overrides = {}) {
   const chatMessages = new Map(); // id -> pesan, untuk laporan, terbatas
   const chatState = new Map(); // accountId -> laju, pengulangan, pelanggaran
   const blockCache = new Map(); // accountId -> Set id yang diblokirnya
+  const roomInvites = new Map(); // id -> undangan ruang, hanya di memori
+  const friendHistory = new Map(); // kunci pasangan -> pesan teman terakhir
 
   function bumpFailure(key, max, windowMs) {
     const now = Date.now();
@@ -414,6 +425,54 @@ export async function createApp(overrides = {}) {
       // diblokir, dan yang diblokir tidak melihat yang memblokir.
       if (await diblokirSalahSatu(c.accountId, msg.accountId)) continue;
       c.conn.sendText(JSON.stringify(pesanPublik(msg)));
+    }
+  }
+  // ------------------------------------------------------------ teman
+  const pasanganId = (a, b) => [a, b].sort();
+  const kunciPasangan = (a, b) => pasanganId(a, b).join(":");
+  const akunOnline = (accountId) => {
+    for (const c of chatConns) if (c.accountId === accountId && !c.conn.closed) return true;
+    return false;
+  };
+  function kirimKeAkun(accountId, obj) {
+    for (const c of [...chatConns])
+      if (c.accountId === accountId && !c.conn.closed)
+        c.conn.sendText(JSON.stringify(obj));
+  }
+  async function hubunganTeman(a, b) {
+    const f = await store.getFriendship(a, b);
+    return f && f.status === "accepted" ? f : null;
+  }
+  async function daftarTemanPublik(account) {
+    const teman = [], undanganMasuk = [], undanganKeluar = [];
+    for (const f of await store.listFriendships(account.id)) {
+      const lainId = f.aId === account.id ? f.bId : f.aId;
+      const lain = await store.getAccountById(lainId);
+      if (!lain || lain.disabled) continue;
+      if (f.status === "accepted")
+        teman.push({ username: lain.username, online: akunOnline(lainId) });
+      else if (f.requestedBy === account.id)
+        undanganKeluar.push({ username: lain.username });
+      else
+        undanganMasuk.push({ username: lain.username });
+    }
+    const urut = (x, y) => x.username.localeCompare(y.username);
+    return { teman: teman.sort(urut), undanganMasuk: undanganMasuk.sort(urut),
+      undanganKeluar: undanganKeluar.sort(urut) };
+  }
+  // Blokir dan putus teman memutus semuanya: hubungan, undangan ruang
+  // yang belum dijawab, dan riwayat chat teman pasangan itu.
+  function putusSisaHubungan(a, b) {
+    friendHistory.delete(kunciPasangan(a, b));
+    for (const [id, u] of [...roomInvites])
+      if ((u.fromId === a && u.toId === b) || (u.fromId === b && u.toId === a))
+        roomInvites.delete(id);
+  }
+  async function kabariStatusTeman(account, online) {
+    for (const f of await store.listFriendships(account.id)) {
+      if (f.status !== "accepted") continue;
+      const lainId = f.aId === account.id ? f.bId : f.aId;
+      kirimKeAkun(lainId, { type: "teman_status", username: account.username, online });
     }
   }
   function adminSah(req) {
@@ -686,12 +745,134 @@ export async function createApp(overrides = {}) {
           if (path === "/v1/chat/block") {
             await store.addBlock(account.id, target.id);
             (await daftarBlokir(account.id)).add(target.id);
+            // Blokir memutus pertemanan dan undangan dua arah. Pihak
+            // lain hanya disuruh menyegarkan daftar, tanpa diberi tahu
+            // bahwa dia diblokir.
+            await store.deleteFriendship(account.id, target.id);
+            putusSisaHubungan(account.id, target.id);
+            kirimKeAkun(target.id, { type: "teman_berubah" });
           } else {
             await store.removeBlock(account.id, target.id);
             (await daftarBlokir(account.id)).delete(target.id);
           }
         }
         return send(res, 200, { ok: true });
+      }
+
+      // Teman: tambah pakai username, undangan harus diterima dulu.
+      // Yang tampil hanya username dan status online, email tidak pernah.
+      if (method === "GET" && path === "/v1/friends")
+        return send(res, 200, await daftarTemanPublik(account));
+      if (method === "POST" && path === "/v1/friends/request") {
+        const b = await readBody(req, 4096);
+        const username = typeof b.username === "string" ? b.username.toLowerCase() : "";
+        const kunci = "friendreq:" + account.id;
+        if (failureBlocked(kunci, cfg.friendRequestMaxPerHour))
+          return fail(res, 429, "terlalu_banyak_percobaan");
+        bumpFailure(kunci, cfg.friendRequestMaxPerHour, 3600 * 1000);
+        const target = validUsername(username) ? await store.getAccountByUsername(username) : null;
+        // Galat sama untuk username tidak ada, belum terverifikasi,
+        // dinonaktifkan, dan memblokir atau diblokir: tidak membocorkan
+        // mana yang terjadi.
+        if (!target || target.id === account.id || !target.emailVerified || target.disabled ||
+            (await diblokirSalahSatu(account.id, target.id)))
+          return fail(res, 400, "tidak_bisa_undang");
+        const lama = await store.getFriendship(account.id, target.id);
+        if (lama && lama.status === "accepted")
+          return send(res, 200, { ok: true, status: "teman" });
+        if (lama && lama.requestedBy === account.id)
+          return send(res, 200, { ok: true, status: "menunggu" });
+        const semua = await store.listFriendships(account.id);
+        if (semua.filter((f) => f.status === "accepted").length >= cfg.friendMax ||
+            semua.filter((f) => f.status === "pending" && f.requestedBy === account.id).length >= cfg.friendPendingMax)
+          return fail(res, 400, "tidak_bisa_undang");
+        const [aId, bId] = pasanganId(account.id, target.id);
+        const kini = Date.now();
+        if (lama) {
+          // Dia sudah mengundangmu lebih dulu: undanganmu berarti terima.
+          await store.putFriendship({ ...lama, status: "accepted", updatedAt: kini });
+          kirimKeAkun(target.id, { type: "undangan_teman_dijawab", username: account.username, terima: true });
+          return send(res, 200, { ok: true, status: "teman" });
+        }
+        await store.putFriendship({ aId, bId, requestedBy: account.id,
+          status: "pending", createdAt: kini, updatedAt: kini });
+        kirimKeAkun(target.id, { type: "undangan_teman", dari: account.username });
+        return send(res, 200, { ok: true, status: "menunggu" });
+      }
+      if (method === "POST" && path === "/v1/friends/respond") {
+        const b = await readBody(req, 4096);
+        const username = typeof b.username === "string" ? b.username.toLowerCase() : "";
+        const target = validUsername(username) ? await store.getAccountByUsername(username) : null;
+        const lama = target ? await store.getFriendship(account.id, target.id) : null;
+        if (!target || !lama || lama.status !== "pending" || lama.requestedBy !== target.id)
+          return fail(res, 404, "undangan_tidak_ditemukan");
+        if (b.terima === true)
+          await store.putFriendship({ ...lama, status: "accepted", updatedAt: Date.now() });
+        else {
+          await store.deleteFriendship(account.id, target.id);
+          putusSisaHubungan(account.id, target.id);
+        }
+        kirimKeAkun(target.id, { type: "undangan_teman_dijawab",
+          username: account.username, terima: b.terima === true });
+        return send(res, 200, { ok: true });
+      }
+      if (method === "POST" && path === "/v1/friends/remove") {
+        const b = await readBody(req, 4096);
+        const username = typeof b.username === "string" ? b.username.toLowerCase() : "";
+        const target = validUsername(username) ? await store.getAccountByUsername(username) : null;
+        if (target && target.id !== account.id) {
+          await store.deleteFriendship(account.id, target.id);
+          putusSisaHubungan(account.id, target.id);
+          kirimKeAkun(target.id, { type: "teman_berubah" });
+        }
+        return send(res, 200, { ok: true });
+      }
+
+      // Undang teman online ke ruang kode milikmu. Kode ruang tidak ikut
+      // di pemberitahuan; kode hanya diberikan server sesudah undangan
+      // diterima, lalu gabung berjalan lewat jalur kode yang sama.
+      if (method === "POST" && path === "/v1/rooms/invite") {
+        const b = await readBody(req, 4096);
+        const username = typeof b.username === "string" ? b.username.toLowerCase() : "";
+        const target = validUsername(username) ? await store.getAccountByUsername(username) : null;
+        if (!target || !(await hubunganTeman(account.id, target.id)) ||
+            (await diblokirSalahSatu(account.id, target.id)))
+          return fail(res, 403, "bukan_teman");
+        const code = typeof b.code === "string" ? b.code : "";
+        const room = /^[0-9]{6}$/.test(code) ? rooms.get(code) : null;
+        if (!room || room.host.accountId !== account.id ||
+            room.createdAt + cfg.roomTtlMs < Date.now())
+          return fail(res, 404, "kode_tidak_ditemukan");
+        if (room.guest) return fail(res, 409, "ruang_penuh");
+        if (!akunOnline(target.id)) return fail(res, 409, "teman_tidak_online");
+        for (const [id, u] of [...roomInvites])
+          if (u.fromId === account.id && u.toId === target.id) roomInvites.delete(id);
+        const undangan = { id: randomBytes(8).toString("hex"), fromId: account.id,
+          fromUsername: account.username, toId: target.id, code,
+          expiresAt: Date.now() + cfg.roomInviteTtlMs };
+        roomInvites.set(undangan.id, undangan);
+        kirimKeAkun(target.id, { type: "undangan_ruang", id: undangan.id,
+          dari: account.username, kedaluwarsa: undangan.expiresAt });
+        return send(res, 200, { ok: true, id: undangan.id, kedaluwarsa: undangan.expiresAt });
+      }
+      if (method === "POST" && path === "/v1/rooms/invite/respond") {
+        const b = await readBody(req, 4096);
+        const undangan = typeof b.id === "string" ? roomInvites.get(b.id) : null;
+        if (!undangan || undangan.toId !== account.id || undangan.expiresAt < Date.now()) {
+          if (undangan && undangan.expiresAt < Date.now()) roomInvites.delete(undangan.id);
+          return fail(res, 404, "undangan_kedaluwarsa");
+        }
+        roomInvites.delete(undangan.id);
+        kirimKeAkun(undangan.fromId, { type: "undangan_ruang_dijawab",
+          username: account.username, terima: b.terima === true });
+        if (b.terima !== true) return send(res, 200, { ok: true });
+        const room = rooms.get(undangan.code);
+        if (!room || room.guest || room.host.accountId !== undangan.fromId ||
+            room.createdAt + cfg.roomTtlMs < Date.now() ||
+            !(await hubunganTeman(account.id, undangan.fromId)) ||
+            (await diblokirSalahSatu(account.id, undangan.fromId)))
+          return fail(res, 404, "kode_tidak_ditemukan");
+        return send(res, 200, { ok: true, code: undangan.code });
       }
 
       if (method === "POST" && path === "/v1/rooms") {
@@ -750,6 +931,10 @@ export async function createApp(overrides = {}) {
         if (room) closeRoom(room, "room_closed");
         tutupChatAkun(account.id);
         blockCache.delete(account.id);
+        for (const [id, u] of [...roomInvites])
+          if (u.fromId === account.id || u.toId === account.id) roomInvites.delete(id);
+        for (const k of [...friendHistory.keys()])
+          if (k.split(":").includes(account.id)) friendHistory.delete(k);
         await store.deleteAccount(account.id);
         return send(res, 200, { ok: true });
       }
@@ -811,9 +996,44 @@ export async function createApp(overrides = {}) {
             if (!(await diblokirSalahSatu(akun.id, m.accountId)))
               riwayat.push(pesanPublik(m));
           conn.sendText(JSON.stringify({ type: "riwayat", pesan: riwayat }));
+          kabariStatusTeman(akun, true);
           return;
         }
         if (msg.type === "ping") return conn.sendText(JSON.stringify({ type: "pong" }));
+        if (msg.type === "riwayat_teman") {
+          const ke = typeof msg.username === "string" ? msg.username.toLowerCase() : "";
+          const target = validUsername(ke) ? await store.getAccountByUsername(ke) : null;
+          const pesan = target && (await hubunganTeman(saya.accountId, target.id)) &&
+            !(await diblokirSalahSatu(saya.accountId, target.id))
+            ? (friendHistory.get(kunciPasangan(saya.accountId, target.id)) || []) : [];
+          return conn.sendText(JSON.stringify({ type: "riwayat_teman", username: ke, pesan }));
+        }
+        if (msg.type === "chat_teman") {
+          // Chat teman hanya antar teman yang saling menerima, saringan
+          // dan batas lajunya sama persis dengan chat global.
+          const ke = typeof msg.ke === "string" ? msg.ke.toLowerCase() : "";
+          const target = validUsername(ke) ? await store.getAccountByUsername(ke) : null;
+          if (!target || !(await hubunganTeman(saya.accountId, target.id)) ||
+              (await diblokirSalahSatu(saya.accountId, target.id)))
+            return conn.sendText(JSON.stringify({ type: "chat_teman_ditolak", ke }));
+          const akun = await store.getAccountById(saya.accountId);
+          if (!akun) return conn.close(1008, "akun tidak ada");
+          const hasil = await prosesChat(akun, msg.teks, "teman");
+          if (hasil.type !== "chat_terkirim")
+            return conn.sendText(JSON.stringify({ ...hasil, ke }));
+          const publik = { type: "chat_teman", id: hasil.msg.id,
+            dari: akun.username, ke: target.username,
+            teks: hasil.msg.teks, waktu: hasil.msg.waktu };
+          const kunci = kunciPasangan(saya.accountId, target.id);
+          const riwayatTeman = friendHistory.get(kunci) || [];
+          riwayatTeman.push({ id: hasil.msg.id, dari: akun.username,
+            teks: hasil.msg.teks, waktu: hasil.msg.waktu });
+          while (riwayatTeman.length > cfg.friendHistoryMax) riwayatTeman.shift();
+          friendHistory.set(kunci, riwayatTeman);
+          kirimKeAkun(target.id, publik);
+          kirimKeAkun(saya.accountId, publik);
+          return;
+        }
         if (msg.type === "chat") {
           const akun = await store.getAccountById(saya.accountId);
           if (!akun) return conn.close(1008, "akun tidak ada");
@@ -830,7 +1050,13 @@ export async function createApp(overrides = {}) {
         clearTimeout(authTimerChat);
         clearInterval(idleTimerChat);
         connsPerIp.set(key, Math.max(0, (connsPerIp.get(key) || 1) - 1));
-        if (saya) chatConns.delete(saya);
+        if (saya) {
+          chatConns.delete(saya);
+          if (!akunOnline(saya.accountId))
+            store.getAccountById(saya.accountId).then((akun) => {
+              if (akun) kabariStatusTeman(akun, false);
+            }).catch(() => {});
+        }
       });
       return;
     }

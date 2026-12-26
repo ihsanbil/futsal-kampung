@@ -189,7 +189,9 @@ func _awal_online() -> void:
 		var lebar := minf(820.0, w - TEPI * 2.0)
 		var v := panel(Rect2((w - lebar) * 0.5, 152, lebar, h - 192), "Main online pakai kode", {}, 14)
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
-		v.add_child(paragraf("Buat ruang, beri kode enam digit ke temanmu, lalu main dari mana saja. Online wajib masuk akun supaya ruang hanya untuk pemain terdaftar. Chat global dan chat ruang disaring server, tidak ada chat pribadi dengan orang asing.", 20, UI.SAMAR))
+		var ajak := paragraf("Buat ruang, beri kode enam digit ke temanmu, lalu main dari mana saja.", 21, UI.SAMAR)
+		ajak.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(ajak)
 		if Online.server_belum_aktif():
 			v.add_child(paragraf("Server online belum diaktifkan, jadi ruang kode belum bisa dipakai. Mabar WiFi tetap bisa.", 19, Color("ffc545")))
 		var b := tombol_utama("Masuk / Daftar", "Akun username, email, dan PIN", func() -> void: app.buka_akun("mabar"), 76.0)
@@ -198,7 +200,7 @@ func _awal_online() -> void:
 		v.add_child(b)
 		return
 	var lb := (w - TEPI * 2.0 - 16.0) * 0.5
-	var tg := h - 152.0 - 40.0
+	var tg := h - 152.0 - 104.0
 	for i in 2:
 		var warna: Color = [UI.CABAI, UI.KUNYIT][i]
 		var r := Rect2(TEPI + i * (lb + 16.0), 152, lb, tg)
@@ -206,7 +208,7 @@ func _awal_online() -> void:
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
 		var p := Pancar.new()
 		p.warna = warna
-		p.custom_minimum_size = Vector2(minf(190, tg * 0.36), minf(190, tg * 0.36))
+		p.custom_minimum_size = Vector2(minf(170, tg * 0.34), minf(170, tg * 0.34))
 		p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(p)
 		for t in [[["BUAT RUANG KODE", "GABUNG PAKAI KODE"][i], 32, UI.KAIN],
@@ -234,13 +236,13 @@ func _awal_online() -> void:
 			b.pressed.connect(func() -> void: _gabung_online(e.text.strip_edges()))
 			baris_.add_child(b)
 			v.add_child(baris_)
-	var chat_b := UI.button("Chat global", Color.WHITE, Vector2(230, 52), 19)
+	var chat_b := UI.button("Chat dan teman", Color.WHITE, Vector2(230, 52), 19)
 	chat_b.pressed.connect(func() -> void: Chat.buka())
-	taruh(chat_b, Vector2((w - 230) * 0.5, h - 78), Vector2(230, 52))
+	taruh(chat_b, Vector2((w - 230) * 0.5, h - 84), Vector2(230, 52))
 	if String(m.get("pesan", "")) != "":
 		var l := tulisan(String(m["pesan"]), 19, Color("ff8a70"))
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		taruh(l, Vector2(TEPI, h - 78), Vector2(w - TEPI * 2.0, 34))
+		taruh(l, Vector2(TEPI, h - 120), Vector2(w - TEPI * 2.0, 30))
 
 func _buat_online() -> void:
 	var m: Dictionary = app._mabar
@@ -314,20 +316,28 @@ func _kode_tuan() -> void:
 		else "Menunggu temanmu memasukkan kode...", 21, UI.DAUN)
 	tunggu.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(tunggu)
+	var baris_tombol := baris(12)
+	baris_tombol.alignment = BoxContainer.ALIGNMENT_CENTER
+	var undang := UI.button("Undang teman", UI.CABAI, Vector2(260, 56), 20)
+	undang.pressed.connect(func() -> void: Chat.buka_undang_ruang(kode))
+	baris_tombol.add_child(undang)
 	var batal := UI.button("Batalkan ruang", Color.WHITE, Vector2(260, 56), 20)
-	batal.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	batal.pressed.connect(func() -> void:
 		Mabar.tutup()
 		m["langkah"] = ""
 		m["kode"] = ""
 		ulang())
-	v.add_child(batal)
+	baris_tombol.add_child(batal)
+	v.add_child(baris_tombol)
+	var catatan := paragraf("Teman online menerima kartu undangan di game. Kode di atas tetap bisa dipakai seperti biasa.", 17, UI.SAMAR)
+	catatan.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(catatan)
 
 
 ## Chat ruang teman: saringan server sama dengan chat global. Pesan
 ## terakhir teman bisa dilaporkan atau pengirimnya diblokir dari sini.
 func _chat_ruang(r: Rect2) -> void:
-	var v := panel(r, "Chat ruang (disaring server)", {}, 6)
+	var v := panel(r, "Chat ruang", {}, 6)
 	var daftar: Array = app._mabar.get("chat", [])
 	var baris_teks: Array = []
 	for m in daftar.slice(maxi(0, daftar.size() - 3)):

@@ -3,6 +3,7 @@ import { ambilKunci, saring } from './atur.js';
 import { catatan, rapikan, sah } from './donasi.js';
 import { balasan, periksa } from './komentar.js';
 import { asalSama, dariSini, isi, jaga, jawab, keluar, masuk } from './pintu.js';
+import { kendaliGame } from './game.js';
 import { alamatApk, BERKAS_TEST, kueBaru, kueDari, layak, sidikKue, TERBARU, tipe, tulisKue, versiDari } from './unduhan.js';
 export { Gudang } from './gudang.js';
 
@@ -147,10 +148,14 @@ export default {
   async fetch(req, env) {
     const { pathname } = new URL(req.url), rute = `${req.method} ${pathname}`;
     const terbuka = Object.hasOwn(TERBUKA, rute) && TERBUKA[rute], dijaga = Object.hasOwn(DIJAGA, rute) && DIJAGA[rute];
-    if (!terbuka && !dijaga) return jawab(404, { pesan: 'Tidak ada' });
+    const game = pathname.startsWith('/api/admin/game/');
+    if (!terbuka && !dijaga && !game) return jawab(404, { pesan: 'Tidak ada' });
     try {
       const gudang = env.GUDANG.getByName('utama', { locationHint: 'apac' });
-      return (dijaga && (await jaga(req, env, gudang))) || (await (terbuka || dijaga)(req, env, gudang));
+      const penolak = (dijaga || game) && (await jaga(req, env, gudang));
+      if (penolak) return penolak;
+      if (game) return kendaliGame(req, env, pathname.slice('/api/admin'.length));
+      return await (terbuka || dijaga)(req, env, gudang);
     } catch (e) {
       console.error(JSON.stringify({ kejadian: 'gagal', rute, sebab: e.message }));
       return jawab(500, { pesan: 'Servernya sedang bermasalah. Coba lagi.' });

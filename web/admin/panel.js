@@ -29,7 +29,7 @@
     : /^mode-/.test(k) ? `Mode ${asal}` : /^langkah-(\d)$/.test(k) ? `Langkah ${k.slice(-1)}` : /^tempat-/.test(k) ? `Lapangan ${k.slice(-1)}`
     : /-judul$/.test(k) ? 'Judul' : /-isi$/.test(k) ? 'Keterangan' : /-(minimal|lancar)$/.test(k) ? k.replace('ram', 'RAM').replace(/^\w/, (h) => h.toUpperCase()).replace('-', ' ') : k);
 
-  let data = null, asli = null, kini = null, teksAsal = [], tab = 'ringkasan', bingkai = null, terbuka = new Set(), balas = null;
+  let data = null, asli = null, kini = null, teksAsal = [], tab = 'ringkasan', bingkai = null, terbuka = new Set(), balas = null, game = null, gameGalat = '';
 
   // --- kabar singkat dan panggilan ke server
   let jam;
@@ -228,7 +228,35 @@
           ${pilih('pengumuman.aksi', 'Tombol', [['tutup', 'Oke saja', 'check-circle'], ['unduh', 'Unduh game', 'download-simple'], ['donasi', 'Donasi', 'heart'], ['tautan', 'Tautan lain', 'arrow-square-out']])}
           <div class="hanya-tautan">${isian('pengumuman.tautan', 'Tautan', 'inputmode="url" placeholder="https://" autocomplete="off"')}</div>
           <div class="hanya-modal">${isian('pengumuman.tombol', 'Tulisan di tombol', 'maxlength="24" placeholder="Boleh kosong"')}</div>
-          <small class="hanya-modal">Tiap pengunjung melihat modalnya sekali. Kalau isinya kamu ubah, muncul sekali lagi.</small></section>`;
+          <small class="hanya-modal">Pengumuman ini tayang di web dan di game sekaligus. Di game pemain membukanya dari ikon lonceng beranda online, yang bentuk modal tampil sekali saat masuk. Kalau isinya kamu ubah, muncul sekali lagi.</small></section>`;
+    },
+    game() {
+      if (!game) return `<section><h1>Game</h1><p>${aman(gameGalat || 'Memuat kendali game...')}</p><button class="utama" data-game="segar">Coba lagi</button></section>`;
+      const papan = (judul, isi) => `<div><h3>${judul}</h3>${isi.length ? `<ol>${isi.map((x) => `<li>${aman(x.username)} ${aman(x.tingkat)} ${x.poin} poin</li>`).join('')}</ol>` : '<p>Belum ada.</p>'}</div>`;
+      const tanggal = (w) => new Date(w).toLocaleString('id-ID');
+      return `<section><h1>Game</h1><ul class="angka">
+        <li>${ikon('users')}<b>${game.online}</b><span>pemain online</span></li>
+        <li>${ikon('user')}<b>${game.akun}</b><span>akun terdaftar</span></li></ul>
+        <button class="utama" data-game="segar">Segarkan</button>
+        <h2>Leaderboard</h2>${papan('HP', game.papanMobile)}${papan('PC', game.papanPc)}
+        <h2>Laporan chat</h2>${game.laporan.length ? `<ul>${game.laporan.map((r) => `<li><b>${aman(r.pelapor)}</b> melaporkan <b>${aman(r.terlapor)}</b>: ${aman(r.teks)} <small>${aman(r.ruang)} ${tanggal(r.waktu)}</small> <button data-game="bisu" data-nama="${aman(r.terlapor)}">Bisu 24 jam</button> <button data-game="buka-bisu" data-nama="${aman(r.terlapor)}">Buka bisu</button></li>`).join('')}</ul>` : '<p>Belum ada laporan.</p>'}
+        <h2>Musim ranked</h2><form id="game-musim"><div class="kolom"><label>Nama musim</label><input id="gm-nama" maxlength="60" value="${aman(game.musim.nama)}"></div>
+        <div class="kolom"><label>Mulai</label><input id="gm-mulai" type="datetime-local" value="${new Date(game.musim.mulai).toISOString().slice(0, 16)}"></div>
+        <div class="kolom"><label>Selesai</label><input id="gm-selesai" type="datetime-local" value="${new Date(game.musim.selesai).toISOString().slice(0, 16)}"></div>
+        ${['Gang','Kampung','Kecamatan','Kota','Nusantara'].map((t) => `<div class="kolom"><label>Hadiah ${t} (koin)</label><input id="gm-${t}" type="number" min="0" max="100000" value="${game.musim.hadiah[t] ?? 0}"></div>`).join('')}
+        <button class="utama">Simpan musim</button></form>
+        <h2>Turnamen online</h2>${game.turnamen.length ? `<ul>${game.turnamen.map((t) => `<li><b>${aman(t.nama)}</b> ${tanggal(t.mulai)} ${aman(t.platform)} ${t.peserta.length} peserta <button data-game="hapus-turnamen" data-id="${aman(t.id)}">Hapus</button></li>`).join('')}</ul>` : '<p>Belum ada jadwal.</p>'}
+        <form id="game-turnamen"><div class="kolom"><label>Nama turnamen</label><input id="gt-nama" maxlength="60" required></div>
+        <div class="kolom"><label>Mulai</label><input id="gt-mulai" type="datetime-local" required></div>
+        <div class="kolom"><label>Platform</label><select id="gt-platform"><option value="semua">Semua</option><option value="mobile">HP</option><option value="pc">PC</option></select></div>
+        <button class="utama">Jadwalkan turnamen</button></form>
+        <h2>Kirim hadiah</h2><form id="game-hadiah"><div class="kolom"><label>Username pemain</label><input id="gh-nama" maxlength="20" required></div>
+        <div class="kolom"><label>Judul</label><input id="gh-judul" maxlength="60" required></div>
+        <div class="kolom"><label>Koin</label><input id="gh-koin" type="number" min="1" max="100000" value="100" required></div>
+        <button class="utama">Kirim ke kotak hadiah</button></form>
+        <h2>Misi harian online</h2><form id="game-misi">${game.misi.map((m, i) => `<div class="kolom"><label>Misi ${i + 1}</label><input id="gmi-${i}" maxlength="80" value="${aman(m.judul)}"><small>${aman(m.jenis)} target ${m.target}, ${m.koin} koin</small></div>`).join('')}<button class="utama">Simpan judul misi</button></form>
+        <h2>Riwayat laga online</h2>${game.riwayat.length ? `<ul>${game.riwayat.slice(0, 50).map((r) => `<li>${tanggal(r.waktu)} ${aman(r.mode)} ${aman(r.username)} lawan ${aman(r.lawan)} ${r.skorSaya}-${r.skorLawan} ${r.poin ? (r.poin > 0 ? '+' : '') + r.poin + ' poin' : ''}</li>`).join('')}</ul>` : '<p>Belum ada riwayat.</p>'}
+        </section>`;
     },
     halaman() {
       const teks = (b) => teksAsal.filter((t) => t.bagian === b).map(({ kunci, asal }) => {
@@ -252,7 +280,13 @@
     cekSimpan();
     perbarui();
   };
-  const buka = (t) => { tab = t; gambar(); scrollTo(0, 0); };
+  const muatGame = async () => {
+    const [r, laporan] = await Promise.all([panggil('/game/overview'), panggil('/game/reports')]);
+    if (r.ok) { game = { ...r, laporan: laporan.ok ? laporan.reports : [] }; gameGalat = ''; }
+    else { game = null; gameGalat = r.pesan || 'Kendali game belum tersambung.'; }
+    if (tab === 'game') gambar();
+  };
+  const buka = (t) => { tab = t; gambar(); scrollTo(0, 0); if (t === 'game') muatGame(); };
   $('nav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { document.body.classList.remove('intip'); $('#intip').innerHTML = ikon('eye'); buka(b.dataset.tab); if (tab !== 'halaman') kirim({ ke: { ringkasan: '#atas', komentar: '#saran', pengumuman: '#atas' }[tab] ?? '#donatur' }); } });
   $('#isi').addEventListener('toggle', (e) => { const d = e.target; if (d.dataset?.id && d.tagName === 'DETAILS') { if (d.open) { terbuka.add(d.dataset.id); kirim({ ke: d.dataset.ke }); } else terbuka.delete(d.dataset.id); } }, true);
 
@@ -285,6 +319,13 @@
       if (aksi === 'hapus' && confirm(`Hapus komentar ${k.nama}? Ini tidak bisa dibatalkan.`)) urusKomentar({ aksi, id: k.id }, 'Dihapus');
       return;
     }
+    if (b.dataset.game) {
+      if (b.dataset.game === 'segar') muatGame();
+      if (b.dataset.game === 'bisu') { const r = await panggil('/game/mute', 'POST', { username: b.dataset.nama, menit: 1440 }); kabar(r.ok ? b.dataset.nama + ' dibisu 24 jam' : r.pesan, !r.ok); muatGame(); }
+      if (b.dataset.game === 'buka-bisu') { const r = await panggil('/game/unmute', 'POST', { username: b.dataset.nama }); kabar(r.ok ? 'Bisu ' + b.dataset.nama + ' dibuka' : r.pesan, !r.ok); muatGame(); }
+      if (b.dataset.game === 'hapus-turnamen' && confirm('Hapus turnamen ini?')) { const r = await panggil('/game/tournament/delete', 'POST', { id: b.dataset.id }); kabar(r.ok ? 'Turnamen dihapus' : r.pesan, !r.ok); muatGame(); }
+      return;
+    }
     if (b.dataset.keTab) buka(b.dataset.keTab);
     if (b.dataset.asal) { const i = $(`[data-teks="${b.dataset.asal}"]`); i.value = teksAsal.find((t) => t.kunci === b.dataset.asal).asal; i.dispatchEvent(new Event('input', { bubbles: true })); i.focus(); }
     if (b.id === 'salin') { try { await navigator.clipboard.writeText(WEBHOOK); kabar('Tersalin'); } catch { $('#f-webhook').select(); } }
@@ -296,6 +337,24 @@
   });
   $('#isi').addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (e.target.id === 'game-musim') {
+      const hadiah = Object.fromEntries(['Gang','Kampung','Kecamatan','Kota','Nusantara'].map((t) => [t, Number($('#gm-' + t).value) || 0]));
+      const r = await panggil('/game/season', 'POST', { nama: $('#gm-nama').value, mulai: Date.parse($('#gm-mulai').value), selesai: Date.parse($('#gm-selesai').value), hadiah });
+      kabar(r.ok ? 'Musim tersimpan' : r.pesan, !r.ok); muatGame();
+    }
+    if (e.target.id === 'game-turnamen') {
+      const r = await panggil('/game/tournament', 'POST', { nama: $('#gt-nama').value, mulai: Date.parse($('#gt-mulai').value), platform: $('#gt-platform').value });
+      kabar(r.ok ? 'Turnamen terjadwal' : r.pesan, !r.ok); muatGame();
+    }
+    if (e.target.id === 'game-hadiah') {
+      const r = await panggil('/game/reward', 'POST', { username: $('#gh-nama').value, judul: $('#gh-judul').value, koin: Number($('#gh-koin').value) });
+      kabar(r.ok ? 'Hadiah terkirim ke kotak hadiah' : r.pesan, !r.ok); muatGame();
+    }
+    if (e.target.id === 'game-misi') {
+      const misi = game.misi.map((m, i) => ({ ...m, judul: $('#gmi-' + i).value }));
+      const r = await panggil('/game/missions', 'POST', { misi });
+      kabar(r.ok ? 'Misi tersimpan' : r.pesan, !r.ok); muatGame();
+    }
     if (e.target.id === 'tambah') urus({ aksi: 'tambah', nama: $('#t-nama').value, jumlah: Number($('#t-jumlah').value.replace(/\D/g, '')) }, 'Tercatat di papan');
     if (e.target.id === 'balas') urusKomentar({ aksi: 'balas', id: balas.id, isi: balas.isi }, balas.isi.trim() ? 'Balasannya tayang' : 'Balasannya dihapus');
     if (e.target.id === 'kunci') {

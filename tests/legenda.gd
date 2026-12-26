@@ -189,10 +189,26 @@ func _main() -> void:
 		sampai += int(dikirim)
 		await _tunggu(1.0)
 	_cek(coba >= 8 and sampai >= coba * 0.6, "minta bola: %d dari %d kali dioper" % [sampai, coba])
-	# lawan membawa bola: tombol OPER memanggil kawan ikut menekan, bukan ganti pemain
+	# lawan membawa bola: tombol OPER memanggil kawan ikut menekan, bukan ganti pemain.
+	# Laga dan penguasaannya diatur langsung, bukan ditunggu dari jalannya laga
+	# sebelumnya: sisa jam sesudah bagian minta bola tidak tentu, dan menunggu
+	# lawan memegang bola bisa menghabiskan sisa babak sampai laga berakhir
+	# sebelum OPER sempat ditekan (gagal CI 26 Des 2026: babak 2 sisa 31,7 ke 0).
+	await _laga()
+	aku = m.satu.aku
 	var bantu := false
 	for n in 6:
-		await _sampai(func() -> bool: return m.state == "play" and m.ball.holder != null and m.ball.holder.team == 1, 25.0)
+		await _sampai(func() -> bool: return m.state == "play", 8.0)
+		var lawan = m.role_of(1, 4)
+		lawan.stun = 0.0
+		aku.stun = 0.0
+		m.pass_target = null
+		m.ball.holder = null
+		m.ball.place(lawan.global_position + lawan.facing * 0.5)
+		m._give(lawan)
+		await _tunggu(0.05)
+		if m.state != "play" or m.ball.holder == null or m.ball.holder.team != 1 or m.ball.in_hands:
+			continue
 		m._on_press("oper")
 		bantu = await _sampai(func() -> bool: return m.bantu_tekan[0], 0.2)
 		if not bantu:

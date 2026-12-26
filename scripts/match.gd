@@ -1036,37 +1036,44 @@ func _goal(team: int) -> void:
 	state = "goal"
 	state_t = 0.0
 	charge = -1.0
-	var scorer = ball.last_touch
-	if scorer == null or scorer.team != team or scorer.keluar:
+	var sentuh = ball.last_touch
+	var bunuh: bool = sentuh != null and sentuh.team != team and not sentuh.keluar
+	var scorer = sentuh
+	if scorer == null or scorer.keluar:
 		scorer = role_atau(team, 4)
 	if scorer == null:
 		scorer = team_players[team][0]
+	# gol bunuh diri dicatat atas nama penyentuh terakhirnya, bukan pivot tim penerima;
+	# yang merayakan tetap tim penerima, diwakili pivotnya
+	var rayak = role_atau(team, 4) if bunuh else scorer
+	if rayak == null:
+		rayak = team_players[team][0]
 	if team == 0:
 		stats["gol"] += 1
 		if _shot_far and _last_kind in ["tembak", "geledek"] and _last_kicker != null and _last_kicker.team == 0:
 			stats["gol_jauh"] += 1
 		if _last_kind == "geledek" and _last_kicker != null and _last_kicker.team == 0:
 			stats["geledek"] += 1
-	var cara := _cara_gol(team)
+	var cara := "gol bunuh diri" if bunuh else _cara_gol(team)
 	if team == 0 and cara == "tendangan salto":
 		stats["salto"] += 1
 	log_goals.append("gol tim%d: %s, cara %s, kiper %s" % [team, _last_kick, cara, str(shot_eval.get(ball.shot_id, "tidak sempat"))])
-	celebrate_p = scorer
-	var pemberi := _nilai_gol(team, scorer)
+	celebrate_p = rayak
+	var pemberi := _nilai_gol(team, scorer, bunuh)
 	if kartu != null:
 		kartu.kebobolan(1 - team)
 	if ulangan != null:
-		ulangan.tandai_gol(scorer, _t - _tembak_t, ball.linear_velocity)
+		ulangan.tandai_gol(rayak, _t - _tembak_t, ball.linear_velocity)
 	_antre.clear()
 	semangat[team] = minf(1.0, semangat[team] + 0.14)
 	semangat[1 - team] = minf(1.0, semangat[1 - team] + 0.12)
 	_efek_gol(team, ball.global_position, ball.linear_velocity)
 	var jenis := ["salto_gol", "lutut", "lutut", "samba", "bola", "ejek", "bangga", "lambai"]
-	if scorer.global_position.z < 1.0:
+	if rayak.global_position.z < 1.0:
 		jenis.append_array(["pukul", "pukul"])
 	_gaya_rayakan = jenis[rng.randi_range(0, jenis.size() - 1)]
-	if Selebrasi.DAFTAR.has(scorer.selebrasi):
-		_gaya_rayakan = scorer.selebrasi
+	if Selebrasi.DAFTAR.has(rayak.selebrasi):
+		_gaya_rayakan = rayak.selebrasi
 	_rayakan_t = -1.0
 	for p in players:
 		p.move_dir = Vector3.ZERO
@@ -1150,11 +1157,13 @@ func _cek_tiang(_b: Node) -> void:
 		_getar(null, 0.7, 0.3, 0.18)
 
 ## Mengembalikan nama pemberi assist, kosong bila tidak ada.
-func _nilai_gol(team: int, scorer) -> String:
-	rapor.catat(scorer, "gol")
+func _nilai_gol(team: int, scorer, bunuh := false) -> String:
+	# gol bunuh diri bukan kredit gol untuk siapa pun; pencetaknya kena bobol bersama timnya di bawah
+	if not bunuh:
+		rapor.catat(scorer, "gol")
 	var o: Dictionary = _oper_akhir
 	var pemberi := ""
-	if not o.is_empty() and o["ke"] == scorer and o["p"] != scorer and _last_kicker == scorer and _tembak_t - o["t"] < 4.0:
+	if not bunuh and not o.is_empty() and o["ke"] == scorer and o["p"] != scorer and _last_kicker == scorer and _tembak_t - o["t"] < 4.0:
 		rapor.catat(o["p"], "umpan_gol")
 		pemberi = o["p"].nama
 	for p in team_players[1 - team]:

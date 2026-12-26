@@ -1,0 +1,112 @@
+// Penyimpanan Postgres lewat DATABASE_URL. Satu satunya dependensi luar
+// adalah pg, dimuat dinamis hanya bila DATABASE_URL terisi, supaya jalur
+// berkas lokal dan tes tidak butuh dependensi apa pun.
+import { readFile } from "node:fs/promises";
+
+const acct = (r) =>
+  r && { id: r.id, username: r.username, email: r.email, emailVerified: r.email_verified,
+    pinHash: r.pin_hash, verifyCodeHash: r.verify_code_hash,
+    verifyExpiresAt: r.verify_expires_at && Number(r.verify_expires_at),
+    resetCodeHash: r.reset_code_hash,
+    resetExpiresAt: r.reset_expires_at && Number(r.reset_expires_at),
+    createdAt: Number(r.created_at) };
+
+export class PgStore {
+  constructor(url) {
+    this.url = url;
+  }
+  async init() {
+    let pg;
+    try {
+      pg = await import("pg");
+    } catch {
+      throw new Error("DATABASE_URL terisi tetapi paket pg belum terpasang: jalankan npm install di server-online");
+    }
+    this.pool = new pg.default.Pool({ connectionString: this.url, max: 5 });
+    const schema = await readFile(new URL("../schema.sql", import.meta.url), "utf8");
+    await this.pool.query(schema);
+  }
+  async getAccountByUsername(u) {
+    const r = await this.pool.query("SELECT * FROM accounts WHERE username=$1", [u]);
+    return acct(r.rows[0]);
+  }
+  async getAccountByEmail(email) {
+    const r = await this.pool.query("SELECT * FROM accounts WHERE email=$1", [email]);
+    return acct(r.rows[0]);
+  }
+  async getAccountById(id) {
+    const r = await this.pool.query("SELECT * FROM accounts WHERE id=$1", [id]);
+    return acct(r.rows[0]);
+  }
+  async createAccount(a) {
+    try {
+      await this.pool.query(
+        `INSERT INTO accounts(id,username,email,email_verified,pin_hash,verify_code_hash,verify_expires_at,created_at)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [a.id, a.username, a.email, a.emailVerified, a.pinHash, a.verifyCodeHash, a.verifyExpiresAt, a.createdAt]
+      );
+      return a;
+    } catch (e) {
+      if (e.code === "23505") return null; // username sudah dipakai
+      throw e;
+    }
+  }
+  async createSession(s) {
+    await this.pool.query(
+      "INSERT INTO sessions(token_hash,account_id,expires_at,created_at) VALUES($1,$2,$3,$4)",
+      [s.tokenHash, s.accountId, s.expiresAt, s.createdAt]
+    );
+  }
+  async getSession(tokenHash) {
+    const r = await this.pool.query("SELECT * FROM sessions WHERE token_hash=$1", [tokenHash]);
+    const x = r.rows[0];
+    return x && { tokenHash: x.token_hash, accountId: x.account_id, expiresAt: Number(x.expires_at), createdAt: Number(x.created_at) };
+  }
+  async deleteSession(tokenHash) {
+    await this.pool.query("DELETE FROM sessions WHERE token_hash=$1", [tokenHash]);
+  }
+  async updateAccount(id, patch) {
+    const cols = { pinHash: "pin_hash", emailVerified: "email_verified",
+      verifyCodeHash: "verify_code_hash", verifyExpiresAt: "verify_expires_at",
+      resetCodeHash: "reset_code_hash", resetExpiresAt: "reset_expires_at" };
+    const sets = [], vals = [id];
+    for (const [k, v] of Object.entries(patch)) {
+      if (!cols[k]) throw new Error("kolom tidak dikenal: " + k);
+      vals.push(v);
+      sets.push(`${cols[k]}=$${vals.length}`);
+    }
+    if (!sets.length) return true;
+    const r = await this.pool.query(`UPDATE accounts SET ${sets.join(",")} WHERE id=$1`, vals);
+    return r.rowCount > 0;
+  }
+  async deleteSessionsExcept(accountId, keepTokenHash) {
+    await this.pool.query("DELETE FROM sessions WHERE account_id=$1 AND token_hash<>$2", [accountId, keepTokenHash]);
+  }
+  async deleteSessionsForAccount(accountId) {
+    await this.pool.query("DELETE FROM sessions WHERE account_id=$1", [accountId]);
+  }
+  async getSave(accountId) {
+    const r = await this.pool.query("SELECT * FROM saves WHERE account_id=$1", [accountId]);
+    const x = r.rows[0];
+    return x && { accountId: x.account_id, version: x.version, save: x.save, updatedAt: Number(x.updated_at) };
+  }
+  async putSave(accountId, baseVersion, save, now) {
+    // Satu pernyataan atomik: sisip hanya bila belum ada dan dasar 0,
+    // atau timpa hanya bila versi server persis sama dengan dasar klien.
+    const r = await this.pool.query(
+      `INSERT INTO saves(account_id,version,save,updated_at) SELECT $1,1,$2,$3 WHERE $4=0
+       ON CONFLICT(account_id) DO UPDATE SET version=saves.version+1, save=EXCLUDED.save, updated_at=EXCLUDED.updated_at
+       WHERE saves.version=$4
+       RETURNING version, updated_at`,
+      [accountId, JSON.stringify(save), now, baseVersion]
+    );
+    if (!r.rows[0]) return null;
+    return { accountId, version: r.rows[0].version, save, updatedAt: Number(r.rows[0].updated_at) };
+  }
+  async deleteAccount(accountId) {
+    await this.pool.query("DELETE FROM accounts WHERE id=$1", [accountId]);
+  }
+  async close() {
+    if (this.pool) await this.pool.end();
+  }
+}

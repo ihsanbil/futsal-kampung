@@ -756,7 +756,7 @@ func kabar_tamu(jenis: String, isi: Array) -> void:
 			_efek_gol(int(isi[0]), isi[1], isi[2])
 			ulangan.tandai_gol(semua[clampi(int(isi[7]), 0, semua.size() - 1)], float(isi[8]), isi[2])
 			daftar_gol.append([int(isi[0]), String(isi[3]), menit()])
-			hud.gol(teams[int(isi[0])], String(isi[3]), int(isi[4]), bool(isi[5]), String(isi[6]))
+			hud.gol(teams[int(isi[0])], String(isi[3]), int(isi[4]), bool(isi[5]), String(isi[6]), String(isi[9]) if isi.size() > 9 else "")
 		"komentar":
 			_ucap(String(isi[0]), int(isi[1]), String(isi[2]))
 		"amati":
@@ -1093,7 +1093,7 @@ func _goal(team: int) -> void:
 		get_tree().create_timer(0.45, true, false, true).timeout.connect(func() -> void: Engine.time_scale = _tempo)
 	daftar_gol.append([team, scorer.nama, menit()])
 	_komentari("gol", team, cara)
-	Mabar.kabar("gol", [team, ball.global_position, ball.linear_velocity, scorer.nama, scorer.number, _last_kind == "geledek", cara, semua.find(scorer), _t - _tembak_t])
+	Mabar.kabar("gol", [team, ball.global_position, ball.linear_velocity, scorer.nama, scorer.number, _last_kind == "geledek", cara, semua.find(scorer), _t - _tembak_t, pemberi])
 	hud.gol(teams[team], scorer.nama if scorer.nama != "" else hud.ROLE_NAMES[scorer.role], scorer.number, _last_kind == "geledek", cara, pemberi)
 
 ## Komentar di HP ini dan di HP teman. Tiap HP memilih kalimatnya sendiri, dari pihaknya sendiri.

@@ -531,7 +531,8 @@ func _draw() -> void:
 		_gambar_sorot(kk)
 		if game.charge >= 0.0 and game.human != null or game.bidik_aktif():
 			_bidikan(kk)
-			_tenaga(kk, game.charge, "TEMBAK", game.human)
+			if game.charge >= 0.0:
+				_tenaga(kk, game.charge, "TEMBAK", game.human)
 		elif game.isi[0] > 0.12 and game.human != null:
 			_tenaga(kk, game.isi[0], "UMPAN" if game.isi_jenis[0] == "p_umpan" else "TEROBOS", game.human)
 		if game.berdua and game.orang2 != null:
@@ -903,7 +904,7 @@ func _tenaga(kk: float, isi: float, nama: String, siapa) -> void:
 		_ci.draw_line(c + g * (j - 8.0 * kk), c + g * (j + 8.0 * kk), Color.WHITE, 3.0 * kk, true)
 	var tp := c + Vector2(-j - 60.0 * kk, 0)
 	_tengah(nama, tp + Vector2(0, -2.0 * kk), int(17 * kk), Color.WHITE)
-	_tengah("%d%%" % int(isi * 100.0), tp + Vector2(0, 20.0 * kk), int(20 * kk), Color("ffd23a") if isi < 0.93 else Color("ff5a3c"))
+	_tengah("%d%%" % int(clampf(isi, 0.0, 1.0) * 100.0), tp + Vector2(0, 20.0 * kk), int(20 * kk), Color("ffd23a") if isi < 0.93 else Color("ff5a3c"))
 
 ## Titik jatuh tembakan di mulut gawang: kiri kanan mengikuti stik, tinggi mengikuti tenaga.
 ## siapa: pengendali pemilik penanda ini; di mabar bidikan tamu tidak digambar di layar tuan rumah.

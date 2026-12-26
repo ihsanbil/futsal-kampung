@@ -58,6 +58,21 @@ func _ready() -> void:
 	Suara.pasang()
 	_cek(AudioServer.is_bus_mute(AudioServer.get_bus_index("Musik")) and not AudioServer.is_bus_mute(AudioServer.get_bus_index("Efek")), "musik saja yang dimatikan")
 	_cek(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Efek")) < -6.0, "efek dikecilkan")
+	Settings.keras_penonton = 0
+	Suara.pasang()
+	_cek(AudioServer.is_bus_mute(AudioServer.get_bus_index("Penonton")), "penonton saja yang dimatikan")
+	# volume dan mute tersimpan, lalu terbaca lagi apa adanya
+	Settings.suara = false
+	Settings.keras_musik = 1
+	Settings.keras_efek = 2
+	Settings.keras_penonton = 0
+	_cek(Settings.save_settings("user://tes_suara.cfg"), "pengaturan suara tersimpan")
+	Settings.suara = true
+	Settings.keras_musik = 3
+	Settings.keras_efek = 3
+	Settings.keras_penonton = 3
+	_cek(Settings.load_settings("user://tes_suara.cfg") and not Settings.suara and Settings.keras_musik == 1 and Settings.keras_efek == 2 and Settings.keras_penonton == 0, "volume dan mute terbaca lagi dari simpanan")
+	Settings.suara = true
 	Settings.keras_musik = lama[0]
 	Settings.keras_efek = lama[1]
 	Settings.keras_penonton = lama[2]
@@ -70,6 +85,10 @@ func _ready() -> void:
 	add_child(m)
 	await _bingkai(20)
 	_cek(Suara.dalam_gedung, "GOR bergema")
+	Suara.musik("menu")
+	Suara.riwayat.clear()
+	m.buka_suara()
+	_cek(Suara.kini == "" and Suara.riwayat.has("tepuk"), "musik menu berhenti dan penonton bertepuk saat laga mulai")
 	m.state = "play"
 	m.setpiece_taker = null
 	var aku = m.role_of(0, 4)

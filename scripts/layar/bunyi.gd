@@ -10,7 +10,7 @@ func isi() -> void:
 	pilihan(v, "Semua suara", ["Mati", "Nyala"], int(Settings.suara), func(i: int) -> void:
 		Settings.suara = i == 1
 		_simpan("klik"))
-	_baris(v, "Musik", "keras_musik", "")
+	_baris(v, "Musik", "keras_musik", "musik")
 	_baris(v, "Bola dan pemain", "keras_efek", "tendang")
 	_baris(v, "Penonton", "keras_penonton", "sorak")
 	pilihan(v, "Komentator", ["Mati", "Momen besar", "Ramai"], (1 + int(Settings.komentar_ramai)) if Settings.komentar else 0, func(i: int) -> void:
@@ -28,6 +28,8 @@ func _baris(v: Node, nama: String, kunci: String, contoh: String) -> void:
 func _simpan(contoh: String) -> void:
 	Settings.save_settings()
 	Suara.pasang()
-	if contoh != "":
+	if contoh == "musik":
+		Suara.musik("menu")      # lagu menu langsung terdengar pada keras yang baru dipilih
+	elif contoh != "":
 		Suara.main(contoh, 0.7)
 	ulang()

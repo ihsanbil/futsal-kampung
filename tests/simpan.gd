@@ -256,7 +256,7 @@ versi="3"
 	_cek(Settings.load_settings(SET_PATH), "pengaturan rusak sebagian tetap termuat tanpa error")
 	_cek(Settings.assist == 2 and Settings.button_scale == 1.0 and Settings.susunan == "umum"
 		and Settings.half_minutes == 3 and Settings.level == 0 and Settings.kecepatan == 0
-		and Settings.suara and Settings.kamera == 3 and Settings.nama_pemain == 3,
+		and Settings.suara and Settings.kamera == 4 and Settings.nama_pemain == 3,
 		"assist dan indeks lain dijepit, tipe salah jadi bawaan: assist %d babak %d" % [Settings.assist, Settings.half_minutes])
 	_cek(Settings.vs == {"cara": 0, "kiri": 40, "kanan": 0, "kit": [0, 1], "lapangan": "gor", "gugur": false},
 		"pilihan VS rusak sebagian dirapikan: %s" % str(Settings.vs))

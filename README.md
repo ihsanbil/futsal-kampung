@@ -44,7 +44,7 @@ Dibuat oleh **Bilhaqtech**. TikTok, Instagram, YouTube: **Bilhaqtv**
 | Grafis | OpenGL ES 3.0 | Vulkan |
 | RAM | 4 GB | 6 GB ke atas |
 | Prosesor, contoh | Snapdragon 665, Helio G80 | Snapdragon 720G, Helio G99 ke atas |
-| Ruang kosong | 250 MB | 500 MB |
+| Ruang kosong | 600 MB | 1 GB |
 | Setelan grafis | Ringan | Bagus |
 
 Android 7.0 dan OpenGL ES 3.0 adalah syarat pasti. RAM dan prosesor masih perkiraan, belum diuji di banyak HP.

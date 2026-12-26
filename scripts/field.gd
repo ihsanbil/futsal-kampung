@@ -47,6 +47,8 @@ static var _jaring_mat := [null, null]
 static var _jaring_umur := 9.0
 static var _cahaya_warga := Color.WHITE
 static var _warga_mat: Array[ShaderMaterial] = []      # berdiri, duduk
+static var _penonton_mm: Array = []      # semua MultiMesh penonton yang sedang hidup, untuk hemat CPU
+static var _hemat_penonton := false      # disetel lancar.gd saat hemat prosesor menyala
 static var _daun: Tukang = null
 static var _pelepah: Tukang = null
 static var _bising: ImageTexture = null
@@ -252,6 +254,40 @@ static func set_riuh(n: float) -> void:
 	for wm in _warga_mat:
 		wm.set_shader_parameter("riuh", n)
 
+## Hemat prosesor (lancar.gd): penonton yang digambar tinggal 45 persen dan geraknya mati,
+## sikap riuh saat gol tetap terlihat. Petugas berompi selalu utuh, jumlahnya cuma belasan.
+## Mutu lapangan sederhana (quality 0) juga mematikan gerak, jumlahnya sudah diatur Settings.penonton.
+static func set_hemat_penonton(hemat: bool) -> void:
+	_hemat_penonton = hemat
+	atur_penonton()
+
+static func atur_penonton() -> void:
+	var gerak := 0.0 if _hemat_penonton or Settings.quality == 0 else 1.0
+	for wm in _warga_mat:
+		wm.set_shader_parameter("gerak", gerak)
+	var hidup := []
+	for mi in _penonton_mm:
+		if is_instance_valid(mi):
+			hidup.append(mi)
+			_terapkan_penonton(mi)
+	_penonton_mm = hidup
+
+static func _terapkan_penonton(mi: MultiMeshInstance3D) -> void:
+	var total := int(mi.get_meta("penonton_total", 0))
+	var bagian := 1.0 if _hemat_penonton == false or bool(mi.get_meta("petugas", false)) else 0.45
+	mi.multimesh.visible_instance_count = int(total * bagian)
+
+## [yang digambar, seluruhnya] penonton yang sedang hidup; untuk tes dan layar fps.
+static func jumlah_penonton() -> Array:
+	var tampak := 0
+	var total := 0
+	for mi in _penonton_mm:
+		if is_instance_valid(mi):
+			total += int(mi.get_meta("penonton_total", 0))
+			var v: int = mi.multimesh.visible_instance_count
+			tampak += int(mi.get_meta("penonton_total", 0)) if v < 0 else v
+	return [tampak, total]
+
 # ------------------------------------------------------------------ bangun
 static func build(root: Node3D, light_quality := 1, venue := "arena") -> void:
 	var malam := venue == "gang_malam"
@@ -284,6 +320,7 @@ static func build(root: Node3D, light_quality := 1, venue := "arena") -> void:
 			_gor(arena, light_quality)
 		_:
 			_arena(arena, light_quality)
+	atur_penonton()
 	_lights(root, light_quality, venue, malam)
 
 static func _tekstur_bising() -> ImageTexture:
@@ -524,6 +561,14 @@ static func _warga(parent: Node, tempat: Array, q: int, benih := 5, duduk := fal
 	for t in tempat:
 		if not rompi.is_empty() or rng.randf() < [0.5, 0.75, 0.93][Settings.penonton]:
 			isi.append(t)
+	if rompi.is_empty():
+		# diacak urutannya: saat hemat CPU yang digambar hanya sebagian awal daftar,
+		# jadi penipisannya merata di seluruh tribun, bukan satu sisi kosong
+		for i in range(isi.size() - 1, 0, -1):
+			var j := rng.randi_range(0, i)
+			var tukar = isi[i]
+			isi[i] = isi[j]
+			isi[j] = tukar
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for v in [[-1, 1], [1, 1], [1, 0], [-1, 1], [1, 0], [-1, 0]]:
@@ -549,6 +594,10 @@ static func _warga(parent: Node, tempat: Array, q: int, benih := 5, duduk := fal
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.material_override = _warga_mat[int(duduk)]
+	mi.set_meta("penonton_total", isi.size())
+	mi.set_meta("petugas", not rompi.is_empty())
+	_penonton_mm.append(mi)
+	_terapkan_penonton(mi)
 	_membayang(mi)
 	parent.add_child(mi)
 

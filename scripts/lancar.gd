@@ -16,6 +16,7 @@ const TERKECIL := 660.0
 const TERKECIL_TAJAM := 960.0
 const RAPAT := 1440.0
 const Rupa = preload("res://scripts/rupa.gd")
+const Lapangan = preload("res://scripts/field.gd")
 var tangga: Array = TANGGA_PC if Settings.pc else TANGGA
 var skala := 1.0          # yang dipakai sekarang, terhadap resolusi layar
 var hemat := 0
@@ -49,6 +50,7 @@ static func batas(tinggi := 0.0) -> float:
 ## Setelan yang sama untuk lapangan di belakang menu.
 static func menu(vp: Viewport) -> void:
 	Rupa.hemat_cpu = false   # hemat prosesor hanya untuk laga, menu tidak ikut menanggungnya
+	Lapangan.set_hemat_penonton(false)
 	vp.scaling_3d_scale = batas()
 	vp.msaa_3d = msaa()
 
@@ -94,6 +96,7 @@ func pasang() -> void:
 	Rupa.hemat = hemat >= 2
 	_cpu = hemat >= 3 or _mentok      # mentok berarti prosesornya yang berat: ringankan kerja per pemain, bukan gambarnya
 	Rupa.hemat_cpu = _cpu
+	Lapangan.set_hemat_penonton(_cpu)      # tribun ikut ditipiskan dan geraknya dimatikan
 	if Settings.pc and _vp.is_inside_tree():      # langkah terakhir sebelum ketajaman: bayangan rumah, pohon, dan tribun
 		for n: GeometryInstance3D in _vp.get_tree().get_nodes_in_group("pembayang"):
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if hemat >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON

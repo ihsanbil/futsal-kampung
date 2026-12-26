@@ -273,10 +273,10 @@ func _tombol(app: Node) -> void:
 	_cek(t.NAMA.keys().all(func(n: String) -> bool: return t._muat(n, t.pusat(n))), "letak bawaan rapi")
 	for n in t.NAMA:      # semua tombol bisa dipindah; ditaruh berderet di tengah layar
 		var i: int = t.NAMA.keys().find(n)
-		_jari([t.pusat(n), t.pusat(n) + Vector2(-20, 0), Vector2(110 + i * 190, 330)])
+		_jari([t.pusat(n), t.pusat(n) + Vector2(-20, 0), Vector2(90 + i * 170, 330)])
 	var pas := true
 	for n in t.NAMA:
-		pas = pas and t.pusat(n).distance_to(Vector2(110 + t.NAMA.keys().find(n) * 190, 330)) < 1.0
+		pas = pas and t.pusat(n).distance_to(Vector2(90 + t.NAMA.keys().find(n) * 170, 330)) < 1.0
 	_cek(pas, "semua tombol bisa digeser")
 	var dulu: Vector2 = t.pusat("oper")
 	_jari([dulu, dulu + Vector2(-30, 0), t.pusat("tendang")])
@@ -298,7 +298,7 @@ func _tombol(app: Node) -> void:
 	var simpan := [Settings.letak.duplicate(), Settings.besar.duplicate()]
 	Settings.letak = {}
 	Settings.load_settings()
-	_cek(Settings.letak.size() == 6 and Settings.letak["tendang"].distance_to(simpan[0]["tendang"]) < 0.001, "letak tersimpan")
+	_cek(Settings.letak.size() == 7 and Settings.letak["tendang"].distance_to(simpan[0]["tendang"]) < 0.001, "letak tersimpan")
 	app.queue_free()
 	await _bingkai(2)
 	var rng := RandomNumberGenerator.new()

@@ -262,6 +262,71 @@ func _ready() -> void:
 			break
 	_cek(m.ball.holder == ke, "penerima menjemput bola tanpa menyentuh stik")
 
+	# penalti dan titik 10 meter di sisa jam pendek: jam berhenti selama bidikan,
+	# tendangannya tetap terjadi sebelum babak berakhir
+	for jenis_uji in ["penalti", "sepuluh"]:
+		await _baru()
+		m._tempo = 1.0
+		m.half = 2
+		m.clock = 0.4
+		m._setpiece(1, jenis_uji, Vector3(-(m.HX - (m.SPOT if jenis_uji == "penalti" else m.SPOT2)), 0, 0))
+		var n_uji := 0
+		while m.catatan.get("tembak", [0, 0])[1] == 0 and m.state != "end" and n_uji < 900:
+			await get_tree().physics_frame
+			n_uji += 1
+		_cek(m.catatan.get("tembak", [0, 0])[1] > 0 and m.state != "end", "%s sisa jam 0,4 detik tetap ditendang sebelum babak berakhir (%s, sisa %.2f)" % [jenis_uji, m.state, m.clock])
+		_cek(is_equal_approx(m.clock, 0.4), "jam berhenti selama bidikan %s (sisa %.2f)" % [jenis_uji, m.clock])
+	# penalti pemain yang menahan tombol tenaga: pengaman 9 detik menendangkannya, bukan membatalkannya
+	await _baru()
+	m._tempo = 1.0
+	m.half = 2
+	m.clock = 0.4
+	m._setpiece(0, "penalti", Vector3(m.HX - m.SPOT, 0, 0))
+	var n_tahan := 0
+	while m.state != "setpiece" and n_tahan < 600:
+		await get_tree().physics_frame
+		n_tahan += 1
+	n_tahan = 0
+	while m.catatan.get("tembak", [0, 0])[0] == 0 and m.state != "end" and n_tahan < 1200:
+		m.charge = 0.5
+		await get_tree().physics_frame
+		n_tahan += 1
+	_cek(m.catatan.get("tembak", [0, 0])[0] > 0 and m.state != "end", "penalti pemain yang ditahan tenaganya tetap ditendang pengaman (%s, sisa %.2f)" % [m.state, m.clock])
+	_cek(is_equal_approx(m.clock, 0.4), "jam berhenti selama bidikan penalti pemain (sisa %.2f)" % m.clock)
+	# gol yang melewati garis pada tick jam habis tetap dihitung
+	await _baru()
+	m._tempo = 1.0
+	m.half = 2
+	m.clock = 0.01
+	for p in m.players:
+		p.stun = 5.0
+	var skor_uji: int = m.score[0]
+	m.ball.place(Vector3(m.HX - 0.05, 0, 0))
+	m.ball.kick(Vector3(18, 1.5, 0), m.role_of(0, 4))
+	var n_gol := 0
+	while not m.state in ["goal", "end", "half"] and n_gol < 120:
+		await get_tree().physics_frame
+		n_gol += 1
+	_cek(m.score[0] == skor_uji + 1 and m.state == "goal", "gol pada tick jam habis tetap dihitung (skor %s, %s)" % [str(m.score), m.state])
+	# tendangan bebas biasa tidak bisa mengulur: jam tetap berjalan dan pengaman 9 detik tetap bekerja
+	await _baru()
+	m._tempo = 1.0
+	m.half = 2
+	m.clock = 60.0
+	m._setpiece(0, "bebas", Vector3(11, 0, 2))
+	var n_bebas := 0
+	while m.state != "setpiece" and n_bebas < 600:
+		await get_tree().physics_frame
+		n_bebas += 1
+	var jam_bebas: float = m.clock
+	n_bebas = 0
+	while m.state == "setpiece" and n_bebas < 900:
+		m.charge = 0.5
+		await get_tree().physics_frame
+		n_bebas += 1
+	_cek(m.state == "play" and m.catatan.get("tembak", [0, 0])[0] == 0, "tendangan bebas yang ditahan kena pengaman 9 detik (%s)" % m.state)
+	_cek(m.clock < jam_bebas - 8.0, "jam tetap berjalan selama bidikan bebas (%.1f ke %.1f)" % [jam_bebas, m.clock])
+
 	m.queue_free()
 	print("ATURAN: SELESAI" if _gagal == 0 else "ATURAN: %d GAGAL" % _gagal)
 	get_tree().quit(0 if _gagal == 0 else 1)

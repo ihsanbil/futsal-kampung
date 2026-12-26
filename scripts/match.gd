@@ -89,6 +89,7 @@ var pen_kicks := [0, 0]
 var shots := 0
 var drill_score := 0
 var clock := 180.0
+var _jam_habis := false    # jam sudah nol: babak berakhir tick berikutnya, sesudah gol diperiksa
 var _tempo := 1.0          # pengali tempo pilihan pemain, lihat Settings.TEMPO
 static var _generasi_tempo := 0   # laga bukan auto terakhir yang memasang Engine.time_scale
 var _generasi := 0         # generasi laga ini; 0 berarti tidak memasang tempo (auto)
@@ -550,6 +551,12 @@ func _kurangi_jam(dt: float) -> bool:
 		return true
 	return false
 
+## Penalti dan titik 10 meter yang sudah diberikan wajib ditendang sebelum babak
+## berakhir: jam berhenti selama penendang mengambil bola, membidik, dan selama
+## bola hasil tendangannya meluncur (penalti_t). Bola mati lain jamnya tetap jalan.
+func _jam_ditahan() -> bool:
+	return mode == "laga" and ((state in ["ambil", "setpiece", "kartu"] and _jenis_mati in ["penalti", "sepuluh"]) or (state == "play" and penalti_t > 0.0))
+
 ## Menit laga, dihitung seolah dua kali 20 menit.
 func menit() -> int:
 	return clampi(ceili(((half - 1) * half_time + half_time - clock) / maxf(1.0, half_time * 2.0) * 40.0), 1, 40)
@@ -1006,6 +1013,7 @@ func start_kickoff(team: int) -> void:
 	setpiece_taker = taker
 
 func _end_half() -> void:
+	_jam_habis = false
 	_antre.clear()
 	Suara.main("peluit_panjang", 0.7)
 	if half == 1 and not cfg.has("babak"):
@@ -1411,11 +1419,22 @@ func _proses_ayunan(dt: float) -> void:
 			p.siap = false
 	# pengaman terakhir: bola mati tidak pernah boleh berhenti selamanya
 	if state in ["setpiece", "kickoff"] and state_t > 9.0 and setpiece_taker != null:
-		push_warning("bola mati terlalu lama: %s tim %d" % [_jenis_mati, setpiece_taker.team])
-		_antre.clear()
-		setpiece_taker.siap = false
-		setpiece_taker.stun = 0.0
-		_start_play()
+		if state == "setpiece" and _jenis_mati in ["penalti", "sepuluh"] and ball.holder == setpiece_taker:
+			# penalti yang ditahan terus (mis. tombol tenaga tidak dilepas) tetap
+			# ditendang, bukan dibatalkan jadi permainan terbuka. Ayunan yang
+			# sedang berjalan dibiarkan selesai sendiri.
+			if not setpiece_taker.siap:
+				push_warning("bola mati terlalu lama: %s tim %d" % [_jenis_mati, setpiece_taker.team])
+				charge = -1.0
+				charge2 = -1.0
+				setpiece_taker.stun = 0.0
+				otak.bola_mati(setpiece_taker)
+		else:
+			push_warning("bola mati terlalu lama: %s tim %d" % [_jenis_mati, setpiece_taker.team])
+			_antre.clear()
+			setpiece_taker.siap = false
+			setpiece_taker.stun = 0.0
+			_start_play()
 
 func _tambah_semangat(t: int, n: float) -> void:
 	if mode != "laga":
@@ -3121,6 +3140,23 @@ func _pickup() -> void:
 		else:
 			_give(best)
 
+## Bola sudah melewati garis gawang di antara tiang dan di bawah mistar: gol
+## dicatat sekarang juga. Dipanggil juga sebelum jam dikurangi, supaya gol
+## pada tick jam habis tetap terhitung sebelum babak berakhir.
+func _cek_gol() -> bool:
+	if state != "play":
+		return false
+	if ball.holder != null and ball.holder.gocek_t > 0.0 and ball.holder.gocek_jenis == "tembok":
+		return false      # bola sedang memantul di papan pinggir
+	var b: Vector3 = ball.global_position
+	if absf(b.x) <= HX + 0.12 or absf(b.z) >= GOAL_HW - 0.06 or b.y >= GOAL_H - 0.06:
+		return false
+	if Latihan.ada(mode):
+		latihan.gol()
+	else:
+		_goal(0 if b.x > 0 else 1)
+	return true
+
 func _ball_rules() -> void:
 	if ball.last_team >= 0:
 		_lepas_kiper[1 - ball.last_team] = false      # lawan sudah menyentuh bola
@@ -3142,11 +3178,7 @@ func _ball_rules() -> void:
 		return      # bola sedang memantul di papan pinggir
 	if absf(b.x) > HX + 0.12:
 		var side := signf(b.x)
-		if absf(b.z) < GOAL_HW - 0.06 and b.y < GOAL_H - 0.06:
-			if Latihan.ada(mode):
-				latihan.gol()
-				return
-			_goal(0 if side > 0 else 1)
+		if _cek_gol():
 			return
 		if Latihan.ada(mode):
 			latihan.keluar()
@@ -3225,18 +3257,31 @@ func _physics_process(dt: float) -> void:
 			wasit.langkah(dt)
 	match state:
 		"kartu":
+			if _jam_habis and not _jam_ditahan():
+				_end_half()
+				return
 			kartu.adegan()
 			kiper.langkah(dt)
 		"ambil":
+			if _jam_habis and not _jam_ditahan():
+				_end_half()
+				return
 			_kendali(dt)
 			otak.langkah(dt)
 			_ambil_bola_mati()
 			kiper.langkah(dt)
 		"play", "setpiece", "kickoff":
 			if mode == "laga" and state != "kickoff":
-				if _kurangi_jam(dt):
+				# gol diperiksa sebelum jam: gol pada tick jam habis tetap dihitung.
+				# Jam yang baru habis juga tidak langsung mengakhiri babak: bola
+				# yang sedang melewati garis pada tick itu diperiksa tick berikutnya.
+				if _cek_gol():
+					return
+				if _jam_habis and not _jam_ditahan():
 					_end_half()
 					return
+				if not _jam_ditahan() and _kurangi_jam(dt):
+					_jam_habis = true
 				if kartu != null:
 					kartu.langkah(dt)
 			if mode == "oper":

@@ -34,14 +34,14 @@ const LATAR := preload("res://assets/menu/latar.jpg")
 const Panggung = preload("res://scripts/panggung.gd")
 const Skuad = preload("res://scripts/skuad.gd")
 const LAYAR := {"awal": preload("res://scripts/layar/awal.gd"), "jalan": preload("res://scripts/layar/jalan.gd"), "beranda": preload("res://scripts/layar/beranda.gd"), "vs": preload("res://scripts/layar/vs.gd"), "susunan": preload("res://scripts/layar/susunan.gd"),
-	"karier": preload("res://scripts/layar/turnamen.gd"), "latihan": preload("res://scripts/layar/latihan.gd"), "transfer": preload("res://scripts/layar/transfer.gd"), "toko": preload("res://scripts/layar/toko.gd"), "mabar": preload("res://scripts/layar/mabar.gd"), "akun": preload("res://scripts/layar/akun.gd"), "lemari": preload("res://scripts/layar/lemari.gd"), "legenda": preload("res://scripts/layar/legenda.gd"), "legenda_baru": preload("res://scripts/layar/legenda_baru.gd"), "tim": preload("res://scripts/layar/tim.gd"), "orang": preload("res://scripts/layar/orang.gd"),
+	"karier": preload("res://scripts/layar/turnamen.gd"), "latihan": preload("res://scripts/layar/latihan.gd"), "transfer": preload("res://scripts/layar/transfer.gd"), "toko": preload("res://scripts/layar/toko.gd"), "mabar": preload("res://scripts/layar/mabar.gd"), "ranked": preload("res://scripts/layar/ranked.gd"), "akun": preload("res://scripts/layar/akun.gd"), "lemari": preload("res://scripts/layar/lemari.gd"), "legenda": preload("res://scripts/layar/legenda.gd"), "legenda_baru": preload("res://scripts/layar/legenda_baru.gd"), "tim": preload("res://scripts/layar/tim.gd"), "orang": preload("res://scripts/layar/orang.gd"),
 	"atur": preload("res://scripts/layar/atur.gd"), "kontrol": preload("res://scripts/layar/kontrol.gd"),
-	"stik": preload("res://scripts/layar/stik.gd"), "kenal": preload("res://scripts/layar/kenal.gd"), "grafis": preload("res://scripts/layar/grafis.gd"), "bunyi": preload("res://scripts/layar/bunyi.gd")}
-const TAB_ATUR := ["Permainan", "Tombol", "Stik", "Grafis", "Suara"]
+	"stik": preload("res://scripts/layar/stik.gd"), "kenal": preload("res://scripts/layar/kenal.gd"), "grafis": preload("res://scripts/layar/grafis.gd"), "bunyi": preload("res://scripts/layar/bunyi.gd"), "bantuan": preload("res://scripts/layar/bantuan.gd")}
+const TAB_ATUR := ["Permainan", "Tombol", "Stik", "Grafis", "Suara", "Bantuan"]
 var stik_menunggu := ""      # fungsi stik yang sedang menunggu tombol barunya
 
 func buka_atur(i: int) -> void:
-	show_screen(["atur", "kontrol", "stik", "grafis", "bunyi"][i])
+	show_screen(["atur", "kontrol", "stik", "grafis", "bunyi", "bantuan"][i])
 
 ## Main bebas sebentar untuk merasakan tombolnya, lalu kembali ke layar pengaturannya.
 func coba_kontrol(kembali: String) -> void:
@@ -65,6 +65,8 @@ var _semua_tim := []
 var susunan_pilih := 4
 var _last_cfg := {}
 var _mabar := {"langkah": "", "jenis": 0, "lapangan": 0, "alamat": "", "tab": 0, "kode": "", "pesan": "", "sibuk": false, "chat": []}
+## Menu Ranked sendiri: papan per platform dan peringkatku dari server.
+var _ranked := {"platform": "", "papan": [], "saya": {}, "profil": {}, "pesan": "", "sibuk": false, "dimuat": false, "contoh": false}
 ## Layar akun online: langkah formulir dan isian yang bukan rahasia. PIN tidak pernah disimpan di sini.
 var _akun := {"langkah": "masuk", "username": "", "email": "", "pesan": "", "galat": false, "sibuk": false, "kembali": "awal", "jaringan": ""}
 ## Pilihan cara main di awal: "" belum memilih, "offline" langsung

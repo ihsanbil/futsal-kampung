@@ -191,6 +191,7 @@ func _formulir() -> void:
 		"reset": _reset()
 		"profil": _profil()
 		"ganti_pin": _ganti_pin()
+		"ganti_username": _ganti_username()
 		"hapus": _hapus()
 		_: _masuk()
 
@@ -402,6 +403,12 @@ func _profil() -> void:
 		"Main ruang kode", func() -> void:
 			app._mabar["tab"] = 1
 			app.show_screen("mabar"))
+	_dua(v, "Statistik saya", func() -> void: app.buka_pusat(5, Online.username),
+		"Riwayat laga", func() -> void: app.buka_pusat(1))
+	_dua(v, "Kotak hadiah", func() -> void: app.buka_pusat(2),
+		"Pengumuman", func() -> void: app.buka_pusat(0))
+	_dua(v, "Unduh data akun", _unduh_data,
+		"Ganti username", func() -> void: _ke("ganti_username"))
 	_kecil(v, "Chat global", func() -> void: Chat.buka())
 	_dua(v, "Keluar", _tanya_keluar, "Keluar semua perangkat", _tanya_keluar_semua)
 	_kecil(v, "Hapus akun", func() -> void: _ke("hapus"), Color("ff8a70"))
@@ -482,3 +489,31 @@ func _tanya_hapus() -> void:
 				else:
 					_sibuk(false)
 					_galat(r))
+
+
+func _unduh_data() -> void:
+	_pesan("Mengirim salinan data ke email terdaftar...", false)
+	var r := await Online.unduh_data_akun()
+	if is_instance_valid(self):
+		_pesan("Salinan data akun terkirim ke email terdaftar." if bool(r.get("ok", false))
+			else Online.pesan_galat(String(r.get("error", ""))), not bool(r.get("ok", false)))
+
+func _ganti_username() -> void:
+	var v := _panel_form("Ganti username")
+	v.add_child(paragraf("Sekali per 30 hari. Username lama dicadangkan untukmu selama 30 hari, tidak bisa dipakai orang lain. Kata kasar ditolak.", 18, UI.SAMAR))
+	_isian(v, "username_baru", "Username baru", "", 20, false,
+		LineEdit.KEYBOARD_TYPE_DEFAULT, "3 sampai 20 huruf kecil, angka, garis bawah")
+	_utama_form(v, "Ganti username", _kirim_ganti_username)
+	_kecil(v, "Batal", func() -> void: _ke("profil"))
+
+func _kirim_ganti_username() -> void:
+	var baru := _nilai("username_baru").to_lower()
+	if not Online.username_sah(baru):
+		_pesan(Online.pesan_galat("username_tidak_sah"))
+		return
+	var r := await Online.ganti_username(baru)
+	if is_instance_valid(self):
+		if bool(r.get("ok", false)):
+			_ke("profil", "Username diganti jadi " + Online.username, false)
+		else:
+			_pesan(Online.pesan_galat(String(r.get("error", ""))))

@@ -320,4 +320,7 @@ func _misi() -> void:
 		c.add_child(bt)
 		c.add_child(tulisan("%d/%d" % [int(m["progres"]), int(m["target"])], 18, UI.SAMAR))
 		v.add_child(c)
+	var pintu := UI.button("Misi online dan kotak hadiah", UI.EMAS, Vector2(360, 48), 18)
+	pintu.pressed.connect(func() -> void: app.buka_pusat(3))
+	taruh(pintu, Vector2(w - TEPI - 360, h - 24 - 48), Vector2(360, 48))
 	taruh(tulisan("Misi baru setiap hari", 17, UI.SAMAR), Vector2(TEPI + 4, h - 24 - 30))

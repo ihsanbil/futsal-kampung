@@ -210,5 +210,20 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 		"hp":
 			ci.draw_rect(Rect2(c + Vector2(-0.22, -0.44) * s, Vector2(0.44, 0.88) * s), col, false, 0.09 * s)
 			_line(ci, c, s, [Vector2(-0.08, 0.32), Vector2(0.08, 0.32)], col, 0.07)
+		"lonceng":
+			_poly(ci, c, s, [Vector2(-0.3, 0.24), Vector2(-0.24, -0.12), Vector2(-0.12, -0.32), Vector2(0.12, -0.32), Vector2(0.24, -0.12), Vector2(0.3, 0.24)], col)
+			ci.draw_rect(Rect2(c + Vector2(-0.38, 0.24) * s, Vector2(0.76, 0.1) * s), col)
+			ci.draw_circle(c + Vector2(0, 0.42) * s, 0.09 * s, col)
+			ci.draw_circle(c + Vector2(0, -0.4) * s, 0.07 * s, col)
+		"hadiah":
+			ci.draw_rect(Rect2(c + Vector2(-0.38, -0.08) * s, Vector2(0.76, 0.5) * s), col)
+			ci.draw_rect(Rect2(c + Vector2(-0.44, -0.28) * s, Vector2(0.88, 0.2) * s), col)
+			ci.draw_rect(Rect2(c + Vector2(-0.07, -0.28) * s, Vector2(0.14, 0.7) * s), Color("1d1a2b"))
+			ci.draw_arc(c + Vector2(-0.16, -0.36) * s, 0.13 * s, 0, TAU, 18, col, 0.07 * s, true)
+			ci.draw_arc(c + Vector2(0.16, -0.36) * s, 0.13 * s, 0, TAU, 18, col, 0.07 * s, true)
+		"riwayat":
+			ci.draw_arc(c, 0.36 * s, -PI * 0.4, PI * 1.35, 32, col, 0.1 * s, true)
+			_poly(ci, c, s, [Vector2(0.08, -0.5), Vector2(0.42, -0.34), Vector2(0.12, -0.12)], col)
+			_line(ci, c, s, [Vector2(0, -0.2), Vector2(0, 0.02), Vector2(0.18, 0.12)], col, 0.09)
 		_:
 			ci.draw_circle(c, 0.3 * s, col)

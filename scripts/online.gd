@@ -237,6 +237,22 @@ static func pesan_galat(kode: String) -> String:
 			return "Temanmu sedang tidak online. Coba lagi saat dia membuka game."
 		"undangan_kedaluwarsa":
 			return "Undangan ruang sudah kedaluwarsa. Minta temanmu mengundang lagi atau pakai kode ruang."
+		"username_dipakai":
+			return "Username itu sudah dipakai atau masih dicadangkan pemilik lamanya."
+		"username_baru_diganti":
+			return "Username baru saja diganti. Ganti lagi bisa sesudah 30 hari."
+		"hadiah_sudah_diambil":
+			return "Hadiah itu sudah diambil."
+		"misi_belum_selesai":
+			return "Misi itu belum selesai."
+		"musim_belum_selesai":
+			return "Musim ranked belum selesai, hadiahnya belum bisa diambil."
+		"pendaftaran_tutup":
+			return "Pendaftaran turnamen sudah tutup."
+		"platform_tidak_sesuai":
+			return "Turnamen itu untuk platform lain."
+		"surat_gagal":
+			return "Surat belum bisa dikirim. Coba lagi sebentar lagi."
 		"save_tidak_sah":
 			return "Save ditolak server, misalnya koin naik terlalu besar dalam satu kiriman. Save di HP ini tetap aman dan tidak hilang."
 	return "Ada yang gagal di server. Coba lagi sebentar lagi."
@@ -364,9 +380,9 @@ func papan_ranked(platform_papan: String) -> Dictionary:
 
 ## Laporkan pemenang laga ranked. Poin hanya berubah bila lawan
 ## melaporkan pemenang yang sama.
-func lapor_hasil_ranked(kode: String, pemenang: String) -> Dictionary:
+func lapor_hasil_ranked(kode: String, pemenang: String, skor_saya := -1, skor_lawan := -1) -> Dictionary:
 	return await _minta(HTTPClient.METHOD_POST, "/v1/ranked/result",
-		{"code": kode, "pemenang": pemenang}, true)
+		{"code": kode, "pemenang": pemenang, "skorSaya": skor_saya, "skorLawan": skor_lawan}, true)
 
 func gabung_ruang(kode: String) -> Dictionary:
 	return await _minta(HTTPClient.METHOD_POST, "/v1/rooms/join", {"code": kode.strip_edges()}, true)
@@ -726,3 +742,96 @@ func _unggah(base: int) -> void:
 	_kotor_sejak = Time.get_ticks_msec() / 1000.0
 	_hash_dilihat = hash_kirim
 	status_berubah.emit()
+
+# ------------------------------------------------------ menu online lanjutan
+## Pengumuman satu sumber dari panel admin web haqstudio.my.id. Game
+## hanya membaca endpoint publik web, secret panel tidak pernah ke game.
+const WEB := "https://haqstudio.my.id"
+var pengumuman_web := {}
+var pengumuman_belum_dibaca := false
+
+func muat_pengumuman() -> Dictionary:
+	var req := HTTPRequest.new()
+	req.timeout = 12.0
+	add_child(req)
+	var err := req.request(WEB + "/api/kabar")
+	if err != OK:
+		req.queue_free()
+		return {"ok": false, "data": {}}
+	var jawab: Array = await req.request_completed
+	req.queue_free()
+	if int(jawab[0]) != HTTPRequest.RESULT_SUCCESS or int(jawab[1]) != 200:
+		return {"ok": false, "data": {}}
+	var data = JSON.parse_string((jawab[3] as PackedByteArray).get_string_from_utf8())
+	if typeof(data) != TYPE_DICTIONARY:
+		return {"ok": false, "data": {}}
+	var p: Dictionary = data.get("pengumuman", {}) if data.get("pengumuman", {}) is Dictionary else {}
+	pengumuman_web = p
+	var kunci := kunci_pengumuman(p)
+	pengumuman_belum_dibaca = bool(p.get("tampil", false)) and kunci != "" and kunci != _pengumuman_dibaca()
+	return {"ok": true, "data": p}
+
+static func kunci_pengumuman(p: Dictionary) -> String:
+	if not bool(p.get("tampil", false)):
+		return ""
+	return String(p.get("judul", "")) + "|" + String(p.get("teks", "")) + "|" + String(p.get("aksi", ""))
+
+func _pengumuman_dibaca() -> String:
+	var c := ConfigFile.new()
+	if c.load("user://pengumuman.cfg") != OK:
+		return ""
+	return String(c.get_value("umum", "dibaca", ""))
+
+func tandai_pengumuman_dibaca() -> void:
+	var c := ConfigFile.new()
+	c.set_value("umum", "dibaca", kunci_pengumuman(pengumuman_web))
+	c.save("user://pengumuman.cfg")
+	pengumuman_belum_dibaca = false
+
+func riwayat_laga() -> Dictionary:
+	return await _minta(HTTPClient.METHOD_GET, "/v1/history", {}, true)
+
+func profil_pemain(nama: String) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_GET, "/v1/profile/" + nama.uri_encode(), {}, true)
+
+func statistik_saya() -> Dictionary:
+	return await _minta(HTTPClient.METHOD_GET, "/v1/me/stats", {}, true)
+
+func kotak_hadiah() -> Dictionary:
+	return await _minta(HTTPClient.METHOD_GET, "/v1/rewards", {}, true)
+
+func ambil_hadiah(id_hadiah: String) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/rewards/claim", {"id": id_hadiah}, true)
+
+func misi_online() -> Dictionary:
+	return await _minta(HTTPClient.METHOD_GET, "/v1/missions", {}, true)
+
+func ambil_misi(id_misi: String) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/missions/claim", {"id": id_misi}, true)
+
+func turnamen_online() -> Dictionary:
+	return await _minta(HTTPClient.METHOD_GET, "/v1/tournaments", {}, true)
+
+func daftar_turnamen(id_turnamen: String) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/tournaments/join", {"id": id_turnamen}, true)
+
+func musim_ranked() -> Dictionary:
+	return await _minta(HTTPClient.METHOD_GET, "/v1/season", {}, true)
+
+func ambil_hadiah_musim() -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/season/claim", {}, true)
+
+func unduh_data_akun() -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/account/data-export", {}, true)
+
+func ganti_username(nama_baru: String) -> Dictionary:
+	var r := await _minta(HTTPClient.METHOD_POST, "/v1/account/username",
+		{"username": nama_baru.strip_edges().to_lower()}, true)
+	if r["ok"]:
+		username = String(r["data"].get("username", username))
+		_simpan_sesi()
+	return r
+
+func lapor_hasil_online(kode: String, skor_saya: int, skor_lawan: int) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/matches/result",
+		{"code": kode, "skorSaya": skor_saya, "skorLawan": skor_lawan}, true)

@@ -36,12 +36,20 @@ const Skuad = preload("res://scripts/skuad.gd")
 const LAYAR := {"awal": preload("res://scripts/layar/awal.gd"), "jalan": preload("res://scripts/layar/jalan.gd"), "beranda": preload("res://scripts/layar/beranda.gd"), "vs": preload("res://scripts/layar/vs.gd"), "susunan": preload("res://scripts/layar/susunan.gd"),
 	"karier": preload("res://scripts/layar/turnamen.gd"), "latihan": preload("res://scripts/layar/latihan.gd"), "transfer": preload("res://scripts/layar/transfer.gd"), "toko": preload("res://scripts/layar/toko.gd"), "mabar": preload("res://scripts/layar/mabar.gd"), "ranked": preload("res://scripts/layar/ranked.gd"), "akun": preload("res://scripts/layar/akun.gd"), "lemari": preload("res://scripts/layar/lemari.gd"), "legenda": preload("res://scripts/layar/legenda.gd"), "legenda_baru": preload("res://scripts/layar/legenda_baru.gd"), "tim": preload("res://scripts/layar/tim.gd"), "orang": preload("res://scripts/layar/orang.gd"),
 	"atur": preload("res://scripts/layar/atur.gd"), "kontrol": preload("res://scripts/layar/kontrol.gd"),
-	"stik": preload("res://scripts/layar/stik.gd"), "kenal": preload("res://scripts/layar/kenal.gd"), "grafis": preload("res://scripts/layar/grafis.gd"), "bunyi": preload("res://scripts/layar/bunyi.gd"), "bantuan": preload("res://scripts/layar/bantuan.gd")}
-const TAB_ATUR := ["Permainan", "Tombol", "Stik", "Grafis", "Suara", "Bantuan"]
+	"stik": preload("res://scripts/layar/stik.gd"), "kenal": preload("res://scripts/layar/kenal.gd"), "grafis": preload("res://scripts/layar/grafis.gd"), "bunyi": preload("res://scripts/layar/bunyi.gd"), "bantuan": preload("res://scripts/layar/bantuan.gd"), "pusat": preload("res://scripts/layar/pusat.gd"), "akses": preload("res://scripts/layar/akses.gd")}
+const TAB_ATUR := ["Permainan", "Tombol", "Stik", "Grafis", "Suara", "Bantuan", "Aksesibilitas"]
 var stik_menunggu := ""      # fungsi stik yang sedang menunggu tombol barunya
 
 func buka_atur(i: int) -> void:
-	show_screen(["atur", "kontrol", "stik", "grafis", "bunyi", "bantuan"][i])
+	show_screen(["atur", "kontrol", "stik", "grafis", "bunyi", "bantuan", "akses"][i])
+
+## Pusat online: tab 0 pengumuman, 1 riwayat, 2 hadiah, 3 misi,
+## 4 turnamen, 5 profil pemain.
+func buka_pusat(tab_pusat: int, nama := "") -> void:
+	var Pusat = preload("res://scripts/layar/pusat.gd")
+	Pusat._kini = clampi(tab_pusat, 0, 5)
+	Pusat.profil_nama = nama
+	show_screen("pusat")
 
 ## Main bebas sebentar untuk merasakan tombolnya, lalu kembali ke layar pengaturannya.
 func coba_kontrol(kembali: String) -> void:
@@ -66,6 +74,7 @@ var susunan_pilih := 4
 var _last_cfg := {}
 var _mabar := {"langkah": "", "jenis": 0, "lapangan": 0, "alamat": "", "tab": 0, "kode": "", "pesan": "", "sibuk": false, "chat": []}
 ## Menu Ranked sendiri: papan per platform dan peringkatku dari server.
+var _pusat := {"contoh": false, "data": {}}
 var _ranked := {"platform": "", "papan": [], "saya": {}, "profil": {}, "pesan": "", "sibuk": false, "dimuat": false, "contoh": false}
 ## Layar akun online: langkah formulir dan isian yang bukan rahasia. PIN tidak pernah disimpan di sini.
 var _akun := {"langkah": "masuk", "username": "", "email": "", "pesan": "", "galat": false, "sibuk": false, "kembali": "awal", "jaringan": ""}
@@ -101,6 +110,7 @@ func _ready() -> void:
 		_mabar["chat"].append({"id": "", "username": "", "teks": teks})
 		if _last_screen == "mabar":
 			_segarkan())
+	Chat.minta_profil.connect(func(nama: String) -> void: buka_pusat(5, nama))
 	Chat.minta_masuk.connect(func() -> void: buka_akun("beranda"))
 	Chat.pemberitahuan.connect(func(teks: String) -> void:
 		if _match == null:
@@ -940,7 +950,20 @@ func _hasil_mabar(res: Dictionary) -> Dictionary:
 		var tk := int(res["timku"])
 		Data.catat_rapor(res["rapor" if tk == 0 else "rapor2"], res["terbaik"][1] if res["terbaik"][0] == tk else -1)
 	Data.simpan()
+	_lapor_hasil_online(a, b)
 	return {"judul": "Menang!" if a > b else ("Kalah" if a < b else "Seri"), "baris": ["%s %d - %d %s" % [_last_cfg["tim"][0]["kode"], s[0], s[1], _last_cfg["tim"][1]["kode"]]], "koin": koin}
+
+## Hasil laga online dilaporkan dua pemain. Ranked mengubah poin hanya
+## bila laporan pemenang sama, seru-seruan hanya masuk riwayat.
+func _lapor_hasil_online(skor_saya: int, skor_lawan: int) -> void:
+	var kode := String(_mabar.get("kode", ""))
+	if kode == "" or not Online.sudah_masuk():
+		return
+	if String(_mabar.get("mode_online", "seru")) == "ranked":
+		var pemenang := "seri" if skor_saya == skor_lawan else Online.username if skor_saya > skor_lawan else Mabar.lawan_username
+		Online.lapor_hasil_ranked(kode, pemenang, skor_saya, skor_lawan)
+	else:
+		Online.lapor_hasil_online(kode, skor_saya, skor_lawan)
 
 # ------------------------------------------------------------------ latihan
 # ------------------------------------------------------------------ latihan

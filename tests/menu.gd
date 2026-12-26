@@ -5,6 +5,7 @@ func _ready() -> void:
 	var dir := OS.get_environment("FOTO_DIR")
 	if OS.get_environment("KUALITAS") != "":
 		Settings.quality = int(OS.get_environment("KUALITAS"))
+	Settings.bahasa = int(OS.get_environment("BAHASA")) if OS.get_environment("BAHASA") != "" else 0
 	Data.koin = 420
 	Data.level = 11
 	Data.xp = 300
@@ -92,6 +93,21 @@ func _ready() -> void:
 			app._akun["langkah"] = "profil"
 			app.show_screen("akun")
 			app.tampil_bentrok()
+		if a[0] == "pusat":
+			app.mode = "online"
+			Online.username = "pemain_a"
+			Online._token = "contoh"
+			app._pusat = {"contoh": true, "data": {
+				"pengumuman": {"tampil": true, "bentuk": "modal", "judul": "Turnamen akhir pekan", "teks": "Turnamen online dibuka Sabtu malam. Daftar dari menu Turnamen online, hadiahnya koin hasil main.", "aksi": "tutup", "tombol": "Siap"},
+				"riwayat": [{"mode": "ranked", "lawan": "garuda_muda", "skorSaya": 3, "skorLawan": 2, "poin": 25, "platformLawan": "mobile", "waktu": 1798761600000}, {"mode": "seru", "lawan": "bintang_kecil", "skorSaya": 2, "skorLawan": 2, "poin": 0, "platformLawan": "pc", "waktu": 1798675200000}],
+				"hadiah": [{"id": "contoh1", "judul": "Hadiah musim Kampung", "isi": "Koin hasil main, bukan uang asli.", "koin": 1000, "diambil": false}, {"id": "contoh2", "judul": "Bonus masuk", "isi": "Sudah kamu ambil.", "koin": 100, "diambil": true}],
+				"misi": [{"id": "main", "judul": "Main online sekali", "target": 1, "progres": 1, "koin": 100, "selesai": true, "diambil": false}, {"id": "gol", "judul": "Cetak 3 gol online", "target": 3, "progres": 2, "koin": 150, "selesai": false, "diambil": false}],
+				"turnamen": [{"id": "contoh", "nama": "Piala Kampung Sabtu", "mulai": 1798938000000, "platform": "semua", "status": "daftar", "jumlahPeserta": 4, "hadiahKoin": 2000, "bagan": [{"kiri": "pemain_a", "kanan": "garuda_muda"}, {"kiri": "sinta_fc", "kanan": "bima_11"}], "terdaftar": true}],
+				"username": "garuda_muda", "online": true, "platform": "pc", "sejak": 1798761600000,
+				"ranked": {"mobile": {"poin": 1120, "tingkat": "Kampung", "menang": 8, "kalah": 3, "seri": 1},
+					"pc": {"poin": 1240, "tingkat": "Kecamatan", "menang": 14, "kalah": 3, "seri": 1}},
+				"statistik": {"lagaOnline": 26, "menang": 22, "kalah": 3, "seri": 1, "gol": 61}}}
+			app.buka_pusat(int(a[1]) if a.size() > 1 else 0, "garuda_muda")
 		if a[0] in ["berandaonline", "ranked"]:
 			app.mode = "online"
 			Online.username = "pemain_a"
@@ -109,6 +125,11 @@ func _ready() -> void:
 						{"peringkat": 4, "username": "pemain_a", "platform": "mobile", "poin": 1075, "tingkat": "Kampung", "menang": 5, "kalah": 2, "seri": 1, "saya": true},
 						{"peringkat": 5, "username": "dodi_rt05", "platform": "mobile", "poin": 1020, "tingkat": "Gang", "menang": 3, "kalah": 2, "seri": 0, "saya": false}]}
 			app.show_screen("beranda" if a[0] == "berandaonline" else "ranked")
+			if a[0] == "ranked":
+				app._ranked["musim"] = {"nama": "Musim Januari 2027", "mulai": 1798761600000, "selesai": 1801440000000}
+				app._ranked["hadiah_musim"] = 1000
+				app._ranked["bisa_klaim_musim"] = false
+				app.show_screen("ranked")
 		elif a[0] == "awal":
 			app.show_screen("awal")
 		elif a[0] in ["masukonline", "tanpainternet"]:
@@ -141,7 +162,7 @@ func _ready() -> void:
 			add_child(ms)
 			ms.siap = true
 			ms._t = 1.0
-		elif a[0] != "bentrok":
+		elif a[0] not in ["bentrok", "pusat"]:
 			app.show_screen(a[0])
 		if a[0] == "tombol" and a.size() > 1:      # contoh satu tombol dipilih
 			app._screen.find_children("*", "Control", true, false).filter(func(c: Node) -> bool: return c.get_script() == app.TataTombol)[0].pilih = "oper"

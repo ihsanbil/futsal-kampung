@@ -33,11 +33,16 @@ static func badan(tebal := 600) -> Font:
 	return BADAN[500 if tebal < 550 else (600 if tebal < 750 else 700)]
 
 ## Tulisan. Warna terang otomatis diberi tepi tinta supaya terbaca di atas lapangan.
+static func skala_huruf() -> float:
+	return [1.0, 1.12, 1.25][clampi(Settings.huruf_besar, 0, 2)]
+
 static func label(t: String, size := 24, col := TINTA, outline := true) -> Label:
 	var l := Label.new()
 	l.text = t
 	l.add_theme_font_override("font", badan())
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", int(round(size * skala_huruf())))
+	if Settings.kontras_tinggi and col == SAMAR:
+		col = KAIN
 	l.add_theme_color_override("font_color", terang(col))
 	if outline and col.get_luminance() > 0.6:
 		l.add_theme_color_override("font_outline_color", Color(TINTA, 0.55))
@@ -101,7 +106,7 @@ static func ikon_untuk(t: String) -> String:
 		["sembunyi", "mata_tutup"], ["lihat", "mata"], ["tayangan ulang", "kamera"],
 		["seru-seruan", "dunia"], ["cari lawan santai", "cari"], ["ranked", "piala"], ["chat dan teman", "chat"], ["chat global", "dunia"], ["chat", "chat"],
 		["undang", "undang"], ["teman", "teman"], ["global", "dunia"],
-		["bantuan", "aturan"], ["cara main", "bola"], ["keamanan", "kunci"], ["privasi", "mata_tutup"], ["aturan", "aturan"], ["lapor", "lapor"], ["blokir", "blokir"], ["kirim", "kirim"],
+		["pengumuman", "lonceng"], ["kotak hadiah", "hadiah"], ["hadiah", "hadiah"], ["riwayat", "riwayat"], ["misi", "bintang"], ["turnamen online", "piala"], ["profil pemain", "akun"], ["statistik", "taktik"], ["unduh data", "unduh"], ["ganti username", "atur"], ["bantuan", "aturan"], ["cara main", "bola"], ["keamanan", "kunci"], ["privasi", "mata_tutup"], ["aturan", "aturan"], ["lapor", "lapor"], ["blokir", "blokir"], ["kirim", "kirim"],
 		["verifikasi", "surat"], ["kode verifikasi", "surat"], ["kirim ulang", "ulang"],
 		["lupa pin", "kunci"], ["ganti pin", "kunci"], ["pin baru", "kunci"],
 		["masuk / daftar", "akun"], ["daftar", "tambah"], ["masuk", "akun"],
@@ -138,7 +143,7 @@ static func button(t: String, col: Color, size := Vector2(180, 64), font := 24) 
 	b.add_to_group("pilihan")
 	b.custom_minimum_size = size
 	b.add_theme_font_override("font", badan(700))
-	b.add_theme_font_size_override("font_size", font)
+	b.add_theme_font_size_override("font_size", int(round(font * skala_huruf())))
 	for k in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, KAIN if col != REDUP else SAMAR)
 	b.add_theme_color_override("font_disabled_color", Color(KAIN, 0.4))

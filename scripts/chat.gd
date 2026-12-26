@@ -981,6 +981,9 @@ func _isi_teman() -> void:
 			undang.disabled = not online
 			undang.pressed.connect(func() -> void: _undang_ke_ruang(username))
 			tombol.append(undang)
+		var profil_b := _tombol_kecil("Profil", Color.WHITE, 84)
+		profil_b.pressed.connect(func() -> void: _buka_profil(username))
+		tombol.append(profil_b)
 		var chat_b := _tombol_kecil("Chat", UI.KUNYIT, 84)
 		chat_b.pressed.connect(func() -> void: _buka_chat_teman(username))
 		tombol.append(chat_b)
@@ -1038,6 +1041,9 @@ func _baris_pesan(m: Dictionary, lawan := "") -> Control:
 	if username != Online.username and String(m.get("id", "")) != "":
 		var baris_ := HBoxContainer.new()
 		baris_.add_theme_constant_override("separation", 8)
+		var profil_b := UI.button("Profil", Color.WHITE, Vector2(84, 34), 14)
+		profil_b.pressed.connect(func() -> void: _buka_profil(username))
+		baris_.add_child(profil_b)
 		var lapor := UI.button("Lapor", Color.WHITE, Vector2(76, 34), 14)
 		var salinan: Dictionary = m.duplicate()
 		lapor.pressed.connect(func() -> void: _lapor(salinan, lawan))
@@ -1110,3 +1116,10 @@ func contoh_undangan_untuk_foto() -> void:
 		"kedaluwarsa": int(Time.get_unix_time_from_system() * 1000.0) + 3600000}]
 	_segar_kartu()
 	_segar_bilah()
+
+
+## Ketuk username membuka profil pemain di Pusat online.
+signal minta_profil(username: String)
+func _buka_profil(username: String) -> void:
+	tutup()
+	minta_profil.emit(username)

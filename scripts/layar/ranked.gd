@@ -55,6 +55,20 @@ func _kiri(r: Dictionary) -> void:
 	var aturan := paragraf("Menang tambah 25 poin, kalah kurang 20, seri tambah 5. Tingkat naik dari Gang, Kampung, Kecamatan, Kota, sampai Nusantara. Putus di tengah laga berarti kalah.", 16, UI.SAMAR)
 	aturan.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(aturan)
+	var musim: Dictionary = r.get("musim", {})
+	if not musim.is_empty():
+		var ml := paragraf("%s, %s sampai %s. Hadiah tingkatmu %d koin masuk kotak hadiah sesudah musim selesai." % [
+			String(musim.get("nama", "Musim ranked")),
+			Time.get_date_string_from_unix_time(int(int(musim.get("mulai", 0)) / 1000)),
+			Time.get_date_string_from_unix_time(int(int(musim.get("selesai", 0)) / 1000)),
+			int(r.get("hadiah_musim", 0))], 16, UI.EMAS)
+		ml.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(ml)
+		if bool(r.get("bisa_klaim_musim", false)):
+			var klaim := UI.button("Ambil hadiah musim", UI.EMAS, Vector2(300, 50), 19)
+			klaim.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			klaim.pressed.connect(_klaim_musim)
+			v.add_child(klaim)
 	if String(r.get("pesan", "")) != "":
 		var p := paragraf(String(r["pesan"]), 17, Color("ff8a70"))
 		p.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -121,6 +135,11 @@ func _muat() -> void:
 		var profil := await Online.profil_ranked()
 		if is_instance_valid(self) and profil["ok"]:
 			r["profil"] = profil["data"]
+		var musim_r := await Online.musim_ranked()
+		if is_instance_valid(self) and musim_r["ok"]:
+			r["musim"] = musim_r["data"].get("musim", {})
+			r["hadiah_musim"] = int(musim_r["data"].get("hadiahSaya", 0))
+			r["bisa_klaim_musim"] = bool(musim_r["data"].get("bisaKlaim", false))
 		var papan := await Online.papan_ranked(String(r["platform"]))
 		if not is_instance_valid(self):
 			return
@@ -152,6 +171,7 @@ func _antre() -> void:
 					Online.server, Online.token_sesi()):
 				app._mabar["tab"] = 1
 				app._mabar["kode"] = String(hasil["data"].get("code", ""))
+				app._mabar["mode_online"] = "ranked"
 				app._mabar["chat"] = []
 				app._mabar["langkah"] = peran
 				app._mabar["pesan"] = ""
@@ -167,3 +187,10 @@ func _antre() -> void:
 	r["pesan"] = "Belum ada lawan ranked sesama %s. Coba lagi nanti atau main seru-seruan di Main bareng." % Online.nama_platform(Online.platform())
 	await Online.keluar_antre_ranked()
 	ulang()
+
+
+func _klaim_musim() -> void:
+	var r := await Online.ambil_hadiah_musim()
+	if is_instance_valid(self):
+		app.toast("Hadiah musim masuk kotak hadiah" if bool(r.get("ok", false))
+			else Online.pesan_galat(String(r.get("error", ""))))

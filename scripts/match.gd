@@ -671,6 +671,8 @@ func _cek_orang2() -> void:
 func _getar(p, halus: float, berat: float, lama: float) -> void:
 	if auto or hud == null:
 		return
+	if Settings.getar_hp and (p == null or p == human):
+		Input.vibrate_handheld(int(lama * 1000.0))
 	if p == null or p == human:
 		if hud.pakai_pad():
 			Pad.getar(hud.pad1.alat, halus, berat, lama)
@@ -3690,7 +3692,7 @@ func _update_camera(dt: float) -> void:
 	_cam_liat = _cam_liat.lerp(liat, 1.0 - exp(-dt * maxf(laju, laju_liat)))
 	_cam_fov = lerpf(_cam_fov, fov, k)
 	guncang = maxf(0.0, guncang - dt * 2.2)
-	var g := guncang * guncang * 0.16
+	var g := 0.0 if Settings.kurangi_gerak else guncang * guncang * 0.16
 	cam.global_position = _cam_pos + Vector3(sin(_t * 71.0), sin(_t * 83.0 + 1.0), 0.0) * g
 	cam.fov = _cam_fov
 	_sembunyikan_sisi()

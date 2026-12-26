@@ -7,6 +7,9 @@ func isi() -> void:
 	kepala("Atur", "Versi %s, buatan Bilhaqtech" % ProjectSettings.get_setting("application/config/version", ""))
 	tab(app.TAB_ATUR, 0, app.buka_atur)
 	var v := panel(Rect2(TEPI, 152, 690, 0), "", {}, 8)
+	pilihan(v, "Bahasa", ["Indonesia", "English"], Settings.bahasa, func(i: int) -> void:
+		Settings.bahasa = i
+		_simpan())
 	_baris(v, "Bantuan bidik", ["Penuh", "Sedang", "Manual"], "assist")
 	_baris(v, "Level komputer", Settings.LEVEL, "level")
 	# lima tombol selebar bawaan menyisakan labelnya sempit dan kolomnya

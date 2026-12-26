@@ -48,6 +48,7 @@ static func batas(tinggi := 0.0) -> float:
 
 ## Setelan yang sama untuk lapangan di belakang menu.
 static func menu(vp: Viewport) -> void:
+	Rupa.hemat_cpu = false   # hemat prosesor hanya untuk laga, menu tidak ikut menanggungnya
 	vp.scaling_3d_scale = batas()
 	vp.msaa_3d = msaa()
 

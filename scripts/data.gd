@@ -571,8 +571,8 @@ func hasil_latihan(jenis: String, skor: int, sulit: int) -> Dictionary:
 				m[k] = mini(99, int(m[k]) + tambah)
 		out["baris"].append("%s +%d untuk pemain inti" % [" dan ".join((L.JENIS[jenis]["naik"] as Array).map(func(x: String) -> String: return Skuad.MAMPU[x])), tambah])
 	koin += int(out["koin"])
+	out["xp"] = tambah_xp(10 + mini(60, skor * 3))   # XP dulu, baru simpan: dibunuh di papan hasil tidak menghilangkan XP
 	simpan()
-	out["xp"] = tambah_xp(10 + mini(60, skor * 3))
 	return out
 
 # ------------------------------------------------------------------ simpan dan muat

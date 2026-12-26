@@ -1510,7 +1510,8 @@ func langgar_kiper(gk, teks: String) -> void:
 
 ## Hitungan 4 detik untuk kiper yang dipegang orang; tiga angka terakhir terlihat di layar.
 func hitung_kiper(gk, dt: float) -> void:
-	if state != "play" or gk.stun > 0.0 or gk.siap or gk.global_position.x * attack_sign(gk.team) > 0.0:
+	# hitungan jalan juga saat bola mati bila bola di tangan, supaya tahan total tidak belasan detik
+	if not (state == "play" or state in ["setpiece", "ambil"] and ball.in_hands) or gk.stun > 0.0 or gk.siap or gk.global_position.x * attack_sign(gk.team) > 0.0:
 		return
 	var a := int(BATAS_KIPER - gk.hold_t)
 	gk.hold_t += dt

@@ -78,3 +78,16 @@ CREATE TABLE IF NOT EXISTS ranked_points (
   updated_at BIGINT NOT NULL,
   PRIMARY KEY (account_id, platform)
 );
+-- Menu online lanjutan dan panel admin satu pintu. Satu tabel fitur
+-- generik: riwayat laga, kotak hadiah, misi, turnamen, musim, dan
+-- cadangan username lama. Isi JSONB divalidasi server sebelum ditulis.
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS username_changed_at BIGINT;
+CREATE TABLE IF NOT EXISTS feature_rows (
+  kind TEXT NOT NULL,
+  id TEXT NOT NULL,
+  account_id TEXT REFERENCES accounts(id) ON DELETE CASCADE,
+  data JSONB NOT NULL,
+  updated_at BIGINT NOT NULL,
+  PRIMARY KEY (kind, id)
+);
+CREATE INDEX IF NOT EXISTS feature_rows_account_idx ON feature_rows(kind, account_id, updated_at DESC);

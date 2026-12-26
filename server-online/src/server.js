@@ -11,6 +11,7 @@ import { PgStore } from "./store-pg.js";
 import { acceptUpgrade } from "./ws.js";
 import { createMailer } from "./mailer.js";
 import { saringChat, kunciUlang } from "./filter.js";
+import { tanganiFitur, catatRiwayat } from "./fitur.js";
 
 const scryptAsync = promisify(scrypt);
 const sha256 = (s) => createHash("sha256").update(s).digest("hex");
@@ -207,6 +208,7 @@ export async function createApp(overrides = {}) {
   const casualQueue = []; // satu antrean lintas platform
   const casualMatches = new Map();
   const rankedReports = new Map(); // code -> {platform, pemain:[id,id], laporan:Map, selesai}
+  const casualReports = new Map(); // code -> laporan skor seru-seruan dua pemain
 
   function bumpFailure(key, max, windowMs) {
     const now = Date.now();
@@ -579,18 +581,66 @@ export async function createApp(overrides = {}) {
     const info = rankedReports.get(code);
     if (!info || info.selesai) return false;
     info.selesai = true;
+    const poinDelta = [];
     for (const id of info.pemain) {
       const lama = await store.getRanked(id, info.platform);
       const row = lama || { accountId: id, platform: info.platform, points: 1000,
         wins: 0, losses: 0, draws: 0, updatedAt: Date.now() };
-      if (pemenangId === null) { row.points += 5; row.draws++; }
-      else if (id === pemenangId) { row.points += 25; row.wins++; }
-      else { row.points = Math.max(0, row.points - 20); row.losses++; }
+      if (pemenangId === null) { row.points += 5; row.draws++; poinDelta.push(5); }
+      else if (id === pemenangId) { row.points += 25; row.wins++; poinDelta.push(25); }
+      else { const sebelum = row.points; row.points = Math.max(0, row.points - 20); row.losses++; poinDelta.push(row.points - sebelum); }
       row.updatedAt = Date.now();
       await store.putRanked(row);
     }
+    const pemain = [];
+    for (const id of info.pemain) {
+      const a = await store.getAccountById(id);
+      pemain.push({ id, username: a ? a.username : "", platform: info.platform });
+    }
+    await catatRiwayat(store, { code, mode: "ranked", pemain,
+      skor: info.skor || null, pemenangId, poin: poinDelta });
     return true;
   }
+  // Hasil seru-seruan dan ruang kode untuk riwayat: dua pemain wajib
+  // melaporkan skor yang sama dari sudut masing-masing.
+  async function laporanHasil(account, b) {
+    const code = typeof b.code === "string" ? b.code : "";
+    const room = rooms.get(code);
+    const skorSaya = Number(b.skorSaya), skorLawan = Number(b.skorLawan);
+    if (!room || !room.guest || room.mode === "ranked" ||
+        ![room.host.accountId, room.guest.accountId].includes(account.id))
+      return { ok: false, status: 404, error: "laga_tidak_ditemukan" };
+    if (![skorSaya, skorLawan].every((n) => Number.isInteger(n) && n >= 0 && n <= 99))
+      return { ok: false, status: 400, error: "skor_tidak_sah" };
+    let info = casualReports.get(code);
+    if (!info) {
+      info = { pemain: [room.host, room.guest].map((x) => ({
+        id: x.accountId, username: x.username, platform: x.platform })),
+        laporan: new Map(), selesai: false };
+      casualReports.set(code, info);
+    }
+    if (info.selesai) return { ok: true, status: "sudah_dicatat" };
+    const idx = info.pemain.findIndex((x) => x.id === account.id);
+    const skor = idx === 0 ? [skorSaya, skorLawan] : [skorLawan, skorSaya];
+    info.laporan.set(account.id, skor);
+    if (info.laporan.size < 2) return { ok: true, status: "menunggu_lawan" };
+    const nilai = [...info.laporan.values()];
+    if (nilai[0].join("-") !== nilai[1].join("-")) {
+      info.laporan.clear();
+      return { ok: false, status: 409, error: "hasil_beda" };
+    }
+    info.selesai = true;
+    const pemenangId = skor[0] === skor[1] ? null : info.pemain[skor[0] > skor[1] ? 0 : 1].id;
+    await catatRiwayat(store, { code, mode: "seru", pemain: info.pemain,
+      skor, pemenangId, poin: [0, 0] });
+    return { ok: true, status: "dicatat" };
+  }
+  const konteksFitur = (account, auth) => ({ store, mailer,
+    send: (...a) => { send(...a); return true; },
+    fail: (...a) => { fail(...a); return true; }, readBody,
+    account, auth, adminSah, profilRanked, tingkatRanked, validUsername,
+    pemainOnline: () => new Set([...chatConns].map((c) => c.accountId)).size,
+    platformAkun, laporanHasil, failureBlocked, bumpFailure });
 
   async function handle(req, res) {
     const url = new URL(req.url, "http://x");
@@ -619,6 +669,10 @@ export async function createApp(overrides = {}) {
           if (old && !old.emailVerified && old.createdAt + cfg.pendingTtlMs < Date.now())
             await store.deleteAccount(old.id);
         }
+        const cadangan = store.getFeature
+          ? await store.getFeature("username_reserve", username) : null;
+        if (cadangan && cadangan.data.sampai > Date.now())
+          return fail(res, 409, "username_atau_email_sudah_dipakai");
         const account = {
           id: randomBytes(16).toString("hex"), username, email,
           emailVerified: false, pinHash: await hashPin(b.pin),
@@ -722,6 +776,8 @@ export async function createApp(overrides = {}) {
           bumpFailure(ipKey(req) + ":admin", 10, cfg.loginWindowMs);
           return fail(res, 401, "admin_tidak_sah");
         }
+        if (path.startsWith("/v1/admin/game/"))
+          return tanganiFitur(konteksFitur(null, null), req, res, url);
         if (method === "GET" && path === "/v1/admin/reports") {
           await store.pruneReports(Date.now() - cfg.reportRetentionMs, cfg.reportMaxKeep);
           const reports = await store.listReports(100);
@@ -764,6 +820,9 @@ export async function createApp(overrides = {}) {
       const auth = await authAccount(req);
       if (!auth) return fail(res, 401, "belum_masuk");
       const { account } = auth;
+
+      const hasilFitur = await tanganiFitur(konteksFitur(account, auth), req, res, url);
+      if (hasilFitur !== null && hasilFitur !== undefined) return hasilFitur;
 
       if (method === "POST" && path === "/v1/auth/logout") {
         await store.deleteSession(auth.tokenHash);
@@ -1133,6 +1192,11 @@ export async function createApp(overrides = {}) {
             if (a && a.username === pemenangNama) pemenangId = id;
           }
           if (!pemenangId) return fail(res, 400, "pemenang_tidak_sah");
+        }
+        const skorSaya = Number(b.skorSaya), skorLawan = Number(b.skorLawan);
+        if ([skorSaya, skorLawan].every((n) => Number.isInteger(n) && n >= 0 && n <= 99)) {
+          const idx = info.pemain.indexOf(account.id);
+          info.skor = idx === 0 ? [skorSaya, skorLawan] : [skorLawan, skorSaya];
         }
         info.laporan.set(account.id, pemenangId);
         const nilai = [...info.laporan.values()];

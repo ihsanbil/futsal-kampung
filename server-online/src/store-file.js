@@ -7,12 +7,12 @@ import { dirname } from "node:path";
 export class FileStore {
   constructor(path) {
     this.path = path;
-    this.data = { accounts: [], sessions: [], saves: [], blocks: [], reports: [], friendships: [], ranked: [] };
+    this.data = { accounts: [], sessions: [], saves: [], blocks: [], reports: [], friendships: [], ranked: [], features: [] };
     this.queue = Promise.resolve();
   }
   async init() {
     try {
-      this.data = { accounts: [], sessions: [], saves: [], blocks: [], reports: [], friendships: [], ranked: [],
+      this.data = { accounts: [], sessions: [], saves: [], blocks: [], reports: [], friendships: [], ranked: [], features: [],
         ...JSON.parse(await readFile(this.path, "utf8")) };
     } catch (e) {
       if (e.code !== "ENOENT") throw e;
@@ -97,6 +97,7 @@ export class FileStore {
     this.data.friendships = this.data.friendships.filter(
       (f) => f.aId !== accountId && f.bId !== accountId);
     this.data.ranked = (this.data.ranked || []).filter((r) => r.accountId !== accountId);
+    this.data.features = (this.data.features || []).filter((r) => r.accountId !== accountId);
     await this.persist();
   }
   // Blokir pemain: berlaku chat global, chat ruang, dan gabung ruang.
@@ -172,5 +173,27 @@ export class FileStore {
     await this.persist();
     return row;
   }
+  async listFeatures(kind, accountId = null) {
+    return (this.data.features || []).filter((r) => r.kind === kind &&
+      (accountId === null || r.accountId === accountId))
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+  async getFeature(kind, id) {
+    return (this.data.features || []).find((r) => r.kind === kind && r.id === id) || null;
+  }
+  async putFeature(row) {
+    this.data.features = this.data.features || [];
+    const lama = await this.getFeature(row.kind, row.id);
+    if (lama) Object.assign(lama, row); else this.data.features.push(row);
+    await this.persist();
+    return row;
+  }
+  async deleteFeature(kind, id) {
+    const sebelum = (this.data.features || []).length;
+    this.data.features = (this.data.features || []).filter((r) => !(r.kind === kind && r.id === id));
+    if (this.data.features.length !== sebelum) await this.persist();
+    return this.data.features.length !== sebelum;
+  }
+  async countAccounts() { return this.data.accounts.filter((a) => a.emailVerified && !a.disabled).length; }
   async close() {}
 }

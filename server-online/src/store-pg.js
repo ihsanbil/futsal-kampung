@@ -17,6 +17,7 @@ const acct = (r) =>
     chatSevereCount: r.chat_severe_count || 0,
     chatLastMuteAt: r.chat_last_mute_at && Number(r.chat_last_mute_at),
     chatRestrictedUntil: r.chat_restricted_until && Number(r.chat_restricted_until),
+    usernameChangedAt: r.username_changed_at && Number(r.username_changed_at),
     createdAt: Number(r.created_at) };
 
 export class PgStore {
@@ -82,7 +83,8 @@ export class PgStore {
       chatRulesAcceptedAt: "chat_rules_accepted_at",
       chatMuteCount: "chat_mute_count", chatSevereCount: "chat_severe_count",
       chatLastMuteAt: "chat_last_mute_at",
-      chatRestrictedUntil: "chat_restricted_until" };
+      chatRestrictedUntil: "chat_restricted_until",
+      username: "username", usernameChangedAt: "username_changed_at" };
     const sets = [], vals = [id];
     for (const [k, v] of Object.entries(patch)) {
       if (!cols[k]) throw new Error("kolom tidak dikenal: " + k);
@@ -212,6 +214,34 @@ export class PgStore {
          updated_at=EXCLUDED.updated_at`,
       [row.accountId, row.platform, row.points, row.wins, row.losses, row.draws, row.updatedAt]);
     return row;
+  }
+  async listFeatures(kind, accountId = null) {
+    const r = accountId === null
+      ? await this.pool.query("SELECT * FROM feature_rows WHERE kind=$1 ORDER BY updated_at DESC", [kind])
+      : await this.pool.query("SELECT * FROM feature_rows WHERE kind=$1 AND account_id=$2 ORDER BY updated_at DESC", [kind, accountId]);
+    return r.rows.map((x) => ({ kind: x.kind, id: x.id, accountId: x.account_id,
+      data: x.data, updatedAt: Number(x.updated_at) }));
+  }
+  async getFeature(kind, id) {
+    const r = await this.pool.query("SELECT * FROM feature_rows WHERE kind=$1 AND id=$2", [kind, id]);
+    const x = r.rows[0];
+    return x && { kind: x.kind, id: x.id, accountId: x.account_id, data: x.data, updatedAt: Number(x.updated_at) };
+  }
+  async putFeature(row) {
+    await this.pool.query(
+      `INSERT INTO feature_rows(kind,id,account_id,data,updated_at) VALUES($1,$2,$3,$4,$5)
+       ON CONFLICT(kind,id) DO UPDATE SET account_id=EXCLUDED.account_id,
+         data=EXCLUDED.data, updated_at=EXCLUDED.updated_at`,
+      [row.kind, row.id, row.accountId || null, JSON.stringify(row.data), row.updatedAt]);
+    return row;
+  }
+  async deleteFeature(kind, id) {
+    const r = await this.pool.query("DELETE FROM feature_rows WHERE kind=$1 AND id=$2", [kind, id]);
+    return r.rowCount > 0;
+  }
+  async countAccounts() {
+    const r = await this.pool.query("SELECT COUNT(*)::int AS n FROM accounts WHERE email_verified AND NOT disabled");
+    return r.rows[0].n;
   }
   async close() {
     if (this.pool) await this.pool.end();

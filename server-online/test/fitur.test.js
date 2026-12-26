@@ -1,0 +1,131 @@
+// Menu online lanjutan dan panel admin satu pintu: riwayat, profil,
+// statistik, kotak hadiah, misi, turnamen, musim, unduh data, ganti
+// username, dan kendali admin hanya lewat token server.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createApp } from "../src/server.js";
+import { FileStore } from "../src/store-file.js";
+import { CaptureMailer } from "../src/mailer.js";
+
+let app, base, mailer, a, b;
+const PIN = "84729163";
+const ADMIN = "token-admin-uji-panjang";
+async function api(path, { method = "GET", token, body } = {}) {
+  const res = await fetch(base + path, { method,
+    headers: { "content-type": "application/json",
+      ...(token ? { authorization: "Bearer " + token } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body) });
+  return { status: res.status, json: await res.json().catch(() => null) };
+}
+async function daftar(username) {
+  const email = username + "@uji.example";
+  assert.equal((await api("/v1/auth/register", { method: "POST",
+    body: { username, email, pin: PIN } })).status, 201);
+  const mail = [...mailer.sent].reverse().find((m) => m.to === email);
+  const code = mail.text.match(/\b([0-9]{6})\b/)[1];
+  const ver = await api("/v1/auth/verify", { method: "POST",
+    body: { username, code, platform: "mobile" } });
+  assert.equal(ver.status, 200);
+  return ver.json.sessionToken;
+}
+before(async () => {
+  const dir = await mkdtemp(join(tmpdir(), "futsal27-fitur-"));
+  mailer = new CaptureMailer();
+  app = await createApp({ port: 0, host: "127.0.0.1", adminToken: ADMIN,
+    store: new FileStore(join(dir, "db.json")), mailer, resendCooldownMs: 0 });
+  base = "http://127.0.0.1:" + (await app.listen()).port;
+  a = await daftar("fitur_a");
+  b = await daftar("fitur_b");
+});
+after(async () => { await app.close(); });
+
+test("riwayat seru-seruan dicatat sesudah dua laporan skor sama", async () => {
+  let r = await api("/v1/casual/queue", { method: "POST", token: a, body: { action: "join" } });
+  r = await api("/v1/casual/queue", { method: "POST", token: b, body: { action: "join" } });
+  const code = r.json.code;
+  r = await api("/v1/matches/result", { method: "POST", token: b,
+    body: { code, skorSaya: 1, skorLawan: 3 } });
+  assert.equal(r.json.status, "menunggu_lawan");
+  r = await api("/v1/matches/result", { method: "POST", token: a,
+    body: { code, skorSaya: 3, skorLawan: 1 } });
+  assert.equal(r.json.status, "dicatat");
+  r = await api("/v1/history", { token: a });
+  assert.equal(r.json.riwayat[0].hasil, "menang");
+  assert.equal(r.json.riwayat[0].skorSaya, 3);
+  r = await api("/v1/me/stats", { token: a });
+  assert.equal(r.json.statistik.gol, 3);
+  assert.equal(r.json.statistik.lagaOnline, 1);
+  r = await api("/v1/profile/fitur_b", { token: a });
+  assert.equal(r.json.username, "fitur_b");
+  assert.equal(r.json.email, undefined, "email tidak tampil ke pemain lain");
+});
+
+test("misi harian dan kotak hadiah", async () => {
+  let r = await api("/v1/missions", { token: a });
+  const misi = r.json.misi.find((m) => m.id === "gol-3");
+  assert.equal(misi.selesai, true);
+  r = await api("/v1/missions/claim", { method: "POST", token: a, body: { id: "gol-3" } });
+  assert.equal(r.status, 200);
+  r = await api("/v1/rewards", { token: a });
+  assert.equal(r.json.belumDiambil, 1);
+  const id = r.json.hadiah[0].id;
+  r = await api("/v1/rewards/claim", { method: "POST", token: a, body: { id } });
+  assert.equal(r.json.koin, 150);
+  r = await api("/v1/rewards/claim", { method: "POST", token: a, body: { id } });
+  assert.equal(r.status, 409, "hadiah tidak bisa diambil dua kali");
+});
+
+test("admin: gambaran, hadiah, misi, musim, turnamen", async () => {
+  let r = await api("/v1/admin/game/overview", { token: a });
+  assert.equal(r.status, 401, "token pemain bukan token admin");
+  r = await api("/v1/admin/game/overview", { token: ADMIN });
+  assert.equal(r.json.akunTerdaftar, 2);
+  assert.ok(Array.isArray(r.json.leaderboard.mobile));
+  assert.ok(r.json.riwayat.length >= 2);
+  r = await api("/v1/admin/game/reward", { method: "POST", token: ADMIN,
+    body: { username: "fitur_a", judul: "Hadiah uji", koin: 77 } });
+  assert.equal(r.status, 200);
+  r = await api("/v1/rewards", { token: a });
+  assert.ok(r.json.hadiah.some((h) => h.judul === "Hadiah uji"));
+  r = await api("/v1/admin/game/missions", { method: "POST", token: ADMIN,
+    body: { misi: [{ id: "main-1", judul: "Main sekali", target: 1, jenis: "laga", koin: 10 }] } });
+  assert.equal(r.status, 200);
+  const kini = Date.now();
+  r = await api("/v1/admin/game/season", { method: "POST", token: ADMIN,
+    body: { id: "musim-uji", nama: "Musim Uji", mulai: kini - 86400e3, selesai: kini + 86400e3 } });
+  assert.equal(r.json.musim.nama, "Musim Uji");
+  r = await api("/v1/season", { token: a });
+  assert.equal(r.json.musim.id, "musim-uji");
+  r = await api("/v1/admin/game/tournament", { method: "POST", token: ADMIN,
+    body: { id: "turnamen-uji", nama: "Turnamen Uji", mulai: kini + 86400e3, hadiahKoin: 500 } });
+  assert.equal(r.json.turnamen.status, "daftar");
+  r = await api("/v1/tournaments/join", { method: "POST", token: a, body: { id: "turnamen-uji" } });
+  assert.equal(r.json.turnamen.terdaftar, true);
+  assert.equal(r.json.turnamen.jumlahPeserta, 1);
+  r = await api("/v1/admin/game/tournament/delete", { method: "POST", token: ADMIN,
+    body: { id: "turnamen-uji" } });
+  assert.equal(r.status, 200);
+});
+
+test("unduh data ke email dan ganti username sekali per 30 hari", async () => {
+  let r = await api("/v1/account/data-export", { method: "POST", token: a, body: {} });
+  assert.equal(r.status, 200);
+  const surat = [...mailer.sent].reverse()
+    .find((m) => m.subject.includes("Salinan data"));
+  assert.ok(surat && surat.text.includes("fitur_a"));
+  r = await api("/v1/account/username", { method: "POST", token: a,
+    body: { username: "fitur_a_baru" } });
+  assert.equal(r.json.username, "fitur_a_baru");
+  r = await api("/v1/account/username", { method: "POST", token: a,
+    body: { username: "fitur_a_lagi" } });
+  assert.equal(r.status, 409, "ganti lagi ditahan 30 hari");
+  r = await api("/v1/auth/register", { method: "POST",
+    body: { username: "fitur_a", email: "lain@uji.example", pin: PIN } });
+  assert.equal(r.status, 409, "username lama dicadangkan");
+  r = await api("/v1/account/username", { method: "POST", token: b,
+    body: { username: "anjing_keren" } });
+  assert.equal(r.status, 400, "saringan kata kasar berlaku");
+});

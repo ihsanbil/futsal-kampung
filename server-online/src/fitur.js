@@ -1,0 +1,353 @@
+// Menu online lanjutan FUTSAL 27 dan kendali panel admin satu pintu:
+// riwayat laga, profil pemain, statistik, kotak hadiah, misi harian
+// online, turnamen terjadwal, musim ranked, unduh data akun, dan ganti
+// username. Semua tindakan admin hanya lewat token server, tidak pernah
+// lewat klien pemain. Email pemain tidak dikirim ke pemain lain dan
+// tidak tampil utuh di panel admin.
+import { randomBytes } from "node:crypto";
+import { saringChat } from "./filter.js";
+
+const idBaru = () => randomBytes(8).toString("hex");
+const teks = (v, maks) => typeof v === "string" ? v.trim().slice(0, maks) : "";
+const angka = (v, lo, hi, bawaan = 0) =>
+  Number.isFinite(Number(v)) ? Math.max(lo, Math.min(hi, Math.round(Number(v)))) : bawaan;
+const tanggal = (v, bawaan) => {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? n : bawaan;
+};
+export const hariIni = (kini = Date.now()) =>
+  new Date(kini + 7 * 3600 * 1000).toISOString().slice(0, 10); // WIB
+
+export function musimBawaan(kini = Date.now()) {
+  const d = new Date(kini + 7 * 3600 * 1000);
+  const mulai = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) - 7 * 3600 * 1000;
+  const selesai = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - 7 * 3600 * 1000;
+  return { id: "musim-" + hariIni(mulai).slice(0, 7),
+    nama: "Musim " + hariIni(mulai).slice(0, 7), mulai, selesai,
+    hadiah: [ { tingkat: "Nusantara", koin: 5000 }, { tingkat: "Kota", koin: 3000 },
+      { tingkat: "Kecamatan", koin: 2000 }, { tingkat: "Kampung", koin: 1000 },
+      { tingkat: "Gang", koin: 500 } ] };
+}
+export function misiBawaan() {
+  return [
+    { id: "main-1", judul: "Main online sekali", target: 1, jenis: "laga", koin: 100 },
+    { id: "menang-1", judul: "Menang online sekali", target: 1, jenis: "menang", koin: 200 },
+    { id: "gol-3", judul: "Cetak 3 gol online", target: 3, jenis: "gol", koin: 150 },
+  ];
+}
+export function baganTurnamen(peserta) {
+  const pasangan = [];
+  for (let i = 0; i + 1 < peserta.length; i += 2)
+    pasangan.push({ kiri: peserta[i], kanan: peserta[i + 1] });
+  if (peserta.length % 2 === 1)
+    pasangan.push({ kiri: peserta[peserta.length - 1], kanan: null, bye: true });
+  return pasangan;
+}
+
+export async function catatRiwayat(store, { code, mode, pemain, skor, pemenangId, poin }) {
+  // pemain: [{id, username, platform}], skor sejajar urutan pemain.
+  const kini = Date.now();
+  for (let i = 0; i < pemain.length; i++) {
+    const saya = pemain[i], lawan = pemain[1 - i];
+    const hasil = pemenangId === null ? "seri" : pemenangId === saya.id ? "menang" : "kalah";
+    await store.putFeature({ kind: "history", id: code + ":" + saya.id,
+      accountId: saya.id, updatedAt: kini,
+      data: { code, mode, lawan: lawan.username, platformLawan: lawan.platform,
+        platform: saya.platform, skorSaya: skor ? skor[i] : null,
+        skorLawan: skor ? skor[1 - i] : null, hasil,
+        poin: poin ? poin[i] : 0, waktu: kini } });
+  }
+}
+
+async function statistik(store, accountId) {
+  const riwayat = await store.listFeatures("history", accountId);
+  let gol = 0, menang = 0, kalah = 0, seri = 0;
+  for (const r of riwayat) {
+    gol += Number(r.data.skorSaya || 0);
+    if (r.data.hasil === "menang") menang++;
+    else if (r.data.hasil === "kalah") kalah++;
+    else seri++;
+  }
+  return { lagaOnline: riwayat.length, gol, menang, kalah, seri };
+}
+
+export async function tanganiFitur(ctx, req, res, url) {
+  const { store, mailer, send, fail, readBody, account, auth, adminSah,
+    profilRanked, tingkatRanked, validUsername, pemainOnline, platformAkun,
+    laporanHasil } = ctx;
+  const path = url.pathname, method = req.method, kini = Date.now();
+
+  // ---------------------------------------------------------- admin
+  if (path.startsWith("/v1/admin/game/")) {
+    if (!adminSah(req)) return fail(res, 404, "tidak_ditemukan");
+    if (method === "GET" && path === "/v1/admin/game/overview") {
+      const papan = {};
+      for (const plat of ["mobile", "pc"]) {
+        const baris = [];
+        for (const r of await store.listRanked(plat)) {
+          const a = await store.getAccountById(r.accountId);
+          if (a && a.emailVerified && !a.disabled)
+            baris.push({ username: a.username, platform: plat, poin: r.points,
+              tingkat: tingkatRanked(r.points), menang: r.wins, kalah: r.losses, seri: r.draws });
+        }
+        papan[plat] = baris.sort((x, y) => y.poin - x.poin).slice(0, 50);
+      }
+      const riwayat = (await store.listFeatures("history")).slice(0, 100)
+        .map((r) => ({ ...r.data }));
+      return send(res, 200, { ok: true, pemainOnline: pemainOnline(),
+        akunTerdaftar: await store.countAccounts(), leaderboard: papan,
+        riwayat, musim: await musimKini(store, kini),
+        turnamen: await daftarTurnamen(store, kini),
+        misi: await misiKini(store) });
+    }
+    const b = method === "POST" ? await readBody(req, 16384) : {};
+    if (method === "POST" && path === "/v1/admin/game/season") {
+      const musim = { id: teks(b.id, 40) || musimBawaan(kini).id,
+        nama: teks(b.nama, 60) || "Musim ranked",
+        mulai: tanggal(b.mulai, kini), selesai: tanggal(b.selesai, kini + 30 * 86400e3),
+        hadiah: Array.isArray(b.hadiah) ? b.hadiah.slice(0, 10).map((h) => ({
+          tingkat: teks(h.tingkat, 30), koin: angka(h.koin, 0, 100000) }))
+          : musimBawaan(kini).hadiah };
+      if (musim.selesai <= musim.mulai) return fail(res, 422, "tanggal_tidak_sah");
+      await store.putFeature({ kind: "season", id: "kini", accountId: null,
+        data: musim, updatedAt: kini });
+      return send(res, 200, { ok: true, musim });
+    }
+    if (method === "POST" && path === "/v1/admin/game/tournament") {
+      const t = { id: teks(b.id, 40) || "turnamen-" + idBaru(),
+        nama: teks(b.nama, 60) || "Turnamen online",
+        mulai: tanggal(b.mulai, kini + 86400e3),
+        platform: b.platform === "pc" ? "pc" : b.platform === "mobile" ? "mobile" : "semua",
+        hadiahKoin: angka(b.hadiahKoin, 0, 100000, 1000), peserta: [] };
+      const lama = await store.getFeature("tournament", t.id);
+      if (lama) t.peserta = lama.data.peserta || [];
+      await store.putFeature({ kind: "tournament", id: t.id, accountId: null,
+        data: t, updatedAt: kini });
+      return send(res, 200, { ok: true, turnamen: bentukTurnamen(t, kini) });
+    }
+    if (method === "POST" && path === "/v1/admin/game/tournament/delete") {
+      await store.deleteFeature("tournament", teks(b.id, 60));
+      return send(res, 200, { ok: true });
+    }
+    if (method === "POST" && path === "/v1/admin/game/reward") {
+      const username = teks(b.username, 30).toLowerCase();
+      const target = validUsername(username) ? await store.getAccountByUsername(username) : null;
+      if (!target || !target.emailVerified) return fail(res, 404, "pemain_tidak_ditemukan");
+      const hadiah = { id: idBaru(), judul: teks(b.judul, 60) || "Hadiah dari HAQ Studio",
+        isi: teks(b.isi, 300), koin: angka(b.koin, 0, 100000),
+        waktu: kini, diambil: false };
+      await store.putFeature({ kind: "reward", id: hadiah.id,
+        accountId: target.id, data: hadiah, updatedAt: kini });
+      return send(res, 200, { ok: true, hadiah });
+    }
+    if (method === "POST" && path === "/v1/admin/game/missions") {
+      if (!Array.isArray(b.misi) || b.misi.length > 10)
+        return fail(res, 422, "misi_tidak_sah");
+      const misi = b.misi.map((m, i) => ({ id: teks(m.id, 30) || "misi-" + i,
+        judul: teks(m.judul, 60), target: angka(m.target, 1, 100, 1),
+        jenis: ["laga", "menang", "gol"].includes(m.jenis) ? m.jenis : "laga",
+        koin: angka(m.koin, 0, 10000, 100) })).filter((m) => m.judul);
+      await store.putFeature({ kind: "missions", id: "kini", accountId: null,
+        data: { misi }, updatedAt: kini });
+      return send(res, 200, { ok: true, misi });
+    }
+    return fail(res, 404, "tidak_ditemukan");
+  }
+
+  // ---------------------------------------------------------- pemain
+  if (method === "GET" && path === "/v1/history") {
+    const riwayat = (await store.listFeatures("history", account.id))
+      .slice(0, 50).map((r) => r.data);
+    return send(res, 200, { ok: true, riwayat });
+  }
+  if (method === "POST" && path === "/v1/matches/result") {
+    // Hasil seru-seruan dan ruang kode: dua pemain melaporkan skor yang
+    // sama, baru riwayat dicatat. Ranked memakai /v1/ranked/result.
+    const b = await readBody(req, 4096);
+    const hasil = await laporanHasil(account, b);
+    if (!hasil.ok) return fail(res, hasil.status || 400, hasil.error);
+    return send(res, 200, { ok: true, status: hasil.status });
+  }
+  if (method === "GET" && path.startsWith("/v1/profile/")) {
+    const username = decodeURIComponent(path.slice(12)).toLowerCase();
+    const target = validUsername(username) ? await store.getAccountByUsername(username) : null;
+    if (!target || !target.emailVerified || target.disabled)
+      return fail(res, 404, "pemain_tidak_ditemukan");
+    return send(res, 200, { ok: true, username: target.username,
+      online: !!platformAkun(target.id), platform: platformAkun(target.id),
+      ranked: { mobile: await profilRanked(target.id, "mobile"),
+        pc: await profilRanked(target.id, "pc") },
+      statistik: await statistik(store, target.id),
+      sejak: target.createdAt });
+  }
+  if (method === "GET" && path === "/v1/me/stats")
+    return send(res, 200, { ok: true, username: account.username,
+      platform: auth.platform, statistik: await statistik(store, account.id),
+      ranked: await profilRanked(account.id, auth.platform),
+      musim: await musimKini(store, kini) });
+  if (method === "GET" && path === "/v1/rewards") {
+    const hadiah = (await store.listFeatures("reward", account.id))
+      .map((r) => r.data);
+    return send(res, 200, { ok: true, hadiah,
+      belumDiambil: hadiah.filter((h) => !h.diambil).length });
+  }
+  if (method === "POST" && path === "/v1/rewards/claim") {
+    const b = await readBody(req, 4096);
+    const row = await store.getFeature("reward", teks(b.id, 60));
+    if (!row || row.accountId !== account.id) return fail(res, 404, "hadiah_tidak_ditemukan");
+    if (row.data.diambil) return fail(res, 409, "hadiah_sudah_diambil");
+    row.data = { ...row.data, diambil: true, diambilPada: kini };
+    await store.putFeature({ ...row, updatedAt: kini });
+    return send(res, 200, { ok: true, koin: row.data.koin || 0, hadiah: row.data });
+  }
+  if (method === "GET" && path === "/v1/missions") {
+    const misi = await misiKini(store);
+    const hari = hariIni(kini);
+    const riwayatHari = (await store.listFeatures("history", account.id))
+      .filter((r) => hariIni(r.data.waktu) === hari);
+    const progres = { laga: riwayatHari.length,
+      menang: riwayatHari.filter((r) => r.data.hasil === "menang").length,
+      gol: riwayatHari.reduce((n, r) => n + Number(r.data.skorSaya || 0), 0) };
+    const klaim = new Set((await store.listFeatures("mission_claim", account.id))
+      .filter((r) => r.data.hari === hari).map((r) => r.data.misiId));
+    return send(res, 200, { ok: true, hari, misi: misi.map((m) => ({
+      ...m, progres: Math.min(progres[m.jenis] || 0, m.target),
+      selesai: (progres[m.jenis] || 0) >= m.target, diambil: klaim.has(m.id) })) });
+  }
+  if (method === "POST" && path === "/v1/missions/claim") {
+    const b = await readBody(req, 4096);
+    const misi = (await misiKini(store)).find((m) => m.id === b.id);
+    if (!misi) return fail(res, 404, "misi_tidak_ditemukan");
+    const hari = hariIni(kini);
+    const kunci = account.id + ":" + hari + ":" + misi.id;
+    if (await store.getFeature("mission_claim", kunci))
+      return fail(res, 409, "hadiah_sudah_diambil");
+    const riwayatHari = (await store.listFeatures("history", account.id))
+      .filter((r) => hariIni(r.data.waktu) === hari);
+    const nilai = misi.jenis === "menang"
+      ? riwayatHari.filter((r) => r.data.hasil === "menang").length
+      : misi.jenis === "gol"
+        ? riwayatHari.reduce((n, r) => n + Number(r.data.skorSaya || 0), 0)
+        : riwayatHari.length;
+    if (nilai < misi.target) return fail(res, 409, "misi_belum_selesai");
+    await store.putFeature({ kind: "mission_claim", id: kunci,
+      accountId: account.id, data: { hari, misiId: misi.id }, updatedAt: kini });
+    const hadiah = { id: idBaru(), judul: "Misi harian: " + misi.judul,
+      isi: "Hadiah misi online hari ini.", koin: misi.koin, waktu: kini, diambil: false };
+    await store.putFeature({ kind: "reward", id: hadiah.id,
+      accountId: account.id, data: hadiah, updatedAt: kini });
+    return send(res, 200, { ok: true, hadiah });
+  }
+  if (method === "GET" && path === "/v1/tournaments")
+    return send(res, 200, { ok: true, turnamen: await daftarTurnamen(store, kini, account.username) });
+  if (method === "POST" && path === "/v1/tournaments/join") {
+    const b = await readBody(req, 4096);
+    const row = await store.getFeature("tournament", teks(b.id, 60));
+    if (!row) return fail(res, 404, "turnamen_tidak_ditemukan");
+    const t = row.data;
+    if (t.platform !== "semua" && t.platform !== auth.platform)
+      return fail(res, 403, "platform_tidak_sesuai");
+    if (kini >= t.mulai) return fail(res, 409, "pendaftaran_tutup");
+    t.peserta = t.peserta || [];
+    if (!t.peserta.includes(account.username)) {
+      if (t.peserta.length >= 64) return fail(res, 409, "turnamen_penuh");
+      t.peserta.push(account.username);
+      await store.putFeature({ ...row, data: t, updatedAt: kini });
+    }
+    return send(res, 200, { ok: true, turnamen: bentukTurnamen(t, kini, account.username) });
+  }
+  if (method === "GET" && path === "/v1/season") {
+    const musim = await musimKini(store, kini);
+    const profil = await profilRanked(account.id, auth.platform);
+    const hadiah = (musim.hadiah || []).find((h) => h.tingkat === profil.tingkat);
+    return send(res, 200, { ok: true, musim, profil,
+      hadiahSaya: hadiah ? hadiah.koin : 0,
+      bisaKlaim: kini >= musim.selesai });
+  }
+  if (method === "POST" && path === "/v1/season/claim") {
+    const musim = await musimKini(store, kini);
+    if (kini < musim.selesai) return fail(res, 409, "musim_belum_selesai");
+    const kunci = account.id + ":" + musim.id + ":" + auth.platform;
+    if (await store.getFeature("season_claim", kunci))
+      return fail(res, 409, "hadiah_sudah_diambil");
+    const profil = await profilRanked(account.id, auth.platform);
+    const hadiah = (musim.hadiah || []).find((h) => h.tingkat === profil.tingkat);
+    await store.putFeature({ kind: "season_claim", id: kunci,
+      accountId: account.id, data: { musim: musim.id }, updatedAt: kini });
+    const kotak = { id: idBaru(), judul: "Hadiah " + musim.nama,
+      isi: "Tingkat " + profil.tingkat + " di " + musim.nama + ".",
+      koin: hadiah ? hadiah.koin : 0, waktu: kini, diambil: false };
+    await store.putFeature({ kind: "reward", id: kotak.id,
+      accountId: account.id, data: kotak, updatedAt: kini });
+    return send(res, 200, { ok: true, hadiah: kotak });
+  }
+  if (method === "POST" && path === "/v1/account/data-export") {
+    const kunci = "export:" + account.id;
+    if (ctx.failureBlocked(kunci, 3)) return fail(res, 429, "terlalu_banyak_percobaan");
+    ctx.bumpFailure(kunci, 3, 86400e3);
+    const save = await store.getSave(account.id);
+    const data = { username: account.username, email: account.email,
+      terdaftarPada: new Date(account.createdAt).toISOString(),
+      statistik: await statistik(store, account.id),
+      ranked: { mobile: await profilRanked(account.id, "mobile"),
+        pc: await profilRanked(account.id, "pc") },
+      riwayat: (await store.listFeatures("history", account.id)).map((r) => r.data),
+      hadiah: (await store.listFeatures("reward", account.id)).map((r) => r.data),
+      saveVersi: save ? save.version : 0, save: save ? save.save : null };
+    const terkirim = await mailer.send({ to: account.email,
+      subject: "Salinan data akun FUTSAL 27 kamu",
+      text: "Halo " + account.username + ",\n\nIni salinan data akun FUTSAL 27 yang kamu minta:\n\n" +
+        JSON.stringify(data, null, 2) +
+        "\n\nBila kamu tidak meminta ini, segera ganti PIN akunmu." })
+      .catch(() => false);
+    if (!terkirim) return fail(res, 503, "surat_gagal");
+    return send(res, 200, { ok: true });
+  }
+  if (method === "POST" && path === "/v1/account/username") {
+    const b = await readBody(req, 4096);
+    const baru = teks(b.username, 30).toLowerCase();
+    if (!validUsername(baru) || !saringChat(baru.replaceAll("_", " ")).ok)
+      return fail(res, 400, "username_tidak_sah");
+    if (baru === account.username) return send(res, 200, { ok: true, username: baru });
+    const jeda = 30 * 86400e3;
+    if (account.usernameChangedAt && kini - account.usernameChangedAt < jeda)
+      return fail(res, 409, "username_baru_diganti",
+        { bisaLagiPada: account.usernameChangedAt + jeda });
+    if (await store.getAccountByUsername(baru))
+      return fail(res, 409, "username_dipakai");
+    const cadangan = await store.getFeature("username_reserve", baru);
+    if (cadangan && cadangan.data.sampai > kini && cadangan.accountId !== account.id)
+      return fail(res, 409, "username_dipakai");
+    const lama = account.username;
+    await store.putFeature({ kind: "username_reserve", id: lama,
+      accountId: account.id, data: { sampai: kini + jeda }, updatedAt: kini });
+    await store.updateAccount(account.id,
+      { username: baru, usernameChangedAt: kini });
+    return send(res, 200, { ok: true, username: baru, usernameLama: lama,
+      lamaDicadangkanSampai: kini + jeda });
+  }
+  return null; // bukan jalur fitur, lanjutkan penanganan server utama
+}
+
+async function musimKini(store, kini) {
+  const row = await store.getFeature("season", "kini");
+  return row ? row.data : musimBawaan(kini);
+}
+async function misiKini(store) {
+  const row = await store.getFeature("missions", "kini");
+  return row && Array.isArray(row.data.misi) && row.data.misi.length
+    ? row.data.misi : misiBawaan();
+}
+function bentukTurnamen(t, kini, username = "") {
+  const peserta = t.peserta || [];
+  const status = kini < t.mulai ? "daftar"
+    : peserta.length < 4 ? "ditunda" : "berjalan";
+  return { ...t, peserta, jumlahPeserta: peserta.length, status,
+    terdaftar: username ? peserta.includes(username) : false,
+    bagan: status === "berjalan" ? baganTurnamen(peserta) : [] };
+}
+async function daftarTurnamen(store, kini, username = "") {
+  return (await store.listFeatures("tournament"))
+    .map((r) => bentukTurnamen(r.data, kini, username))
+    .sort((a, b) => a.mulai - b.mulai);
+}

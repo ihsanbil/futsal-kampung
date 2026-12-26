@@ -520,12 +520,18 @@ func _hasil_babak(res: Dictionary, i: int) -> Dictionary:
 	var s: Array = res["skor"]
 	var b: Dictionary = Jenjang.BABAK[i]
 	var dapat := Jenjang.nilai(i, s, res["stats"])
+	# yang baru harus dicatat sebelum hasil_babak menumpuknya ke simpanan
+	var baru := [false, false, false]
+	for k in 3:
+		baru[k] = bool(dapat[k]) and not Data.bintang_ke(i, k)
 	var koin := Data.hasil_babak(i, dapat)
 	if true in dapat:      # satu bintang mana pun cukup untuk lanjut
 		_babak = mini(i + 1, Jenjang.BABAK.size() - 1)
+	# panel hasil menyalakan bintang yang dimiliki babak ini sesudah laga,
+	# sama persis dengan peta; yang baru didapat di laga ini ditandai sendiri
 	var isi := []
 	for k in 3:
-		isi.append([Jenjang.teks(b["syarat"][k]), dapat[k]])
+		isi.append([Jenjang.teks(b["syarat"][k]), Data.bintang_ke(i, k), baru[k]])
 	return {"judul": "Lulus!" if true in dapat else "Gagal", "baris": ["%s   %d - %d" % [b["nama"], int(s[0]), int(s[1])]], "koin": koin, "xp": xp, "bintang": isi, "runtun": Data.runtun}
 
 # ------------------------------------------------------------------ karier pemain

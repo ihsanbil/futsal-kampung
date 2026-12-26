@@ -170,6 +170,19 @@ func _tes_jenjang() -> bool:
 	var h3: int = Data.hasil_babak(0, [true, true, true])
 	if h1 != 2 * J.hadiah_bintang(0) or h2 != 0 or h3 != J.hadiah_bintang(0) or Data.bintang_babak(0) != 3 or not Data.babak_terbuka(1):
 		salah = "hadiah bintang salah: %d %d %d" % [h1, h2, h3]
+	# identitas bintang: babak 2 dapat bintang ketiga saja dulu, lalu bintang
+	# pertama di laga berikutnya; keduanya menumpuk, yang kedua tetap kosong,
+	# babak berikutnya terbuka dari bintang ketiga saja, dan mengulang syarat
+	# yang sudah dimiliki tidak membayar koin lagi
+	var k1: int = Data.hasil_babak(1, [false, false, true])
+	var buka_dari_ketiga := Data.babak_terbuka(2)
+	var k2: int = Data.hasil_babak(1, [true, false, false])
+	var k3: int = Data.hasil_babak(1, [true, false, true])
+	if k1 != J.hadiah_bintang(1) or k2 != J.hadiah_bintang(1) or k3 != 0 or not buka_dari_ketiga \
+			or Data.mask_bintang(1) != 0b101 or not Data.bintang_ke(1, 0) or Data.bintang_ke(1, 1) \
+			or not Data.bintang_ke(1, 2) or Data.bintang_babak(1) != 2 or Data.total_bintang() != 5 \
+			or Data.koin != 3 * J.hadiah_bintang(0) + 2 * J.hadiah_bintang(1):
+		salah = "bintang ketiga lalu pertama tidak menumpuk: koin %d %d %d mask %d total %d" % [k1, k2, k3, Data.mask_bintang(1), Data.total_bintang()]
 	for b in J.BABAK:
 		for s in b["syarat"]:
 			if J.teks(s) == "" or not Data.GAYA.has(b["gaya"]):
@@ -181,8 +194,9 @@ func _tes_jenjang() -> bool:
 	Data.jurus = []
 	Data.bintang = {}
 	Data.muat()
-	if Data.level != J.LEVEL_MAKS or Data.jurus != ["kilat"] or Data.bintang_babak(0) != 3:
-		salah = "level, jurus, atau bintang hilang setelah disimpan"
+	if Data.level != J.LEVEL_MAKS or Data.jurus != ["kilat"] or Data.bintang_babak(0) != 3 \
+			or Data.mask_bintang(1) != 0b101 or not Data.bintang_ke(1, 2) or Data.bintang_ke(1, 1):
+		salah = "level, jurus, atau identitas bintang hilang setelah disimpan: mask babak 2 %d" % Data.mask_bintang(1)
 	Data.level = simpanan[0]
 	Data.xp = simpanan[1]
 	Data.koin = simpanan[2]

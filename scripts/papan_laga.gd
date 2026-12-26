@@ -593,10 +593,13 @@ func _hadiah(r: Rect2) -> Control:
 		b.add_child(tulisan("koin", 18, UI.SAMAR))
 		v.add_child(b)
 	if info.has("bintang"):
+		# it = [syarat, bintang dimiliki babak ini, baru didapat di laga ini]
 		for it in info["bintang"]:
 			var b := baris(10)
 			b.add_child(UI.icon("bintang", 34, UI.EMAS if it[1] else UI.GARIS))
 			b.add_child(paragraf(it[0], 17, UI.KAIN if it[1] else UI.SAMAR))
+			if it.size() > 2 and bool(it[2]):
+				b.add_child(tulisan("baru", 15, UI.EMAS, true))
 			v.add_child(b)
 	if int(info.get("runtun", 0)) > 1:
 		var b := PanelContainer.new()

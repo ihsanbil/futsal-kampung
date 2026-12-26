@@ -4,11 +4,17 @@ extends Node
 
 const PATH := "user://simpan.json"
 ## Nomor versi format simpanan. Simpanan lama tanpa nomor ini dianggap versi 0
-## dan tetap dibaca apa adanya, karena semua isinya memang sudah dibaca dengan
-## nilai bawaan kalau tidak ada; simpanan berikutnya menulis versi ini.
+## dan tetap dibaca, karena semua isinya memang sudah dibaca dengan nilai
+## bawaan kalau tidak ada; simpanan berikutnya menulis versi ini.
+## Versi 2: "bintang" menyimpan bitmask tiga bintang per babak (bit k untuk
+## syarat ke-k), bukan lagi jumlahnya. Simpanan versi 0 dan 1 hanya menyimpan
+## jumlah n, jadi identitas bintangnya sudah hilang; saat dimuat, n dimigrasi
+## menjadi n bintang pertama (1 -> 0b001, 2 -> 0b011, 3 -> 0b111), persis
+## seperti peta lama menyalakannya. Sesudah itu bintang yang benar-benar
+## tercapai menumpuk di atasnya dan tidak pernah tertukar lagi.
 ## Simpanan berformat lebih baru dari yang dikenal tidak dibaca dan tidak
 ## ditimpa, melainkan diamankan ke ".rusak" oleh simpan_aman.gd.
-const VERSI_FORMAT := 1
+const VERSI_FORMAT := 2
 const SimpanAman = preload("res://scripts/simpan_aman.gd")
 const Jenjang = preload("res://scripts/jenjang.gd")
 const Skuad = preload("res://scripts/skuad.gd")
@@ -85,7 +91,7 @@ var xp := 0
 var runtun := 0              # menang beruntun
 var jurus := []              # yang sedang dipasang
 var klub := {}               # riwayat, rekor, piala: lihat klub.gd
-var bintang := {}            # "0".."29" -> 1 sampai 3
+var bintang := {}            # "0".."29" -> bitmask 0b001..0b111, bit k = bintang syarat ke-k
 var legenda := {}            # karier satu pemain: lihat legenda.gd
 
 func _ready() -> void:
@@ -424,32 +430,59 @@ func pasang_jurus(j: String) -> bool:
 	simpan()
 	return true
 
+## Bitmask bintang babak ini: bit k menyala kalau syarat ke-k sudah pernah
+## tercapai, di laga mana pun. Syarat berbeda dari permainan berbeda menumpuk.
+func mask_bintang(i: int) -> int:
+	return int(bintang.get(str(i), 0)) & 0b111
+
+## Bintang syarat ke-k (0..2) babak ini sudah dimiliki atau belum. Ini yang
+## dibaca peta dan rincian babak supaya bintang yang menyala tepat yang
+## tercapai, bukan sekadar bintang pertama sejumlah yang dimiliki.
+func bintang_ke(i: int, k: int) -> bool:
+	return k >= 0 and k < 3 and (mask_bintang(i) & (1 << k)) != 0
+
+static func _jumlah_bit(mask: int) -> int:
+	var n := 0
+	for k in 3:
+		n += int((mask & (1 << k)) != 0)
+	return n
+
+## Jumlah bintang babak ini, 0 sampai 3, tanpa peduli bintang yang mana.
 func bintang_babak(i: int) -> int:
-	return int(bintang.get(str(i), 0))
+	return _jumlah_bit(mask_bintang(i))
 
 func total_bintang() -> int:
 	var n := 0
 	for k in bintang:
-		n += int(bintang[k])
+		n += _jumlah_bit(int(bintang[k]) & 0b111)
 	return n
 
+## Babak terbuka kalau babak sebelumnya punya bintang apa pun, termasuk
+## hanya bintang ketiganya saja.
 func babak_terbuka(i: int) -> bool:
-	return i == 0 or bintang_babak(i - 1) > 0
+	return i == 0 or mask_bintang(i - 1) != 0
 
-## Babak pertama yang belum lulus, atau yang terakhir.
+## Babak pertama yang belum punya bintang, atau yang terakhir.
 func babak_berikut() -> int:
 	for i in Jenjang.BABAK.size():
-		if bintang_babak(i) == 0:
+		if mask_bintang(i) == 0:
 			return i
 	return Jenjang.BABAK.size() - 1
 
-## Catat bintang babak ini. Hanya bintang baru yang memberi koin.
+## Catat bintang babak ini: dapat = [bool, bool, bool] syarat yang tercapai
+## di laga ini. Bintang yang sudah dimiliki dari laga sebelumnya tetap
+## dimiliki; hanya bintang yang benar-benar baru yang memberi koin, jadi
+## mengulang syarat yang sama tidak membayar dua kali.
 func hasil_babak(i: int, dapat: Array) -> int:
-	var n: int = dapat.count(true)
-	var baru := maxi(0, n - bintang_babak(i))
-	if baru > 0:
-		bintang[str(i)] = n
-	var h := baru * Jenjang.hadiah_bintang(i)
+	var lama := mask_bintang(i)
+	var kini := 0
+	for k in mini(3, dapat.size()):
+		if bool(dapat[k]):
+			kini |= 1 << k
+	var gabung := lama | kini
+	if gabung != lama:
+		bintang[str(i)] = gabung
+	var h := _jumlah_bit(kini & ~lama) * Jenjang.hadiah_bintang(i)
 	koin += h
 	simpan()
 	return h
@@ -606,8 +639,18 @@ func muat(path := PATH) -> bool:
 	klub = d.get("klub", {})
 	legenda = preload("res://scripts/legenda.gd").rapikan(d.get("legenda", {}))
 	bintang = {}
+	# Migrasi bintang: versi 0 dan 1 menyimpan jumlah n (identitasnya sudah
+	# hilang), jadi n menjadi n bintang pertama, sama seperti peta lama
+	# menyalakannya. Versi 2 menyimpan bitmask apa adanya dan tidak boleh
+	# dimigrasi lagi: nilai 2 di sana artinya hanya bintang kedua.
+	var versi := int(d.get("versi", 0))
 	for k in d.get("bintang", {}):
-		bintang[k] = int(d["bintang"][k])
+		var nilai = d["bintang"][k]
+		if typeof(nilai) not in [TYPE_INT, TYPE_FLOAT]:
+			continue
+		var mask: int = (int(nilai) & 0b111) if versi >= 2 else (1 << clampi(int(nilai), 0, 3)) - 1
+		if mask != 0:
+			bintang[String(k)] = mask
 	# JSON menyimpan angka sebagai float: kembalikan indeks ke int
 	if karier.has("laga"):
 		for l in karier["laga"]:

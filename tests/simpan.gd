@@ -42,6 +42,7 @@ func _ready() -> void:
 	_tes_data()
 	_tes_data_rusak_tanpa_cadangan()
 	_tes_data_format_lama()
+	_tes_bintang_format_lama()
 	_tes_pengaturan()
 	_tes_pengaturan_rusak_tanpa_cadangan()
 	_bersih()
@@ -110,6 +111,33 @@ func _tes_data_format_lama() -> void:
 	_cek(Data.muat(DATA_PATH) and Data.koin == 555, "simpanan format lama tanpa nomor versi tetap termuat")
 	_cek(Data.simpan(DATA_PATH) and int(_json(DATA_PATH).get("versi", 0)) == Data.VERSI_FORMAT,
 		"simpanan format lama naik versi saat disimpan lagi")
+
+## Bintang format lama hanya menyimpan jumlah: n dimigrasi menjadi n bintang
+## pertama. Sesudah disimpan sebagai versi baru, bitmask-nya dibaca apa adanya
+## dan tidak dimigrasi ulang (nilai 2 berarti hanya bintang kedua).
+func _tes_bintang_format_lama() -> void:
+	_bersih()
+	_tulis(DATA_PATH, JSON.stringify({"versi": 1, "tim": Data.tim_awal(), "koin": 555,
+		"bintang": {"0": 1, "1": 2, "2": 3, "3": 0}}))
+	_cek(Data.muat(DATA_PATH) and Data.mask_bintang(0) == 0b001 and Data.mask_bintang(1) == 0b011
+		and Data.mask_bintang(2) == 0b111 and Data.mask_bintang(3) == 0 and Data.total_bintang() == 6
+		and Data.bintang_ke(1, 0) and Data.bintang_ke(1, 1) and not Data.bintang_ke(1, 2),
+		"bintang versi 1 jumlah n menjadi n bintang pertama: %s" % str(Data.bintang))
+	_cek(Data.simpan(DATA_PATH) and int(_json(DATA_PATH).get("versi", 0)) == Data.VERSI_FORMAT
+		and int(_json(DATA_PATH)["bintang"]["1"]) == 0b011,
+		"hasil migrasi bintang tertulis sebagai bitmask versi baru")
+	# bintang ketiga saja di format baru harus bertahan persis, bukan jadi jumlah
+	Data.bintang = {"0": 0b100, "1": 0b010}
+	_cek(Data.simpan(DATA_PATH), "simpan bitmask bintang ketiga saja berhasil")
+	Data.bintang = {}
+	_cek(Data.muat(DATA_PATH) and Data.mask_bintang(0) == 0b100 and Data.mask_bintang(1) == 0b010
+		and not Data.bintang_ke(0, 0) and Data.bintang_ke(0, 2) and Data.babak_terbuka(1),
+		"bitmask format baru termuat apa adanya, tidak dimigrasi ulang: %s" % str(Data.bintang))
+	# format paling lama tanpa nomor versi: jumlahnya juga dimigrasi
+	_bersih()
+	_tulis(DATA_PATH, JSON.stringify({"tim": Data.tim_awal(), "koin": 555, "bintang": {"4": 2}}))
+	_cek(Data.muat(DATA_PATH) and Data.mask_bintang(4) == 0b011,
+		"bintang format lama tanpa nomor versi menjadi dua bintang pertama")
 
 func _tes_pengaturan() -> void:
 	_bersih()

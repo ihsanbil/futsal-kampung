@@ -266,7 +266,7 @@ func _tantangan() -> void:
 	q.add_child(garis())
 	for k in 3:
 		var b := baris(10)
-		b.add_child(UI.icon("bintang", 28, UI.EMAS if Data.bintang_babak(app._babak) > k else UI.GARIS))
+		b.add_child(UI.icon("bintang", 28, UI.EMAS if Data.bintang_ke(app._babak, k) else UI.GARIS))
 		b.add_child(paragraf(Jenjang.teks(d["syarat"][k]), 18, UI.KAIN))
 		q.add_child(b)
 	var hd := baris(8)
@@ -299,7 +299,7 @@ func _petak(i: int) -> Button:
 	var s := baris(2)
 	s.alignment = BoxContainer.ALIGNMENT_CENTER
 	for k in 3:
-		s.add_child(UI.icon("bintang", 24, UI.EMAS if Data.bintang_babak(i) > k else Color(UI.GARIS, 0.8)))
+		s.add_child(UI.icon("bintang", 24, UI.EMAS if Data.bintang_ke(i, k) else Color(UI.GARIS, 0.8)))
 	v.add_child(s)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for x in v.find_children("*", "Control", true, false):

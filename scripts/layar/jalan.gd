@@ -61,7 +61,7 @@ class Titik extends Button:
 			draw_string(UI.JUDUL, c + Vector2(-lb * 0.5, z * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, UI.KAIN)
 		if p["jenis"] == "babak" and buka:
 			for i in 3:
-				UI.Ikon.draw(self, "bintang", c + Vector2((i - 1) * 21.0, r + 13.0), 20.0, UI.EMAS if Data.bintang_babak(p["isi"]) > i else UI.GARIS)
+				UI.Ikon.draw(self, "bintang", c + Vector2((i - 1) * 21.0, r + 13.0), 20.0, UI.EMAS if Data.bintang_ke(p["isi"], i) else UI.GARIS)
 		elif beres:
 			UI.Ikon.draw(self, "bintang", c + Vector2(0, r + 13.0), 22.0, UI.EMAS)
 
@@ -186,7 +186,7 @@ func _rincian(p: Dictionary, b: Array) -> void:
 			v.add_child(garis())
 			for i in 3:
 				var g := baris(10)
-				g.add_child(UI.icon("bintang", 26, UI.EMAS if Data.bintang_babak(p["isi"]) > i else UI.GARIS))
+				g.add_child(UI.icon("bintang", 26, UI.EMAS if Data.bintang_ke(p["isi"], i) else UI.GARIS))
 				g.add_child(paragraf(Jenjang.teks(d["syarat"][i]), 18, UI.KAIN))
 				v.add_child(g)
 			v.add_child(sela())

@@ -11,7 +11,7 @@ func _ready() -> void:
 	Data.klub["jalur"] = {"xp": 1130, "ambil": [0, 1, 2], "musim": 1}
 	Data.runtun = 3
 	Data.jurus = ["kilat"]
-	Data.bintang = {"0": 3, "1": 2, "2": 1, "3": 3}
+	Data.bintang = {"0": 0b111, "1": 0b011, "2": 0b001, "3": 0b111}
 	Data.catat("gol", 9)
 	Data.tim["latih"] = {"lari": 2, "tembak": 1}
 	_contoh()

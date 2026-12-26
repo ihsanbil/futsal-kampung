@@ -28,6 +28,9 @@ const app = await createApp({
   host: "127.0.0.1",
   mailer,
   store: new FileStore(dataPath),
+  // Token admin uji hanya dari lingkungan proses tes, bukan nilai tetap.
+  adminToken: process.env.ADMIN_TOKEN_UJI || "",
+  chatMinIntervalMs: 200,
 });
 const addr = await app.listen();
 console.log("SERVER UJI SIAP", addr.address + ":" + addr.port);

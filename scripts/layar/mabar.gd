@@ -116,7 +116,8 @@ func _ruang(tuan: bool) -> void:
 	var teman: bool = Mabar.ada_teman()
 	var warna_: Array = [UI.KUNYIT, UI.CABAI]
 	var lb := minf(520.0, (w - TEPI * 2.0 - 130.0) * 0.5)
-	var ta := h - 104.0 - (250.0 if tuan else 60.0)
+	var chat_online: bool = Mabar.jalur == "online"
+	var ta := h - 104.0 - (250.0 if tuan else 60.0) - (150.0 if chat_online else 0.0)
 	var tim: Array = [Data.tim_laga(Data.tim), Mabar.teman_tim if tuan else {}]
 	for s in 2:
 		var r := Rect2(TEPI if s == 0 else w - TEPI - lb, 104, lb, ta)
@@ -158,9 +159,12 @@ func _ruang(tuan: bool) -> void:
 	vs.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	taruh(vs, Vector2(w * 0.5 - 60, 104 + ta * 0.5 - 34), Vector2(120, 60))
 	if not tuan:
+		if chat_online:
+			_chat_ruang(Rect2(TEPI, 104.0 + ta + 14.0, w - TEPI * 2.0, h - 104.0 - ta - 54.0))
 		return
 	var y := 104.0 + ta + 14.0
-	var v := panel(Rect2(TEPI, y, w - TEPI * 2.0 - 316.0, h - y - 40.0), "", {}, 14)
+	var tinggi_pilihan := 150.0 if chat_online else h - y - 40.0
+	var v := panel(Rect2(TEPI, y, w - TEPI * 2.0 - 316.0, tinggi_pilihan), "", {}, 14)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	var m: Dictionary = app._mabar
 	pilihan(v, "Cara main", ["Saling lawan", "Satu tim"], m["jenis"], func(i: int) -> void:
@@ -170,10 +174,13 @@ func _ruang(tuan: bool) -> void:
 	pilihan(v, "Lapangan", lap.map(func(k: String) -> String: return app.LAPANGAN_NAMA[k]), m["lapangan"], func(i: int) -> void:
 		m["lapangan"] = i
 		ulang(), 150.0, 110.0)
-	var go := utama("MAIN", "", app._mulai_mabar, Rect2(w - TEPI - 300.0, y + (h - y - 40.0 - 92.0) * 0.5, 300, 92))
+	var go := utama("MAIN", "", app._mulai_mabar, Rect2(w - TEPI - 300.0, y + (tinggi_pilihan - 92.0) * 0.5, 300, 92))
 	go.disabled = not teman
 	if not teman:
 		go.modulate.a = 0.45
+	if chat_online:
+		_chat_ruang(Rect2(TEPI, y + tinggi_pilihan + 10.0, w - TEPI * 2.0,
+			h - y - tinggi_pilihan - 50.0))
 
 # ------------------------------------------------------------------ online ruang kode
 func _awal_online() -> void:
@@ -182,7 +189,7 @@ func _awal_online() -> void:
 		var lebar := minf(820.0, w - TEPI * 2.0)
 		var v := panel(Rect2((w - lebar) * 0.5, 152, lebar, h - 192), "Main online pakai kode", {}, 14)
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
-		v.add_child(paragraf("Buat ruang, beri kode enam digit ke temanmu, lalu main dari mana saja. Online wajib masuk akun supaya ruang hanya untuk pemain terdaftar dan tidak ada chat bebas.", 20, UI.SAMAR))
+		v.add_child(paragraf("Buat ruang, beri kode enam digit ke temanmu, lalu main dari mana saja. Online wajib masuk akun supaya ruang hanya untuk pemain terdaftar. Chat global dan chat ruang disaring server, tidak ada chat pribadi dengan orang asing.", 20, UI.SAMAR))
 		if Online.server_belum_aktif():
 			v.add_child(paragraf("Server online belum diaktifkan, jadi ruang kode belum bisa dipakai. Mabar WiFi tetap bisa.", 19, Color("ffc545")))
 		var b := tombol_utama("Masuk / Daftar", "Akun username, email, dan PIN", func() -> void: app.buka_akun("mabar"), 76.0)
@@ -227,6 +234,9 @@ func _awal_online() -> void:
 			b.pressed.connect(func() -> void: _gabung_online(e.text.strip_edges()))
 			baris_.add_child(b)
 			v.add_child(baris_)
+	var chat_b := UI.button("Chat global", Color.WHITE, Vector2(230, 52), 19)
+	chat_b.pressed.connect(func() -> void: Chat.buka())
+	taruh(chat_b, Vector2((w - 230) * 0.5, h - 78), Vector2(230, 52))
 	if String(m.get("pesan", "")) != "":
 		var l := tulisan(String(m["pesan"]), 19, Color("ff8a70"))
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -245,6 +255,7 @@ func _buat_online() -> void:
 		if Mabar.sambung_online("tuan", String(r["data"].get("roomToken", "")),
 				Online.server, Online.token_sesi()):
 			m["kode"] = String(r["data"].get("code", ""))
+			m["chat"] = []
 			m["langkah"] = "kode_tuan"
 			app.show_screen("mabar")
 			return
@@ -274,6 +285,7 @@ func _gabung_online(kode: String) -> void:
 		if Mabar.sambung_online("tamu", String(r["data"].get("roomToken", "")),
 				Online.server, Online.token_sesi()):
 			m["kode"] = kode
+			m["chat"] = []
 			m["langkah"] = "tamu"
 			app.show_screen("mabar")
 			return
@@ -310,3 +322,47 @@ func _kode_tuan() -> void:
 		m["kode"] = ""
 		ulang())
 	v.add_child(batal)
+
+
+## Chat ruang teman: saringan server sama dengan chat global. Pesan
+## terakhir teman bisa dilaporkan atau pengirimnya diblokir dari sini.
+func _chat_ruang(r: Rect2) -> void:
+	var v := panel(r, "Chat ruang (disaring server)", {}, 6)
+	var daftar: Array = app._mabar.get("chat", [])
+	var baris_teks: Array = []
+	for m in daftar.slice(maxi(0, daftar.size() - 3)):
+		baris_teks.append("%s: %s" % [m["username"], m["teks"]] if String(m["username"]) != ""
+			else String(m["teks"]))
+	var l := paragraf("\n".join(baris_teks) if not baris_teks.is_empty()
+		else "Sapa temanmu dengan sopan. Jangan kirim tautan, nomor HP, atau email.", 17, UI.SAMAR)
+	l.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(l)
+	var baris_ := baris(8)
+	var e: LineEdit = app._isian("", 200, 0.0, 19)
+	e.placeholder_text = "Tulis pesan yang sopan..."
+	e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	baris_.add_child(e)
+	var kirim := UI.button("Kirim", UI.KUNYIT, Vector2(110, 48), 18)
+	kirim.pressed.connect(func() -> void:
+		if Mabar.kirim_chat(e.text):
+			e.text = "")
+	e.text_submitted.connect(func(_t: String) -> void: kirim.pressed.emit())
+	baris_.add_child(kirim)
+	var terakhir_teman := {}
+	for m in daftar:
+		if String(m["username"]) != "" and String(m["username"]) != Online.username \
+				and String(m["id"]) != "":
+			terakhir_teman = m
+	if not terakhir_teman.is_empty():
+		var lapor := UI.button("Lapor", Color.WHITE, Vector2(96, 48), 16)
+		lapor.pressed.connect(func() -> void:
+			var hasil := await Online.lapor_pesan(String(terakhir_teman["id"]))
+			app.toast("Laporan terkirim ke pengelola." if hasil["ok"]
+				else Online.pesan_galat(String(hasil["error"]))))
+		baris_.add_child(lapor)
+		var blokir := UI.button("Blokir", Color.WHITE, Vector2(96, 48), 16)
+		blokir.pressed.connect(func() -> void:
+			await Online.blokir_pemain(String(terakhir_teman["username"]))
+			app.toast("%s diblokir." % terakhir_teman["username"]))
+		baris_.add_child(blokir)
+	v.add_child(baris_)

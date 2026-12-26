@@ -64,7 +64,7 @@ var vs := {"jenis": "bebas", "cara": 0, "kiri": 0, "kanan": 1, "kit": [0, 0], "t
 var _semua_tim := []
 var susunan_pilih := 4
 var _last_cfg := {}
-var _mabar := {"langkah": "", "jenis": 0, "lapangan": 0, "alamat": "", "tab": 0, "kode": "", "pesan": "", "sibuk": false}
+var _mabar := {"langkah": "", "jenis": 0, "lapangan": 0, "alamat": "", "tab": 0, "kode": "", "pesan": "", "sibuk": false, "chat": []}
 ## Layar akun online: langkah formulir dan isian yang bukan rahasia. PIN tidak pernah disimpan di sini.
 var _akun := {"langkah": "masuk", "username": "", "email": "", "pesan": "", "galat": false, "sibuk": false, "kembali": "beranda"}
 var _bentrok_menunggu := false
@@ -85,6 +85,18 @@ func _ready() -> void:
 	Mabar.putus.connect(_mabar_putus)
 	Mabar.mulai.connect(_mabar_tamu)
 	Mabar.tamu_siap.connect(_mabar_tuan)
+	Mabar.chat_masuk.connect(func(id: String, username: String, teks: String) -> void:
+		_mabar["chat"].append({"id": id,
+			"username": Online.username if username == "" else username, "teks": teks})
+		while _mabar["chat"].size() > 30:
+			_mabar["chat"].pop_front()
+		if _last_screen == "mabar":
+			_segarkan())
+	Mabar.chat_pemberitahuan.connect(func(teks: String) -> void:
+		_mabar["chat"].append({"id": "", "username": "", "teks": teks})
+		if _last_screen == "mabar":
+			_segarkan())
+	Chat.minta_masuk.connect(func() -> void: buka_akun("beranda"))
 	Online.bentrok_save.connect(_bentrok_save)
 	Online.sesi_berakhir.connect(func() -> void:
 		if _match == null:
@@ -797,6 +809,7 @@ func _mabar_putus(sebab: String) -> void:
 			_mabar["langkah"] = ""
 			_mabar["kode"] = ""
 			_mabar["pesan"] = sebab
+			_mabar["chat"] = []
 		show_screen("mabar")
 	else:
 		return

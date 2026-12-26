@@ -134,7 +134,7 @@ func _info() -> void:
 		"Username jangan nama asli. Itu satu satunya nama yang dilihat pemain lain.",
 		"Email wajib asli dan bisa kamu buka. Kode verifikasi dan kode lupa PIN dikirim ke sana.",
 		"Email hanya untuk akun dan pemulihan PIN. Tidak ditampilkan ke pemain lain, tidak untuk promosi.",
-		"Tidak ada chat bebas. Ruang kode hanya untuk main dengan teman yang kamu beri kode.",
+		"Chat global dan chat ruang disaring server. Tidak ada chat pribadi dengan orang asing, dan emailmu tidak pernah tampil.",
 		"Main tanpa akun tetap bisa. Save di HP tetap jalan, akun hanya menambah save awan dan ruang kode.",
 	]:
 		v.add_child(paragraf(t, 18, UI.SAMAR))
@@ -345,6 +345,7 @@ func _profil() -> void:
 		"Main ruang kode", func() -> void:
 			app._mabar["tab"] = 1
 			app.show_screen("mabar"))
+	_kecil(v, "Chat global", func() -> void: Chat.buka())
 	_dua(v, "Keluar", _tanya_keluar, "Keluar semua perangkat", _tanya_keluar_semua)
 	_kecil(v, "Hapus akun", func() -> void: _ke("hapus"), Color("ff8a70"))
 

@@ -21,6 +21,9 @@ func _ready() -> void:
 	get_viewport().disable_3d = true
 	for l in OS.get_environment("LAYAR").split(","):
 		var a := l.split(":")
+		if a[0] != "chat":
+			Chat.tutup()
+			Chat._foto = false
 		if a.size() > 1 and App.LAYAR.has(a[0]) and "_kini" in App.LAYAR[a[0]]:
 			App.LAYAR[a[0]].set("_bab" if a[0] == "orang" else "_kini", int(a[1]))
 		if a[0] == "legenda":      # legenda:0..4 halaman; :5 cadangan di pekan pertama, :6 akhir musim, :7 pensiun
@@ -31,10 +34,53 @@ func _ready() -> void:
 				app.vs["cara"] = int(a[2])
 				app.vs["tab"] = 1
 		if a[0] == "mabar":
-			app._mabar["langkah"] = ["", "cari", "tuan", "tamu"][int(a[1]) if a.size() > 1 else 0]
+			var langkah_mabar := int(a[1]) if a.size() > 1 else 0
+			if langkah_mabar >= 4:      # 4 online belum masuk, 5 online sudah masuk, 6 kode ruang besar, 7 ruang online dengan chat ruang
+				app._mabar["tab"] = 1
+				app._mabar["langkah"] = "kode_tuan" if langkah_mabar == 6 else "tuan" if langkah_mabar == 7 else ""
+				if langkah_mabar == 7:
+					Mabar.jalur = "online"
+					Mabar.peran = "tuan"
+					Mabar.teman_tim = Mabar.rapikan(Data.tim_laga(app.semua_tim()[9]))
+					app._mabar["chat"] = [
+						{"id": "foto1", "username": "garuda_muda", "teks": "Siap main, jangan lupa pemanasan"},
+						{"id": "foto2", "username": "pemain_a", "teks": "Siap, aku atur lapangan dulu"}]
+				app._mabar["kode"] = "482913"
+				if langkah_mabar >= 5:
+					Online.username = "pemain_a"
+					Online._token = "contoh-foto"
+					Online.keadaan_save = "tersinkron"
+					Online.pesan_save = "Tersimpan di server."
+			else:
+				app._mabar["tab"] = 0
+				app._mabar["langkah"] = ["", "cari", "tuan", "tamu"][langkah_mabar]
 			Mabar.ruang = {"192.168.1.7": {"nama": "Putra Cibening", "cocok": true, "t": 0}}
 			Mabar.teman_tim = Mabar.rapikan(Data.tim_laga(app.semua_tim()[9])) if a.size() > 2 else {}
-		if a[0] == "masuk":
+		if a[0] == "akun":
+			var langkah_akun := ["masuk", "daftar", "verifikasi", "lupa", "reset", "profil", "ganti_pin", "hapus"]
+			app._akun["langkah"] = langkah_akun[int(a[1]) if a.size() > 1 else 0]
+			app._akun["username"] = "pemain_a"
+			app._akun["email"] = "pemain@contoh.id"
+			if app._akun["langkah"] in ["profil", "ganti_pin", "hapus"]:
+				Online.username = "pemain_a"
+				Online._token = "contoh-foto"
+			else:
+				Online._token = ""
+				Online.keadaan_save = "tersinkron"
+				Online.pesan_save = "Tersimpan di server."
+		if a[0] == "bentrok":
+			Online.username = "pemain_a"
+			Online._token = "contoh-foto"
+			Online.keadaan_save = "bentrok"
+			Online._save_server_bentrok = {"tim": {"nama": "Kampung Biru"}, "level": 9, "koin": 2400,
+				"bintang": {"0": 7, "1": 7, "2": 3}, "karier": {"tingkat": 3, "fase": "semi"}, "legenda": {"musim": 2}}
+			app._akun["langkah"] = "profil"
+			app.show_screen("akun")
+			app.tampil_bentrok()
+		if a[0] == "chat":
+			app.show_screen("beranda")
+			Chat.contoh_untuk_foto()
+		elif a[0] == "masuk":
 			var ms = app.Masuk.new()
 			ms.tim = [Data.tim_laga(Data.tim), Data.tim_laga(app.semua_tim()[9])]
 			ms.judul = "Piala antar-RT, semifinal"
@@ -42,7 +88,7 @@ func _ready() -> void:
 			add_child(ms)
 			ms.siap = true
 			ms._t = 1.0
-		else:
+		elif a[0] != "bentrok":
 			app.show_screen(a[0])
 		if a[0] == "tombol" and a.size() > 1:      # contoh satu tombol dipilih
 			app._screen.find_children("*", "Control", true, false).filter(func(c: Node) -> bool: return c.get_script() == app.TataTombol)[0].pilih = "oper"

@@ -17,6 +17,8 @@ signal tamu_siap                # tuan rumah: laga di tablet tamu sudah termuat
 signal tombol(n: String, turun: bool, lama: float)
 signal potret(isi: PackedByteArray)
 signal kabar_masuk(t: float, jenis: String, isi: Array)
+signal chat_masuk(id: String, username: String, teks: String)  # chat ruang tersaring; username kosong berarti pesan sendiri yang diterima server
+signal chat_pemberitahuan(teks: String)
 
 const VERSI := 10               # naik dari 9: isi laga tuan rumah membawa corak bola (termasuk bola panda) supaya kedua tablet melihat bola yang sama; kedua tablet wajib versi sama
 const PORT := 24814             # laga
@@ -65,6 +67,7 @@ var _ws_token_sesi := ""
 var _ping_t := 0.0
 var _potret_kirim_terakhir := 0
 var _stik_kirim_terakhir := 0
+var _chat_menunggu := ""        # teks chat ruang sendiri menunggu diterima server
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -399,6 +402,19 @@ func sambung_online(peran_baru: String, token_ruang: String, server: String, tok
 func online_berpasangan() -> bool:
 	return jalur == "online" and _ws_paired
 
+## Chat ruang teman lewat kendali teks WebSocket yang sama. Server
+## menyaringnya sama seperti chat global; pesan sendiri baru tampil
+## sesudah server menerimanya (chat_terkirim), yang ditahan hanya
+## memunculkan pemberitahuan generik.
+func kirim_chat(teks: String) -> bool:
+	var bersih := teks.strip_edges().left(200)
+	if bersih == "" or jalur != "online" or _ws == null \
+			or _ws.get_ready_state() != WebSocketPeer.STATE_OPEN or not _ws_auth:
+		return false
+	_chat_menunggu = bersih
+	_ws.send_text(JSON.stringify({"type": "chat", "teks": bersih}))
+	return true
+
 func _tutup_ws(kirim_bye: bool) -> void:
 	if _ws == null:
 		return
@@ -466,6 +482,16 @@ func _terima_kendali(teks: String) -> void:
 		"room_closed":
 			if not _ws_sengaja:
 				_selesai("Ruang ditutup server. Laga berhenti.")
+		"chat":
+			chat_masuk.emit(String(d.get("id", "")), String(d.get("username", "")),
+				String(d.get("teks", "")).left(200))
+		"chat_terkirim":
+			if _chat_menunggu != "":
+				chat_masuk.emit(String(d.get("id", "")), "", _chat_menunggu)
+				_chat_menunggu = ""
+		"chat_ditahan", "chat_terlalu_cepat", "chat_dibisukan":
+			_chat_menunggu = ""
+			chat_pemberitahuan.emit(Chat.teks_pemberitahuan(String(d.get("type", "")), d))
 		"pong", "ready":
 			pass
 

@@ -175,6 +175,13 @@ func _tes_bungkus_biner() -> void:
 	_cek(kabar.size() <= MabarSkrip.B_MAKS and MabarSkrip.buka_kabar(kabar)[1] == "gol",
 		"kabar laga bolak balik biner: %d bait" % kabar.size())
 	_cek(MabarSkrip.buka_kabar(MabarSkrip.bungkus_kabar(1.0, "chat_bebas", ["halo"])).is_empty(),
-		"kabar di luar daftar ditolak, tidak ada chat bebas")
+		"kabar laga di luar daftar ditolak, chat hanya lewat jalur tersaring server")
+	_cek(Chat.teks_pemberitahuan("chat_ditahan", {}).contains("ditahan")
+		and Chat.teks_pemberitahuan("chat_terlalu_cepat", {"tungguDetik": 3}).contains("3 detik")
+		and Chat.teks_pemberitahuan("chat_dibisukan", {}).contains("dibisukan"),
+		"pemberitahuan chat generik Bahasa Indonesia tanpa pola saringan")
+	_cek(OnlineSkrip.pesan_galat("akun_dinonaktifkan").contains("dinonaktifkan")
+		and OnlineSkrip.pesan_galat("pesan_ditahan").contains("ditahan"),
+		"pesan galat akun dinonaktifkan dan pesan ditahan jelas")
 	_cek(MabarSkrip.buka_tim(StreamPeerBuffer.new()).is_empty(),
 		"kiriman tim kosong ditolak tanpa error")

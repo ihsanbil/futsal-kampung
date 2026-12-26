@@ -15,6 +15,7 @@ const OnlineSkrip = preload("res://scripts/online.gd")
 const MabarSkrip = preload("res://scripts/mabar.gd")
 
 var salah := 0
+var _chat_mentah_semua: Array = []
 var server := ""
 var surat_path := ""
 
@@ -70,6 +71,40 @@ func _klien(nama: String, save_awal: Dictionary) -> Dictionary:
 		return true
 	add_child(klien)
 	return {"klien": klien, "penampung": penampung}
+
+## Klien chat global mentah untuk akun kedua, karena autoload Chat hanya
+## satu. Pesan masuk dikumpulkan di dict["masuk"].
+func _chat_mentah(token: String) -> Dictionary:
+	var ws := WebSocketPeer.new()
+	ws.inbound_buffer_size = 65536
+	var d := {"ws": ws, "masuk": [], "auth": false, "token": token}
+	ws.connect_to_url(server.replace("http://", "ws://") + "/v1/ws/chat")
+	_chat_mentah_semua.append(d)
+	return d
+
+func _process(_dt: float) -> void:
+	for d in _chat_mentah_semua:
+		var ws: WebSocketPeer = d["ws"]
+		ws.poll()
+		if ws.get_ready_state() == WebSocketPeer.STATE_OPEN and not d["auth"]:
+			d["auth"] = true
+			ws.send_text(JSON.stringify({"type": "auth", "sessionToken": d["token"]}))
+		while ws.get_available_packet_count() > 0:
+			var paket := ws.get_packet()
+			if ws.was_string_packet():
+				var isi = JSON.parse_string(paket.get_string_from_utf8())
+				if typeof(isi) == TYPE_DICTIONARY:
+					d["masuk"].append(isi)
+
+func _admin(jalur: String, token: String, badan := {}) -> Dictionary:
+	var req := HTTPRequest.new()
+	add_child(req)
+	req.request(server + jalur, PackedStringArray([
+		"Content-Type: application/json", "Authorization: Bearer " + token]),
+		HTTPClient.METHOD_POST, JSON.stringify(badan))
+	var jawab: Array = await req.request_completed
+	req.queue_free()
+	return {"status": int(jawab[1])}
 
 func _save_uji(koin: int, nama_tim: String) -> Dictionary:
 	return {"versi": 2, "tim": {"id": "kamu", "nama": nama_tim, "kode": "UJI",
@@ -174,6 +209,42 @@ func _jalan() -> void:
 		"salam versi 10 dan terima bolak balik, dua duanya berpasangan: tim teman %s"
 			% String(tuan.teman_tim.get("nama", "")))
 
+	# Chat ruang tersaring: normal sampai, kata kasar ditahan di server.
+	var chat_tamu := {"isi": []}
+	tamu.chat_masuk.connect(func(id: String, username: String, teks: String) -> void:
+		chat_tamu["isi"].append([id, username, teks]))
+	var chat_tuan := {"isi": []}
+	tuan.chat_masuk.connect(func(id: String, username: String, teks: String) -> void:
+		chat_tuan["isi"].append([id, username, teks]))
+	var pemberitahuan_tamu := {"isi": []}
+	tamu.chat_pemberitahuan.connect(func(teks: String) -> void:
+		pemberitahuan_tamu["isi"].append(teks))
+	_cek(tuan.kirim_chat("halo dari tuan rumah"), "chat ruang tuan rumah terkirim")
+	var syarat_chat_tamu := func() -> bool:
+		return chat_tamu["isi"].size() >= 1 \
+			and chat_tamu["isi"][0][2] == "halo dari tuan rumah" \
+			and chat_tamu["isi"][0][1] == username
+	_cek(await _tunggu(syarat_chat_tamu),
+		"chat ruang sampai ke tamu hanya dengan username pengirim")
+	await get_tree().create_timer(0.3).timeout
+	tamu.kirim_chat("dasar anjing")
+	_cek(await _tunggu(func() -> bool: return pemberitahuan_tamu["isi"].size() >= 1),
+		"chat ruang kata kasar ditahan, pengirim diberi tahu generik")
+	await get_tree().create_timer(0.3).timeout
+	var bocor_ruang := false
+	for m in chat_tuan["isi"]:
+		if String(m[2]).contains("anjing"):
+			bocor_ruang = true
+	_cek(not bocor_ruang, "chat ruang tertahan tidak sampai ke tuan rumah")
+	tamu.kirim_chat("siap main yang sopan")
+	var syarat_chat_tuan := func() -> bool:
+		for m in chat_tuan["isi"]:
+			if String(m[2]) == "siap main yang sopan":
+				return true
+		return false
+	_cek(await _tunggu(syarat_chat_tuan),
+		"chat ruang tamu yang sopan sampai ke tuan rumah")
+
 	var potret_diterima := {"isi": PackedByteArray()}
 	tamu.potret.connect(func(isi: PackedByteArray) -> void: potret_diterima["isi"] = isi)
 	var potret_uji := PackedByteArray()
@@ -215,6 +286,65 @@ func _jalan() -> void:
 	_cek(await _tunggu(func() -> bool: return String(putus_tuan["sebab"]) != ""),
 		"tamu keluar, tuan rumah diberi tahu: " + String(putus_tuan["sebab"]))
 	tuan.tutup()
+
+	# Chat global: autoload Chat sebagai akun A, klien mentah sebagai C.
+	Online.server = server
+	Online.username = username
+	Online._token = ka.token_sesi()
+	Chat.buka()
+	var mentah_c := _chat_mentah(kc.token_sesi())
+	var syarat_sambung := func() -> bool:
+		return Chat.status.contains("Tersambung") and mentah_c["masuk"].size() >= 1
+	_cek(await _tunggu(syarat_sambung),
+		"chat global tersambung dan riwayat diterima dua klien")
+	Chat.kirim("halo semua dari chat global")
+	var syarat_global := func() -> bool:
+		for m in mentah_c["masuk"]:
+			if String(m.get("type", "")) == "chat" and String(m.get("teks", "")) == "halo semua dari chat global":
+				return String(m.get("username", "")) == username and not m.has("email")
+		return false
+	_cek(await _tunggu(syarat_global),
+		"pesan chat global tampil ke pemain lain hanya dengan username")
+	var id_global := ""
+	for m in mentah_c["masuk"]:
+		if String(m.get("teks", "")) == "halo semua dari chat global":
+			id_global = String(m.get("id", ""))
+	await get_tree().create_timer(0.3).timeout
+	Chat.kirim("hubungi 081234567890 ya")
+	var syarat_ditahan := func() -> bool:
+		for m in Chat.pesan:
+			if bool(m.get("sistem", false)) and String(m.get("teks", "")).contains("ditahan"):
+				return true
+		return false
+	_cek(await _tunggu(syarat_ditahan),
+		"nomor HP di chat global ditahan, pengirim diberi tahu generik")
+	await get_tree().create_timer(0.3).timeout
+	var bocor := false
+	for m in mentah_c["masuk"]:
+		if String(m.get("teks", "")).contains("081234567890"):
+			bocor = true
+	_cek(not bocor, "pesan tertahan tidak tampil ke pemain lain")
+	r = await kc.lapor_pesan(id_global)
+	_cek(r["ok"], "lapor pesan chat global tercatat")
+	r = await kc.blokir_pemain(username)
+	_cek(r["ok"], "blokir pemain diterima server")
+	r = await kc.daftar_blokir()
+	_cek(r["ok"] and username in r["data"].get("blocked", []),
+		"daftar blokir memuat pemain yang diblokir")
+	r = await kc.buka_blokir(username)
+	_cek(r["ok"], "blokir dibuka lagi")
+	var token_admin := OS.get_environment("FUTSAL_ADMIN_UJI")
+	if token_admin != "":
+		var jawab_admin := await _admin("/v1/admin/mute", "token-salah-uji",
+			{"username": "teman_" + unik, "menit": 5})
+		_cek(jawab_admin["status"] == 401, "token admin salah ditolak")
+		jawab_admin = await _admin("/v1/admin/mute", token_admin,
+			{"username": "teman_" + unik, "menit": 5})
+		_cek(jawab_admin["status"] == 200, "token admin benar bisa membisukan")
+		jawab_admin = await _admin("/v1/admin/unmute", token_admin,
+			{"username": "teman_" + unik})
+		_cek(jawab_admin["status"] == 200, "admin membuka bisu lagi")
+	Chat.tutup()
 
 	# Lupa PIN lewat surat uji, PIN lama mati, sesi lama dicabut.
 	var baris1 := _baris_surat()

@@ -90,6 +90,9 @@ func _profil() -> void:
 		UI.KUNYIT if Online.sudah_masuk() else Color.WHITE, Vector2(230, 52), 19)
 	akun.pressed.connect(func() -> void: app.buka_akun("beranda"))
 	taruh(akun, Vector2(w - TEPI - 230, 186), Vector2(230, 52))
+	var chat := UI.button("Chat global", Color.WHITE, Vector2(230, 52), 19)
+	chat.pressed.connect(func() -> void: Chat.buka())
+	taruh(chat, Vector2(w - TEPI - 230, 248), Vector2(230, 52))
 	var k := IconButton.new()
 	k.kind = "keluar"
 	k.bg = UI.KAIN

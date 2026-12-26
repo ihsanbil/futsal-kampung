@@ -202,6 +202,12 @@ static func pesan_galat(kode: String) -> String:
 			return "Save di server berubah dari perangkat lain. Pilih save mana yang mau dipakai."
 		"save_terlalu_besar":
 			return "Save terlalu besar untuk disimpan ke server. Save di HP ini tetap aman."
+		"akun_dinonaktifkan":
+			return "Akun ini dinonaktifkan pengelola karena melanggar aturan. Hubungi pengelola bila menurutmu ini keliru."
+		"pesan_ditahan":
+			return "Pesanmu ditahan dan tidak ditampilkan ke pemain lain. Jaga kata kata, jangan kirim tautan, nomor HP, email, atau ajakan pindah aplikasi."
+		"pesan_tidak_ditemukan":
+			return "Pesan itu sudah tidak bisa dilaporkan, mungkin sudah terlalu lama."
 		"save_tidak_sah":
 			return "Save ditolak server, misalnya koin naik terlalu besar dalam satu kiriman. Save di HP ini tetap aman dan tidak hilang."
 	return "Ada yang gagal di server. Coba lagi sebentar lagi."
@@ -297,6 +303,25 @@ func buat_ruang() -> Dictionary:
 
 func gabung_ruang(kode: String) -> Dictionary:
 	return await _minta(HTTPClient.METHOD_POST, "/v1/rooms/join", {"code": kode.strip_edges()}, true)
+
+# ------------------------------------------------------------------ chat: lapor dan blokir
+## Laporkan satu pesan chat global atau chat ruang ke pengelola. Server
+## menyimpan salinan terbatas waktu dan jumlah untuk moderasi.
+func lapor_pesan(id_pesan: String) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/chat/report", {"messageId": id_pesan}, true)
+
+## Blokir pemain: pesannya disembunyikan dua arah dan dia tidak bisa
+## gabung ruang kodemu, kamu juga tidak bisa gabung ruangnya.
+func blokir_pemain(username_lain: String) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/chat/block",
+		{"username": username_lain.strip_edges().to_lower()}, true)
+
+func buka_blokir(username_lain: String) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/chat/unblock",
+		{"username": username_lain.strip_edges().to_lower()}, true)
+
+func daftar_blokir() -> Dictionary:
+	return await _minta(HTTPClient.METHOD_GET, "/v1/chat/blocks", {}, true)
 
 # ------------------------------------------------------------------ sesi di perangkat
 func _kunci_sesi() -> String:

@@ -42,7 +42,7 @@ func _cara_main(v: VBoxContainer) -> void:
 	_judul(v, "bola", "Tujuan laga")
 	_teks(v, "Masukkan bola ke gawang lawan lebih banyak sebelum babak selesai. Satu tim lima pemain: kiper, fixo, dua ala, dan pivot.")
 	_judul(v, "main", "Tombol dasar")
-	_teks(v, "Stik layar menggerakkan pemain. OPER mengumpan, TEMBAK menendang dan ditahan untuk tenaga, LARI membuat sprint tetapi menguras napas, JURUS mengeluarkan gocekan khusus. Posisi dan ukuran tombol bisa digeser di Atur, Tombol.")
+	_teks(v, "Stik layar menggerakkan pemain. OPER mengumpan, TEMBAK menendang dan ditahan untuk tenaga, LARI membuat sprint tetapi menguras napas, JURUS mengeluarkan gocekan khusus. Posisi dan ukuran tombol bisa digeser lewat tombol Atur tombol di Atur, atau menu jeda saat laga. Nama tim diganti di Tim saya, tab Logo & nama.")
 	_judul(v, "taktik", "Penalti dan tendangan bebas")
 	_teks(v, "Penanda bidikan muncul di mulut gawang. Geser bidikan dengan stik, tahan TEMBAK untuk tenaga. Tenaga di atas 75 persen dan bidikan pojok membuat bola mudah melambung, jadi bidikan tengah lebih aman tetapi mudah ditangkap kiper.")
 	_judul(v, "latihan", "Baru mulai dari mana")

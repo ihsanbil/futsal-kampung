@@ -121,7 +121,7 @@ static func ikon_untuk(t: String) -> String:
 		["buat", "tambah"], ["tambah", "tambah"], ["ambil", "unduh"],
 		["mode offline", "bola"], ["mode online", "dunia"], ["main offline", "bola"], ["masuk online", "dunia"], ["coba lagi", "ulang"], ["online", "dunia"], ["wifi", "wifi"], ["pakai", "cek"], ["tidak ada tombol", "silang"], ["tidak", "silang"],
 		["coba di lapangan", "main"], ["belajar gocekan", "gocek"],
-		["geser sendiri", "atur"], ["susunan lain", "ganti"], ["letak tombol", "atur"],
+		["geser sendiri", "atur"], ["susunan lain", "ganti"], ["letak tombol", "atur"], ["nama tim", "teman"], ["atur tombol", "atur"],
 		["taktik", "taktik"], ["kamera", "kamera"], ["atur", "atur"],
 		["ubah", "atur"], ["pensiun", "keluar"], ["bertahan", "sapu"],
 		["pindah", "ganti"], ["latih", "latihan"], ["incar", "bintang"],

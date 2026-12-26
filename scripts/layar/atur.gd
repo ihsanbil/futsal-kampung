@@ -32,6 +32,20 @@ func isi() -> void:
 	t.pressed.connect(func() -> void: app.show_screen("kamera"))
 	b.add_child(t)
 	v.add_child(b)
+	# Jalan pintas yang paling sering dicari pemain, supaya tidak perlu
+	# menebak tab: posisi dan ukuran tombol, serta nama tim.
+	var pintas := panel(Rect2(TEPI + 714, 152, w - TEPI * 2.0 - 714, 0), "Sering dicari", {}, 10)
+	var atur_tombol := UI.button("Atur tombol", UI.KUNYIT, Vector2(0, 64), 20)
+	atur_tombol.pressed.connect(func() -> void: app.buka_atur(1))
+	pintas.add_child(atur_tombol)
+	pintas.add_child(paragraf("Geser posisi dan ubah ukuran tombol layar sentuh satu per satu.", 16))
+	var nama_tim := UI.button("Nama tim", Color.WHITE, Vector2(0, 64), 20)
+	nama_tim.pressed.connect(func() -> void:
+		var Tim = preload("res://scripts/layar/tim.gd")
+		Tim._kini = 0
+		app.show_screen("tim"))
+	pintas.add_child(nama_tim)
+	pintas.add_child(paragraf("Ganti nama, kode, dan logo timmu di Tim saya, Logo & nama.", 16))
 	petunjuk([["A", "Pilih"], ["LB", "Bagian lain"], ["B", "Kembali"]])
 
 func _baris(v: Node, nama: String, teks: Array, kunci: String) -> void:

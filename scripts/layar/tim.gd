@@ -10,7 +10,7 @@ const Pemain = preload("res://scripts/player.gd")
 const Enam = preload("res://scripts/layar/enam.gd")
 const MOTIF := preload("res://shaders/motif.gdshader")
 const Cetak = preload("res://scripts/cetak.gd")
-const TAB := ["Logo", "Seragam", "Pemain", "Latih", "Jurus", "Gocekan", "Taktik"]
+const TAB := ["Logo & nama", "Seragam", "Pemain", "Latih", "Jurus", "Gocekan", "Taktik"]
 const BAGIAN := [["utama", "Utama"], ["aksen", "Motif"], ["celana", "Celana"], ["kaos", "Kaus kaki"]]
 
 static var _kini := 1
@@ -329,7 +329,12 @@ func _tab_pemain() -> void:
 	var tl := Data.tim_laga(Data.tim)
 	var d: Array = Data.tim["pemain"]
 	app._orang = clampi(app._orang, 0, d.size() - 1)
-	var v := panel(Rect2(TEPI, 150, 420, h - 150 - 24), "", {}, 0)
+	var v := panel(Rect2(TEPI, 150, 420, h - 150 - 24), "", {}, 6)
+	var nama_tim := UI.button("Nama tim", Color.WHITE, Vector2(0, 50), 19)
+	nama_tim.pressed.connect(func() -> void:
+		_kini = 0
+		ulang())
+	v.add_child(nama_tim)
 	var gulir := ScrollContainer.new()
 	gulir.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	gulir.size_flags_vertical = Control.SIZE_EXPAND_FILL

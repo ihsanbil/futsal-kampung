@@ -45,6 +45,8 @@ func _ready() -> void:
 	_tes_bintang_format_lama()
 	_tes_pengaturan()
 	_tes_pengaturan_rusak_tanpa_cadangan()
+	_tes_data_rusak_sebagian()
+	_tes_pengaturan_rusak_sebagian()
 	_bersih()
 
 	Data.tim = data_lama[0]
@@ -171,3 +173,97 @@ func _tes_pengaturan_rusak_tanpa_cadangan() -> void:
 	_cek(FileAccess.get_file_as_string(SET_PATH + ".rusak") == RUSAK, "pengaturan rusak tetap utuh sesudah simpanan baru")
 	Settings.kecepatan = 0
 	_cek(Settings.load_settings(SET_PATH) and Settings.kecepatan == 1, "pengaturan baru termuat utuh")
+
+## Simpanan rusak sebagian: tipe salah, angka di luar rentang, kunci hilang.
+## Muat tidak boleh error, nilai dijepit atau diganti bawaan, dan karier yang
+## strukturnya rusak dikosongkan supaya bisa dimulai lagi, bukan macet.
+func _tes_data_rusak_sebagian() -> void:
+	_bersih()
+	_tulis(DATA_PATH, JSON.stringify({"versi": 2, "koin": "banyak", "tingkat_terbuka": 99,
+		"juara": [0, 3, "x", 3, 99], "warna_terbuka": [10, "x", 99, 10],
+		"level": 999, "xp": -50, "runtun": [], "jurus": ["kilat", 123, "kilat"],
+		"rekor": {"tembak": "x", "oper": 99999999},
+		"bintang": {"0": 7, "99": 7, "x": 7},
+		"tim": {"id": "kamu", "nama": 123, "jersey": "bukan warna", "motif": 99, "kekuatan": 7,
+			"latih": {"lari": 99, "tembak": "x", "asing": 3},
+			"pemain": ["rusak", {"nama": 5, "nomor": 999, "mampu": {"lari": 999}, "tampil": "x"}]},
+		"karier": {"tingkat": 99, "tim": [], "laga": "x", "fase": "grup"},
+		"misi": {"tanggal": Data._hari(), "daftar": "rusak"},
+		"klub": {"catatan": "rusak", "piala": {"1": "x", "3": 2}, "riwayat": "x"},
+		"legenda": {"fase": "aneh", "aku": "x"}}))
+	_cek(Data.muat(DATA_PATH), "simpanan rusak sebagian tetap termuat tanpa error")
+	_cek(Data.koin == 0 and Data.tingkat_terbuka == 5 and Data.juara == [3] and Data.warna_terbuka == [10],
+		"koin salah tipe jadi 0, tingkat dijepit 5, juara dan warna disaring: %d %d %s %s" % [Data.koin, Data.tingkat_terbuka, str(Data.juara), str(Data.warna_terbuka)])
+	_cek(Data.level == 40 and Data.xp == 0 and Data.runtun == 0 and Data.jurus == ["kilat"],
+		"level dijepit, xp dan runtun aman, jurus disaring: %d %d %d %s" % [Data.level, Data.xp, Data.runtun, str(Data.jurus)])
+	_cek(Data.tim["nama"] == "Tim" and Data.tim["jersey"] == "c8102e" and Data.tim["motif"] == 9
+		and Data.tim["latih"] == {"lari": 5, "tembak": 0} and Data.tim["pemain"][1]["nomor"] == 99
+		and Data.tim["pemain"][1]["mampu"]["lari"] == 99 and Data.tim["pemain"][1]["mampu"]["oper"] == 60,
+		"isi tim rusak sebagian dirapikan: %s" % str(Data.tim["latih"]))
+	_cek(Data.karier.is_empty() and Data.misi.is_empty() and Data.legenda.is_empty() and Data.bintang == {"0": 7}
+		and Data.rekor["tembak"] == 0 and not Data.klub.has("catatan") and Data.klub["piala"]["3"] == 2,
+		"karier, misi, dan legenda rusak dikosongkan untuk dimulai lagi")
+	Data.mulai_karier(Data.tingkat_terbuka)
+	_cek(Data.laga_berikut() >= 0 and Data.lawan(99, 99, RandomNumberGenerator.new())["nama"] != "",
+		"karier bisa dimulai lagi dan lawan di luar rentang dijepit")
+	_cek(Data.tim_laga(Data.tim)["nama"] == "Tim" and Data.tim["pemain"].size() >= 10,
+		"tim hasil rapihan bisa dipakai laga")
+	# karier yang hanya rusak sebagian diteruskan, bukan dibuang
+	var karier := Data.karier.duplicate(true)
+	karier["grup"] = "rusak"
+	karier["tim"][1] = "rusak"
+	karier["laga"][0]["skor"] = "rusak"
+	_bersih()
+	_tulis(DATA_PATH, JSON.stringify({"versi": 2, "tim": Data.tim_awal(), "koin": 9, "karier": karier}))
+	_cek(Data.muat(DATA_PATH) and not Data.karier.is_empty() and Data.laga_berikut() >= 0
+		and Data.karier["grup"] == [[0, 1, 2, 3], [4, 5, 6, 7]] and Data.karier["laga"][0]["skor"] == null,
+		"karier rusak sebagian diteruskan dengan grup dan skor dibersihkan")
+	# kunci yang hilang semua: bawaan aman
+	_bersih()
+	_tulis(DATA_PATH, JSON.stringify({"koin": 42}))
+	_cek(Data.muat(DATA_PATH) and Data.koin == 42 and Data.tim.is_empty() and Data.tingkat_terbuka == 1
+		and Data.karier.is_empty() and Data.level == 1, "simpanan tanpa kunci lain memakai bawaan aman")
+
+func _tes_pengaturan_rusak_sebagian() -> void:
+	_bersih()
+	Settings.pantulan = false
+	_tulis(SET_PATH, """[main]
+versi_format=1
+assist=99
+button_scale="lebar"
+susunan=123
+half_minutes=99
+level=-9
+kecepatan="cepat"
+suara="ya"
+kamera=99
+nama_pemain=99
+vs={"cara": "x", "kiri": 999, "kanan": -5, "kit": ["x", 9], "lapangan": "aneh", "gugur": "ya"}
+[grafis]
+grafis=99
+quality=99
+fps_batas=17
+baris=-50
+bayangan=99
+penonton=99
+pantulan="ya"
+halus_tepi=1
+otomatis="ya"
+hemat_baterai=0
+tangga=999
+versi="3"
+""")
+	_cek(Settings.load_settings(SET_PATH), "pengaturan rusak sebagian tetap termuat tanpa error")
+	_cek(Settings.assist == 2 and Settings.button_scale == 1.0 and Settings.susunan == "umum"
+		and Settings.half_minutes == 3 and Settings.level == 0 and Settings.kecepatan == 0
+		and Settings.suara and Settings.kamera == 3 and Settings.nama_pemain == 3,
+		"assist dan indeks lain dijepit, tipe salah jadi bawaan: assist %d babak %d" % [Settings.assist, Settings.half_minutes])
+	_cek(Settings.vs == {"cara": 0, "kiri": 40, "kanan": 0, "kit": [0, 1], "lapangan": "gor", "gugur": false},
+		"pilihan VS rusak sebagian dirapikan: %s" % str(Settings.vs))
+	_cek(Settings.grafis == 4 and Settings.quality == 1 and Settings.fps_batas == 60 and Settings.baris == 0
+		and Settings.bayangan == 2 and Settings.penonton == 2 and Settings.tangga == 7 and not Settings.pantulan,
+		"bagian grafis dijepit semua: grafis %d penonton %d tangga %d" % [Settings.grafis, Settings.penonton, Settings.tangga])
+	_bersih()
+	_tulis(SET_PATH, "[main]\nversi_format=1\nassist=-5\nhalf_minutes=4\n")
+	_cek(Settings.load_settings(SET_PATH) and Settings.assist == 0 and Settings.half_minutes == 3,
+		"assist negatif dijepit 0 dan lama babak asing jadi 3 menit")

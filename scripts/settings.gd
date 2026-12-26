@@ -90,11 +90,25 @@ func layar_hz() -> float:
 func pasang_fps(laga: bool) -> void:
 	Engine.max_fps = fps_batas if laga or not hemat_baterai else 30
 
+## Nilai pengaturan tidak dipercaya begitu saja: berkas lama atau rusak
+## sebagian bisa berisi tipe salah dan angka di luar rentang. Yang salah tipe
+## diganti bawaan aman, yang di luar rentang dijepit, supaya tidak ada indeks
+## daftar yang keluar jalur.
+static func _angka(v, bawaan: int, a: int, b: int) -> int:
+	return clampi(int(v), a, b) if (v is int or v is float) and is_finite(float(v)) else bawaan
+
+static func _pecahan(v, bawaan: float, a: float, b: float) -> float:
+	return clampf(float(v), a, b) if (v is int or v is float) and is_finite(float(v)) else bawaan
+
+static func _benar(v, bawaan: bool) -> bool:
+	return v if v is bool else bawaan
+
 static func _vs_sah(v) -> Dictionary:
 	if not v is Dictionary or not v.get("kit") is Array or v["kit"].size() != 2:
 		return {}
-	return {"cara": clampi(int(v.get("cara", 0)), 0, 2), "kiri": clampi(int(v.get("kiri", 0)), 0, 40), "kanan": clampi(int(v.get("kanan", 1)), 0, 40), "kit": [clampi(int(v["kit"][0]), 0, 1), clampi(int(v["kit"][1]), 0, 1)],
-		"lapangan": v["lapangan"] if v.get("lapangan") in ["gang", "gang_malam", "gor", "arena"] else "gor", "gugur": bool(v.get("gugur", false))}
+	return {"cara": _angka(v.get("cara"), 0, 0, 2), "kiri": _angka(v.get("kiri"), 0, 0, 40), "kanan": _angka(v.get("kanan"), 1, 0, 40),
+		"kit": [_angka(v["kit"][0], 0, 0, 1), _angka(v["kit"][1], 0, 0, 1)],
+		"lapangan": v["lapangan"] if v.get("lapangan") in ["gang", "gang_malam", "gor", "arena"] else "gor", "gugur": _benar(v.get("gugur"), false)}
 
 ## Berkas pengaturan yang utuh: bisa dibaca ConfigFile, punya bagian "main",
 ## dan versi formatnya tidak lebih baru dari yang dikenal. Berkas kosong atau
@@ -116,36 +130,42 @@ func load_settings(path := PATH) -> bool:
 	var c := ConfigFile.new()
 	if c.load(path) != OK:
 		return false
-	assist = int(c.get_value("main", "assist", 0))
-	button_scale = clampf(float(c.get_value("main", "button_scale", 1.0)), 0.7, 1.6)
-	susunan = "lama" if String(c.get_value("main", "susunan", "umum")) == "lama" else "umum"
+	assist = _angka(c.get_value("main", "assist", 0), 0, 0, 2)
+	button_scale = _pecahan(c.get_value("main", "button_scale", 1.0), 1.0, 0.7, 1.6)
+	var susunan_simpan = c.get_value("main", "susunan", "umum")
+	susunan = "lama" if susunan_simpan is String and susunan_simpan == "lama" else "umum"
 	letak = {}
 	besar = {}
 	for n in c.get_section_keys("tombol") if c.has_section("tombol") else []:
 		var v = c.get_value("tombol", n)
-		if v is Vector3:
+		if v is Vector3 and v.is_finite():
 			besar[n] = clampf(v.z, 0.6, 1.8)
 			if v.x >= 0.0:
 				letak[n] = Vector2(clampf(v.x, 0.0, 1.0), clampf(v.y, 0.0, 1.0))
-	petunjuk_tombol = bool(c.get_value("main", "petunjuk_tombol", false))
-	getar_pad = bool(c.get_value("main", "getar_pad", true))
-	gambar_pad = clampi(int(c.get_value("main", "gambar_pad", 0)), 0, 2)
+	petunjuk_tombol = _benar(c.get_value("main", "petunjuk_tombol", false), false)
+	getar_pad = _benar(c.get_value("main", "getar_pad", true), true)
+	gambar_pad = _angka(c.get_value("main", "gambar_pad", 0), 0, 0, 2)
 	var sk = c.get_value("main", "stik_kenal", {})
 	if sk is Dictionary and sk.values().all(func(x) -> bool: return x is String):
 		stik_kenal = sk
-	stik_diam = bool(c.get_value("main", "stik_diam", false))
-	tembus = clampf(float(c.get_value("main", "tembus", 1.0)), 0.3, 1.0)
+	stik_diam = _benar(c.get_value("main", "stik_diam", false), false)
+	tembus = _pecahan(c.get_value("main", "tembus", 1.0), 1.0, 0.3, 1.0)
 	var pt = c.get_value("main", "pad_tombol", {})
 	if pt is Dictionary and pt.size() == pad_tombol.size() and pt.keys().all(func(x) -> bool: return pad_tombol.has(x)) and pt.values().all(func(x) -> bool: return x is String):
 		pad_tombol = pt
 	vs = _vs_sah(c.get_value("main", "vs", {}))
-	ganti_otomatis = clampi(int(c.get_value("main", "ganti_otomatis", 1)), 0, 2)
+	ganti_otomatis = _angka(c.get_value("main", "ganti_otomatis", 1), 1, 0, 2)
 	if c.has_section("grafis"):
 		for k in KUNCI_GRAFIS:
 			var v = c.get_value("grafis", k, get(k))
 			if typeof(v) == typeof(get(k)):
 				set(k, v)
 		grafis = clampi(grafis, 0, 4)
+		quality = clampi(quality, 0, 1)
+		baris = 0 if baris <= 0 else clampi(baris, 360, 2160)
+		bayangan = clampi(bayangan, 0, 2)
+		penonton = clampi(penonton, 0, 2)
+		tangga = clampi(tangga, 0, 7)
 		# anak tangga hemat dari versi lama tidak berlaku lagi: versi baru mulai dari gambar terbaik
 		if String(c.get_value("grafis", "versi", "")) != VERSI_TANGGA:
 			tangga = 0
@@ -154,23 +174,24 @@ func load_settings(path := PATH) -> bool:
 		fps_batas = fps_batas if fps_batas in [30, 60, 90, 120] else 60
 	else:
 		pindahan = true      # dari versi sebelum layar Grafis: setelan buram yang dulu tersimpan otomatis dibuang
-		pilih_grafis(0 if int(c.get_value("main", "quality", 1)) == 0 else (2 if RenderingServer.get_current_rendering_method() != "gl_compatibility" else 1))
-	kamera = clampi(int(c.get_value("main", "kamera", 0)), 0, 3)
-	kam_tinggi = clampi(int(c.get_value("main", "kam_tinggi", 0)), -5, 5)
-	kam_jarak = clampi(int(c.get_value("main", "kam_jarak", 0)), -5, 5)
-	kam_sudut = clampi(int(c.get_value("main", "kam_sudut", 0)), -5, 5)
-	suara = bool(c.get_value("main", "suara", true))
-	komentar = bool(c.get_value("main", "komentar", true))
-	komentar_ramai = bool(c.get_value("main", "komentar_ramai", true))
+		pilih_grafis(0 if _angka(c.get_value("main", "quality", 1), 1, 0, 1) == 0 else (2 if RenderingServer.get_current_rendering_method() != "gl_compatibility" else 1))
+	kamera = _angka(c.get_value("main", "kamera", 0), 0, 0, 3)
+	kam_tinggi = _angka(c.get_value("main", "kam_tinggi", 0), 0, -5, 5)
+	kam_jarak = _angka(c.get_value("main", "kam_jarak", 0), 0, -5, 5)
+	kam_sudut = _angka(c.get_value("main", "kam_sudut", 0), 0, -5, 5)
+	suara = _benar(c.get_value("main", "suara", true), true)
+	komentar = _benar(c.get_value("main", "komentar", true), true)
+	komentar_ramai = _benar(c.get_value("main", "komentar_ramai", true), true)
 	for k in ["keras_musik", "keras_efek", "keras_penonton"]:
-		set(k, clampi(int(c.get_value("main", k, get(k))), 0, 3))
-	ulangan = bool(c.get_value("main", "ulangan", true))
-	show_fps = bool(c.get_value("main", "show_fps", false))
-	layar_penuh = bool(c.get_value("main", "layar_penuh", true))
-	nama_pemain = clampi(int(c.get_value("main", "nama_pemain", 1)), 0, 3)
-	level = clampi(int(c.get_value("main", "level", 1)), 0, 2)
-	half_minutes = int(c.get_value("main", "half_minutes", 3))
-	kecepatan = clampi(int(c.get_value("main", "kecepatan", 0)), -2, 2)
+		set(k, _angka(c.get_value("main", k, get(k)), int(get(k)), 0, 3))
+	ulangan = _benar(c.get_value("main", "ulangan", true), true)
+	show_fps = _benar(c.get_value("main", "show_fps", false), false)
+	layar_penuh = _benar(c.get_value("main", "layar_penuh", true), true)
+	nama_pemain = _angka(c.get_value("main", "nama_pemain", 1), 1, 0, 3)
+	level = _angka(c.get_value("main", "level", 1), 1, 0, 2)
+	half_minutes = _angka(c.get_value("main", "half_minutes", 3), 3, 0, 9999)
+	half_minutes = half_minutes if half_minutes in [2, 3, 5] else 3
+	kecepatan = _angka(c.get_value("main", "kecepatan", 0), 0, -2, 2)
 	return true
 
 const LEVEL := ["Mudah", "Normal", "Sulit"]
@@ -181,7 +202,7 @@ func tempo() -> float:
 	return TEMPO[clampi(kecepatan, -2, 2) + 2]
 ## Kekuatan lawan sesudah level komputer. Lawan yang lebih kuat juga memberi XP lebih banyak.
 func kuat_lawan(k: float) -> float:
-	return [k * 0.4, k, lerpf(k, 1.0, 0.4)][level]
+	return [k * 0.4, k, lerpf(k, 1.0, 0.4)][clampi(level, 0, 2)]
 
 ## Simpan lewat berkas sementara dan cadangan, lihat simpan_aman.gd.
 ## Jalur bisa diganti hanya untuk tes, supaya pengaturan asli tidak tersentuh.

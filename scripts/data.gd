@@ -141,6 +141,8 @@ static func kode_dari(nama: String) -> String:
 	return _konsonan(String(words[0]), 2) + String(words[words.size() - 1]).substr(0, 1).to_upper()
 
 func lawan(tingkat: int, i: int, rng: RandomNumberGenerator) -> Dictionary:
+	tingkat = clampi(tingkat, 1, TINGKAT.size())
+	i = clampi(i, 0, NAMA_LAWAN[tingkat - 1].size() - 1)
 	var nama: String = NAMA_LAWAN[tingkat - 1][i]
 	var j: String = PALETTE[(i * 3 + tingkat) % PALETTE_FREE]
 	if j == tim.get("jersey", ""):
@@ -180,6 +182,7 @@ func beli_latih(jenis: String) -> bool:
 
 # ------------------------------------------------------------------ karier
 func mulai_karier(tingkat: int) -> void:
+	tingkat = clampi(tingkat, 1, TINGKAT.size())
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(Time.get_unix_time_from_system()) + tingkat
 	var tims := [{"id": "kamu"}]
@@ -594,6 +597,311 @@ static func _baca_json(path: String):
 		return null
 	return json.data
 
+## Nilai simpanan tidak dipercaya begitu saja: simpanan lama, rusak sebagian,
+## atau diubah tangan bisa berisi tipe salah dan angka di luar rentang. Yang
+## salah tipe diganti bawaan aman, yang di luar rentang dijepit, supaya muat
+## tidak pernah error dan karier tidak macet di tengah jalan.
+static func _angka(v, bawaan: int, a: int, b: int) -> int:
+	return clampi(int(v), a, b) if (v is int or v is float) and is_finite(float(v)) else bawaan
+
+static func _pecahan(v, bawaan: float, a: float, b: float) -> float:
+	return clampf(float(v), a, b) if (v is int or v is float) and is_finite(float(v)) else bawaan
+
+static func _teks(v, bawaan: String, maks := 0) -> String:
+	if not v is String or (v as String).strip_edges() == "":
+		return bawaan
+	return (v as String).left(maks) if maks > 0 else v
+
+static func _benar(v, bawaan: bool) -> bool:
+	return v if v is bool else bawaan
+
+static func _warna_sah(v, bawaan: String) -> String:
+	return v if v is String and Color.html_is_valid(v) else bawaan
+
+static func _rapikan_pemain(p, i: int) -> Dictionary:
+	var out: Dictionary = (p as Dictionary).duplicate(true) if p is Dictionary else {}
+	out["nama"] = _teks(out.get("nama"), "Pemain %d" % (i + 1), 24)
+	out["nomor"] = _angka(out.get("nomor"), i + 1, 1, 99)
+	if out.has("posisi"):
+		out["posisi"] = _angka(out["posisi"], mini(i, 4), 0, 4)
+	if out.has("umur"):
+		out["umur"] = _angka(out["umur"], 20, 10, 60)
+	if out.has("wajah"):
+		out["wajah"] = _angka(out["wajah"], i, 0, 1000000)
+	for k in ["marga", "asal", "selebrasi", "kunci"]:
+		if out.has(k):
+			out[k] = _teks(out[k], "", 32)
+	for k in ["potensi", "harga", "naik", "ganti"]:
+		if out.has(k):
+			out[k] = _angka(out[k], 0, 0, 999999)
+	if out.get("mampu") is Dictionary:
+		var m: Dictionary = out["mampu"]
+		for k in Skuad.MAMPU:
+			m[k] = _angka(m.get(k), 60, 20, 99)
+	else:
+		out.erase("mampu")      # dilengkapi lagi oleh Skuad.lengkap
+	for k in ["tampil", "bawaan"]:
+		if out.get(k) is Dictionary:
+			var d: Dictionary = {}
+			for kunci in out[k]:
+				if out[k][kunci] is int or out[k][kunci] is float:
+					d[String(kunci)] = _angka(out[k][kunci], 0, -1, 100)
+			out[k] = d
+		else:
+			out.erase(k)
+	if out.get("rapor") is Dictionary:
+		var r: Dictionary = {}
+		for kunci in out["rapor"]:
+			if out["rapor"][kunci] is int or out["rapor"][kunci] is float:
+				r[String(kunci)] = _pecahan(out["rapor"][kunci], 0.0, 0.0, 999999.0)
+		out["rapor"] = r
+	else:
+		out.erase("rapor")
+	return out
+
+func _rapikan_tim(t) -> Dictionary:
+	if not t is Dictionary or (t as Dictionary).is_empty():
+		return {}
+	var out: Dictionary = (t as Dictionary).duplicate(true)
+	out["id"] = _teks(out.get("id"), "", 24)
+	out["nama"] = _teks(out.get("nama"), "Tim", 32)
+	out["kode"] = _teks(out.get("kode"), "TIM", 6)
+	for k in ["jersey", "celana", "kaos", "kiper", "logo_warna", "aksen", "kiper_celana", "kiper_kaos"]:
+		if out.has(k):
+			out[k] = _warna_sah(out[k], "c8102e")
+	out["logo_bentuk"] = _angka(out.get("logo_bentuk"), 0, 0, 9)
+	if out.has("logo_isi"):
+		out["logo_isi"] = _angka(out["logo_isi"], 0, 0, 8)
+	out["motif"] = _angka(out.get("motif"), 0, 0, MOTIF_NAMA.size() - 1)
+	if out.has("kiper_motif"):
+		out["kiper_motif"] = _angka(out["kiper_motif"], 0, 0, 9)
+	if out.has("benih"):
+		out["benih"] = _angka(out["benih"], 0, 0, 99999)
+	if out.has("kekuatan"):
+		out["kekuatan"] = _pecahan(out["kekuatan"], 0.5, 0.0, 1.0)
+	out["gaya"] = out.get("gaya") if GAYA.has(out.get("gaya")) else ""
+	var latih := {}
+	if out.get("latih") is Dictionary:
+		for k in LATIH:
+			if out["latih"].has(k):
+				latih[k] = _angka(out["latih"][k], 0, 0, LATIH_MAKS)
+	out["latih"] = latih
+	if out.get("hias") is Dictionary:
+		var hias := {}
+		for k in out["hias"]:
+			hias[String(k)] = _teks(out["hias"][k], "", 24) if out["hias"][k] is String else _angka(out["hias"][k], 0, 0, 2)
+		out["hias"] = hias
+	else:
+		out.erase("hias")
+	if out.get("tandang") is Dictionary:
+		var td: Dictionary = out["tandang"]
+		for k in ["jersey", "celana", "kaos", "kiper", "logo_warna"]:
+			if td.has(k):
+				td[k] = _warna_sah(td[k], "f4f4f4")
+	else:
+		out.erase("tandang")
+	var pemain := []
+	if out.get("pemain") is Array:
+		for i in mini((out["pemain"] as Array).size(), 20):
+			pemain.append(_rapikan_pemain(out["pemain"][i], i))
+	out["pemain"] = pemain
+	return out
+
+static func _skor_sah(v):
+	if v is Array and (v as Array).size() == 2 and (v[0] is int or v[0] is float) and (v[1] is int or v[1] is float):
+		return [_angka(v[0], 0, 0, 99), _angka(v[1], 0, 0, 99)]
+	return null
+
+## Karier yang strukturnya rusak dikembalikan kosong supaya mulai lagi dari
+## awal, bukan macet tanpa laga berikutnya. Yang rusak sebagian saja, seperti
+## skor salah tipe, dibersihkan dan kariernya diteruskan.
+func _rapikan_karier(k) -> Dictionary:
+	if not k is Dictionary or (k as Dictionary).is_empty():
+		return {}
+	var tingkat := _angka(k.get("tingkat"), 0, 0, 5)
+	if tingkat < 1 or not k.get("tim") is Array or (k["tim"] as Array).size() != 8 or not k.get("laga") is Array:
+		return {}
+	var fase := _teks(k.get("fase"), "", 16)
+	if fase not in ["grup", "semi", "final", "juara", "runner", "gugur"]:
+		return {}
+	var tims := []
+	for i in 8:
+		var t := _rapikan_tim(k["tim"][i])
+		if i == 0:
+			tims.append({"id": "kamu"})
+			continue
+		if t.is_empty():
+			t = lawan(tingkat, i - 1, RandomNumberGenerator.new())
+		elif String(t.get("id", "")).begins_with("ai") and t.get("gaya", "") == "":
+			# simpanan versi lama: lawan belum punya gaya main, motif, dan nama pemain
+			var kode := String(t["id"]).trim_prefix("ai").split("_")
+			if kode.size() == 2 and kode[0].is_valid_int() and kode[1].is_valid_int() \
+					and int(kode[0]) in range(1, 6) and int(kode[1]) in range(0, 8):
+				var baru := lawan(int(kode[0]), int(kode[1]), RandomNumberGenerator.new())
+				for kunci in ["pemain", "motif", "gaya", "benih"]:
+					if kunci == "pemain" and not (t["pemain"] as Array).is_empty():
+						continue
+					t[kunci] = baru[kunci]
+		tims.append(t)
+	var grup := [[0, 1, 2, 3], [4, 5, 6, 7]]
+	if k.get("grup") is Array and (k["grup"] as Array).size() == 2:
+		var calon := []
+		var terlihat := {}
+		for g in k["grup"]:
+			var gi := []
+			if g is Array:
+				for x in g:
+					var n := _angka(x, -1, -1, 7)
+					if n >= 0 and not terlihat.has(n):
+						terlihat[n] = true
+						gi.append(n)
+			calon.append(gi)
+		if calon[0].size() == 4 and calon[1].size() == 4:
+			grup = calon
+	var laga := []
+	for l in (k["laga"] as Array).slice(0, 30):
+		if not l is Dictionary:
+			continue
+		var a := _angka(l.get("a"), -1, -1, 7)
+		var b := _angka(l.get("b"), -1, -1, 7)
+		var f := _teks(l.get("fase"), "", 16)
+		if a < 0 or b < 0 or a == b or f not in ["grup", "semi", "final"]:
+			continue
+		laga.append({"a": a, "b": b, "fase": f, "ronde": _angka(l.get("ronde"), 0, 0, 5),
+			"skor": _skor_sah(l.get("skor")), "pen": _skor_sah(l.get("pen"))})
+	if laga.is_empty():
+		return {}
+	# Karier yang belum selesai wajib punya laga kamu yang belum dimainkan;
+	# kalau tidak, ia macet selamanya dan lebih baik dimulai ulang.
+	if fase not in ["juara", "runner", "gugur"]:
+		var ada := false
+		for l in laga:
+			if l["skor"] == null and (l["a"] == 0 or l["b"] == 0):
+				ada = true
+		if not ada:
+			return {}
+	var out: Dictionary = (k as Dictionary).duplicate(true)
+	out["tingkat"] = tingkat
+	out["tim"] = tims
+	out["grup"] = grup
+	out["laga"] = laga
+	out["fase"] = fase
+	return out
+
+func _rapikan_misi(m) -> Dictionary:
+	if not m is Dictionary or not m.get("daftar") is Array:
+		return {}
+	var daftar := []
+	for x in (m["daftar"] as Array).slice(0, 10):
+		if not x is Dictionary:
+			continue
+		var asal := {}
+		for p in MISI_POOL:
+			if x.get("id") is String and p["id"] == x["id"]:
+				asal = p
+		if asal.is_empty():
+			continue
+		var target := _angka(x.get("target"), int(asal["target"][0]), 1, 999)
+		daftar.append({"id": asal["id"], "teks": _teks(x.get("teks"), String(asal["teks"]) % target, 80),
+			"target": target, "progres": _angka(x.get("progres"), 0, 0, target),
+			"hadiah": _angka(x.get("hadiah"), int(asal["hadiah"]), 0, 10000),
+			"diambil": _benar(x.get("diambil"), false)})
+	if daftar.is_empty():
+		return {}
+	return {"tanggal": _teks(m.get("tanggal"), "", 16), "daftar": daftar}
+
+func _rapikan_klub(k) -> Dictionary:
+	if not k is Dictionary:
+		return {}
+	var out: Dictionary = (k as Dictionary).duplicate(true)
+	if out.get("riwayat") is Array:
+		out["riwayat"] = (out["riwayat"] as Array).filter(func(x) -> bool: return x is Dictionary).slice(-100)
+	else:
+		out.erase("riwayat")
+	if out.get("catatan") is Dictionary:
+		var c: Dictionary = out["catatan"]
+		for kunci in ["main", "menang", "seri", "kalah", "gol", "bobol", "nirbobol", "runtun_maks"]:
+			if c.has(kunci):
+				c[kunci] = _angka(c[kunci], 0, 0, 999999)
+		if c.get("besar") is Dictionary and _skor_sah(c["besar"].get("skor")) != null:
+			c["besar"] = {"skor": _skor_sah(c["besar"]["skor"]), "lawan": _teks(c["besar"].get("lawan"), "", 32)}
+		else:
+			c["besar"] = {}
+	else:
+		out.erase("catatan")
+	for bagian in ["piala", "tonggak"]:
+		if out.get(bagian) is Dictionary:
+			var d := {}
+			for kunci in out[bagian]:
+				d[String(kunci)] = _angka(out[bagian][kunci], 0, 0, 9999)
+			out[bagian] = d
+		else:
+			out.erase(bagian)
+	if out.get("latih") is Dictionary:
+		var latih := {}
+		for jenis in out["latih"]:
+			if out["latih"][jenis] is Dictionary:
+				var c: Dictionary = out["latih"][jenis]
+				for kunci in ["main", "poin", "hadiah", "naik", "sulit"]:
+					if c.has(kunci):
+						c[kunci] = _angka(c[kunci], 0, 0, 9999)
+				if c.has("huruf"):
+					c["huruf"] = _teks(c["huruf"], "", 4)
+				latih[String(jenis)] = c
+		out["latih"] = latih
+	else:
+		out.erase("latih")
+	if out.get("bursa") is Dictionary:
+		var b: Dictionary = out["bursa"]
+		if b.get("pindah") is Dictionary:
+			var pindah := {}
+			for kunci in b["pindah"]:
+				pindah[String(kunci)] = _angka(b["pindah"][kunci], 0, 0, 9999)
+			b["pindah"] = pindah
+		else:
+			b.erase("pindah")
+	else:
+		out.erase("bursa")
+	if out.has("peti") and not out["peti"] is Array:
+		out.erase("peti")
+	return out
+
+func _rapikan_legenda(x) -> Dictionary:
+	if not x is Dictionary or (x as Dictionary).is_empty():
+		return {}
+	var out: Dictionary = preload("res://scripts/legenda.gd").rapikan((x as Dictionary).duplicate(true))
+	if not out.get("aku") is Dictionary or _teks(out.get("fase"), "", 16) not in ["liga", "semi", "final", "akhir", "pensiun", "timnas"]:
+		return {}
+	var aku := _rapikan_pemain(out["aku"], 4)
+	aku["posisi"] = _angka(aku.get("posisi"), 4, 1, 4)
+	out["aku"] = aku
+	out["tingkat"] = _angka(out.get("tingkat"), 1, 1, 5)
+	out["klub"] = _angka(out.get("klub"), 0, 0, 7)
+	out["musim"] = _angka(out.get("musim"), 0, 0, 999)
+	out["percaya"] = _pecahan(out.get("percaya"), 0.0, -999.0, 999.0)
+	out["poin"] = _angka(out.get("poin"), 3, 0, 9999)
+	out["skors"] = _angka(out.get("skors"), 0, 0, 99)
+	for k in ["riwayat", "piala", "kabar", "tawaran"]:
+		out[k] = (out[k] as Array).slice(-100) if out.get(k) is Array else []
+	if out.get("laga") is Array:
+		var laga := []
+		for l in (out["laga"] as Array).slice(0, 30):
+			if l is Dictionary and _angka(l.get("a"), -1, -1, 7) >= 0 and _angka(l.get("b"), -1, -1, 7) >= 0:
+				var salin: Dictionary = (l as Dictionary).duplicate(true)
+				salin["a"] = _angka(l["a"], 0, 0, 7)
+				salin["b"] = _angka(l["b"], 0, 0, 7)
+				salin["ronde"] = _angka(l.get("ronde"), 0, 0, 9)
+				salin["skor"] = _skor_sah(l.get("skor"))
+				salin["pen"] = _skor_sah(l.get("pen"))
+				laga.append(salin)
+		out["laga"] = laga
+	else:
+		out["laga"] = []
+	for k in ["karier", "timnas"]:
+		if not out.get(k) is Dictionary:
+			out[k] = {}
+	return out
+
 ## Berkas simpanan yang utuh: JSON berupa kamus berisi tim atau koin, versi
 ## formatnya tidak lebih baru dari yang dikenal, dan bagian-bagiannya bertipe
 ## benar. Kamus kosong atau JSON setengah tertulis dianggap rusak.
@@ -622,65 +930,53 @@ func muat(path := PATH) -> bool:
 	var d = _baca_json(path)
 	if typeof(d) != TYPE_DICTIONARY:
 		return false
-	tim = d.get("tim", {})
-	koin = int(d.get("koin", 0))
-	karier = d.get("karier", {})
-	misi = d.get("misi", {})
-	rekor = d.get("rekor", rekor)
+	tim = _rapikan_tim(d.get("tim", {}))
+	koin = _angka(d.get("koin"), 0, 0, 999999999)
+	karier = _rapikan_karier(d.get("karier", {}))
+	misi = _rapikan_misi(d.get("misi", {}))
+	rekor = {"tembak": 0, "oper": 0, "penalti": 0}
+	if d.get("rekor") is Dictionary:
+		for k in rekor:
+			rekor[k] = _angka(d["rekor"].get(k), 0, 0, 999999)
 	warna_terbuka = []
-	for x in d.get("warna_terbuka", []):
-		warna_terbuka.append(int(x))
-	tingkat_terbuka = int(d.get("tingkat_terbuka", 1))
-	juara = d.get("juara", [])
-	level = clampi(int(d.get("level", 1)), 1, Jenjang.LEVEL_MAKS)
-	xp = int(d.get("xp", 0))
-	runtun = int(d.get("runtun", 0))
-	jurus = d.get("jurus", []).filter(func(j) -> bool: return Jenjang.JURUS.has(j)).slice(0, Jenjang.petak(level))
-	klub = d.get("klub", {})
-	legenda = preload("res://scripts/legenda.gd").rapikan(d.get("legenda", {}))
+	if d.get("warna_terbuka") is Array:
+		for x in d["warna_terbuka"]:
+			var n := _angka(x, -1, -1, 9999)
+			if n >= 0 and n < PALETTE.size() and not warna_terbuka.has(n):
+				warna_terbuka.append(n)
+	tingkat_terbuka = _angka(d.get("tingkat_terbuka"), 1, 1, TINGKAT.size())
+	juara = []
+	if d.get("juara") is Array:
+		for x in d["juara"]:
+			var n := _angka(x, 0, 0, 9999)
+			if n >= 1 and n <= TINGKAT.size() and not juara.has(n):
+				juara.append(n)
+	level = _angka(d.get("level"), 1, 1, Jenjang.LEVEL_MAKS)
+	xp = _angka(d.get("xp"), 0, 0, Jenjang.butuh(level))
+	runtun = _angka(d.get("runtun"), 0, 0, 9999)
+	jurus = []
+	if d.get("jurus") is Array:
+		for j in d["jurus"]:
+			if Jenjang.JURUS.has(j) and not jurus.has(j) and jurus.size() < Jenjang.petak(level):
+				jurus.append(j)
+	klub = _rapikan_klub(d.get("klub", {}))
+	legenda = _rapikan_legenda(d.get("legenda", {}))
 	bintang = {}
 	# Migrasi bintang: versi 0 dan 1 menyimpan jumlah n (identitasnya sudah
 	# hilang), jadi n menjadi n bintang pertama, sama seperti peta lama
 	# menyalakannya. Versi 2 menyimpan bitmask apa adanya dan tidak boleh
 	# dimigrasi lagi: nilai 2 di sana artinya hanya bintang kedua.
-	var versi := int(d.get("versi", 0))
-	for k in d.get("bintang", {}):
-		var nilai = d["bintang"][k]
-		if typeof(nilai) not in [TYPE_INT, TYPE_FLOAT]:
-			continue
-		var mask: int = (int(nilai) & 0b111) if versi >= 2 else (1 << clampi(int(nilai), 0, 3)) - 1
-		if mask != 0:
-			bintang[String(k)] = mask
-	# JSON menyimpan angka sebagai float: kembalikan indeks ke int
-	if karier.has("laga"):
-		for l in karier["laga"]:
-			l["a"] = int(l["a"])
-			l["b"] = int(l["b"])
-			l["ronde"] = int(l["ronde"])
-			if l["skor"] != null:
-				l["skor"] = [int(l["skor"][0]), int(l["skor"][1])]
-			if l["pen"] != null:
-				l["pen"] = [int(l["pen"][0]), int(l["pen"][1])]
-		var gs := []
-		for g in karier["grup"]:
-			var gi := []
-			for x in g:
-				gi.append(int(x))
-			gs.append(gi)
-		karier["grup"] = gs
-		karier["tingkat"] = int(karier["tingkat"])
-		# simpanan versi lama: lawan belum punya gaya main, motif, dan nama pemain
-		for t in karier["tim"]:
-			var id := String(t.get("id", ""))
-			if id.begins_with("ai") and not t.has("gaya"):
-				var kode := id.trim_prefix("ai").split("_")
-				var baru := lawan(int(kode[0]), int(kode[1]), RandomNumberGenerator.new())
-				for k in ["pemain", "motif", "gaya", "benih"]:
-					t[k] = baru[k]
-	var j := []
-	for x in juara:
-		j.append(int(x))
-	juara = j
+	var versi := _angka(d.get("versi"), 0, 0, VERSI_FORMAT)
+	if d.get("bintang") is Dictionary:
+		for k in d["bintang"]:
+			if not String(k).is_valid_int() or int(k) < 0 or int(k) >= Jenjang.BABAK.size():
+				continue
+			var nilai = d["bintang"][k]
+			if typeof(nilai) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(nilai)):
+				continue
+			var mask: int = (int(nilai) & 0b111) if versi >= 2 else (1 << clampi(int(nilai), 0, 3)) - 1
+			if mask != 0:
+				bintang[String(k)] = mask
 	return true
 
 ## Dandanan bawaan tim kamu, urut peran: Joko kiper, Cecep bek, Budi gelandang, Ujang sayap, Asep penyerang.

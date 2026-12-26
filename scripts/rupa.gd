@@ -358,6 +358,10 @@ func _siapkan(root: Node, benih: int, tampil := {}) -> void:
 	if not _rangka.skeleton_updated.is_connected(_kaus_terdorong):
 		_rangka.skeleton_updated.connect(_kaus_terdorong)
 	_kedip_t = 0.5 + fmod(benih * 0.73, 3.0)
+	# geseran fase hemat CPU per pemain: tanpa ini sepuluh pemain berbunyi
+	# di bingkai yang sama dan bebannya menumpuk, bukan menyebar
+	_hemat_t = fposmod(benih * 0.6180339, 1.0) / 15.0
+	_hemat_ke = absi(benih) % 6
 	_t = benih * 1.37
 	_kini = {}
 	_ix = {}
@@ -410,7 +414,7 @@ func _process(dt: float) -> void:
 		if _hemat_t < 1.0 / 15.0:
 			return
 		dt = _hemat_t
-		_hemat_t = 0.0
+		_hemat_t = fposmod(_hemat_t, 1.0 / 15.0)      # sisa fasenya dipertahankan, bukan diserentakkan lagi
 	if not _dari_jauh:       # lebih jauh dari itu wajah hanya beberapa piksel
 		_wajah(dt)
 	_kibar(dt)

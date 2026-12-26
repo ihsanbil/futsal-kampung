@@ -35,6 +35,19 @@ func _ready() -> void:
 				var isi := FileAccess.get_file_as_string(map + "/" + f)
 				_cek(not isi.contains("instance uniform ") and not isi.contains("set_instance_shader"), f + ": instance uniform hanya cukup untuk 16 benda di OpenGL")
 	_cetakan()
+	# hemat CPU: fase tiap pemain bergeser menurut benihnya, tidak serentak
+	var fase_t := {}
+	var fase_ke := {}
+	var contoh := MODEL.instantiate()
+	add_child(contoh)
+	for benih in 10:
+		Player.dandani(contoh, {"Tampil": {}}, benih)
+		var rc = contoh.get_node("Rupa")
+		fase_t[snappedf(rc._hemat_t, 0.0001)] = true
+		fase_ke[rc._hemat_ke] = true
+	_cek(fase_t.size() >= 8 and fase_ke.size() >= 5,
+		"fase hemat CPU menyebar: %d fase kain, %d fase kaus" % [fase_t.size(), fase_ke.size()])
+	contoh.free()
 	var root := MODEL.instantiate()
 	add_child(root)
 	var n := 0

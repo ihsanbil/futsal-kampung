@@ -20,7 +20,7 @@ func _init(laga) -> void:
 	m = laga
 
 func _baru(id: int) -> Dictionary:
-	return {"id": id, "t": 0.0, "reaksi": 0.2, "terbang": false, "tebak": 0.0, "selesai": false, "sebab": ""}
+	return {"id": id, "t": 0.0, "reaksi": 0.2, "terbang": false, "tebak": 0.0, "selesai": false, "sebab": "", "silang": false, "silang_titik": Vector3.ZERO}
 
 ## 0 sampai 1. Latihan kiper menaikkan milik tim kamu.
 func _mutu(t: int) -> float:
@@ -86,6 +86,8 @@ func _satu(gk, t: int, dt: float) -> void:
 		return
 	if gk.dive_t > 0.0 or gk.stun > 0.0:
 		return
+	if not penalti and _umpan_silang(gk, t, s, k, b, bv, dt):
+		return
 	if penalti:
 		geser(gk, Vector3(gx + s * 0.35, 0, 0), 0.6, false)
 		gk.face_toward(b)
@@ -123,6 +125,62 @@ func _satu(gk, t: int, dt: float) -> void:
 		sasaran.z = clampf(sasaran.z, -5.5, 5.5)
 	geser(gk, sasaran, 1.0, m.flat_dist(sasaran, gk.global_position) > 1.6)
 	gk.face_toward(b)
+
+## Umpan silang lambung ke tiang jauh: lintasannya tidak masuk mulut gawang,
+## jadi bukan tembakan dan kiper tidak boleh mundur ke garis atau terbang
+## seperti menghadap tembakan, lalu meninggalkan bola untuk penyerang tiang
+## jauh. Kalau bola akan menyeberang di depan gawang pada tinggi yang bisa
+## ditangkap dan kiper memang sampai, ia keluar menjemputnya. Yang terlalu
+## tinggi, terlalu jauh, atau tidak sampai dibiarkan: kiper tetap di tempat
+## jaga biasanya. Mengembalikan true kalau bola ini urusannya.
+func _umpan_silang(gk, t: int, s: float, k: Dictionary, b: Vector3, bv: Vector3, dt: float) -> bool:
+	if m.state != "play" or m.ball.holder != null or absf(bv.z) < 2.5:
+		return false
+	var gx: float = -m.HX * s
+	var di_gawang := ramal(b, bv, gx)
+	if di_gawang.x >= 0.0 and absf(di_gawang.z) < m.GOAL_HW and di_gawang.y < m.GOAL_H:
+		return false      # masuk mulut gawang: itu tembakan, urusan _hadang
+	var titik: Vector3 = k["silang_titik"]
+	if not k["silang"]:
+		# titik jemputnya dicari di sepanjang lintasan bola: tempat bola turun
+		# ke tinggi yang bisa ditangkap selagi menyeberang di depan gawang
+		var d: float = m.ball.linear_damp
+		var ketemu := false
+		for langkah in range(4, 49):
+			var waktu := langkah * 0.05
+			var f := (1.0 - exp(-waktu * d)) / d
+			var calon := Vector3(b.x + bv.x * f, b.y + bv.y * f - 0.5 * G * waktu * waktu, b.z + bv.z * f)
+			if calon.y < 0.4 or calon.y > 2.05 or (calon.x - gx) * s < 0.4 or (calon.x - gx) * s > 4.5 or absf(calon.z) > 2.6:
+				continue
+			# hanya keluar kalau memang sampai sebelum bola lewat; keluar lalu
+			# tidak sampai meninggalkan gawang kosong untuk tiang jauh
+			if m.flat_dist(gk.global_position, calon) > 4.2 * waktu + 0.2:
+				continue
+			titik = Vector3(calon.x, 0, calon.z)
+			ketemu = true
+			break
+		if not ketemu:
+			return false
+		k["silang"] = true
+		k["silang_titik"] = titik
+	k["t"] += dt
+	if k["t"] < k["reaksi"] * 0.7:
+		gk.face_toward(b)
+		return true
+	# bola sudah dekat: tangkap, atau tinju menjauh kalau terlalu deras
+	if m.flat_dist(gk.global_position, b) < 0.9 and b.y > 0.2 and b.y < 2.15:
+		if m.umpan_balik(gk):
+			m._give(gk)      # operan kawan: hanya boleh dengan kaki
+		elif bv.length() < 17.0:
+			m._keeper_hold(gk)
+		else:
+			m.catat_laga("tepis", t)
+			m.rapor.catat(gk, "tepis")
+			m.ball.kick(Vector3(s * 6.0, 2.5, signf(b.z) * 7.0 if b.z != 0.0 else 7.0), gk)
+		return true
+	geser(gk, titik, 1.0, m.flat_dist(titik, gk.global_position) > 1.2)
+	gk.face_toward(b)
+	return true
 
 ## Berdiri di garis bola ke tengah gawang; maju untuk mempersempit sudut.
 func _tempat(b: Vector3, gx: float, s: float) -> Vector3:

@@ -101,6 +101,29 @@ func _tes_tempo() -> bool:
 		if _app._match != null or Engine.time_scale != 1.0:
 			_gagal("keluar ke menu tingkat %d: time_scale %f" % [tingkat, Engine.time_scale])
 			return false
+	# Gerak lambat sesudah gol, lalu keluar sebelum timer pemulihnya bunyi:
+	# tempo menu tidak boleh ditimpa lambda laga yang sudah dibebaskan.
+	Settings.kecepatan = 2
+	_app.start_match({"mode": "laga", "langsung": true, "lapangan": "gang"})
+	_m()._lambat(0.35, 0.45)
+	if not is_equal_approx(Engine.time_scale, Settings.tempo() * 0.35):
+		_gagal("gerak lambat tidak terpasang: %f" % Engine.time_scale)
+		return false
+	_app.show_screen("beranda")
+	await get_tree().create_timer(0.6, true, false, true).timeout
+	if _app._match != null or Engine.time_scale != 1.0:
+		_gagal("timer gerak lambat menimpa tempo menu: %f" % Engine.time_scale)
+		return false
+	# Sama untuk mulai ulang: timer laga lama tidak menimpa tempo laga baru.
+	_app.start_match({"mode": "laga", "langsung": true, "lapangan": "gang"})
+	_m()._lambat(0.35, 0.45)
+	_m()._restart()
+	await get_tree().create_timer(0.6, true, false, true).timeout
+	if _m() == null or not is_equal_approx(Engine.time_scale, Settings.tempo()):
+		_gagal("timer gerak lambat laga lama menimpa laga baru: %f" % Engine.time_scale)
+		return false
+	_app.show_screen("beranda")
+	await get_tree().process_frame
 	Settings.kecepatan = 0
 	Settings.save_settings()
 	Engine.time_scale = 3.0      # kecepatan tes ini sendiri, lihat _ready

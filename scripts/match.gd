@@ -542,6 +542,18 @@ func atur_kecepatan(i: int) -> void:
 	if not auto:
 		Engine.time_scale = _tempo
 
+## Gerak lambat sesaat: tempo dipulihkan timer, tetapi pemain bisa keluar
+## atau mulai ulang sebelum timernya bunyi. Lambda tidak boleh menyentuh
+## laga yang sudah dibebaskan, dan tidak boleh menimpa tempo menu atau
+## laga pengganti, jadi yang ditahan hanya weakref dan generasinya dicek.
+func _lambat_sesaat(laju: float, lama: float) -> void:
+	Engine.time_scale = _tempo * laju
+	var lemah: WeakRef = weakref(self)
+	get_tree().create_timer(lama, true, false, true).timeout.connect(func() -> void:
+		var laga = lemah.get_ref()
+		if laga != null and laga._generasi != 0 and laga._generasi == _generasi_tempo:
+			Engine.time_scale = laga._tempo)
+
 ## Jam laga berjalan normal di semua tempo: dt fisika sudah dikali tempo, jadi dibagi lagi.
 ## Mengembalikan true kalau waktunya habis.
 func _kurangi_jam(dt: float) -> bool:
@@ -1096,8 +1108,7 @@ func _goal(team: int) -> void:
 			else:
 				p.aksi("kecewa", lama, laju)
 	if not auto:
-		Engine.time_scale = _tempo * 0.35
-		get_tree().create_timer(0.45, true, false, true).timeout.connect(func() -> void: Engine.time_scale = _tempo)
+		_lambat_sesaat(0.35, 0.45)
 	daftar_gol.append([team, scorer.nama, menit()])
 	_komentari("gol", team, cara)
 	Mabar.kabar("gol", [team, ball.global_position, ball.linear_velocity, scorer.nama, scorer.number, _last_kind == "geledek", cara, semua.find(scorer), _t - _tembak_t, pemberi])
@@ -2549,8 +2560,7 @@ func _efek(jenis: String, di: Vector3) -> void:
 func _lambat(laju: float, lama: float) -> void:
 	if auto or mode != "laga":
 		return
-	Engine.time_scale = _tempo * laju
-	get_tree().create_timer(lama, true, false, true).timeout.connect(func() -> void: Engine.time_scale = _tempo)
+	_lambat_sesaat(laju, lama)
 
 ## Rebutan di dekat gawang: waktu melambat sekejap.
 func _genting(di: Vector3) -> void:
@@ -3771,6 +3781,8 @@ func _exit_tree() -> void:
 	# pengganti (keluar ke menu) pengembalian ke normal di bawah tetap jalan.
 	if _generasi != 0 and _generasi != _generasi_tempo:
 		return
+	if _generasi != 0:
+		_generasi_tempo += 1      # timer gerak lambat yang masih menunggu tidak berlaku lagi
 	Mabar.siaran = false
 	Lancar.menu(get_viewport())
 	Settings.pasang_fps(false)

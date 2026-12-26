@@ -3,14 +3,10 @@ extends Node
 ## server kita sendiri (server-online/), save awan berversi, dan token ruang
 ## kode. Protokolnya persis server-online/README.md, jangan diubah sepihak.
 ##
-## Alamat server hanya satu konstanta di berkas ini. Nilai sekarang alamat
-## contoh berakhiran .invalid yang memang tidak pernah bisa dihubungi,
-## karena server belum di-deploy ke Altare dan layanan email belum dibuat.
-## Sesudah deploy, ganti SERVER menjadi alamat HTTPS Altare yang sebenarnya,
-## misalnya "https://futsal27.altare.app" (contoh bentuk saja). Selama masih
-## .invalid, layar akun berkata jujur server belum aktif dan tidak ada
-## permintaan jaringan yang dicoba. Main tanpa akun tetap bisa, save lokal
-## tetap jalan seperti biasa.
+## Alamat server hanya satu konstanta di berkas ini. Server produksi live
+## di Altare Singapore sejak 27 Desember 2026 dan pengirim kode Cloud Mail
+## khusus IHSAN lewat Resend. Main tanpa akun tetap bisa, save lokal tetap
+## jalan seperti biasa bila jaringan atau server sedang tidak terjangkau.
 ##
 ## Token sesi tidak pernah ditulis ke log dan hanya dikirim ke server ini
 ## sebagai header Authorization atau pesan auth pertama WebSocket ruang.
@@ -26,7 +22,7 @@ signal bentrok_save(ringkasan_lokal: Dictionary, ringkasan_server: Dictionary)
 signal sesi_berakhir
 signal save_dimuat
 
-const SERVER := "https://server-online-belum-aktif.invalid"
+const SERVER := "https://futsal-kampung.go.altare.global"
 const BERKAS_SESI := "user://akun_sesi.bin"
 const JEDA_UNGGAH := 3.0        # detik tenang sesudah progres berubah sebelum unggah
 const JEDA_COBA_LAGI := 30.0    # detik sebelum mencoba lagi sesudah gagal jaringan

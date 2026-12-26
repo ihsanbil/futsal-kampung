@@ -1,12 +1,14 @@
 # FUTSAL 27 online: akun, save awan, seru-seruan, ranked, dan chat tersaring
 
-Dokumen rencana dan keadaan nyata per 26 Desember 2026. Server ada di
-`server-online/`, game sudah tersambung ke protokolnya, dan tes lokal server
-serta tes integrasi dua klien Godot melawan server lokal penangkap surat uji
-lulus. Tetapi belum ada yang di-deploy ke Altare, surat kode dari server produksi belum terbukti,
-dan alamat server di game masih contoh `.invalid` yang jelas belum
-aktif. Jangan mengklaim online sudah jalan di HP pemain sebelum deploy,
-layanan email, dan uji dua HP jaringan berbeda terbukti.
+Dokumen rencana dan keadaan nyata per 27 Desember 2026. Server produksi
+live di https://futsal-kampung.go.altare.global pada Altare Singapore
+Always Free dengan Postgres terhubung, `GET /healthz` menjawab ok, dan
+konstanta `SERVER` game menunjuk alamat itu. Uji akun produksi memakai
+email IHSAN sendiri membuktikan daftar, kode verifikasi dari
+noreply@haqstudio.my.id masuk Gmail, verifikasi, masuk, unggah dan muat
+save versi 1, lalu akun uji dihapus dan masuk sesudah hapus ditolak.
+Yang belum terbukti adalah laga dua HP jaringan berbeda di tangan pemain,
+jadi jangan mengklaim rasa online dan ranked sudah final sebelum uji itu.
 
 Keputusan yang berlaku dari IHSAN: online memakai akun supaya save pemain
 tersimpan, akun di server kita sendiri bukan penyedia login luar, dan email
@@ -269,11 +271,14 @@ Tanpa kredensial itu surat tidak terkirim dan daftar menjawab
 Resend IHSAN dan belum diperiksa kuotanya. Penangkap surat uji lokal
 ditandai jelas, tidak mengirim ke mana pun, dan dilarang di produksi.
 
-Sampai server terpasang di Altare dan uji daftar ke email IHSAN sendiri
-terbukti kodenya sampai dari noreply@haqstudio.my.id, yang terbukti
-adalah Cloud Mail dan Resend kirim terima, plus alur server lokal
-dengan penangkap uji dan fetch palsu API Cloud Mail. Belum terbukti
-surat kode dari server produksi.
+Alamat noreply@haqstudio.my.id adalah alamat sistem milik IHSAN di
+Cloud Mail dan wajib sudah ada sebelum server mengirim, karena
+pendaftaran serta penambahan alamat umum ditutup demi mail khusus IHSAN.
+Pada 27 Desember 2026 alamat itu dibuat sekali oleh pengelola lalu
+pengaturan tambah alamat ditutup lagi. Sesudah itu kirim ulang kode akun
+uji produksi sampai ke Gmail IHSAN dari noreply@haqstudio.my.id,
+verifikasi dan save terbukti, akun uji dihapus. Kuota Resend tetap belum
+diperiksa.
 
 ## Save awan: milik server, milik lokal, dan bentrok
 
@@ -402,6 +407,23 @@ resmi saat itu.
 
 ## Pengujian yang wajib sebelum dibuka
 
+Langkah uji dua HP berikutnya, sesudah APK test tersambung produksi
+dipasang di dua HP dengan versi sama:
+
+1. HP pertama WiFi rumah, HP kedua data seluler. Masing masing daftar
+   akun sendiri dengan email sendiri, verifikasi kode dari
+   noreply@haqstudio.my.id, masuk, dan pastikan save tersinkron.
+2. Di Seru-seruan, HP pertama buat ruang kode atau undang teman, HP kedua
+   gabung, main satu laga penuh sampai selesai, catat ping terasa, putus
+   sambung, dan siapa tuan rumahnya.
+3. Ulangi bergantian tuan rumah. Sesudah ruang teman stabil, baru uji
+   Ranked sesama HP, lalu PC lawan PC bila tersedia. Ranked PC lawan HP
+   wajib tetap tidak pernah berpasangan.
+4. Uji save berpindah HP memakai akun yang sama dan pilihan bentrok,
+   jangan menimpa progres sungguhan tanpa cadangan lokal.
+
+Daftar pengujian lanjutan:
+
 1. Dua HP jaringan berbeda, satu WiFi rumah dan satu seluler, daftar,
    verifikasi email sungguhan, masuk, save berpindah HP, ruang kode, laga
    penuh selesai.
@@ -418,10 +440,9 @@ resmi saat itu.
 
 ## Keputusan menunggu IHSAN
 
-1. Layanan kirim email sudah diputuskan dan terbukti: Cloud Mail khusus
-   IHSAN lewat Resend, pengirim noreply@haqstudio.my.id. Yang tersisa
-   mengisi kredensial Cloud Mail di panel Altare saat deploy dan uji
-   daftar email IHSAN sendiri.
+1. Layanan kirim email sudah diputuskan dan terbukti produksi: Cloud
+   Mail khusus IHSAN lewat Resend, pengirim noreply@haqstudio.my.id,
+   kode akun uji sampai dan terverifikasi 27 Desember 2026.
 2. Kapan tahap akun dan save dibuka, dan untuk siapa dulu: uji tertutup
    kelas, komunitas, atau langsung publik.
 3. Aturan putus sambung: laga batal, tuan rumah menang, atau tunggu sambung

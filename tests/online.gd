@@ -1,7 +1,7 @@
 extends Node
 ## Tes logika klien online tanpa server sungguhan: validasi akun, pesan
 ## galat generik, keputusan sinkron save termasuk bentrok dan pilihan
-## gabung, berkas sesi terenkripsi, dan alamat contoh yang jujur belum aktif.
+## gabung, berkas sesi terenkripsi, dan alamat produksi Altare.
 
 const OnlineSkrip = preload("res://scripts/online.gd")
 const MabarSkrip = preload("res://scripts/mabar.gd")
@@ -19,7 +19,7 @@ func _ready() -> void:
 	_tes_keputusan_sinkron()
 	_tes_sesi_terenkripsi()
 	_tes_bungkus_biner()
-	await _tes_server_belum_aktif()
+	await _tes_server_produksi()
 	print("ONLINE: SELESAI, salah %d" % salah)
 	get_tree().quit(1 if salah > 0 else 0)
 
@@ -124,14 +124,15 @@ func _tes_sesi_terenkripsi() -> void:
 	klien2.free()
 	klien3.free()
 
-func _tes_server_belum_aktif() -> void:
+func _tes_server_produksi() -> void:
 	var klien = OnlineSkrip.new()
 	add_child(klien)
-	_cek(klien.server_belum_aktif() and klien.server.ends_with(".invalid"),
-		"alamat awal contoh .invalid yang jelas belum aktif: " + klien.server)
+	_cek(not klien.server_belum_aktif() and klien.server == "https://futsal-kampung.go.altare.global",
+		"alamat produksi Altare terpasang: " + klien.server)
+	klien.server = "https://server-online-belum-aktif.invalid"
 	var r := await klien.daftar("pemain_a", "a@contoh.id", "847291")
 	_cek(not r["ok"] and String(r["error"]) == "server_belum_aktif",
-		"daftar ke server contoh gagal jujur tanpa pura pura berhasil")
+		"alamat contoh .invalid tetap gagal jujur tanpa pura pura berhasil")
 	klien.queue_free()
 
 

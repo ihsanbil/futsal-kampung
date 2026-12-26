@@ -92,7 +92,24 @@ func _ready() -> void:
 			app._akun["langkah"] = "profil"
 			app.show_screen("akun")
 			app.tampil_bentrok()
-		if a[0] == "awal":
+		if a[0] in ["berandaonline", "ranked"]:
+			app.mode = "online"
+			Online.username = "pemain_a"
+			Online._token = "foto"
+			Online.keadaan_save = "tersinkron"
+			Online.pesan_save = "Tersimpan di server."
+			if a[0] == "ranked":
+				app._ranked = {"platform": "mobile", "contoh": true, "dimuat": true, "sibuk": false, "pesan": "",
+					"profil": {"poin": 1075, "tingkat": "Kampung", "menang": 5, "kalah": 2, "seri": 1},
+					"saya": {"peringkat": 4, "username": "pemain_a", "poin": 1075, "tingkat": "Kampung", "menang": 5, "kalah": 2, "seri": 1},
+					"papan": [
+						{"peringkat": 1, "username": "garuda_muda", "platform": "mobile", "poin": 1240, "tingkat": "Kecamatan", "menang": 14, "kalah": 3, "seri": 1, "saya": false},
+						{"peringkat": 2, "username": "sinta_fc", "platform": "mobile", "poin": 1165, "tingkat": "Kampung", "menang": 10, "kalah": 4, "seri": 0, "saya": false},
+						{"peringkat": 3, "username": "bima_11", "platform": "mobile", "poin": 1100, "tingkat": "Kampung", "menang": 7, "kalah": 3, "seri": 2, "saya": false},
+						{"peringkat": 4, "username": "pemain_a", "platform": "mobile", "poin": 1075, "tingkat": "Kampung", "menang": 5, "kalah": 2, "seri": 1, "saya": true},
+						{"peringkat": 5, "username": "dodi_rt05", "platform": "mobile", "poin": 1020, "tingkat": "Gang", "menang": 3, "kalah": 2, "seri": 0, "saya": false}]}
+			app.show_screen("beranda" if a[0] == "berandaonline" else "ranked")
+		elif a[0] == "awal":
 			app.show_screen("awal")
 		elif a[0] in ["masukonline", "tanpainternet"]:
 			app.show_screen("akun")

@@ -162,6 +162,9 @@ export class FileStore {
   async getRanked(accountId, platform) {
     return (this.data.ranked || []).find((r) => r.accountId === accountId && r.platform === platform) || null;
   }
+  async listRanked(platform) {
+    return (this.data.ranked || []).filter((r) => r.platform === platform);
+  }
   async putRanked(row) {
     this.data.ranked = this.data.ranked || [];
     const lama = await this.getRanked(row.accountId, row.platform);

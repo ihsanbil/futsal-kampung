@@ -109,3 +109,27 @@ test("ranked PC dan mobile tidak pernah dipasangkan, poin sesama platform", asyn
   r = await api("/v1/ranked/queue", { token: hp });
   assert.equal(r.json.status, "menunggu");
 });
+
+test("leaderboard terpisah per platform, peringkatku tampil, email tidak tampil", async () => {
+  let r = await api("/v1/ranked/leaderboard?platform=pc", { token: pc });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.platform, "pc");
+  assert.deepEqual(r.json.papan.map((x) => x.username), ["mode_pc2", "mode_pc"]);
+  assert.equal(r.json.papan[0].peringkat, 1);
+  assert.equal(r.json.papan[0].poin, 1025);
+  assert.equal(r.json.papan[0].tingkat, "Gang");
+  assert.equal(r.json.papan[0].menang, 1);
+  assert.equal(r.json.papan[1].kalah, 1);
+  assert.equal(r.json.papan[1].saya, true);
+  assert.equal(r.json.saya.peringkat, 2);
+  assert.equal(JSON.stringify(r.json).includes("@uji.example"), false);
+  // Papan HP kosong: pemain PC tidak masuk, peringkatku belum ada.
+  r = await api("/v1/ranked/leaderboard?platform=mobile", { token: hp });
+  assert.equal(r.json.platform, "mobile");
+  assert.deepEqual(r.json.papan, []);
+  assert.equal(r.json.saya.peringkat, null);
+  assert.equal(r.json.saya.poin, 1000);
+  // Tanpa masuk akun tidak bisa membaca papan.
+  r = await api("/v1/ranked/leaderboard");
+  assert.equal(r.status, 401);
+});

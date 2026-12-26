@@ -196,6 +196,13 @@ export class PgStore {
     return x && { accountId: x.account_id, platform: x.platform, points: x.points,
       wins: x.wins, losses: x.losses, draws: x.draws, updatedAt: Number(x.updated_at) };
   }
+  async listRanked(platform) {
+    const r = await this.pool.query(
+      "SELECT * FROM ranked_points WHERE platform=$1", [platform]);
+    return r.rows.map((x) => ({ accountId: x.account_id, platform: x.platform,
+      points: x.points, wins: x.wins, losses: x.losses, draws: x.draws,
+      updatedAt: Number(x.updated_at) }));
+  }
   async putRanked(row) {
     await this.pool.query(
       `INSERT INTO ranked_points(account_id,platform,points,wins,losses,draws,updated_at)

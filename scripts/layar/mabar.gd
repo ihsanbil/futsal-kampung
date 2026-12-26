@@ -23,7 +23,7 @@ func isi() -> void:
 	var m: Dictionary = app._mabar
 	var langkah: String = m["langkah"]
 	var online: bool = int(m.get("tab", 0)) == 1
-	kepala("Main bareng", "Seru-seruan atau ranked lewat internet" if online else "Satu WiFi atau hotspot")
+	kepala("Main bareng", "Seru-seruan lewat internet, Ranked ada menu sendiri" if online else "Satu WiFi atau hotspot")
 	if langkah in ["", "cari"]:
 		tab(["WiFi / hotspot", "Online"], int(m.get("tab", 0)), func(i: int) -> void:
 			m["tab"] = i
@@ -194,22 +194,22 @@ func _awal_online() -> void:
 		var lebar := minf(820.0, w - TEPI * 2.0)
 		var v := panel(Rect2((w - lebar) * 0.5, 152, lebar, h - 192), "Main online", {}, 14)
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
-		var ajak := paragraf("Dua mode yang beda jelas. Seru-seruan santai bareng teman atau lawan acak, ranked tanding berjenjang sesama platform.", 21, UI.SAMAR)
+		var ajak := paragraf("Seru-seruan santai bareng teman atau lawan acak di sini. Ranked tanding berjenjang ada menu sendiri di beranda online.", 21, UI.SAMAR)
 		ajak.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(ajak)
 		if Online.server_belum_aktif():
-			v.add_child(paragraf("Server online belum diaktifkan, jadi dua mode ini belum bisa dipakai. Mabar WiFi tetap bisa.", 19, Color("ffc545")))
+			v.add_child(paragraf("Server online belum diaktifkan, jadi seru-seruan belum bisa dipakai. Mabar WiFi tetap bisa.", 19, Color("ffc545")))
 		var b := tombol_utama("Masuk / Daftar", "Akun username, email, dan PIN", func() -> void: app.buka_akun("mabar"), 76.0)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		b.custom_minimum_size.x = 420
 		v.add_child(b)
 		return
-	# Dua kartu mode terpisah sejak awal: kiri Seru-seruan santai hijau,
-	# kanan Ranked piala emas serius. Pemain tidak bingung masuk mana.
-	var lb := (w - TEPI * 2.0 - 16.0) * 0.5
+	# Main bareng online isinya Seru-seruan saja: santai, tanpa poin,
+	# ruang kode, undang teman, lawan acak boleh lintas platform.
+	# Ranked punya menu sendiri di beranda online.
+	var lb := minf(760.0, w - TEPI * 2.0)
 	var tg := h - 152.0 - 104.0
-	# --- Seru-seruan
-	var vs := panel(Rect2(TEPI, 152, lb, tg), "",
+	var vs := panel(Rect2((w - lb) * 0.5, 152, lb, tg), "",
 		{"tepi": UI.DAUN, "tebal": 2.0, "atas": Color(UI.DAUN.darkened(0.72), 0.86)}, 12)
 	vs.alignment = BoxContainer.ALIGNMENT_CENTER
 	var ikon_s := UI.icon("dunia", 64, UI.DAUN)
@@ -243,34 +243,6 @@ func _awal_online() -> void:
 	gabung_b.pressed.connect(func() -> void: _gabung_online(e.text.strip_edges()))
 	baris_kode.add_child(gabung_b)
 	vs.add_child(baris_kode)
-	# --- Ranked
-	var vr := panel(Rect2(TEPI + lb + 16.0, 152, lb, tg), "",
-		{"tepi": UI.EMAS, "tebal": 2.0, "atas": Color(UI.EMAS.darkened(0.72), 0.86)}, 12)
-	vr.alignment = BoxContainer.ALIGNMENT_CENTER
-	var ikon_r := UI.icon("piala", 64, UI.EMAS)
-	ikon_r.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	vr.add_child(ikon_r)
-	var plat := Online.nama_platform(Online.platform())
-	for t in [["RANKED", 34, UI.KAIN],
-			["Tanding berjenjang, menang naik kalah turun", 18, UI.SAMAR],
-			["%s hanya ketemu %s, biar adil" % [plat, plat], 17, UI.SAMAR],
-			[String(m.get("ranked_label", "Poin dan tingkatmu tampil di sini")), 19, UI.EMAS]]:
-		var l := tulisan(t[0], t[1], t[2], t[1] > 20)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		vr.add_child(l)
-	vr.add_child(sela(0, 6))
-	var ranked_b := UI.button("Ranked sesama %s" % plat, UI.EMAS, Vector2(320, 58), 22)
-	ranked_b.tooltip_text = "Ranked dipisah per platform: PC lawan PC, HP lawan HP"
-	ranked_b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	ranked_b.disabled = bool(m.get("sibuk", false))
-	ranked_b.pressed.connect(func() -> void: _antre_mode("ranked"))
-	vr.add_child(ranked_b)
-	var catatan := tulisan("Putus di tengah laga ranked berarti kalah", 16, UI.SAMAR)
-	catatan.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vr.add_child(catatan)
-	if not bool(m.get("ranked_dimuat", false)):
-		m["ranked_dimuat"] = true
-		_muat_profil_ranked()
 	var chat_b := UI.button("Chat dan teman", Color.WHITE, Vector2(230, 52), 19)
 	chat_b.pressed.connect(func() -> void: Chat.buka())
 	taruh(chat_b, Vector2(w * 0.5 - 115, h - 84), Vector2(230, 52))
@@ -278,15 +250,6 @@ func _awal_online() -> void:
 		var l := tulisan(String(m["pesan"]), 19, Color("ff8a70"))
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		taruh(l, Vector2(TEPI, h - 120), Vector2(w - TEPI * 2.0, 30))
-
-func _muat_profil_ranked() -> void:
-	var r := await Online.profil_ranked()
-	if not is_instance_valid(self) or not r["ok"]:
-		return
-	app._mabar["ranked_label"] = "%s, %d poin di %s" % [
-		String(r["data"].get("tingkat", "Gang")), int(r["data"].get("poin", 1000)),
-		Online.nama_platform(Online.platform())]
-	ulang()
 
 ## Antre dua mode yang terpisah. Seru-seruan boleh lintas platform,
 ## ranked hanya sesama platform dan server yang menjaga aturannya.

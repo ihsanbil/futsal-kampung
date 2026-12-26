@@ -356,6 +356,12 @@ func status_seru() -> Dictionary:
 func profil_ranked() -> Dictionary:
 	return await _minta(HTTPClient.METHOD_GET, "/v1/ranked/me", {}, true)
 
+## Papan peringkat ranked per platform. Hanya username yang tampil,
+## email tidak pernah dikirim server ke papan ini.
+func papan_ranked(platform_papan: String) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_GET,
+		"/v1/ranked/leaderboard?platform=" + platform_papan, {}, true)
+
 ## Laporkan pemenang laga ranked. Poin hanya berubah bila lawan
 ## melaporkan pemenang yang sama.
 func lapor_hasil_ranked(kode: String, pemenang: String) -> Dictionary:

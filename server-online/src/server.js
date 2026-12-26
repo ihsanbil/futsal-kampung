@@ -1086,6 +1086,35 @@ export async function createApp(overrides = {}) {
       }
       if (method === "GET" && path === "/v1/ranked/me")
         return send(res, 200, { ok: true, ...(await profilRanked(account.id, auth.platform)) });
+      // Papan peringkat ranked, terpisah per platform karena ranked
+      // sesama platform. Hanya akun email terverifikasi yang sudah
+      // pernah main ranked; yang tampil username, platform, poin,
+      // tingkat, menang, kalah, seri. Email tidak pernah tampil.
+      // Peringkatku selalu dikirim walau di luar 50 besar papan itu.
+      if (method === "GET" && path === "/v1/ranked/leaderboard") {
+        const plat = url.searchParams.get("platform") === "pc" ? "pc"
+          : url.searchParams.get("platform") === "mobile" ? "mobile" : auth.platform;
+        const baris = [];
+        for (const r of await store.listRanked(plat)) {
+          const a = await store.getAccountById(r.accountId);
+          if (!a || !a.emailVerified || a.disabled) continue;
+          baris.push({ accountId: a.id, username: a.username, platform: plat,
+            poin: r.points, tingkat: tingkatRanked(r.points),
+            menang: r.wins, kalah: r.losses, seri: r.draws });
+        }
+        baris.sort((x, y) => y.poin - x.poin || y.menang - x.menang
+          || x.kalah - y.kalah || x.username.localeCompare(y.username));
+        const papan = baris.slice(0, 50).map((r, i) =>
+          ({ peringkat: i + 1, username: r.username, platform: r.platform,
+            poin: r.poin, tingkat: r.tingkat, menang: r.menang,
+            kalah: r.kalah, seri: r.seri, saya: r.accountId === account.id }));
+        const idx = baris.findIndex((r) => r.accountId === account.id);
+        const profil = await profilRanked(account.id, plat);
+        const saya = idx >= 0
+          ? { peringkat: idx + 1, username: account.username, ...profil, saya: true }
+          : { peringkat: null, username: account.username, ...profil, saya: true };
+        return send(res, 200, { ok: true, platform: plat, papan, saya });
+      }
       // Hasil ranked: dua pemain wajib melaporkan pemenang yang sama,
       // baru poin berubah sekali. Laporan beda tidak mengubah apa pun.
       if (method === "POST" && path === "/v1/ranked/result") {

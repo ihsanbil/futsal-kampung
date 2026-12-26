@@ -26,9 +26,17 @@ func isi() -> void:
 	_kartu(Rect2(TEPI + 340, y, 312, 128), {"judul": ["Perjalanan"], "sub": Jalan.nama_berikut(), "gambar": load(G % ("piala%d" % mini(wil, 4))), "miring": 10.0, "panas": true,
 		"isi_batang": Jalan.persen(), "ukuran_gambar": 86.0, "pita": "LANJUT" if Jalan.persen() > 0.0 else "MULAI DI SINI", "pita_warna": UI.EMAS}, app.show_screen.bind("jalan"))
 	_karier(Rect2(TEPI + 340, y + 140, 312, 128))
-	_kartu(Rect2(TEPI, y + 280, 206, 122), {"judul": ["Tim saya"], "sub": "Seragam dan pemain", "gambar": load(G % "seragam"), "miring": 0.0, "ukuran_gambar": 46.0, "rendah": true}, app.show_screen.bind("tim"))
-	_kartu(Rect2(TEPI + 217, y + 280, 206, 122), {"judul": ["Latihan"], "sub": "Asah, lalu tantangan", "gambar": load(G % "kerucut"), "miring": 0.0, "ukuran_gambar": 46.0, "rendah": true}, app.show_screen.bind("latihan"))
-	_kartu(Rect2(TEPI + 434, y + 280, 207, 122), {"judul": ["Main bareng"], "sub": "WiFi atau kode online", "gambar": null, "ikon": "teman", "miring": 0.0}, app.show_screen.bind("mabar"))
+	if app.mode == "online":
+		# Ranked menu sendiri berikon piala emas sejajar menu utama,
+		# bukan numpang di Main bareng. Main bareng isinya seru-seruan.
+		_kartu(Rect2(TEPI, y + 280, 150, 122), {"judul": ["Tim saya"], "sub": "Seragam", "gambar": load(G % "seragam"), "miring": 0.0, "ukuran_gambar": 42.0, "rendah": true, "huruf": 24}, app.show_screen.bind("tim"))
+		_kartu(Rect2(TEPI + 160, y + 280, 150, 122), {"judul": ["Latihan"], "sub": "Asah skill", "gambar": load(G % "kerucut"), "miring": 0.0, "ukuran_gambar": 42.0, "rendah": true, "huruf": 24}, app.show_screen.bind("latihan"))
+		_kartu(Rect2(TEPI + 320, y + 280, 160, 122), {"judul": ["Main bareng"], "sub": "Seru-seruan", "gambar": null, "ikon": "teman", "miring": 0.0, "huruf": 23}, app.show_screen.bind("mabar"))
+		_kartu(Rect2(TEPI + 490, y + 280, 151, 122), {"judul": ["Ranked"], "sub": "Poin dan papan", "gambar": null, "ikon": "piala", "miring": 0.0, "huruf": 26, "panas": true}, app.show_screen.bind("ranked"))
+	else:
+		_kartu(Rect2(TEPI, y + 280, 206, 122), {"judul": ["Tim saya"], "sub": "Seragam dan pemain", "gambar": load(G % "seragam"), "miring": 0.0, "ukuran_gambar": 46.0, "rendah": true}, app.show_screen.bind("tim"))
+		_kartu(Rect2(TEPI + 217, y + 280, 206, 122), {"judul": ["Latihan"], "sub": "Asah, lalu tantangan", "gambar": load(G % "kerucut"), "miring": 0.0, "ukuran_gambar": 46.0, "rendah": true}, app.show_screen.bind("latihan"))
+		_kartu(Rect2(TEPI + 434, y + 280, 207, 122), {"judul": ["Main bareng"], "sub": "WiFi atau kode online", "gambar": null, "ikon": "teman", "miring": 0.0}, app.show_screen.bind("mabar"))
 	var siap := 0
 	Data.segarkan_misi()
 	for m in Data.misi.get("daftar", []):

@@ -1,6 +1,7 @@
 extends Node
 ## Suara dan musik: semua berkas ada, yang berulang tersambung, tiap kejadian laga berbunyi, dan pengaturannya bekerja.
 const Match = preload("res://scripts/match.gd")
+const Pemain = preload("res://scripts/player.gd")
 var salah := 0
 var m
 
@@ -77,6 +78,12 @@ func _ready() -> void:
 	Settings.keras_efek = lama[1]
 	Settings.keras_penonton = lama[2]
 	Suara.pasang()
+
+	# decit sepatu: berbelok tajam dan berhenti dari lari berbunyi, jalan biasa tidak
+	_cek(Pemain.decit_perlu(Vector3(5, 0, 0), Vector3(0, 0, 4)), "berbelok tajam dari lari: sepatu berdecit")
+	_cek(Pemain.decit_perlu(Vector3(5, 0, 0), Vector3(0.5, 0, 0)), "berhenti mendadak dari lari: sepatu berdecit")
+	_cek(not Pemain.decit_perlu(Vector3(2, 0, 0), Vector3(0, 0, 2)), "jalan pelan berbelok: tidak berdecit")
+	_cek(not Pemain.decit_perlu(Vector3(5, 0, 0), Vector3(4.5, 0, 1)), "lari lurus sedikit miring: tidak berdecit")
 
 	# kejadian laga
 	var rng := RandomNumberGenerator.new()

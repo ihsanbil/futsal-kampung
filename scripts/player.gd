@@ -165,6 +165,8 @@ var _slot_t := [0.0, 0.0]
 var _lapis_w := 0.0
 var _tegang_w := 0.0
 var _dust_t := 0.0
+var _vel_lalu := Vector3.ZERO
+var _decit_t := 0.0
 var _yaw_rate := 0.0
 var _accel := Vector3.ZERO
 var _lean := Vector2.ZERO
@@ -905,8 +907,26 @@ func _condong(dt: float, a: Vector3) -> void:
 	model.rotation.x = -_lean.x
 	model.rotation.z = -_lean.y
 
+## Sepatu berdecit saat berbelok tajam atau berhenti mendadak dari lari.
+## Dipisah sebagai fungsi murni supaya ambangnya bisa diuji tanpa laga.
+static func decit_perlu(v_lalu: Vector3, v_kini: Vector3) -> bool:
+	var a := Vector3(v_lalu.x, 0, v_lalu.z)
+	var b := Vector3(v_kini.x, 0, v_kini.z)
+	if a.length() < 3.2:
+		return false
+	if b.length() <= 1.2:
+		return true
+	return b.length() >= 2.0 and a.angle_to(b) > 1.0
+
 ## Fase langkah kaki. Bola saat digiring ikut fase ini, jadi dipisah dari pose agar bisa diuji tanpa gambar.
 func maju_fase(dt: float) -> void:
+	_decit_t = maxf(0.0, _decit_t - dt)
+	if _decit_t <= 0.0 and slide_t <= 0.0 and dive_t <= 0.0 and dekat_bola() and decit_perlu(_vel_lalu, velocity):
+		# Di gedung decitnya jelas, di gang dan lapangan luar cukup lirih.
+		# Volumenya ikut jalur Efek di Atur, Suara.
+		Suara.main("decit", randf_range(0.55, 0.85) if Suara.dalam_gedung else randf_range(0.2, 0.35), randf_range(0.92, 1.1), global_position)
+		_decit_t = 0.45
+	_vel_lalu = velocity
 	var vb := Vector2(velocity.dot(kiri()), velocity.dot(facing))
 	var niat := Vector2(_niat.dot(kiri()), _niat.dot(facing))
 	var yaw := facing.signed_angle_to(_niat_arah, Vector3.UP) if _niat_arah.length() > 0.1 else 0.0

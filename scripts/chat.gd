@@ -16,6 +16,7 @@ signal undangan_ruang_diterima(kode: String)
 signal pemberitahuan(teks: String)
 
 const UI = preload("res://scripts/ui.gd")
+const Kaca = preload("res://scripts/kaca.gd")
 const MAKS_TAMPIL := 100
 const MAKS_KARAKTER := 200
 
@@ -59,6 +60,8 @@ var _tombol_masuk: Button
 var _tombol_aturan: Button
 var _tombol_kirim: Button
 var _bilah: Button
+var _bilah_lencana: Panel
+var _bilah_lencana_teks: Label
 var _bilah_boleh := false   # bilah hanya di beranda atau lobi
 var _kartu: PanelContainer
 var _kartu_label: Label
@@ -138,7 +141,10 @@ func _segar_bilah() -> void:
 			teks = "%s: %s" % [m["username"], m["teks"]]
 	if lencana > 0:
 		teks = "Teman: %d undangan atau pesan baru, ketuk untuk membuka" % lencana
-	_bilah.text = teks.left(64)
+	_bilah.text = teks.left(50 if lencana > 0 else 64)
+	if _bilah_lencana != null:
+		_bilah_lencana.visible = lencana > 0
+		_bilah_lencana_teks.text = str(lencana)
 
 func buka(tab := "") -> void:
 	if tab in ["global", "teman"]:
@@ -647,7 +653,7 @@ func _bangun() -> void:
 	_akar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_akar)
 	var gelap := ColorRect.new()
-	gelap.color = Color(0, 0, 0, 0.28)
+	gelap.color = Color(0, 0, 0, 0.45)
 	gelap.set_anchors_preset(Control.PRESET_FULL_RECT)
 	gelap.mouse_filter = Control.MOUSE_FILTER_STOP
 	gelap.gui_input.connect(func(e: InputEvent) -> void:
@@ -656,7 +662,11 @@ func _bangun() -> void:
 	_akar.add_child(gelap)
 	# Panel melebar dari sisi kiri, sama untuk chat global dan teman,
 	# supaya tombol utama beranda di tengah dan kanan tetap terlihat.
-	var p := UI.panel(UI.KAIN, 16, 18)
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", Kaca.buat({"miring": 6.0,
+		"sudut": [16.0, 16.0, 16.0, 16.0], "tepi": Color(UI.KUNYIT, 0.75), "tebal": 2.0,
+		"pijar": 6.0, "atas": Color(0.045, 0.09, 0.14, 0.985),
+		"bawah": Color(0.02, 0.045, 0.08, 0.99)}).isian(18, 14))
 	p.set_anchors_preset(Control.PRESET_CENTER_LEFT)
 	p.anchor_left = 0.0
 	p.anchor_right = 0.0
@@ -672,17 +682,24 @@ func _bangun() -> void:
 	p.add_child(v)
 	var kepala := HBoxContainer.new()
 	kepala.add_theme_constant_override("separation", 10)
+	kepala.add_child(_lingkaran_ikon("chat", UI.KUNYIT, 46))
 	_judul_label = UI.judul("CHAT GLOBAL", 28, UI.KAIN)
 	_judul_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_judul_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_judul_label.clip_text = true
 	kepala.add_child(_judul_label)
 	_tombol_aturan = UI.button("Aturan", UI.KUNYIT, Vector2(104, 48), 18)
+	_tombol_aturan.text = ""
+	_tombol_aturan.custom_minimum_size = Vector2(52, 48)
 	_tombol_aturan.tooltip_text = "Aturan chat"
 	_tombol_aturan.pressed.connect(func() -> void:
 		aturan_terbuka = true
 		_segar())
 	kepala.add_child(_tombol_aturan)
 	var tutup_b := UI.button("Tutup", Color.WHITE, Vector2(104, 48), 18)
+	tutup_b.text = ""
+	tutup_b.custom_minimum_size = Vector2(52, 48)
+	tutup_b.tooltip_text = "Tutup"
 	tutup_b.pressed.connect(tutup)
 	kepala.add_child(tutup_b)
 	v.add_child(kepala)
@@ -766,6 +783,31 @@ func _bangun() -> void:
 	_bilah.offset_bottom = -12
 	_bilah.pressed.connect(func() -> void:
 		buka("teman" if _jumlah_lencana() > 0 else "global"))
+	for k in ["normal", "hover", "pressed", "hover_pressed"]:
+		var g = Kaca.buat({"miring": 8.0, "sudut": [10.0, 10.0, 10.0, 10.0],
+			"tepi": Color(UI.KUNYIT, 0.8), "tebal": 2.0, "pijar": 5.0,
+			"atas": Color(0.05, 0.11, 0.17, 0.97), "bawah": Color(0.02, 0.05, 0.09, 0.98)})
+		if "pressed" in k or k == "hover":
+			g.atas = g.atas.lightened(0.15)
+		var sb = g.isian(10, 8)
+		sb.content_margin_left = 52
+		_bilah.add_theme_stylebox_override(k, sb)
+	_bilah_lencana = Panel.new()
+	var ls := StyleBoxFlat.new()
+	ls.bg_color = Color("ff4d4d")
+	ls.set_corner_radius_all(14)
+	_bilah_lencana.add_theme_stylebox_override("panel", ls)
+	_bilah_lencana.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bilah_lencana.position = Vector2(484, 9)
+	_bilah_lencana.size = Vector2(28, 28)
+	_bilah_lencana.visible = false
+	_bilah_lencana_teks = UI.label("", 16, UI.KAIN, false)
+	_bilah_lencana_teks.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_bilah_lencana_teks.position = Vector2(0, 3)
+	_bilah_lencana_teks.size = Vector2(28, 22)
+	_bilah_lencana_teks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bilah_lencana.add_child(_bilah_lencana_teks)
+	_bilah.add_child(_bilah_lencana)
 	add_child(_bilah)
 	# Kartu undangan ruang kecil pojok kanan bawah: tidak menutupi layar
 	# dan tidak menimpa bilah chat di kiri atau tombol utama di tengah.
@@ -775,15 +817,21 @@ func _bangun() -> void:
 	_kartu.anchor_right = 1.0
 	_kartu.anchor_top = 1.0
 	_kartu.anchor_bottom = 1.0
-	_kartu.offset_left = -416
+	_kartu.offset_left = -380
 	_kartu.offset_right = -16
-	_kartu.offset_top = -184
+	_kartu.offset_top = -196
 	_kartu.offset_bottom = -16
 	add_child(_kartu)
 	var kv := VBoxContainer.new()
 	kv.add_theme_constant_override("separation", 8)
 	_kartu.add_child(kv)
-	kv.add_child(UI.judul("UNDANGAN MAIN BARENG", 18, UI.KUNYIT))
+	var kartu_kepala := HBoxContainer.new()
+	kartu_kepala.add_theme_constant_override("separation", 10)
+	kartu_kepala.add_child(_lingkaran_ikon("undang", UI.EMAS, 40))
+	var kartu_judul := UI.judul("UNDANGAN MAIN BARENG", 19, UI.KUNYIT)
+	kartu_judul.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	kartu_kepala.add_child(kartu_judul)
+	kv.add_child(kartu_kepala)
 	_kartu_label = UI.label("", 19, UI.KAIN, false)
 	_kartu_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	kv.add_child(_kartu_label)
@@ -876,12 +924,88 @@ func _label_kosong(teks: String) -> Label:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l
 
+
+## Lingkaran warna berisi ikon gelap, bahasa visual yang sama dengan
+## kartu kelompok beranda.
+func _lingkaran_ikon(ikon: String, warna: Color, d: float) -> Panel:
+	var lingkaran := Panel.new()
+	var ls := StyleBoxFlat.new()
+	ls.bg_color = Color(warna, 0.95)
+	ls.set_corner_radius_all(d * 0.5)
+	lingkaran.add_theme_stylebox_override("panel", ls)
+	lingkaran.custom_minimum_size = Vector2(d, d)
+	lingkaran.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	lingkaran.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ic := UI.icon(ikon, int(d * 0.62), Color("10222e"))
+	ic.size = Vector2(d * 0.62, d * 0.62)
+	ic.position = Vector2(d * 0.19, d * 0.19)
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lingkaran.add_child(ic)
+	return lingkaran
+
+## Kartu kaca buram satu isi: pesan, teman, undangan, atau bagian aturan.
+func _kotak(aksen: Color) -> Array:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", Kaca.buat({"miring": 6.0,
+		"sudut": [12.0, 12.0, 12.0, 12.0], "tepi": Color(aksen, 0.5), "tebal": 1.5,
+		"atas": Color(aksen.darkened(0.74), 0.96),
+		"bawah": Color(0.025, 0.055, 0.09, 0.97)}).isian(13, 10))
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 5)
+	p.add_child(v)
+	return [p, v]
+
+## Avatar lingkaran inisial username dengan titik status online.
+func _avatar(username: String, online: bool) -> Panel:
+	var warna: Color = [UI.DAUN, UI.KUNYIT, UI.CABAI, Color("b478ff"),
+		Color("ff5f9e"), UI.EMAS][absi(hash(username)) % 6]
+	var lingkaran := Panel.new()
+	var ls := StyleBoxFlat.new()
+	ls.bg_color = Color(warna, 0.95)
+	ls.set_corner_radius_all(21)
+	lingkaran.add_theme_stylebox_override("panel", ls)
+	lingkaran.custom_minimum_size = Vector2(42, 42)
+	lingkaran.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	lingkaran.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var huruf := UI.judul(username.left(1).to_upper(), 21, Color("10222e"))
+	huruf.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	huruf.position = Vector2(0, 8)
+	huruf.size = Vector2(42, 26)
+	huruf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lingkaran.add_child(huruf)
+	var titik := Panel.new()
+	var ts := StyleBoxFlat.new()
+	ts.bg_color = UI.DAUN if online else UI.GARIS
+	ts.set_corner_radius_all(6)
+	ts.border_color = Color(0.02, 0.05, 0.09)
+	ts.set_border_width_all(2)
+	titik.add_theme_stylebox_override("panel", ts)
+	titik.position = Vector2(31, 31)
+	titik.size = Vector2(12, 12)
+	titik.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lingkaran.add_child(titik)
+	return lingkaran
+
 func _isi_aturan() -> void:
+	var rupa := {"BOLEH": ["cek", UI.DAUN], "DILARANG": ["silang", Color("ff5f6e")],
+		"AKIBATNYA": ["lonceng", UI.EMAS], "LAPOR DAN BLOKIR": ["lapor", Color("b478ff")],
+		"JAGA AKUNMU": ["kunci", UI.KUNYIT]}
 	for bagian in teks_aturan():
-		_daftar.add_child(_judul_bagian(String(bagian[0])))
+		var r: Array = rupa.get(String(bagian[0]), ["aturan", UI.KUNYIT])
+		var kotak := _kotak(r[1])
+		_daftar.add_child(kotak[0])
+		var b := HBoxContainer.new()
+		b.add_theme_constant_override("separation", 12)
+		kotak[1].add_child(b)
+		b.add_child(_lingkaran_ikon(String(r[0]), r[1], 44))
+		var teks := VBoxContainer.new()
+		teks.add_theme_constant_override("separation", 3)
+		teks.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		teks.add_child(_judul_bagian(String(bagian[0])))
 		var isi := UI.label(String(bagian[1]), 17, UI.KAIN, false)
 		isi.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_daftar.add_child(isi)
+		teks.add_child(isi)
+		b.add_child(teks)
 	if Online.aturan_chat_disetujui:
 		var kembali := UI.button("Kembali ke chat", Color.WHITE, Vector2(0, 52), 19)
 		kembali.pressed.connect(func() -> void:
@@ -916,11 +1040,19 @@ func _isi_chat_teman() -> void:
 	for m in daftar:
 		_daftar.add_child(_baris_pesan(m, teman_aktif))
 
-func _judul_bagian(teks: String) -> Label:
-	return UI.judul(teks, 19, UI.KUNYIT)
+func _judul_bagian(teks: String, ikon := "") -> Control:
+	if ikon == "":
+		return UI.judul(teks, 19, UI.KUNYIT)
+	var b := HBoxContainer.new()
+	b.add_theme_constant_override("separation", 8)
+	b.add_child(UI.icon(ikon, 24, UI.KUNYIT))
+	var l := UI.judul(teks, 19, UI.KUNYIT)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.add_child(l)
+	return b
 
 func _tombol_kecil(teks: String, warna: Color, lebar: float) -> Button:
-	return UI.button(teks, warna, Vector2(lebar, 42), 15)
+	return UI.button(teks, warna, Vector2(lebar, 44), 16)
 
 func _baris_tombol(tombol: Array) -> HBoxContainer:
 	var baris_ := HBoxContainer.new()
@@ -939,12 +1071,13 @@ func _isi_teman() -> void:
 			_segar())
 		_daftar.add_child(selesai)
 	if not undangan_masuk.is_empty():
-		_daftar.add_child(_judul_bagian("UNDANGAN MASUK"))
+		_daftar.add_child(_judul_bagian("UNDANGAN MASUK", "undang"))
 		for t in undangan_masuk:
 			var username := String(t.get("username", ""))
-			var kotak := VBoxContainer.new()
-			kotak.add_theme_constant_override("separation", 4)
+			var kartu := _kotak(UI.EMAS)
+			var kotak: VBoxContainer = kartu[1]
 			var kepala_undang := HBoxContainer.new()
+			kepala_undang.add_child(_avatar(username, false))
 			kepala_undang.add_theme_constant_override("separation", 6)
 			kepala_undang.add_child(_baris_nama(username, String(t.get("platform", "")), UI.KAIN, 18))
 			kepala_undang.add_child(UI.label("mengundangmu jadi teman", 18, UI.KAIN, false))
@@ -956,17 +1089,18 @@ func _isi_teman() -> void:
 			var blokir := _tombol_kecil("Blokir", Color.WHITE, 92)
 			blokir.pressed.connect(func() -> void: _blokir(username))
 			kotak.add_child(_baris_tombol([terima, tolak, blokir]))
-			_daftar.add_child(kotak)
-	_daftar.add_child(_judul_bagian("TEMANMU"))
+			_daftar.add_child(kartu[0])
+	_daftar.add_child(_judul_bagian("TEMANMU", "teman"))
 	if teman.is_empty():
 		_daftar.add_child(_label_kosong("Belum ada teman. Undang pakai username teman yang kamu kenal, dia harus menerima dulu."))
 	for t in teman:
 		var username := String(t.get("username", ""))
 		var online := bool(t.get("online", false))
-		var kotak := VBoxContainer.new()
-		kotak.add_theme_constant_override("separation", 4)
+		var kartu := _kotak(UI.DAUN if online else UI.GARIS)
+		var kotak: VBoxContainer = kartu[1]
 		var kepala := HBoxContainer.new()
-		kepala.add_theme_constant_override("separation", 8)
+		kepala.add_theme_constant_override("separation", 10)
+		kepala.add_child(_avatar(username, online))
 		var nama := _baris_nama(username, String(t.get("platform", "")), UI.KAIN, 19)
 		nama.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		kepala.add_child(nama)
@@ -994,18 +1128,24 @@ func _isi_teman() -> void:
 		hapus.pressed.connect(func() -> void: _hapus_teman(username))
 		tombol.append(hapus)
 		kotak.add_child(_baris_tombol(tombol))
-		_daftar.add_child(kotak)
+		_daftar.add_child(kartu[0])
 	if not undangan_keluar.is_empty():
-		_daftar.add_child(_judul_bagian("UNDANGAN TERKIRIM"))
+		_daftar.add_child(_judul_bagian("UNDANGAN TERKIRIM", "kirim"))
 		for t in undangan_keluar:
 			var username := String(t.get("username", ""))
-			var kotak := VBoxContainer.new()
-			kotak.add_theme_constant_override("separation", 4)
-			kotak.add_child(UI.label("%s, menunggu dia menerima" % username, 17, UI.SAMAR, false))
+			var kartu := _kotak(UI.GARIS)
+			var kotak: VBoxContainer = kartu[1]
+			var kepala_keluar := HBoxContainer.new()
+			kepala_keluar.add_theme_constant_override("separation", 10)
+			kepala_keluar.add_child(_avatar(username, false))
+			var tunggu := UI.label("%s, menunggu dia menerima" % username, 17, UI.SAMAR, false)
+			tunggu.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			kepala_keluar.add_child(tunggu)
+			kotak.add_child(kepala_keluar)
 			var batal := _tombol_kecil("Batalkan", Color.WHITE, 118)
 			batal.pressed.connect(func() -> void: _hapus_teman(username, true))
 			kotak.add_child(_baris_tombol([batal]))
-			_daftar.add_child(kotak)
+			_daftar.add_child(kartu[0])
 
 ## Username dengan ikon platform kecil di sampingnya: PC atau HP,
 ## supaya pemain stik tidak disangka pemain sentuh. Platform datang
@@ -1025,34 +1165,52 @@ func _baris_nama(username: String, platform: String, warna: Color, ukuran := 18)
 	return baris_
 
 func _baris_pesan(m: Dictionary, lawan := "") -> Control:
-	var kotak := VBoxContainer.new()
-	kotak.add_theme_constant_override("separation", 2)
 	if bool(m.get("sistem", false)):
+		var strip := _kotak(UI.EMAS)
+		var b := HBoxContainer.new()
+		b.add_theme_constant_override("separation", 10)
+		strip[1].add_child(b)
+		b.add_child(_lingkaran_ikon("aturan", UI.EMAS, 38))
 		var l := UI.label(String(m.get("teks", "")), 16, UI.EMAS, false)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		kotak.add_child(l)
-		return kotak
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.add_child(l)
+		return strip[0]
 	var username := String(m.get("username", ""))
-	kotak.add_child(_baris_nama(username, String(m.get("platform", "")),
-		UI.KUNYIT if username == Online.username else UI.DAUN, 17))
+	var sendiri := username == Online.username
+	var kartu := _kotak(UI.KUNYIT if sendiri else UI.DAUN)
+	var kotak: VBoxContainer = kartu[1]
+	var kepala := HBoxContainer.new()
+	kepala.add_theme_constant_override("separation", 9)
+	kepala.add_child(_avatar(username, true))
+	var nama_baris := _baris_nama(username, String(m.get("platform", "")),
+		UI.KUNYIT if sendiri else UI.DAUN, 17)
+	nama_baris.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	kepala.add_child(nama_baris)
+	if sendiri:
+		var kamu := UI.label("kamu", 14, UI.SAMAR, false)
+		kamu.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		kepala.add_child(kamu)
+	kotak.add_child(kepala)
 	var isi := UI.label(String(m.get("teks", "")), 18, UI.KAIN, false)
 	isi.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	kotak.add_child(isi)
 	if username != Online.username and String(m.get("id", "")) != "":
 		var baris_ := HBoxContainer.new()
 		baris_.add_theme_constant_override("separation", 8)
-		var profil_b := UI.button("Profil", Color.WHITE, Vector2(84, 34), 14)
+		var profil_b := UI.button("Profil", Color.WHITE, Vector2(84, 38), 15)
 		profil_b.pressed.connect(func() -> void: _buka_profil(username))
 		baris_.add_child(profil_b)
-		var lapor := UI.button("Lapor", Color.WHITE, Vector2(76, 34), 14)
+		var lapor := UI.button("Lapor", Color.WHITE, Vector2(76, 38), 15)
 		var salinan: Dictionary = m.duplicate()
 		lapor.pressed.connect(func() -> void: _lapor(salinan, lawan))
 		baris_.add_child(lapor)
-		var blokir := UI.button("Blokir", Color.WHITE, Vector2(76, 34), 14)
+		var blokir := UI.button("Blokir", Color.WHITE, Vector2(76, 38), 15)
 		blokir.pressed.connect(func() -> void: _blokir(username))
 		baris_.add_child(blokir)
 		kotak.add_child(baris_)
-	return kotak
+	return kartu[0]
 
 # ------------------------------------------------------------------ contoh foto
 ## Contoh isi untuk foto layar menu (tests/menu.gd), tanpa jaringan.

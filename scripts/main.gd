@@ -1209,14 +1209,14 @@ func tampil_update(wajib: bool) -> void:
 	var v := _kolom(12)
 	v.custom_minimum_size.x = 720
 	var kepala := _baris(14)
-	kepala.add_child(UI.icon("unduh", 52, UI.EMAS if wajib else UI.KUNYIT))
-	kepala.add_child(UI.judul("Wajib update" if wajib else "Ada versi baru", 34, UI.KAIN))
+	kepala.add_child(UI.icon("unduh", 64, UI.EMAS if wajib else UI.KUNYIT))
+	kepala.add_child(UI.judul("Wajib update" if wajib else "Ada versi baru", 42, UI.KAIN))
 	v.add_child(kepala)
 	v.add_child(UI.label("Versimu %s, versi terbaru %s.%s" % [Online.versi_game(),
 		String(u.get("terbaru", "")), "\n" + String(u.get("catatan", "")) if String(u.get("catatan", "")) != "" else ""], 20, UI.KAIN))
 	if wajib:
 		v.add_child(UI.label("Mode Online dan Ranked terkunci sampai update. Mode Offline tetap bisa main.", 19, UI.SAMAR))
-	var unduh := UI.button("Unduh di haqstudio.my.id", UI.EMAS, Vector2(0, 60), 21)
+	var unduh := UI.button("Unduh di haqstudio.my.id", UI.EMAS, Vector2(0, 68), 23)
 	unduh.pressed.connect(func() -> void: OS.shell_open(Online.tautan_update()))
 	v.add_child(unduh)
 	var nanti := UI.button("Main Offline dulu" if wajib else "Nanti saja", Color.WHITE, Vector2(0, 52), 19)

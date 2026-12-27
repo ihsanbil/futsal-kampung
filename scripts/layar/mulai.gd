@@ -89,13 +89,47 @@ func _kepala_mulai() -> void:
 	taruh(b, Vector2(TEPI, 22), Vector2(58, 58))
 	taruh(tulisan("BUAT TIM DAN PEMAINMU", 33, UI.KAIN, true), Vector2(TEPI + 74, 18))
 	taruh(tulisan("Sekali saja di awal, sesudah ini langsung main", 18, UI.SAMAR), Vector2(TEPI + 75, 56))
-	var nama := ["1. Tim", "2. Pemain", "3. Siap"]
+	var nama := ["Tim", "Pemain", "Siap"]
 	var x := w - TEPI - 3 * 150.0 - 16.0
 	for i in 3:
 		var kini: bool = i == _langkah
 		var sudah: bool = i < _langkah
-		var p := UI.button(nama[i] + (" ✓" if sudah else ""), UI.KUNYIT if kini else Color.WHITE, Vector2(150, 52), 19)
-		taruh(p, Vector2(x + i * 158.0, 24), Vector2(150, 52))
+		var warna := UI.KUNYIT if kini else UI.DAUN if sudah else UI.GARIS
+		var pil := PanelContainer.new()
+		pil.add_theme_stylebox_override("panel", Kaca.buat({"miring": 8.0,
+			"sudut": [12.0, 12.0, 12.0, 12.0], "tepi": Color(warna, 0.9 if kini or sudah else 0.4),
+			"tebal": 2.0 if kini else 1.0, "pijar": 5.0 if kini else 0.0,
+			"atas": Color(warna.darkened(0.62), 0.94) if kini or sudah else Color(0.05, 0.09, 0.14, 0.88),
+			"bawah": Color(0.02, 0.05, 0.09, 0.94)}).isian(10, 7))
+		pil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		taruh(pil, Vector2(x + i * 158.0, 24), Vector2(150, 52))
+		var pb := baris(9)
+		pb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pil.add_child(pb)
+		var lingkaran := Panel.new()
+		var ls := StyleBoxFlat.new()
+		ls.bg_color = Color(warna, 0.95 if kini or sudah else 0.45)
+		ls.set_corner_radius_all(17)
+		lingkaran.add_theme_stylebox_override("panel", ls)
+		lingkaran.custom_minimum_size = Vector2(34, 34)
+		lingkaran.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if sudah:
+			var ic := UI.icon("cek", 22, Color("10222e"))
+			ic.size = Vector2(22, 22)
+			ic.position = Vector2(6, 6)
+			ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			lingkaran.add_child(ic)
+		else:
+			var no := tulisan(str(i + 1), 19, Color("10222e") if kini else UI.SAMAR, true)
+			no.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			no.position = Vector2(0, 5)
+			no.size = Vector2(34, 24)
+			no.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			lingkaran.add_child(no)
+		pb.add_child(lingkaran)
+		var lb := tulisan(nama[i], 20, UI.KAIN if kini or sudah else UI.SAMAR, true)
+		lb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pb.add_child(lb)
 
 func _tombol_bawah(teks: String, sub: String, tekan: Callable) -> void:
 	if _langkah > 0:
@@ -133,7 +167,7 @@ func _warna_baris(v: Node, kunci: String) -> void:
 	v.add_child(g)
 
 func _langkah_tim() -> void:
-	var v := panel(Rect2(TEPI, 116, 500, h - 116 - 118), "1. Buat tim", {}, 10)
+	var v := panel(Rect2(TEPI, 116, 500, h - 116 - 118), "1. Buat tim", {"tepi": Color(UI.KUNYIT, 0.55), "tebal": 1.5}, 10)
 	_anak(v, "Nama tim")
 	v.add_child(_isian(String(_tim.get("nama", "")), 20, func(x: String) -> void:
 		_tim["nama"] = x.strip_edges()
@@ -201,6 +235,10 @@ func _pratinjau() -> void:
 	var n := tulisan(String(t["nama"]).to_upper(), 25, UI.KAIN, true)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	q.add_child(n)
+	var peran := tulisan("%s, nomor %d" % [Skuad.PERAN[clampi(int(_pemain.get("posisi", 4)), 1, 4)],
+		int(_pemain.get("nomor", 10))], 17, UI.SAMAR)
+	peran.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	q.add_child(peran)
 	pemain_di_sini()
 	var kiri := TEPI + 500.0
 	var kanan := w - TEPI - 330.0
@@ -208,7 +246,7 @@ func _pratinjau() -> void:
 		Vector2((kiri + kanan) * 0.5, h - 64.0), minf(h - 210.0, 560.0), 0.0, "g/pinggang", false)
 
 func _langkah_pemain() -> void:
-	var v := panel(Rect2(TEPI, 116, 500, h - 116 - 118), "2. Buat pemain", {}, 7)
+	var v := panel(Rect2(TEPI, 116, 500, h - 116 - 118), "2. Buat pemain", {"tepi": Color(UI.KUNYIT, 0.55), "tebal": 1.5}, 7)
 	_anak(v, "Nama pemain")
 	v.add_child(_isian(String(_pemain.get("nama", "")), 14, func(x: String) -> void:
 		_pemain["nama"] = x.strip_edges(), 25))
@@ -286,9 +324,9 @@ func _langkah_pemain() -> void:
 
 func _langkah_selesai() -> void:
 	var t := _tim_pratinjau()
-	var v := panel(Rect2(TEPI, 116, 500, h - 116 - 118), "3. Selesai", {}, 12)
+	var v := panel(Rect2(TEPI, 116, 500, h - 116 - 118), "3. Selesai", {"tepi": Color(UI.DAUN, 0.65), "tebal": 1.5}, 8)
 	var tengah := CenterContainer.new()
-	tengah.add_child(app._logo(Data.tim_laga(t), 170))
+	tengah.add_child(app._logo(Data.tim_laga(t), 86))
 	v.add_child(tengah)
 	var n := tulisan(String(t["nama"]).to_upper(), 32, UI.KAIN, true)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -298,8 +336,34 @@ func _langkah_selesai() -> void:
 		23, UI.KUNYIT, true)
 	p.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(p)
-	v.add_child(paragraf("Tim dan pemainmu sudah jadi. Karier pemainmu mulai di Liga Gang, Tim saya dan seragammu sudah siap. Sesudah ini kamu langsung ke beranda dan tidak ditanya lagi.", 18))
-	_pratinjau()
+	v.add_child(paragraf("Tim dan pemainmu sudah jadi. Sesudah ini kamu langsung ke beranda dan tidak ditanya lagi.", 18))
+	for it in [["baju", UI.DAUN, "Tim saya", String(t["nama"])],
+			["akun", UI.KUNYIT, "Pemainmu", "%s, %s, nomor %d" % [String(_pemain.get("nama", "Kamu")),
+				Skuad.PERAN[clampi(int(_pemain.get("posisi", 4)), 1, 4)], int(_pemain.get("nomor", 10))]],
+			["piala", UI.EMAS, "Karier", "Mulai di Liga Gang"],
+			["bola", Color("ff5f9e"), "Berikutnya", "Langsung main dari beranda"]]:
+		var b := baris(12)
+		var lingkaran := Panel.new()
+		var ls := StyleBoxFlat.new()
+		ls.bg_color = Color(it[1], 0.95)
+		ls.set_corner_radius_all(22)
+		lingkaran.add_theme_stylebox_override("panel", ls)
+		lingkaran.custom_minimum_size = Vector2(40, 40)
+		var ic := UI.icon(String(it[0]), 27, Color("10222e"))
+		ic.size = Vector2(27, 27)
+		ic.position = Vector2(6.5, 6.5)
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lingkaran.add_child(ic)
+		b.add_child(lingkaran)
+		var teks := kolom(0)
+		teks.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		teks.add_child(tulisan(String(it[2]), 15, UI.SAMAR, true))
+		teks.add_child(tulisan(String(it[3]), 20, UI.KAIN, true))
+		b.add_child(teks)
+		v.add_child(b)
+	pemain_di_sini()
+	app.pajang(0, Data.tim_laga(t), clampi(int(_pemain.get("posisi", 4)), 1, 4),
+		Vector2(w - TEPI - 330.0, h - 110.0), minf(h - 260.0, 500.0), 0.0, "g/pinggang", false)
 	_tombol_bawah("Mulai main", "Ke beranda", func() -> void:
 		if not selesaikan():
 			app.toast("Nama tim atau pemain belum boleh dipakai")

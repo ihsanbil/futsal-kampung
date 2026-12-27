@@ -14,12 +14,10 @@ func isi() -> void:
 	tab(TAB, _kini, func(i: int) -> void:
 		_kini = i
 		ulang(), 140.0)
-	var v := panel(Rect2(TEPI, 200, w - TEPI * 2.0, h - 260), "", {}, 8)
 	var gl := ScrollContainer.new()
 	gl.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	gl.custom_minimum_size = Vector2(0, h - 300)
-	v.add_child(gl)
-	var isi_v := kolom(10)
+	taruh(gl, Vector2(TEPI, 196), Vector2(w - TEPI * 2.0, h - 244))
+	var isi_v := kolom(12)
 	isi_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gl.add_child(isi_v)
 	match _kini:
@@ -29,14 +27,43 @@ func isi() -> void:
 		3: _privasi(isi_v)
 	petunjuk([["A", "Pilih"], ["LB", "Bagian lain"], ["B", "Kembali"]])
 
-func _judul(v: VBoxContainer, ikon: String, teks: String) -> void:
-	var b := baris(10)
-	b.add_child(UI.icon(ikon, 30, UI.KUNYIT))
-	b.add_child(tulisan(teks.to_upper(), 22, UI.KAIN, true))
-	v.add_child(b)
+var _warna_n := 0
+var _kartu_kini: VBoxContainer
 
-func _teks(v: VBoxContainer, teks: String) -> void:
-	v.add_child(paragraf(teks, 18, UI.SAMAR))
+## Satu topik satu kartu kaca: ikon lingkaran berwarna, judul, lalu teks.
+## Bukan dinding teks di satu panel balok.
+func _judul(v: VBoxContainer, ikon: String, teks: String) -> void:
+	var warna: Color = [UI.DAUN, UI.KUNYIT, UI.CABAI, Color("b478ff"),
+		Color("ff5f9e"), UI.EMAS, UI.LANGIT][_warna_n % 7]
+	_warna_n += 1
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", Kaca.buat({"miring": 8.0,
+		"sudut": [14.0, 14.0, 14.0, 14.0], "tepi": Color(warna, 0.55), "tebal": 1.5,
+		"atas": Color(warna.darkened(0.72), 0.92),
+		"bawah": Color(0.02, 0.05, 0.09, 0.94)}).isian(18, 13))
+	v.add_child(p)
+	var b := baris(16)
+	p.add_child(b)
+	var lingkaran := Panel.new()
+	var ls := StyleBoxFlat.new()
+	ls.bg_color = Color(warna, 0.95)
+	ls.set_corner_radius_all(27)
+	lingkaran.add_theme_stylebox_override("panel", ls)
+	lingkaran.custom_minimum_size = Vector2(54, 54)
+	lingkaran.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var ic := UI.icon(ikon, 36, Color("10222e"))
+	ic.size = Vector2(36, 36)
+	ic.position = Vector2(9, 9)
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lingkaran.add_child(ic)
+	b.add_child(lingkaran)
+	_kartu_kini = kolom(5)
+	_kartu_kini.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_kartu_kini.add_child(tulisan(teks.to_upper(), 23, UI.KAIN, true))
+	b.add_child(_kartu_kini)
+
+func _teks(_v: VBoxContainer, teks: String) -> void:
+	_kartu_kini.add_child(paragraf(teks, 18, UI.SAMAR))
 
 func _cara_main(v: VBoxContainer) -> void:
 	_judul(v, "bola", "Tujuan laga")
@@ -67,7 +94,7 @@ func _keamanan(v: VBoxContainer) -> void:
 	_teks(v, "Tombol Lapor di bawah pesan mengirim laporan ke pengelola. Tombol Blokir menghentikan pesan, undangan teman, dan undangan ruang dari pemain itu.")
 	_judul(v, "blokir", "Daftar blokir saya")
 	_daftar_blokir = kolom(8)
-	v.add_child(_daftar_blokir)
+	_kartu_kini.add_child(_daftar_blokir)
 	if Online.sudah_masuk():
 		_daftar_blokir.add_child(paragraf("Memuat daftar blokir...", 18, UI.SAMAR))
 		_muat_blokir()

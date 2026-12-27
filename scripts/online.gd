@@ -256,6 +256,14 @@ static func pesan_galat(kode: String) -> String:
 			return "Pendaftaran turnamen sudah tutup."
 		"platform_tidak_sesuai":
 			return "Turnamen itu untuk platform lain."
+		"skor_turnamen_beda":
+			return "Skor turnamen yang dilaporkan lawan berbeda. Samakan dulu skornya, lalu lapor lagi."
+		"skor_turnamen_tidak_sah":
+			return "Skor turnamen tidak sah. Laga turnamen harus ada pemenangnya."
+		"laga_turnamen_tidak_ada":
+			return "Belum ada laga turnamen untukmu di ronde ini."
+		"turnamen_selesai":
+			return "Turnamen itu sudah selesai."
 		"surat_gagal":
 			return "Surat belum bisa dikirim. Coba lagi sebentar lagi."
 		"save_tidak_sah":
@@ -800,6 +808,10 @@ func turnamen_online() -> Dictionary:
 
 func daftar_turnamen(id_turnamen: String) -> Dictionary:
 	return await _minta(HTTPClient.METHOD_POST, "/v1/tournaments/join", {"id": id_turnamen}, true)
+
+func lapor_hasil_turnamen(id_turnamen: String, skor_saya: int, skor_lawan: int) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/tournaments/result",
+		{"id": id_turnamen, "skorSaya": skor_saya, "skorLawan": skor_lawan}, true)
 
 func musim_ranked() -> Dictionary:
 	return await _minta(HTTPClient.METHOD_GET, "/v1/season", {}, true)

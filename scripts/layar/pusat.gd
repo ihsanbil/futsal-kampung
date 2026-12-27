@@ -408,7 +408,7 @@ func _turnamen() -> void:
 		var t: Dictionary = daftar[i]
 		var status := String(t.get("status", "daftar"))
 		var teks_status: String = {"daftar": "Pendaftaran dibuka", "ditunda": "Ditunda, peserta kurang dari 4",
-			"berjalan": "Bagan sudah dibuat"}.get(status, status)
+			"berjalan": "Bagan sudah dibuat", "selesai": "Selesai, juara " + String(t.get("juara", ""))}.get(status, status)
 		var bagan: Array = t.get("bagan", [])
 		var id_t := String(t.get("id", ""))
 		var mulai := ""
@@ -429,8 +429,14 @@ func _turnamen() -> void:
 					var ic := UI.icon("teman", 24, UI.KUNYIT)
 					ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 					bp.add_child(ic)
-					bp.add_child(tulisan("%s lawan %s" % [String(pasangan.get("kiri", "")),
-						String(pasangan.get("kanan", "bye")) if pasangan.get("kanan") != null else "bye"],
+					var skor := ""
+					if pasangan.get("skorKiri") != null:
+						skor = "  %d-%d" % [int(pasangan["skorKiri"]), int(pasangan["skorKanan"])]
+					if String(pasangan.get("pemenang", "")) != "":
+						skor += "  menang " + String(pasangan["pemenang"])
+					bp.add_child(tulisan("Ronde %d: %s lawan %s%s" % [int(pasangan.get("ronde", 1)),
+						String(pasangan.get("kiri", "")),
+						String(pasangan.get("kanan", "bye")) if pasangan.get("kanan") != null else "bye", skor],
 						17, UI.KAIN))
 					v.add_child(bp)}))
 

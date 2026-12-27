@@ -114,6 +114,47 @@ test("admin: gambaran, hadiah, misi, musim, turnamen", async () => {
   assert.equal(r.status, 200);
 });
 
+test("turnamen bagan, hasil dua laporan, juara dapat hadiah sekali, snapshot musim", async () => {
+  const c = await daftar("fitur_c"), d = await daftar("fitur_d");
+  const kini = Date.now();
+  let r = await api("/v1/admin/game/tournament", { method: "POST", token: ADMIN,
+    body: { id: "turnamen-bagan", nama: "Turnamen Bagan", mulai: kini + 86400e3, hadiahKoin: 321 } });
+  for (const token of [a, b, c, d])
+    assert.equal((await api("/v1/tournaments/join", { method: "POST", token,
+      body: { id: "turnamen-bagan" } })).status, 200);
+  r = await api("/v1/admin/game/tournament", { method: "POST", token: ADMIN,
+    body: { id: "turnamen-bagan", nama: "Turnamen Bagan", mulai: kini - 1000, hadiahKoin: 321 } });
+  assert.equal(r.json.turnamen.jumlahPeserta, 4, "edit jadwal tidak menghapus peserta");
+  r = await api("/v1/tournaments", { token: a });
+  let t = r.json.turnamen.find((x) => x.id === "turnamen-bagan");
+  assert.equal(t.laga.length, 2);
+  const lapor = async (token, skorSaya, skorLawan) => api("/v1/tournaments/result",
+    { method: "POST", token, body: { id: "turnamen-bagan", skorSaya, skorLawan } });
+  assert.equal((await lapor(a, 3, 1)).json.status, "menunggu_lawan");
+  assert.equal((await lapor(b, 2, 3)).status, 409, "skor beda ditolak");
+  assert.equal((await lapor(b, 1, 3)).json.status, "dicatat");
+  assert.equal((await lapor(c, 2, 0)).json.status, "menunggu_lawan");
+  assert.equal((await lapor(d, 0, 2)).json.status, "dicatat");
+  assert.equal((await lapor(a, 4, 2)).json.status, "menunggu_lawan");
+  r = await lapor(c, 2, 4);
+  assert.equal(r.json.turnamen.status, "selesai");
+  assert.equal(r.json.turnamen.juara, "fitur_a");
+  r = await api("/v1/rewards", { token: a });
+  assert.equal(r.json.hadiah.filter((h) => h.judul === "Juara Turnamen Bagan").length, 1);
+  assert.equal(r.json.hadiah.find((h) => h.judul === "Juara Turnamen Bagan").koin, 321);
+
+  r = await api("/v1/admin/game/season", { method: "POST", token: ADMIN,
+    body: { id: "musim-snapshot", nama: "Musim Snapshot", mulai: kini - 86400e3, selesai: kini - 1000,
+      hadiah: [{ tingkat: "Gang", koin: 555 }] } });
+  r = await api("/v1/season", { token: a });
+  assert.equal(r.json.profil.snapshot, true, "profil musim akhir dari snapshot");
+  assert.equal(r.json.hadiahSaya, 555);
+  r = await api("/v1/season/claim", { method: "POST", token: a, body: {} });
+  assert.equal(r.json.hadiah.koin, 555);
+  r = await api("/v1/season/claim", { method: "POST", token: a, body: {} });
+  assert.equal(r.status, 409, "hadiah musim tidak dobel");
+});
+
 test("unduh data ke email dan ganti username sekali per 30 hari", async () => {
   let r = await api("/v1/account/data-export", { method: "POST", token: a, body: {} });
   assert.equal(r.status, 200);

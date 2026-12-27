@@ -253,6 +253,17 @@ export async function createApp(overrides = {}) {
     return !!f && f.resetAt >= Date.now() && f.count >= max;
   }
   function clearFailures(key) { failures.delete(key); }
+  // Reservasi sinkron sebelum kerja async (scrypt): request paralel
+  // tidak bisa semuanya lolos cek batas sebelum kegagalan tercatat.
+  function reserveFailure(key, max, windowMs) {
+    if (failureBlocked(key, max)) return false;
+    bumpFailure(key, max, windowMs);
+    return true;
+  }
+  function releaseFailure(key) {
+    const f = failures.get(key);
+    if (f && f.count > 0) f.count--;
+  }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   async function sendCodeMail(account, kind) {
@@ -277,21 +288,23 @@ export async function createApp(overrides = {}) {
   }
   async function checkCode(req, account, kind, code) {
     const key = kind + ":" + (account ? account.id : "tanpa-akun");
-    if (failureBlocked(key, cfg.codeMaxAttempts) ||
-        failureBlocked(ipKey(req) + ":" + kind, cfg.codeMaxAttempts * 4))
+    if (!reserveFailure(key, cfg.codeMaxAttempts, cfg.loginWindowMs))
       return "blocked";
+    if (!reserveFailure(ipKey(req) + ":" + kind, cfg.codeMaxAttempts * 4, cfg.loginWindowMs)) {
+      releaseFailure(key);
+      return "blocked";
+    }
     const hash = account && (kind === "verify" ? account.verifyCodeHash : account.resetCodeHash);
     const expiresAt = account && (kind === "verify" ? account.verifyExpiresAt : account.resetExpiresAt);
     const ok = !!hash && expiresAt > Date.now() &&
       typeof code === "string" && /^[0-9]{6}$/.test(code) && (await verifyPin(code, hash));
     if (!ok) {
-      bumpFailure(key, cfg.codeMaxAttempts, cfg.loginWindowMs);
-      bumpFailure(ipKey(req) + ":" + kind, cfg.codeMaxAttempts * 4, cfg.loginWindowMs);
       const n = failures.get(key)?.count || 1;
       await sleep(Math.min(cfg.loginDelayMaxMs, cfg.loginDelayBaseMs * 2 ** (n - 1)));
       return "bad";
     }
     clearFailures(key);
+    releaseFailure(ipKey(req) + ":" + kind);
     return "ok";
   }
   const resendAllowed = (accountId, kind) => {
@@ -804,14 +817,15 @@ export async function createApp(overrides = {}) {
         const b = await readBody(req, 4096);
         const username = bersihUsername(b.username);
         const acctKey = "acct:" + sha256(username).slice(0, 32);
-        if (failureBlocked(acctKey, cfg.loginMaxFailures) ||
-            failureBlocked(ipKey(req), cfg.loginMaxFailuresIp))
+        if (!reserveFailure(acctKey, cfg.loginMaxFailures, cfg.loginWindowMs))
           return fail(res, 429, "terlalu_banyak_percobaan");
+        if (!reserveFailure(ipKey(req), cfg.loginMaxFailuresIp, cfg.loginWindowMs)) {
+          releaseFailure(acctKey);
+          return fail(res, 429, "terlalu_banyak_percobaan");
+        }
         const account = validUsername(username) ? await store.getAccountByUsername(username) : null;
         const ok = typeof b.pin === "string" && (await verifyPin(b.pin, account?.pinHash));
         if (!account || !ok) {
-          bumpFailure(acctKey, cfg.loginMaxFailures, cfg.loginWindowMs);
-          bumpFailure(ipKey(req), cfg.loginMaxFailuresIp, cfg.loginWindowMs);
           // Jeda bertambah sesudah gagal: 250, 500, 1000, 2000, maks 4000 ms.
           const n = failures.get(acctKey)?.count || 1;
           await sleep(Math.min(cfg.loginDelayMaxMs, cfg.loginDelayBaseMs * 2 ** (n - 1)));
@@ -819,6 +833,7 @@ export async function createApp(overrides = {}) {
           return fail(res, 401, "username_atau_pin_salah");
         }
         clearFailures(acctKey);
+        releaseFailure(ipKey(req));
         if (!account.emailVerified) return fail(res, 403, "email_belum_terverifikasi");
         if (account.disabled) return fail(res, 403, "akun_dinonaktifkan");
         return send(res, 200, { username: account.username, ...(await newSession(account.id, b.platform)) });
@@ -890,6 +905,9 @@ export async function createApp(overrides = {}) {
 
       if (method === "POST" && path === "/v1/auth/logout") {
         await store.deleteSession(auth.tokenHash);
+        tutupChatAkun(account.id);
+        const ruangKeluar = accountInRoom(account.id);
+        if (ruangKeluar) closeRoom(ruangKeluar, "room_closed");
         return send(res, 200, { ok: true });
       }
       if (method === "POST" && path === "/v1/auth/logout-all") {
@@ -900,8 +918,12 @@ export async function createApp(overrides = {}) {
       if (method === "POST" && path === "/v1/auth/change-pin") {
         const b = await readBody(req, 4096);
         if (!validPin(b.newPin)) return fail(res, 400, "pin_tidak_sah");
+        const kunciPin = "pin:" + account.id;
+        if (!reserveFailure(kunciPin, cfg.loginMaxFailures, cfg.loginWindowMs))
+          return fail(res, 429, "terlalu_banyak_percobaan");
         const ok = typeof b.oldPin === "string" && (await verifyPin(b.oldPin, account.pinHash));
         if (!ok) return fail(res, 401, "pin_salah");
+        clearFailures(kunciPin);
         await store.updateAccount(account.id, { pinHash: await hashPin(b.newPin) });
         await store.deleteSessionsExcept(account.id, auth.tokenHash);
         tutupChatAkun(account.id);
@@ -1338,8 +1360,12 @@ export async function createApp(overrides = {}) {
 
       if (method === "POST" && path === "/v1/account/delete") {
         const b = await readBody(req, 4096);
+        const kunciPin = "pin:" + account.id;
+        if (!reserveFailure(kunciPin, cfg.loginMaxFailures, cfg.loginWindowMs))
+          return fail(res, 429, "terlalu_banyak_percobaan");
         const ok = typeof b.pin === "string" && (await verifyPin(b.pin, account.pinHash));
         if (!ok) return fail(res, 401, "pin_salah");
+        clearFailures(kunciPin);
         const room = accountInRoom(account.id);
         if (room) closeRoom(room, "room_closed");
         tutupChatAkun(account.id);

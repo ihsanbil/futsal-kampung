@@ -3,6 +3,7 @@ extends Control
 
 const Pemain = preload("res://scripts/player.gd")
 const L := 192
+const MAKS_FOTO := 72      # tiap foto 192x192 berjenjang; tanpa batas cache tumbuh terus di HP standar
 
 static var _foto := {}         # kunci dandanan -> ImageTexture
 static var _antre := {}        # kunci yang sedang dipotret
@@ -19,6 +20,7 @@ var _kunci := ""
 func pasang(w: Dictionary, benih: int) -> void:
 	_kunci = "%d%s%s" % [benih, dekat, var_to_str(w)]
 	gambar = _foto.get(_kunci)
+	set_process(gambar == null and DisplayServer.get_name() != "headless")
 	if gambar == null and DisplayServer.get_name() != "headless":
 		if not _antre.has(_kunci):
 			_antre[_kunci] = true
@@ -28,6 +30,7 @@ func pasang(w: Dictionary, benih: int) -> void:
 func _process(_dt: float) -> void:
 	if gambar == null and _foto.has(_kunci):
 		gambar = _foto[_kunci]
+		set_process(false)
 		queue_redraw()
 
 ## Statis: layar yang memintanya boleh ditutup selagi fotonya dibuat.
@@ -77,6 +80,8 @@ static func _potret(kunci: String, w: Dictionary, benih: int, rapat := false) ->
 	var img := vp.get_texture().get_image()
 	img.generate_mipmaps()
 	_foto[kunci] = ImageTexture.create_from_image(img)
+	while _foto.size() > MAKS_FOTO:
+		_foto.erase(_foto.keys()[0])      # yang paling lama; yang sedang tampil tetap dipegang kontrolnya
 	_antre.erase(kunci)
 	_jalan -= 1
 	vp.queue_free()

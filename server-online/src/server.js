@@ -1432,6 +1432,7 @@ export async function createApp(overrides = {}) {
       // masuk dan tidak dinonaktifkan yang bisa menulis atau membaca.
       let saya = null;
       let terakhir = Date.now();
+      let emberChat = 20, emberPada = Date.now();
       const authTimerChat = setTimeout(() => { if (!saya) conn.close(1008, "auth timeout"); }, 5000);
       const idleTimerChat = setInterval(() => {
         if (Date.now() - terakhir > cfg.roomIdleMs) conn.close(1000, "idle");
@@ -1439,6 +1440,10 @@ export async function createApp(overrides = {}) {
       idleTimerChat.unref?.();
       conn.on("text", async (text) => {
         terakhir = Date.now();
+        emberChat = Math.min(20, emberChat + (Date.now() - emberPada) / 100);
+        emberPada = Date.now();
+        if (emberChat < 1) return conn.close(1008, "terlalu cepat");
+        emberChat--;
         if (Buffer.byteLength(text) > cfg.maxTextBytes) return conn.close(1009, "terlalu besar");
         let msg;
         try { msg = JSON.parse(text); } catch { return conn.close(1003, "json tidak sah"); }

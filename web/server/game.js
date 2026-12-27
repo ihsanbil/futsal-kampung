@@ -12,6 +12,36 @@ const JALUR = new Set([
   'POST /game/mute', 'POST /game/unmute',
 ]);
 
+// Server game dan panel memakai nama field berbeda. Samakan di sini
+// supaya panel tidak berhenti di layar memuat.
+const tanggal = (v) => typeof v === 'number' ? new Date(v).toISOString().slice(0, 10) : String(v || '').slice(0, 10);
+const daftar = (v) => Array.isArray(v) ? v : [];
+function sesuaikan(jalan, d) {
+  if (!d || typeof d !== 'object') return d;
+  if (jalan === '/game/reports') return { ...d, laporan: daftar(d.laporan || d.reports) };
+  if (jalan !== '/game/overview' || !d.ok) return d;
+  const musim = d.musim ? {
+    ...d.musim,
+    mulai: tanggal(d.musim.mulai),
+    selesai: tanggal(d.musim.selesai),
+    hadiah: Array.isArray(d.musim.hadiah)
+      ? Object.fromEntries(d.musim.hadiah.map((h) => [h.tingkat, h.koin]))
+      : (d.musim.hadiah || {}),
+  } : d.musim;
+  return {
+    ...d,
+    online: d.pemainOnline ?? d.online ?? 0,
+    akun: d.akunTerdaftar ?? d.akun ?? 0,
+    papanMobile: daftar(d.leaderboard?.mobile || d.papanMobile),
+    papanPc: daftar(d.leaderboard?.pc || d.papanPc),
+    musim,
+    turnamen: daftar(d.turnamen),
+    event: daftar(d.event),
+    riwayat: daftar(d.riwayat),
+    misi: daftar(d.misi),
+  };
+}
+
 export async function kendaliGame(req, env, jalan, fetchFn = fetch) {
   const rute = req.method + ' ' + jalan;
   if (!JALUR.has(rute)) return jawab(404, { pesan: 'Tidak ada' });
@@ -33,7 +63,7 @@ export async function kendaliGame(req, env, jalan, fetchFn = fetch) {
       signal: AbortSignal.timeout(15000),
     });
     const d = await r.json().catch(() => ({}));
-    return jawab(r.status, d);
+    return jawab(r.status, sesuaikan(jalan, d));
   } catch {
     return jawab(502, { pesan: 'Server game tidak menjawab. Coba lagi sebentar lagi.' });
   }

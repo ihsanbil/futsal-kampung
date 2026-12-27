@@ -272,8 +272,8 @@
         <div class="kolom"><label>Harga koin hasil main</label><input id="gg-harga" type="number" min="1" max="10000" value="${game.gacha?.harga ?? 100}"></div>
         <div class="kolom"><label>Pity jaminan Epik atau Legenda</label><input id="gg-pity" type="number" min="5" max="100" value="${game.gacha?.pityTarget ?? 25}"></div>
         ${['biasa','langka','epik','legenda'].map((t) => `<div class="kolom"><label>Peluang ${t} persen</label><input id="gg-${t}" type="number" min="0" max="100" value="${game.gacha?.peluang?.[t] ?? 0}"></div>`).join('')}
-        <div class="kolom"><label>Mulai</label><input id="gg-mulai" type="datetime-local"></div>
-        <div class="kolom"><label>Selesai</label><input id="gg-selesai" type="datetime-local"></div>
+        <div class="kolom"><label>Mulai</label><input id="gg-mulai" type="datetime-local" value="${game.gacha?.mulai ? new Date(game.gacha.mulai).toISOString().slice(0,16) : ''}"></div>
+        <div class="kolom"><label>Selesai</label><input id="gg-selesai" type="datetime-local" value="${game.gacha?.selesai && game.gacha.selesai < 4102444800000 ? new Date(game.gacha.selesai).toISOString().slice(0,16) : ''}"></div>
         <small>Isi bawaan kosmetik dan koleksi saja. Peluang wajib jumlah 100 persen, tampil jelas di game. Tidak ada uang asli dan tidak ada pembelian koin.</small>
         <button class="utama">Simpan gacha</button></form>
         <h2>Kirim hadiah</h2><form id="game-hadiah"><div class="kolom"><label>Username pemain</label><input id="gh-nama" maxlength="24" required autocomplete="off"></div>
@@ -364,6 +364,12 @@
   });
   $('#isi').addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (e.target.dataset.sibuk) return;
+    e.target.dataset.sibuk = '1';
+    const tombol = e.target.querySelector('button'); if (tombol) tombol.disabled = true;
+    try { await urusSubmit(e); } finally { delete e.target.dataset.sibuk; if (tombol) tombol.disabled = false; }
+  });
+  const urusSubmit = async (e) => {
     if (e.target.id === 'game-musim') {
       const hadiah = Object.fromEntries(['Gang','Kampung','Kecamatan','Kota','Nusantara'].map((t) => [t, Number($('#gm-' + t).value) || 0]));
       const r = await panggil('/game/season', 'POST', { nama: $('#gm-nama').value, mulai: Date.parse($('#gm-mulai').value), selesai: Date.parse($('#gm-selesai').value), hadiah });
@@ -400,7 +406,7 @@
       gambar();
       kabar('Kuncinya tersimpan');
     }
-  });
+  };
 
   mulai();
 }

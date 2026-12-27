@@ -51,7 +51,7 @@
     </div>
     <p class="pesan" id="pesan" hidden></p>
 
-    <form id="form-masuk">
+    <form method="post" id="form-masuk">
       <label><span><svg class="ik"><use href="#i-user"/></svg>Username</span>
         <input name="username" autocomplete="username" maxlength="60" required placeholder="Username di game"></label>
       <label><span><svg class="ik"><use href="#i-lock"/></svg>PIN atau kata sandi</span>
@@ -63,7 +63,7 @@
       </div>
     </form>
 
-    <form id="form-daftar" hidden>
+    <form method="post" id="form-daftar" hidden>
       <label><span><svg class="ik"><use href="#i-user"/></svg>Username</span>
         <input name="username" autocomplete="username" maxlength="60" required placeholder="Boleh nama sendiri, contoh Ihsan Bilhaq">
         <small>2 sampai 24 huruf, boleh spasi. Jangan kata kasar atau menyamar admin.</small></label>
@@ -76,7 +76,7 @@
       <button class="utama" type="submit"><svg class="ik"><use href="#i-check"/></svg>Daftar, kirim kode ke email</button>
     </form>
 
-    <form id="form-verifikasi" hidden>
+    <form method="post" id="form-verifikasi" hidden>
       <h2><svg class="ik"><use href="#i-mail"/></svg>Verifikasi email</h2>
       <p>Masukkan kode 6 angka dari email kamu. Kode berlaku 15 menit.</p>
       <label><span>Username</span><input name="username" autocomplete="username" maxlength="60" required></label>
@@ -86,7 +86,7 @@
       <button type="button" data-ke="masuk">Kembali masuk</button></div>
     </form>
 
-    <form id="form-lupa" hidden>
+    <form method="post" id="form-lupa" hidden>
       <h2><svg class="ik"><use href="#i-lock"/></svg>Lupa PIN</h2>
       <p>Kami kirim kode atur ulang ke email terdaftar. PIN lama tidak bisa dilihat siapa pun, termasuk kami.</p>
       <label><span>Email terdaftar</span><input name="email" type="email" autocomplete="email" maxlength="254" required></label>
@@ -95,7 +95,7 @@
       <button type="button" data-ke="masuk">Kembali masuk</button></div>
     </form>
 
-    <form id="form-atur-ulang" hidden>
+    <form method="post" id="form-atur-ulang" hidden>
       <h2><svg class="ik"><use href="#i-lock"/></svg>Atur PIN baru</h2>
       <label><span>Email terdaftar</span><input name="email" type="email" autocomplete="email" maxlength="254" required></label>
       <label><span>Kode dari email</span><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
@@ -147,7 +147,7 @@
       <h3><svg class="ik"><use href="#i-trash"/></svg>Hapus akun</h3>
       <p>Menghapus akun menghilangkan save, ranked, riwayat, dan hadiah selamanya. Tidak bisa dikembalikan.</p>
       <button class="biasa merah" id="buka-hapus">Hapus akun saya</button>
-      <form id="form-hapus" hidden>
+      <form method="post" id="form-hapus" hidden>
         <label><span>Ketik PIN untuk memastikan</span>
           <input name="pin" type="password" autocomplete="current-password" maxlength="64" required></label>
         <label class="centang"><input type="checkbox" required> Saya paham akun dan semua datanya hilang selamanya</label>

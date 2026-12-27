@@ -171,3 +171,6 @@ aside{position:sticky;top:78px}
   .donatur .aksi{grid-column:1/-1;margin-left:-9px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+select{min-height:48px;font:inherit;padding:10px;border-radius:10px;width:100%}
+@media(max-width:380px){.simpan-bilah{max-width:calc(100vw - 16px);white-space:normal}}

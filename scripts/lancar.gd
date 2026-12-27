@@ -122,7 +122,7 @@ func langkah(dt_nyata: float) -> void:
 	if _t < 0.0:
 		return
 	_n += 1
-	if dt_nyata > 1.5 / minf(Settings.fps_batas, 60.0):
+	if dt_nyata > 1.5 / float(Settings.fps_batas):
 		_buruk += 1
 	if _t < 0.6:
 		return
@@ -142,7 +142,11 @@ func langkah(dt_nyata: float) -> void:
 
 ## rata: detik per bingkai. ms_gpu: kerja kartu grafis, 0 kalau HP tidak bisa mengukurnya.
 func nilai(rata: float, ms_gpu: float, bagian_buruk := 0.0) -> void:
-	var tuju := minf(Settings.fps_batas, 60.0)      # di atas 60 fps ketajaman tidak dikorbankan
+	# Targetnya batas fps pilihan pemain sendiri, termasuk 90 dan 120 di
+	# layar yang sanggup: dulu dikunci 60, jadi memilih 120 tidak pernah
+	# dikejar tangga dan animasi tetap terasa 60. Pemain yang lebih suka
+	# tajam daripada cepat tinggal memilih batas 60 atau mematikan otomatis.
+	var tuju := float(Settings.fps_batas)
 	# Rata-rata bisa terlihat lancar padahal seperlima bingkai tersendat.
 	# Frame pacing buruk diperlakukan sama seperti fps rendah.
 	if bagian_buruk > 0.18:
@@ -163,7 +167,7 @@ func nilai(rata: float, ms_gpu: float, bagian_buruk := 0.0) -> void:
 		_awal = rata
 	# layar menunggu ketukannya, jadi fps baru naik sesudah gambarnya cukup ringan: tanpa ukuran, dinilai di anak tangga akhir
 	if ms_gpu > 0.0:
-		_mentok = _mentok or ms_gpu < 9.0
+		_mentok = _mentok or ms_gpu < 550.0 / tuju
 	elif langkah_ke >= tangga.size() - 2 and rata > _awal * 0.93:
 		_mentok = true
 	_pijak(langkah_ke + 1)

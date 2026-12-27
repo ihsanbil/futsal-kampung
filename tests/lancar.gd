@@ -11,6 +11,14 @@ func _hp(l, h: Array, n: int) -> float:
 		l.nilai(ms / 1000.0, gpu if h[4] else 0.0)
 	return ms
 
+func _hp_hz(l, h: Array, n: int, hz: float) -> float:
+	var ms := 0.0
+	for i in n:
+		var gpu: float = h[3] * pow(l.skala * h[1] / 1080.0, 2.0) * [1.0, 0.9, 0.8, 0.72][l.hemat]
+		ms = ceilf(maxf(h[2], gpu) / (1000.0 / hz)) * (1000.0 / hz)
+		l.nilai(ms / 1000.0, gpu if h[4] else 0.0)
+	return ms
+
 func _ready() -> void:
 	Settings.pc = false
 	var JagaSkrip = preload("res://scripts/jaga.gd")
@@ -69,6 +77,18 @@ func _ready() -> void:
 	var pacing := Lancar.new(get_viewport(), 1080.0)
 	pacing.nilai(1.0 / 60.0, 8.0, 0.25)
 	_cek(pacing.langkah_ke > 0, "frame pacing buruk tidak menuruni tangga")
+	# Layar 120 Hz dan batas 120 fps dipilih pemain: tangga adaptif harus
+	# mengejar 120, bukan berhenti puas di 60. HP ini sanggup 120 sesudah
+	# gambar diringankan sedikit; dulu targetnya dikunci 60 jadi tetap 60.
+	Settings.pc = false
+	Settings.pilih_grafis(1)
+	Settings.fps_batas = 120
+	var l120 := Lancar.new(get_viewport(), 1080.0)
+	var ms120 := _hp_hz(l120, ["", 1080.0, 3.0, 14.0, true], 120, 120.0)
+	print("  layar 120 Hz                 %.0f fps, gambar %d baris, hemat %d" % [1000.0 / ms120, l120.skala * 1080.0, l120.hemat])
+	_cek(ms120 <= 8.34, "batas 120 fps tidak dikejar tangga adaptif: %.1f ms per bingkai" % ms120)
+	_cek(l120.skala * 1080.0 >= 599.0, "mengejar 120 fps gambarnya kelewat kasar")
+	Settings.fps_batas = 60
 	Settings.pc = OS.has_environment("UJI_PC")
 	Settings.pilih_grafis(2)
 	# mati: setelan pemain tidak disentuh

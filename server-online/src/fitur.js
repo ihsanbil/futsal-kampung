@@ -298,9 +298,14 @@ async function tanganiFiturDalam(ctx, req, res, url) {
       }
       const riwayat = (await store.listFeatures("history", null, 100))
         .map((r) => riwayatPublik(r.data));
+      // Flag perubahan platform sesi terakhir per akun, untuk admin
+      // menilai pola ganti platform. Ini penanda konsistensi, bukan
+      // bukti kecurangan: pemain sah bisa punya PC dan HP.
+      const platformBerubah = (await store.listFeatures(
+        "platform_flag", null, 50)).map((r) => r.data);
       return send(res, 200, { ok: true, pemainOnline: pemainOnline(),
         akunTerdaftar: await store.countAccounts(), leaderboard: papan,
-        riwayat, musim: await musimKini(store, kini),
+        riwayat, platformBerubah, musim: await musimKini(store, kini),
         turnamen: await daftarTurnamen(store, kini), event: await daftarEvent(store, kini), gacha: await gachaKini(store),
         misi: await misiKini(store) });
     }

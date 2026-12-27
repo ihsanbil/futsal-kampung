@@ -225,3 +225,54 @@ test("migrasi indeks unik Postgres gagal-lembut dan melaporkan duplikat", async 
   assert.equal((await app.store.getAccountByEmail(
     akun.email.toUpperCase())).id, akun.id);
 });
+
+test("platform sesi dicatat riwayatnya dan perubahannya di-flag untuk admin", async () => {
+  const uaWindows = { "user-agent":
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36" };
+  const uaGodot = { "user-agent": "GodotEngine/4.3.stable.official" };
+  // Sesi pertama dari peramban Windows: platform dari User-Agent,
+  // belum ada riwayat, tidak ada flag.
+  const awal = await verified("platflag_a", "mobile", uaWindows);
+  assert.equal(awal.platform, "pc", "klaim mobile dari Windows ditolak");
+  assert.equal(awal.platformSumber, "user-agent");
+  assert.equal(awal.platformBerubah, false);
+  // Login berikut mengaku mobile dari klien Godot yang User-Agent-nya
+  // tidak menyebut sistem operasi: klaim dipakai, tetapi perubahan
+  // dari riwayat PC di-flag dan sumbernya dinyatakan jujur.
+  let r = await api("/v1/auth/login", { method: "POST", headers: uaGodot,
+    body: { username: "platflag_a", pin: PIN, platform: "mobile" } });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(r.json.platform, "mobile");
+  assert.equal(r.json.platformSumber, "klaim-klien");
+  assert.equal(r.json.platformBerubah, true);
+  const tokenMobile = r.json.sessionToken;
+  // Login mobile yang sama lagi tidak menambah flag.
+  r = await api("/v1/auth/login", { method: "POST", headers: uaGodot,
+    body: { username: "platflag_a", pin: PIN, platform: "mobile" } });
+  assert.equal(r.json.platformBerubah, false);
+  // Sesi mobile tetap jalan penuh; flag bukan hukuman.
+  r = await api("/v1/ranked/me", { token: tokenMobile });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.platform, "mobile");
+  // Admin melihat flag terakhir akun ini beserta sumbernya.
+  r = await api("/v1/admin/game/overview", { token: "admintest123" });
+  assert.equal(r.status, 200);
+  const flag = r.json.platformBerubah.find((x) => x.username === "platflag_a");
+  assert.ok(flag, "flag perubahan platform tampil di admin");
+  assert.equal(flag.dari, "pc");
+  assert.equal(flag.ke, "mobile");
+  assert.equal(flag.sumber, "klaim-klien");
+  assert.equal(flag.jumlahPerubahan, 1);
+  // Kembali ke PC lewat User-Agent yang dikenal: berubah lagi, flag
+  // diperbarui, jumlah perubahan bertambah.
+  r = await api("/v1/auth/login", { method: "POST", headers: uaWindows,
+    body: { username: "platflag_a", pin: PIN, platform: "mobile" } });
+  assert.equal(r.json.platform, "pc");
+  assert.equal(r.json.platformSumber, "user-agent");
+  assert.equal(r.json.platformBerubah, true);
+  r = await api("/v1/admin/game/overview", { token: "admintest123" });
+  const flag2 = r.json.platformBerubah.find((x) => x.username === "platflag_a");
+  assert.equal(flag2.dari, "mobile");
+  assert.equal(flag2.ke, "pc");
+  assert.equal(flag2.jumlahPerubahan, 2);
+});

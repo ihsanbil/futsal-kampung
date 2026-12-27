@@ -329,6 +329,21 @@ berbeda tetap bisa memberi poin masing masing sampai batas per lawan,
 karena server tidak bisa membuktikan dua akun dimiliki orang yang sama
 tanpa data perangkat atau pembayaran.
 
+Platform sesi ditentukan server: User-Agent yang dikenal mengalahkan
+klaim klien, dan jawaban sesi menyatakan sumbernya di
+`platformSumber` (`user-agent` atau `klaim-klien`) serta
+`platformBerubah` bila platform sesi ini beda dari sesi sebelumnya.
+Riwayat platform 20 sesi terakhir per akun dicatat dan perubahan
+terakhir per akun tampil sebagai `platformBerubah` di ringkasan admin
+beserta sumber dan jumlah perubahannya, tanpa menghukum pemain yang
+sah punya PC dan HP. Batas jujurnya: ini konsistensi, bukan atestasi
+perangkat. Klien Godot tidak menyebut sistem operasi di User-Agent
+sehingga klaimnya masih dipakai di jalur itu, dan User-Agent sendiri
+bisa dipalsukan klien buatan sendiri. Membuktikan platform butuh
+atestasi sistem operasi atau layanan eksternal, yang belum ada;
+flag hanya membantu admin melihat pola ganti platform yang tidak
+wajar.
+
 
 ## Catatan audit server 27 Desember 2026
 

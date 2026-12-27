@@ -518,23 +518,70 @@ export async function createApp(overrides = {}) {
   // perangkat dari klien, bukan sesuatu yang bisa diputuskan server
   // sendiri.
   const platformSah = (v) => (v === "pc" ? "pc" : "mobile");
+  // Sumber platform dinyatakan apa adanya: "user-agent" bila perangkat
+  // dikenali server dari User-Agent, "klaim-klien" bila User-Agent
+  // tidak menyebut sistem operasi (klien Godot) dan klaim klien yang
+  // dipakai. Dua duanya bukan atestasi perangkat: User-Agent bisa
+  // dipalsukan klien buatan sendiri, dan membuktikan platform butuh
+  // atestasi dari sistem operasi atau layanan eksternal yang belum
+  // ada. Yang bisa dilakukan server adalah konsistensi: riwayat
+  // platform sesi per akun dicatat dan perubahannya di-flag untuk
+  // admin, tanpa menghukum pemain yang sah punya PC dan HP.
   function platformDariPermintaan(req, klaim) {
     const ua = String(req?.headers?.["user-agent"] || "").toLowerCase();
     if (/android|iphone|ipad|ipod|windows phone|harmonyos|\bmobile\b/.test(ua))
-      return "mobile";
+      return { platform: "mobile", sumber: "user-agent" };
     if (/windows nt|macintosh|mac os x|x11|cros|\blinux\b/.test(ua))
-      return "pc";
-    return platformSah(klaim);
+      return { platform: "pc", sumber: "user-agent" };
+    return { platform: platformSah(klaim), sumber: "klaim-klien" };
+  }
+  // Riwayat platform per akun satu baris fitur, dibatasi 20 sesi
+  // terakhir. Perubahan platform dari sesi sebelumnya menulis baris
+  // flag satu per akun (terbaru menimpa, jumlahnya dihitung) yang
+  // tampil di ringkasan admin. Diserialkan supaya login paralel tidak
+  // saling menimpa hitungan. Gagal mencatat tidak menggagalkan login.
+  let antrePlatform = Promise.resolve();
+  function catatPlatformSesi(accountId, plat, sumber) {
+    const kerja = async () => {
+      const kini = Date.now();
+      const lama = await store.getFeature("platform_history", accountId);
+      const dataLama = lama ? lama.data : null;
+      const berubah = !!dataLama?.terakhir && dataLama.terakhir !== plat;
+      const perubahan = (dataLama?.perubahan || 0) + (berubah ? 1 : 0);
+      const riwayat = [...(dataLama?.riwayat || []),
+        { platform: plat, pada: kini, sumber }].slice(-20);
+      await store.putFeature({ kind: "platform_history", id: accountId,
+        accountId, updatedAt: kini,
+        data: { terakhir: plat, terakhirPada: kini, sumberTerakhir: sumber,
+          perubahan, riwayat } });
+      if (berubah) {
+        const akun = await store.getAccountById(accountId);
+        await store.putFeature({ kind: "platform_flag", id: accountId,
+          accountId, updatedAt: kini,
+          data: { username: akun ? akun.username : "",
+            dari: dataLama.terakhir, ke: plat, pada: kini, sumber,
+            jumlahPerubahan: perubahan } });
+      }
+      return berubah;
+    };
+    const jalan = antrePlatform.then(kerja);
+    antrePlatform = jalan.catch(() => {});
+    return jalan.catch((e) => {
+      console.error("catat platform sesi gagal:", e.message);
+      return false;
+    });
   }
   async function newSession(accountId, platform, req) {
     const token = randomBytes(32).toString("base64url");
     const now = Date.now();
-    const plat = platformDariPermintaan(req, platform);
+    const { platform: plat, sumber } = platformDariPermintaan(req, platform);
     await store.createSession({
       tokenHash: sha256(token), accountId, platform: plat,
       expiresAt: now + cfg.sessionTtlMs, createdAt: now,
     });
-    return { sessionToken: token, expiresAt: now + cfg.sessionTtlMs, platform: plat };
+    const platformBerubah = await catatPlatformSesi(accountId, plat, sumber);
+    return { sessionToken: token, expiresAt: now + cfg.sessionTtlMs,
+      platform: plat, platformSumber: sumber, platformBerubah };
   }
   async function authAccount(req) {
     const h = req.headers.authorization || "";

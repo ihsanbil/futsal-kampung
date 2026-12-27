@@ -101,7 +101,7 @@ func _ready() -> void:
 				"riwayat": [{"mode": "ranked", "lawan": "garuda_muda", "skorSaya": 3, "skorLawan": 2, "poin": 25, "platformLawan": "mobile", "waktu": 1798761600000}, {"mode": "seru", "lawan": "bintang_kecil", "skorSaya": 2, "skorLawan": 2, "poin": 0, "platformLawan": "pc", "waktu": 1798675200000}],
 				"hadiah": [{"id": "contoh1", "judul": "Hadiah musim Kampung", "isi": "Koin hasil main, bukan uang asli.", "koin": 1000, "diambil": false}, {"id": "contoh2", "judul": "Bonus masuk", "isi": "Sudah kamu ambil.", "koin": 100, "diambil": true}],
 				"misi": [{"id": "main", "judul": "Main online sekali", "target": 1, "progres": 1, "koin": 100, "selesai": true, "diambil": false}, {"id": "gol", "judul": "Cetak 3 gol online", "target": 3, "progres": 2, "koin": 150, "selesai": false, "diambil": false}],
-				"turnamen": [{"id": "contoh", "nama": "Piala Kampung Sabtu", "mulai": 1798938000000, "platform": "semua", "status": "daftar", "jumlahPeserta": 4, "hadiahKoin": 2000, "bagan": [{"kiri": "pemain_a", "kanan": "garuda_muda"}, {"kiri": "sinta_fc", "kanan": "bima_11"}], "terdaftar": true}],
+				"turnamen": [{"id": "contoh", "nama": "Piala Kampung Sabtu", "mulai": 1798938000000, "platform": "semua", "status": "berjalan", "jumlahPeserta": 4, "hadiahKoin": 2000, "bagan": [{"ronde": 1, "kiri": "pemain_a", "kanan": "garuda_muda", "pemenang": ""}, {"ronde": 1, "kiri": "sinta_fc", "kanan": "bima_11", "pemenang": ""}], "terdaftar": true}],
 				"username": "garuda_muda", "online": true, "platform": "pc", "sejak": 1798761600000,
 				"ranked": {"mobile": {"poin": 1120, "tingkat": "Kampung", "menang": 8, "kalah": 3, "seri": 1},
 					"pc": {"poin": 1240, "tingkat": "Kecamatan", "menang": 14, "kalah": 3, "seri": 1}},

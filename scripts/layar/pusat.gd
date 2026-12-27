@@ -16,6 +16,7 @@ static var profil_nama := ""
 var _isi: VBoxContainer
 var _data := {}
 var _kartu_semua: Array = []
+var _skor_lapor := {}      # "id:ronde:lawan" -> [skor saya, skor lawan] yang sedang diisi
 
 func isi() -> void:
 	var gelap := ColorRect.new()
@@ -417,10 +418,12 @@ func _turnamen() -> void:
 			"berjalan": "Bagan sudah dibuat", "selesai": "Selesai, juara " + String(t.get("juara", ""))}.get(status, status)
 		var bagan: Array = t.get("bagan", [])
 		var id_t := String(t.get("id", ""))
+		var warna: Color = WARNA[(i + 6) % WARNA.size()]
+		var laga_saya := _laga_saya(t, status)
 		var mulai := ""
 		if int(t.get("mulai", 0)) > 0:
 			mulai = ", mulai " + Time.get_date_string_from_unix_time(int(int(t["mulai"]) / 1000))
-		_isi.add_child(_kartu("piala", WARNA[(i + 6) % WARNA.size()],
+		_isi.add_child(_kartu("piala", warna,
 			String(t.get("nama", "Turnamen online")),
 			"%s%s\n%d peserta, hadiah %d koin" % [teks_status, mulai,
 				int(t.get("jumlahPeserta", 0)), int(t.get("hadiahKoin", 0))],
@@ -444,7 +447,164 @@ func _turnamen() -> void:
 						String(pasangan.get("kiri", "")),
 						String(pasangan.get("kanan", "bye")) if pasangan.get("kanan") != null else "bye", skor],
 						17, UI.KAIN))
-					v.add_child(bp)}))
+					v.add_child(bp)
+				if not laga_saya.is_empty():
+					_panel_lapor(v, id_t, laga_saya, warna)}))
+
+## Laga bagan yang wajib kulaporkan: turnamen berjalan, aku terdaftar,
+## belum ada pemenang, dan lawannya jelas. Kosong bila tidak ada.
+## "awal" berisi laporanku yang sudah masuk server ([saya, lawan]) bila ada.
+func _laga_saya(t: Dictionary, status: String) -> Dictionary:
+	if status != "berjalan" or not bool(t.get("terdaftar", false)) \
+			or Online.username == "":
+		return {}
+	for pasangan in t.get("bagan", []):
+		if not (pasangan is Dictionary):
+			continue
+		if String(pasangan.get("pemenang", "")) != "":
+			continue
+		var kiri := String(pasangan.get("kiri", ""))
+		var kanan := String(pasangan.get("kanan", "")) \
+			if pasangan.get("kanan") != null else ""
+		if Online.username != kiri and Online.username != kanan:
+			continue
+		var lawan := kanan if kiri == Online.username else kiri
+		if lawan == "" or lawan == "bye":
+			continue
+		var laporan: Dictionary = pasangan.get("laporan", {}) \
+			if pasangan.get("laporan", {}) is Dictionary else {}
+		var punya: Array = laporan.get(Online.username, []) \
+			if laporan.get(Online.username, []) is Array else []
+		var awal := []
+		if punya.size() == 2:
+			awal = [int(punya[0]), int(punya[1])] if kiri == Online.username \
+				else [int(punya[1]), int(punya[0])]
+		return {"lawan": lawan, "ronde": int(pasangan.get("ronde", 1)),
+			"awal": awal}
+	return {}
+
+## Panel lapor hasil di dalam kartu turnamen, sejajar kolom teks kartu.
+## Skor diisi stepper besar; isian disimpan di _skor_lapor supaya tidak
+## hilang bila pengiriman gagal atau kartu digambar ulang.
+func _panel_lapor(v: VBoxContainer, id_t: String, laga: Dictionary,
+		warna: Color) -> void:
+	var lawan := String(laga["lawan"])
+	var kunci := "%s:%d:%s" % [id_t, int(laga["ronde"]), lawan]
+	if not _skor_lapor.has(kunci):
+		var awal: Array = laga.get("awal", [])
+		_skor_lapor[kunci] = awal.duplicate() if awal.size() == 2 else [0, 0]
+	var sudah: bool = (laga.get("awal", []) as Array).size() == 2
+	var bungkus := baris(0)
+	if w >= 980.0:
+		bungkus.add_child(sela(100, 0))
+	var p := PanelContainer.new()
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p.add_theme_stylebox_override("panel", Kaca.buat({"miring": 8.0,
+		"sudut": [14.0, 14.0, 14.0, 14.0], "tepi": Color(warna, 0.6),
+		"tebal": 1.5, "atas": Color(0.02, 0.05, 0.09, 0.72),
+		"bawah": Color(0.02, 0.05, 0.09, 0.88)}).isian(16, 14))
+	bungkus.add_child(p)
+	v.add_child(bungkus)
+	var isi_p := kolom(10)
+	p.add_child(isi_p)
+	var kepala_p := baris(10)
+	var ic := UI.icon("lapor", 26, warna)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	kepala_p.add_child(ic)
+	var judul := tulisan("Lapor hasil ronde %d lawan %s" % [int(laga["ronde"]), lawan],
+		21, UI.KAIN, true)
+	judul.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	judul.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	judul.clip_text = true
+	kepala_p.add_child(judul)
+	isi_p.add_child(kepala_p)
+	isi_p.add_child(paragraf(
+		"Kamu sudah melaporkan skor ini, menunggu lawan. Ubah lalu lapor lagi bila keliru." if sudah else
+		"Isi skor akhir lagamu. Hasil dicatat sesudah lawan melaporkan skor yang sama.",
+		15, UI.SAMAR))
+	var label_skor: Array = []
+	var tombol_kurang: Array = []
+	var tombol_tambah: Array = []
+	var pesan := tulisan("", 15, UI.SAMAR)
+	pesan.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pesan.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pesan.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var segarkan := func() -> void:
+		var skor: Array = _skor_lapor[kunci]
+		for sisi in 2:
+			(label_skor[sisi] as Label).text = str(int(skor[sisi]))
+			(tombol_kurang[sisi] as Button).disabled = int(skor[sisi]) <= 0
+			(tombol_tambah[sisi] as Button).disabled = int(skor[sisi]) >= 99
+		if int(skor[0]) == int(skor[1]):
+			pesan.text = "Skor seri. Laga turnamen harus ada pemenangnya."
+			pesan.add_theme_color_override("font_color", UI.CABAI)
+		else:
+			pesan.text = "%s %d-%d, tercatat sesudah lawan lapor skor sama." % [
+				"Kamu menang" if int(skor[0]) > int(skor[1]) else "Kamu kalah",
+				int(skor[0]), int(skor[1])]
+			pesan.add_theme_color_override("font_color", UI.SAMAR)
+	for sisi in 2:
+		var sisi_i := sisi
+		var aksen := UI.KUNYIT if sisi == 0 else UI.CABAI
+		var bp := baris(10)
+		var nama := kolom(0)
+		nama.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nama.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var nm := tulisan(Online.username if sisi == 0 else lawan, 20, UI.KAIN, true)
+		nm.clip_text = true
+		nama.add_child(nm)
+		nama.add_child(tulisan("Skor kamu" if sisi == 0 else "Skor lawan", 14, aksen, true))
+		bp.add_child(nama)
+		var kurang := UI.button("-", Color.WHITE, Vector2(56, 52), 26)
+		kurang.tooltip_text = "Kurangi skor kamu" if sisi == 0 else "Kurangi skor lawan"
+		kurang.pressed.connect(func() -> void:
+			_skor_lapor[kunci][sisi_i] = clampi(int(_skor_lapor[kunci][sisi_i]) - 1, 0, 99)
+			segarkan.call())
+		bp.add_child(kurang)
+		tombol_kurang.append(kurang)
+		var angka := tulisan("0", 36, aksen, true)
+		angka.custom_minimum_size = Vector2(64, 52)
+		angka.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		angka.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		bp.add_child(angka)
+		label_skor.append(angka)
+		var tambah := UI.button("+", Color.WHITE, Vector2(56, 52), 26)
+		tambah.tooltip_text = "Tambah skor kamu" if sisi == 0 else "Tambah skor lawan"
+		tambah.pressed.connect(func() -> void:
+			_skor_lapor[kunci][sisi_i] = clampi(int(_skor_lapor[kunci][sisi_i]) + 1, 0, 99)
+			segarkan.call())
+		bp.add_child(tambah)
+		tombol_tambah.append(tambah)
+		isi_p.add_child(bp)
+	var kaki := baris(12)
+	kaki.add_child(pesan)
+	var kirim := UI.button("Lapor hasil", UI.EMAS, Vector2(220, 56), 19)
+	kirim.pressed.connect(func() -> void: _kirim_lapor(id_t, kunci, kirim))
+	kaki.add_child(kirim)
+	isi_p.add_child(kaki)
+	segarkan.call()
+
+func _kirim_lapor(id_t: String, kunci: String, tombol: Button) -> void:
+	var skor: Array = _skor_lapor.get(kunci, [0, 0])
+	if int(skor[0]) == int(skor[1]):
+		app.toast("Skor seri tidak bisa dilaporkan. Laga turnamen harus ada pemenangnya.")
+		return
+	tombol.disabled = true
+	tombol.text = "Mengirim..."
+	var r := await Online.lapor_hasil_turnamen(id_t, int(skor[0]), int(skor[1]))
+	if not is_instance_valid(self):
+		return
+	if bool(r.get("ok", false)):
+		var st := String((r.get("data", {}) as Dictionary).get("status", ""))
+		app.toast("Hasil dicatat, bagan diperbarui." if st == "dicatat"
+			else "Hasil terkirim, menunggu laporan lawan yang sama.")
+		_skor_lapor.erase(kunci)
+		_muat()
+	else:
+		app.toast(Online.pesan_galat(String(r.get("error", ""))))
+		if is_instance_valid(tombol):
+			tombol.disabled = false
+			tombol.text = "Lapor hasil"
 
 func _daftar_turnamen(id_t: String) -> void:
 	var r := await Online.daftar_turnamen(id_t)

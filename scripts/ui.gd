@@ -270,8 +270,11 @@ static func tulis_judul(ci: CanvasItem, t: String, pos: Vector2, lebar: float, u
 	ci.draw_string_outline(JUDUL, pos, t, HORIZONTAL_ALIGNMENT_CENTER, lebar, ukuran, tb, tepi)
 	ci.draw_string(JUDUL, pos, t, HORIZONTAL_ALIGNMENT_CENTER, lebar, ukuran, isi)
 
-## Isi layar masuk bergantian dari bawah.
+## Isi layar masuk bergantian dari bawah. Kurangi gerak: langsung tampil
+## di tempatnya, tanpa meluncur dan tanpa memudar.
 static func masuk(nodes: Array, dari := Vector2(0, 34)) -> void:
+	if Settings.kurangi_gerak:
+		return
 	var i := 0
 	for n in nodes:
 		var c: Control = n

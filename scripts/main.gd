@@ -199,12 +199,15 @@ func _process(dt: float) -> void:
 		_toast_t -= dt
 		_toast.modulate.a = clampf(_toast_t / 0.4, 0.0, 1.0)
 	if _panggung != null and _match == null and not _panggung.tokoh.is_empty():
-		_seret = lerpf(_seret, _putar, 1.0 - exp(-dt * 10.0))
+		# Kurangi gerak: latar diam. Seretan pemain sendiri tetap jalan,
+		# contoh gocekan dan selebrasi yang diminta pemain tetap jalan.
+		_seret = _putar if Settings.kurangi_gerak else lerpf(_seret, _putar, 1.0 - exp(-dt * 10.0))
 		_panggung.tokoh[0]["model"].rotation.y = deg_to_rad(_panggung.tokoh[0]["yaw"]) + _seret + _main_contoh(dt)
 		_main_raya(dt)
-		for i in _panggung.tokoh.size():
-			var s := "genggam" if _contoh != "" and i == 0 else "santai"
-			_panggung.tokoh[i]["jari"].langkah(dt, s, s)
+		if not Settings.kurangi_gerak or _contoh != "" or _raya != "":
+			for i in _panggung.tokoh.size():
+				var s := "genggam" if _contoh != "" and i == 0 else "santai"
+				_panggung.tokoh[i]["jari"].langkah(dt, s, s)
 
 func _vs() -> Vector2:
 	return get_viewport().get_visible_rect().size

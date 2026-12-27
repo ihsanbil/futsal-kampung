@@ -212,3 +212,37 @@ test("gacha wajib koin penuh dan hadiah tidak menembus batas koin", async () => 
   assert.equal(r.status, 200);
   assert.equal(r.json.saldoKoin, 6000);
 });
+
+test("surat lupa PIN dibatasi per alamat, bukan hanya per akun", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "futsal27-audit-surat-"));
+  const mailer2 = new CaptureMailer();
+  const app2 = await createApp({ port: 0, host: "127.0.0.1",
+    store: new FileStore(join(dir, "db.json")), mailer: mailer2,
+    resendCooldownMs: 0, hasilMinMs: 0, suratMaxPerIp: 3 });
+  const addr = await app2.listen();
+  const base2 = `http://127.0.0.1:${addr.port}`;
+  const api2 = async (path, body) => {
+    const res = await fetch(base2 + path, { method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body) });
+    return { status: res.status, json: await res.json().catch(() => null) };
+  };
+  try {
+    for (const u of ["surat_a", "surat_b", "surat_c", "surat_d"]) {
+      await api2("/v1/auth/register",
+        { username: u, email: u + "@uji.example", pin: PIN });
+      const code = [...mailer2.sent].reverse()
+        .find((m) => m.to === u + "@uji.example").text.match(/\b([0-9]{6})\b/)[1];
+      await api2("/v1/auth/verify", { username: u, code });
+    }
+    const sebelum = mailer2.sent.length;
+    for (const u of ["surat_a", "surat_b", "surat_c", "surat_d"]) {
+      const r = await api2("/v1/auth/forgot", { email: u + "@uji.example" });
+      assert.equal(r.status, 200, "jawaban tetap sama");
+    }
+    assert.equal(mailer2.sent.length - sebelum, 3,
+      "alamat yang sama hanya memicu 3 surat");
+  } finally {
+    await app2.close();
+  }
+});

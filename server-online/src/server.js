@@ -54,6 +54,7 @@ export const DEFAULTS = {
   resendMax: 3,
   resendWindowMs: 3600 * 1000,
   resendCooldownMs: 60 * 1000,
+  suratMaxPerIp: 10, // lupa PIN + kirim ulang per alamat per jam
   pendingTtlMs: 7 * 24 * 3600 * 1000,
   // Chat global dan chat ruang: keamanan anak syarat utama. Tidak ada
   // chat pribadi antar orang asing pada tahap ini.
@@ -399,15 +400,32 @@ export async function createApp(overrides = {}) {
     releaseFailure(ipKey(req) + ":" + kind);
     return "ok";
   }
-  const resendAllowed = (accountId, kind) => {
+  // Cek dan catat dipisah supaya jatah akun dan jatah alamat hanya
+  // terpakai bila dua duanya lolos, dicatat sinkron tanpa await di
+  // tengah supaya permintaan paralel tidak sama sama lolos.
+  const resendBoleh = (accountId, kind) => {
     const key = "resend:" + kind + ":" + accountId;
     if (failureBlocked(key, cfg.resendMax)) return false;
     const last = failures.get(key + ":last");
-    if (last && Date.now() - last < cfg.resendCooldownMs) return false;
-    failures.set(key + ":last", Date.now());
-    bumpFailure(key, cfg.resendMax, cfg.resendWindowMs);
-    return true;
+    return !(last && Date.now() - last < cfg.resendCooldownMs);
   };
+  const catatResend = (accountId, kind) => {
+    failures.set("resend:" + kind + ":" + accountId + ":last", Date.now());
+    bumpFailure("resend:" + kind + ":" + accountId, cfg.resendMax, cfg.resendWindowMs);
+  };
+  // Surat yang gagal terkirim tidak menghabiskan jatah kirim ulang
+  // dan tidak memasang jeda, supaya pemain bisa mencoba lagi.
+  const lepasResend = (accountId, kind) => {
+    releaseFailure("resend:" + kind + ":" + accountId);
+    failures.delete("resend:" + kind + ":" + accountId + ":last");
+  };
+  // Batas surat per alamat: batas per akun saja tidak menghentikan
+  // satu alamat memicu surat lupa PIN ke banyak akun berbeda.
+  // Jawaban endpoint tetap sama, suratnya saja yang tidak dikirim.
+  const suratIpBoleh = (req) =>
+    !failureBlocked(ipKey(req) + ":surat", cfg.suratMaxPerIp);
+  const catatSuratIp = (req) =>
+    bumpFailure(ipKey(req) + ":surat", cfg.suratMaxPerIp, cfg.resendWindowMs);
 
   // Alamat klien untuk batas per alamat. Di belakang proxy tepercaya,
   // X-Forwarded-For berbentuk "klaim klien, ..., alamat yang ditambah
@@ -949,8 +967,15 @@ export async function createApp(overrides = {}) {
         const username = bersihUsername(b.username);
         const account = validUsername(username) ? await store.getAccountByUsername(username) : null;
         // Jawaban selalu sama, ada akunnya atau tidak.
-        if (account && !account.emailVerified && resendAllowed(account.id, "verify"))
-          await sendCodeMail(account, "verify");
+        if (account && !account.emailVerified && resendBoleh(account.id, "verify") &&
+            suratIpBoleh(req)) {
+          catatResend(account.id, "verify");
+          catatSuratIp(req);
+          if (!(await sendCodeMail(account, "verify"))) {
+            lepasResend(account.id, "verify");
+            releaseFailure(ipKey(req) + ":surat");
+          }
+        }
         return send(res, 200, { ok: true });
       }
 
@@ -959,8 +984,15 @@ export async function createApp(overrides = {}) {
         const email = typeof b.email === "string" ? b.email.toLowerCase().trim() : "";
         const account = validEmail(email) ? await store.getAccountByEmail(email) : null;
         // Jawaban selalu sama, email terdaftar atau tidak.
-        if (account && account.emailVerified && resendAllowed(account.id, "reset"))
-          await sendCodeMail(account, "reset");
+        if (account && account.emailVerified && resendBoleh(account.id, "reset") &&
+            suratIpBoleh(req)) {
+          catatResend(account.id, "reset");
+          catatSuratIp(req);
+          if (!(await sendCodeMail(account, "reset"))) {
+            lepasResend(account.id, "reset");
+            releaseFailure(ipKey(req) + ":surat");
+          }
+        }
         return send(res, 200, { ok: true });
       }
 

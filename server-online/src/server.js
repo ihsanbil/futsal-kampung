@@ -355,15 +355,31 @@ export async function createApp(overrides = {}) {
     });
   }
 
-  // Platform melekat pada sesi akun yang masuk: klien menyebutkannya
-  // sekali saat masuk, server menyimpannya di sesi dan hanya meneruskan
-  // platform sesi itu. Klien tidak bisa mengklaim platform orang lain
-  // karena tidak ada jalur yang menerima platform untuk akun lain.
+  // Platform melekat pada sesi akun yang masuk dan hanya platform sesi
+  // itu yang diteruskan server. Klien tidak bisa mengklaim platform
+  // orang lain karena tidak ada jalur yang menerima platform untuk
+  // akun lain. Klaim platform diri sendiri pun tidak diterima mentah
+  // bila perangkat dikenali dari User-Agent: peramban Windows yang
+  // mengaku mobile tetap PC, Android yang mengaku PC tetap mobile,
+  // jadi antrean ranked tidak bisa dimasuki platform sebelah hanya
+  // dengan mengubah badan permintaan. Batas jujurnya: klien asli
+  // Godot tidak menyebut sistem operasi di User-Agent, jadi di jalur
+  // itu klaim klien masih dipakai; membuktikannya butuh atestasi
+  // perangkat dari klien, bukan sesuatu yang bisa diputuskan server
+  // sendiri.
   const platformSah = (v) => (v === "pc" ? "pc" : "mobile");
-  async function newSession(accountId, platform) {
+  function platformDariPermintaan(req, klaim) {
+    const ua = String(req?.headers?.["user-agent"] || "").toLowerCase();
+    if (/android|iphone|ipad|ipod|windows phone|harmonyos|\bmobile\b/.test(ua))
+      return "mobile";
+    if (/windows nt|macintosh|mac os x|x11|cros|\blinux\b/.test(ua))
+      return "pc";
+    return platformSah(klaim);
+  }
+  async function newSession(accountId, platform, req) {
     const token = randomBytes(32).toString("base64url");
     const now = Date.now();
-    const plat = platformSah(platform);
+    const plat = platformDariPermintaan(req, platform);
     await store.createSession({
       tokenHash: sha256(token), accountId, platform: plat,
       expiresAt: now + cfg.sessionTtlMs, createdAt: now,
@@ -773,7 +789,7 @@ export async function createApp(overrides = {}) {
         if (account.disabled) return fail(res, 403, "akun_dinonaktifkan");
         await store.updateAccount(account.id,
           { emailVerified: true, verifyCodeHash: null, verifyExpiresAt: null });
-        return send(res, 200, { username: account.username, emailVerified: true, ...(await newSession(account.id, b.platform)) });
+        return send(res, 200, { username: account.username, emailVerified: true, ...(await newSession(account.id, b.platform, req)) });
       }
 
       if (method === "POST" && path === "/v1/auth/resend-verification") {
@@ -811,7 +827,7 @@ export async function createApp(overrides = {}) {
         await store.deleteSessionsForAccount(account.id);
         tutupChatAkun(account.id);
         clearFailures("acct:" + sha256(account.username).slice(0, 32));
-        return send(res, 200, { username: account.username, ...(await newSession(account.id, b.platform)) });
+        return send(res, 200, { username: account.username, ...(await newSession(account.id, b.platform, req)) });
       }
 
       if (method === "POST" && path === "/v1/auth/login") {
@@ -837,7 +853,7 @@ export async function createApp(overrides = {}) {
         releaseFailure(ipKey(req));
         if (!account.emailVerified) return fail(res, 403, "email_belum_terverifikasi");
         if (account.disabled) return fail(res, 403, "akun_dinonaktifkan");
-        return send(res, 200, { username: account.username, ...(await newSession(account.id, b.platform)) });
+        return send(res, 200, { username: account.username, ...(await newSession(account.id, b.platform, req)) });
       }
 
       // Alat admin IHSAN: hanya dengan token admin dari variabel

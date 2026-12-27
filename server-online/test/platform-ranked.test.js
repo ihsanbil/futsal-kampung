@@ -14,12 +14,13 @@ let app, base, mailer;
 const PIN = "84729163";
 const emailOf = (u) => `${u}@uji.example`;
 
-async function api(path, { method = "GET", token, body } = {}) {
+async function api(path, { method = "GET", token, body, headers = {} } = {}) {
   const res = await fetch(base + path, {
     method,
     headers: {
       "content-type": "application/json",
       ...(token ? { authorization: "Bearer " + token } : {}),
+      ...headers,
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -158,6 +159,30 @@ test("ranked PC dan mobile tidak pernah dipasangkan", async () => {
   assert.equal(r.json.status, "berpasangan");
   assert.equal(r.json.lawan.username, "plat_hp");
   assert.equal(r.json.lawan.platform, "mobile");
+});
+
+test("klaim platform kalah dari User-Agent yang dikenal", async () => {
+  // Klien web yang mengaku mobile dari peramban Windows tetap PC,
+  // dan sebaliknya mengaku PC dari Android tetap mobile. Platform
+  // sesi ditentukan server, bukan badan permintaan, bila perangkat
+  // bisa dikenali dari User-Agent.
+  let r = await api("/v1/auth/login", { method: "POST",
+    headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36" },
+    body: { username: "plat_pc", pin: PIN, platform: "mobile" } });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(r.json.platform, "pc", "klaim mobile dari Windows ditolak server");
+  r = await api("/v1/auth/login", { method: "POST",
+    headers: { "user-agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36" },
+    body: { username: "plat_hp", pin: PIN, platform: "pc" } });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(r.json.platform, "mobile", "klaim pc dari Android ditolak server");
+  // Klien asli Godot tidak menyebut sistem operasi di User-Agent;
+  // di jalur itu klaim klien masih dipakai dan belum bisa dibuktikan
+  // server tanpa atestasi perangkat dari klien.
+  r = await api("/v1/auth/login", { method: "POST",
+    headers: { "user-agent": "GodotEngine/4.3.stable.official" },
+    body: { username: "plat_pc", pin: PIN, platform: "pc" } });
+  assert.equal(r.json.platform, "pc");
 });
 
 test("ruang teman lintas platform tetap boleh dan lawan terlihat", async () => {

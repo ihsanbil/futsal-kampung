@@ -246,7 +246,7 @@
         <li>${ikon('user')}<b>${game.akun}</b><span>akun terdaftar</span></li></ul>
         <button class="utama" data-game="segar">Segarkan</button>
         <h2>Leaderboard</h2>${papan('HP', game.papanMobile)}${papan('PC', game.papanPc)}
-        <h2>Laporan chat</h2>${game.laporan.length ? `<ul>${game.laporan.map((r) => `<li><b>${aman(r.pelapor)}</b> melaporkan <b>${aman(r.terlapor)}</b>: ${aman(r.teks)} <small>${aman(r.ruang)} ${tanggal(r.waktu)}</small> <button data-game="bisu" data-nama="${aman(r.terlapor)}">Bisu 24 jam</button> <button data-game="buka-bisu" data-nama="${aman(r.terlapor)}">Buka bisu</button></li>`).join('')}</ul>` : '<p>Belum ada laporan.</p>'}
+        <h2>Laporan chat</h2>${game.laporan.length ? `<ul>${game.laporan.map((r) => `<li><b>${aman(r.pelapor)}</b> melaporkan <b>${aman(r.terlapor)}</b>: ${aman(r.teks)} <small>${aman(r.ruang)} ${tanggal(r.waktu)}</small> ${r.dibisuSampai && r.dibisuSampai > Date.now() ? `<small>Dibisu sampai ${tanggal(r.dibisuSampai)}</small> <button data-game="buka-bisu" data-nama="${aman(r.terlapor)}">Buka bisu</button>` : `<button data-game="bisu" data-nama="${aman(r.terlapor)}">Bisu 24 jam</button>`}</li>`).join('')}</ul>` : '<p>Belum ada laporan.</p>'}
         <h2>Musim ranked</h2><form id="game-musim"><div class="kolom"><label>Nama musim</label><input id="gm-nama" maxlength="60" value="${aman(game.musim.nama)}"></div>
         <div class="kolom"><label>Mulai</label><input id="gm-mulai" type="datetime-local" value="${new Date(game.musim.mulai).toISOString().slice(0, 16)}"></div>
         <div class="kolom"><label>Selesai</label><input id="gm-selesai" type="datetime-local" value="${new Date(game.musim.selesai).toISOString().slice(0, 16)}"></div>

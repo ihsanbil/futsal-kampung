@@ -61,3 +61,15 @@ test('hadiah ke username tidak terdaftar ditolak dengan pesan jelas', async () =
   assert.equal(r.status, 404);
   assert.match((await r.json()).pesan, /tidak terdaftar.*Hadiah tidak dikirim/);
 });
+
+test('laporan chat panel memakai nama pelapor dan terlapor yang benar', async () => {
+  const palsu = async () => new Response(JSON.stringify({ reports: [{
+    usernamePelapor: 'pelapor_uji', usernameTerlapor: 'terlapor_uji', teks: 'uji',
+    ruang: 'global', waktuLapor: 123, dibisuSampai: 456 }] }), { status: 200 });
+  const r = await kendaliGame(req('/game/reports'), { GAME_ADMIN_TOKEN: 't'.repeat(40) }, '/game/reports', palsu);
+  const d = await r.json();
+  assert.equal(d.laporan[0].pelapor, 'pelapor_uji');
+  assert.equal(d.laporan[0].terlapor, 'terlapor_uji');
+  assert.equal(d.laporan[0].waktu, 123);
+  assert.equal(d.laporan[0].dibisuSampai, 456);
+});

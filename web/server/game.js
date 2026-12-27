@@ -21,12 +21,15 @@ const PESAN_GALAT = {
   tanggal_tidak_sah: 'Tanggalnya tidak sah. Periksa tanggal mulai dan selesai.',
   misi_tidak_sah: 'Daftar misinya tidak sah.',
   tidak_ditemukan: 'Jalur kendali game tidak ditemukan.',
+  akun_tidak_ditemukan: 'Akun itu tidak ditemukan.',
 };
 function sesuaikan(jalan, d) {
   if (d && typeof d === 'object' && d.error && !d.pesan)
     return { ...d, pesan: PESAN_GALAT[d.error] || 'Server game menolak kiriman itu.' };
   if (!d || typeof d !== 'object') return d;
-  if (jalan === '/game/reports') return { ...d, laporan: daftar(d.laporan || d.reports) };
+  if (jalan === '/game/reports') return { ...d, laporan: daftar(d.laporan || d.reports).map((r) => ({
+    ...r, pelapor: r.pelapor || r.usernamePelapor || '', terlapor: r.terlapor || r.usernameTerlapor || '',
+    waktu: r.waktu || r.waktuLapor || r.waktuPesan || 0 })) };
   if (jalan !== '/game/overview' || !d.ok) return d;
   const musim = d.musim ? {
     ...d.musim,

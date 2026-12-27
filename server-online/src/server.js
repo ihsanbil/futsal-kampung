@@ -799,10 +799,15 @@ export async function createApp(overrides = {}) {
         if (method === "GET" && path === "/v1/admin/reports") {
           await store.pruneReports(Date.now() - cfg.reportRetentionMs, cfg.reportMaxKeep);
           const reports = await store.listReports(100);
-          return send(res, 200, { reports: reports.map((r) => ({
-            id: r.id, usernameTerlapor: r.usernameTerlapor,
-            usernamePelapor: r.usernamePelapor, teks: r.teks, ruang: r.ruang,
-            waktuPesan: r.waktuPesan, waktuLapor: r.waktuLapor })) });
+          const isi = [];
+          for (const r of reports) {
+            const terlapor = await store.getAccountById(r.terlaporId).catch(() => null);
+            isi.push({ id: r.id, usernameTerlapor: r.usernameTerlapor,
+              usernamePelapor: r.usernamePelapor, teks: r.teks, ruang: r.ruang,
+              waktuPesan: r.waktuPesan, waktuLapor: r.waktuLapor,
+              dibisuSampai: terlapor?.mutedUntil || null });
+          }
+          return send(res, 200, { reports: isi });
         }
         const b = await readBody(req, 4096);
         const username = bersihUsername(b.username);

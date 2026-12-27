@@ -35,6 +35,7 @@ export const DEFAULTS = {
   maxCoinTotal: 10_000_000,
   maxCoinFirstSave: 100_000,
   maxCoinGainPerSave: 5_000,
+  maxCoinGainPerHour: 5_000,
   loginMaxFailures: 5, // per akun per jendela
   loginMaxFailuresIp: 20, // per alamat per jendela
   loginWindowMs: 15 * 60 * 1000,
@@ -968,6 +969,22 @@ export async function createApp(overrides = {}) {
           return fail(res, 409, "save_bentrok", { serverVersion: curVersion, serverUpdatedAt: cur?.updatedAt ?? null });
         const err = validateSave(b.save, cfg, cur?.save || null);
         if (err) return fail(res, 422, "save_tidak_sah", { detail: err });
+        // Batas kenaikan per kiriman tidak boleh diulang cepat: total
+        // kenaikan koin dari klien dibatasi per jam per akun.
+        if (cur?.save) {
+          const naik = Math.max(0, (b.save.koin || 0) - (cur.save.koin || 0));
+          if (naik > 0) {
+            const kunciNaik = "koinnaik:" + account.id;
+            const f = failures.get(kunciNaik);
+            const sudah = f && f.resetAt >= Date.now() ? f.count : 0;
+            if (sudah + naik > cfg.maxCoinGainPerHour)
+              return fail(res, 422, "save_tidak_sah",
+                { detail: "kenaikan koin terlalu besar dalam satu jam" });
+            if (!f || f.resetAt < Date.now())
+              failures.set(kunciNaik, { count: naik, resetAt: Date.now() + 3600 * 1000 });
+            else f.count += naik;
+          }
+        }
         const row = await store.putSave(account.id, b.baseVersion, b.save, Date.now());
         if (!row) {
           const now = await store.getSave(account.id);

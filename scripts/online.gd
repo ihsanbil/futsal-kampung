@@ -673,6 +673,11 @@ func _selesaikan_otomatis(save_server: Dictionary, versi_server: int) -> void:
 	else:
 		_pakai_server(save_server, versi_server)
 
+func catat_versi_save(versi: int) -> void:
+	if versi > base_version:
+		base_version = versi
+		_simpan_sesi()
+
 func unggah_sekarang() -> void:
 	if sudah_masuk() and not server_belum_aktif() and base_version >= 0 \
 			and keadaan_save not in ["memeriksa", "mengunggah"]:

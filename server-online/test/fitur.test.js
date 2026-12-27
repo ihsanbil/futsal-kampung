@@ -72,8 +72,14 @@ test("misi harian dan kotak hadiah", async () => {
   r = await api("/v1/rewards", { token: a });
   assert.equal(r.json.belumDiambil, 1);
   const id = r.json.hadiah[0].id;
+  await api("/v1/save", { method: "PUT", token: a,
+    body: { baseVersion: 0, save: { versi: 2, koin: 1000 } } });
   r = await api("/v1/rewards/claim", { method: "POST", token: a, body: { id } });
   assert.equal(r.json.koin, 150);
+  assert.equal(r.json.saldoKoin, 1150, "koin hadiah masuk save awan oleh server");
+  r = await api("/v1/gacha/spin", { method: "POST", token: a, body: {} });
+  assert.equal(r.status, 200);
+  assert.ok(r.json.saldoKoin <= 1050, "gacha memotong koin server");
   r = await api("/v1/rewards/claim", { method: "POST", token: a, body: { id } });
   assert.equal(r.status, 409, "hadiah tidak bisa diambil dua kali");
 });

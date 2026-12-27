@@ -363,7 +363,11 @@ func _ambil_hadiah(id_h: String) -> void:
 	if not is_instance_valid(self):
 		return
 	if bool(r.get("ok", false)):
-		Data.koin += int(r["data"].get("koin", 0))
+		if r["data"].has("saldoKoin"):
+			Data.koin = int(r["data"]["saldoKoin"])
+			Online.catat_versi_save(int(r["data"].get("saveVersion", Online.base_version)))
+		else:
+			Data.koin += int(r["data"].get("koin", 0))
 		Data.simpan()
 		Online.unggah_sekarang()
 		app.toast("Hadiah masuk, koin bertambah")
@@ -770,7 +774,11 @@ func _putar_gacha() -> void:
 	if not is_instance_valid(self):
 		return
 	if bool(r.get("ok", false)):
-		Data.koin = Data.koin - harga + int(r["data"].get("kembaliKoin", 0))
+		if r["data"].has("saldoKoin"):
+			Data.koin = int(r["data"]["saldoKoin"])
+			Online.catat_versi_save(int(r["data"].get("saveVersion", Online.base_version)))
+		else:
+			Data.koin = Data.koin - harga + int(r["data"].get("kembaliKoin", 0))
 		Data.simpan()
 		Online.unggah_sekarang()
 		_data["hasil"] = r["data"]

@@ -136,6 +136,19 @@ export async function catatRiwayat(store, { code, mode, pemain, skor, pemenangId
   }
 }
 
+// Koin hadiah dan gacha diubah di save awan oleh server, bukan dipercaya
+// ke klien. Mengembalikan {koin, version} atau null bila save belum ada
+// atau koin kurang untuk delta negatif.
+async function ubahKoinSave(store, accountId, delta, kini) {
+  const row = await store.getSave(accountId);
+  if (!row || !row.save || typeof row.save !== "object") return null;
+  const koin = Number(row.save.koin || 0);
+  if (!Number.isFinite(koin) || koin + delta < 0) return null;
+  const save = { ...row.save, koin: koin + delta };
+  const baru = await store.putSave(accountId, row.version, save, kini);
+  if (!baru) return null;
+  return { koin: save.koin, version: baru.version };
+}
 async function statistik(store, accountId) {
   const riwayat = await store.listFeatures("history", accountId);
   let gol = 0, menang = 0, kalah = 0, seri = 0;
@@ -327,9 +340,12 @@ async function tanganiFiturDalam(ctx, req, res, url) {
     const row = await store.getFeature("reward", teks(b.id, 60));
     if (!row || row.accountId !== account.id) return fail(res, 404, "hadiah_tidak_ditemukan");
     if (row.data.diambil) return fail(res, 409, "hadiah_sudah_diambil");
+    const saldo = await ubahKoinSave(store, account.id, row.data.koin || 0, kini);
+    if (!saldo) return fail(res, 409, "save_belum_ada");
     row.data = { ...row.data, diambil: true, diambilPada: kini };
     await store.putFeature({ ...row, updatedAt: kini });
-    return send(res, 200, { ok: true, koin: row.data.koin || 0, hadiah: row.data });
+    return send(res, 200, { ok: true, koin: row.data.koin || 0,
+      saldoKoin: saldo.koin, saveVersion: saldo.version, hadiah: row.data });
   }
   if (method === "GET" && path === "/v1/missions") {
     const misi = await misiKini(store);
@@ -378,9 +394,14 @@ async function tanganiFiturDalam(ctx, req, res, url) {
     const g = await gachaKini(store);
     if (kini < g.mulai || kini >= g.selesai) return fail(res, 409, "gacha_tutup");
     const st = await gachaState(store, account.id);
-    const hasil = putarGacha(g, st, Math.random);
-    await store.putFeature({ kind: "gacha_state", id: account.id, accountId: account.id, data: st, updatedAt: kini });
-    return send(res, 200, { ok: true, ...hasil, harga: g.harga, pity: st.pity, koleksi: st.koleksi });
+    const stBaru = JSON.parse(JSON.stringify(st));
+    const hasil = putarGacha(g, stBaru, Math.random);
+    const saldo = await ubahKoinSave(store, account.id,
+      -g.harga + (hasil.kembaliKoin || 0), kini);
+    if (!saldo) return fail(res, 409, "koin_kurang");
+    await store.putFeature({ kind: "gacha_state", id: account.id, accountId: account.id, data: stBaru, updatedAt: kini });
+    return send(res, 200, { ok: true, ...hasil, harga: g.harga, pity: stBaru.pity,
+      koleksi: stBaru.koleksi, saldoKoin: saldo.koin, saveVersion: saldo.version });
   }
   if (method === "GET" && path === "/v1/events")
     return send(res, 200, { ok: true, event: await daftarEvent(store, kini, account) });

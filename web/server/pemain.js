@@ -134,7 +134,7 @@ const TERTUTUP = {
     const { status, d } = await panggil(req, '/v1/rewards/claim',
       { method: 'POST', badan: { id: teks(b.id, 60) }, token }, fetchFn);
     if (status >= 400) return jawab(status, { pesan: pesanDari(d) });
-    return jawab(200, { pesan: `Hadiah diambil, ${d.koin || 0} koin masuk kotak hadiah game kamu.` });
+    return jawab(200, { pesan: `Hadiah diambil, ${d.koin || 0} koin masuk save game kamu.` });
   },
 };
 

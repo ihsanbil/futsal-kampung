@@ -535,9 +535,20 @@ export async function createApp(overrides = {}) {
   // ditutup untuk dua sisi, antrean dan undangan ruang yang belum
   // dijawab dibersihkan, supaya token ruang lama tidak bisa dipakai
   // melanjutkan laga sesudah logout-all, ganti PIN, atau reset PIN.
-  function tutupRuangAkun(accountId) {
-    const room = accountInRoom(accountId);
-    if (room) closeRoom(room, "room_closed");
+  // Menutup semua ruang akun ini. Laga ranked yang sudah mulai dan
+  // ditinggal lewat jalur mana pun (logout, ganti PIN, reset, hapus
+  // akun, dinonaktifkan admin, buat atau gabung ruang lain) tetap
+  // kalah seperti putus sambungan, supaya kekalahan tidak bisa
+  // dihindari dengan keluar akun di tengah laga.
+  async function tutupRuangAkun(accountId) {
+    for (const room of [...rooms.values()]) {
+      if (room.host.accountId !== accountId && room.guest?.accountId !== accountId)
+        continue;
+      const lawan = room.host.accountId === accountId ? room.guest : room.host;
+      const kalah = room.mode === "ranked" && room.mulai && lawan;
+      closeRoom(room, "room_closed");
+      if (kalah) await terapkanHasilRanked(room.code, lawan.accountId).catch(() => {});
+    }
   }
   function keluarkanDariAntrean(accountId) {
     for (const q of [casualQueue, rankedQueues.pc, rankedQueues.mobile]) {
@@ -954,7 +965,7 @@ export async function createApp(overrides = {}) {
         });
         await store.deleteSessionsForAccount(account.id);
         tutupChatAkun(account.id);
-        tutupRuangAkun(account.id);
+        await tutupRuangAkun(account.id);
         keluarkanDariAntrean(account.id);
         clearFailures("acct:" + sha256(account.username).slice(0, 32));
         return send(res, 200, { username: account.username, ...(await newSession(account.id, b.platform, req)) });
@@ -1033,7 +1044,7 @@ export async function createApp(overrides = {}) {
           await store.updateAccount(target.id, { disabled: true });
           await store.deleteSessionsForAccount(target.id);
           tutupChatAkun(target.id);
-          tutupRuangAkun(target.id);
+          await tutupRuangAkun(target.id);
           keluarkanDariAntrean(target.id);
           return send(res, 200, { ok: true, username, disabled: true });
         }
@@ -1055,14 +1066,14 @@ export async function createApp(overrides = {}) {
       if (method === "POST" && path === "/v1/auth/logout") {
         await store.deleteSession(auth.tokenHash);
         tutupChatAkun(account.id);
-        tutupRuangAkun(account.id);
+        await tutupRuangAkun(account.id);
         keluarkanDariAntrean(account.id);
         return send(res, 200, { ok: true });
       }
       if (method === "POST" && path === "/v1/auth/logout-all") {
         await store.deleteSessionsForAccount(account.id);
         tutupChatAkun(account.id);
-        tutupRuangAkun(account.id);
+        await tutupRuangAkun(account.id);
         keluarkanDariAntrean(account.id);
         return send(res, 200, { ok: true });
       }
@@ -1078,7 +1089,7 @@ export async function createApp(overrides = {}) {
         await store.updateAccount(account.id, { pinHash: await hashPin(b.newPin) });
         await store.deleteSessionsExcept(account.id, auth.tokenHash);
         tutupChatAkun(account.id);
-        tutupRuangAkun(account.id);
+        await tutupRuangAkun(account.id);
         keluarkanDariAntrean(account.id);
         return send(res, 200, { ok: true });
       }
@@ -1364,6 +1375,12 @@ export async function createApp(overrides = {}) {
         if (sudah && sudah.kedaluwarsa > Date.now())
           return send(res, 200, { ok: true, status: "berpasangan", mode: modeAntre, platform: plat, ...sudah });
         pasangan.delete(account.id);
+        // Satu laga berjalan dalam satu waktu: antre mode lain di
+        // tengah laga yang sudah mulai ditolak, bukan membuat ruang
+        // kedua yang menelantarkan laga pertama.
+        for (const r of rooms.values())
+          if (r.mulai && (r.host.accountId === account.id || r.guest?.accountId === account.id))
+            return fail(res, 409, "laga_berjalan");
         if (antrean.some((q) => q.accountId === account.id))
           return send(res, 200, { ok: true, status: "menunggu", mode: modeAntre, platform: plat,
             antre: antrean.length });
@@ -1490,8 +1507,7 @@ export async function createApp(overrides = {}) {
 
       if (method === "POST" && path === "/v1/rooms") {
         if (rooms.size >= cfg.maxRooms) return fail(res, 503, "ruang_penuh");
-        const existing = accountInRoom(account.id);
-        if (existing) closeRoom(existing, "room_closed");
+        await tutupRuangAkun(account.id);
         let code;
         do { code = String(randomInt(0, 1_000_000)).padStart(6, "0"); } while (rooms.has(code));
         const roomToken = randomBytes(32).toString("base64url");
@@ -1523,8 +1539,7 @@ export async function createApp(overrides = {}) {
           bumpFailure(ipKey(req) + ":join", cfg.joinMaxFailures * 2, cfg.loginWindowMs);
           return fail(res, 404, "kode_tidak_ditemukan");
         }
-        const existing = accountInRoom(account.id);
-        if (existing) closeRoom(existing, "room_closed");
+        await tutupRuangAkun(account.id);
         const roomToken = randomBytes(32).toString("base64url");
         room.guest = { accountId: account.id, username: account.username, platform: auth.platform, tokenHash: sha256(roomToken), conn: null };
         room.pairedAt = Date.now();
@@ -1545,8 +1560,7 @@ export async function createApp(overrides = {}) {
         const ok = typeof b.pin === "string" && (await verifyPin(b.pin, account.pinHash));
         if (!ok) return fail(res, 401, "pin_salah");
         clearFailures(kunciPin);
-        const room = accountInRoom(account.id);
-        if (room) closeRoom(room, "room_closed");
+        await tutupRuangAkun(account.id);
         tutupChatAkun(account.id);
         blockCache.delete(account.id);
         for (const q of [casualQueue, rankedQueues.pc, rankedQueues.mobile]) {

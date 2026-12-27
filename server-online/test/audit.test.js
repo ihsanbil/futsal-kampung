@@ -76,3 +76,46 @@ test("target permintaan rusak dan persen rusak tidak mematikan server", async ()
   const health = await api("/healthz");
   assert.equal(health.status, 200);
 });
+
+function wsRoom(sessionToken, roomToken) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(base.replace("http", "ws") + "/v1/ws");
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ type: "auth", sessionToken, roomToken }));
+      resolve(ws);
+    };
+    ws.onerror = reject;
+  });
+}
+const tunggu = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test("logout di tengah laga ranked yang sudah mulai tetap kalah", async () => {
+  const t1 = await verified("rankedkabur1");
+  const t2 = await verified("rankedkabur2");
+  let r = await api("/v1/ranked/queue", { method: "POST", token: t1, body: {} });
+  assert.equal(r.json.status, "menunggu");
+  r = await api("/v1/ranked/queue", { method: "POST", token: t2, body: {} });
+  assert.equal(r.json.status, "berpasangan");
+  const m2 = r.json;
+  r = await api("/v1/ranked/queue", { method: "GET", token: t1 });
+  const m1 = r.json;
+  const ws1 = await wsRoom(t1, m1.roomToken);
+  const ws2 = await wsRoom(t2, m2.roomToken);
+  await tunggu(300); // dua duanya tersambung, laga mulai
+  // Antre mode lain di tengah laga ditolak.
+  r = await api("/v1/casual/queue", { method: "POST", token: t1, body: {} });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "laga_berjalan");
+  // Kabur lewat logout-all: yang kabur kalah, lawan menang.
+  r = await api("/v1/auth/logout-all", { method: "POST", token: t1 });
+  assert.equal(r.status, 200);
+  const poin2 = await api("/v1/ranked/me", { token: t2 });
+  assert.equal(poin2.json.poin, 1025);
+  assert.equal(poin2.json.menang, 1);
+  const login1 = await api("/v1/auth/login", { method: "POST",
+    body: { username: "rankedkabur1", pin: PIN } });
+  const poin1 = await api("/v1/ranked/me", { token: login1.json.sessionToken });
+  assert.equal(poin1.json.poin, 980);
+  assert.equal(poin1.json.kalah, 1);
+  ws1.close(); ws2.close();
+});

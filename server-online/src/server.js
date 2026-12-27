@@ -1653,6 +1653,13 @@ export async function createApp(overrides = {}) {
           if (u.fromId === account.id || u.toId === account.id) roomInvites.delete(id);
         for (const k of [...friendHistory.keys()])
           if (k.split(":").includes(account.id)) friendHistory.delete(k);
+        // Username akun terhapus dicadangkan 30 hari tanpa pemilik
+        // akun, supaya tidak langsung dipakai orang lain menyamar
+        // sebagai pemain yang dikenal teman dan bagan turnamennya.
+        if (store.putFeature)
+          await store.putFeature({ kind: "username_reserve",
+            id: account.username.toLowerCase(), accountId: null,
+            data: { sampai: Date.now() + 30 * 86400e3 }, updatedAt: Date.now() });
         await store.deleteAccount(account.id);
         return send(res, 200, { ok: true });
       }

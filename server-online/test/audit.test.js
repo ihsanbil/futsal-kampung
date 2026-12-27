@@ -336,3 +336,57 @@ test("saringan dan username tidak lolos lewat huruf fullwidth atau aksen", () =>
     assert.equal(validUsername(u), false, u);
   assert.equal(validUsername("Budi Santoso"), true);
 });
+
+test("ganti username tidak memutus turnamen dan bukti main tidak dobel", async () => {
+  const t = await verified("turnamenlama");
+  let r = await api("/v1/admin/game/tournament", { method: "POST",
+    token: "admintest123",
+    body: { id: "audit-turnamen", nama: "Audit", mulai: Date.now() + 86400e3,
+      platform: "semua", hadiahKoin: 100 } });
+  assert.equal(r.status, 200);
+  r = await api("/v1/tournaments/join", { method: "POST", token: t,
+    body: { id: "audit-turnamen" } });
+  assert.equal(r.json.turnamen.terdaftar, true);
+  r = await api("/v1/account/username", { method: "POST", token: t,
+    body: { username: "turnamenbaru" } });
+  assert.equal(r.status, 200);
+  r = await api("/v1/tournaments", { token: t });
+  const t1 = r.json.turnamen.find((x) => x.id === "audit-turnamen");
+  assert.equal(t1.terdaftar, true);
+  assert.ok(t1.peserta.includes("turnamenbaru"));
+  assert.ok(!t1.peserta.includes("turnamenlama"));
+
+  // Bukti main yang sama diklaim dua turnamen: yang kedua ditolak
+  // sejak laporan pertama, tidak menunggu laga pertama selesai.
+  const nama = ["bukti_a", "bukti_b", "bukti_c", "bukti_d"];
+  const token = {};
+  for (const u of nama) token[u] = await verified(u);
+  for (const id of ["audit-bukti-1", "audit-bukti-2"])
+    await app.store.putFeature({ kind: "tournament", id, accountId: null,
+      updatedAt: Date.now(),
+      data: { id, nama: id, mulai: Date.now() - 1000, platform: "semua",
+        hadiahKoin: 100, peserta: nama } });
+  const akunA = app.store.data.accounts.find((a) => a.username === "bukti_a");
+  await app.store.putFeature({ kind: "history", id: "bukti-riwayat-1",
+    accountId: akunA.id, updatedAt: Date.now(),
+    data: { code: "654321", mode: "seru", lawan: "bukti_b",
+      platform: "mobile", platformLawan: "mobile", skorSaya: 3,
+      skorLawan: 1, hasil: "menang", poin: 0, waktu: Date.now() } });
+  r = await api("/v1/tournaments/result", { method: "POST", token: token.bukti_a,
+    body: { id: "audit-bukti-1", skorSaya: 3, skorLawan: 1 } });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  r = await api("/v1/tournaments/result", { method: "POST", token: token.bukti_a,
+    body: { id: "audit-bukti-2", skorSaya: 3, skorLawan: 1 } });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "bukti_main_turnamen_tidak_ada");
+});
+
+test("username akun terhapus dicadangkan dari penyamar", async () => {
+  const t = await verified("hapusmenyamar");
+  let r = await api("/v1/account/delete", { method: "POST", token: t,
+    body: { pin: PIN } });
+  assert.equal(r.status, 200);
+  r = await api("/v1/auth/register", { method: "POST",
+    body: { username: "HapusMenyamar", email: "penyamar@uji.example", pin: PIN } });
+  assert.equal(r.status, 409);
+});

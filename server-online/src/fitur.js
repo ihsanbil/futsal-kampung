@@ -475,11 +475,21 @@ async function tanganiFiturDalam(ctx, req, res, url) {
     const bukti = (await store.listFeatures("history", account.id))
       .filter((r) => r.data && r.data.lawan === lawan &&
         r.data.skorSaya === skorSaya && r.data.skorLawan === skorLawan &&
-        r.data.waktu >= t.mulai && typeof r.data.code === "string")
+        r.data.waktu >= t.mulai && typeof r.data.code === "string" &&
+        (t.platform === "semua" || r.data.platform === t.platform))
       .map((r) => r.data.code + ":" + r.data.waktu)
-      .find((id) => !terpakai.has(id) && (!laga.bukti || laga.bukti === id));
+      .find((id) => (!terpakai.has(id) || laga.bukti === id) &&
+        (!laga.bukti || laga.bukti === id));
     if (!bukti) return fail(res, 409, "bukti_main_turnamen_tidak_ada");
-    laga.bukti = bukti;
+    if (laga.bukti !== bukti) {
+      laga.bukti = bukti;
+      // Bukti dikunci sejak laporan pertama, bukan sesudah laga
+      // selesai: bukti yang sama tidak bisa diklaim turnamen lain
+      // selagi menunggu laporan lawan di sini.
+      await store.putFeature({ kind: "tournament_proof", id: bukti,
+        accountId: null, updatedAt: kini,
+        data: { turnamen: t.id, laga: laga.id, waktu: kini } });
+    }
     const skor = laga.kiri === account.username ? [skorSaya, skorLawan] : [skorLawan, skorSaya];
     laga.laporan = laga.laporan || {};
     laga.laporan[account.username] = skor;
@@ -592,6 +602,30 @@ async function tanganiFiturDalam(ctx, req, res, url) {
       // Postgres menolak, jawab bentrok bukan galat server.
       if (e && e.code === "23505") return fail(res, 409, "username_dipakai");
       throw e;
+    }
+    // Peserta turnamen dan event disimpan sebagai username: ikut
+    // diganti supaya keikutsertaan dan bagan tidak putus, dan hadiah
+    // juara tidak jatuh ke orang lain yang memakai nama lama.
+    for (const kind of ["tournament", "event"]) {
+      for (const row of await store.listFeatures(kind)) {
+        const d = row.data;
+        let berubah = false;
+        if (Array.isArray(d.peserta) && d.peserta.includes(lama)) {
+          d.peserta = d.peserta.map((x) => x === lama ? baru : x);
+          berubah = true;
+        }
+        if (d.juara === lama) { d.juara = baru; berubah = true; }
+        for (const laga of d.laga || []) {
+          for (const f of ["kiri", "kanan", "pemenang"])
+            if (laga[f] === lama) { laga[f] = baru; berubah = true; }
+          if (laga.laporan && laga.laporan[lama]) {
+            laga.laporan[baru] = laga.laporan[lama];
+            delete laga.laporan[lama];
+            berubah = true;
+          }
+        }
+        if (berubah) await store.putFeature({ ...row, data: d, updatedAt: kini });
+      }
     }
     return send(res, 200, { ok: true, username: baru, usernameLama: lama,
       lamaDicadangkanSampai: kini + jeda });

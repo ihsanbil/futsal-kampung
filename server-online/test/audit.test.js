@@ -390,3 +390,17 @@ test("username akun terhapus dicadangkan dari penyamar", async () => {
     body: { username: "HapusMenyamar", email: "penyamar@uji.example", pin: PIN } });
   assert.equal(r.status, 409);
 });
+
+test("akses data terbatas: limit, sejak, statistik, dan papan satu query", async () => {
+  const terbatas = await app.store.listFeatures("history", "riwayat-a", 1);
+  assert.equal(terbatas.length, 1);
+  const sejak = await app.store.listFeaturesSince("history", "riwayat-a",
+    Date.now() + 100000);
+  assert.equal(sejak.length, 0);
+  const stat = await app.store.statistikHistory("riwayat-a");
+  assert.deepEqual(stat, { lagaOnline: 2, gol: 3, menang: 1, kalah: 1, seri: 0 });
+  const papan = await app.store.listRankedAccounts("mobile");
+  assert.ok(Array.isArray(papan));
+  const akun = await app.store.getAccountsByIds(["riwayat-a", "tidak-ada"]);
+  assert.equal(akun.length, 0);
+});

@@ -180,10 +180,41 @@ export class FileStore {
     await this.persist();
     return row;
   }
-  async listFeatures(kind, accountId = null) {
-    return (this.data.features || []).filter((r) => r.kind === kind &&
+  async listFeatures(kind, accountId = null, limit = null) {
+    const hasil = (this.data.features || []).filter((r) => r.kind === kind &&
       (accountId === null || r.accountId === accountId))
       .sort((a, b) => b.updatedAt - a.updatedAt);
+    return limit ? hasil.slice(0, limit) : hasil;
+  }
+  async listFeaturesSince(kind, accountId, sinceMs) {
+    return (this.data.features || []).filter((r) => r.kind === kind &&
+      r.accountId === accountId && r.updatedAt >= sinceMs)
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+  async getAccountsByIds(ids) {
+    const mau = new Set(ids);
+    return this.data.accounts.filter((a) => mau.has(a.id));
+  }
+  async statistikHistory(accountId) {
+    let gol = 0, menang = 0, kalah = 0, seri = 0, lagaOnline = 0;
+    for (const r of this.data.features || []) {
+      if (r.kind !== "history" || r.accountId !== accountId) continue;
+      lagaOnline++;
+      gol += Number(r.data.skorSaya || 0);
+      if (r.data.hasil === "menang") menang++;
+      else if (r.data.hasil === "kalah") kalah++;
+      else seri++;
+    }
+    return { lagaOnline, gol, menang, kalah, seri };
+  }
+  async listRankedAccounts(platform) {
+    return (this.data.ranked || []).filter((r) => r.platform === platform)
+      .map((r) => {
+        const a = this.data.accounts.find((x) => x.id === r.accountId);
+        return a && { accountId: r.accountId, username: a.username,
+          emailVerified: a.emailVerified, disabled: !!a.disabled,
+          points: r.points, wins: r.wins, losses: r.losses, draws: r.draws };
+      }).filter(Boolean);
   }
   async getFeature(kind, id) {
     return (this.data.features || []).find((r) => r.kind === kind && r.id === id) || null;

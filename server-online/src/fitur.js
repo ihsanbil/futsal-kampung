@@ -157,6 +157,7 @@ async function ubahKoinSave(store, accountId, delta, kini, maksKoin = 10_000_000
   return { koin: save.koin, version: baru.version };
 }
 async function statistik(store, accountId) {
+  if (store.statistikHistory) return store.statistikHistory(accountId);
   const riwayat = await store.listFeatures("history", accountId);
   let gol = 0, menang = 0, kalah = 0, seri = 0;
   for (const r of riwayat) {
@@ -190,15 +191,14 @@ async function tanganiFiturDalam(ctx, req, res, url) {
       const papan = {};
       for (const plat of ["mobile", "pc"]) {
         const baris = [];
-        for (const r of await store.listRanked(plat)) {
-          const a = await store.getAccountById(r.accountId);
-          if (a && a.emailVerified && !a.disabled)
-            baris.push({ username: a.username, platform: plat, poin: r.points,
+        for (const r of await store.listRankedAccounts(plat)) {
+          if (r.emailVerified && !r.disabled)
+            baris.push({ username: r.username, platform: plat, poin: r.points,
               tingkat: tingkatRanked(r.points), menang: r.wins, kalah: r.losses, seri: r.draws });
         }
         papan[plat] = baris.sort((x, y) => y.poin - x.poin).slice(0, 50);
       }
-      const riwayat = (await store.listFeatures("history")).slice(0, 100)
+      const riwayat = (await store.listFeatures("history", null, 100))
         .map((r) => ({ ...r.data }));
       return send(res, 200, { ok: true, pemainOnline: pemainOnline(),
         akunTerdaftar: await store.countAccounts(), leaderboard: papan,
@@ -307,8 +307,8 @@ async function tanganiFiturDalam(ctx, req, res, url) {
 
   // ---------------------------------------------------------- pemain
   if (method === "GET" && path === "/v1/history") {
-    const riwayat = (await store.listFeatures("history", account.id))
-      .slice(0, 50).map((r) => r.data);
+    const riwayat = (await store.listFeatures("history", account.id, 50))
+      .map((r) => r.data);
     return send(res, 200, { ok: true, riwayat });
   }
   if (method === "POST" && path === "/v1/matches/result") {
@@ -339,7 +339,7 @@ async function tanganiFiturDalam(ctx, req, res, url) {
       ranked: await profilRanked(account.id, auth.platform),
       musim: await musimKini(store, kini) });
   if (method === "GET" && path === "/v1/rewards") {
-    const hadiah = (await store.listFeatures("reward", account.id))
+    const hadiah = (await store.listFeatures("reward", account.id, 200))
       .map((r) => r.data);
     return send(res, 200, { ok: true, hadiah,
       belumDiambil: hadiah.filter((h) => !h.diambil).length });
@@ -360,12 +360,13 @@ async function tanganiFiturDalam(ctx, req, res, url) {
   if (method === "GET" && path === "/v1/missions") {
     const misi = await misiKini(store);
     const hari = hariIni(kini);
-    const riwayatHari = (await store.listFeatures("history", account.id))
+    const awalHari = Date.parse(hari + "T00:00:00+07:00");
+    const riwayatHari = (await store.listFeaturesSince("history", account.id, awalHari))
       .filter((r) => hariIni(r.data.waktu) === hari);
     const progres = { laga: riwayatHari.length,
       menang: riwayatHari.filter((r) => r.data.hasil === "menang").length,
       gol: riwayatHari.reduce((n, r) => n + Number(r.data.skorSaya || 0), 0) };
-    const klaim = new Set((await store.listFeatures("mission_claim", account.id))
+    const klaim = new Set((await store.listFeaturesSince("mission_claim", account.id, awalHari))
       .filter((r) => r.data.hari === hari).map((r) => r.data.misiId));
     return send(res, 200, { ok: true, hari, misi: misi.map((m) => ({
       ...m, progres: Math.min(progres[m.jenis] || 0, m.target),
@@ -379,7 +380,8 @@ async function tanganiFiturDalam(ctx, req, res, url) {
     const kunci = account.id + ":" + hari + ":" + misi.id;
     if (await store.getFeature("mission_claim", kunci))
       return fail(res, 409, "hadiah_sudah_diambil");
-    const riwayatHari = (await store.listFeatures("history", account.id))
+    const riwayatHari = (await store.listFeaturesSince("history", account.id,
+        Date.parse(hari + "T00:00:00+07:00")))
       .filter((r) => hariIni(r.data.waktu) === hari);
     const nilai = misi.jenis === "menang"
       ? riwayatHari.filter((r) => r.data.hasil === "menang").length
@@ -470,16 +472,18 @@ async function tanganiFiturDalam(ctx, req, res, url) {
     // dan dua pemain melaporkan skor yang sama, jadi sepakat mengarang
     // skor di formulir turnamen saja tidak cukup. Satu bukti hanya
     // berlaku untuk satu laga turnamen.
-    const terpakai = new Set((await store.listFeatures("tournament_proof"))
-      .map((r) => r.id));
-    const bukti = (await store.listFeatures("history", account.id))
+    const calon = (await store.listFeaturesSince("history", account.id, t.mulai))
       .filter((r) => r.data && r.data.lawan === lawan &&
         r.data.skorSaya === skorSaya && r.data.skorLawan === skorLawan &&
         r.data.waktu >= t.mulai && typeof r.data.code === "string" &&
         (t.platform === "semua" || r.data.platform === t.platform))
       .map((r) => r.data.code + ":" + r.data.waktu)
-      .find((id) => (!terpakai.has(id) || laga.bukti === id) &&
-        (!laga.bukti || laga.bukti === id));
+      .filter((id) => !laga.bukti || laga.bukti === id);
+    let bukti = null;
+    for (const id of calon) {
+      if (laga.bukti === id ||
+          !(await store.getFeature("tournament_proof", id))) { bukti = id; break; }
+    }
     if (!bukti) return fail(res, 409, "bukti_main_turnamen_tidak_ada");
     if (laga.bukti !== bukti) {
       laga.bukti = bukti;
@@ -677,7 +681,7 @@ function bentukEvent(e, kini, username = "", progres = 0) {
     status: kini < e.mulai ? "akan_datang" : kini >= e.selesai ? "selesai" : "berjalan" };
 }
 async function progresEvent(store, accountId, e) {
-  const riwayat = (await store.listFeatures("history", accountId))
+  const riwayat = (await store.listFeaturesSince("history", accountId, e.mulai))
     .filter((r) => r.data.waktu >= e.mulai && r.data.waktu <= e.selesai);
   return e.jenis === "menang" ? riwayat.filter((r) => r.data.hasil === "menang").length
     : e.jenis === "gol" ? riwayat.reduce((n, r) => n + Number(r.data.skorSaya || 0), 0)

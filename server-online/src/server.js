@@ -744,9 +744,13 @@ export async function createApp(overrides = {}) {
   }
   async function daftarTemanPublik(account) {
     const teman = [], undanganMasuk = [], undanganKeluar = [];
-    for (const f of await store.listFriendships(account.id)) {
+    const hubungan = await store.listFriendships(account.id);
+    const akunLain = new Map((await store.getAccountsByIds(
+      hubungan.map((f) => f.aId === account.id ? f.bId : f.aId)))
+      .map((a) => [a.id, a]));
+    for (const f of hubungan) {
       const lainId = f.aId === account.id ? f.bId : f.aId;
-      const lain = await store.getAccountById(lainId);
+      const lain = akunLain.get(lainId);
       if (!lain || lain.disabled) continue;
       if (f.status === "accepted")
         teman.push({ username: lain.username, online: akunOnline(lainId), platform: platformAkun(lainId) });
@@ -1096,8 +1100,10 @@ export async function createApp(overrides = {}) {
           await store.pruneReports(Date.now() - cfg.reportRetentionMs, cfg.reportMaxKeep);
           const reports = await store.listReports(100);
           const isi = [];
+          const akunTerlapor = new Map((await store.getAccountsByIds(
+            reports.map((r) => r.terlaporId))).map((a) => [a.id, a]));
           for (const r of reports) {
-            const terlapor = await store.getAccountById(r.terlaporId).catch(() => null);
+            const terlapor = akunTerlapor.get(r.terlaporId);
             isi.push({ id: r.id, usernameTerlapor: r.usernameTerlapor,
               usernamePelapor: r.usernamePelapor, teks: r.teks, ruang: r.ruang,
               waktuPesan: r.waktuPesan, waktuLapor: r.waktuLapor,
@@ -1272,11 +1278,8 @@ export async function createApp(overrides = {}) {
       }
       if (method === "GET" && path === "/v1/chat/blocks") {
         const ids = await daftarBlokir(account.id);
-        const usernames = [];
-        for (const id of ids) {
-          const lain = await store.getAccountById(id);
-          if (lain) usernames.push(lain.username);
-        }
+        const usernames = (await store.getAccountsByIds([...ids]))
+          .map((a) => a.username);
         return send(res, 200, { blocked: usernames });
       }
       if (method === "POST" && (path === "/v1/chat/block" || path === "/v1/chat/unblock")) {
@@ -1518,10 +1521,9 @@ export async function createApp(overrides = {}) {
         const plat = url.searchParams.get("platform") === "pc" ? "pc"
           : url.searchParams.get("platform") === "mobile" ? "mobile" : auth.platform;
         const baris = [];
-        for (const r of await store.listRanked(plat)) {
-          const a = await store.getAccountById(r.accountId);
-          if (!a || !a.emailVerified || a.disabled) continue;
-          baris.push({ accountId: a.id, username: a.username, platform: plat,
+        for (const r of await store.listRankedAccounts(plat)) {
+          if (!r.emailVerified || r.disabled) continue;
+          baris.push({ accountId: r.accountId, username: r.username, platform: plat,
             poin: r.points, tingkat: tingkatRanked(r.points),
             menang: r.wins, kalah: r.losses, seri: r.draws });
         }

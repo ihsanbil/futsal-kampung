@@ -218,12 +218,52 @@ export class PgStore {
       [row.accountId, row.platform, row.points, row.wins, row.losses, row.draws, row.updatedAt]);
     return row;
   }
-  async listFeatures(kind, accountId = null) {
+  async listFeatures(kind, accountId = null, limit = null) {
+    const batas = limit ? " LIMIT $3" : "";
     const r = accountId === null
-      ? await this.pool.query("SELECT * FROM feature_rows WHERE kind=$1 ORDER BY updated_at DESC", [kind])
-      : await this.pool.query("SELECT * FROM feature_rows WHERE kind=$1 AND account_id=$2 ORDER BY updated_at DESC", [kind, accountId]);
+      ? await this.pool.query(
+          `SELECT * FROM feature_rows WHERE kind=$1 ORDER BY updated_at DESC${limit ? " LIMIT $2" : ""}`,
+          limit ? [kind, limit] : [kind])
+      : await this.pool.query(
+          `SELECT * FROM feature_rows WHERE kind=$1 AND account_id=$2 ORDER BY updated_at DESC${batas}`,
+          limit ? [kind, accountId, limit] : [kind, accountId]);
     return r.rows.map((x) => ({ kind: x.kind, id: x.id, accountId: x.account_id,
       data: x.data, updatedAt: Number(x.updated_at) }));
+  }
+  async listFeaturesSince(kind, accountId, sinceMs) {
+    const r = await this.pool.query(
+      `SELECT * FROM feature_rows WHERE kind=$1 AND account_id=$2
+       AND updated_at>=$3 ORDER BY updated_at DESC`, [kind, accountId, sinceMs]);
+    return r.rows.map((x) => ({ kind: x.kind, id: x.id, accountId: x.account_id,
+      data: x.data, updatedAt: Number(x.updated_at) }));
+  }
+  async getAccountsByIds(ids) {
+    if (!ids.length) return [];
+    const r = await this.pool.query(
+      "SELECT * FROM accounts WHERE id = ANY($1)", [ids]);
+    return r.rows.map(acct);
+  }
+  async statistikHistory(accountId) {
+    const r = await this.pool.query(
+      `SELECT COUNT(*)::int AS laga,
+         COALESCE(SUM((data->>'skorSaya')::int),0)::int AS gol,
+         COUNT(*) FILTER (WHERE data->>'hasil'='menang')::int AS menang,
+         COUNT(*) FILTER (WHERE data->>'hasil'='kalah')::int AS kalah,
+         COUNT(*) FILTER (WHERE data->>'hasil' NOT IN ('menang','kalah'))::int AS seri
+       FROM feature_rows WHERE kind='history' AND account_id=$1`, [accountId]);
+    const x = r.rows[0];
+    return { lagaOnline: x.laga, gol: x.gol, menang: x.menang,
+      kalah: x.kalah, seri: x.seri };
+  }
+  async listRankedAccounts(platform) {
+    const r = await this.pool.query(
+      `SELECT r.account_id, a.username, a.email_verified, a.disabled,
+         r.points, r.wins, r.losses, r.draws
+       FROM ranked_points r JOIN accounts a ON a.id=r.account_id
+       WHERE r.platform=$1`, [platform]);
+    return r.rows.map((x) => ({ accountId: x.account_id, username: x.username,
+      emailVerified: x.email_verified, disabled: !!x.disabled,
+      points: x.points, wins: x.wins, losses: x.losses, draws: x.draws }));
   }
   async getFeature(kind, id) {
     const r = await this.pool.query("SELECT * FROM feature_rows WHERE kind=$1 AND id=$2", [kind, id]);

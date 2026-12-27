@@ -53,3 +53,11 @@ test('setelan update panel tersaring aman', () => {
   assert.equal(atur.update.minimum, '1.0.9-test');
   assert.equal(atur.update.pc, '');
 });
+
+test('hadiah ke username tidak terdaftar ditolak dengan pesan jelas', async () => {
+  const palsu = async () => new Response(JSON.stringify({ error: 'pemain_tidak_ditemukan' }), { status: 404 });
+  const r = await kendaliGame(req('/game/reward', { username: 'tidak_ada', judul: 'Uji', koin: 1 }),
+    { GAME_ADMIN_TOKEN: 't'.repeat(40) }, '/game/reward', palsu);
+  assert.equal(r.status, 404);
+  assert.match((await r.json()).pesan, /tidak terdaftar.*Hadiah tidak dikirim/);
+});

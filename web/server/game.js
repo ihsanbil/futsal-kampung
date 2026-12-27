@@ -16,7 +16,15 @@ const JALUR = new Set([
 // supaya panel tidak berhenti di layar memuat.
 const tanggal = (v) => typeof v === 'number' ? new Date(v + 7 * 3600000).toISOString().slice(0, 10) : String(v || '').slice(0, 10);
 const daftar = (v) => Array.isArray(v) ? v : [];
+const PESAN_GALAT = {
+  pemain_tidak_ditemukan: 'Username itu tidak terdaftar atau belum verifikasi email. Hadiah tidak dikirim.',
+  tanggal_tidak_sah: 'Tanggalnya tidak sah. Periksa tanggal mulai dan selesai.',
+  misi_tidak_sah: 'Daftar misinya tidak sah.',
+  tidak_ditemukan: 'Jalur kendali game tidak ditemukan.',
+};
 function sesuaikan(jalan, d) {
+  if (d && typeof d === 'object' && d.error && !d.pesan)
+    return { ...d, pesan: PESAN_GALAT[d.error] || 'Server game menolak kiriman itu.' };
   if (!d || typeof d !== 'object') return d;
   if (jalan === '/game/reports') return { ...d, laporan: daftar(d.laporan || d.reports) };
   if (jalan !== '/game/overview' || !d.ok) return d;

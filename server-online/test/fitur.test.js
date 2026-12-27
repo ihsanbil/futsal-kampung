@@ -90,6 +90,10 @@ test("admin: gambaran, hadiah, misi, musim, turnamen", async () => {
   assert.equal(r.status, 200);
   r = await api("/v1/rewards", { token: a });
   assert.ok(r.json.hadiah.some((h) => h.judul === "Hadiah uji"));
+  r = await api("/v1/admin/game/reward", { method: "POST", token: ADMIN,
+    body: { username: "tidak_terdaftar_xyz", judul: "Salah ketik", koin: 999 } });
+  assert.equal(r.status, 404, "hadiah username tidak terdaftar ditolak");
+  assert.equal(r.json.error, "pemain_tidak_ditemukan");
   r = await api("/v1/admin/game/missions", { method: "POST", token: ADMIN,
     body: { misi: [{ id: "main-1", judul: "Main sekali", target: 1, jenis: "laga", koin: 10 }] } });
   assert.equal(r.status, 200);

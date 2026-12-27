@@ -276,7 +276,7 @@
         <div class="kolom"><label>Selesai</label><input id="gg-selesai" type="datetime-local"></div>
         <small>Isi bawaan kosmetik dan koleksi saja. Peluang wajib jumlah 100 persen, tampil jelas di game. Tidak ada uang asli dan tidak ada pembelian koin.</small>
         <button class="utama">Simpan gacha</button></form>
-        <h2>Kirim hadiah</h2><form id="game-hadiah"><div class="kolom"><label>Username pemain</label><input id="gh-nama" maxlength="20" required></div>
+        <h2>Kirim hadiah</h2><form id="game-hadiah"><div class="kolom"><label>Username pemain</label><input id="gh-nama" maxlength="24" required autocomplete="off"></div>
         <div class="kolom"><label>Judul</label><input id="gh-judul" maxlength="60" required></div>
         <div class="kolom"><label>Koin</label><input id="gh-koin" type="number" min="1" max="100000" value="100" required></div>
         <button class="utama">Kirim ke kotak hadiah</button></form>
@@ -347,8 +347,8 @@
     }
     if (b.dataset.game) {
       if (b.dataset.game === 'segar') muatGame();
-      if (b.dataset.game === 'bisu') { const r = await panggil('/game/mute', 'POST', { username: b.dataset.nama, menit: 1440 }); kabar(r.ok ? b.dataset.nama + ' dibisu 24 jam' : r.pesan, !r.ok); muatGame(); }
-      if (b.dataset.game === 'buka-bisu') { const r = await panggil('/game/unmute', 'POST', { username: b.dataset.nama }); kabar(r.ok ? 'Bisu ' + b.dataset.nama + ' dibuka' : r.pesan, !r.ok); muatGame(); }
+      if (b.dataset.game === 'bisu') { const r = await panggil('/game/mute', 'POST', { username: b.dataset.nama, menit: 1440 }); kabar(r.ok ? b.dataset.nama + ' dibisu 24 jam' : r.pesan, !r.ok); if (r.ok) muatGame(); }
+      if (b.dataset.game === 'buka-bisu') { const r = await panggil('/game/unmute', 'POST', { username: b.dataset.nama }); kabar(r.ok ? 'Bisu ' + b.dataset.nama + ' dibuka' : r.pesan, !r.ok); if (r.ok) muatGame(); }
       if (b.dataset.game === 'hapus-event' && (b.dataset.yakin === '1' || (b.dataset.yakin = '1', b.textContent = 'Yakin hapus?', false))) { const r = await panggil('/game/event/delete', 'POST', { id: b.dataset.id }); kabar(r.ok ? 'Event dihapus' : r.pesan, !r.ok); muatGame(); }
       if (b.dataset.game === 'hapus-turnamen' && (b.dataset.yakin === '1' || (b.dataset.yakin = '1', b.textContent = 'Yakin hapus?', false))) { const r = await panggil('/game/tournament/delete', 'POST', { id: b.dataset.id }); kabar(r.ok ? 'Turnamen dihapus' : r.pesan, !r.ok); muatGame(); }
       return;
@@ -384,7 +384,7 @@
     }
     if (e.target.id === 'game-hadiah') {
       const r = await panggil('/game/reward', 'POST', { username: $('#gh-nama').value, judul: $('#gh-judul').value, koin: Number($('#gh-koin').value) });
-      kabar(r.ok ? 'Hadiah terkirim ke kotak hadiah' : r.pesan, !r.ok); muatGame();
+      kabar(r.ok ? 'Hadiah terkirim ke kotak hadiah' : r.pesan, !r.ok); if (r.ok) muatGame();
     }
     if (e.target.id === 'game-misi') {
       const misi = game.misi.map((m, i) => ({ ...m, judul: $('#gmi-' + i).value }));

@@ -304,8 +304,8 @@ func _pengumuman() -> void:
 		String(p.get("teks", "")) + ("\n\nPengumuman penting dari HAQ Studio." if penting else ""),
 		{"besar": true, "lencana": "PENTING" if penting else "KABAR"}))
 	var g := _grid()
-	g.add_child(_kartu("dunia", UI.DAUN, "Satu sumber dengan web",
-		"Pengumuman ini ditulis IHSAN dari panel admin haqstudio.my.id, tayang di web dan di game sekaligus."))
+	g.add_child(_kartu("dunia", UI.DAUN, "Juga ada di web",
+		"Kabar yang sama juga tampil di haqstudio.my.id."))
 	g.add_child(_kartu("teman", UI.LANGIT, "Untuk pemain online",
 		"Kabar turnamen, event, dan hadiah musim diumumkan di sini lebih dulu."))
 
@@ -422,7 +422,7 @@ func _turnamen() -> void:
 		var laga_saya := _laga_saya(t, status)
 		var mulai := ""
 		if int(t.get("mulai", 0)) > 0:
-			mulai = ", mulai " + Time.get_date_string_from_unix_time(int(int(t["mulai"]) / 1000))
+			mulai = ", mulai " + _tanggal(int(t["mulai"]))
 		_isi.add_child(_kartu("piala", warna,
 			String(t.get("nama", "Turnamen online")),
 			"%s%s\n%d peserta, hadiah %d koin" % [teks_status, mulai,
@@ -606,6 +606,14 @@ func _kirim_lapor(id_t: String, kunci: String, tombol: Button) -> void:
 			tombol.disabled = false
 			tombol.text = "Lapor hasil"
 
+func _tanggal(ms: int) -> String:
+	if ms <= 0:
+		return "tanggal menyusul"
+	var d := Time.get_datetime_dict_from_unix_time(ms / 1000 + 7 * 3600)
+	var bulan := ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli",
+		"Agustus", "September", "Oktober", "November", "Desember"]
+	return "%d %s %d" % [int(d["day"]), bulan[clampi(int(d["month"]) - 1, 0, 11)], int(d["year"])]
+
 func _daftar_turnamen(id_t: String) -> void:
 	var r := await Online.daftar_turnamen(id_t)
 	if is_instance_valid(self):
@@ -687,9 +695,8 @@ func _event() -> void:
 			UI.SAMAR if status == "selesai" else WARNA[(i + 6) % WARNA.size()],
 			String(e.get("judul", "Event")),
 			"%s sampai %s\n%s\n%s" % [
-				Time.get_date_string_from_unix_time(int(int(e.get("mulai", 0)) / 1000)),
-				Time.get_date_string_from_unix_time(int(int(e.get("selesai", 0)) / 1000)),
-				String(e.get("syarat", "")), hadiah],
+				_tanggal(int(e.get("mulai", 0))), _tanggal(int(e.get("selesai", 0))),
+				String(e.get("syarat", "")) if String(e.get("syarat", "")) != "" else "Syarat tampil di sini saat event dibuka.", hadiah],
 			{"besar": true, "lencana": teks_status.to_upper(),
 			"progres": Vector2(progres, target),
 			"progres_teks": "Target %d dari %d" % [progres, target],

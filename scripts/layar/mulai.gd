@@ -246,17 +246,17 @@ func _pratinjau() -> void:
 		Vector2((kiri + kanan) * 0.5, h - 64.0), minf(h - 210.0, 560.0), 0.0, "g/pinggang", false)
 
 func _langkah_pemain() -> void:
-	var v := panel(Rect2(TEPI, 116, 500, h - 116 - 118), "2. Buat pemain", {"tepi": Color(UI.KUNYIT, 0.55), "tebal": 1.5}, 7)
+	var v := panel(Rect2(TEPI, 116, 500, h - 116 - 118), "2. Buat pemain", {"tepi": Color(UI.KUNYIT, 0.55), "tebal": 1.5}, 4)
 	_anak(v, "Nama pemain")
 	v.add_child(_isian(String(_pemain.get("nama", "")), 14, func(x: String) -> void:
 		_pemain["nama"] = x.strip_edges(), 25))
-	_anak(v, "Posisi")
+	_anak(v, "Posisi: " + L.POSISI_ARTI[int(_pemain["posisi"])])
 	var g := GridContainer.new()
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 8)
 	g.add_theme_constant_override("v_separation", 8)
 	for r in [4, 1, 2, 3]:
-		var b := UI.button(Skuad.PERAN[r], UI.KUNYIT if r == int(_pemain["posisi"]) else Color.WHITE, Vector2(0, 48), 20)
+		var b := UI.button(Skuad.PERAN[r], UI.KUNYIT if r == int(_pemain["posisi"]) else Color.WHITE, Vector2(0, 44), 20)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func() -> void:
 			_pemain["posisi"] = r
@@ -264,7 +264,6 @@ func _langkah_pemain() -> void:
 			ulang())
 		g.add_child(b)
 	v.add_child(g)
-	v.add_child(tulisan(L.POSISI_ARTI[int(_pemain["posisi"])], 16, UI.SAMAR))
 	_anak(v, "Nomor punggung")
 	var a := baris(8)
 	for s in [-1, 0, 1]:
@@ -274,7 +273,7 @@ func _langkah_pemain() -> void:
 			n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			a.add_child(n)
 			continue
-		var b := UI.button("-" if s < 0 else "+", Color.WHITE, Vector2(82, 48), 27)
+		var b := UI.button("-" if s < 0 else "+", Color.WHITE, Vector2(82, 44), 27)
 		b.pressed.connect(func() -> void:
 			_pemain["nomor"] = wrapi(int(_pemain["nomor"]) + s, 1, 100)
 			ulang())
@@ -291,7 +290,7 @@ func _langkah_pemain() -> void:
 	kulit.add_theme_constant_override("h_separation", 7)
 	for i in Rupa.KULIT_NADA.size():
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(50, 38)
+		b.custom_minimum_size = Vector2(50, 34)
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_to_group("pilihan")
 		var s := StyleBoxFlat.new()

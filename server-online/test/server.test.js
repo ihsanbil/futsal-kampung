@@ -377,3 +377,32 @@ test("health minimal", async () => {
   const h = await api("/healthz");
   assert.deepEqual(h.json, { ok: true });
 });
+
+test("username bebas nama sendiri, kata kasar dan kembar ditolak", async () => {
+  const reg = await api("/v1/auth/register", { method: "POST",
+    body: { username: "Ihsan Bilhaq", email: "ihsan@uji.example", pin: PIN } });
+  assert.equal(reg.status, 201, JSON.stringify(reg.json));
+  assert.equal(reg.json.username, "Ihsan Bilhaq");
+  const ver = await api("/v1/auth/verify", { method: "POST",
+    body: { username: "ihsan bilhaq", code: lastCode("ihsan@uji.example") } });
+  assert.equal(ver.status, 200, JSON.stringify(ver.json));
+  assert.equal(ver.json.username, "Ihsan Bilhaq");
+  // Login tidak peka huruf besar kecil, tampilan tetap apa adanya.
+  const login = await api("/v1/auth/login", { method: "POST",
+    body: { username: "IHSAN BILHAQ", pin: PIN } });
+  assert.equal(login.status, 200);
+  // Kembar beda huruf besar tetap ditolak.
+  const kembar = await api("/v1/auth/register", { method: "POST",
+    body: { username: "ihsan bilhaq", email: "lain2@uji.example", pin: PIN } });
+  assert.equal(kembar.status, 409);
+  // Kata kasar dan menyamar admin ditolak, simbol wajar diterima.
+  for (const nama of ["anjing", "Admin", "HAQ Studio", "a", "x".repeat(25)]) {
+    const r = await api("/v1/auth/register", { method: "POST",
+      body: { username: nama, email: "x@uji.example", pin: PIN } });
+    assert.equal(r.status, 400, nama);
+    assert.equal(r.json.error, "username_tidak_sah");
+  }
+  const simbol = await api("/v1/auth/register", { method: "POST",
+    body: { username: "Budi.27!", email: "budi@uji.example", pin: PIN } });
+  assert.equal(simbol.status, 201, JSON.stringify(simbol.json));
+});

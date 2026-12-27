@@ -79,8 +79,16 @@ export const DEFAULTS = {
   adminToken: process.env.ADMIN_TOKEN || "",
 };
 
-const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
-const RESERVED = new Set(["admin", "futsal27", "futsal", "muse", "sistem", "system", "moderator", "official", "haqstudio", "haq_studio", "pengelola"]);
+// Username bebas: nama sendiri apa adanya boleh, spasi, huruf besar
+// kecil, angka, dan simbol wajar boleh. Gerbang utamanya email asli
+// terverifikasi. Yang ditolak hanya kosong atau kepanjangan, kata
+// kasar (tampil di chat anak), dan menyamar admin atau HAQ Studio.
+const RESERVED = new Set(["admin", "administrator", "moderator", "official",
+  "haqstudio", "haqstudioid", "sistem", "system", "pengelola",
+  "futsal27official", "adminfutsal27", "adminhaqstudio"]);
+export function bersihUsername(u) {
+  return typeof u === "string" ? u.trim().replace(/\s+/g, " ") : "";
+}
 const SAVE_KEYS = new Set([
   "versi", "tim", "koin", "karier", "misi", "rekor", "warna_terbuka",
   "tingkat_terbuka", "juara", "level", "xp", "runtun", "jurus", "bintang",
@@ -88,7 +96,15 @@ const SAVE_KEYS = new Set([
 ]);
 
 export function validUsername(u) {
-  return typeof u === "string" && USERNAME_RE.test(u) && !RESERVED.has(u);
+  const nama = bersihUsername(u);
+  if (nama.length < 2 || nama.length > 24) return false;
+  if (/[\u0000-\u001f\u007f<>]/.test(nama)) return false;
+  const padat = nama.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (RESERVED.has(padat)) return false;
+  const saring = saringChat(nama);
+  if (!saring.ok && ["kata_kasar", "dewasa", "sara", "menyamar"].includes(saring.alasan))
+    return false;
+  return true;
 }
 export function validPin(pin) {
   if (typeof pin !== "string") return false;
@@ -638,7 +654,7 @@ export async function createApp(overrides = {}) {
   const konteksFitur = (account, auth) => ({ store, mailer,
     send: (...a) => { send(...a); return true; },
     fail: (...a) => { fail(...a); return true; }, readBody,
-    account, auth, adminSah, profilRanked, tingkatRanked, validUsername,
+    account, auth, adminSah, profilRanked, tingkatRanked, validUsername, bersihUsername,
     pemainOnline: () => new Set([...chatConns].map((c) => c.accountId)).size,
     platformAkun, laporanHasil, failureBlocked, bumpFailure });
 
@@ -651,7 +667,7 @@ export async function createApp(overrides = {}) {
 
       if (method === "POST" && path === "/v1/auth/register") {
         const b = await readBody(req, 4096);
-        const username = typeof b.username === "string" ? b.username.toLowerCase() : "";
+        const username = bersihUsername(b.username);
         const email = typeof b.email === "string" ? b.email.toLowerCase().trim() : "";
         if (!validUsername(username)) return fail(res, 400, "username_tidak_sah");
         if (!validEmail(email)) return fail(res, 400, "email_tidak_sah");
@@ -670,8 +686,10 @@ export async function createApp(overrides = {}) {
             await store.deleteAccount(old.id);
         }
         const cadangan = store.getFeature
-          ? await store.getFeature("username_reserve", username) : null;
+          ? await store.getFeature("username_reserve", username.toLowerCase()) : null;
         if (cadangan && cadangan.data.sampai > Date.now())
+          return fail(res, 409, "username_atau_email_sudah_dipakai");
+        if (await store.getAccountByUsername(username))
           return fail(res, 409, "username_atau_email_sudah_dipakai");
         const account = {
           id: randomBytes(16).toString("hex"), username, email,
@@ -692,7 +710,7 @@ export async function createApp(overrides = {}) {
 
       if (method === "POST" && path === "/v1/auth/verify") {
         const b = await readBody(req, 4096);
-        const username = typeof b.username === "string" ? b.username.toLowerCase() : "";
+        const username = bersihUsername(b.username);
         const account = validUsername(username) ? await store.getAccountByUsername(username) : null;
         const result = await checkCode(req, account && !account.emailVerified ? account : null, "verify", b.code);
         if (result === "blocked") return fail(res, 429, "terlalu_banyak_percobaan");
@@ -700,12 +718,12 @@ export async function createApp(overrides = {}) {
         if (account.disabled) return fail(res, 403, "akun_dinonaktifkan");
         await store.updateAccount(account.id,
           { emailVerified: true, verifyCodeHash: null, verifyExpiresAt: null });
-        return send(res, 200, { username, emailVerified: true, ...(await newSession(account.id, b.platform)) });
+        return send(res, 200, { username: account.username, emailVerified: true, ...(await newSession(account.id, b.platform)) });
       }
 
       if (method === "POST" && path === "/v1/auth/resend-verification") {
         const b = await readBody(req, 4096);
-        const username = typeof b.username === "string" ? b.username.toLowerCase() : "";
+        const username = bersihUsername(b.username);
         const account = validUsername(username) ? await store.getAccountByUsername(username) : null;
         // Jawaban selalu sama, ada akunnya atau tidak.
         if (account && !account.emailVerified && resendAllowed(account.id, "verify"))
@@ -743,7 +761,7 @@ export async function createApp(overrides = {}) {
 
       if (method === "POST" && path === "/v1/auth/login") {
         const b = await readBody(req, 4096);
-        const username = typeof b.username === "string" ? b.username.toLowerCase() : "";
+        const username = bersihUsername(b.username);
         const acctKey = "acct:" + sha256(username).slice(0, 32);
         if (failureBlocked(acctKey, cfg.loginMaxFailures) ||
             failureBlocked(ipKey(req), cfg.loginMaxFailuresIp))
@@ -762,7 +780,7 @@ export async function createApp(overrides = {}) {
         clearFailures(acctKey);
         if (!account.emailVerified) return fail(res, 403, "email_belum_terverifikasi");
         if (account.disabled) return fail(res, 403, "akun_dinonaktifkan");
-        return send(res, 200, { username, ...(await newSession(account.id, b.platform)) });
+        return send(res, 200, { username: account.username, ...(await newSession(account.id, b.platform)) });
       }
 
       // Alat admin IHSAN: hanya dengan token admin dari variabel
@@ -787,7 +805,7 @@ export async function createApp(overrides = {}) {
             waktuPesan: r.waktuPesan, waktuLapor: r.waktuLapor })) });
         }
         const b = await readBody(req, 4096);
-        const username = typeof b.username === "string" ? b.username.toLowerCase() : "";
+        const username = bersihUsername(b.username);
         const target = validUsername(username) ? await store.getAccountByUsername(username) : null;
         if (!target) return fail(res, 404, "akun_tidak_ditemukan");
         if (method === "POST" && path === "/v1/admin/mute") {
@@ -925,7 +943,7 @@ export async function createApp(overrides = {}) {
       }
       if (method === "POST" && (path === "/v1/chat/block" || path === "/v1/chat/unblock")) {
         const b = await readBody(req, 4096);
-        const username = typeof b.username === "string" ? b.username.toLowerCase() : "";
+        const username = bersihUsername(b.username);
         const target = validUsername(username) ? await store.getAccountByUsername(username) : null;
         // Jawaban sama ada akunnya ada atau tidak, supaya blokir tidak
         // bisa dipakai memanen username terdaftar.
@@ -953,7 +971,7 @@ export async function createApp(overrides = {}) {
         return send(res, 200, await daftarTemanPublik(account));
       if (method === "POST" && path === "/v1/friends/request") {
         const b = await readBody(req, 4096);
-        const username = typeof b.username === "string" ? b.username.toLowerCase() : "";
+        const username = bersihUsername(b.username);
         const kunci = "friendreq:" + account.id;
         if (failureBlocked(kunci, cfg.friendRequestMaxPerHour))
           return fail(res, 429, "terlalu_banyak_percobaan");
@@ -989,7 +1007,7 @@ export async function createApp(overrides = {}) {
       }
       if (method === "POST" && path === "/v1/friends/respond") {
         const b = await readBody(req, 4096);
-        const username = typeof b.username === "string" ? b.username.toLowerCase() : "";
+        const username = bersihUsername(b.username);
         const target = validUsername(username) ? await store.getAccountByUsername(username) : null;
         const lama = target ? await store.getFriendship(account.id, target.id) : null;
         if (!target || !lama || lama.status !== "pending" || lama.requestedBy !== target.id)
@@ -1006,7 +1024,7 @@ export async function createApp(overrides = {}) {
       }
       if (method === "POST" && path === "/v1/friends/remove") {
         const b = await readBody(req, 4096);
-        const username = typeof b.username === "string" ? b.username.toLowerCase() : "";
+        const username = bersihUsername(b.username);
         const target = validUsername(username) ? await store.getAccountByUsername(username) : null;
         if (target && target.id !== account.id) {
           await store.deleteFriendship(account.id, target.id);
@@ -1021,7 +1039,7 @@ export async function createApp(overrides = {}) {
       // diterima, lalu gabung berjalan lewat jalur kode yang sama.
       if (method === "POST" && path === "/v1/rooms/invite") {
         const b = await readBody(req, 4096);
-        const username = typeof b.username === "string" ? b.username.toLowerCase() : "";
+        const username = bersihUsername(b.username);
         const target = validUsername(username) ? await store.getAccountByUsername(username) : null;
         if (!target || !(await hubunganTeman(account.id, target.id)) ||
             (await diblokirSalahSatu(account.id, target.id)))
@@ -1184,12 +1202,12 @@ export async function createApp(overrides = {}) {
         if (info.selesai)
           return send(res, 200, { ok: true, status: "sudah_dicatat",
             ...(await profilRanked(account.id, auth.platform)) });
-        const pemenangNama = typeof b.pemenang === "string" ? b.pemenang.toLowerCase() : "";
+        const pemenangNama = bersihUsername(b.pemenang);
         let pemenangId = null;
         if (pemenangNama !== "seri") {
           for (const id of info.pemain) {
             const a = await store.getAccountById(id);
-            if (a && a.username === pemenangNama) pemenangId = id;
+            if (a && a.username.toLowerCase() === pemenangNama.toLowerCase()) pemenangId = id;
           }
           if (!pemenangId) return fail(res, 400, "pemenang_tidak_sah");
         }
@@ -1347,7 +1365,7 @@ export async function createApp(overrides = {}) {
         }
         if (msg.type === "ping") return conn.sendText(JSON.stringify({ type: "pong" }));
         if (msg.type === "riwayat_teman") {
-          const ke = typeof msg.username === "string" ? msg.username.toLowerCase() : "";
+          const ke = bersihUsername(msg.username);
           const target = validUsername(ke) ? await store.getAccountByUsername(ke) : null;
           const pesan = target && (await hubunganTeman(saya.accountId, target.id)) &&
             !(await diblokirSalahSatu(saya.accountId, target.id))
@@ -1357,7 +1375,7 @@ export async function createApp(overrides = {}) {
         if (msg.type === "chat_teman") {
           // Chat teman hanya antar teman yang saling menerima, saringan
           // dan batas lajunya sama persis dengan chat global.
-          const ke = typeof msg.ke === "string" ? msg.ke.toLowerCase() : "";
+          const ke = bersihUsername(msg.ke);
           const target = validUsername(ke) ? await store.getAccountByUsername(ke) : null;
           if (!target || !(await hubunganTeman(saya.accountId, target.id)) ||
               (await diblokirSalahSatu(saya.accountId, target.id)))

@@ -240,8 +240,11 @@ luar Altare sejak hari pertama produksi, diuji pulihnya, bukan hanya dibuat.
 
 ## Akun, email, dan keamanan
 
-- Daftar: username unik 3 sampai 20 karakter huruf kecil, angka, dan garis
-  bawah; email wajib; PIN enam sampai dua belas digit atau kata sandi
+- Daftar: username bebas 2 sampai 24 karakter, boleh nama sendiri apa
+  adanya dengan spasi, huruf besar kecil, angka, dan simbol wajar;
+  yang ditolak hanya kata kasar, menyamar admin atau HAQ Studio, dan
+  nama yang sudah dipakai. Email asli wajib terverifikasi, itu gerbang
+  utamanya; PIN enam sampai dua belas digit atau kata sandi
   delapan sampai 64 karakter. Akun belum aktif sebelum kode verifikasi
   enam digit dari email dipakai. Kode berlaku 15 menit, sekali pakai, hanya
   hash scryptnya disimpan, percobaan salah dibatasi, kirim ulang maksimal

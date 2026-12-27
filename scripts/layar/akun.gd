@@ -236,7 +236,7 @@ func _panel_form(judul: String, ikon: String, warna: Color, keterangan: String) 
 	pt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	pb.add_child(pt)
 	pv.add_child(pb)
-	pv.add_child(paragraf("Username jangan nama asli. Email hanya untuk verifikasi dan lupa PIN, tidak tampil ke pemain lain. Save lokal Mode Offline diunggah sesudah kamu daftar dan verifikasi.", 15, UI.SAMAR))
+	pv.add_child(paragraf("Username bebas, boleh nama sendiri. Email asli hanya untuk verifikasi dan lupa PIN, tidak tampil ke pemain lain. Save lokal Mode Offline diunggah sesudah kamu daftar dan verifikasi.", 15, UI.SAMAR))
 	_kiri_node.add_child(privasi)
 	# Kartu save berpindah perangkat mengisi sisa kolom kiri.
 	var pindah := PanelContainer.new()
@@ -385,8 +385,8 @@ func _formulir() -> void:
 func _masuk() -> void:
 	var v := _panel_form("Masuk", "akun", UI.KUNYIT,
 		"Masuk untuk chat, teman, Seru-seruan, dan Ranked. Save timmu ikut tersimpan di server.")
-	_isian(v, "username", "Username", String(app._akun.get("username", "")), 20, false,
-		LineEdit.KEYBOARD_TYPE_DEFAULT, "contoh: pemain_a")
+	_isian(v, "username", "Username", String(app._akun.get("username", "")), 24, false,
+		LineEdit.KEYBOARD_TYPE_DEFAULT, "contoh: Ihsan Bilhaq")
 	_isian(v, "pin", "PIN atau kata sandi", "", 64, true)
 	_utama_form(v, "Masuk", _kirim_masuk)
 	_dua(v, "Daftar akun baru", func() -> void: _ke("daftar"),
@@ -396,7 +396,7 @@ func _masuk() -> void:
 		UI.LANGIT, "Kode enam digit dari email", "surat")
 
 func _kirim_masuk() -> void:
-	var u := _nilai("username").to_lower()
+	var u := _nilai("username").strip_edges()
 	if not Online.username_sah(u):
 		_pesan(Online.pesan_galat("username_tidak_sah"))
 		return
@@ -418,9 +418,9 @@ func _kirim_masuk() -> void:
 
 func _daftar() -> void:
 	var v := _panel_form("Daftar akun", "tambah", UI.DAUN,
-		"Satu akun untuk semua perangkat. Sesudah daftar, kode verifikasi dikirim ke emailmu.")
-	_isian(v, "username", "Username (jangan nama asli)", String(app._akun.get("username", "")), 20, false,
-		LineEdit.KEYBOARD_TYPE_DEFAULT, "3 sampai 20 huruf kecil, angka, garis bawah")
+		"Username bebas, yang penting email asli yang bisa kamu buka. Kode verifikasi dikirim ke email itu.")
+	_isian(v, "username", "Username, boleh nama sendiri", String(app._akun.get("username", "")), 24, false,
+		LineEdit.KEYBOARD_TYPE_DEFAULT, "bebas, contoh: Ihsan Bilhaq")
 	_isian(v, "email", "Email yang bisa kamu buka", String(app._akun.get("email", "")), 254, false,
 		LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS, "contoh: kamu@contoh.id")
 	_isian(v, "pin", "PIN 6 sampai 12 digit", "", 64, true,
@@ -430,7 +430,7 @@ func _daftar() -> void:
 		UI.KUNYIT, "Kembali ke layar masuk", "akun")
 
 func _kirim_daftar() -> void:
-	var u := _nilai("username").to_lower()
+	var u := _nilai("username").strip_edges()
 	var email := _nilai("email").to_lower()
 	if not Online.username_sah(u):
 		_pesan(Online.pesan_galat("username_tidak_sah"))
@@ -458,14 +458,14 @@ func _kirim_daftar() -> void:
 func _verifikasi() -> void:
 	var v := _panel_form("Verifikasi email", "surat", UI.LANGIT,
 		"Masukkan kode enam digit dari emailmu. Kode berlaku 15 menit dan hanya bisa dipakai sekali.")
-	_isian(v, "username", "Username", String(app._akun.get("username", "")), 20)
+	_isian(v, "username", "Username", String(app._akun.get("username", "")), 24)
 	_isian(v, "kode", "Kode dari email", "", 6, false, LineEdit.KEYBOARD_TYPE_NUMBER, "123456")
 	_utama_form(v, "Verifikasi", _kirim_verifikasi)
 	_dua(v, "Kirim ulang kode", _kirim_ulang, "Kembali masuk", func() -> void: _ke("masuk"),
 		UI.EMAS, UI.KUNYIT, "Kode baru ke email", "Sudah terverifikasi")
 
 func _kirim_verifikasi() -> void:
-	var u := _nilai("username").to_lower()
+	var u := _nilai("username").strip_edges()
 	var kode := _nilai("kode")
 	if not Online.username_sah(u):
 		_pesan(Online.pesan_galat("username_tidak_sah"))
@@ -485,7 +485,7 @@ func _kirim_verifikasi() -> void:
 		_galat(r)
 
 func _kirim_ulang() -> void:
-	var u := _nilai("username").to_lower()
+	var u := _nilai("username").strip_edges()
 	if not Online.username_sah(u):
 		_pesan(Online.pesan_galat("username_tidak_sah"))
 		return
@@ -787,14 +787,14 @@ func _unduh_data() -> void:
 func _ganti_username() -> void:
 	var v := _panel_form("Ganti username", "atur", Color("2ee6c8"),
 		"Sekali per 30 hari. Username lama dicadangkan untukmu selama 30 hari, tidak bisa dipakai orang lain. Kata kasar ditolak.")
-	_isian(v, "username_baru", "Username baru", "", 20, false,
-		LineEdit.KEYBOARD_TYPE_DEFAULT, "3 sampai 20 huruf kecil, angka, garis bawah")
+	_isian(v, "username_baru", "Username baru, boleh nama sendiri", "", 24, false,
+		LineEdit.KEYBOARD_TYPE_DEFAULT, "bebas, contoh: Ihsan Bilhaq")
 	_utama_form(v, "Ganti username", _kirim_ganti_username)
 	_kecil(v, "Batal", func() -> void: _ke("profil"),
 		UI.LANGIT, "Kembali ke profil", "kembali")
 
 func _kirim_ganti_username() -> void:
-	var baru := _nilai("username_baru").to_lower()
+	var baru := _nilai("username_baru").strip_edges()
 	if not Online.username_sah(baru):
 		_pesan(Online.pesan_galat("username_tidak_sah"))
 		return

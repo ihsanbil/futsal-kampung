@@ -145,13 +145,21 @@ func _terapkan(d: Dictionary) -> bool:
 # ------------------------------------------------------------------ validasi dan pesan
 ## Aturan yang sama dengan server, untuk umpan balik cepat di layar.
 ## Server tetap penentu akhir.
+## Username bebas, boleh nama sendiri apa adanya. Server penentu akhir
+## untuk kata kasar dan nama yang sudah dipakai.
 static func username_sah(u: String) -> bool:
-	if u.length() < 3 or u.length() > 20:
+	var nama := u.strip_edges()
+	if nama.length() < 2 or nama.length() > 24:
 		return false
-	for c in u:
-		if not (c >= "a" and c <= "z" or c >= "0" and c <= "9" or c == "_"):
-			return false
-	return u not in ["admin", "futsal27", "futsal", "muse", "sistem", "system", "moderator", "official"]
+	if nama.contains("<") or nama.contains(">"):
+		return false
+	var padat := ""
+	for c in nama.to_lower():
+		if c >= "a" and c <= "z" or c >= "0" and c <= "9":
+			padat += c
+	return padat not in ["admin", "administrator", "moderator", "official",
+		"haqstudio", "haqstudioid", "sistem", "system", "pengelola",
+		"futsal27official", "adminfutsal27", "adminhaqstudio"]
 
 static func email_sah(e: String) -> bool:
 	var t := e.strip_edges()
@@ -190,7 +198,7 @@ static func pesan_galat(kode: String) -> String:
 		"jaringan":
 			return "Mode Online butuh internet. Server belum bisa dihubungi, periksa koneksi lalu coba lagi. Mode Offline tetap bisa dimainkan."
 		"username_tidak_sah":
-			return "Username harus 3 sampai 20 karakter: huruf kecil, angka, atau garis bawah. Jangan pakai nama asli."
+			return "Username bebas, boleh nama sendiri, contoh Ihsan Bilhaq. Yang ditolak hanya kata kasar atau nama yang sudah dipakai."
 		"email_tidak_sah":
 			return "Alamat email tidak sah. Pakai email yang bisa kamu buka, kode verifikasi dikirim ke sana."
 		"pin_tidak_sah":
@@ -289,22 +297,22 @@ func _minta(metode: HTTPClient.Method, jalur: String, badan := {}, pakai_token :
 
 func daftar(u: String, email: String, pin: String) -> Dictionary:
 	return await _minta(HTTPClient.METHOD_POST, "/v1/auth/register",
-		{"username": u.strip_edges().to_lower(), "email": email.strip_edges().to_lower(), "pin": pin})
+		{"username": u.strip_edges(), "email": email.strip_edges().to_lower(), "pin": pin})
 
 func verifikasi(u: String, kode: String) -> Dictionary:
 	var r := await _minta(HTTPClient.METHOD_POST, "/v1/auth/verify",
-		{"username": u.strip_edges().to_lower(), "code": kode.strip_edges(), "platform": platform()})
+		{"username": u.strip_edges(), "code": kode.strip_edges(), "platform": platform()})
 	if r["ok"]:
 		_pasang_sesi(r["data"])
 	return r
 
 func kirim_ulang(u: String) -> Dictionary:
 	return await _minta(HTTPClient.METHOD_POST, "/v1/auth/resend-verification",
-		{"username": u.strip_edges().to_lower()})
+		{"username": u.strip_edges()})
 
 func masuk(u: String, pin: String) -> Dictionary:
 	var r := await _minta(HTTPClient.METHOD_POST, "/v1/auth/login",
-		{"username": u.strip_edges().to_lower(), "pin": pin, "platform": platform()})
+		{"username": u.strip_edges(), "pin": pin, "platform": platform()})
 	if r["ok"]:
 		_pasang_sesi(r["data"])
 	return r
@@ -397,11 +405,11 @@ func lapor_pesan(id_pesan: String) -> Dictionary:
 ## gabung ruang kodemu, dan pertemanan serta undangan kalian terputus.
 func blokir_pemain(username_lain: String) -> Dictionary:
 	return await _minta(HTTPClient.METHOD_POST, "/v1/chat/block",
-		{"username": username_lain.strip_edges().to_lower()}, true)
+		{"username": username_lain.strip_edges()}, true)
 
 func buka_blokir(username_lain: String) -> Dictionary:
 	return await _minta(HTTPClient.METHOD_POST, "/v1/chat/unblock",
-		{"username": username_lain.strip_edges().to_lower()}, true)
+		{"username": username_lain.strip_edges()}, true)
 
 func daftar_blokir() -> Dictionary:
 	return await _minta(HTTPClient.METHOD_GET, "/v1/chat/blocks", {}, true)
@@ -439,22 +447,22 @@ func daftar_teman() -> Dictionary:
 ## menerima; sebelum itu statusnya menunggu.
 func undang_teman(username_lain: String) -> Dictionary:
 	return await _minta(HTTPClient.METHOD_POST, "/v1/friends/request",
-		{"username": username_lain.strip_edges().to_lower()}, true)
+		{"username": username_lain.strip_edges()}, true)
 
 func jawab_undangan_teman(username_lain: String, terima: bool) -> Dictionary:
 	return await _minta(HTTPClient.METHOD_POST, "/v1/friends/respond",
-		{"username": username_lain.strip_edges().to_lower(), "terima": terima}, true)
+		{"username": username_lain.strip_edges(), "terima": terima}, true)
 
 ## Hapus teman, atau batalkan undangan yang belum dijawab.
 func hapus_teman(username_lain: String) -> Dictionary:
 	return await _minta(HTTPClient.METHOD_POST, "/v1/friends/remove",
-		{"username": username_lain.strip_edges().to_lower()}, true)
+		{"username": username_lain.strip_edges()}, true)
 
 ## Undang teman online ke ruang kode milikmu. Dia menerima kartu
 ## undangan di game; kode ruang baru diberikan server sesudah diterima.
 func undang_ke_ruang(username_lain: String, kode: String) -> Dictionary:
 	return await _minta(HTTPClient.METHOD_POST, "/v1/rooms/invite",
-		{"username": username_lain.strip_edges().to_lower(), "code": kode.strip_edges()}, true)
+		{"username": username_lain.strip_edges(), "code": kode.strip_edges()}, true)
 
 ## Jawab undangan ruang. Bila diterima, jawaban berisi code untuk gabung
 ## lewat jalur kode yang sama seperti biasa.
@@ -831,7 +839,7 @@ func unduh_data_akun() -> Dictionary:
 
 func ganti_username(nama_baru: String) -> Dictionary:
 	var r := await _minta(HTTPClient.METHOD_POST, "/v1/account/username",
-		{"username": nama_baru.strip_edges().to_lower()}, true)
+		{"username": nama_baru.strip_edges()}, true)
 	if r["ok"]:
 		username = String(r["data"].get("username", username))
 		_simpan_sesi()

@@ -73,7 +73,7 @@ async function statistik(store, accountId) {
 
 export async function tanganiFitur(ctx, req, res, url) {
   const { store, mailer, send, fail, readBody, account, auth, adminSah,
-    profilRanked, tingkatRanked, validUsername, pemainOnline, platformAkun,
+    profilRanked, tingkatRanked, validUsername, bersihUsername, pemainOnline, platformAkun,
     laporanHasil } = ctx;
   const path = url.pathname, method = req.method, kini = Date.now();
 
@@ -155,7 +155,7 @@ export async function tanganiFitur(ctx, req, res, url) {
       return send(res, 200, { ok: true, gacha: g });
     }
     if (method === "POST" && path === "/v1/admin/game/reward") {
-      const username = teks(b.username, 30).toLowerCase();
+      const username = bersihUsername(teks(b.username, 30));
       const target = validUsername(username) ? await store.getAccountByUsername(username) : null;
       if (!target || !target.emailVerified) return fail(res, 404, "pemain_tidak_ditemukan");
       const hadiah = { id: idBaru(), judul: teks(b.judul, 60) || "Hadiah dari HAQ Studio",
@@ -194,7 +194,7 @@ export async function tanganiFitur(ctx, req, res, url) {
     return send(res, 200, { ok: true, status: hasil.status });
   }
   if (method === "GET" && path.startsWith("/v1/profile/")) {
-    const username = decodeURIComponent(path.slice(12)).toLowerCase();
+    const username = bersihUsername(decodeURIComponent(path.slice(12)));
     const target = validUsername(username) ? await store.getAccountByUsername(username) : null;
     if (!target || !target.emailVerified || target.disabled)
       return fail(res, 404, "pemain_tidak_ditemukan");
@@ -373,21 +373,22 @@ export async function tanganiFitur(ctx, req, res, url) {
   }
   if (method === "POST" && path === "/v1/account/username") {
     const b = await readBody(req, 4096);
-    const baru = teks(b.username, 30).toLowerCase();
-    if (!validUsername(baru) || !saringChat(baru.replaceAll("_", " ")).ok)
+    const baru = bersihUsername(teks(b.username, 30));
+    if (!validUsername(baru))
       return fail(res, 400, "username_tidak_sah");
-    if (baru === account.username) return send(res, 200, { ok: true, username: baru });
+    if (baru.toLowerCase() === account.username.toLowerCase())
+      return send(res, 200, { ok: true, username: account.username });
     const jeda = 30 * 86400e3;
     if (account.usernameChangedAt && kini - account.usernameChangedAt < jeda)
       return fail(res, 409, "username_baru_diganti",
         { bisaLagiPada: account.usernameChangedAt + jeda });
     if (await store.getAccountByUsername(baru))
       return fail(res, 409, "username_dipakai");
-    const cadangan = await store.getFeature("username_reserve", baru);
+    const cadangan = await store.getFeature("username_reserve", baru.toLowerCase());
     if (cadangan && cadangan.data.sampai > kini && cadangan.accountId !== account.id)
       return fail(res, 409, "username_dipakai");
     const lama = account.username;
-    await store.putFeature({ kind: "username_reserve", id: lama,
+    await store.putFeature({ kind: "username_reserve", id: lama.toLowerCase(),
       accountId: account.id, data: { sampai: kini + jeda }, updatedAt: kini });
     await store.updateAccount(account.id,
       { username: baru, usernameChangedAt: kini });

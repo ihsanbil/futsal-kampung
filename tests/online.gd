@@ -31,11 +31,13 @@ static func _mengandung(bait: PackedByteArray, teks: String) -> bool:
 	return false
 
 func _tes_validasi() -> void:
-	_cek(OnlineSkrip.username_sah("pemain_a1") and OnlineSkrip.username_sah("abc"),
-		"username sah diterima")
-	_cek(not OnlineSkrip.username_sah("ab") and not OnlineSkrip.username_sah("Nama Asli")
-		and not OnlineSkrip.username_sah("admin") and not OnlineSkrip.username_sah("a".repeat(21)),
-		"username pendek, berhuruf besar berspasi, cadangan, dan kepanjangan ditolak")
+	_cek(OnlineSkrip.username_sah("pemain_a1") and OnlineSkrip.username_sah("Ihsan Bilhaq")
+		and OnlineSkrip.username_sah("Budi.27!") and OnlineSkrip.username_sah("Al"),
+		"username bebas termasuk nama sendiri berspasi huruf besar diterima")
+	_cek(not OnlineSkrip.username_sah("a") and not OnlineSkrip.username_sah("  ")
+		and not OnlineSkrip.username_sah("Admin") and not OnlineSkrip.username_sah("HAQ Studio")
+		and not OnlineSkrip.username_sah("a".repeat(25)),
+		"username kosong, menyamar admin, dan kepanjangan ditolak")
 	_cek(OnlineSkrip.email_sah("kamu@contoh.id") and not OnlineSkrip.email_sah("kamu@contoh")
 		and not OnlineSkrip.email_sah("kamu contoh.id") and not OnlineSkrip.email_sah("@contoh.id"),
 		"email sah dan tidak sah dibedakan")

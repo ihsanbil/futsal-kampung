@@ -560,7 +560,7 @@ func _blokir(username: String) -> void:
 
 # ------------------------------------------------------------------ aksi teman
 func _undang_teman_dari_isian() -> void:
-	var username := _isian_teman.text.strip_edges().to_lower()
+	var username := _isian_teman.text.strip_edges()
 	if username == "":
 		return
 	if not Online.username_sah(username):

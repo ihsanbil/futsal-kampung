@@ -36,7 +36,7 @@ export class PgStore {
     await this.pool.query(schema);
   }
   async getAccountByUsername(u) {
-    const r = await this.pool.query("SELECT * FROM accounts WHERE username=$1", [u]);
+    const r = await this.pool.query("SELECT * FROM accounts WHERE lower(username)=lower($1)", [u]);
     return acct(r.rows[0]);
   }
   async getAccountByEmail(email) {

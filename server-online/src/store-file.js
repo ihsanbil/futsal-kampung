@@ -30,7 +30,7 @@ export class FileStore {
     return this.queue;
   }
   async getAccountByUsername(u) {
-    return this.data.accounts.find((a) => a.username === u) || null;
+    return this.data.accounts.find((a) => a.username.toLowerCase() === String(u).toLowerCase()) || null;
   }
   async getAccountByEmail(email) {
     return this.data.accounts.find((a) => a.email === email) || null;

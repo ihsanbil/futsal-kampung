@@ -101,6 +101,25 @@ async function snapshotMusim(store, musim, tingkatRanked, kini) {
   await store.putFeature({ kind: "season_snapshot", id: musim.id, accountId: null, data, updatedAt: kini });
   return data;
 }
+// Snapshot musim dan perubahan poin ranked tidak boleh berjalan bersamaan:
+// snapshot yang dibuat di tengah penerapan hasil bisa menangkap poin
+// separuh berubah, dan hasil pasca-musim bisa ikut snapshot yang telat.
+// Satu antrean serial untuk keduanya; snapshot sendiri idempoten karena
+// snapshotMusim mengembalikan yang sudah tersimpan apa adanya.
+let antreMusim = Promise.resolve();
+export function kunciMusim(kerja) {
+  const jalan = antreMusim.then(() => kerja());
+  antreMusim = jalan.catch(() => {});
+  return jalan;
+}
+// Hanya dipanggil di dalam kunciMusim. Membuat snapshot musim kini bila
+// sudah selesai; musim yang belum selesai tidak disentuh sama sekali.
+export async function snapshotMusimBilaSelesai(store, tingkatRanked, kini = Date.now()) {
+  return snapshotMusim(store, await musimKini(store, kini), tingkatRanked, kini);
+}
+export function pastikanSnapshotMusim(store, tingkatRanked, kini = Date.now()) {
+  return kunciMusim(() => snapshotMusimBilaSelesai(store, tingkatRanked, kini));
+}
 
 export async function catatRiwayat(store, { code, mode, pemain, skor, pemenangId, poin }) {
   // pemain: [{id, username, platform}], skor sejajar urutan pemain.
@@ -167,8 +186,25 @@ export async function tanganiFitur(ctx, req, res, url) {
           tingkat: teks(h.tingkat, 30), koin: angka(h.koin, 0, 100000) }))
           : musimBawaan(kini).hadiah };
       if (musim.selesai <= musim.mulai) return fail(res, 422, "tanggal_tidak_sah");
-      await store.putFeature({ kind: "season", id: "kini", accountId: null,
-        data: musim, updatedAt: kini });
+      await kunciMusim(async () => {
+        // Musim lama yang sudah selesai di-snapshot dulu sebelum diganti,
+        // supaya definisinya tidak hilang sebelum snapshot sempat dibuat.
+        // Edit musim yang sama (id sama) tidak memicu snapshot, jadwalnya
+        // masih bisa digeser admin.
+        const lama = await musimKini(store, kini);
+        if (lama.id !== musim.id)
+          await snapshotMusim(store, lama, tingkatRanked, kini);
+        // Id musim dipakai ulang untuk musim yang masih berjalan: snapshot
+        // lama dengan tanggal selesai berbeda tidak boleh terbawa ke
+        // musim baru ini.
+        if (musim.selesai > kini) {
+          const snapLama = await store.getFeature("season_snapshot", musim.id);
+          if (snapLama && snapLama.data.selesai !== musim.selesai)
+            await store.deleteFeature("season_snapshot", musim.id);
+        }
+        await store.putFeature({ kind: "season", id: "kini", accountId: null,
+          data: musim, updatedAt: kini });
+      });
       return send(res, 200, { ok: true, musim });
     }
     if (method === "POST" && path === "/v1/admin/game/tournament") {
@@ -513,7 +549,7 @@ async function daftarTurnamen(store, kini, username = "") {
   return hasil.sort((a, b) => a.mulai - b.mulai);
 }
 async function profilMusim(store, musim, accountId, platform, profilRanked, tingkatRanked, kini) {
-  const snap = await snapshotMusim(store, musim, tingkatRanked, kini);
+  const snap = await kunciMusim(() => snapshotMusim(store, musim, tingkatRanked, kini));
   if (!snap) return profilRanked(accountId, platform);
   const isi = (snap.platform[platform] || []).find((x) => x.accountId === accountId);
   return isi ? { platform, poin: isi.poin, tingkat: isi.tingkat, menang: isi.menang,

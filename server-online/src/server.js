@@ -11,7 +11,8 @@ import { PgStore } from "./store-pg.js";
 import { acceptUpgrade } from "./ws.js";
 import { createMailer } from "./mailer.js";
 import { saringChat, kunciUlang } from "./filter.js";
-import { tanganiFitur, catatRiwayat } from "./fitur.js";
+import { tanganiFitur, catatRiwayat, kunciMusim,
+  snapshotMusimBilaSelesai, pastikanSnapshotMusim } from "./fitur.js";
 
 const scryptAsync = promisify(scrypt);
 const sha256 = (s) => createHash("sha256").update(s).digest("hex");
@@ -77,6 +78,10 @@ export const DEFAULTS = {
   // Token admin hanya dari variabel lingkungan, tidak pernah di repo,
   // APK, atau log. Kosong berarti endpoint admin tidak ada sama sekali.
   adminToken: process.env.ADMIN_TOKEN || "",
+  // Snapshot musim ranked dibuat tepat waktu oleh timer server, bukan
+  // menunggu akses pemain pertama sesudah musim selesai. 0 mematikan
+  // timer; pemicu sebelum hasil ranked diterapkan tetap selalu jalan.
+  musimSnapshotIntervalMs: 60 * 1000,
 };
 
 // Username bebas: nama sendiri apa adanya boleh, spasi, huruf besar
@@ -594,28 +599,41 @@ export async function createApp(overrides = {}) {
   // sesama platform yang hasilnya disepakati dua pemain atau putus
   // sesudah laga mulai. Laga seru-seruan tidak pernah menyentuhnya.
   async function terapkanHasilRanked(code, pemenangId) {
-    const info = rankedReports.get(code);
-    if (!info || info.selesai) return false;
-    info.selesai = true;
-    const poinDelta = [];
-    for (const id of info.pemain) {
-      const lama = await store.getRanked(id, info.platform);
-      const row = lama || { accountId: id, platform: info.platform, points: 1000,
-        wins: 0, losses: 0, draws: 0, updatedAt: Date.now() };
-      if (pemenangId === null) { row.points += 5; row.draws++; poinDelta.push(5); }
-      else if (id === pemenangId) { row.points += 25; row.wins++; poinDelta.push(25); }
-      else { const sebelum = row.points; row.points = Math.max(0, row.points - 20); row.losses++; poinDelta.push(row.points - sebelum); }
-      row.updatedAt = Date.now();
-      await store.putRanked(row);
-    }
-    const pemain = [];
-    for (const id of info.pemain) {
-      const a = await store.getAccountById(id);
-      pemain.push({ id, username: a ? a.username : "", platform: info.platform });
-    }
-    await catatRiwayat(store, { code, mode: "ranked", pemain,
-      skor: info.skor || null, pemenangId, poin: poinDelta });
-    return true;
+    // Serial dengan pembuatan snapshot musim: hasil yang masuk sesudah
+    // musim selesai memicu snapshot dulu, baru poin live berubah, jadi
+    // poin pasca-musim tidak pernah ikut snapshot musim yang berakhir.
+    return kunciMusim(async () => {
+      const info = rankedReports.get(code);
+      if (!info || info.selesai) return false;
+      info.selesai = true;
+      try {
+        await snapshotMusimBilaSelesai(store, tingkatRanked);
+      } catch (e) {
+        // Snapshot gagal berarti poin belum boleh berubah; laporan yang
+        // sama bisa dicoba lagi, hasilnya belum dicatat.
+        info.selesai = false;
+        throw e;
+      }
+      const poinDelta = [];
+      for (const id of info.pemain) {
+        const lama = await store.getRanked(id, info.platform);
+        const row = lama || { accountId: id, platform: info.platform, points: 1000,
+          wins: 0, losses: 0, draws: 0, updatedAt: Date.now() };
+        if (pemenangId === null) { row.points += 5; row.draws++; poinDelta.push(5); }
+        else if (id === pemenangId) { row.points += 25; row.wins++; poinDelta.push(25); }
+        else { const sebelum = row.points; row.points = Math.max(0, row.points - 20); row.losses++; poinDelta.push(row.points - sebelum); }
+        row.updatedAt = Date.now();
+        await store.putRanked(row);
+      }
+      const pemain = [];
+      for (const id of info.pemain) {
+        const a = await store.getAccountById(id);
+        pemain.push({ id, username: a ? a.username : "", platform: info.platform });
+      }
+      await catatRiwayat(store, { code, mode: "ranked", pemain,
+        skor: info.skor || null, pemenangId, poin: poinDelta });
+      return true;
+    });
   }
   // Hasil seru-seruan dan ruang kode untuk riwayat: dua pemain wajib
   // melaporkan skor yang sama dari sudut masing-masing.
@@ -650,6 +668,18 @@ export async function createApp(overrides = {}) {
     await catatRiwayat(store, { code, mode: "seru", pemain: info.pemain,
       skor, pemenangId, poin: [0, 0] });
     return { ok: true, status: "dicatat" };
+  }
+  // Timer snapshot musim: sekali saat server naik (musim bisa sudah
+  // selesai selama server mati), lalu berkala. Idempoten dan serial
+  // dengan perubahan poin ranked lewat kunciMusim, jadi tick yang
+  // berulang atau bersamaan dengan hasil ranked aman.
+  let timerSnapshotMusim = null;
+  if (cfg.musimSnapshotIntervalMs > 0) {
+    const cekSnapshotMusim = () => pastikanSnapshotMusim(store, tingkatRanked)
+      .catch((e) => console.error("snapshot musim gagal:", e.message));
+    cekSnapshotMusim();
+    timerSnapshotMusim = setInterval(cekSnapshotMusim, cfg.musimSnapshotIntervalMs);
+    timerSnapshotMusim.unref?.();
   }
   const konteksFitur = (account, auth) => ({ store, mailer,
     send: (...a) => { send(...a); return true; },
@@ -1541,6 +1571,7 @@ export async function createApp(overrides = {}) {
     cfg, store, server, mailer,
     listen: () => new Promise((resolve) => server.listen(cfg.port, cfg.host, () => resolve(server.address()))),
     close: async () => {
+      if (timerSnapshotMusim) clearInterval(timerSnapshotMusim);
       for (const room of [...rooms.values()]) closeRoom(room, "room_closed");
       for (const c of [...chatConns]) c.conn.close(1000, "server tutup");
       await new Promise((r) => server.close(r));

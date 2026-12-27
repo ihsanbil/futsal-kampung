@@ -13,8 +13,8 @@ const PUSAT_DATA = /amazon|aws|google (cloud|llc)|microsoft|digital ?ocean|ovh|h
 
 /** Nama berkas APK mengikuti alur rilis di .github/workflows/apk.yml. */
 export const alamatApk = (versi) => (/^\d+\.\d+\.\d+$/.test(versi ?? '') ? `${REPO}/download/v${versi}/futsal-27-${versi}.apk` : TERBARU);
-/** Versi test: pra-rilis yang diterbitkan .github/workflows/rilis_test.yml. Tautan cadangannya di index.html harus sama. */
-export const TEST = '1.0.3-test';
+/** Versi resmi PC dan Android. Tautan cadangannya di index.html harus sama. */
+export const TEST = '1.1.0';
 export const BERKAS_TEST = { windows: `${REPO}/download/v${TEST}/futsal-27-${TEST}-windows.zip`, test: `${REPO}/download/v${TEST}/futsal-27-${TEST}.apk` };
 export const versiDari = (alamat) => /\/releases\/tag\/v(\d+\.\d+\.\d+)$/.exec(alamat ?? '')?.[1] ?? '';
 

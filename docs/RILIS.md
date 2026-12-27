@@ -1,29 +1,14 @@
-Unduh file APK di bawah, lalu pasang di HP atau tablet Android (7.0 ke atas, RAM 4 GB ke atas). Bisa langsung menimpa versi lama, progres tetap ada.
+FUTSAL 27 versi resmi 1.1.0 untuk Android dan PC Windows.
 
-Namanya sekarang **FUTSAL 27**, dengan tampilan baru di semua layar.
+Unduh APK untuk Android atau berkas Windows di bawah. Bisa langsung menimpa versi lama, progres tetap ada. Siapkan ruang kosong 600 MB.
 
-**Mode baru**
-- Karier pemain: buat pemainmu sendiri dan main hanya sebagai dia, dari cadangan tim RT sampai timnas
-- Pilih lawan dulu sebelum main: komputer, teman satu layar pakai stik, atau berdua satu tim
-- Turnamen dengan bagan dan klasemen, transfer pemain, dan perjalanan dari gang sampai legenda
-- Latihan: giring, tembak, tendangan bebas, penalti, dan gocekan
+Yang baru:
+- Mode Offline dan Mode Online. Online wajib masuk akun, email asli terverifikasi, username bebas boleh nama sendiri.
+- Buat tim dan buat pemain di awal, sesudah itu langsung main.
+- Online: Seru-seruan santai lintas PC dan HP, Ranked menu sendiri sesama platform, leaderboard HP dan PC, musim ranked, turnamen online, misi harian online, Event, dan Gacha koin hasil main.
+- Chat global, chat teman, undang teman, aturan chat, lapor dan blokir.
+- Pengumuman dan wajib update terhubung web haqstudio.my.id.
+- Beranda berkelompok Main, Online, Tim, Toko. Bantuan, aksesibilitas, bahasa Indonesia dan English untuk menu utama.
+- Perbaikan pemain: bintang misi, kiper bola lambung, nama tim dan atur tombol mudah ditemukan, decit sepatu, lewati adegan masuk mendarat rapi di kickoff.
 
-**Di lapangan**
-- Badan pemain dibentuk ulang, dan gerakannya jauh lebih luwes
-- Kiper terbang dengan dua tangan, dan bisa kamu gerakkan begitu memegang bola
-- Dua wasit, kartu kuning dan merah, batas 4 detik, dan backpass sesuai aturan futsal
-- Teman lebih pintar, lawan punya formasi dan taktik
-- Tayangan ulang gol dari beberapa sudut
-
-**Suara dan gambar**
-- Dua komentator yang saling menyahut dan menyebut nama pemainmu
-- Musik, sorakan penonton, dan suara bola yang baru
-- Gambar lebih tajam, dengan pilihan grafis dari Rendah sampai Ultra
-- Garis hitam di mode ringan sudah dibetulkan
-
-**Tim dan tombol**
-- Tim Saya: bikin logo dan seragam, dandani wajah, rambut, dan sepatu
-- Tombol layar dan stik bisa diatur sendiri
-- Toko dan 30 tingkat hadiah, semuanya dari koin hasil main
-
-Untuk mabar, kedua HP harus memakai versi yang sama.
+Untuk main online dan mabar, kedua perangkat harus memakai versi yang sama.

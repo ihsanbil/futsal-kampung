@@ -288,6 +288,11 @@ func _ready() -> void:
 
 ## Peluit pertama; ditunda selama tim masih berjalan di lorong (masuk.gd).
 func buka_suara() -> void:
+	# Lewati adegan masuk mendarat rapi di kickoff: posisi awal, bola diam di tengah.
+	# Ketukan lewati yang sama tidak boleh diteruskan jadi umpan, jadi masukan ditahan
+	# sebentar lewat penjaga state_t di _on_press.
+	if cfg.has("masuk") and state == "kickoff":
+		start_kickoff(half - 1)
 	Suara.musik("")
 	Suara.sorak_latar(0.35 if mode == "laga" else 0.12)
 	Suara.main("peluit", 0.6)
@@ -1814,6 +1819,8 @@ func _finish() -> void:
 
 # ------------------------------------------------------------------ input kamu
 func _on_press(n: String) -> void:
+	if cfg.has("masuk") and state == "kickoff" and state_t < 0.8:
+		return      # ketukan lewati adegan masuk bukan perintah umpan
 	if jar == "tamu":
 		if n in ["p_umpan", "p_terobos", "p_lambung"] and ball.holder == human:
 			isi = [0.0, -1.0]      # hanya untuk bilah tenaga di layar ini
@@ -1892,6 +1899,8 @@ func _tombol_kiper(n: String) -> bool:
 	return true
 
 func _on_release(n: String, lama: float) -> void:
+	if cfg.has("masuk") and state == "kickoff" and state_t < 0.8:
+		return
 	if jar == "tamu":
 		if n == "p_arah":      # arah layar tablet ini dijadikan arah lapangan
 			var d := ke_dunia(Vector2.from_angle(lama * TAU))

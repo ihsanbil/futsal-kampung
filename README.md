@@ -6,8 +6,7 @@ Futsal 3D 5 lawan 5 untuk HP dan tablet Android, sekarang juga di PC Windows. Mu
 
 | Versi | Untuk | Unduh |
 | --- | --- | --- |
-| Stabil 1.0.2 | Android | **[APK](https://github.com/ihsanbil/futsal-kampung/releases/latest)** |
-| Test 1.0.3 | Windows 10/11 dan Android | **[Windows dan APK](https://github.com/ihsanbil/futsal-kampung/releases/tag/v1.0.3-test)** |
+| Resmi 1.1.0 | Android dan Windows 10/11 | **[APK dan Windows](https://github.com/ihsanbil/futsal-kampung/releases/latest)** |
 
 Web resmi: **[haqstudio.my.id](https://haqstudio.my.id)**
 
@@ -50,7 +49,7 @@ Dibuat oleh **Bilhaqtech**. TikTok, Instagram, YouTube: **@haqstudioid**
 Android 7.0 dan OpenGL ES 3.0 adalah syarat pasti. RAM dan prosesor masih perkiraan, belum diuji di banyak HP.
 Kalau berat, game mengecilkan resolusi gambarnya sendiri.
 
-Di PC: Windows 10 atau 11 64-bit, pakai stik atau papan ketik. Syarat lainnya belum diketahui karena masih versi test.
+Di PC: Windows 10 atau 11 64-bit, pakai stik atau papan ketik. Pakai stik atau papan ketik, tombolnya seperti PES.
 
 ## Cara main
 

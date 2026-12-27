@@ -40,7 +40,7 @@ func _ikon_besar(k: Button, ikon: String, warna: Color, ukuran: Vector2) -> void
 func isi() -> void:
 	if app.mode == "online" and not bool(app._pusat.get("contoh", false)):
 		_tampil_pengumuman_penting()
-	app.pajang(0, Data.tim_laga(Data.tim), 4, Vector2(w - minf(330.0, w * 0.24), h - 56), 520.0, -16.0)
+	app.pajang(0, Data.tim_laga(Data.tim), 4, Vector2(w - minf(330.0, w * 0.24), h - 56), minf(520.0, h - 300.0), -16.0)
 	var lg := LogoGame.new()
 	taruh(lg, Vector2(TEPI, 14), Vector2(392, 140))
 	var y := 166.0
@@ -82,6 +82,13 @@ func _karier(r: Rect2) -> void:
 		f.position = Vector2(r.size.x - 90, 58)
 		k.add_child(f)
 
+## Label di bawah ikon kanan atas: semua ikon berlabel, teks terang
+## supaya tetap terbaca di atas tribun yang terang.
+func _label_ikon(x: float, teks: String) -> void:
+	var cap := tulisan(teks, 15, UI.KAIN, true)
+	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	taruh(cap, Vector2(x - 6, 176), Vector2(64, 20))
+
 func _profil() -> void:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", Kaca.buat({"sudut": [10.0, 10.0, 10.0, 10.0]}).isian(14, 9))
@@ -108,6 +115,7 @@ func _profil() -> void:
 	b.bg = UI.KAIN
 	b.pressed.connect(func() -> void: app.show_screen("atur"))
 	taruh(b, Vector2(w - TEPI - 52, 122), Vector2(52, 52))
+	_label_ikon(w - TEPI - 52, "Atur")
 	# Teman dan akun sejajar ikon keluar dan atur, tidak menimpa pemain.
 	# Panel teman melebar dari kiri, jadi daftarnya tidak menabrak
 	# tombol utama beranda di tengah.
@@ -124,7 +132,7 @@ func _profil() -> void:
 		b2.pressed.connect(it[2])
 		var x := w - TEPI - 52 - 116 - (ikon_baris.size() - 1 - i) * 64
 		taruh(b2, Vector2(x, 122), Vector2(52, 52))
-		var cap := tulisan(it[1], 15, UI.SAMAR, true)
+		var cap := tulisan(it[1], 15, UI.KAIN, true)
 		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		taruh(cap, Vector2(x - 6, 176), Vector2(64, 20))
 	var k := IconButton.new()
@@ -134,6 +142,7 @@ func _profil() -> void:
 		Data.simpan()
 		get_tree().quit())
 	taruh(k, Vector2(w - TEPI - 116, 122), Vector2(52, 52))
+	_label_ikon(w - TEPI - 116, "Keluar")
 	# Kabar dan hadiah baris kedua di kanan, sejajar keluar dan atur,
 	# supaya tidak menimpa kepala pemain.
 	for i in 2:
@@ -145,7 +154,7 @@ func _profil() -> void:
 		b3.pressed.connect(it2[2])
 		var x2 := w - TEPI - 116 + i * 64
 		taruh(b3, Vector2(x2, 204), Vector2(52, 52))
-		var cap2 := tulisan(it2[1], 15, UI.SAMAR, true)
+		var cap2 := tulisan(it2[1], 15, UI.KAIN, true)
 		cap2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		taruh(cap2, Vector2(x2 - 6, 258), Vector2(64, 20))
 
@@ -233,7 +242,8 @@ func _panel_kelompok(nama: String) -> void:
 	var lebar := 322.0
 	var atas := 222.0
 	var bawah := h - 78.0
-	var tinggi := minf(142.0, (bawah - atas - 14.0 * (baris_n - 1)) / baris_n)
+	var tinggi := minf(188.0, (bawah - atas - 14.0 * (baris_n - 1)) / baris_n)
+	atas += maxf(0.0, (bawah - atas - (tinggi * baris_n + 14.0 * (baris_n - 1))) * 0.5)
 	var kartu := []
 	for i in pilihan.size():
 		var it: Array = pilihan[i]
@@ -257,13 +267,16 @@ func _panel_kelompok(nama: String) -> void:
 		ls.set_corner_radius_all(34)
 		lingkaran.add_theme_stylebox_override("panel", ls)
 		lingkaran.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lingkaran.position = Vector2(20, (tinggi - 68.0) * 0.5)
-		lingkaran.size = Vector2(68, 68)
+		var d_ikon := 84.0 if tinggi > 150.0 else 68.0
+		ls.set_corner_radius_all(int(d_ikon * 0.5))
+		lingkaran.position = Vector2(20, (tinggi - d_ikon) * 0.5)
+		lingkaran.size = Vector2(d_ikon, d_ikon)
 		b.add_child(lingkaran)
-		var ic := UI.icon(String(it[0]), 46, Color("10222e"))
-		ic.size = Vector2(46, 46)
+		var ic_uk := 58.0 if tinggi > 150.0 else 46.0
+		var ic := UI.icon(String(it[0]), int(ic_uk), Color("10222e"))
+		ic.size = Vector2(ic_uk, ic_uk)
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		ic.position = Vector2(31, (tinggi - 46.0) * 0.5)
+		ic.position = Vector2(20 + (d_ikon - ic_uk) * 0.5, (tinggi - ic_uk) * 0.5)
 		b.add_child(ic)
 		var panah := UI.icon("terobos", 26, Color(c, 0.85))
 		panah.size = Vector2(26, 26)
@@ -272,14 +285,15 @@ func _panel_kelompok(nama: String) -> void:
 		b.add_child(panah)
 		var t := tulisan(String(it[1]), 23, UI.KAIN, true)
 		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		t.position = Vector2(104, tinggi * 0.5 - 38.0)
-		t.size = Vector2(lebar - 158.0, 34)
+		var tx := 20.0 + d_ikon + 16.0
+		t.position = Vector2(tx, tinggi * 0.5 - 38.0)
+		t.size = Vector2(lebar - tx - 54.0, 34)
 		t.clip_text = true
 		b.add_child(t)
 		var sub := paragraf(String(it[2]), 16, UI.SAMAR)
 		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		sub.position = Vector2(104, tinggi * 0.5 - 2.0)
-		sub.size = Vector2(lebar - 158.0, 44)
+		sub.position = Vector2(tx, tinggi * 0.5 - 2.0)
+		sub.size = Vector2(lebar - tx - 54.0, 44)
 		b.add_child(sub)
 		var tekan: Callable = it[3]
 		b.pressed.connect(func() -> void:

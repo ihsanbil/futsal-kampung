@@ -100,7 +100,7 @@ func _segar_status() -> void:
 		_status_label.text = _teks_status()
 
 func _teks_status() -> String:
-	var nama := {"belum_masuk": "Belum masuk", "server_belum_aktif": "Server belum aktif",
+	var nama := {"belum_masuk": "Save belum tersinkron", "server_belum_aktif": "Server belum aktif",
 		"memeriksa": "Memeriksa save server", "tersinkron": "Tersinkron",
 		"menunggu": "Menunggu disimpan", "mengunggah": "Menyimpan ke server",
 		"bentrok": "Save bentrok, perlu pilihanmu", "gagal": "Gagal terhubung",
@@ -163,12 +163,12 @@ func _kartu_pilihan(teks: String, sub: String, ikon: String, warna: Color,
 			g.tepi = Color(UI.GARIS, 0.4)
 			g.atas = Color(0.05, 0.08, 0.12, 0.9)
 		b.add_theme_stylebox_override(k, g)
-	var ukuran_ikon := minf(56.0, tinggi - 24.0)
+	var ukuran_ikon := minf(72.0 if tinggi > 140.0 else 56.0, tinggi - 24.0)
 	var ling := _lingkaran(warna, ikon, ukuran_ikon)
 	ling.position = Vector2(16, (tinggi - ukuran_ikon) * 0.5)
 	b.add_child(ling)
 	var tx := 16.0 + ukuran_ikon + 14.0
-	var judul := tulisan(teks, 21, UI.KAIN, true)
+	var judul := tulisan(teks, 23 if tinggi > 140.0 else 21, UI.KAIN, true)
 	judul.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	judul.position = Vector2(tx, tinggi * 0.5 - (30.0 if sub != "" else 15.0))
 	judul.size = Vector2(lebar - tx - 14, 30)
@@ -176,7 +176,7 @@ func _kartu_pilihan(teks: String, sub: String, ikon: String, warna: Color,
 	pas(judul, lebar - tx - 14)
 	b.add_child(judul)
 	if sub != "":
-		var s := tulisan(sub, 15, UI.SAMAR)
+		var s := tulisan(sub, 16, UI.SAMAR)
 		s.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		s.position = Vector2(tx, tinggi * 0.5 + 2.0)
 		s.size = Vector2(lebar - tx - 14, 22)

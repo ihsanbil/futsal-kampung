@@ -140,8 +140,10 @@ func _segar_bilah() -> void:
 		if not bool(m.get("sistem", false)):
 			teks = "%s: %s" % [m["username"], m["teks"]]
 	if lencana > 0:
-		teks = "Teman: %d undangan atau pesan baru, ketuk untuk membuka" % lencana
-	_bilah.text = teks.left(50 if lencana > 0 else 64)
+		teks = "Teman: %d undangan/pesan baru" % lencana
+	if teks.length() > 52:
+		teks = teks.left(49).rsplit(" ", true, 1)[0] + "..."
+	_bilah.text = teks
 	if _bilah_lencana != null:
 		_bilah_lencana.visible = lencana > 0
 		_bilah_lencana_teks.text = str(lencana)
@@ -819,8 +821,8 @@ func _bangun() -> void:
 	_kartu.anchor_bottom = 1.0
 	_kartu.offset_left = -380
 	_kartu.offset_right = -16
-	_kartu.offset_top = -196
-	_kartu.offset_bottom = -16
+	_kartu.offset_top = -244
+	_kartu.offset_bottom = -64
 	add_child(_kartu)
 	var kv := VBoxContainer.new()
 	kv.add_theme_constant_override("separation", 8)

@@ -77,7 +77,6 @@ func _kartu(r: Rect2, ikon: String, warna: Color, judul: String, pita: String,
 		var l := tulisan(String(t[1]), 21, UI.KAIN)
 		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		b.add_child(l)
-	v.add_child(sela())
 	var b := tombol_utama(tombol, "", tekan, 76.0)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_child(b)

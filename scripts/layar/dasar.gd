@@ -164,7 +164,7 @@ func tab(nama: Array, kini: int, pilih: Callable, y := 92.0) -> void:
 		t.add_theme_font_size_override("font_size", 20)
 		for k in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color", "font_focus_color"]:
 			t.add_theme_color_override(k, UI.KAIN if i == kini else UI.SAMAR)
-		var g = Kaca.buat({"atas": Color(UI.KUNYIT, 0.10), "bawah": Color(UI.KUNYIT, 0.34), "tepi": Color(UI.KUNYIT, 0.0), "tebal": 0.0, "sudut": [0.0, 0.0, 0.0, 0.0], "miring": 8.0} if i == kini else {"atas": Color(0, 0, 0, 0), "bawah": Color(0, 0, 0, 0), "tebal": 0.0})
+		var g = Kaca.buat({"atas": Color(UI.KUNYIT, 0.10), "bawah": Color(UI.KUNYIT, 0.34), "tepi": Color(UI.KUNYIT, 0.0), "tebal": 0.0, "sudut": [0.0, 0.0, 0.0, 0.0], "miring": 8.0} if i == kini else {"atas": Color(0.03, 0.07, 0.12, 0.78), "bawah": Color(0.02, 0.05, 0.09, 0.78), "tepi": Color(UI.GARIS, 0.35), "tebal": 1.0, "sudut": [8.0, 8.0, 8.0, 8.0], "miring": 8.0})
 		for k in ["normal", "hover", "pressed", "hover_pressed"]:
 			var sb_tab = g.isian(20, 6)
 			if kind_tab != "":

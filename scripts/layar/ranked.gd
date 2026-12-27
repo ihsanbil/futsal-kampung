@@ -205,6 +205,7 @@ func _papan(r: Dictionary) -> void:
 	v.add_child(kepala_baris)
 	v.add_child(garis())
 	var papan: Array = r.get("papan", [])
+	var saya: Dictionary = r.get("saya", {})
 	if papan.is_empty():
 		var tengah := kolom(12)
 		tengah.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -225,11 +226,10 @@ func _papan(r: Dictionary) -> void:
 		daftar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		gulung.add_child(daftar)
 		# Baris dipertinggi mengisi papan bila pemainnya sedikit.
-		var tersedia := (bawah - ATAS) - 170.0
+		var tersedia := (bawah - ATAS) - 170.0 - (86.0 if not saya.is_empty() else 0.0)
 		var baris_h := clampf((tersedia - 8.0 * (papan.size() - 1)) / papan.size(), 66.0, 94.0)
 		for baris_data in papan:
 			daftar.add_child(_baris(baris_data, lebar - 70.0, baris_h))
-	var saya: Dictionary = r.get("saya", {})
 	if not saya.is_empty():
 		v.add_child(_strip_saya(r, saya))
 
@@ -316,7 +316,7 @@ func _baris(d: Dictionary, lebar: float, tinggi := 66.0) -> Control:
 	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.add_child(badge)
 	var plat_ikon := _lingkaran(UI.KUNYIT if String(d.get("platform", "")) == "mobile" else UI.LANGIT,
-		Online.ikon_platform(String(d.get("platform", ""))), 42.0)
+		Online.ikon_platform(String(d.get("platform", ""))) if Online.ikon_platform(String(d.get("platform", ""))) != "" else "hp", 42.0)
 	plat_ikon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.add_child(plat_ikon)
 	var v := kolom(0)

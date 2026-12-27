@@ -157,6 +157,7 @@ static func button(t: String, col: Color, size := Vector2(180, 64), font := 24) 
 		var geser := float(font) + 26.0
 		for sb in [biasa, tekan, mati]:
 			sb.content_margin_left = geser
+			sb.content_margin_right = geser
 			if size.x > 0.0:
 				b.custom_minimum_size.x = size.x + geser - 10.0
 		var ic := IconDraw.new()
@@ -167,8 +168,14 @@ static func button(t: String, col: Color, size := Vector2(180, 64), font := 24) 
 		ic.size = Vector2(uk, uk)
 		ic.position = Vector2(12, maxf(4.0, (size.y - uk) * 0.5) if size.y > 0.0 else 8.0)
 		b.add_child(ic)
-		b.resized.connect(func() -> void:
-			ic.position.y = maxf(4.0, (b.size.y - uk) * 0.5))
+		var atur_ikon := func() -> void:
+			if b.alignment != HORIZONTAL_ALIGNMENT_CENTER:
+				ic.position = Vector2(12, maxf(4.0, (b.size.y - uk) * 0.5))
+				return
+			var lebar_teks := badan(700).get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(round(font * skala_huruf()))).x
+			ic.position = Vector2(maxf(12.0, (b.size.x - lebar_teks) * 0.5 - uk - 12.0), maxf(4.0, (b.size.y - uk) * 0.5))
+		b.resized.connect(atur_ikon)
+		atur_ikon.call_deferred()
 		if b.tooltip_text == "":
 			b.tooltip_text = t
 	b.add_theme_stylebox_override("normal", biasa)

@@ -33,6 +33,8 @@ func isi() -> void:
 	taruh(gl, Vector2(TEPI, 164), Vector2(w - TEPI * 2.0, h - 188))
 	_isi = kolom(14)
 	_isi.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_isi.custom_minimum_size.y = h - 196.0
+	_isi.alignment = BoxContainer.ALIGNMENT_CENTER
 	gl.add_child(_isi)
 	petunjuk([["A", "Pilih"], ["LB", "Bagian lain"], ["B", "Kembali"]])
 	_kartu_semua = []

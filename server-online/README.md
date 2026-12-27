@@ -30,8 +30,18 @@ Variabel lingkungan yang diisi di panel Altare, jangan di repo:
 - `PORT`: port dari Altare bila disediakan panel, bila tidak isi `3000`.
 - `DATABASE_URL`: alamat Postgres terkelola Altare 1 GB. Wajib produksi.
 - `TRUST_PROXY=1`: hanya bila di belakang proxy HTTPS Altare, supaya batas
-  percobaan per alamat membaca `X-Forwarded-For`. Alamat hanya di-hash di
-  memori untuk batas laju, tidak pernah ditulis ke log.
+  percobaan per alamat membaca `X-Forwarded-For`. Yang dibaca entri
+  sejauh `TRUST_PROXY_HOPS` (bawaan 1) dari kanan, yaitu alamat yang
+  ditambahkan proxy tepercaya terdekat; entri kiri adalah klaim klien
+  dan bisa dipalsukan, jadi tidak pernah dipakai. Alamat hanya di-hash
+  di memori untuk batas laju, tidak pernah ditulis ke log. Wajib
+  diverifikasi di produksi Altare sesudah deploy, karena tidak bisa
+  dibuktikan dari repo: variabel ini benar terpasang di panel, proxy
+  Altare benar menambahkan atau menimpa `X-Forwarded-For` dengan alamat
+  asli pemain (bila ada dua proxy berurutan, isi `TRUST_PROXY_HOPS=2`),
+  dan port server tidak bisa dijangkau langsung dari internet selain
+  lewat proxy itu. Tanpa tiga hal itu batas per alamat bisa dilewati
+  atau malah menyatukan semua pemain dalam satu alamat proxy.
 - `ADMIN_TOKEN`: token alat admin chat dan moderasi, nilai acak panjang
   hanya di panel lingkungan server. Tanpa variabel ini endpoint admin
   menjawab 404 seolah tidak ada. Tidak pernah di repo, APK, atau log.

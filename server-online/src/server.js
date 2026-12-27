@@ -4,6 +4,7 @@
 // Satu proses, pustaka bawaan Node. Konfigurasi lewat variabel lingkungan.
 // Token, PIN, dan alamat IP mentah tidak pernah ditulis ke log.
 import { createServer as httpCreateServer } from "node:http";
+import { isIP } from "node:net";
 import { randomBytes, randomInt, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
 import { FileStore } from "./store-file.js";
@@ -21,6 +22,7 @@ export const DEFAULTS = {
   port: Number(process.env.PORT || 3000),
   host: "0.0.0.0",
   trustProxy: process.env.TRUST_PROXY === "1",
+  trustProxyHops: Math.max(1, Number(process.env.TRUST_PROXY_HOPS) || 1),
   sessionTtlMs: 30 * 24 * 3600 * 1000,
   roomTtlMs: 5 * 60 * 1000, // kode belum berpasangan kedaluwarsa 5 menit
   roomMaxMs: 2 * 3600 * 1000, // laga berpasangan maksimal 2 jam
@@ -318,9 +320,24 @@ export async function createApp(overrides = {}) {
     return true;
   };
 
+  // Alamat klien untuk batas per alamat. Di belakang proxy tepercaya,
+  // X-Forwarded-For berbentuk "klaim klien, ..., alamat yang ditambah
+  // proxy": entri paling kiri ditulis klien sendiri dan bisa
+  // dipalsukan untuk melewati batas, jadi yang dibaca adalah entri
+  // sejauh trustProxyHops dari kanan, yaitu alamat yang ditambahkan
+  // proxy tepercaya terdekat (bawaan satu lompatan). Bentuk yang
+  // bukan alamat IP tidak dipercaya dan jatuh ke alamat sambungan
+  // langsung. Ini hanya sah bila port server tidak bisa dijangkau
+  // langsung dari luar selain lewat proxy itu; keadaan produksi
+  // Altare wajib diverifikasi sesudah deploy, tidak bisa dibuktikan
+  // dari kode saja.
   function clientIp(req) {
-    if (cfg.trustProxy && req.headers["x-forwarded-for"])
-      return String(req.headers["x-forwarded-for"]).split(",")[0].trim();
+    if (cfg.trustProxy && req.headers["x-forwarded-for"]) {
+      const bagian = String(req.headers["x-forwarded-for"])
+        .split(",").map((x) => x.trim()).filter(Boolean);
+      const calon = bagian[bagian.length - cfg.trustProxyHops];
+      if (calon && isIP(calon)) return calon;
+    }
     return req.socket.remoteAddress || "?";
   }
   const ipKey = (req) => "ip:" + sha256(clientIp(req)).slice(0, 32);

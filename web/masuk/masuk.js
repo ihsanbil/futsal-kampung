@@ -6,16 +6,29 @@ const tampilPesan = (teks, ok = false) => {
   pesan.textContent = teks; pesan.hidden = !teks;
   pesan.classList.toggle('ok', ok);
 };
+const pesanProfil = $('#pesan-profil');
+const tampilPesanProfil = (teks, ok = false) => {
+  pesanProfil.textContent = teks; pesanProfil.hidden = !teks;
+  pesanProfil.classList.toggle('ok', ok);
+  if (teks) pesanProfil.focus();
+};
 const FORM = ['masuk', 'daftar', 'verifikasi', 'lupa', 'atur-ulang'];
-function ke(nama) {
+/** Pindah form. `fokus` memindahkan fokus keyboard ke isian pertama form
+ * tujuan (atau isian bernama `fokus`), supaya fokus tidak jatuh ke body
+ * saat tombol yang ditekan ikut tersembunyi bersama form lamanya. */
+function ke(nama, fokus = false) {
   for (const f of FORM) $('#form-' + f).hidden = f !== nama;
-  $('#tab-masuk').setAttribute('aria-selected', nama === 'masuk');
-  $('#tab-daftar').setAttribute('aria-selected', nama === 'daftar');
+  $('#tab-masuk').setAttribute('aria-pressed', nama === 'masuk');
+  $('#tab-daftar').setAttribute('aria-pressed', nama === 'daftar');
   tampilPesan('');
+  if (fokus) {
+    const form = $('#form-' + nama);
+    (typeof fokus === 'string' ? form.elements[fokus] : form.querySelector('input'))?.focus();
+  }
 }
 $('#tab-masuk').onclick = () => ke('masuk');
 $('#tab-daftar').onclick = () => ke('daftar');
-document.querySelectorAll('[data-ke]').forEach((b) => { b.onclick = () => ke(b.dataset.ke); });
+document.querySelectorAll('[data-ke]').forEach((b) => { b.onclick = () => ke(b.dataset.ke, true); });
 
 async function kirim(jalan, badan) {
   const r = await fetch(jalan, {
@@ -32,31 +45,34 @@ function tangani(id, jalan, sesudah) {
   const form = $('#form-' + id);
   form.onsubmit = async (e) => {
     e.preventDefault();
+    if (form.dataset.sibuk) return;
+    form.dataset.sibuk = '1';
     const tombol = form.querySelector('button[type=submit]');
-    tombol.disabled = true; tampilPesan('');
+    // aria-disabled, bukan disabled: disabled menjatuhkan fokus keyboard ke body
+    tombol.setAttribute('aria-disabled', 'true'); tampilPesan('');
     try { await sesudah(await kirim(jalan, isiForm(form)), form); }
     catch (err) { tampilPesan(err.message); }
-    finally { tombol.disabled = false; }
+    finally { delete form.dataset.sibuk; tombol.removeAttribute('aria-disabled'); }
   };
 }
-tangani('masuk', '/api/pemain/masuk', () => muatProfil());
+tangani('masuk', '/api/pemain/masuk', () => muatProfil(true));
 tangani('daftar', '/api/pemain/daftar', (d, form) => {
   const u = isiForm(form).username;
-  ke('verifikasi');
+  ke('verifikasi', 'code');
   $('#form-verifikasi').username.value = u;
   tampilPesan(d.pesan, true);
 });
-tangani('verifikasi', '/api/pemain/verifikasi', () => muatProfil());
+tangani('verifikasi', '/api/pemain/verifikasi', () => muatProfil(true));
 tangani('lupa', '/api/pemain/lupa', (d, form) => {
   const email = isiForm(form).email;
-  ke('atur-ulang');
+  ke('atur-ulang', 'code');
   $('#form-atur-ulang').email.value = email;
   tampilPesan(d.pesan, true);
 });
-tangani('atur-ulang', '/api/pemain/atur-ulang', () => muatProfil());
+tangani('atur-ulang', '/api/pemain/atur-ulang', () => muatProfil(true));
 $('#kirim-ulang').onclick = async () => {
   const username = $('#form-verifikasi').username.value.trim();
-  if (!username) return tampilPesan('Isi username dulu, lalu minta kode baru.');
+  if (!username) { tampilPesan('Isi username dulu, lalu minta kode baru.'); $('#form-verifikasi').username.focus(); return; }
   try { tampilPesan((await kirim('/api/pemain/kirim-ulang', { username })).pesan, true); }
   catch (err) { tampilPesan(err.message); }
 };
@@ -84,7 +100,7 @@ function gambarRanked(id, r) {
   kotak.append(baris);
 }
 
-async function muatProfil() {
+async function muatProfil(fokus = false) {
   const r = await fetch('/api/pemain/saya');
   if (!r.ok) { $('#profil').hidden = true; $('#kotak-auth').hidden = false; return false; }
   const d = await r.json();
@@ -114,6 +130,7 @@ async function muatProfil() {
     if (x.poin) li.append(el('span', (x.poin > 0 ? '+' : '') + x.poin + ' poin', 'kanan'));
     riwayat.append(li);
   }
+  if (fokus) $('#p-username').focus();
   const hadiah = $('#hadiah'); hadiah.replaceChildren();
   const angka = $('#hadiah-angka');
   angka.hidden = !d.belumDiambil; angka.textContent = d.belumDiambil + ' belum diambil';
@@ -129,8 +146,11 @@ async function muatProfil() {
       const tombol = el('button', 'Ambil', 'biasa kanan');
       tombol.onclick = async () => {
         tombol.disabled = true;
-        try { await kirim('/api/pemain/klaim', { id: h.id }); await muatProfil(); }
-        catch (err) { tombol.disabled = false; alert(err.message); }
+        try {
+          const d = await kirim('/api/pemain/klaim', { id: h.id });
+          await muatProfil();
+          tampilPesanProfil(d.pesan, true);
+        } catch (err) { tombol.disabled = false; tampilPesanProfil(err.message); }
       };
       li.append(tombol);
     }
@@ -143,9 +163,18 @@ $('#keluar').onclick = async () => {
   await kirim('/api/pemain/keluar', {}).catch(() => {});
   $('#profil').hidden = true; $('#kotak-auth').hidden = false; ke('masuk');
   tampilPesan('Sudah keluar. Sampai jumpa di lapangan.', true);
+  $('#tab-masuk').focus();
 };
-$('#buka-hapus').onclick = () => { $('#form-hapus').hidden = false; $('#buka-hapus').hidden = true; };
-$('#batal-hapus').onclick = () => { $('#form-hapus').hidden = true; $('#buka-hapus').hidden = false; };
+$('#buka-hapus').onclick = () => {
+  $('#form-hapus').hidden = false; $('#buka-hapus').hidden = true;
+  $('#buka-hapus').setAttribute('aria-expanded', 'true');
+  $('#form-hapus').elements.pin.focus();
+};
+$('#batal-hapus').onclick = () => {
+  $('#form-hapus').hidden = true; $('#buka-hapus').hidden = false;
+  $('#buka-hapus').setAttribute('aria-expanded', 'false');
+  $('#buka-hapus').focus();
+};
 $('#form-hapus').onsubmit = async (e) => {
   e.preventDefault();
   const tombol = e.target.querySelector('button[type=submit]');
@@ -154,7 +183,8 @@ $('#form-hapus').onsubmit = async (e) => {
     const d = await kirim('/api/pemain/hapus', { pin: isiForm(e.target).pin });
     $('#profil').hidden = true; $('#kotak-auth').hidden = false; ke('daftar');
     tampilPesan(d.pesan, true);
-  } catch (err) { alert(err.message); tombol.disabled = false; }
+    $('#tab-daftar').focus();
+  } catch (err) { tampilPesanProfil(err.message); tombol.disabled = false; }
 };
 
 if (new URLSearchParams(location.search).get('tab') === 'daftar') ke('daftar');

@@ -58,13 +58,16 @@
   };
   $('#s-lama').onclick = async (e) => {
     const tombol = e.currentTarget;
-    tombol.disabled = true;
+    if (tombol.getAttribute('aria-disabled')) return;
+    tombol.setAttribute('aria-disabled', 'true');
+    const berfokus = document.activeElement === tombol;
     try {
       const { komentar, lagi } = await (await fetch(`api/komentar?sebelum=${Math.min(...semua.keys())}`)).json();
       for (const k of komentar) pasang(k);
       tombol.hidden = !lagi;
     } catch { /* tombolnya tetap ada untuk dicoba lagi */ }
-    tombol.disabled = false;
+    tombol.removeAttribute('aria-disabled');
+    if (tombol.hidden && berfokus) isi.focus();
   };
 
   document.addEventListener('kabar', ({ detail: d }) => {
@@ -83,14 +86,17 @@
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!isi.value.trim()) { salah.textContent = 'Tulis dulu komentarmu.'; isi.focus(); return; }
-    kirim.disabled = true;
+    if (form.dataset.sibuk) return;
+    form.dataset.sibuk = '1';
+    kirim.setAttribute('aria-disabled', 'true');
     salah.textContent = '';
     let r, d = {};
     try {
       r = await fetch('api/komentar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nama: nama.value, isi: isi.value, jenis: form.elements.jenis.value }) });
       d = await r.json();
     } catch { /* pesannya di bawah */ }
-    kirim.disabled = false;
+    delete form.dataset.sibuk;
+    kirim.removeAttribute('aria-disabled');
     if (!r?.ok || !d.komentar) { salah.textContent = d.pesan ?? 'Belum terkirim. Cek internetmu, lalu coba lagi.'; return; }
     Simpan.tulis('nama', nama.value.trim());
     Simpan.tulis('komentar', '');

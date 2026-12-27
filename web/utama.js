@@ -11,11 +11,22 @@ const TENANG = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const $ = (s) => document.querySelector(s);
 
   // --- menu di HP
-  const menu = $('#menu');
-  const buka = (ya) => { menu.classList.toggle('buka', ya); $('.buka-menu').setAttribute('aria-expanded', ya); $('.buka-menu').innerHTML = ya ? ikon('x') : ikon('list'); };
-  $('.buka-menu').onclick = () => buka(!menu.classList.contains('buka'));
+  const menu = $('#menu'), tombolMenu = $('.buka-menu');
+  const buka = (ya) => { menu.classList.toggle('buka', ya); tombolMenu.setAttribute('aria-expanded', ya); tombolMenu.innerHTML = ya ? ikon('x') : ikon('list'); };
+  // tautan menu ada sebelum tombolnya di DOM: tanpa ini Tab dari tombol
+  // menu melompat ke isi halaman dan tautan menu tidak terjangkau maju
+  tombolMenu.onclick = () => {
+    const ya = !menu.classList.contains('buka');
+    buka(ya);
+    if (ya) menu.querySelector('a')?.focus();
+  };
   menu.addEventListener('click', () => buka(false));
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') buka(false); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && menu.classList.contains('buka')) { buka(false); tombolMenu.focus(); }
+  });
+  $('.kepala').addEventListener('focusout', (e) => {
+    if (!e.currentTarget.contains(e.relatedTarget)) buka(false);
+  });
 
   // --- unduhan: lewat server supaya terhitung, lalu diteruskan ke APK terbaru. Kalau servernya tidak menjawab, langsung ke GitHub.
   const tombol = [...document.querySelectorAll('[data-unduh]')], RILIS = $('.versi [data-unduh=""]').href, PC = $('[data-unduh=windows]').href;

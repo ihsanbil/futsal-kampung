@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pemain } from '../server/pemain.js';
 
-const req = (jalan, { method = 'POST', badan, kue } = {}) => new Request('https://haqstudio.my.id' + jalan, {
+const req = (jalan, { method = 'POST', badan, kue, kepala = {} } = {}) => new Request('https://haqstudio.my.id' + jalan, {
   method,
   headers: { 'content-type': 'application/json', origin: 'https://haqstudio.my.id',
-    'sec-fetch-site': 'same-origin', ...(kue ? { cookie: kue } : {}) },
+    'sec-fetch-site': 'same-origin', ...(kue ? { cookie: kue } : {}), ...kepala },
   body: badan ? JSON.stringify(badan) : undefined,
 });
 const token = 'a'.repeat(43);
@@ -78,4 +78,33 @@ test('hapus akun membersihkan kue', async () => {
     '/api/pemain/hapus', fetchFn);
   assert.equal(r.status, 200);
   assert.match(r.headers.get('set-cookie'), /Max-Age=0/);
+});
+
+test('masuk lewat HP tercatat mobile, lewat PC tercatat pc, di semua pintu masuk', async () => {
+  const HP = 'Mozilla/5.0 (Linux; Android 14; SM-A155F) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36';
+  const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Version/17.5 Mobile/15E148 Safari/604.1';
+  const TABLET = 'Mozilla/5.0 (Linux; Android 13; SM-X710) AppleWebKit/537.36 Chrome/126.0 Safari/537.36';
+  const PC = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0 Safari/537.36';
+  const pintu = [
+    ['/api/pemain/masuk', '/v1/auth/login', { username: 'Budi', pin: '123456' }],
+    ['/api/pemain/verifikasi', '/v1/auth/verify', { username: 'Budi', code: '123456' }],
+    ['/api/pemain/atur-ulang', '/v1/auth/reset', { email: 'budi@example.com', code: '123456', newPin: '654321' }],
+  ];
+  for (const [jalan, ke, badan] of pintu) {
+    for (const [ua, harap, kepala] of [
+      [HP, 'mobile', {}], [IPHONE, 'mobile', {}], [PC, 'pc', {}],
+      [TABLET, 'mobile', { 'sec-ch-ua-mobile': '?0' }],   // tablet Android: ?0 tapi tetap HP
+      [PC, 'mobile', { 'sec-ch-ua-mobile': '?1' }],
+    ]) {
+      let terkirim;
+      const fetchFn = palsu({ [ke]: {
+        d: { username: 'Budi', sessionToken: token, expiresAt: Date.now() + 86400000 },
+        periksa: (o) => { terkirim = JSON.parse(o.body).platform; },
+      } });
+      const r = await pemain(req(jalan, { badan, kepala: { 'user-agent': ua, ...kepala } }), jalan, fetchFn);
+      assert.equal(r.status, 200, jalan);
+      assert.equal(terkirim, harap, `${jalan} ${ua.slice(13, 40)}`);
+      assert.equal((await r.json()).platform, harap, `${jalan} jawaban`);
+    }
+  }
 });

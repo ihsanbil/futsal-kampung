@@ -55,12 +55,17 @@
 
   // --- laga
   const papan = () => {
-    $('#papan').innerHTML = Array.from({ length: 5 }, (_, i) => `<i class="${i < skor.length ? (skor[i] ? 'ya' : 'tidak') : i === skor.length ? 'kini' : ''}"></i>`).join('')
-      + `<span>${skor.filter(Boolean).length} gol</span>`;
+    const gol = skor.filter(Boolean).length;
+    $('#papan').innerHTML = Array.from({ length: 5 }, (_, i) => `<i aria-hidden="true" class="${i < skor.length ? (skor[i] ? 'ya' : 'tidak') : i === skor.length ? 'kini' : ''}"></i>`).join('')
+      + `<span aria-hidden="true">${gol} gol</span><span class="sembunyi">${gol} gol dari ${skor.length} tendangan</span>`;
   };
   const seru = (s) => { const e = $('#seru'); e.textContent = s; e.classList.remove('nyala'); void e.offsetWidth; e.classList.add('nyala'); };
   const siap = () => { keadaan = 'siap'; t = 0; tembak = null; bidik = null; jejak = []; kiper = { x: 0, klip: 'kiper_siaga', t: 0, sisi: 1 }; };
-  const ulang = () => { skor = []; $('#hasil').hidden = true; papan(); siap(); main('peluit', 0.5); };
+  const ulang = () => {
+    const dariTombol = document.activeElement?.id === 'lagi';
+    skor = []; $('#hasil').hidden = true; papan(); siap(); main('peluit', 0.5);
+    if (dariTombol) kv.focus();   // tombolnya ikut tersembunyi, fokus jangan jatuh ke body
+  };
 
   /** x, y: titik di bidang gawang. laju 0..1. lengkung: seberapa jauh bola membelok, meter. */
   const tendang = (x, y, laju, lengkung) => {
@@ -143,6 +148,7 @@
       <div><button class="biasa ikon-saja" id="lagi" aria-label="Main lagi" title="Main lagi">${ikon('arrow-counter-clockwise')}</button><a class="unduh" data-unduh href="${$('[data-unduh]').href}">${ikon('download-simple')}Unduh</a></div>`;
     $('#hasil').hidden = false;
     $('#lagi').onclick = ulang;
+    if (document.activeElement === kv) $('#lagi').focus();   // pemain keyboard langsung sampai ke tombolnya
     main('peluit_panjang', 0.5);
   };
 
@@ -291,7 +297,7 @@
       bidik.x = Math.max(-1.7, Math.min(1.7, bidik.x + arah[0]));
       bidik.y = Math.max(R, Math.min(2.2, bidik.y + arah[1]));
     }
-    if (e.key === ' ') {
+    if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       if (keadaan === 'siap') { const b = bidik || { x: 0, y: 0.8 }; bidik = null; tendang(b.x, b.y, 0.6, 0); }
     }

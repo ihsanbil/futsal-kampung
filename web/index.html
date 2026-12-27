@@ -94,7 +94,7 @@
       <p data-teks="penalti-isi">Geser dari bola ke gawang, lalu lepas.</p>
     </div>
     <div class="lapangan">
-      <canvas id="kanvas" tabindex="0" aria-label="Adu penalti. Keyboard: panah untuk membidik, spasi untuk menendang."></canvas>
+      <canvas id="kanvas" tabindex="0" aria-label="Adu penalti. Keyboard: panah untuk membidik, spasi atau Enter untuk menendang."></canvas>
       <div class="papan" id="papan" aria-live="polite"></div>
       <div class="seru" id="seru" aria-hidden="true"></div>
       <div class="hasil" id="hasil" hidden></div>
@@ -243,7 +243,7 @@
 <dialog id="umumkan" class="modal" aria-labelledby="u-judul" aria-describedby="u-teks">
   <div class="spanduk">
     <button type="button" class="tutup" aria-label="Tutup"><svg class="ik" aria-hidden="true"><use href="#i-x"/></svg></button>
-    <h2 id="u-judul" tabindex="-1" autofocus></h2>
+    <h2 id="u-judul"></h2>
     <p id="u-teks"></p>
     <div id="u-aksi"></div>
   </div>

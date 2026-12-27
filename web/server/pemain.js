@@ -43,6 +43,17 @@ async function panggil(req, jalan, { method = 'GET', badan, token } = {}, fetchF
 
 const teks = (v, maks = 254) => (typeof v === 'string' ? v.slice(0, maks) : '');
 
+/** Platform sesi dari perangkat yang membuka web ini, bukan dari kiriman
+ * halaman. Dulu selalu 'pc', jadi masuk lewat HP pun tercatat PC.
+ * Tanda HP di User-Agent didahulukan: tablet Android mengirim
+ * sec-ch-ua-mobile ?0 padahal tetap perangkat HP untuk ranked. */
+const platformDari = (req) => {
+  const ua = req.headers.get('user-agent') ?? '';
+  if (/Android|iPhone|iPad|iPod|Windows Phone|webOS|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet/i.test(ua)) return 'mobile';
+  return req.headers.get('sec-ch-ua-mobile') === '?1' ? 'mobile' : 'pc';
+};
+const platformSah = (v, req) => (v === 'mobile' || v === 'pc' ? v : platformDari(req));
+
 // Rute terbuka: daftar, masuk, verifikasi, lupa PIN.
 const TERBUKA = {
   'POST /api/pemain/daftar': async (req, fetchFn) => {
@@ -56,7 +67,7 @@ const TERBUKA = {
       pesan: d.mailSent ? 'Kode verifikasi sudah dikirim ke email kamu.' : 'Akun dibuat, tetapi email kode belum terkirim. Minta kirim ulang kode.' });
   },
   'POST /api/pemain/verifikasi': (req, fetchFn) => masukkan(req, '/v1/auth/verify',
-    (b) => ({ username: teks(b.username, 60), code: teks(b.code, 6), platform: 'pc' }), fetchFn),
+    (b) => ({ username: teks(b.username, 60), code: teks(b.code, 6), platform: platformDari(req) }), fetchFn),
   'POST /api/pemain/kirim-ulang': async (req, fetchFn) => {
     const b = await isi(req); if (!b) return jawab(400, { pesan: 'Kirimannya rusak' });
     await panggil(req, '/v1/auth/resend-verification',
@@ -64,7 +75,7 @@ const TERBUKA = {
     return jawab(200, { pesan: 'Bila akunnya ada dan belum terverifikasi, kode baru sudah dikirim ke emailnya.' });
   },
   'POST /api/pemain/masuk': (req, fetchFn) => masukkan(req, '/v1/auth/login',
-    (b) => ({ username: teks(b.username, 60), pin: teks(b.pin, 64), platform: 'pc' }), fetchFn),
+    (b) => ({ username: teks(b.username, 60), pin: teks(b.pin, 64), platform: platformDari(req) }), fetchFn),
   'POST /api/pemain/lupa': async (req, fetchFn) => {
     const b = await isi(req); if (!b) return jawab(400, { pesan: 'Kirimannya rusak' });
     await panggil(req, '/v1/auth/forgot',
@@ -72,7 +83,7 @@ const TERBUKA = {
     return jawab(200, { pesan: 'Bila email itu terdaftar, kode atur ulang PIN sudah dikirim ke sana.' });
   },
   'POST /api/pemain/atur-ulang': (req, fetchFn) => masukkan(req, '/v1/auth/reset',
-    (b) => ({ email: teks(b.email), code: teks(b.code, 6), newPin: teks(b.newPin, 64), platform: 'pc' }), fetchFn),
+    (b) => ({ email: teks(b.email), code: teks(b.code, 6), newPin: teks(b.newPin, 64), platform: platformDari(req) }), fetchFn),
 };
 
 async function masukkan(req, jalan, bentuk, fetchFn) {
@@ -80,7 +91,7 @@ async function masukkan(req, jalan, bentuk, fetchFn) {
   const { status, d } = await panggil(req, jalan, { method: 'POST', badan: bentuk(b) }, fetchFn);
   if (status >= 400 || !d.sessionToken) return jawab(status >= 400 ? status : 502, { pesan: pesanDari(d) });
   const umur = Math.max(3600, Math.floor(((d.expiresAt || Date.now() + 30 * 86400000) - Date.now()) / 1000));
-  return jawab(200, { username: d.username, platform: d.platform || 'pc' },
+  return jawab(200, { username: d.username, platform: platformSah(d.platform, req) },
     { 'Set-Cookie': kue(d.sessionToken, umur) });
 }
 
@@ -105,7 +116,7 @@ async function profil(req, token, fetchFn) {
   } : null;
   return jawab(200, {
     username: saya.d.username,
-    platform: saya.d.platform || 'pc',
+    platform: platformSah(saya.d.platform, req),
     emailVerified: !!saya.d.emailVerified,
     sejak: saya.d.createdAt || null,
     statistik: statistik.d?.statistik || { lagaOnline: 0, gol: 0, menang: 0, kalah: 0, seri: 0 },

@@ -52,9 +52,9 @@ ol,ul{list-style:none}
 
 /* kepala */
 .kepala{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:28px;height:60px;padding-inline:var(--tepi);background:var(--malam);color:#fff}
-.merek{display:flex;margin-right:auto}
+.merek{display:flex;align-items:center;min-height:44px;margin-right:auto}
 .kepala nav{display:flex;gap:26px}
-.kepala nav a{padding:8px 0;text-decoration:none;font-weight:700}
+.kepala nav a{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:8px 0;text-decoration:none;font-weight:700}
 .kepala nav .ik{display:none}
 .kepala nav a:hover{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
 .ke-donasi{align-self:stretch;display:flex;align-items:center;gap:9px;padding:0 24px;background:var(--cat);color:var(--tinta);font:400 18px/1 var(--judul)}
@@ -63,6 +63,8 @@ ol,ul{list-style:none}
 .ke-unduh:hover{background:#fff}
 .buka-menu,.kepala nav .di-hp{display:none}
 .kepala :focus-visible{outline-color:#fff;outline-offset:-4px}
+.umum :focus-visible,.hasil :focus-visible{outline-color:var(--cat)}
+#bunyi:focus-visible{outline-color:var(--cat)}
 
 .umum{display:flex;justify-content:center;align-items:center;gap:10px;max-width:none;padding:9px 16px;background:var(--tinta);color:var(--kain);font-size:16px;line-height:1.3}
 .umum .ik{color:var(--cat)}
@@ -156,7 +158,7 @@ legend{padding:0;margin-bottom:8px;font-weight:700}
 .nama-gocek h3{font-size:clamp(24px,2.600vw,34px)}
 #g-daftar{columns:5;column-gap:20px;margin-top:clamp(20px,3vw,40px)}
 #g-daftar li{break-inside:avoid}
-#g-daftar button{display:block;width:100%;padding:7px 10px;text-align:left;font-weight:700}
+#g-daftar button{display:block;width:100%;min-height:44px;padding:10px;text-align:left;font-weight:700}
 #g-daftar button:hover{text-decoration:underline;text-decoration-thickness:3px}
 #g-daftar [aria-pressed=true]{background:var(--cat)}
 
@@ -238,7 +240,7 @@ legend{padding:0;margin-bottom:8px;font-weight:700}
 #s-sisa:empty,.salah:empty{display:none}
 .salah{color:var(--merah-tua);font-weight:700}
 #s-form .unduh{justify-self:start;margin-top:10px}
-#s-form .unduh:disabled{background:#5d564c;box-shadow:0 5px 0 #3b362f;cursor:default}
+#s-form .unduh:disabled,#s-form .unduh[aria-disabled=true]{background:#5d564c;box-shadow:0 5px 0 #3b362f;cursor:default}
 #s-daftar{display:grid;gap:14px}
 #s-daftar>li{padding:16px 20px 18px;background:var(--kain);box-shadow:0 8px 12px -9px #1d181480;overflow-wrap:anywhere}
 .dari{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;max-width:none}
@@ -297,7 +299,7 @@ dialog.modal{width:min(500px,calc(100vw - 32px));margin:auto}
   .buka-menu{display:grid;place-items:center;align-self:stretch;width:60px;font-size:24px}
   .kepala nav{display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;gap:0;background:var(--malam);padding:8px 0}
   .kepala nav.buka{display:flex}
-  .kepala nav a{display:flex;align-items:center;gap:14px;padding:13px var(--tepi)}
+  .kepala nav a{display:flex;align-items:center;justify-content:flex-start;gap:14px;padding:13px var(--tepi)}
   .kepala nav .ik{display:block;width:24px;height:24px}
   .ke-unduh{display:none}
   .kepala nav .di-hp{display:flex}

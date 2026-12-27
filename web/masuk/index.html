@@ -38,25 +38,25 @@
     <h1>Akun pemain kamu, aman di satu tempat.</h1>
     <p>Masuk dengan akun yang sama seperti di game. Ranked, statistik, riwayat laga, dan kotak hadiahmu tidak hilang walau ganti HP atau PC.</p>
     <ul class="janji">
-      <li><svg class="ik"><use href="#i-shield"/></svg>Email asli terverifikasi, tidak tampil ke pemain lain</li>
-      <li><svg class="ik"><use href="#i-ball"/></svg>Save game tersinkron dari akun yang sama</li>
-      <li><svg class="ik"><use href="#i-trophy"/></svg>Ranked HP dan PC terpisah, adil sesama platform</li>
+      <li><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-shield"/></svg>Email asli terverifikasi, tidak tampil ke pemain lain</li>
+      <li><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-ball"/></svg>Save game tersinkron dari akun yang sama</li>
+      <li><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-trophy"/></svg>Ranked HP dan PC terpisah, adil sesama platform</li>
     </ul>
   </section>
 
-  <section class="kartu" id="kotak-auth" aria-live="polite">
-    <div class="tab" role="tablist">
-      <button role="tab" id="tab-masuk" aria-selected="true">Masuk</button>
-      <button role="tab" id="tab-daftar" aria-selected="false">Daftar</button>
+  <section class="kartu" id="kotak-auth">
+    <div class="tab" role="group" aria-label="Masuk atau daftar">
+      <button type="button" id="tab-masuk" aria-pressed="true">Masuk</button>
+      <button type="button" id="tab-daftar" aria-pressed="false">Daftar</button>
     </div>
-    <p class="pesan" id="pesan" hidden></p>
+    <p class="pesan" id="pesan" role="alert" tabindex="-1" hidden></p>
 
     <form method="post" id="form-masuk">
-      <label><span><svg class="ik"><use href="#i-user"/></svg>Username</span>
+      <label><span><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-user"/></svg>Username</span>
         <input name="username" autocomplete="username" maxlength="60" required placeholder="Username di game"></label>
-      <label><span><svg class="ik"><use href="#i-lock"/></svg>PIN atau kata sandi</span>
+      <label><span><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg>PIN atau kata sandi</span>
         <input name="pin" type="password" autocomplete="current-password" maxlength="64" required></label>
-      <button class="utama" type="submit"><svg class="ik"><use href="#i-user"/></svg>Masuk</button>
+      <button class="utama" type="submit"><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-user"/></svg>Masuk</button>
       <div class="tautan">
         <button type="button" data-ke="verifikasi">Sudah daftar, belum verifikasi email</button>
         <button type="button" data-ke="lupa">Lupa PIN</button>
@@ -64,20 +64,20 @@
     </form>
 
     <form method="post" id="form-daftar" hidden>
-      <label><span><svg class="ik"><use href="#i-user"/></svg>Username</span>
-        <input name="username" autocomplete="username" maxlength="60" required placeholder="Boleh nama sendiri, contoh Ihsan Bilhaq">
-        <small>2 sampai 24 huruf, boleh spasi. Jangan kata kasar atau menyamar admin.</small></label>
-      <label><span><svg class="ik"><use href="#i-mail"/></svg>Email asli</span>
-        <input name="email" type="email" autocomplete="email" maxlength="254" required placeholder="email@kamu.com">
-        <small>Kode verifikasi dikirim ke sini. Email tidak tampil ke pemain lain.</small></label>
-      <label><span><svg class="ik"><use href="#i-lock"/></svg>PIN atau kata sandi</span>
-        <input name="pin" type="password" autocomplete="new-password" maxlength="64" required>
-        <small>PIN 6 sampai 12 angka tidak berurutan, atau kata sandi 8 huruf lebih berisi huruf dan angka.</small></label>
-      <button class="utama" type="submit"><svg class="ik"><use href="#i-check"/></svg>Daftar, kirim kode ke email</button>
+      <label><span id="lbl-daftar-username"><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-user"/></svg>Username</span>
+        <input name="username" autocomplete="username" maxlength="60" required placeholder="Boleh nama sendiri, contoh Ihsan Bilhaq" aria-labelledby="lbl-daftar-username" aria-describedby="bantu-daftar-username">
+        <small id="bantu-daftar-username">2 sampai 24 huruf, boleh spasi. Jangan kata kasar atau menyamar admin.</small></label>
+      <label><span id="lbl-daftar-email"><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-mail"/></svg>Email asli</span>
+        <input name="email" type="email" autocomplete="email" maxlength="254" required placeholder="email@kamu.com" aria-labelledby="lbl-daftar-email" aria-describedby="bantu-daftar-email">
+        <small id="bantu-daftar-email">Kode verifikasi dikirim ke sini. Email tidak tampil ke pemain lain.</small></label>
+      <label><span id="lbl-daftar-pin"><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg>PIN atau kata sandi</span>
+        <input name="pin" type="password" autocomplete="new-password" maxlength="64" required aria-labelledby="lbl-daftar-pin" aria-describedby="bantu-daftar-pin">
+        <small id="bantu-daftar-pin">PIN 6 sampai 12 angka tidak berurutan, atau kata sandi 8 huruf lebih berisi huruf dan angka.</small></label>
+      <button class="utama" type="submit"><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Daftar, kirim kode ke email</button>
     </form>
 
     <form method="post" id="form-verifikasi" hidden>
-      <h2><svg class="ik"><use href="#i-mail"/></svg>Verifikasi email</h2>
+      <h2><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-mail"/></svg>Verifikasi email</h2>
       <p>Masukkan kode 6 angka dari email kamu. Kode berlaku 15 menit.</p>
       <label><span>Username</span><input name="username" autocomplete="username" maxlength="60" required></label>
       <label><span>Kode dari email</span><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="6 angka"></label>
@@ -87,7 +87,7 @@
     </form>
 
     <form method="post" id="form-lupa" hidden>
-      <h2><svg class="ik"><use href="#i-lock"/></svg>Lupa PIN</h2>
+      <h2><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg>Lupa PIN</h2>
       <p>Kami kirim kode atur ulang ke email terdaftar. PIN lama tidak bisa dilihat siapa pun, termasuk kami.</p>
       <label><span>Email terdaftar</span><input name="email" type="email" autocomplete="email" maxlength="254" required></label>
       <button class="utama" type="submit">Kirim kode atur ulang</button>
@@ -96,7 +96,7 @@
     </form>
 
     <form method="post" id="form-atur-ulang" hidden>
-      <h2><svg class="ik"><use href="#i-lock"/></svg>Atur PIN baru</h2>
+      <h2><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg>Atur PIN baru</h2>
       <label><span>Email terdaftar</span><input name="email" type="email" autocomplete="email" maxlength="254" required></label>
       <label><span>Kode dari email</span><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
       <label><span>PIN atau kata sandi baru</span><input name="newPin" type="password" autocomplete="new-password" maxlength="64" required></label>
@@ -106,47 +106,48 @@
   </section>
 
   <section class="profil" id="profil" hidden>
+    <p class="pesan" id="pesan-profil" role="alert" tabindex="-1" hidden></p>
     <div class="kartu identitas">
-      <div class="avatar"><svg class="ik besar"><use href="#i-user"/></svg></div>
+      <div class="avatar"><svg class="ik besar" aria-hidden="true" focusable="false"><use href="#i-user"/></svg></div>
       <div>
-        <h2 id="p-username">-</h2>
+        <h2 id="p-username" tabindex="-1">-</h2>
         <p id="p-meta">-</p>
-        <p class="lencana"><svg class="ik"><use href="#i-check"/></svg>Email terverifikasi</p>
+        <p class="lencana"><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Email terverifikasi</p>
       </div>
-      <button class="biasa" id="keluar"><svg class="ik"><use href="#i-out"/></svg>Keluar</button>
+      <button class="biasa" id="keluar"><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-out"/></svg>Keluar</button>
     </div>
 
     <div class="grid-dua">
       <article class="kartu">
-        <h3><svg class="ik"><use href="#i-phone"/></svg>Ranked HP</h3>
+        <h3><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-phone"/></svg>Ranked HP</h3>
         <div id="ranked-mobile" class="ranked"></div>
       </article>
       <article class="kartu">
-        <h3><svg class="ik"><use href="#i-pc"/></svg>Ranked PC</h3>
+        <h3><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-pc"/></svg>Ranked PC</h3>
         <div id="ranked-pc" class="ranked"></div>
       </article>
     </div>
 
     <article class="kartu">
-      <h3><svg class="ik"><use href="#i-chart"/></svg>Statistik saya</h3>
+      <h3><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-chart"/></svg>Statistik saya</h3>
       <div class="angka" id="statistik"></div>
     </article>
 
     <div class="grid-dua">
       <article class="kartu">
-        <h3><svg class="ik"><use href="#i-history"/></svg>Riwayat laga</h3>
+        <h3><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-history"/></svg>Riwayat laga</h3>
         <ul class="daftar" id="riwayat"></ul>
       </article>
       <article class="kartu">
-        <h3><svg class="ik"><use href="#i-gift"/></svg>Kotak hadiah <span class="pil-angka" id="hadiah-angka" hidden></span></h3>
+        <h3><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-gift"/></svg>Kotak hadiah <span class="pil-angka" id="hadiah-angka" hidden></span></h3>
         <ul class="daftar" id="hadiah"></ul>
       </article>
     </div>
 
     <article class="kartu bahaya">
-      <h3><svg class="ik"><use href="#i-trash"/></svg>Hapus akun</h3>
+      <h3><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg>Hapus akun</h3>
       <p>Menghapus akun menghilangkan save, ranked, riwayat, dan hadiah selamanya. Tidak bisa dikembalikan.</p>
-      <button class="biasa merah" id="buka-hapus">Hapus akun saya</button>
+      <button class="biasa merah" id="buka-hapus" aria-expanded="false" aria-controls="form-hapus">Hapus akun saya</button>
       <form method="post" id="form-hapus" hidden>
         <label><span>Ketik PIN untuk memastikan</span>
           <input name="pin" type="password" autocomplete="current-password" maxlength="64" required></label>

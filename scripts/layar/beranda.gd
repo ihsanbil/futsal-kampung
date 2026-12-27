@@ -7,6 +7,7 @@ const Jalan = preload("res://scripts/jalan.gd")
 const Legenda = preload("res://scripts/legenda.gd")
 const Bahasa = preload("res://scripts/bahasa.gd")
 static var kelompok := ""
+static var _pengumuman_dicek := false
 const G := "res://assets/menu/%s.png"
 
 func _kartu(r: Rect2, isi_: Dictionary, tekan: Callable) -> Button:
@@ -162,6 +163,9 @@ func _profil() -> void:
 ## Pengumuman tidak membajak beranda: cukup lencana emas di ikon Kabar,
 ## pemain membuka sendiri bila mau. Tanpa modal mengganggu.
 func _tampil_pengumuman_penting() -> void:
+	if _pengumuman_dicek:
+		return
+	_pengumuman_dicek = true
 	var r := await Online.muat_pengumuman()
 	if is_instance_valid(self) and bool(r.get("ok", false)) and Online.pengumuman_belum_dibaca:
 		ulang()

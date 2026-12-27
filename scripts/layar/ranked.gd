@@ -377,6 +377,7 @@ func _muat() -> void:
 			r["bisa_klaim_musim"] = bool(musim_r["data"].get("bisaKlaim", false))
 		var papan := await Online.papan_ranked(String(r["platform"]))
 		if not is_instance_valid(self):
+			r["sibuk"] = false
 			return
 		if papan["ok"]:
 			r["papan"] = papan["data"].get("papan", [])
@@ -389,10 +390,11 @@ func _antre() -> void:
 	var r: Dictionary = app._ranked
 	r["sibuk"] = true
 	r["pesan"] = "Mencari lawan ranked sesama %s..." % Online.nama_platform(Online.platform())
-	ulang()
+	app.toast(String(r["pesan"]))
 	for coba in 40:
 		var hasil := await Online.antre_ranked() if coba == 0 else await Online.status_ranked()
 		if not is_instance_valid(self):
+			r["sibuk"] = false
 			return
 		if not hasil["ok"]:
 			r["sibuk"] = false
@@ -417,6 +419,7 @@ func _antre() -> void:
 			return
 		await get_tree().create_timer(2.0).timeout
 		if not is_instance_valid(self):
+			r["sibuk"] = false
 			return
 	r["sibuk"] = false
 	r["pesan"] = "Belum ada lawan ranked sesama %s. Coba lagi nanti atau main seru-seruan di Main bareng." % Online.nama_platform(Online.platform())

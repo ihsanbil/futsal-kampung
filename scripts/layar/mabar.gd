@@ -259,7 +259,7 @@ func _antre_mode(mode: String) -> void:
 	m["mode_online"] = mode
 	m["pesan"] = "Mencari lawan santai..." if mode == "seru" \
 		else "Mencari lawan ranked sesama %s..." % Online.nama_platform(Online.platform())
-	ulang()
+	app.toast(String(m["pesan"]))
 	for coba in 40:
 		var r: Dictionary
 		if mode == "seru":
@@ -267,6 +267,7 @@ func _antre_mode(mode: String) -> void:
 		else:
 			r = await Online.antre_ranked() if coba == 0 else await Online.status_ranked()
 		if not is_instance_valid(self):
+			m["sibuk"] = false
 			return
 		if not r["ok"]:
 			m["sibuk"] = false
@@ -289,6 +290,7 @@ func _antre_mode(mode: String) -> void:
 			return
 		await get_tree().create_timer(2.0).timeout
 		if not is_instance_valid(self):
+			m["sibuk"] = false
 			return
 	m["sibuk"] = false
 	m["pesan"] = "Belum ada lawan santai. Coba lagi nanti atau buat ruang kode." if mode == "seru" \
@@ -303,7 +305,7 @@ func _buat_online() -> void:
 	var m: Dictionary = app._mabar
 	m["sibuk"] = true
 	m["pesan"] = ""
-	ulang()
+	app.toast("Membuat ruang kode...")
 	var r := await Online.buat_ruang()
 	m["sibuk"] = false
 	if not is_instance_valid(self):
@@ -333,7 +335,7 @@ func _gabung_online(kode: String) -> void:
 		return
 	m["sibuk"] = true
 	m["pesan"] = ""
-	ulang()
+	app.toast("Gabung ruang...")
 	var r := await Online.gabung_ruang(kode)
 	m["sibuk"] = false
 	if not is_instance_valid(self):

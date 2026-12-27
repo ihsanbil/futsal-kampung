@@ -81,7 +81,9 @@ func _pijak(i: int) -> void:
 	langkah_ke = clampi(i, 0, tangga.size() - 1)
 	Settings.tangga = langkah_ke
 	var bagian: float = 1.0 if _mentok else tangga[langkah_ke][0]
-	var tajam := Settings.grafis in [2, 3] or (Settings.pc and Settings.grafis != 0)      # Tinggi dan Ultra tidak pernah boleh tampak pecah
+	# Tinggi dan Ultra dijaga tajam dulu, tetapi tangga akhir tetap boleh
+	# turun penuh: semua perangkat wajib bisa main, FPS di atas ketajaman.
+	var tajam := (Settings.grafis in [2, 3] or (Settings.pc and Settings.grafis != 0)) and langkah_ke < 6
 	skala = maxf(atas * bagian, minf(atas, (TERKECIL_PC if Settings.pc and Settings.grafis != 0 else (TERKECIL_TAJAM if tajam else TERKECIL)) / maxf(_tinggi, 1.0)))
 	_vp.scaling_3d_scale = skala
 	var h: int = mini(tangga[langkah_ke][1], 1 if _mentok else (2 if tajam else 3))      # prosesor yang berat tidak tertolong gambar bergerigi

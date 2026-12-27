@@ -2,7 +2,7 @@ extends Node
 ## Tes integrasi klien Godot melawan server-online lokal sungguhan dengan
 ## penangkap surat uji (tests/server_uji.mjs). Alur yang dibuktikan:
 ## daftar, verifikasi kode dari surat uji, masuk klien kedua, save awan
-## unggah dan muat, bentrok 409 dan pilihan pemain, buat dan gabung ruang
+## unggah dan muat, bentrok 409 auto save tanpa modal, buat dan gabung ruang
 ## kode, biner laga bolak balik, teman keluar.
 ##
 ## Jalan:
@@ -162,11 +162,8 @@ func _jalan() -> void:
 	# Klien kedua masuk akun sama: save lokalnya beda, jadi ditanya dulu.
 	r = await kb.masuk(username, pin)
 	_cek(r["ok"] and kb.sudah_masuk(), "klien B masuk akun yang sama")
-	_cek(await _tunggu(func() -> bool: return kb.keadaan_save == "bentrok"),
-		"klien B save lokal beda dari server: bentrok ditanyakan, tidak ditimpa diam diam")
-	kb.pilih_bentrok(true)
 	_cek(await _tunggu(func() -> bool: return kb.keadaan_save == "tersinkron"),
-		"klien B memilih save server")
+		"klien B save lokal beda: auto save diam diam tanpa modal, server menang")
 	_cek(int(b["penampung"]["save"]["koin"]) == 1234
 		and String(b["penampung"]["save"]["tim"]["nama"]) == "Tim Uji A",
 		"save klien A termuat utuh di klien B")
@@ -178,12 +175,8 @@ func _jalan() -> void:
 		"progres klien B terunggah versi 2")
 	a["penampung"]["save"]["koin"] = 1300
 	ka.unggah_sekarang()
-	_cek(await _tunggu(func() -> bool: return ka.keadaan_save == "bentrok"),
-		"unggahan basi klien A kena bentrok 409 dan ditanyakan ke pemain")
-	_cek(int(a["penampung"]["save"]["koin"]) == 1300, "save lokal A tidak hilang selama bentrok")
-	ka.pilih_bentrok(true)
 	_cek(await _tunggu(func() -> bool: return ka.keadaan_save == "tersinkron" and int(a["penampung"]["save"]["koin"]) == 1400),
-		"klien A memilih save server versi 2")
+		"unggahan basi klien A kena 409 lalu auto save diam diam pakai server versi 2, tanpa modal")
 
 	# Ruang kode: A buat, C gabung (akun berbeda, satu akun satu ruang).
 	var c := _klien("c", _save_uji(10, "Tim Uji C"))

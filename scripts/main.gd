@@ -81,7 +81,6 @@ var _akun := {"langkah": "masuk", "username": "", "email": "", "pesan": "", "gal
 ## Pilihan cara main di awal: "" belum memilih, "offline" langsung
 ## beranda tanpa akun, "online" wajib masuk akun sebelum beranda online.
 var mode := ""
-var _bentrok_menunggu := false
 var _mabar_cfg := {}
 var _orang := 4              # pemain yang sedang didandani di layar Tim
 var dandan := {}             # {"tim", "i", "ke"}: pemain karier yang sedang didandani; kosong berarti pemain timmu
@@ -116,7 +115,6 @@ func _ready() -> void:
 		if _match == null:
 			toast(teks))
 	Chat.undangan_ruang_diterima.connect(gabung_ruang_kode)
-	Online.bentrok_save.connect(_bentrok_save)
 	Online.sesi_berakhir.connect(func() -> void:
 		if _match == null and mode == "online":
 			buka_akun("awal")
@@ -333,8 +331,6 @@ func toast(t: String) -> void:
 func pilih_offline() -> void:
 	mode = "offline"
 	show_screen("beranda")
-	if Online.wajib_update or Online.ada_update:
-		tampil_update(Online.wajib_update)
 
 ## Mode Online: wajib masuk akun sebelum beranda online. Sesi yang
 ## tersimpan dan masih berlaku langsung lanjut tanpa login ulang,
@@ -389,8 +385,6 @@ func show_screen(n: String) -> void:
 		if baru:
 			UI.masuk(l.get_children().filter(func(c: Node) -> bool: return c is Control and not c.has_meta("diam")))
 		_screen.add_child(_toast)
-		if _bentrok_menunggu:
-			tampil_bentrok.call_deferred()
 		return
 	if _bg == null:
 		_paint_bg()
@@ -830,68 +824,6 @@ func gabung_ruang_kode(kode: String) -> void:
 		else "Tidak bisa menyambung ke server ruang. Periksa internet lalu coba lagi."
 	show_screen("mabar")
 
-func _bentrok_save(_lokal: Dictionary, _server: Dictionary) -> void:
-	if _match != null:
-		_bentrok_menunggu = true
-		return
-	tampil_bentrok()
-
-static func _ringkas_save(r: Dictionary) -> String:
-	var fase: String = {"grup": "fase grup", "semi": "semifinal", "final": "final",
-		"juara": "juara", "runner": "runner-up", "gugur": "tersingkir"}.get(String(r.get("fase", "")), "")
-	var t := "Tim %s\nLevel %d, koin %d, bintang %d" % [r.get("tim", ""), r.get("level", 1), r.get("koin", 0), r.get("bintang", 0)]
-	if int(r.get("tingkat", 0)) > 0:
-		t += "\nTurnamen tingkat %d%s" % [r["tingkat"], ", " + fase if fase != "" else ""]
-	if int(r.get("musim", 0)) > 0:
-		t += "\nKarier pemain musim %d" % r["musim"]
-	return t
-
-## Pilihan save bentrok. Pemain yang memilih; tidak ada yang ditimpa
-## sebelum tombol ditekan, dan "Nanti" membiarkan dua duanya utuh.
-func tampil_bentrok() -> void:
-	if _screen == null or Online.keadaan_save != "bentrok":
-		return
-	_bentrok_menunggu = false
-	var ringkas := Online.ringkasan_bentrok()
-	var tutup := Control.new()
-	tutup.add_to_group("lapis")
-	tutup.size = _vs()
-	var g := ColorRect.new()
-	g.color = Color(0, 0, 0, 0.66)
-	g.size = _vs()
-	tutup.add_child(g)
-	var p := UI.panel(UI.KAIN, 16, 24)
-	var v := _kolom(14)
-	v.custom_minimum_size.x = 760
-	v.add_child(UI.judul("Pilih save yang dipakai", 30, UI.KAIN))
-	v.add_child(UI.label("Save di HP ini dan save di server berbeda. Yang tidak dipilih akan diganti, jadi bandingkan dulu.", 19, UI.SAMAR))
-	var baris_ := _baris(14)
-	for it in [["Save di HP ini", ringkas[0], false], ["Save di server", ringkas[1], true]]:
-		var kotak := UI.panel(UI.KAIN, 12, 16)
-		kotak.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var kv := _kolom(8)
-		kv.add_child(UI.judul(it[0], 24, UI.KUNYIT if it[2] else UI.CABAI))
-		kv.add_child(UI.label(_ringkas_save(it[1]), 19, UI.KAIN))
-		var b := UI.button("Pakai yang ini", UI.KUNYIT if it[2] else UI.CABAI, Vector2(0, 56), 20)
-		var pakai_server: bool = it[2]
-		b.pressed.connect(func() -> void:
-			tutup.queue_free()
-			Online.pilih_bentrok(pakai_server)
-			show_screen(_last_screen))
-		kv.add_child(b)
-		kotak.add_child(kv)
-		baris_.add_child(kotak)
-	v.add_child(baris_)
-	var nanti := UI.button("Nanti saja, jangan ubah apa pun", Color.WHITE, Vector2(0, 52), 19)
-	nanti.pressed.connect(func() -> void: tutup.queue_free())
-	v.add_child(nanti)
-	p.add_child(v)
-	tutup.add_child(p)
-	_screen.add_child(tutup)
-	p.reset_size()
-	p.position = (_vs() - p.get_combined_minimum_size()) * 0.5
-	_toast.move_to_front()
-
 # ------------------------------------------------------------------ main bareng teman
 func _segar_mabar() -> void:
 	if _mabar["langkah"] == "kode_tuan" and Mabar.ada_teman():
@@ -1188,7 +1120,7 @@ func _cek_update() -> void:
 		tampil_update(true)
 	elif Online.ada_update and not bool(_pusat.get("update_tampil", false)):
 		_pusat["update_tampil"] = true
-		tampil_update(false)
+		toast("Ada versi baru. Unduh di haqstudio.my.id kapan sempat.")
 
 ## Layar update berikon. Wajib: online terkunci, offline tetap bisa.
 ## Ada versi baru: tampil sekali, tombol nanti menutup.

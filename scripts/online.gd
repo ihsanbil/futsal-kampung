@@ -19,7 +19,6 @@ extends Node
 ## server lewat Keluar semua perangkat atau ganti PIN.
 
 signal status_berubah
-signal bentrok_save(ringkasan_lokal: Dictionary, ringkasan_server: Dictionary)
 signal sesi_berakhir
 signal save_dimuat
 
@@ -37,15 +36,13 @@ var platform_saya := ""   # platform sesi ini menurut server: pc atau mobile
 var aturan_chat_versi := 0        # versi aturan chat server, 0 belum tahu
 var aturan_chat_disetujui := false # persetujuan tercatat di server per akun
 var platform_uji := ""    # hanya tes integrasi: memaksa platform klien kedua
-var keadaan_save := "belum_masuk"   # belum_masuk, server_belum_aktif, memeriksa, tersinkron, menunggu, mengunggah, bentrok, gagal, ditolak
+var keadaan_save := "belum_masuk"   # belum_masuk, server_belum_aktif, memeriksa, tersinkron, menunggu, mengunggah, gagal, ditolak
 var pesan_save := ""
 var base_version := -1              # versi save server terakhir yang dipegang perangkat ini
 
 var _token := ""
 var _kedaluwarsa := 0
 var _hash_sinkron := ""             # hash save lokal terakhir yang sama dengan server
-var _save_server_bentrok := {}
-var _versi_server_bentrok := -1
 var _sedang_unggah := false
 var _perlu_sinkron_awal := false
 var _kotor_sejak := -1.0
@@ -79,7 +76,7 @@ func _notification(what: int) -> void:
 func _process(dt: float) -> void:
 	if not sudah_masuk() or server_belum_aktif() or _sedang_unggah:
 		return
-	if keadaan_save == "bentrok" or keadaan_save == "memeriksa" or keadaan_save == "mengunggah":
+	if keadaan_save == "memeriksa" or keadaan_save == "mengunggah":
 		return
 	_poll_t += dt
 	if _poll_t < 1.0:
@@ -98,7 +95,7 @@ func _process(dt: float) -> void:
 		_kotor_sejak = kini
 		if keadaan_save == "tersinkron":
 			keadaan_save = "menunggu"
-			pesan_save = "Ada progres baru, akan disimpan ke server."
+			pesan_save = ""
 			status_berubah.emit()
 	if _kotor_sejak >= 0.0 and hash_kini != _hash_sinkron \
 			and kini - _kotor_sejak >= JEDA_UNGGAH and kini >= _coba_lagi_pada:
@@ -222,7 +219,7 @@ static func pesan_galat(kode: String) -> String:
 		"ruang_penuh":
 			return "Ruang sedang penuh. Coba lagi sebentar lagi."
 		"save_bentrok":
-			return "Save di server berubah dari perangkat lain. Pilih save mana yang mau dipakai."
+			return "Save sedang disinkronkan otomatis."
 		"save_terlalu_besar":
 			return "Save terlalu besar untuk disimpan ke server. Save di HP ini tetap aman."
 		"akun_dinonaktifkan":
@@ -515,7 +512,7 @@ func _pasang_sesi(data: Dictionary) -> void:
 	_kedaluwarsa = int(data.get("expiresAt", 0))
 	_simpan_sesi()
 	keadaan_save = "memeriksa"
-	pesan_save = "Memeriksa save di server..."
+	pesan_save = ""
 	status_berubah.emit()
 	sinkron_awal()
 
@@ -528,8 +525,6 @@ func _buang_sesi() -> void:
 	_kedaluwarsa = 0
 	base_version = -1
 	_hash_sinkron = ""
-	_save_server_bentrok = {}
-	_versi_server_bentrok = -1
 	_perlu_sinkron_awal = false
 	keadaan_save = "belum_masuk"
 	pesan_save = ""
@@ -588,27 +583,26 @@ static func ringkasan(d: Dictionary) -> Dictionary:
 		"bintang": bintang_total, "musim": int(legenda.get("musim", 0)),
 		"tim": String((d.get("tim", {}) as Dictionary).get("nama", "")) if d.get("tim") is Dictionary else ""}
 
-## Keputusan sinkron pertama. "sama": tidak ada yang perlu dilakukan.
-## "unggah": hanya lokal yang berubah sejak sinkron terakhir.
-## "muat": hanya server yang berubah. "tanya": dua duanya berubah, atau
-## perangkat ini belum pernah sinkron dan isinya beda. Pemain yang memilih,
-## tidak pernah ditimpa diam diam.
+## Keputusan sinkron pertama. Bentrok tidak pernah ditanyakan ke pemain:
+## "otomatis" diselesaikan diam diam menurut skor progres, seri server.
 static func putuskan(hash_lokal: String, hash_server: String, base: int, versi_server: int, hash_sinkron: String) -> String:
 	if hash_lokal == hash_server:
 		return "sama"
 	if base < 0:
-		return "tanya"
+		return "otomatis"
 	if versi_server == base:
-		return "unggah" if hash_lokal != hash_sinkron else "tanya"
-	return "muat" if hash_lokal == hash_sinkron else "tanya"
+		return "unggah" if hash_lokal != hash_sinkron else "otomatis"
+	return "muat" if hash_lokal == hash_sinkron else "otomatis"
 
-## Sesudah masuk atau aplikasi dibuka dengan sesi tersimpan: muat save
-## server dan putuskan menurut aturan di atas.
+static func skor_progres(d: Dictionary) -> int:
+	var r := ringkasan(d)
+	return int(r["level"]) * 100000 + int(r["tingkat"]) * 10000 + int(r["musim"]) * 10000 + int(r["bintang"]) * 100 + int(r["koin"])
+
 func sinkron_awal() -> void:
 	if not sudah_masuk() or server_belum_aktif() or _sedang_unggah:
 		return
 	keadaan_save = "memeriksa"
-	pesan_save = "Memeriksa save di server..."
+	pesan_save = ""
 	status_berubah.emit()
 	var r := await _minta(HTTPClient.METHOD_GET, "/v1/save", {}, true)
 	if not sudah_masuk():
@@ -637,13 +631,13 @@ func sinkron_awal() -> void:
 			base_version = versi_server
 			_hash_sinkron = hash_save(lokal)
 			_simpan_sesi()
-			_tersinkron("Save sudah sama dengan server.")
+			_tersinkron("")
 		"unggah":
 			await _unggah(base_version)
 		"muat":
 			_pakai_server(save_server, versi_server)
 		_:
-			_mulai_bentrok(save_server, versi_server)
+			await _selesaikan_otomatis(save_server, versi_server)
 
 func _tersinkron(pesan: String) -> void:
 	keadaan_save = "tersinkron"
@@ -660,41 +654,20 @@ func _pakai_server(save_server: Dictionary, versi_server: int) -> void:
 	base_version = versi_server
 	_hash_sinkron = hash_save(_save_lokal())
 	_simpan_sesi()
-	_tersinkron("Save dari server dimuat.")
+	_tersinkron("")
 	save_dimuat.emit()
 
-func _mulai_bentrok(save_server: Dictionary, versi_server: int) -> void:
-	_save_server_bentrok = save_server.duplicate(true)
-	_versi_server_bentrok = versi_server
-	keadaan_save = "bentrok"
-	pesan_save = pesan_galat("save_bentrok")
-	status_berubah.emit()
-	bentrok_save.emit(ringkasan(_save_lokal()), ringkasan(save_server))
-
-## Pilihan pemain sesudah bentrok. Pakai server berarti save lokal diganti
-## (cadangan lokal terakhir tetap disimpan simpan_aman). Pakai HP ini
-## berarti save lokal diunggah menimpa server dengan versi dasar terbaru.
-func pilih_bentrok(pakai_server: bool) -> void:
-	if keadaan_save != "bentrok":
-		return
-	var save_server := _save_server_bentrok
-	var versi_server := _versi_server_bentrok
-	_save_server_bentrok = {}
-	_versi_server_bentrok = -1
-	if pakai_server:
-		_pakai_server(save_server, versi_server)
-	else:
+## Bentrok diselesaikan diam diam: progres lebih tinggi menang, seri server.
+## Tanpa modal, tanpa notif pilih save HP atau server.
+func _selesaikan_otomatis(save_server: Dictionary, versi_server: int) -> void:
+	if skor_progres(_save_lokal()) > skor_progres(save_server):
 		await _unggah(versi_server)
-
-## Ringkasan dua save yang bentrok: [lokal, server]. Kosong bila tidak bentrok.
-func ringkasan_bentrok() -> Array:
-	if keadaan_save != "bentrok":
-		return [ringkasan(_save_lokal()), ringkasan(_save_lokal())]
-	return [ringkasan(_save_lokal()), ringkasan(_save_server_bentrok)]
+	else:
+		_pakai_server(save_server, versi_server)
 
 func unggah_sekarang() -> void:
 	if sudah_masuk() and not server_belum_aktif() and base_version >= 0 \
-			and keadaan_save not in ["bentrok", "memeriksa", "mengunggah"]:
+			and keadaan_save not in ["memeriksa", "mengunggah"]:
 		_unggah(base_version)
 
 func _unggah(base: int) -> void:
@@ -702,7 +675,7 @@ func _unggah(base: int) -> void:
 		return
 	_sedang_unggah = true
 	keadaan_save = "mengunggah"
-	pesan_save = "Menyimpan ke server..."
+	pesan_save = ""
 	status_berubah.emit()
 	var lokal := _save_lokal()
 	var hash_kirim := hash_save(lokal)
@@ -717,18 +690,18 @@ func _unggah(base: int) -> void:
 		_simpan_sesi()
 		if hash_save(_save_lokal()) != hash_kirim:
 			keadaan_save = "menunggu"
-			pesan_save = "Ada progres baru, akan disimpan ke server."
+			pesan_save = ""
 			_kotor_sejak = Time.get_ticks_msec() / 1000.0
 			_hash_dilihat = hash_save(_save_lokal())
 			status_berubah.emit()
 		else:
-			_tersinkron("Tersimpan di server.")
+			_tersinkron("")
 		return
 	if r["status"] == 409:
-		# Bentrok: muat save server dan tanya pemain, jangan menimpa.
+		# Bentrok 409: selesaikan otomatis diam diam, tanpa modal.
 		var g := await _minta(HTTPClient.METHOD_GET, "/v1/save", {}, true)
 		if g["ok"] and typeof(g["data"].get("save")) == TYPE_DICTIONARY:
-			_mulai_bentrok(g["data"]["save"], int(g["data"].get("version", 0)))
+			await _selesaikan_otomatis(g["data"]["save"], int(g["data"].get("version", 0)))
 		else:
 			keadaan_save = "gagal"
 			pesan_save = pesan_galat("save_bentrok")

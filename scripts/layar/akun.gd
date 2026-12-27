@@ -101,9 +101,9 @@ func _segar_status() -> void:
 
 func _teks_status() -> String:
 	var nama := {"belum_masuk": "Save belum tersinkron", "server_belum_aktif": "Server belum aktif",
-		"memeriksa": "Memeriksa save server", "tersinkron": "Tersinkron",
-		"menunggu": "Menunggu disimpan", "mengunggah": "Menyimpan ke server",
-		"bentrok": "Save bentrok, perlu pilihanmu", "gagal": "Gagal terhubung",
+		"memeriksa": "Tersimpan otomatis", "tersinkron": "Tersimpan otomatis",
+		"menunggu": "Tersimpan otomatis", "mengunggah": "Tersimpan otomatis",
+		"gagal": "Gagal terhubung",
 		"ditolak": "Save ditolak server"}
 	var t: String = nama.get(Online.keadaan_save, Online.keadaan_save)
 	if Online.pesan_save != "":
@@ -410,7 +410,7 @@ func _kirim_masuk() -> void:
 		return
 	_sibuk(false)
 	if r["ok"]:
-		_sesudah_masuk("Selamat datang, %s. Save server sedang diperiksa." % Online.username)
+		_sesudah_masuk("")
 	elif String(r["error"]) == "email_belum_terverifikasi":
 		_ke("verifikasi", Online.pesan_galat("email_belum_terverifikasi"), true)
 	else:
@@ -448,6 +448,7 @@ func _kirim_daftar() -> void:
 		return
 	_sibuk(false)
 	if r["ok"]:
+		app._akun["baru_daftar"] = true
 		if bool(r["data"].get("mailSent", false)):
 			_ke("verifikasi", "Akun dibuat. Kode enam digit dikirim ke emailmu, berlaku 15 menit. Periksa kotak masuk dan spam.", false)
 		else:
@@ -480,7 +481,7 @@ func _kirim_verifikasi() -> void:
 		return
 	_sibuk(false)
 	if r["ok"]:
-		_sesudah_masuk("Email terverifikasi. Selamat datang, %s." % Online.username)
+		_sesudah_masuk("", bool(app._akun.get("baru_daftar", false)))
 	else:
 		_galat(r)
 
@@ -558,18 +559,29 @@ func _kirim_reset() -> void:
 	else:
 		_galat(r)
 
-func _sesudah_masuk(pesan: String) -> void:
+func _sesudah_masuk(pesan: String, baru_daftar := false) -> void:
+	app._akun["baru_daftar"] = false
+	if baru_daftar:
+		# Akun baru: setup tim dan pemain dulu, bukan langsung home.
+		# Pemain lama yang login biasa tidak masuk jalur ini.
+		Data.awal_selesai = false
+		app.mode = "online"
+		app._akun["pesan"] = ""
+		app.show_screen("mulai")
+		return
 	app.mode = "online"
 	app._akun["jaringan"] = "ada"
 	if String(app._akun.get("kembali", "")) == "awal":
 		app._akun["pesan"] = ""
 		app.show_screen("beranda")
-		app.toast(pesan)
+		if pesan != "":
+			app.toast(pesan)
 	elif String(app._akun.get("kembali", "")) == "mabar":
 		app._mabar["tab"] = 1
 		app._akun["pesan"] = ""
 		app.show_screen("mabar")
-		app.toast(pesan)
+		if pesan != "":
+			app.toast(pesan)
 	else:
 		_ke("profil", pesan, false)
 
@@ -628,22 +640,9 @@ func _profil() -> void:
 	var sinkron_x := w - TEPI - 316.0
 	_status_label = paragraf(_teks_status(), 15, UI.KUNYIT)
 	_status_label.position = Vector2(sinkron_x - TEPI, 14)
-	_status_label.size = Vector2(292, 44)
+	_status_label.size = Vector2(292, 100)
 	kepala_panel.add_child(_status_label)
-	var teks_sinkron := "Simpan ke server"
-	var aksi_sinkron := func() -> void: Online.unggah_sekarang()
-	if Online.keadaan_save == "bentrok":
-		teks_sinkron = "Pilih save"
-		aksi_sinkron = func() -> void: app.tampil_bentrok()
-	elif Online.keadaan_save == "gagal":
-		teks_sinkron = "Coba sinkron lagi"
-		aksi_sinkron = func() -> void: Online.sinkron_awal()
-	var tombol_sinkron := tombol_utama(teks_sinkron, "", aksi_sinkron, 58.0)
-	tombol_sinkron.position = Vector2(sinkron_x - TEPI, kepala_h - 72)
-	tombol_sinkron.size = Vector2(292, 58)
-	tombol_sinkron.custom_minimum_size = Vector2(292, 58)
-	kepala_panel.add_child(tombol_sinkron)
-	_tombol.append(tombol_sinkron)
+	# Auto save: tanpa tombol simpan manual, status kecil saja.
 	y += kepala_h + 14.0
 	# Strip pesan bila ada, grid menyusut mengikuti.
 	if String(app._akun.get("pesan", "")) != "":
@@ -708,13 +707,12 @@ func _ke_awal(pesan: String) -> void:
 	app.toast(pesan)
 
 func _tanya_keluar() -> void:
-	tanya("Keluar dari akun?", "Save di HP ini tetap ada. Kamu bisa masuk lagi kapan pun.", "Keluar",
-		func() -> void:
-			_sibuk(true)
-			var r := await Online.keluar()
-			if is_instance_valid(self):
-				_ke_awal("Sudah keluar dari perangkat ini." if r["ok"]
-					else "Sudah keluar dari perangkat ini. Server tidak terjangkau, jadi sesi di server berakhir sendiri nanti."))
+	# Keluar biasa langsung, tanpa modal konfirmasi mengganggu.
+	_sibuk(true)
+	var r := await Online.keluar()
+	if is_instance_valid(self):
+		_ke_awal("Sudah keluar dari perangkat ini." if r["ok"]
+			else "Sudah keluar dari perangkat ini. Server tidak terjangkau, jadi sesi di server berakhir sendiri nanti.")
 
 func _tanya_keluar_semua() -> void:
 	tanya("Keluar semua perangkat?", "Semua HP yang masuk akun ini akan dikeluarkan, termasuk HP ini.", "Keluar semua",

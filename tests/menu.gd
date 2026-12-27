@@ -56,7 +56,7 @@ func _ready() -> void:
 					Online.username = "pemain_a"
 					Online._token = "contoh-foto"
 					Online.keadaan_save = "tersinkron"
-					Online.pesan_save = "Tersimpan di server."
+					Online.pesan_save = ""
 			else:
 				app._mabar["tab"] = 0
 				app._mabar["langkah"] = ["", "cari", "tuan", "tamu"][langkah_mabar]
@@ -84,16 +84,14 @@ func _ready() -> void:
 			else:
 				Online._token = ""
 				Online.keadaan_save = "tersinkron"
-				Online.pesan_save = "Tersimpan di server."
-		if a[0] == "bentrok":
+				Online.pesan_save = ""
+		if a[0] == "bentrok":  # nama lama, kini profil auto save tanpa modal
 			Online.username = "pemain_a"
 			Online._token = "contoh-foto"
-			Online.keadaan_save = "bentrok"
-			Online._save_server_bentrok = {"tim": {"nama": "Kampung Biru"}, "level": 9, "koin": 2400,
-				"bintang": {"0": 7, "1": 7, "2": 3}, "karier": {"tingkat": 3, "fase": "semi"}, "legenda": {"musim": 2}}
+			Online.keadaan_save = "tersinkron"
+			Online.pesan_save = ""
 			app._akun["langkah"] = "profil"
 			app.show_screen("akun")
-			app.tampil_bentrok()
 		if a[0] == "pusat":
 			app.mode = "online"
 			Online.username = "pemain_a"
@@ -117,7 +115,7 @@ func _ready() -> void:
 			Online.username = "pemain_a"
 			Online._token = "foto"
 			Online.keadaan_save = "tersinkron"
-			Online.pesan_save = "Tersimpan di server."
+			Online.pesan_save = ""
 			if a[0] == "ranked":
 				app._ranked = {"platform": "mobile", "contoh": true, "dimuat": true, "sibuk": false, "pesan": "",
 					"profil": {"poin": 1075, "tingkat": "Kampung", "menang": 5, "kalah": 2, "seri": 1},

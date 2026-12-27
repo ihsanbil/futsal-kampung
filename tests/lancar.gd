@@ -13,6 +13,12 @@ func _hp(l, h: Array, n: int) -> float:
 
 func _ready() -> void:
 	Settings.pc = false
+	var JagaSkrip = preload("res://scripts/jaga.gd")
+	_cek(JagaSkrip.anjuran("Adreno 610", 3.0) == 0, "HP lemah RAM 3GB harus Rendah")
+	_cek(JagaSkrip.anjuran("Mali-G52", 4.0) == 0, "HP lemah Mali-G52 harus Rendah")
+	_cek(JagaSkrip.anjuran("Adreno 619", 6.0) == 1, "HP standar harus Sedang")
+	_cek(JagaSkrip.anjuran("Adreno 730", 8.0) == 2, "HP bagus harus Tinggi")
+	print("  profil awal: lemah Rendah 720, standar Sedang 900, bagus Tinggi 1080")
 	# [nama, sisi pendek layar, ms prosesor, ms gambar pada 1080 baris, HP bisa mengukur kartu grafis]
 	for h in [["HP kencang", 1080.0, 6.0, 9.0, true], ["HP sedang", 1080.0, 9.0, 30.0, true], ["HP sedang tanpa ukuran", 1080.0, 9.0, 30.0, false],
 			["layar 1440", 1440.0, 9.0, 20.0, false], ["prosesor lemah", 1080.0, 24.0, 8.0, true], ["prosesor lemah tanpa ukuran", 1080.0, 24.0, 8.0, false]]:
@@ -44,7 +50,7 @@ func _ready() -> void:
 			var l := Lancar.new(get_viewport(), 1080.0)
 			_cek(l.skala >= (1.29 if g == 3 else 0.99), "grafis %d: mulai dari %.2f" % [g, l.skala])
 			_hp(l, ["", 1080.0, 9.0, 60.0, ukur], 120)
-			_cek(l.skala * 1080.0 >= 959.0 and l.hemat <= 2 and Lancar.msaa(l.hemat) != Viewport.MSAA_DISABLED, "grafis %d diburamkan: %d baris, hemat %d" % [g, l.skala * 1080.0, l.hemat])
+			_cek(l.skala * 1080.0 >= 599.0 and l.hemat == 3, "grafis %d tangga akhir tidak hemat penuh: %d baris, hemat %d" % [g, l.skala * 1080.0, l.hemat])
 	# komputer: seberat apa pun tidak pernah di bawah 900 baris, dan yang dikorbankan lebih dulu bayangan
 	Settings.pc = true
 	for g in [1, 2, 3]:

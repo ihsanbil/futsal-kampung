@@ -75,22 +75,27 @@ func _tes_kanonis_dan_ringkasan() -> void:
 		"legenda": {"musim": 3}})
 	_cek(r["level"] == 5 and r["koin"] == 900 and r["bintang"] == 4 and r["tingkat"] == 2
 		and r["fase"] == "semi" and r["musim"] == 3 and r["tim"] == "Kampung Merah",
-		"ringkasan save untuk pilihan bentrok: %s" % str(r))
+		"ringkasan save untuk skor otomatis: %s" % str(r))
 
 func _tes_keputusan_sinkron() -> void:
 	# putuskan(hash_lokal, hash_server, base, versi_server, hash_sinkron)
 	_cek(OnlineSkrip.putuskan("x", "x", -1, 3, "") == "sama",
 		"isi sama tidak perlu apa apa")
-	_cek(OnlineSkrip.putuskan("lokal", "server", -1, 3, "") == "tanya",
-		"pertama masuk perangkat ini, dua duanya ada dan beda: tanya pemain")
+	_cek(OnlineSkrip.putuskan("lokal", "server", -1, 3, "") == "otomatis",
+		"pertama masuk perangkat ini, dua duanya ada dan beda: otomatis tanpa modal")
 	_cek(OnlineSkrip.putuskan("baru", "lama", 3, 3, "lama") == "unggah",
 		"hanya lokal berubah sejak sinkron: unggah")
 	_cek(OnlineSkrip.putuskan("lama", "baru", 3, 4, "lama") == "muat",
 		"hanya server berubah sejak sinkron: muat server")
-	_cek(OnlineSkrip.putuskan("lokalku", "servermu", 3, 4, "lama") == "tanya",
-		"dua duanya berubah: bentrok, tanya pemain, jangan timpa diam diam")
-	_cek(OnlineSkrip.putuskan("lama", "aneh", 3, 3, "lama") == "tanya",
-		"versi sama tetapi isi server tidak dikenal: tanya, bukan timpa")
+	_cek(OnlineSkrip.putuskan("lokalku", "servermu", 3, 4, "lama") == "otomatis",
+		"dua duanya berubah: otomatis diam diam, tanpa modal pilih save")
+	_cek(OnlineSkrip.putuskan("lama", "aneh", 3, 3, "lama") == "otomatis",
+		"versi sama tetapi isi server tidak dikenal: otomatis, tanpa modal")
+
+	_cek(OnlineSkrip.skor_progres({"level": 9, "koin": 10}) > OnlineSkrip.skor_progres({"level": 1, "koin": 9999}),
+		"skor progres level lebih tinggi menang untuk auto save")
+	_cek(OnlineSkrip.skor_progres({"level": 2, "koin": 100}) == OnlineSkrip.skor_progres({"level": 2, "koin": 100}),
+		"skor seri berarti server yang dipakai")
 
 func _tes_sesi_terenkripsi() -> void:
 	var berkas := "user://tes_online_sesi.bin"

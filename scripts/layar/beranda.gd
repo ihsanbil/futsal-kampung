@@ -159,16 +159,12 @@ func _profil() -> void:
 		taruh(cap2, Vector2(x2 - 6, 258), Vector2(64, 20))
 
 
-## Pengumuman bentuk modal dari panel web tampil sekali saat masuk.
+## Pengumuman tidak membajak beranda: cukup lencana emas di ikon Kabar,
+## pemain membuka sendiri bila mau. Tanpa modal mengganggu.
 func _tampil_pengumuman_penting() -> void:
 	var r := await Online.muat_pengumuman()
-	if not is_instance_valid(self) or not bool(r.get("ok", false)):
-		return
-	if Online.pengumuman_belum_dibaca and String(Online.pengumuman_web.get("bentuk", "")) == "modal" \
-			and not bool(app._pusat.get("pengumuman_tampil", false)):
-		app._pusat["pengumuman_tampil"] = true
-		app.buka_pusat(0)
-
+	if is_instance_valid(self) and bool(r.get("ok", false)) and Online.pengumuman_belum_dibaca:
+		ulang()
 
 ## Panel kelompok di atas beranda: kartu pilihan besar berikon.
 func _buka_kelompok(nama: String) -> void:

@@ -11,9 +11,15 @@ const MabarSkrip = preload("res://scripts/mabar.gd")
 class KlienUji extends "res://scripts/online.gd":
 	var antre: Array = []        # [{tunda, jawab}] dimakan urut per permintaan
 	var permintaan: Array = []   # [metode, jalur] yang benar benar terkirim
+	var penangan := Callable()   # (metode, jalur) -> jawab, untuk server yang selalu sama
+	var tunda_semua := 0.0
 
 	func _minta(metode: HTTPClient.Method, jalur: String, _badan := {}, _pakai_token := false) -> Dictionary:
 		permintaan.append([metode, jalur])
+		if penangan.is_valid():
+			if tunda_semua > 0.0:
+				await get_tree().create_timer(tunda_semua).timeout
+			return penangan.call(metode, jalur)
 		var item: Dictionary = antre.pop_front() if not antre.is_empty() else {}
 		var tunda := float(item.get("tunda", 0.0))
 		if tunda > 0.0:
@@ -34,6 +40,7 @@ func _ready() -> void:
 	_tes_sesi_terenkripsi()
 	_tes_bungkus_biner()
 	await _tes_generasi_sesi()
+	await _tes_409_berbackoff()
 	await _tes_server_produksi()
 	print("ONLINE: SELESAI, salah %d" % salah)
 	get_tree().quit(1 if salah > 0 else 0)
@@ -206,6 +213,48 @@ func _tes_generasi_sesi() -> void:
 	await get_tree().create_timer(0.4).timeout
 	_cek(klien.username == "akun_b" and klien.base_version == -1,
 		"unggahan akun lama yang terlambat tidak mengubah versi akun baru")
+	klien.queue_free()
+	if FileAccess.file_exists(berkas):
+		DirAccess.remove_absolute(berkas)
+
+## Server yang selalu bentrok 409 (perangkat lain terus menulis) tidak
+## boleh dihujani unggahan tanpa jeda: percobaan dibatasi, jedanya
+## membesar, lalu dijadwalkan ulang, bukan berputar selamanya.
+func _tes_409_berbackoff() -> void:
+	var berkas := "user://tes_online_409.bin"
+	if FileAccess.file_exists(berkas):
+		DirAccess.remove_absolute(berkas)
+	var klien = KlienUji.new()
+	klien.berkas_sesi = berkas
+	klien.kunci_uji = "kunci-uji-409"
+	klien.server = "https://uji.local"
+	klien.username = "akun_uji"
+	klien._token = "token-uji"
+	klien.base_version = 1
+	var lokal := {"level": 5, "koin": 10}
+	klien.ambil_save_lokal = func() -> Dictionary: return lokal
+	klien.terapkan_save = func(_d: Dictionary) -> bool: return true
+	var put := [0]
+	klien.tunda_semua = 0.01
+	klien.penangan = func(metode: int, _jalur: String) -> Dictionary:
+		if metode == HTTPClient.METHOD_PUT:
+			put[0] += 1
+			return {"ok": false, "status": 409, "data": {}, "error": "save_bentrok"}
+		return {"ok": true, "status": 200,
+			"data": {"version": 2, "save": {"level": 1, "koin": 0}}, "error": ""}
+	add_child(klien)
+	klien.set_process(false)
+	klien.skala_jeda_409 = 0.01
+	klien._unggah(1)
+	await get_tree().create_timer(1.0).timeout
+	_cek(OnlineSkrip.jeda_409(1) == 1.0 and OnlineSkrip.jeda_409(2) == 2.0
+		and OnlineSkrip.jeda_409(3) == 4.0 and OnlineSkrip.jeda_409(4) == 8.0
+		and OnlineSkrip.jeda_409(9) == 8.0,
+		"jeda backoff 409 membesar 1 2 4 8 detik lalu berhenti di 8")
+	_cek(put[0] >= 2 and put[0] <= 6,
+		"bentrok 409 dicoba ulang terbatas, bukan dihujani: %d PUT" % put[0])
+	_cek(klien.keadaan_save in ["menunggu", "gagal"] and klien._coba_lagi_pada > Time.get_ticks_msec() / 1000.0,
+		"sesudah batas 409 unggahan dijadwalkan ulang, keadaan %s" % klien.keadaan_save)
 	klien.queue_free()
 	if FileAccess.file_exists(berkas):
 		DirAccess.remove_absolute(berkas)

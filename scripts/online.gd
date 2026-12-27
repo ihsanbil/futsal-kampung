@@ -26,10 +26,12 @@ const SERVER := "https://futsal-kampung.go.altare.global"
 const BERKAS_SESI := "user://akun_sesi.bin"
 const JEDA_UNGGAH := 3.0        # detik tenang sesudah progres berubah sebelum unggah
 const JEDA_COBA_LAGI := 30.0    # detik sebelum mencoba lagi sesudah gagal jaringan
+const MAKS_409 := 4             # percobaan ulang bentrok sebelum dijadwalkan ulang
 
 var server := SERVER            # tes integrasi menggantinya ke server lokal uji
 var berkas_sesi := BERKAS_SESI   # tes memakai berkasnya sendiri
 var kunci_uji := ""             # hanya tes: kunci berkas sesi tetap
+var skala_jeda_409 := 1.0       # hanya tes: mempercepat jeda backoff 409
 
 var username := ""
 var platform_saya := ""   # platform sesi ini menurut server: pc atau mobile
@@ -745,6 +747,10 @@ func unggah_sekarang() -> void:
 			and keadaan_save not in ["memeriksa", "mengunggah"]:
 		_unggah(base_version)
 
+## Jeda sebelum percobaan ulang bentrok ke-n: 1, 2, 4, 8 detik.
+static func jeda_409(percobaan: int) -> float:
+	return minf(pow(2.0, float(maxi(percobaan - 1, 0))), 8.0)
+
 func _unggah(base: int) -> void:
 	if _sedang_unggah or not sudah_masuk():
 		return
@@ -753,56 +759,85 @@ func _unggah(base: int) -> void:
 	pesan_save = ""
 	status_berubah.emit()
 	var gen := _generasi
-	var lokal := _save_lokal()
-	var hash_kirim := hash_save(lokal)
-	var r := await _minta(HTTPClient.METHOD_PUT, "/v1/save",
-		{"baseVersion": base, "save": lokal}, true)
-	if gen != _generasi:
-		return    # bendera unggah kini milik sesi baru, jangan disentuh
-	_sedang_unggah = false
-	if not sudah_masuk():
-		return
-	if r["ok"]:
-		base_version = int(r["data"].get("version", base + 1))
-		_hash_sinkron = hash_kirim
-		_simpan_sesi()
-		if hash_save(_save_lokal()) != hash_kirim:
-			keadaan_save = "menunggu"
-			pesan_save = ""
-			_kotor_sejak = Time.get_ticks_msec() / 1000.0
-			_hash_dilihat = hash_save(_save_lokal())
-			status_berubah.emit()
-		else:
-			_tersinkron("")
-		return
-	if r["status"] == 409:
-		# Bentrok 409: selesaikan otomatis diam diam, tanpa modal.
-		var g := await _minta(HTTPClient.METHOD_GET, "/v1/save", {}, true)
+	var versi := base
+	var percobaan_409 := 0
+	while true:
+		var lokal := _save_lokal()
+		var hash_kirim := hash_save(lokal)
+		var r := await _minta(HTTPClient.METHOD_PUT, "/v1/save",
+			{"baseVersion": versi, "save": lokal}, true)
 		if gen != _generasi:
+			return    # bendera unggah kini milik sesi baru, jangan disentuh
+		if not sudah_masuk():
+			_sedang_unggah = false
 			return
-		if g["ok"] and typeof(g["data"].get("save")) == TYPE_DICTIONARY:
-			await _selesaikan_otomatis(g["data"]["save"], int(g["data"].get("version", 0)))
-		else:
-			keadaan_save = "gagal"
-			pesan_save = pesan_galat("save_bentrok")
+		if r["ok"]:
+			_sedang_unggah = false
+			base_version = int(r["data"].get("version", versi + 1))
+			_hash_sinkron = hash_kirim
+			_simpan_sesi()
+			if hash_save(_save_lokal()) != hash_kirim:
+				keadaan_save = "menunggu"
+				pesan_save = ""
+				_kotor_sejak = Time.get_ticks_msec() / 1000.0
+				_hash_dilihat = hash_save(_save_lokal())
+				status_berubah.emit()
+			else:
+				_tersinkron("")
+			return
+		if r["status"] == 409:
+			# Bentrok: perangkat lain menulis duluan. Selesaikan otomatis
+			# diam diam, tetapi percobaan ulang berbackoff dan dibatasi:
+			# dulu jalur ini berputar tanpa jeda selama server terus 409.
+			percobaan_409 += 1
+			if percobaan_409 > MAKS_409:
+				_sedang_unggah = false
+				keadaan_save = "menunggu"
+				pesan_save = pesan_galat("save_bentrok")
+				_coba_lagi_pada = Time.get_ticks_msec() / 1000.0 + JEDA_COBA_LAGI
+				_kotor_sejak = Time.get_ticks_msec() / 1000.0
+				_hash_dilihat = hash_kirim
+				status_berubah.emit()
+				return
+			await get_tree().create_timer(jeda_409(percobaan_409) * skala_jeda_409).timeout
+			if gen != _generasi:
+				return
+			var g := await _minta(HTTPClient.METHOD_GET, "/v1/save", {}, true)
+			if gen != _generasi:
+				return
+			if g["ok"] and typeof(g["data"].get("save")) == TYPE_DICTIONARY:
+				if banding_progres(_save_lokal(), g["data"]["save"]) > 0:
+					versi = int(g["data"].get("version", 0))
+					continue
+				_sedang_unggah = false
+				_pakai_server(g["data"]["save"], int(g["data"].get("version", 0)))
+			else:
+				_sedang_unggah = false
+				keadaan_save = "gagal"
+				pesan_save = pesan_galat("save_bentrok")
+				_coba_lagi_pada = Time.get_ticks_msec() / 1000.0 + JEDA_COBA_LAGI
+				_kotor_sejak = Time.get_ticks_msec() / 1000.0
+				_hash_dilihat = hash_kirim
+				status_berubah.emit()
+			return
+		_sedang_unggah = false
+		if r["status"] == 401:
+			_sesi_mati()
+			return
+		if r["status"] in [413, 422]:
+			keadaan_save = "ditolak"
+			pesan_save = pesan_galat(String(r["error"]))
+			_hash_dilihat = hash_kirim
 			status_berubah.emit()
-		return
-	if r["status"] == 401:
-		_sesi_mati()
-		return
-	if r["status"] in [413, 422]:
-		keadaan_save = "ditolak"
-		pesan_save = pesan_galat(String(r["error"]))
+			return
+		# Gagal jaringan: save lokal utuh, coba lagi sesudah jeda.
+		keadaan_save = "gagal"
+		pesan_save = pesan_galat(String(r["error"])) + " Progresmu tetap tersimpan di HP ini."
+		_coba_lagi_pada = Time.get_ticks_msec() / 1000.0 + JEDA_COBA_LAGI
+		_kotor_sejak = Time.get_ticks_msec() / 1000.0
 		_hash_dilihat = hash_kirim
 		status_berubah.emit()
 		return
-	# Gagal jaringan: save lokal utuh, coba lagi sesudah jeda.
-	keadaan_save = "gagal"
-	pesan_save = pesan_galat(String(r["error"])) + " Progresmu tetap tersimpan di HP ini."
-	_coba_lagi_pada = Time.get_ticks_msec() / 1000.0 + JEDA_COBA_LAGI
-	_kotor_sejak = Time.get_ticks_msec() / 1000.0
-	_hash_dilihat = hash_kirim
-	status_berubah.emit()
 
 # ------------------------------------------------------ menu online lanjutan
 ## Pengumuman satu sumber dari panel admin web haqstudio.my.id. Game

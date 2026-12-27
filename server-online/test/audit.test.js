@@ -119,3 +119,61 @@ test("logout di tengah laga ranked yang sudah mulai tetap kalah", async () => {
   assert.equal(poin1.json.kalah, 1);
   ws1.close(); ws2.close();
 });
+
+test("gabung ruang dan antre paralel tidak dobel walau database lambat", async () => {
+  // Store berkas dengan jeda di cek blokir meniru latensi query
+  // Postgres, tempat jendela balapnya berada di produksi.
+  class Lambat extends FileStore {
+    async listBlocks(id) {
+      await new Promise((r) => setTimeout(r, 60));
+      return super.listBlocks(id);
+    }
+  }
+  const dir = await mkdtemp(join(tmpdir(), "futsal27-audit-lambat-"));
+  const mailer2 = new CaptureMailer();
+  const app2 = await createApp({ port: 0, host: "127.0.0.1",
+    store: new Lambat(join(dir, "db.json")), mailer: mailer2,
+    resendCooldownMs: 0, hasilMinMs: 0 });
+  const addr = await app2.listen();
+  const base2 = `http://127.0.0.1:${addr.port}`;
+  const api2 = async (path, { method = "GET", token, body } = {}) => {
+    const res = await fetch(base2 + path, { method,
+      headers: { "content-type": "application/json",
+        ...(token ? { authorization: "Bearer " + token } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body) });
+    return { status: res.status, json: await res.json().catch(() => null) };
+  };
+  const buat = async (u) => {
+    await api2("/v1/auth/register", { method: "POST",
+      body: { username: u, email: u + "@uji.example", pin: PIN } });
+    const code = [...mailer2.sent].reverse().find((m) => m.to === u + "@uji.example")
+      .text.match(/\b([0-9]{6})\b/)[1];
+    const v = await api2("/v1/auth/verify", { method: "POST",
+      body: { username: u, code } });
+    return v.json.sessionToken;
+  };
+  try {
+    const [a, b, c, d] = await Promise.all(
+      ["lambat_a", "lambat_b", "lambat_c", "lambat_d"].map(buat));
+    const ruang = await api2("/v1/rooms", { method: "POST", token: a });
+    const gabung = await Promise.all([b, c].map((t) =>
+      api2("/v1/rooms/join", { method: "POST", token: t,
+        body: { code: ruang.json.code } })));
+    assert.deepEqual(gabung.map((x) => x.status).sort(), [200, 404],
+      "hanya satu tamu yang masuk ruang");
+    // Antre: b menunggu, c dan d berebut bersamaan.
+    await api2("/v1/casual/queue", { method: "POST", token: b, body: {} });
+    const antre = await Promise.all([c, d].map((t) =>
+      api2("/v1/casual/queue", { method: "POST", token: t, body: {} })));
+    assert.deepEqual(antre.map((x) => x.json.status).sort(),
+      ["berpasangan", "menunggu"], "lawan yang sama tidak diambil dua kali");
+    // Daftar paralel username sama beda huruf: hanya satu akun.
+    const daftar = await Promise.all([0, 1, 2].map((i) =>
+      api2("/v1/auth/register", { method: "POST",
+        body: { username: i % 2 ? "NamaSama" : "namasama",
+          email: `namasama${i}@uji.example`, pin: PIN } })));
+    assert.deepEqual(daftar.map((x) => x.status).sort(), [201, 409, 409]);
+  } finally {
+    await app2.close();
+  }
+});

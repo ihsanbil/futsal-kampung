@@ -91,3 +91,13 @@ CREATE TABLE IF NOT EXISTS feature_rows (
   PRIMARY KEY (kind, id)
 );
 CREATE INDEX IF NOT EXISTS feature_rows_account_idx ON feature_rows(kind, account_id, updated_at DESC);
+
+-- Username dan email unik tanpa peduli huruf besar kecil. UNIQUE biasa
+-- di tabel peka huruf, jadi daftar paralel "Budi" dan "budi" bisa sama
+-- sama masuk dan pencarian lower(username) jadi ambigu. Indeks unik
+-- ini juga melayani pencarian login. Bila migrasi ini gagal di
+-- produksi, berarti sudah ada duplikat beda huruf yang harus
+-- dibersihkan manual dulu.
+CREATE UNIQUE INDEX IF NOT EXISTS accounts_username_lower_uidx ON accounts(lower(username));
+CREATE UNIQUE INDEX IF NOT EXISTS accounts_email_lower_uidx ON accounts(lower(email));
+CREATE INDEX IF NOT EXISTS ranked_points_platform_idx ON ranked_points(platform, points DESC);

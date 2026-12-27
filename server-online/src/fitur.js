@@ -571,8 +571,15 @@ async function tanganiFiturDalam(ctx, req, res, url) {
     const lama = account.username;
     await store.putFeature({ kind: "username_reserve", id: lama.toLowerCase(),
       accountId: account.id, data: { sampai: kini + jeda }, updatedAt: kini });
-    await store.updateAccount(account.id,
-      { username: baru, usernameChangedAt: kini });
+    try {
+      await store.updateAccount(account.id,
+        { username: baru, usernameChangedAt: kini });
+    } catch (e) {
+      // Balapan ganti atau daftar username yang sama: indeks unik
+      // Postgres menolak, jawab bentrok bukan galat server.
+      if (e && e.code === "23505") return fail(res, 409, "username_dipakai");
+      throw e;
+    }
     return send(res, 200, { ok: true, username: baru, usernameLama: lama,
       lamaDicadangkanSampai: kini + jeda });
   }

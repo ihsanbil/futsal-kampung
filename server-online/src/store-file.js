@@ -39,8 +39,11 @@ export class FileStore {
     return this.data.accounts.find((a) => a.id === id) || null;
   }
   async createAccount(a) {
-    if (await this.getAccountByUsername(a.username)) return null;
-    if (await this.getAccountByEmail(a.email)) return null;
+    // Cek dan sisip sinkron tanpa await di tengah: daftar paralel
+    // username atau email yang sama tidak bisa sama sama lolos.
+    if (this.data.accounts.some((x) =>
+      x.username.toLowerCase() === a.username.toLowerCase() || x.email === a.email))
+      return null;
     this.data.accounts.push(a);
     await this.persist();
     return a;

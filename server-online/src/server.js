@@ -311,6 +311,11 @@ export async function createApp(overrides = {}) {
   const chatState = new Map(); // accountId -> laju, pengulangan, pelanggaran
   const blockCache = new Map(); // accountId -> Set id yang diblokirnya
   const roomInvites = new Map(); // id -> undangan ruang, hanya di memori
+  // Operasi ruang dan antrean cek-lalu-ubah dengan await di tengah
+  // (cek blokir ke database): tanpa serial, dua gabung bersamaan bisa
+  // sama sama lolos cek ruang kosong dan dua antre bisa mengambil
+  // lawan yang sama. Satu antrean serial untuk semuanya.
+  let antreRuang = Promise.resolve();
   const friendHistory = new Map(); // kunci pasangan -> pesan teman terakhir
   // Ranked dipisah per platform, aturan tetap IHSAN: PC hanya ketemu PC,
   // mobile hanya ketemu mobile. Antreannya dua, tidak pernah dicampur.
@@ -872,6 +877,14 @@ export async function createApp(overrides = {}) {
     catch { return fail(res, 400, "permintaan_tidak_sah"); }
     const path = url.pathname;
     const method = req.method;
+    if (method === "POST" && !req._serialRuang &&
+        ["/v1/rooms", "/v1/rooms/join", "/v1/rooms/invite/respond",
+         "/v1/casual/queue", "/v1/ranked/queue"].includes(path)) {
+      req._serialRuang = true;
+      const jalan = antreRuang.then(() => handle(req, res));
+      antreRuang = jalan.catch(() => {});
+      return jalan;
+    }
     try {
       if (method === "GET" && path === "/healthz") return send(res, 200, { ok: true });
 

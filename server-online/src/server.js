@@ -93,6 +93,14 @@ export const DEFAULTS = {
   sweepIntervalMs: 60 * 1000, // sapu peta memori yang kedaluwarsa
   hasilMinMs: 60 * 1000, // laga online minimal semenit sebelum hasil sah
   antreTtlMs: 2 * 60 * 1000, // antrean tanpa kabar dianggap pergi
+  // Anti win-trading akun sendiri: hanya sekian laga ranked pertama
+  // melawan lawan yang sama dalam jendela bergulir ini yang mengubah
+  // poin. Laga berikutnya tetap tercatat, tetapi poin dua pemain
+  // tidak berubah, jadi menang bergantian atau seri berulang melawan
+  // akun kedua sendiri tidak bisa memanen poin. Satu laga sah dan
+  // tanding ulang wajar tidak tersentuh batas ini.
+  rankedSameOpponentMaxMatches: 3,
+  rankedSameOpponentWindowMs: 24 * 3600 * 1000,
 };
 
 // Username bebas: nama sendiri apa adanya boleh, spasi, huruf besar
@@ -824,24 +832,44 @@ export async function createApp(overrides = {}) {
         info.selesai = false;
         throw e;
       }
-      const poinDelta = [];
-      for (const id of info.pemain) {
-        const lama = await store.getRanked(id, info.platform);
-        const row = lama || { accountId: id, platform: info.platform, points: 1000,
-          wins: 0, losses: 0, draws: 0, updatedAt: Date.now() };
-        if (pemenangId === null) { row.points += 5; row.draws++; poinDelta.push(5); }
-        else if (id === pemenangId) { row.points += 25; row.wins++; poinDelta.push(25); }
-        else { const sebelum = row.points; row.points = Math.max(0, row.points - 20); row.losses++; poinDelta.push(row.points - sebelum); }
-        row.updatedAt = Date.now();
-        await store.putRanked(row);
-      }
       const pemain = [];
       for (const id of info.pemain) {
         const a = await store.getAccountById(id);
         pemain.push({ id, username: a ? a.username : "", platform: info.platform });
       }
+      // Batas lawan yang sama dihitung dari riwayat ranked pasangan
+      // ini di platform yang sama dalam jendela bergulir. Riwayat lama
+      // sebelum lawanId dicatat dikenali dari username lawan. Fungsi
+      // ini serial lewat kunciMusim, jadi hitungan tidak balapan antar
+      // hasil ranked dalam satu proses server.
+      const sejak = Date.now() - cfg.rankedSameOpponentWindowMs;
+      const riwayatPasangan = (await store.listFeaturesSince(
+        "history", info.pemain[0], sejak)).filter((r) => r.data &&
+        r.data.mode === "ranked" && r.data.platform === info.platform &&
+        (r.data.lawanId === info.pemain[1] ||
+          (!r.data.lawanId && r.data.lawan === pemain[1].username)));
+      const poinDibatasi =
+        riwayatPasangan.length >= cfg.rankedSameOpponentMaxMatches;
+      const poinDelta = [];
+      for (const id of info.pemain) {
+        const lama = await store.getRanked(id, info.platform);
+        const row = lama || { accountId: id, platform: info.platform, points: 1000,
+          wins: 0, losses: 0, draws: 0, updatedAt: Date.now() };
+        // Menang, kalah, dan seri tetap tercatat apa adanya; yang
+        // dibatasi hanya perubahan poinnya, simetris untuk dua pemain,
+        // supaya tidak ada arah panen yang tersisa sesudah batas.
+        if (pemenangId === null) row.draws++;
+        else if (id === pemenangId) row.wins++;
+        else row.losses++;
+        if (poinDibatasi) poinDelta.push(0);
+        else if (pemenangId === null) { row.points += 5; poinDelta.push(5); }
+        else if (id === pemenangId) { row.points += 25; poinDelta.push(25); }
+        else { const sebelum = row.points; row.points = Math.max(0, row.points - 20); poinDelta.push(row.points - sebelum); }
+        row.updatedAt = Date.now();
+        await store.putRanked(row);
+      }
       await catatRiwayat(store, { code, mode: "ranked", pemain,
-        skor: info.skor || null, pemenangId, poin: poinDelta });
+        skor: info.skor || null, pemenangId, poin: poinDelta, poinDibatasi });
       return true;
     });
   }

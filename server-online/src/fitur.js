@@ -121,7 +121,7 @@ export function pastikanSnapshotMusim(store, tingkatRanked, kini = Date.now()) {
   return kunciMusim(() => snapshotMusimBilaSelesai(store, tingkatRanked, kini));
 }
 
-export async function catatRiwayat(store, { code, mode, pemain, skor, pemenangId, poin }) {
+export async function catatRiwayat(store, { code, mode, pemain, skor, pemenangId, poin, poinDibatasi }) {
   // pemain: [{id, username, platform}], skor sejajar urutan pemain.
   const kini = Date.now();
   for (let i = 0; i < pemain.length; i++) {
@@ -133,11 +133,23 @@ export async function catatRiwayat(store, { code, mode, pemain, skor, pemenangId
     await store.putFeature({ kind: "history",
       id: code + ":" + saya.id + ":" + kini + ":" + idBaru(),
       accountId: saya.id, updatedAt: kini,
-      data: { code, mode, lawan: lawan.username, platformLawan: lawan.platform,
+      // lawanId hanya untuk hitungan server (batas lawan yang sama);
+      // username bisa berganti, id tidak. Id ini dibuang dari semua
+      // jawaban ke pemain dan panel admin lewat riwayatPublik.
+      data: { code, mode, lawan: lawan.username, lawanId: lawan.id,
+        platformLawan: lawan.platform,
         platform: saya.platform, skorSaya: skor ? skor[i] : null,
         skorLawan: skor ? skor[1 - i] : null, hasil,
-        poin: poin ? poin[i] : 0, waktu: kini } });
+        poin: poin ? poin[i] : 0,
+        ...(poinDibatasi ? { poinDibatasi: true } : {}),
+        waktu: kini } });
   }
+}
+
+// Bentuk riwayat yang boleh keluar server: tanpa id akun lawan.
+export function riwayatPublik(data) {
+  const { lawanId, ...sisa } = data || {};
+  return sisa;
 }
 
 // Koin hadiah dan gacha diubah di save awan oleh server, bukan dipercaya
@@ -199,7 +211,7 @@ async function tanganiFiturDalam(ctx, req, res, url) {
         papan[plat] = baris.sort((x, y) => y.poin - x.poin).slice(0, 50);
       }
       const riwayat = (await store.listFeatures("history", null, 100))
-        .map((r) => ({ ...r.data }));
+        .map((r) => riwayatPublik(r.data));
       return send(res, 200, { ok: true, pemainOnline: pemainOnline(),
         akunTerdaftar: await store.countAccounts(), leaderboard: papan,
         riwayat, musim: await musimKini(store, kini),
@@ -308,7 +320,7 @@ async function tanganiFiturDalam(ctx, req, res, url) {
   // ---------------------------------------------------------- pemain
   if (method === "GET" && path === "/v1/history") {
     const riwayat = (await store.listFeatures("history", account.id, 50))
-      .map((r) => r.data);
+      .map((r) => riwayatPublik(r.data));
     return send(res, 200, { ok: true, riwayat });
   }
   if (method === "POST" && path === "/v1/matches/result") {
@@ -568,7 +580,8 @@ async function tanganiFiturDalam(ctx, req, res, url) {
       statistik: await statistik(store, account.id),
       ranked: { mobile: await profilRanked(account.id, "mobile"),
         pc: await profilRanked(account.id, "pc") },
-      riwayat: (await store.listFeatures("history", account.id)).map((r) => r.data),
+      riwayat: (await store.listFeatures("history", account.id))
+        .map((r) => riwayatPublik(r.data)),
       hadiah: (await store.listFeatures("reward", account.id)).map((r) => r.data),
       saveVersi: save ? save.version : 0, save: save ? save.save : null };
     const terkirim = await mailer.send({ to: account.email,

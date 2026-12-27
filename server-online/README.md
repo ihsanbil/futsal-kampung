@@ -318,6 +318,16 @@ lawan acak santai boleh lintas platform tanpa poin. `POST
 tingkat akun di platform sesi, `POST /v1/ranked/result` dengan
 `{"code","pemenang"}` dan poin hanya berubah bila dua pemain melaporkan
 pemenang yang sama. Putus sesudah laga ranked mulai berarti kalah.
+Anti win-trading akun sendiri: hanya 3 laga ranked pertama melawan
+lawan yang sama di platform yang sama dalam 24 jam bergulir yang
+mengubah poin. Laga berikutnya melawan lawan itu tetap tercatat
+menang, kalah, atau seri di riwayat dengan penanda `poinDibatasi`,
+tetapi poin dua pemain tidak berubah, jadi menang bergantian dan seri
+berulang melawan akun kedua sendiri tidak memanen poin. Melawan pemain
+lain tetap berpoin penuh. Batas jujurnya: banyak akun kedua yang
+berbeda tetap bisa memberi poin masing masing sampai batas per lawan,
+karena server tidak bisa membuktikan dua akun dimiliki orang yang sama
+tanpa data perangkat atau pembayaran.
 
 
 ## Catatan audit server 27 Desember 2026

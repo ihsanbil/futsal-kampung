@@ -93,6 +93,7 @@ var jurus := []              # yang sedang dipasang
 var klub := {}               # riwayat, rekor, piala: lihat klub.gd
 var bintang := {}            # "0".."29" -> bitmask 0b001..0b111, bit k = bintang syarat ke-k
 var legenda := {}            # karier satu pemain: lihat legenda.gd
+var awal_selesai := false    # onboarding buat tim dan pemain sudah selesai
 
 func _ready() -> void:
 	muat()
@@ -144,6 +145,33 @@ static func kode_dari(nama: String) -> String:
 	if words.size() == 1:
 		return _konsonan(String(words[0]), 3)
 	return _konsonan(String(words[0]), 2) + String(words[words.size() - 1]).substr(0, 1).to_upper()
+
+## Saringan nama tim dan pemain onboarding: kata kasar dan variasinya
+## (leet sederhana, huruf berulang, pemisah antar huruf) ditolak.
+const NAMA_KASAR := ["anjing", "bangsat", "bajingan", "brengsek", "keparat", "sialan", "kampret", "kontol", "memek", "ngentot", "jancok", "jancuk", "sundal", "pelacur", "lonte", "bokep", "porno", "goblok", "tolol", "idiot", "bego", "monyet", "babi", "taik", "asu", "fuck", "shit", "bitch", "bastard", "dick", "pussy"]
+static func nama_ditolak(nama: String) -> bool:
+	var leet := {"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s", "!": "i"}
+	var bersih := ""
+	for c in nama.to_lower():
+		var h: String = leet.get(c, c)
+		if bersih == "" or bersih[bersih.length() - 1] != h:
+			bersih += h
+	var kata: Array = []
+	for k in bersih.split(" ", false):
+		var t := ""
+		for c in k:
+			if (c >= "a" and c <= "z") or (c >= "0" and c <= "9"):
+				t += c
+		if t != "":
+			kata.append(t)
+	var gabung := "".join(kata)
+	for kasar in NAMA_KASAR:
+		if kasar.length() >= 5 and gabung.contains(kasar):
+			return true
+		for k in kata:
+			if k == kasar or (kasar.length() >= 4 and k.begins_with(kasar)):
+				return true
+	return false
 
 func lawan(tingkat: int, i: int, rng: RandomNumberGenerator) -> Dictionary:
 	tingkat = clampi(tingkat, 1, TINGKAT.size())
@@ -589,7 +617,7 @@ func hasil_latihan(jenis: String, skor: int, sulit: int) -> Dictionary:
 func isi_simpan() -> Dictionary:
 	return {"versi": VERSI_FORMAT, "tim": tim, "koin": koin, "karier": karier, "misi": misi, "rekor": rekor,
 		"warna_terbuka": warna_terbuka, "tingkat_terbuka": tingkat_terbuka, "juara": juara,
-		"level": level, "xp": xp, "runtun": runtun, "jurus": jurus, "bintang": bintang, "klub": klub, "legenda": legenda}
+		"level": level, "xp": xp, "runtun": runtun, "jurus": jurus, "bintang": bintang, "klub": klub, "legenda": legenda, "awal": awal_selesai}
 
 ## Simpan lewat berkas sementara dan cadangan, lihat simpan_aman.gd.
 ## Jalur bisa diganti hanya untuk tes, supaya simpanan asli tidak tersentuh.
@@ -1063,7 +1091,29 @@ func muat(path := PATH) -> bool:
 			var mask: int = (int(nilai) & 0b111) if versi >= 2 else (1 << clampi(int(nilai), 0, 3)) - 1
 			if mask != 0:
 				bintang[String(k)] = mask
+	awal_selesai = _benar(d.get("awal"), false)
+	if not awal_selesai and _pemain_lama(d):
+		awal_selesai = true      # tim dan pemain lama sudah ada: jangan diarahkan ulang
 	return true
+
+## Save lama dari sebelum onboarding ada: ada karier pemain, kemajuan
+## nyata, atau nama tim yang sudah diganti dari bawaan. Save baru yang
+## baru dibuatkan tim bawaan tidak dihitung pemain lama.
+func _pemain_lama(d: Dictionary) -> bool:
+	if not legenda.is_empty():
+		return true
+	if koin > 0 or level > 1 or xp > 0 or not juara.is_empty() or not bintang.is_empty():
+		return true
+	if String(tim.get("nama", "")) not in ["", "Kampung Merah"]:
+		return true
+	var k: Dictionary = karier
+	if int(k.get("tingkat", 1)) > 1 or String(k.get("fase", "grup")) != "grup":
+		return true
+	if k.get("laga") is Array:
+		for l in k["laga"]:
+			if l is Dictionary and l.get("skor") != null:
+				return true
+	return false
 
 ## Dandanan bawaan tim kamu, urut peran: Joko kiper, Cecep bek, Budi gelandang, Ujang sayap, Asep penyerang.
 const TAMPIL_KAMU := [

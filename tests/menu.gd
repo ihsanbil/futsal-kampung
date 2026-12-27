@@ -18,6 +18,7 @@ func _ready() -> void:
 	_contoh()
 	var app = App.new()
 	add_child(app)
+	Data.awal_selesai = true      # foto menu pemain lama, onboarding sudah selesai
 	app.mode = "offline"      # foto layar lama seperti sesudah memilih Mode Offline
 	var datar := OS.get_environment("DATAR") != ""      # tanpa latar 3D: jauh lebih cepat
 	get_viewport().disable_3d = true
@@ -134,6 +135,16 @@ func _ready() -> void:
 				app._ranked["hadiah_musim"] = 1000
 				app._ranked["bisa_klaim_musim"] = false
 				app.show_screen("ranked")
+		elif a[0] == "mulai":
+			Data.awal_selesai = false
+			app.mode = "offline"
+			var Mulai = App.LAYAR["mulai"]
+			Mulai._langkah = int(a[1]) if a.size() > 1 else 0
+			Mulai._tim = Data.tim.duplicate(true)
+			Mulai._tim["nama"] = "Garuda Gang"
+			Mulai._tim["kode"] = "GRG"
+			Mulai._pemain = {"nama": "Rangga", "nomor": 10, "posisi": 4, "mampu": preload("res://scripts/legenda.gd").calon(4)["mampu"], "bawaan": {"kaki": 0}, "tampil": {"muka": 4, "kulit": 4, "rambut": 1, "warna_rambut": 1, "jambang": 0}}
+			app.show_screen("mulai")
 		elif a[0] == "awal":
 			app.show_screen("awal")
 			if OS.get_environment("UPDATE") != "":

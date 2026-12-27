@@ -36,7 +36,7 @@ const Skuad = preload("res://scripts/skuad.gd")
 const LAYAR := {"awal": preload("res://scripts/layar/awal.gd"), "jalan": preload("res://scripts/layar/jalan.gd"), "beranda": preload("res://scripts/layar/beranda.gd"), "vs": preload("res://scripts/layar/vs.gd"), "susunan": preload("res://scripts/layar/susunan.gd"),
 	"karier": preload("res://scripts/layar/turnamen.gd"), "latihan": preload("res://scripts/layar/latihan.gd"), "transfer": preload("res://scripts/layar/transfer.gd"), "toko": preload("res://scripts/layar/toko.gd"), "mabar": preload("res://scripts/layar/mabar.gd"), "ranked": preload("res://scripts/layar/ranked.gd"), "akun": preload("res://scripts/layar/akun.gd"), "lemari": preload("res://scripts/layar/lemari.gd"), "legenda": preload("res://scripts/layar/legenda.gd"), "legenda_baru": preload("res://scripts/layar/legenda_baru.gd"), "tim": preload("res://scripts/layar/tim.gd"), "orang": preload("res://scripts/layar/orang.gd"),
 	"atur": preload("res://scripts/layar/atur.gd"), "kontrol": preload("res://scripts/layar/kontrol.gd"),
-	"stik": preload("res://scripts/layar/stik.gd"), "kenal": preload("res://scripts/layar/kenal.gd"), "grafis": preload("res://scripts/layar/grafis.gd"), "bunyi": preload("res://scripts/layar/bunyi.gd"), "bantuan": preload("res://scripts/layar/bantuan.gd"), "pusat": preload("res://scripts/layar/pusat.gd"), "akses": preload("res://scripts/layar/akses.gd")}
+	"stik": preload("res://scripts/layar/stik.gd"), "kenal": preload("res://scripts/layar/kenal.gd"), "grafis": preload("res://scripts/layar/grafis.gd"), "bunyi": preload("res://scripts/layar/bunyi.gd"), "bantuan": preload("res://scripts/layar/bantuan.gd"), "pusat": preload("res://scripts/layar/pusat.gd"), "akses": preload("res://scripts/layar/akses.gd"), "mulai": preload("res://scripts/layar/mulai.gd")}
 const TAB_ATUR := ["Permainan", "Tombol", "Stik", "Grafis", "Suara", "Bantuan", "Aksesibilitas"]
 var stik_menunggu := ""      # fungsi stik yang sedang menunggu tombol barunya
 
@@ -124,8 +124,11 @@ func _ready() -> void:
 		elif _match == null:
 			toast("Sesi akun berakhir. Masuk lagi dari Akun online."))
 	Online.save_dimuat.connect(func() -> void:
-		if _match == null and _last_screen in ["beranda", "akun"]:
-			_segarkan())
+		if _match == null and _last_screen in ["beranda", "akun", "mulai"]:
+			if _last_screen == "mulai" and Data.awal_selesai:
+				show_screen("beranda")
+			else:
+				_segarkan())
 	Pad.kembali.connect(func() -> void:
 		if _match != null or _last_screen != "beranda":      # B di beranda tidak menutup game
 			_mundur())
@@ -170,6 +173,14 @@ func _mundur() -> void:
 			_akun["langkah"] = "masuk"
 			_akun["pesan"] = ""
 			show_screen("akun")
+		else:
+			mode = ""
+			show_screen("awal")
+	elif _last_screen == "mulai":
+		var Mulai = LAYAR["mulai"]
+		if int(Mulai._langkah) > 0:
+			Mulai._langkah = int(Mulai._langkah) - 1
+			show_screen("mulai")
 		else:
 			mode = ""
 			show_screen("awal")
@@ -345,6 +356,8 @@ func show_screen(n: String) -> void:
 		if String(_akun.get("langkah", "masuk")) == "profil":
 			_akun["langkah"] = "masuk"
 		n = "akun"
+	if mode != "" and not Data.awal_selesai and n not in ["awal", "akun", "mulai"]:
+		n = "mulai"      # pemain baru: buat tim dan pemain dulu, sesudah itu tidak ditanya lagi
 	Chat.bilah_tampil(n == "beranda" and mode == "online")
 	get_tree().paused = false
 	if n != "mabar":

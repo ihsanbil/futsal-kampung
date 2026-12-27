@@ -55,6 +55,8 @@ func _ready() -> void:
 func _tes_mode_awal() -> bool:
 	var username_lama := Online.username
 	var token_lama := Online._token
+	var awal_lama := Data.awal_selesai
+	Data.awal_selesai = true      # pemain lama: tidak diarahkan onboarding lagi
 	Online.username = ""
 	Online._token = ""
 	_app.mode = ""
@@ -87,7 +89,34 @@ func _tes_mode_awal() -> bool:
 	Online.username = username_lama
 	Online._token = token_lama
 	_app.pilih_offline()
-	print("TES: pilihan awal Offline langsung beranda, Online wajib masuk, sesi tersimpan langsung lanjut")
+	# Pemain baru: sesudah memilih mode diarahkan buat tim dan pemain dulu.
+	Data.awal_selesai = false
+	_app.mode = ""
+	_app.show_screen("awal")
+	_app.pilih_offline()
+	if _app._last_screen != "mulai":
+		_gagal("pemain baru tidak diarahkan onboarding buat tim dan pemain")
+		return false
+	var Mulai = App.LAYAR["mulai"]
+	Mulai._langkah = 0
+	Mulai._tim = Data.tim.duplicate(true)
+	Mulai._tim["nama"] = "Anjing FC"
+	Mulai._pemain = {"nama": "Rangga", "nomor": 10, "posisi": 4, "tampil": {"muka": 4, "kulit": 4, "rambut": 1}}
+	if Mulai.selesaikan() or not Data.nama_ditolak("4nj1ng") or Data.nama_ditolak("Garuda Muda"):
+		_gagal("saringan nama onboarding tidak menolak kata kasar")
+		return false
+	Mulai._tim["nama"] = "Garuda Gang"
+	if not Mulai.selesaikan() or not Data.awal_selesai or String(Data.tim["nama"]) != "Garuda Gang" \
+			or not preload("res://scripts/legenda.gd").ada() \
+			or String(Data.tim["pemain"][4]["nama"]) != "Rangga":
+		_gagal("onboarding tidak menyimpan tim dan pemain")
+		return false
+	_app.show_screen("beranda")
+	if _app._last_screen != "beranda":
+		_gagal("sesudah onboarding tidak langsung beranda")
+		return false
+	Data.awal_selesai = awal_lama
+	print("TES: pilihan awal Offline langsung beranda, Online wajib masuk, sesi tersimpan langsung lanjut, pemain baru onboarding dulu")
 	return true
 
 ## Kecepatan permainan ala PES: pengali tiap tingkat, jam laga tetap normal, mabar dipaksa normal.

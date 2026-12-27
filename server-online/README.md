@@ -125,7 +125,7 @@ Aturan akun dan save:
 - Save maksimal 64 KiB JSON. Kunci atas hanya yang dikenal game: `versi`,
   `tim`, `koin`, `karier`, `misi`, `rekor`, `warna_terbuka`,
   `tingkat_terbuka`, `juara`, `level`, `xp`, `runtun`, `jurus`, `bintang`,
-  `klub`, `legenda`, `pengaturan`, `liga`, `koleksi`. Angka, teks, daftar,
+  `klub`, `legenda`, `pengaturan`, `liga`, `koleksi`, `awal`. Angka, teks, daftar,
   dan kedalaman dibatasi. `koin` 0 sampai 10.000.000, save pertama maksimal
   100.000 koin, kenaikan koin per kiriman maksimal 5.000.
 - Bentrok dua perangkat: klien mengirim `baseVersion` versi terakhir yang

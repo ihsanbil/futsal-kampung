@@ -206,6 +206,7 @@ func _papan(r: Dictionary) -> void:
 	v.add_child(garis())
 	var papan: Array = r.get("papan", [])
 	var saya: Dictionary = r.get("saya", {})
+	var strip: Control = _strip_saya(r, saya) if not saya.is_empty() else null
 	if papan.is_empty():
 		var tengah := kolom(12)
 		tengah.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -221,17 +222,42 @@ func _papan(r: Dictionary) -> void:
 		var gulung := ScrollContainer.new()
 		gulung.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		gulung.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		# Bilah gulir kunyit yang jelas: penanda masih ada baris di bawah.
+		var bilah := gulung.get_v_scroll_bar()
+		bilah.custom_minimum_size.x = 10.0
+		var bilah_gaya := StyleBoxFlat.new()
+		bilah_gaya.bg_color = Color(UI.KUNYIT, 0.75)
+		bilah_gaya.set_corner_radius_all(5)
+		bilah.add_theme_stylebox_override("grabber", bilah_gaya)
+		bilah.add_theme_stylebox_override("grabber_highlight", bilah_gaya)
+		bilah.add_theme_stylebox_override("grabber_pressed", bilah_gaya)
+		var rel_gaya := StyleBoxFlat.new()
+		rel_gaya.bg_color = Color(1, 1, 1, 0.07)
+		rel_gaya.set_corner_radius_all(5)
+		bilah.add_theme_stylebox_override("scroll", rel_gaya)
 		v.add_child(gulung)
+		# Jalur 14px di kanan khusus bilah gulir, baris tidak menutupinya.
+		var wadah := baris(0)
+		wadah.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		gulung.add_child(wadah)
 		var daftar := kolom(8)
 		daftar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		gulung.add_child(daftar)
-		# Baris dipertinggi mengisi papan bila pemainnya sedikit.
-		var tersedia := (bawah - ATAS) - 170.0 - (86.0 if not saya.is_empty() else 0.0)
-		var baris_h := clampf((tersedia - 8.0 * (papan.size() - 1)) / papan.size(), 66.0, 94.0)
+		wadah.add_child(daftar)
+		wadah.add_child(sela(14.0, 0.0))
+		# Tinggi baris dihitung dari ruang gulir sebenarnya (panel dikurangi
+		# padding, kepala, garis, jarak, dan strip Peringkatku), supaya
+		# baris yang terlihat selalu utuh, tidak ada yang terpotong strip.
+		var strip_h := strip.get_combined_minimum_size().y if strip != null else 0.0
+		var tersedia := (bawah - ATAS) - 28.0 - kepala_baris.get_combined_minimum_size().y \
+			- 1.0 - 10.0 * (3.0 if not saya.is_empty() else 2.0) - strip_h
+		var n := papan.size()
+		var terlihat := clampi(int((tersedia + 8.0) / 64.0), 1, n)
+		var baris_h := clampf((tersedia - 8.0 * (terlihat - 1)) / terlihat, 56.0, 94.0)
 		for baris_data in papan:
 			daftar.add_child(_baris(baris_data, lebar - 70.0, baris_h))
-	if not saya.is_empty():
-		v.add_child(_strip_saya(r, saya))
+		daftar.add_child(sela(0.0, 4.0))
+	if strip != null:
+		v.add_child(strip)
 
 ## Tombol pilihan papan HP dan PC, aktif berwarna kunyit menyala.
 func _segmen(teks: String, ikon: String, aktif: bool, tekan: Callable) -> Button:
@@ -302,21 +328,22 @@ func _baris(d: Dictionary, lebar: float, tinggi := 66.0) -> Control:
 		"tepi": UI.EMAS if saya else Color(UI.GARIS, 0.35),
 		"tebal": 2.0 if saya else 1.0, "pijar": 4.0 if saya else 0.0,
 		"atas": Color(UI.EMAS.darkened(0.72), 0.92) if saya else Color(1, 1, 1, 0.05),
-		"bawah": Color(0.02, 0.05, 0.09, 0.92)}).isian(14, 9))
+		"bawah": Color(0.02, 0.05, 0.09, 0.92)}).isian(14, 6))
 	p.custom_minimum_size = Vector2(lebar, tinggi)
 	var b := baris(12)
 	p.add_child(b)
 	# Badge peringkat: emas, perak, perunggu untuk tiga teratas.
-	var badge := _lingkaran(warna_badge, "", 46.0)
+	var badge_d := clampf(tinggi - 16.0, 40.0, 46.0)
+	var badge := _lingkaran(warna_badge, "", badge_d)
 	var no := tulisan(str(peringkat), 21, UI.TINTA if peringkat <= 3 else UI.KAIN, true)
 	no.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	no.position = Vector2(0, 9)
-	no.size = Vector2(46, 28)
+	no.position = Vector2(0, (badge_d - 28.0) * 0.5)
+	no.size = Vector2(badge_d, 28)
 	badge.add_child(no)
 	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.add_child(badge)
 	var plat_ikon := _lingkaran(UI.KUNYIT if String(d.get("platform", "")) == "mobile" else UI.LANGIT,
-		Online.ikon_platform(String(d.get("platform", ""))) if Online.ikon_platform(String(d.get("platform", ""))) != "" else "hp", 42.0)
+		Online.ikon_platform(String(d.get("platform", ""))) if Online.ikon_platform(String(d.get("platform", ""))) != "" else "hp", badge_d - 4.0)
 	plat_ikon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.add_child(plat_ikon)
 	var v := kolom(0)

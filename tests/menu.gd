@@ -125,7 +125,10 @@ func _ready() -> void:
 						{"peringkat": 2, "username": "sinta_fc", "platform": "mobile", "poin": 1165, "tingkat": "Kampung", "menang": 10, "kalah": 4, "seri": 0, "saya": false},
 						{"peringkat": 3, "username": "bima_11", "platform": "mobile", "poin": 1100, "tingkat": "Kampung", "menang": 7, "kalah": 3, "seri": 2, "saya": false},
 						{"peringkat": 4, "username": "pemain_a", "platform": "mobile", "poin": 1075, "tingkat": "Kampung", "menang": 5, "kalah": 2, "seri": 1, "saya": true},
-						{"peringkat": 5, "username": "dodi_rt05", "platform": "mobile", "poin": 1020, "tingkat": "Gang", "menang": 3, "kalah": 2, "seri": 0, "saya": false}]}
+						{"peringkat": 5, "username": "dodi_rt05", "platform": "mobile", "poin": 1020, "tingkat": "Gang", "menang": 3, "kalah": 2, "seri": 0, "saya": false},
+						{"peringkat": 6, "username": "kapten_rt", "platform": "mobile", "poin": 985, "tingkat": "Gang", "menang": 2, "kalah": 2, "seri": 1, "saya": false},
+						{"peringkat": 7, "username": "sari_fc", "platform": "mobile", "poin": 950, "tingkat": "Gang", "menang": 2, "kalah": 3, "seri": 0, "saya": false},
+						{"peringkat": 8, "username": "bimo_gang", "platform": "mobile", "poin": 915, "tingkat": "Gang", "menang": 1, "kalah": 3, "seri": 1, "saya": false}]}
 			load("res://scripts/layar/beranda.gd").set("kelompok", OS.get_environment("KELOMPOK"))
 			app.show_screen("beranda" if a[0] == "berandaonline" else "ranked")
 			if a[0] == "ranked":

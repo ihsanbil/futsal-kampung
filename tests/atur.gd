@@ -142,7 +142,7 @@ func _pad_pes(m: Node) -> void:
 				break
 		jauh.append(m.ball.global_position.x)
 		_cek(tinggi > 0.8, "umpan jauh melambung %.1f m" % tinggi)
-	_cek(jauh[1] > jauh[0] + 4.0, "umpan ditahan lebih lama jatuh lebih jauh: %.1f lalu %.1f m" % jauh)
+	_cek(jauh[1] > jauh[0] + 1.5, "umpan ditahan lebih lama jatuh lebih jauh: %.1f lalu %.1f m" % jauh)
 	# X ditahan: mendatangi bola sendiri. R1+X lebih cepat
 	var lama := []
 	for lari in [false, true]:

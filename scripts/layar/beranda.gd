@@ -244,8 +244,11 @@ func _panel_kelompok(nama: String) -> void:
 	for i in pilihan.size():
 		var it: Array = pilihan[i]
 		var c: Color = warna[i % warna.size()]
-		var geser_tengah := (lebar + 14.0) * 0.5 if pilihan.size() % 2 == 1 and i == pilihan.size() - 1 else 0.0
-		var r := Rect2(TEPI + geser_tengah + (i % kolom_n) * (lebar + 14.0), atas + int(i / kolom_n) * (tinggi + 14.0), lebar, tinggi)
+		# Kartu terakhir yang sendirian di baris bawah melebar penuh
+		# selebar dua kolom, supaya tidak ada lubang kosong kiri-kanan.
+		var sendiri := pilihan.size() % 2 == 1 and i == pilihan.size() - 1
+		var lebar_kartu := lebar * 2.0 + 14.0 if sendiri else lebar
+		var r := Rect2(TEPI + (i % kolom_n) * (lebar + 14.0), atas + int(i / kolom_n) * (tinggi + 14.0), lebar_kartu, tinggi)
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_to_group("pilihan")
@@ -278,19 +281,19 @@ func _panel_kelompok(nama: String) -> void:
 		var panah := UI.icon("terobos", 26, Color(c, 0.85))
 		panah.size = Vector2(26, 26)
 		panah.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		panah.position = Vector2(lebar - 44.0, (tinggi - 26.0) * 0.5)
+		panah.position = Vector2(lebar_kartu - 44.0, (tinggi - 26.0) * 0.5)
 		b.add_child(panah)
 		var t := tulisan(String(it[1]), 23, UI.KAIN, true)
 		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var tx := 20.0 + d_ikon + 16.0
 		t.position = Vector2(tx, tinggi * 0.5 - 38.0)
-		t.size = Vector2(lebar - tx - 54.0, 34)
+		t.size = Vector2(lebar_kartu - tx - 54.0, 34)
 		t.clip_text = true
 		b.add_child(t)
 		var sub := paragraf(String(it[2]), 16, UI.SAMAR)
 		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		sub.position = Vector2(tx, tinggi * 0.5 - 2.0)
-		sub.size = Vector2(lebar - tx - 54.0, 44)
+		sub.size = Vector2(lebar_kartu - tx - 54.0, 44)
 		b.add_child(sub)
 		var tekan: Callable = it[3]
 		b.pressed.connect(func() -> void:

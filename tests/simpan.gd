@@ -88,6 +88,14 @@ func _tes_data() -> void:
 	_cek(Data.simpan(DATA_PATH), "simpan kedua berhasil")
 	_cek(int(_json(DATA_PATH + ".cadangan").get("koin", 0)) == 12345, "cadangan berisi simpanan baik terakhir")
 
+	# simpan lagi tanpa perubahan (pindah layar, resize) tidak menulis
+	# ulang berkas dan tidak memutar cadangan: revisi tetap, cadangan
+	# tetap simpanan sebelumnya, bukan salinan isi sekarang
+	var revisi_lama := Data.revisi
+	_cek(Data.simpan(DATA_PATH) and Data.revisi == revisi_lama
+		and int(_json(DATA_PATH + ".cadangan").get("koin", 0)) == 12345,
+		"simpan tanpa perubahan tidak menulis ulang dan cadangan tidak berputar")
+
 	# berkas utama rusak: dipulihkan dari cadangan, yang rusak diamankan
 	_tulis(DATA_PATH, RUSAK)
 	Data.koin = 0

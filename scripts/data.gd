@@ -98,6 +98,8 @@ var legenda := {}            # karier satu pemain: lihat legenda.gd
 var awal_selesai := false    # onboarding buat tim dan pemain sudah selesai
 var jalur_aktif := PATH      # berkas simpanan yang sedang dipakai (offline atau akun)
 var revisi := 0              # naik tiap simpan/muat berhasil; polling save online memakainya
+var _simpan_jalur := ""      # jalur dan isi teks simpanan terakhir yang benar benar tertulis
+var _simpan_teks := ""
 
 func _ready() -> void:
 	muat()
@@ -682,8 +684,18 @@ func _kosongkan() -> void:
 ## Simpan lewat berkas sementara dan cadangan, lihat simpan_aman.gd.
 ## Jalur kosong berarti berkas aktif; jalur terang terangan hanya untuk tes.
 func simpan(path := "") -> bool:
-	var ok := SimpanAman.tulis_teks(path if path != "" else jalur_aktif, JSON.stringify(isi_simpan()), _sah_berkas)
+	var tujuan := path if path != "" else jalur_aktif
+	var teks := JSON.stringify(isi_simpan())
+	# Pindah layar dan resize memanggil simpan terus. Isi yang sama
+	# persis dengan yang sudah tertulis tidak ditulis ulang: menulisnya
+	# berarti berkas sementara, salinan cadangan, dan hash save online
+	# dihitung lagi, padahal tidak ada yang berubah.
+	if tujuan == _simpan_jalur and teks == _simpan_teks and FileAccess.file_exists(tujuan):
+		return true
+	var ok := SimpanAman.tulis_teks(tujuan, teks, _sah_berkas)
 	if ok:
+		_simpan_jalur = tujuan
+		_simpan_teks = teks
 		revisi += 1
 	return ok
 
@@ -1100,6 +1112,8 @@ static func _sah_berkas(path: String) -> bool:
 ## sini tidak pernah menimpa simpanan yang rusak. false kalau memang tidak
 ## ada simpanan yang bisa dipakai.
 func muat(path := "") -> bool:
+	_simpan_jalur = ""      # isi berkas bisa berubah di luar simpan: cache tidak berlaku lagi
+	_simpan_teks = ""
 	if path == "":
 		path = jalur_aktif
 	if not SimpanAman.siapkan(path, _sah_berkas):

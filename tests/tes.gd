@@ -96,6 +96,10 @@ func _tes_mode_awal() -> bool:
 	if _app._last_screen != "mulai":
 		_gagal("pemain baru tidak diarahkan onboarding buat tim dan pemain")
 		return false
+	_app.start_match({"mode": "laga", "tim": [Data.tim_laga(Data.tim), Data.tim_laga(Data.tim)]})
+	if _app._match != null or _app._last_screen != "mulai":
+		_gagal("laga bisa dimulai sebelum buat tim dan pemain")
+		return false
 	var Mulai = App.LAYAR["mulai"]
 	Mulai._langkah = 0
 	Mulai._tim = Data.tim.duplicate(true)

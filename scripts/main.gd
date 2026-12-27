@@ -812,6 +812,10 @@ func gabung_ruang_kode(kode: String) -> void:
 	if _match != null:
 		toast("Selesaikan laga ini dulu, lalu minta temanmu mengundang lagi.")
 		return
+	if not Data.awal_selesai:
+		show_screen("mulai")
+		toast("Buat tim dan pemainmu dulu, sesudah itu minta temanmu mengundang lagi.")
+		return
 	_mabar["tab"] = 1
 	_mabar["sibuk"] = true
 	_mabar["pesan"] = ""
@@ -1038,6 +1042,13 @@ func _sosmed(tinggi: float, warna: Color, garis: bool) -> HBoxContainer:
 func start_match(cfg: Dictionary) -> void:
 	if mode == "online" and not Online.sudah_masuk():
 		buka_akun("awal")
+		return
+	# Pemain baru wajib buat tim dan pemain dulu. Layar menu sudah
+	# menjaganya, tetapi undangan ruang dan tamu mabar bisa memulai
+	# laga tanpa lewat menu itu.
+	if mode != "" and not Data.awal_selesai:
+		show_screen("mulai")
+		toast("Buat tim dan pemainmu dulu, sesudah itu langsung main.")
 		return
 	_last_cfg = cfg
 	# level komputer; babak tantangan punya takaran sendiri, dan lawan teman tidak diubah

@@ -6,7 +6,7 @@ import { EventEmitter } from "node:events";
 
 const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
-export function acceptUpgrade(req, socket) {
+export function acceptUpgrade(req, socket, maxPayload = 4096) {
   const key = req.headers["sec-websocket-key"];
   if (!key) return null;
   const accept = createHash("sha1").update(key + GUID).digest("base64");
@@ -15,13 +15,14 @@ export function acceptUpgrade(req, socket) {
       `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
   );
   socket.setNoDelay(true);
-  return new WsConn(socket);
+  return new WsConn(socket, maxPayload);
 }
 
 export class WsConn extends EventEmitter {
-  constructor(socket) {
+  constructor(socket, maxPayload = 4096) {
     super();
     this.socket = socket;
+    this.maxPayload = maxPayload;
     this.buf = Buffer.alloc(0);
     this.closed = false;
     socket.on("data", (d) => this.onData(d));
@@ -42,6 +43,7 @@ export class WsConn extends EventEmitter {
       const { fin, opcode, payload } = frame;
       if (!fin) return this.close(1003, "fragmentasi tidak didukung");
       if (opcode === 0x8) {
+        if (payload.length === 1) return this.close(1002, "close tidak sah");
         this.sendFrame(0x8, payload.subarray(0, 2));
         this.socket.end();
         return this.emitClose();
@@ -51,7 +53,12 @@ export class WsConn extends EventEmitter {
         continue;
       }
       if (opcode === 0xa) continue;
-      if (opcode === 0x1) this.emit("text", payload.toString("utf8"));
+      if (opcode === 0x1) {
+        let teks;
+        try { teks = new TextDecoder("utf-8", { fatal: true }).decode(payload); }
+        catch { return this.close(1007, "teks bukan utf-8"); }
+        this.emit("text", teks);
+      }
       else if (opcode === 0x2) this.emit("binary", payload);
       else return this.close(1003, "opcode tidak dikenal");
       if (this.closed) return;
@@ -62,6 +69,9 @@ export class WsConn extends EventEmitter {
     if (b.length < 2) return null;
     const fin = (b[0] & 0x80) !== 0;
     const opcode = b[0] & 0x0f;
+    // Bit RSV hanya sah bila ekstensi dinegosiasikan; server ini
+    // tidak menawarkan ekstensi apa pun.
+    if (b[0] & 0x70) return { error: 1002 };
     const masked = (b[1] & 0x80) !== 0;
     let len = b[1] & 0x7f;
     let off = 2;
@@ -72,11 +82,15 @@ export class WsConn extends EventEmitter {
     } else if (len === 127) {
       if (b.length < off + 8) return null;
       const big = b.readBigUInt64BE(off);
-      if (big > 65536n) return { error: 1009 };
+      if (big > BigInt(this.maxPayload)) return { error: 1009 };
       len = Number(big);
       off += 8;
     }
-    if (len > 65536) return { error: 1009 };
+    // Tolak dari kepala frame saja: klien tidak bisa menahan buffer
+    // server dengan mengumumkan frame besar lalu mengirim separuh.
+    if (len > this.maxPayload) return { error: 1009 };
+    // Frame kendali RFC 6455 maksimal 125 bait dan tidak terfragmentasi.
+    if (opcode >= 0x8 && len > 125) return { error: 1002 };
     if (!masked) return { error: 1002 }; // klien wajib mask menurut RFC 6455
     if (b.length < off + 4 + len) return null;
     const mask = b.subarray(off, off + 4);
@@ -88,6 +102,12 @@ export class WsConn extends EventEmitter {
   }
   sendFrame(opcode, payload) {
     if (this.closed || this.socket.destroyed) return;
+    // Pembaca lambat tidak boleh menumpuk buffer tanpa batas di
+    // server: putus koneksi yang antreannya sudah terlalu panjang.
+    if (this.socket.writableLength > 256 * 1024) {
+      this.socket.destroy();
+      return this.emitClose();
+    }
     const len = payload.length;
     let head;
     if (len < 126) {

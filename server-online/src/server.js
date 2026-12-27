@@ -29,6 +29,7 @@ export const DEFAULTS = {
   roomIdleMs: 90 * 1000,
   maxRooms: 500,
   maxConnsPerIp: 10,
+  maxConnsTotal: 1000, // semua WebSocket, jaga memori satu proses
   maxBinaryBytes: 1024, // potret laga sekitar 201 bait, ruang longgar
   maxTextBytes: 1024,
   wsRatePerSec: 90,
@@ -306,6 +307,7 @@ export async function createApp(overrides = {}) {
   const rooms = new Map(); // kode -> ruang
   const roomsByToken = new Map(); // hash token ruang -> ruang
   const connsPerIp = new Map();
+  let connsTotal = 0;
   const chatConns = new Set(); // {conn, accountId, username} chat global
   const chatHistory = []; // pesan global terakhir, hanya di memori
   const chatMessages = new Map(); // id -> pesan, untuk laporan, terbatas
@@ -1641,6 +1643,11 @@ export async function createApp(overrides = {}) {
     handle(req, res);
   });
 
+  // Koneksi HTTP lambat tidak menahan soket tanpa batas.
+  server.headersTimeout = 10 * 1000;
+  server.requestTimeout = 30 * 1000;
+  server.keepAliveTimeout = 5 * 1000;
+  server.maxConnections = 1000;
   server.on("upgrade", (req, socket) => {
     let url;
     try { url = new URL(req.url, "http://x"); } catch { return socket.destroy(); }
@@ -1648,9 +1655,13 @@ export async function createApp(overrides = {}) {
     const jalurChat = url.pathname === "/v1/ws/chat";
     const key = ipKey(req);
     if ((connsPerIp.get(key) || 0) >= cfg.maxConnsPerIp) return socket.destroy();
-    const conn = acceptUpgrade(req, socket);
+    if (connsTotal >= cfg.maxConnsTotal) return socket.destroy();
+    const conn = acceptUpgrade(req, socket,
+      Math.max(cfg.maxBinaryBytes, cfg.maxTextBytes) * 4);
     if (!conn) return socket.destroy();
     connsPerIp.set(key, (connsPerIp.get(key) || 0) + 1);
+    connsTotal++;
+    conn.on("close", () => { connsTotal = Math.max(0, connsTotal - 1); });
     // Sesi yang kedaluwarsa di tengah koneksi hidup menutup koneksi
     // itu tepat pada waktunya, walau klien terus ping. Timer dipasang
     // ulang per potongan maksimal sejam karena masa sesi 30 hari

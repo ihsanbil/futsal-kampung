@@ -246,3 +246,59 @@ test("surat lupa PIN dibatasi per alamat, bukan hanya per akun", async () => {
     await app2.close();
   }
 });
+
+function frameMentah(opcode, payload, { rsv = 0, fin = true } = {}) {
+  const mask = Buffer.from([1, 2, 3, 4]);
+  const isi = Buffer.from(payload);
+  let kepala;
+  if (isi.length < 126) {
+    kepala = Buffer.from([(fin ? 0x80 : 0) | rsv | opcode, 0x80 | isi.length]);
+  } else {
+    kepala = Buffer.alloc(4);
+    kepala[0] = (fin ? 0x80 : 0) | rsv | opcode;
+    kepala[1] = 0x80 | 126;
+    kepala.writeUInt16BE(isi.length, 2);
+  }
+  const tertutup = Buffer.from(isi.map((b, i) => b ^ mask[i % 4]));
+  return Buffer.concat([kepala, mask, tertutup]);
+}
+function wsMentah(frame) {
+  return new Promise((resolve) => {
+    const s = net.connect(port, "127.0.0.1", () => {
+      s.write("GET /v1/ws/chat HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\n" +
+        "Connection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n" +
+        "Sec-WebSocket-Version: 13\r\n\r\n");
+    });
+    let data = Buffer.alloc(0), terkirim = false;
+    s.on("data", (d) => {
+      data = Buffer.concat([data, d]);
+      if (!terkirim && data.includes("\r\n\r\n")) {
+        terkirim = true;
+        data = data.subarray(data.indexOf("\r\n\r\n") + 4);
+        s.write(frame);
+      }
+      // Frame close server: opcode 8, kode di dua bait pertama isi.
+      if (terkirim && data.length >= 4 && (data[0] & 0x0f) === 8) {
+        resolve(data.readUInt16BE(2));
+        s.destroy();
+      }
+    });
+    s.on("error", () => resolve(0));
+    s.on("close", () => resolve(0));
+    setTimeout(() => { s.destroy(); resolve(0); }, 3000);
+  });
+}
+
+test("frame WebSocket tidak sah ditutup dengan kode protokol", async () => {
+  // Bit RSV tanpa ekstensi yang dinegosiasikan.
+  assert.equal(await wsMentah(frameMentah(0x1, "halo", { rsv: 0x40 })), 1002);
+  // Frame kendali ping lebih dari 125 bait.
+  assert.equal(await wsMentah(frameMentah(0x9, Buffer.alloc(126))), 1002);
+  // Teks bukan UTF-8 sah.
+  assert.equal(await wsMentah(frameMentah(0x1, Buffer.from([0xff, 0xfe]))), 1007);
+  // Frame mengumumkan isi raksasa: ditolak dari kepalanya saja.
+  const kepala = Buffer.alloc(4);
+  kepala[0] = 0x82; kepala[1] = 0x80 | 126;
+  kepala.writeUInt16BE(60000, 2);
+  assert.equal(await wsMentah(Buffer.concat([kepala, Buffer.from([1, 2, 3, 4])])), 1009);
+});

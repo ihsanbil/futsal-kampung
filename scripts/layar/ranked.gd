@@ -84,7 +84,7 @@ func _kiri(r: Dictionary) -> void:
 	# Tinggi dasar tiap kartu; sisa ruang layar dibagi ke kartu tingkat
 	# dan statistik supaya tidak ada panel kosong raksasa.
 	var sisa := (bawah - ATAS) - (120.0 + 84.0 + 72.0 + 36.0
-		+ (56.0 if ada_pesan else 0.0) + (76.0 if perlu_masuk else 0.0) + 264.0)
+		+ (56.0 if ada_pesan else 0.0) + (76.0 if perlu_masuk else 0.0) + 308.0)
 	var hero_h := 120.0 + maxf(0.0, sisa) * 0.35
 	var stat_h := 84.0 + maxf(0.0, sisa) * 0.2
 	var y := ATAS

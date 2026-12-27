@@ -34,7 +34,7 @@ func isi() -> void:
 	_isi = kolom(14)
 	_isi.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_isi.custom_minimum_size.y = h - 196.0
-	_isi.alignment = BoxContainer.ALIGNMENT_CENTER
+	_isi.alignment = BoxContainer.ALIGNMENT_BEGIN
 	gl.add_child(_isi)
 	petunjuk([["A", "Pilih"], ["LB", "Bagian lain"], ["B", "Kembali"]])
 	_kartu_semua = []
@@ -401,6 +401,12 @@ func _ambil_misi(id_m: String) -> void:
 
 func _turnamen() -> void:
 	var daftar: Array = _data.get("turnamen", [])
+	if not daftar.is_empty():
+		var ringkas := baris(14)
+		ringkas.add_child(_angka(str(daftar.size()), "Turnamen", UI.KUNYIT))
+		ringkas.add_child(_angka(str(daftar.reduce(func(n, t): return n + int(t.get("jumlahPeserta", 0)), 0)), "Peserta", UI.DAUN))
+		ringkas.add_child(_angka(str(daftar.reduce(func(n, t): return n + int(t.get("hadiahKoin", 0)), 0)), "Koin hadiah", UI.EMAS))
+		_isi.add_child(ringkas)
 	if daftar.is_empty():
 		_kosong("piala", "Belum ada turnamen online", "Jadwal turnamen diatur dari panel admin HAQ Studio dan tampil di sini.")
 		return
@@ -493,6 +499,12 @@ func _undang(nama: String) -> void:
 
 func _event() -> void:
 	var daftar: Array = _data.get("event", [])
+	if not daftar.is_empty():
+		var ringkas := baris(14)
+		ringkas.add_child(_angka(str(daftar.size()), "Event", UI.KUNYIT))
+		ringkas.add_child(_angka(str(daftar.filter(func(e): return String(e.get("status", "")) == "berjalan").size()), "Berjalan", UI.DAUN))
+		ringkas.add_child(_angka(str(daftar.reduce(func(n, e): return n + int(e.get("hadiahKoin", 0)), 0)), "Koin hadiah", UI.EMAS))
+		_isi.add_child(ringkas)
 	if daftar.is_empty():
 		_kosong("kalender", "Belum ada event", "Event dari panel admin HAQ Studio akan tampil di sini.")
 		return

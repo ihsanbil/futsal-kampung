@@ -244,7 +244,8 @@ func _panel_kelompok(nama: String) -> void:
 	for i in pilihan.size():
 		var it: Array = pilihan[i]
 		var c: Color = warna[i % warna.size()]
-		var r := Rect2(TEPI + (i % kolom_n) * (lebar + 14.0), atas + int(i / kolom_n) * (tinggi + 14.0), lebar, tinggi)
+		var geser_tengah := (lebar + 14.0) * 0.5 if pilihan.size() % 2 == 1 and i == pilihan.size() - 1 else 0.0
+		var r := Rect2(TEPI + geser_tengah + (i % kolom_n) * (lebar + 14.0), atas + int(i / kolom_n) * (tinggi + 14.0), lebar, tinggi)
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_to_group("pilihan")

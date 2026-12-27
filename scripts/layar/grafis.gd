@@ -6,6 +6,7 @@ var _ukur: Label
 var _t := 0.0
 var _n := 0
 var _menguji := false
+var _sebelum_uji := {}      # setelan sebelum uji mutu, dipulihkan bila uji ditinggalkan
 
 func isi() -> void:
 	kepala("Atur", "Grafis dan kelancaran")
@@ -13,6 +14,8 @@ func isi() -> void:
 	var gl := not Jaga.vulkan
 	var v := panel(Rect2(TEPI, 152, 690, h - 172), "", {}, 7)
 	pilihan(v, "Mutu", Settings.GRAFIS + (["Sendiri"] if Settings.grafis == 4 else []), Settings.grafis, func(i: int) -> void:
+		if _menguji:
+			return
 		if i < 4:
 			Settings.pilih_grafis(i)
 			_pakai(), 88)
@@ -31,6 +34,8 @@ func isi() -> void:
 	_baris(v, "Ikuti kemampuan %s" % PC.alat(), [false, true], ["Mati", "Nyala"], "otomatis")
 	if PC.aktif:
 		pilihan(v, "Layar penuh (F11)", ["Tidak", "Ya"], int(Settings.layar_penuh), func(i: int) -> void:
+			if _menguji:
+				return
 			Settings.layar_penuh = i == 1
 			Settings.save_settings()
 			PC.pasang_layar())
@@ -52,6 +57,8 @@ func _baris(v: Node, nama: String, nilai: Array, teks: Array, kunci: String) -> 
 	if kunci == "bayangan" and kini < 0:
 		kini = nilai.size() - 1
 	pilihan(v, nama, teks.slice(0, nilai.size()), kini, func(i: int) -> void:
+		if _menguji:
+			return
 		Settings.set(kunci, nilai[i])
 		if not kunci in ["fps_batas", "otomatis", "hemat_baterai"]:
 			Settings.grafis = 4
@@ -61,8 +68,22 @@ func _baris(v: Node, nama: String, nilai: Array, teks: Array, kunci: String) -> 
 func _pakai() -> void:
 	Settings.save_settings()
 	Settings.pasang_fps(false)
-	app._bg_venue = ""
+	Lancar.menu(get_viewport())      # latar menu langsung memakai ketajaman dan penghalus tepi baru
 	ulang()
+
+## Uji mutu ditinggalkan di tengah (kembali, tab lain, laga): setelan
+## percobaan yang belum disimpan tidak boleh ikut terbawa, dan batas
+## fps menu kembali ke pilihan pemain, bukan tertahan 60.
+func _exit_tree() -> void:
+	if not _menguji or _sebelum_uji.is_empty():
+		return
+	_menguji = false
+	for k in _sebelum_uji:
+		Settings.set(k, _sebelum_uji[k])
+	Settings.pasang_fps(false)
+	var vp := get_viewport()
+	if vp != null:
+		Lancar.menu(vp)
 
 func _process(dt: float) -> void:
 	super(dt)
@@ -85,6 +106,9 @@ func _uji() -> void:
 	if _menguji:
 		return
 	_menguji = true
+	_sebelum_uji = {}
+	for k in Settings.KUNCI_GRAFIS:
+		_sebelum_uji[k] = Settings.get(k)
 	var duga: int = PC.anjuran(RenderingServer.get_video_adapter_name()) if PC.aktif else Jaga.anjuran(RenderingServer.get_video_adapter_name(), float(OS.get_memory_info().get("physical", 0)) / 1e9)
 	var vp := get_viewport()
 	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), true)

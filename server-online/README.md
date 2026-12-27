@@ -318,3 +318,25 @@ lawan acak santai boleh lintas platform tanpa poin. `POST
 tingkat akun di platform sesi, `POST /v1/ranked/result` dengan
 `{"code","pemenang"}` dan poin hanya berubah bila dua pemain melaporkan
 pemenang yang sama. Putus sesudah laga ranked mulai berarti kalah.
+
+
+## Catatan audit server 27 Desember 2026
+
+- Badan JSON yang bukan objek ditolak `400 json_tidak_sah`; galat
+  penangan admin tidak lagi bisa mematikan proses server.
+- Kabur dari laga ranked yang sudah mulai lewat logout, ganti PIN,
+  reset PIN, hapus akun, nonaktif admin, atau buat dan gabung ruang
+  lain tetap kalah seperti putus sambungan. Antre mode lain di tengah
+  laga berjalan ditolak `409 laga_berjalan`.
+- Operasi ruang, antrean, dan kiriman save diserialkan supaya cek ke
+  database tidak membuka balapan dobel. Username dan email unik tanpa
+  peduli huruf besar kecil di Postgres; bila indeks unik barunya gagal
+  dibuat saat migrasi, ada duplikat beda huruf yang harus dibersihkan
+  manual dulu sebelum deploy.
+- Gacha wajib koin penuh sebelum putar; klaim hadiah di saldo maksimum
+  menjawab `409 saldo_penuh` dan hadiah tetap di kotak.
+- Surat lupa PIN dan kirim ulang verifikasi dibatasi gabungan 10 per
+  alamat per jam. Username akun yang dihapus dicadangkan 30 hari.
+- Frame WebSocket tidak sah ditutup dengan kode protokol, total
+  WebSocket dibatasi 1000, dan peta memori server disapu berkala.
+- Sesi aktif dibatasi 20 per akun.

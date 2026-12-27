@@ -444,13 +444,30 @@ async function tanganiFiturDalam(ctx, req, res, url) {
     const laga = (t.laga || []).find((x) => !x.pemenang &&
       (x.kiri === account.username || x.kanan === account.username));
     if (!laga) return fail(res, 409, "laga_turnamen_tidak_ada");
-    const skorSaya = angka(b.skorSaya, 0, 99, -1), skorLawan = angka(b.skorLawan, 0, 99, -1);
-    if (skorSaya < 0 || skorLawan < 0 || skorSaya === skorLawan)
+    const skorSaya = b.skorSaya, skorLawan = b.skorLawan;
+    if (![skorSaya, skorLawan].every((n) => Number.isInteger(n) && n >= 0 && n <= 30) ||
+        skorSaya === skorLawan)
       return fail(res, 422, "skor_turnamen_tidak_sah");
+    const lawan = laga.kiri === account.username ? laga.kanan : laga.kiri;
+    // Bukti main wajib: riwayat laga online melawan lawan bagan ini,
+    // sesudah turnamen mulai, dengan skor persis yang dilaporkan.
+    // Riwayat hanya tercatat bila laga benar dimainkan di ruang server
+    // dan dua pemain melaporkan skor yang sama, jadi sepakat mengarang
+    // skor di formulir turnamen saja tidak cukup. Satu bukti hanya
+    // berlaku untuk satu laga turnamen.
+    const terpakai = new Set((await store.listFeatures("tournament_proof"))
+      .map((r) => r.id));
+    const bukti = (await store.listFeatures("history", account.id))
+      .filter((r) => r.data && r.data.lawan === lawan &&
+        r.data.skorSaya === skorSaya && r.data.skorLawan === skorLawan &&
+        r.data.waktu >= t.mulai && typeof r.data.code === "string")
+      .map((r) => r.data.code + ":" + r.data.waktu)
+      .find((id) => !terpakai.has(id) && (!laga.bukti || laga.bukti === id));
+    if (!bukti) return fail(res, 409, "bukti_main_turnamen_tidak_ada");
+    laga.bukti = bukti;
     const skor = laga.kiri === account.username ? [skorSaya, skorLawan] : [skorLawan, skorSaya];
     laga.laporan = laga.laporan || {};
     laga.laporan[account.username] = skor;
-    const lawan = laga.kiri === account.username ? laga.kanan : laga.kiri;
     let status = "menunggu_lawan";
     if (laga.laporan[lawan]) {
       if (JSON.stringify(laga.laporan[lawan]) !== JSON.stringify(skor)) {
@@ -461,6 +478,9 @@ async function tanganiFiturDalam(ctx, req, res, url) {
       laga.skorKiri = skor[0]; laga.skorKanan = skor[1];
       laga.pemenang = skor[0] > skor[1] ? laga.kiri : laga.kanan;
       status = "dicatat";
+      await store.putFeature({ kind: "tournament_proof", id: bukti,
+        accountId: null, updatedAt: kini,
+        data: { turnamen: t.id, laga: laga.id, waktu: kini } });
       await majukanTurnamen(store, t, kini);
     }
     await store.putFeature({ ...row, data: t, updatedAt: kini });
@@ -570,7 +590,9 @@ function bentukTurnamen(t, kini, username = "") {
   const peserta = t.peserta || [];
   const status = t.juara ? "selesai" : kini < t.mulai ? "daftar"
     : peserta.length < 4 ? "ditunda" : "berjalan";
-  const laga = Array.isArray(t.laga) ? t.laga : [];
+  // Identitas bukti main laga tidak ikut ditampilkan ke pemain lain.
+  const laga = (Array.isArray(t.laga) ? t.laga : [])
+    .map(({ bukti, ...x }) => x);
   return { ...t, peserta, jumlahPeserta: peserta.length, status, laga,
     juara: t.juara || null,
     terdaftar: username ? peserta.includes(username) : false,

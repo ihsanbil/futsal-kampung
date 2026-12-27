@@ -136,11 +136,33 @@ test("turnamen bagan, hasil dua laporan, juara dapat hadiah sekali, snapshot mus
   assert.equal(t.laga.length, 2);
   const lapor = async (token, skorSaya, skorLawan) => api("/v1/tournaments/result",
     { method: "POST", token, body: { id: "turnamen-bagan", skorSaya, skorLawan } });
+  // Bukti main: laga ruang kode yang hasilnya disepakati dua pemain dan
+  // tercatat di riwayat server. Tanpa itu laporan turnamen ditolak,
+  // walau dua akun sepakat mengarang skor yang sama.
+  const mainBukti = async (tuan, tamu, skorTuan, skorTamu) => {
+    const buat = await api("/v1/rooms", { method: "POST", token: tuan, body: {} });
+    assert.equal(buat.status, 201, JSON.stringify(buat.json));
+    assert.equal((await api("/v1/rooms/join", { method: "POST", token: tamu,
+      body: { code: buat.json.code } })).status, 200);
+    await api("/v1/matches/result", { method: "POST", token: tuan,
+      body: { code: buat.json.code, skorSaya: skorTuan, skorLawan: skorTamu } });
+    const hasil = await api("/v1/matches/result", { method: "POST", token: tamu,
+      body: { code: buat.json.code, skorSaya: skorTamu, skorLawan: skorTuan } });
+    assert.equal(hasil.json.status, "dicatat", JSON.stringify(hasil.json));
+  };
+  let tanpaBukti = await lapor(a, 3, 1);
+  assert.equal(tanpaBukti.status, 409, "sepakat skor tanpa main ditolak");
+  assert.equal(tanpaBukti.json.error, "bukti_main_turnamen_tidak_ada");
+  await mainBukti(a, b, 3, 1);
   assert.equal((await lapor(a, 3, 1)).json.status, "menunggu_lawan");
-  assert.equal((await lapor(b, 2, 3)).status, 409, "skor beda ditolak");
+  assert.equal((await lapor(b, 2, 3)).status, 409, "skor beda dari bukti ditolak");
   assert.equal((await lapor(b, 1, 3)).json.status, "dicatat");
+  await mainBukti(c, d, 2, 0);
   assert.equal((await lapor(c, 2, 0)).json.status, "menunggu_lawan");
   assert.equal((await lapor(d, 0, 2)).json.status, "dicatat");
+  tanpaBukti = await lapor(a, 3, 1);
+  assert.equal(tanpaBukti.status, 409, "bukti lawan semifinal tidak berlaku di final");
+  await mainBukti(a, c, 4, 2);
   assert.equal((await lapor(a, 4, 2)).json.status, "menunggu_lawan");
   r = await lapor(c, 2, 4);
   assert.equal(r.json.turnamen.status, "selesai");
@@ -148,6 +170,21 @@ test("turnamen bagan, hasil dua laporan, juara dapat hadiah sekali, snapshot mus
   r = await api("/v1/rewards", { token: a });
   assert.equal(r.json.hadiah.filter((h) => h.judul === "Juara Turnamen Bagan").length, 1);
   assert.equal(r.json.hadiah.find((h) => h.judul === "Juara Turnamen Bagan").koin, 321);
+  // Bukti main yang sama tidak bisa dipakai ulang di turnamen lain,
+  // walau pasangan dan skornya sama persis.
+  await api("/v1/admin/game/tournament", { method: "POST", token: ADMIN,
+    body: { id: "turnamen-bagan-2", nama: "Turnamen Bagan 2",
+      mulai: Date.now() + 86400e3, hadiahKoin: 10 } });
+  for (const token of [a, b, c, d])
+    assert.equal((await api("/v1/tournaments/join", { method: "POST", token,
+      body: { id: "turnamen-bagan-2" } })).status, 200);
+  await api("/v1/admin/game/tournament", { method: "POST", token: ADMIN,
+    body: { id: "turnamen-bagan-2", nama: "Turnamen Bagan 2",
+      mulai: Date.now() - 86400e3, hadiahKoin: 10 } });
+  const pakaiUlang = await api("/v1/tournaments/result", { method: "POST", token: c,
+    body: { id: "turnamen-bagan-2", skorSaya: 2, skorLawan: 0 } });
+  assert.equal(pakaiUlang.status, 409, "bukti main lama tidak bisa dipakai ulang");
+  assert.equal(pakaiUlang.json.error, "bukti_main_turnamen_tidak_ada");
 
   r = await api("/v1/admin/game/season", { method: "POST", token: ADMIN,
     body: { id: "musim-snapshot", nama: "Musim Snapshot", mulai: kini - 86400e3, selesai: kini - 1000,

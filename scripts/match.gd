@@ -3600,9 +3600,22 @@ func terlihat(q: Vector3) -> bool:
 func _pos(n: Node3D) -> Vector3:
 	return n.get_global_transform_interpolated().origin if n.is_inside_tree() else n.position
 
+var _sisi_dekat: Array = []
+var _sisi_dicari := false
+var _sisi_tampak := true
 func _sembunyikan_sisi() -> void:
-	for n in get_tree().get_nodes_in_group("sisi_dekat"):
-		n.visible = cam.global_position.z < HZ - 1.0
+	# Daftarnya tetap selama laga: jangan minta ke pohon dan jangan
+	# alokasikan daftar baru tiap bingkai di HP lemah.
+	if not _sisi_dicari:
+		_sisi_dicari = true
+		_sisi_dekat = get_tree().get_nodes_in_group("sisi_dekat")
+	var tampak := cam.global_position.z < HZ - 1.0
+	if tampak == _sisi_tampak:
+		return
+	_sisi_tampak = tampak
+	for n in _sisi_dekat:
+		if is_instance_valid(n):
+			n.visible = tampak
 
 ## Tendangan bebas milikmu di dekat gawang dilihat dari belakang penendang, sampai bola lepas.
 func _kamera_bebas() -> bool:
@@ -3714,7 +3727,7 @@ func _update_markers() -> void:
 	marker_ring.visible = show
 	if show:
 		var hp := _pos(human)
-		marker_tri.global_position = hp + Vector3(0, 2.25 + 0.07 * sin(_t * 5.0), 0)
+		marker_tri.global_position = hp + Vector3(0, 2.25 + (0.0 if Settings.kurangi_gerak else 0.07 * sin(_t * 5.0)), 0)
 		marker_ring.global_position = hp + Vector3(0, 0.05, 0)
 	if satu != null:
 		satu.gambar()

@@ -1465,12 +1465,28 @@ export async function createApp(overrides = {}) {
     const conn = acceptUpgrade(req, socket);
     if (!conn) return socket.destroy();
     connsPerIp.set(key, (connsPerIp.get(key) || 0) + 1);
+    // Sesi yang kedaluwarsa di tengah koneksi hidup menutup koneksi
+    // itu tepat pada waktunya, walau klien terus ping. Timer dipasang
+    // ulang per potongan maksimal sejam karena masa sesi 30 hari
+    // melewati batas setTimeout. Mengembalikan fungsi pembatal.
+    const jadwalTutupKedaluwarsa = (expiresAt) => {
+      let timer = null;
+      const pasang = () => {
+        const sisa = expiresAt - Date.now();
+        if (sisa <= 0) return conn.close(1008, "sesi kedaluwarsa");
+        timer = setTimeout(pasang, Math.min(sisa, 3600 * 1000));
+        timer.unref?.();
+      };
+      pasang();
+      return () => clearTimeout(timer);
+    };
 
     if (jalurChat) {
       // Chat global: auth JSON pertama berisi token sesi, token tidak
       // pernah masuk URL. Hanya akun email terverifikasi yang sudah
       // masuk dan tidak dinonaktifkan yang bisa menulis atau membaca.
       let saya = null;
+      let batalKedaluwarsaChat = null;
       let terakhir = Date.now();
       let emberChat = 20, emberPada = Date.now();
       const authTimerChat = setTimeout(() => { if (!saya) conn.close(1008, "auth timeout"); }, 5000);
@@ -1499,6 +1515,7 @@ export async function createApp(overrides = {}) {
             dukungAturan: msg.aturanChat === true };
           chatConns.add(saya);
           clearTimeout(authTimerChat);
+          batalKedaluwarsaChat = jadwalTutupKedaluwarsa(sesi.expiresAt);
           const riwayat = [];
           for (const m of chatHistory)
             if (!(await diblokirSalahSatu(akun.id, m.accountId)))
@@ -1559,6 +1576,7 @@ export async function createApp(overrides = {}) {
       conn.on("close", () => {
         clearTimeout(authTimerChat);
         clearInterval(idleTimerChat);
+        batalKedaluwarsaChat?.();
         connsPerIp.set(key, Math.max(0, (connsPerIp.get(key) || 1) - 1));
         if (saya) {
           chatConns.delete(saya);
@@ -1573,6 +1591,7 @@ export async function createApp(overrides = {}) {
 
     let side = null;
     let room = null;
+    let batalKedaluwarsa = null;
     let tokens = cfg.wsBurst;
     let lastRefill = Date.now();
     let lastSeen = Date.now();
@@ -1614,6 +1633,7 @@ export async function createApp(overrides = {}) {
         side.platform = platformSah(s.platform);
         side.dukungAturan = msg.aturanChat === true;
         clearTimeout(authTimer);
+        batalKedaluwarsa = jadwalTutupKedaluwarsa(s.expiresAt);
         const lawanHello = room.host === side ? room.guest : room.host;
         if (room.host.conn && room.guest?.conn && !room.mulai) { room.mulai = true; room.mulaiPada = Date.now(); }
         conn.sendText(JSON.stringify({ type: "hello", mode: room.mode || "seru", role: room.host === side ? "host" : "guest",
@@ -1668,6 +1688,7 @@ export async function createApp(overrides = {}) {
     conn.on("close", () => {
       clearTimeout(authTimer);
       clearInterval(idleTimer);
+      batalKedaluwarsa?.();
       connsPerIp.set(key, Math.max(0, (connsPerIp.get(key) || 1) - 1));
       if (side && room && !room.closed) {
         side.conn = null;

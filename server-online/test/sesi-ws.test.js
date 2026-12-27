@@ -102,6 +102,80 @@ test("ganti PIN menutup ruang WebSocket pemiliknya", async () => {
   await pastikanTertutup(wsB, "ruang lawan tetap terbuka sesudah ganti PIN tuan rumah");
 });
 
+test("sesi kedaluwarsa menutup WebSocket ruang dan chat yang masih hidup", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "futsal27-sesi-exp-"));
+  const mailer2 = new CaptureMailer();
+  const app2 = await createApp({
+    port: 0, host: "127.0.0.1", sessionTtlMs: 1200,
+    store: new FileStore(join(dir, "db.json")), mailer: mailer2,
+    resendCooldownMs: 0, hasilMinMs: 0,
+  });
+  const base2 = "http://127.0.0.1:" + (await app2.listen()).port;
+  const api2 = async (path, { method = "GET", token, body } = {}) => {
+    const res = await fetch(base2 + path, {
+      method,
+      headers: { "content-type": "application/json",
+        ...(token ? { authorization: "Bearer " + token } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: res.status, json: await res.json().catch(() => null) };
+  };
+  const daftar2 = async (username) => {
+    const email = username + "@uji.example";
+    await api2("/v1/auth/register", { method: "POST",
+      body: { username, email, pin: PIN } });
+    const code = [...mailer2.sent].reverse().find((m) => m.to === email)
+      .text.match(/\b([0-9]{6})\b/)[1];
+    await api2("/v1/auth/verify", { method: "POST", body: { username, code } });
+    const login = await api2("/v1/auth/login", { method: "POST",
+      body: { username, pin: PIN } });
+    assert.equal(login.status, 200, JSON.stringify(login.json));
+    return login.json.sessionToken;
+  };
+  try {
+    const tokenA = await daftar2("exp_a");
+    const tokenB = await daftar2("exp_b");
+    // Sesi segar lagi supaya dua duanya belum kedaluwarsa saat auth WS.
+    const segarA = (await api2("/v1/auth/login", { method: "POST",
+      body: { username: "exp_a", pin: PIN } })).json.sessionToken;
+    const segarB = (await api2("/v1/auth/login", { method: "POST",
+      body: { username: "exp_b", pin: PIN } })).json.sessionToken;
+    assert.ok(tokenA && tokenB);
+    const buat = await api2("/v1/rooms", { method: "POST", token: segarA, body: {} });
+    assert.equal(buat.status, 201, JSON.stringify(buat.json));
+    const gabung = await api2("/v1/rooms/join", { method: "POST", token: segarB,
+      body: { code: buat.json.code } });
+    assert.equal(gabung.status, 200, JSON.stringify(gabung.json));
+    const sambung = (path, pesan) => new Promise((resolve, reject) => {
+      const ws = new WebSocket(base2.replace("http", "ws") + path);
+      ws.closed = new Promise((res) => { ws.onclose = (ev) => res(ev.code); });
+      ws.onopen = () => { ws.send(JSON.stringify(pesan)); resolve(ws); };
+      ws.onerror = reject;
+    });
+    const wsRuang = await sambung("/v1/ws",
+      { type: "auth", sessionToken: segarA, roomToken: buat.json.roomToken });
+    const wsChat = await sambung("/v1/ws/chat",
+      { type: "auth", sessionToken: segarA });
+    // Ping berkala: koneksi aktif, jadi penutupan bukan karena idle,
+    // melainkan sesi yang kedaluwarsa di tengah koneksi hidup.
+    const ping = setInterval(() => {
+      for (const ws of [wsRuang, wsChat])
+        if (ws.readyState === WebSocket.OPEN)
+          ws.send(JSON.stringify({ type: "ping" }));
+    }, 200);
+    try {
+      await pastikanTertutup(wsRuang,
+        "WebSocket ruang tetap hidup sesudah sesi kedaluwarsa");
+      await pastikanTertutup(wsChat,
+        "WebSocket chat tetap hidup sesudah sesi kedaluwarsa");
+    } finally {
+      clearInterval(ping);
+    }
+  } finally {
+    await app2.close();
+  }
+});
+
 test("reset PIN menutup ruang WebSocket pemiliknya", async () => {
   const { wsA, wsB } = await ruangBerpasangan("sesi_rs_a", "sesi_rs_b");
   const email = "sesi_rs_a@uji.example";

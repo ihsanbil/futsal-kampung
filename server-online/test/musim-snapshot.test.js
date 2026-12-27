@@ -17,7 +17,7 @@ async function buatApp(extra = {}) {
   const dir = await mkdtemp(join(tmpdir(), "futsal27-musim-"));
   const mailer = new CaptureMailer();
   const app = await createApp({ port: 0, host: "127.0.0.1", adminToken: ADMIN,
-    store: new FileStore(join(dir, "db.json")), mailer, resendCooldownMs: 0,
+    store: new FileStore(join(dir, "db.json")), mailer, resendCooldownMs: 0, hasilMinMs: 0,
     ...extra });
   const base = "http://127.0.0.1:" + (await app.listen()).port;
   const api = async (path, { method = "GET", token, body } = {}) => {
@@ -61,7 +61,7 @@ async function lagaRanked(api, tokenA, tokenB, pemenang) {
 test("hasil ranked sesudah musim selesai tidak ikut snapshot, klaim sekali", async () => {
   // Timer dimatikan: yang diuji pemicu sebelum hasil ranked diterapkan.
   const { app, api, daftar } = await buatApp(
-    { musimSnapshotIntervalMs: 0, roomTtlMs: 50 });
+    { musimSnapshotIntervalMs: 0, roomTtlMs: 50, hasilMinMs: 0 });
   try {
     const a = await daftar("musim_a");
     const b = await daftar("musim_b");

@@ -82,6 +82,8 @@ export const DEFAULTS = {
   // menunggu akses pemain pertama sesudah musim selesai. 0 mematikan
   // timer; pemicu sebelum hasil ranked diterapkan tetap selalu jalan.
   musimSnapshotIntervalMs: 60 * 1000,
+  hasilMinMs: 60 * 1000, // laga online minimal semenit sebelum hasil sah
+  antreTtlMs: 2 * 60 * 1000, // antrean tanpa kabar dianggap pergi
 };
 
 // Username bebas: nama sendiri apa adanya boleh, spasi, huruf besar
@@ -651,7 +653,9 @@ export async function createApp(overrides = {}) {
     if (!room || !room.guest || room.mode === "ranked" ||
         ![room.host.accountId, room.guest.accountId].includes(account.id))
       return { ok: false, status: 404, error: "laga_tidak_ditemukan" };
-    if (![skorSaya, skorLawan].every((n) => Number.isInteger(n) && n >= 0 && n <= 99))
+    if (cfg.hasilMinMs > 0 && (!room.mulai || Date.now() - (room.mulaiPada || 0) < cfg.hasilMinMs))
+      return { ok: false, status: 409, error: "laga_belum_selesai" };
+    if (![skorSaya, skorLawan].every((n) => Number.isInteger(n) && n >= 0 && n <= 30))
       return { ok: false, status: 400, error: "skor_tidak_sah" };
     let info = casualReports.get(code);
     if (!info) {
@@ -1134,6 +1138,8 @@ export async function createApp(overrides = {}) {
         const plat = auth.platform;
         const antrean = modeAntre === "seru" ? casualQueue : rankedQueues[plat];
         const pasangan = modeAntre === "seru" ? casualMatches : rankedMatches;
+        const segar = antrean.filter((q) => Date.now() - q.sejak < cfg.antreTtlMs);
+        antrean.length = 0; antrean.push(...segar);
         if (method === "GET") {
           const sudah = pasangan.get(account.id);
           if (sudah && sudah.kedaluwarsa > Date.now())
@@ -1244,6 +1250,10 @@ export async function createApp(overrides = {}) {
         if (info.selesai)
           return send(res, 200, { ok: true, status: "sudah_dicatat",
             ...(await profilRanked(account.id, auth.platform)) });
+        const ruangRanked = rooms.get(b.code);
+        if (cfg.hasilMinMs > 0 && (!ruangRanked || !ruangRanked.mulai ||
+            Date.now() - (ruangRanked.mulaiPada || 0) < cfg.hasilMinMs))
+          return fail(res, 409, "laga_belum_selesai");
         const pemenangNama = bersihUsername(b.pemenang);
         let pemenangId = null;
         if (pemenangNama !== "seri") {
@@ -1254,7 +1264,13 @@ export async function createApp(overrides = {}) {
           if (!pemenangId) return fail(res, 400, "pemenang_tidak_sah");
         }
         const skorSaya = Number(b.skorSaya), skorLawan = Number(b.skorLawan);
-        if ([skorSaya, skorLawan].every((n) => Number.isInteger(n) && n >= 0 && n <= 99)) {
+        if (![skorSaya, skorLawan].every((n) => Number.isInteger(n) && n >= 0 && n <= 30))
+          return fail(res, 400, "skor_tidak_sah");
+        const pemenangSkor = skorSaya === skorLawan ? null
+          : skorSaya > skorLawan ? account.id
+          : info.pemain.find((id) => id !== account.id);
+        if (pemenangSkor !== pemenangId) return fail(res, 400, "skor_tidak_sesuai");
+        {
           const idx = info.pemain.indexOf(account.id);
           info.skor = idx === 0 ? [skorSaya, skorLawan] : [skorLawan, skorSaya];
         }
@@ -1511,7 +1527,7 @@ export async function createApp(overrides = {}) {
         side.dukungAturan = msg.aturanChat === true;
         clearTimeout(authTimer);
         const lawanHello = room.host === side ? room.guest : room.host;
-        if (room.host.conn && room.guest?.conn) room.mulai = true;
+        if (room.host.conn && room.guest?.conn && !room.mulai) { room.mulai = true; room.mulaiPada = Date.now(); }
         conn.sendText(JSON.stringify({ type: "hello", mode: room.mode || "seru", role: room.host === side ? "host" : "guest",
           paired: !!room.guest,
           saya: { username: side.username, platform: side.platform },
@@ -1540,7 +1556,13 @@ export async function createApp(overrides = {}) {
       if (msg.type === "ready" || msg.type === "bye") {
         const p = peer();
         if (p?.conn && !p.conn.closed) p.conn.sendText(JSON.stringify({ type: msg.type }));
-        if (msg.type === "bye") closeRoom(room, "room_closed");
+        if (msg.type === "bye") {
+          // Keluar sukarela sesudah ranked mulai sama dengan putus:
+          // yang keluar kalah, tidak bisa menghindari kekalahan.
+          if (room.mode === "ranked" && room.mulai && p)
+            terapkanHasilRanked(room.code, p.accountId).catch(() => {});
+          closeRoom(room, "room_closed");
+        }
         return;
       }
       return conn.close(1003, "pesan tidak dikenal");

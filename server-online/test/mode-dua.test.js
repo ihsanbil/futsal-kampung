@@ -45,7 +45,7 @@ before(async () => {
   const dir = await mkdtemp(join(tmpdir(), "futsal27-mode-"));
   mailer = new CaptureMailer();
   app = await createApp({ port: 0, host: "127.0.0.1",
-    store: new FileStore(join(dir, "db.json")), mailer, resendCooldownMs: 0 });
+    store: new FileStore(join(dir, "db.json")), mailer, resendCooldownMs: 0, hasilMinMs: 0 });
   const addr = await app.listen();
   base = `http://127.0.0.1:${addr.port}`;
 });
@@ -83,24 +83,24 @@ test("ranked PC dan mobile tidak pernah dipasangkan, poin sesama platform", asyn
   const code = r.json.code;
   // Laporan satu pihak belum mengubah poin.
   r = await api("/v1/ranked/result", { method: "POST", token: pc2,
-    body: { code, pemenang: "mode_pc2" } });
+    body: { code, pemenang: "mode_pc2", skorSaya: 3, skorLawan: 1 } });
   assert.equal(r.json.status, "menunggu_lawan");
   assert.equal((await poin(pc2)).poin, 1000);
   // Laporan beda ditolak, poin tetap.
   r = await api("/v1/ranked/result", { method: "POST", token: pc,
-    body: { code, pemenang: "mode_pc" } });
+    body: { code, pemenang: "mode_pc", skorSaya: 2, skorLawan: 1 } });
   assert.equal(r.status, 409);
   assert.equal((await poin(pc)).poin, 1000);
   // Dua laporan sama: menang naik, kalah turun, sekali saja.
   await api("/v1/ranked/result", { method: "POST", token: pc,
-    body: { code, pemenang: "mode_pc2" } });
+    body: { code, pemenang: "mode_pc2", skorSaya: 1, skorLawan: 3 } });
   r = await api("/v1/ranked/result", { method: "POST", token: pc2,
-    body: { code, pemenang: "mode_pc2" } });
+    body: { code, pemenang: "mode_pc2", skorSaya: 3, skorLawan: 1 } });
   assert.equal(r.json.status, "dicatat");
   assert.equal(r.json.poin, 1025);
   assert.equal((await poin(pc)).poin, 980);
   r = await api("/v1/ranked/result", { method: "POST", token: pc2,
-    body: { code, pemenang: "mode_pc2" } });
+    body: { code, pemenang: "mode_pc2", skorSaya: 3, skorLawan: 1 } });
   assert.equal(r.json.status, "sudah_dicatat");
   assert.equal((await poin(pc2)).poin, 1025, "tidak dobel");
   // Poin mobile pemain PC tidak ikut berubah: platform terpisah.

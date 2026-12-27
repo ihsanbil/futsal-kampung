@@ -78,7 +78,7 @@ before(async () => {
   mailer = new CaptureMailer();
   app = await createApp({
     port: 0, host: "127.0.0.1", store: new FileStore(dataFile), mailer,
-    resendCooldownMs: 0,
+    resendCooldownMs: 0, hasilMinMs: 0,
   });
   const addr = await app.listen();
   base = `http://127.0.0.1:${addr.port}`;
@@ -137,7 +137,7 @@ test("kode verifikasi kedaluwarsa ditolak dan batas kirim ulang bekerja", async 
   const dir = await mkdtemp(join(tmpdir(), "futsal27-code-"));
   const mailer2 = new CaptureMailer();
   const app2 = await createApp({
-    port: 0, host: "127.0.0.1", codeTtlMs: 300, resendCooldownMs: 0, resendMax: 2,
+    port: 0, host: "127.0.0.1", codeTtlMs: 300, resendCooldownMs: 0, hasilMinMs: 0, resendMax: 2,
     store: new FileStore(join(dir, "db.json")), mailer: mailer2,
   });
   const addr = await app2.listen();

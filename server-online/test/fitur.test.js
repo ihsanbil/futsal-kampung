@@ -35,7 +35,7 @@ before(async () => {
   const dir = await mkdtemp(join(tmpdir(), "futsal27-fitur-"));
   mailer = new CaptureMailer();
   app = await createApp({ port: 0, host: "127.0.0.1", adminToken: ADMIN,
-    store: new FileStore(join(dir, "db.json")), mailer, resendCooldownMs: 0 });
+    store: new FileStore(join(dir, "db.json")), mailer, resendCooldownMs: 0, hasilMinMs: 0 });
   base = "http://127.0.0.1:" + (await app.listen()).port;
   a = await daftar("fitur_a");
   b = await daftar("fitur_b");

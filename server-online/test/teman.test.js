@@ -89,7 +89,7 @@ before(async () => {
   app = await createApp({
     port: 0, host: "127.0.0.1",
     store: new FileStore(join(dir, "db.json")), mailer,
-    resendCooldownMs: 0, chatMinIntervalMs: 120, chatMaxPerMinute: 20,
+    resendCooldownMs: 0, hasilMinMs: 0, chatMinIntervalMs: 120, chatMaxPerMinute: 20,
   });
   const addr = await app.listen();
   base = `http://127.0.0.1:${addr.port}`;

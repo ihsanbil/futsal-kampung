@@ -49,6 +49,7 @@ var _kotor_sejak := -1.0
 var _hash_dilihat := ""
 var _coba_lagi_pada := 0.0
 var _poll_t := 0.0
+var _generasi := 0                  # naik tiap pasang/buang sesi: respons akun lama dibuang
 
 ## Sumber save lokal dan penerima save server. Bawaan memakai Data; tes
 ## integrasi klien kedua menggantinya dengan penampungnya sendiri supaya
@@ -341,18 +342,23 @@ func ganti_pin(pin_lama: String, pin_baru: String) -> Dictionary:
 ## pemain; bila server tidak terjangkau, sesi di server hidup sampai
 ## kedaluwarsa atau dicabut lewat keluar semua dari perangkat lain.
 func keluar() -> Dictionary:
+	var gen := _generasi
 	var r := await _minta(HTTPClient.METHOD_POST, "/v1/auth/logout", {}, true)
-	_buang_sesi()
+	if gen == _generasi:
+		_buang_sesi()
 	return r
 
 func keluar_semua() -> Dictionary:
+	var gen := _generasi
 	var r := await _minta(HTTPClient.METHOD_POST, "/v1/auth/logout-all", {}, true)
-	_buang_sesi()
+	if gen == _generasi:
+		_buang_sesi()
 	return r
 
 func hapus_akun(pin: String) -> Dictionary:
+	var gen := _generasi
 	var r := await _minta(HTTPClient.METHOD_POST, "/v1/account/delete", {"pin": pin}, true)
-	if r["ok"]:
+	if r["ok"] and gen == _generasi:
 		_buang_sesi()
 	return r
 
@@ -422,19 +428,23 @@ func daftar_blokir() -> Dictionary:
 ## Aturan chat docs/ATURAN-CHAT.md: server mencatat persetujuan per akun.
 ## Belum menyetujui versi yang berlaku berarti belum boleh menulis.
 func status_aturan_chat() -> Dictionary:
+	var gen := _generasi
 	var r := await _minta(HTTPClient.METHOD_GET, "/v1/chat/rules", {}, true)
-	if r["ok"]:
+	if r["ok"] and gen == _generasi:
 		aturan_chat_versi = int(r["data"].get("version", 0))
 		aturan_chat_disetujui = bool(r["data"].get("accepted", false))
 	return r
 
 func setujui_aturan_chat() -> Dictionary:
+	var gen := _generasi
 	if aturan_chat_versi <= 0:
 		var st := await status_aturan_chat()
-		if not st["ok"]:
+		if not st["ok"] or gen != _generasi:
 			return st
 	var r := await _minta(HTTPClient.METHOD_POST, "/v1/chat/rules/accept",
 		{"version": aturan_chat_versi}, true)
+	if gen != _generasi:
+		return r
 	if r["ok"]:
 		aturan_chat_disetujui = true
 	elif String(r["error"]) == "aturan_chat_berubah":
@@ -509,7 +519,21 @@ func _muat_sesi() -> void:
 	if _kedaluwarsa > 0 and _kedaluwarsa < int(Time.get_unix_time_from_system() * 1000.0):
 		_buang_sesi()
 
+## Sesi berganti: permintaan yang masih terbang milik akun lama, jadi
+## jawabannya tidak boleh diterapkan ke akun yang sekarang. Bendera
+## unggah dan antre coba lagi juga milik sesi lama, direset di sini
+## supaya sinkron akun baru tidak terhalang unggahan akun lama.
+func _ganti_generasi() -> void:
+	_generasi += 1
+	_sedang_unggah = false
+	_perlu_sinkron_awal = false
+	_kotor_sejak = -1.0
+	_hash_dilihat = ""
+	_coba_lagi_pada = 0.0
+	_poll_t = 0.0
+
 func _pasang_sesi(data: Dictionary) -> void:
+	_ganti_generasi()
 	var u := String(data.get("username", ""))
 	if u != username:
 		base_version = -1
@@ -525,6 +549,7 @@ func _pasang_sesi(data: Dictionary) -> void:
 	sinkron_awal()
 
 func _buang_sesi() -> void:
+	_ganti_generasi()
 	username = ""
 	platform_saya = ""
 	aturan_chat_versi = 0
@@ -533,7 +558,6 @@ func _buang_sesi() -> void:
 	_kedaluwarsa = 0
 	base_version = -1
 	_hash_sinkron = ""
-	_perlu_sinkron_awal = false
 	keadaan_save = "belum_masuk"
 	pesan_save = ""
 	if FileAccess.file_exists(berkas_sesi):
@@ -612,8 +636,9 @@ func sinkron_awal() -> void:
 	keadaan_save = "memeriksa"
 	pesan_save = ""
 	status_berubah.emit()
+	var gen := _generasi
 	var r := await _minta(HTTPClient.METHOD_GET, "/v1/save", {}, true)
-	if not sudah_masuk():
+	if gen != _generasi or not sudah_masuk():
 		return
 	if r["status"] == 401:
 		_sesi_mati()
@@ -690,10 +715,13 @@ func _unggah(base: int) -> void:
 	keadaan_save = "mengunggah"
 	pesan_save = ""
 	status_berubah.emit()
+	var gen := _generasi
 	var lokal := _save_lokal()
 	var hash_kirim := hash_save(lokal)
 	var r := await _minta(HTTPClient.METHOD_PUT, "/v1/save",
 		{"baseVersion": base, "save": lokal}, true)
+	if gen != _generasi:
+		return    # bendera unggah kini milik sesi baru, jangan disentuh
 	_sedang_unggah = false
 	if not sudah_masuk():
 		return
@@ -713,6 +741,8 @@ func _unggah(base: int) -> void:
 	if r["status"] == 409:
 		# Bentrok 409: selesaikan otomatis diam diam, tanpa modal.
 		var g := await _minta(HTTPClient.METHOD_GET, "/v1/save", {}, true)
+		if gen != _generasi:
+			return
 		if g["ok"] and typeof(g["data"].get("save")) == TYPE_DICTIONARY:
 			await _selesaikan_otomatis(g["data"]["save"], int(g["data"].get("version", 0)))
 		else:
@@ -828,9 +858,10 @@ func unduh_data_akun() -> Dictionary:
 	return await _minta(HTTPClient.METHOD_POST, "/v1/account/data-export", {}, true)
 
 func ganti_username(nama_baru: String) -> Dictionary:
+	var gen := _generasi
 	var r := await _minta(HTTPClient.METHOD_POST, "/v1/account/username",
 		{"username": nama_baru.strip_edges()}, true)
-	if r["ok"]:
+	if r["ok"] and gen == _generasi:
 		username = String(r["data"].get("username", username))
 		_simpan_sesi()
 	return r

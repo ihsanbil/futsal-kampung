@@ -6,6 +6,20 @@ extends Node
 const OnlineSkrip = preload("res://scripts/online.gd")
 const MabarSkrip = preload("res://scripts/mabar.gd")
 
+## Klien dengan server pura pura: jawaban antre, bisa ditunda, supaya
+## balapan ganti akun dan bentrok 409 bisa diuji tanpa server sungguhan.
+class KlienUji extends "res://scripts/online.gd":
+	var antre: Array = []        # [{tunda, jawab}] dimakan urut per permintaan
+	var permintaan: Array = []   # [metode, jalur] yang benar benar terkirim
+
+	func _minta(metode: HTTPClient.Method, jalur: String, _badan := {}, _pakai_token := false) -> Dictionary:
+		permintaan.append([metode, jalur])
+		var item: Dictionary = antre.pop_front() if not antre.is_empty() else {}
+		var tunda := float(item.get("tunda", 0.0))
+		if tunda > 0.0:
+			await get_tree().create_timer(tunda).timeout
+		return item.get("jawab", {"ok": false, "status": 0, "data": {}, "error": "jaringan"})
+
 var salah := 0
 
 func _cek(ok: bool, teks: String) -> void:
@@ -19,6 +33,7 @@ func _ready() -> void:
 	_tes_keputusan_sinkron()
 	_tes_sesi_terenkripsi()
 	_tes_bungkus_biner()
+	await _tes_generasi_sesi()
 	await _tes_server_produksi()
 	print("ONLINE: SELESAI, salah %d" % salah)
 	get_tree().quit(1 if salah > 0 else 0)
@@ -131,6 +146,59 @@ func _tes_sesi_terenkripsi() -> void:
 	klien.queue_free()
 	klien2.free()
 	klien3.free()
+
+## Respons save akun lama yang datang sesudah ganti akun tidak boleh
+## diterapkan ke akun baru, dan unggahan lama tidak boleh mengubah
+## versi dasar akun baru.
+func _tes_generasi_sesi() -> void:
+	var berkas := "user://tes_online_generasi.bin"
+	if FileAccess.file_exists(berkas):
+		DirAccess.remove_absolute(berkas)
+	var klien = KlienUji.new()
+	klien.berkas_sesi = berkas
+	klien.kunci_uji = "kunci-uji-generasi"
+	klien.server = "https://uji.local"
+	var lokal := {"level": 1, "koin": 10}
+	var diterapkan: Array = []
+	klien.ambil_save_lokal = func() -> Dictionary: return lokal
+	klien.terapkan_save = func(d: Dictionary) -> bool:
+		diterapkan.append(d)
+		lokal = d
+		return true
+	add_child(klien)
+	klien.set_process(false)
+	# Akun A memeriksa save, jawabannya lambat; di tengah jalan keluar
+	# lalu masuk akun B. Save A tidak boleh menimpa keadaan B.
+	klien.username = "akun_a"
+	klien._token = "token-a"
+	klien.antre = [{"tunda": 0.25, "jawab": {"ok": true, "status": 200,
+		"data": {"version": 9, "save": {"level": 9, "koin": 900}}, "error": ""}}]
+	klien.sinkron_awal()
+	await get_tree().create_timer(0.05).timeout
+	klien._buang_sesi()
+	klien.server = "https://server-online-belum-aktif.invalid"
+	klien._pasang_sesi({"username": "akun_b", "sessionToken": "token-b", "expiresAt": 0})
+	await get_tree().create_timer(0.4).timeout
+	_cek(diterapkan.is_empty() and klien.username == "akun_b" and klien.base_version == -1,
+		"save akun lama yang terlambat tidak diterapkan ke akun baru")
+	# Unggahan A yang selesai sesudah ganti ke B tidak mengubah versi B.
+	klien.server = "https://uji.local"
+	klien.username = "akun_a"
+	klien._token = "token-a"
+	klien.base_version = 3
+	klien.antre = [{"tunda": 0.25, "jawab": {"ok": true, "status": 200,
+		"data": {"version": 99}, "error": ""}}]
+	klien._unggah(3)
+	await get_tree().create_timer(0.05).timeout
+	klien._buang_sesi()
+	klien.server = "https://server-online-belum-aktif.invalid"
+	klien._pasang_sesi({"username": "akun_b", "sessionToken": "token-b", "expiresAt": 0})
+	await get_tree().create_timer(0.4).timeout
+	_cek(klien.username == "akun_b" and klien.base_version == -1,
+		"unggahan akun lama yang terlambat tidak mengubah versi akun baru")
+	klien.queue_free()
+	if FileAccess.file_exists(berkas):
+		DirAccess.remove_absolute(berkas)
 
 func _tes_server_produksi() -> void:
 	var klien = OnlineSkrip.new()

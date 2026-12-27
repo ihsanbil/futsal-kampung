@@ -41,6 +41,7 @@ func _ready() -> void:
 	_tes_bungkus_biner()
 	await _tes_generasi_sesi()
 	await _tes_409_berbackoff()
+	_tes_polling_hash()
 	await _tes_server_produksi()
 	print("ONLINE: SELESAI, salah %d" % salah)
 	get_tree().quit(1 if salah > 0 else 0)
@@ -258,6 +259,25 @@ func _tes_409_berbackoff() -> void:
 	klien.queue_free()
 	if FileAccess.file_exists(berkas):
 		DirAccess.remove_absolute(berkas)
+
+## Polling save tiap detik tidak boleh meng-hash seluruh save tiap kali:
+## hash hanya dihitung ulang sesudah Data benar benar disimpan lagi.
+func _tes_polling_hash() -> void:
+	var klien = KlienUji.new()
+	klien.server = "https://server-online-belum-aktif.invalid"
+	add_child(klien)
+	klien.set_process(false)
+	var h1: String = klien._hash_lokal()
+	var revisi: int = Data.revisi
+	Data.koin += 1    # berubah di ingatan, belum disimpan
+	_cek(klien._hash_lokal() == h1 and Data.revisi == revisi,
+		"polling memakai hash simpanan selama revisi Data sama")
+	Data.simpan()
+	_cek(Data.revisi > revisi and klien._hash_lokal() != h1,
+		"sesudah Data disimpan hash dihitung ulang dan berubah")
+	Data.koin -= 1
+	Data.simpan()
+	klien.queue_free()
 
 func _tes_server_produksi() -> void:
 	var klien = OnlineSkrip.new()

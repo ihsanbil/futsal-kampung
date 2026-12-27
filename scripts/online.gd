@@ -51,6 +51,8 @@ var _kotor_sejak := -1.0
 var _hash_dilihat := ""
 var _coba_lagi_pada := 0.0
 var _poll_t := 0.0
+var _revisi_hash := -1              # revisi Data saat _hash_terakhir dihitung
+var _hash_terakhir := ""
 var _generasi := 0                  # naik tiap pasang/buang sesi: respons akun lama dibuang
 
 ## Sumber save lokal dan penerima save server. Bawaan memakai Data; tes
@@ -93,7 +95,7 @@ func _process(dt: float) -> void:
 		return
 	if base_version < 0:
 		return
-	var hash_kini := hash_save(_save_lokal())
+	var hash_kini := _hash_lokal()
 	if hash_kini != _hash_sinkron and hash_kini != _hash_dilihat:
 		_hash_dilihat = hash_kini
 		_kotor_sejak = kini
@@ -137,6 +139,21 @@ func _save_lokal() -> Dictionary:
 		var d = ambil_save_lokal.call()
 		return d if d is Dictionary else {}
 	return Data.isi_simpan()
+
+## Hash save lokal dengan cache revisi Data. Polling tiap detik dulu
+## mengkanoniskan dan meng-hash seluruh save (klub, karier, legenda)
+## tiap kali di utas utama; sekarang hanya sesudah Data disimpan lagi.
+## Semua perubahan progres memang lewat Data.simpan(), jadi revisi
+## yang sama berarti isi yang sama. Klien tes berpenampung sendiri
+## tidak punya revisi, hashnya dihitung apa adanya.
+func _hash_lokal() -> String:
+	if ambil_save_lokal.is_valid():
+		return hash_save(_save_lokal())
+	if _revisi_hash == Data.revisi and _hash_terakhir != "":
+		return _hash_terakhir
+	_hash_terakhir = hash_save(_save_lokal())
+	_revisi_hash = Data.revisi
+	return _hash_terakhir
 
 func _terapkan(d: Dictionary) -> bool:
 	if terapkan_save.is_valid():
@@ -696,12 +713,12 @@ func sinkron_awal() -> void:
 		# Server kosong, lokal ada: unggah lokal sebagai versi pertama.
 		await _unggah(0)
 		return
-	var keputusan := putuskan(hash_save(lokal), hash_save(save_server),
+	var keputusan := putuskan(_hash_lokal(), hash_save(save_server),
 		base_version, versi_server, _hash_sinkron)
 	match keputusan:
 		"sama":
 			base_version = versi_server
-			_hash_sinkron = hash_save(lokal)
+			_hash_sinkron = _hash_lokal()
 			_simpan_sesi()
 			_tersinkron("")
 		"unggah":
@@ -724,7 +741,7 @@ func _pakai_server(save_server: Dictionary, versi_server: int) -> void:
 		status_berubah.emit()
 		return
 	base_version = versi_server
-	_hash_sinkron = hash_save(_save_lokal())
+	_hash_sinkron = _hash_lokal()
 	_simpan_sesi()
 	_tersinkron("")
 	save_dimuat.emit()
@@ -762,8 +779,10 @@ func _unggah(base: int) -> void:
 	var versi := base
 	var percobaan_409 := 0
 	while true:
+		if not ambil_save_lokal.is_valid():
+			Data.simpan()    # isi yang dikirim persis isi yang di-hash
 		var lokal := _save_lokal()
-		var hash_kirim := hash_save(lokal)
+		var hash_kirim := _hash_lokal()
 		var r := await _minta(HTTPClient.METHOD_PUT, "/v1/save",
 			{"baseVersion": versi, "save": lokal}, true)
 		if gen != _generasi:
@@ -776,11 +795,11 @@ func _unggah(base: int) -> void:
 			base_version = int(r["data"].get("version", versi + 1))
 			_hash_sinkron = hash_kirim
 			_simpan_sesi()
-			if hash_save(_save_lokal()) != hash_kirim:
+			if _hash_lokal() != hash_kirim:
 				keadaan_save = "menunggu"
 				pesan_save = ""
 				_kotor_sejak = Time.get_ticks_msec() / 1000.0
-				_hash_dilihat = hash_save(_save_lokal())
+				_hash_dilihat = _hash_lokal()
 				status_berubah.emit()
 			else:
 				_tersinkron("")

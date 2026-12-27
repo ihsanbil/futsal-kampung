@@ -97,6 +97,7 @@ var bintang := {}            # "0".."29" -> bitmask 0b001..0b111, bit k = bintan
 var legenda := {}            # karier satu pemain: lihat legenda.gd
 var awal_selesai := false    # onboarding buat tim dan pemain sudah selesai
 var jalur_aktif := PATH      # berkas simpanan yang sedang dipakai (offline atau akun)
+var revisi := 0              # naik tiap simpan/muat berhasil; polling save online memakainya
 
 func _ready() -> void:
 	muat()
@@ -681,7 +682,10 @@ func _kosongkan() -> void:
 ## Simpan lewat berkas sementara dan cadangan, lihat simpan_aman.gd.
 ## Jalur kosong berarti berkas aktif; jalur terang terangan hanya untuk tes.
 func simpan(path := "") -> bool:
-	return SimpanAman.tulis_teks(path if path != "" else jalur_aktif, JSON.stringify(isi_simpan()), _sah_berkas)
+	var ok := SimpanAman.tulis_teks(path if path != "" else jalur_aktif, JSON.stringify(isi_simpan()), _sah_berkas)
+	if ok:
+		revisi += 1
+	return ok
 
 ## Terapkan save dari server awan sebagai simpanan lokal. Ditulis lewat
 ## jalur aman yang sama, jadi simpanan lokal sebelumnya menjadi cadangan
@@ -1155,6 +1159,7 @@ func muat(path := "") -> bool:
 	awal_selesai = _benar(d.get("awal"), false)
 	if not awal_selesai and _pemain_lama(d):
 		awal_selesai = true      # tim dan pemain lama sudah ada: jangan diarahkan ulang
+	revisi += 1
 	return true
 
 ## Save lama dari sebelum onboarding ada: ada karier pemain, kemajuan

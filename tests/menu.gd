@@ -181,6 +181,13 @@ func _ready() -> void:
 			add_child(ms)
 			ms.siap = true
 			ms._t = 1.0
+		elif a[0] == "beranda":
+			load("res://scripts/layar/beranda.gd").set("kelompok", String(a[1]) if a.size() > 1 else "")
+			if a.size() > 1 and a[1] == "online":
+				app.mode = "online"
+				Online.username = "pemain_a"
+				Online._token = "foto"
+			app.show_screen("beranda")
 		elif a[0] not in ["bentrok", "pusat"]:
 			app.show_screen(a[0])
 		if a[0] == "tombol" and a.size() > 1:      # contoh satu tombol dipilih

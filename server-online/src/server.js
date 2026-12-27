@@ -90,6 +90,7 @@ export const DEFAULTS = {
   // menunggu akses pemain pertama sesudah musim selesai. 0 mematikan
   // timer; pemicu sebelum hasil ranked diterapkan tetap selalu jalan.
   musimSnapshotIntervalMs: 60 * 1000,
+  sweepIntervalMs: 60 * 1000, // sapu peta memori yang kedaluwarsa
   hasilMinMs: 60 * 1000, // laga online minimal semenit sebelum hasil sah
   antreTtlMs: 2 * 60 * 1000, // antrean tanpa kabar dianggap pergi
 };
@@ -534,6 +535,10 @@ export async function createApp(overrides = {}) {
   function closeRoom(room, reason) {
     if (room.closed) return;
     room.closed = true;
+    // Hasil seru-seruan hanya bisa dilaporkan selama ruang hidup,
+    // jadi laporannya tidak perlu disimpan sesudah ruang tutup dan
+    // kode yang sama dipakai ulang tidak mewarisi status lama.
+    casualReports.delete(room.code);
     clearTimeout(room.timer);
     rooms.delete(room.code);
     for (const side of [room.host, room.guest]) {
@@ -883,6 +888,34 @@ export async function createApp(overrides = {}) {
     cekSnapshotMusim();
     timerSnapshotMusim = setInterval(cekSnapshotMusim, cfg.musimSnapshotIntervalMs);
     timerSnapshotMusim.unref?.();
+  }
+  // Sapuan berkala peta memori: tanpa ini entri batas laju per
+  // username atau alamat, keadaan chat, cache blokir, undangan ruang
+  // kedaluwarsa, pasangan antrean, dan laporan ranked menumpuk
+  // selamanya di proses yang hidup berbulan bulan.
+  function sapuBerkala() {
+    const kini = Date.now();
+    for (const [k, v] of failures) {
+      if (typeof v === "number") { if (kini - v > cfg.resendWindowMs) failures.delete(k); }
+      else if (!v || v.resetAt < kini) failures.delete(k);
+    }
+    for (const [k, st] of chatState)
+      if (kini - st.lastAt > 3600 * 1000 &&
+          !st.strikes.some((t) => kini - t < cfg.chatStrikeWindowMs))
+        chatState.delete(k);
+    while (blockCache.size > 1000) blockCache.delete(blockCache.keys().next().value);
+    while (friendHistory.size > 1000) friendHistory.delete(friendHistory.keys().next().value);
+    for (const [k, v] of connsPerIp) if (!v) connsPerIp.delete(k);
+    for (const [id, u] of roomInvites) if (u.expiresAt < kini) roomInvites.delete(id);
+    for (const m of [casualMatches, rankedMatches])
+      for (const [id, v] of m) if (v.kedaluwarsa < kini) m.delete(id);
+    for (const [code, info] of rankedReports)
+      if (kini - (info.dibuatPada || 0) > 3 * 3600 * 1000) rankedReports.delete(code);
+  }
+  let timerSapu = null;
+  if (cfg.sweepIntervalMs > 0) {
+    timerSapu = setInterval(sapuBerkala, cfg.sweepIntervalMs);
+    timerSapu.unref?.();
   }
   const konteksFitur = (account, auth) => ({ store, mailer,
     send: (...a) => { send(...a); return true; },
@@ -1464,7 +1497,7 @@ export async function createApp(overrides = {}) {
         roomsByToken.set(room.guest.tokenHash, room);
         armRoomTimer(room);
         if (modeAntre === "ranked")
-          rankedReports.set(code, { platform: plat,
+          rankedReports.set(code, { platform: plat, dibuatPada: Date.now(),
             pemain: [lawan.accountId, account.id], laporan: new Map(), selesai: false });
         const kedaluwarsa = Date.now() + cfg.roomTtlMs;
         pasangan.set(lawan.accountId, { code, roomToken: tokenTuan, role: "host",
@@ -1903,10 +1936,11 @@ export async function createApp(overrides = {}) {
   });
 
   return {
-    cfg, store, server, mailer,
+    cfg, store, server, mailer, sapuBerkala,
     listen: () => new Promise((resolve) => server.listen(cfg.port, cfg.host, () => resolve(server.address()))),
     close: async () => {
       if (timerSnapshotMusim) clearInterval(timerSnapshotMusim);
+      if (timerSapu) clearInterval(timerSapu);
       for (const room of [...rooms.values()]) closeRoom(room, "room_closed");
       for (const c of [...chatConns]) c.conn.close(1000, "server tutup");
       await new Promise((r) => server.close(r));

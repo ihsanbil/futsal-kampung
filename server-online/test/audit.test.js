@@ -7,6 +7,7 @@ import net from "node:net";
 import { createApp } from "../src/server.js";
 import { FileStore } from "../src/store-file.js";
 import { CaptureMailer } from "../src/mailer.js";
+import { catatRiwayat } from "../src/fitur.js";
 
 let app, base, mailer, port;
 const PIN = "84729163";
@@ -301,4 +302,25 @@ test("frame WebSocket tidak sah ditutup dengan kode protokol", async () => {
   kepala[0] = 0x82; kepala[1] = 0x80 | 126;
   kepala.writeUInt16BE(60000, 2);
   assert.equal(await wsMentah(Buffer.concat([kepala, Buffer.from([1, 2, 3, 4])])), 1009);
+});
+
+test("kode ruang dipakai ulang tidak menimpa riwayat dan sesi kedaluwarsa dipangkas", async () => {
+  const pemain = [
+    { id: "riwayat-a", username: "riwayat_a", platform: "mobile" },
+    { id: "riwayat-b", username: "riwayat_b", platform: "mobile" },
+  ];
+  await catatRiwayat(app.store, { code: "123456", mode: "seru", pemain,
+    skor: [3, 1], pemenangId: "riwayat-a", poin: [0, 0] });
+  await catatRiwayat(app.store, { code: "123456", mode: "seru", pemain,
+    skor: [0, 2], pemenangId: "riwayat-b", poin: [0, 0] });
+  const riwayat = await app.store.listFeatures("history", "riwayat-a");
+  assert.equal(riwayat.length, 2, "dua laga berkode sama dua duanya tercatat");
+  // Sesi kedaluwarsa akun yang sama dibuang saat sesi baru dibuat.
+  await app.store.createSession({ tokenHash: "lama", accountId: "riwayat-a",
+    platform: "mobile", expiresAt: Date.now() - 1000, createdAt: 0 });
+  await app.store.createSession({ tokenHash: "baru", accountId: "riwayat-a",
+    platform: "mobile", expiresAt: Date.now() + 100000, createdAt: Date.now() });
+  assert.equal(await app.store.getSession("lama"), null);
+  assert.ok(await app.store.getSession("baru"));
+  app.sapuBerkala(); // tidak melempar galat
 });

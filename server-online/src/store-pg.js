@@ -62,6 +62,9 @@ export class PgStore {
   }
   async createSession(s) {
     await this.pool.query(
+      "DELETE FROM sessions WHERE account_id=$1 AND expires_at<$2",
+      [s.accountId, Date.now()]);
+    await this.pool.query(
       "INSERT INTO sessions(token_hash,account_id,platform,expires_at,created_at) VALUES($1,$2,$3,$4,$5)",
       [s.tokenHash, s.accountId, s.platform || "mobile", s.expiresAt, s.createdAt]
     );

@@ -127,7 +127,11 @@ export async function catatRiwayat(store, { code, mode, pemain, skor, pemenangId
   for (let i = 0; i < pemain.length; i++) {
     const saya = pemain[i], lawan = pemain[1 - i];
     const hasil = pemenangId === null ? "seri" : pemenangId === saya.id ? "menang" : "kalah";
-    await store.putFeature({ kind: "history", id: code + ":" + saya.id,
+    // Id unik per laga: kode ruang enam digit pasti dipakai ulang
+    // suatu saat, id dari kode saja menimpa riwayat lama akun yang
+    // sama dan menghidupkan laga lama sebagai progres hari ini.
+    await store.putFeature({ kind: "history",
+      id: code + ":" + saya.id + ":" + kini + ":" + idBaru(),
       accountId: saya.id, updatedAt: kini,
       data: { code, mode, lawan: lawan.username, platformLawan: lawan.platform,
         platform: saya.platform, skorSaya: skor ? skor[i] : null,

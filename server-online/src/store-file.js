@@ -49,6 +49,10 @@ export class FileStore {
     return a;
   }
   async createSession(s) {
+    // Sesi kedaluwarsa akun ini dibuang sekalian, tabel sesi tidak
+    // menumpuk dari login berulang selama bertahun tahun.
+    this.data.sessions = this.data.sessions.filter(
+      (x) => !(x.accountId === s.accountId && x.expiresAt < Date.now()));
     this.data.sessions.push(s);
     await this.persist();
   }

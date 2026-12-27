@@ -178,3 +178,50 @@ test("kotak hadiah: terambil lama dipangkas, belum diambil tidak pernah", async 
   const kotak = await api("/v1/rewards", { token: sesi.sessionToken });
   assert.equal(kotak.json.belumDiambil, 1);
 });
+
+test("migrasi indeks unik Postgres gagal-lembut dan melaporkan duplikat", async () => {
+  const { pasangIndeksUnik } = await import("../src/store-pg.js");
+  const { readFile } = await import("node:fs/promises");
+  // Indeks unik tidak boleh kembali ke schema.sql: berkas itu satu
+  // transaksi, kegagalannya mematikan seluruh migrasi dan server.
+  const skema = await readFile(new URL("../schema.sql", import.meta.url), "utf8");
+  assert.ok(!/CREATE UNIQUE INDEX/i.test(skema));
+  const catatan = [];
+  const poolPalsu = {
+    async query(sql) {
+      if (sql.includes("accounts_username_lower_uidx")) {
+        const e = new Error("duplicate key"); e.code = "23505"; throw e;
+      }
+      if (sql.includes("accounts_email_lower_uidx")) {
+        const e = new Error("duplicate key"); e.code = "23505"; throw e;
+      }
+      if (sql.includes("lower(username)"))
+        return { rows: [{ kunci: "budi", nilai: ["Budi", "budi"],
+          jumlah: 2, ids: ["akun-1", "akun-2"] }] };
+      if (sql.includes("lower(email)"))
+        return { rows: [{ kunci: "rahasia@contoh.id",
+          nilai: ["Rahasia@contoh.id", "rahasia@contoh.id"],
+          jumlah: 2, ids: ["akun-3", "akun-4"] }] };
+      throw new Error("kueri tidak dikenal: " + sql);
+    },
+  };
+  // Tidak melempar galat walau dua indeksnya gagal dipasang.
+  const peringatan = await pasangIndeksUnik(poolPalsu,
+    (pesan) => catatan.push(pesan));
+  assert.equal(peringatan.length, 2);
+  assert.deepEqual(peringatan[0].duplikat,
+    [{ kunci: "budi", nilai: ["Budi", "budi"], jumlah: 2,
+      ids: ["akun-1", "akun-2"] }]);
+  // Duplikat email dilaporkan lewat id akun saja, emailnya tidak bocor.
+  assert.deepEqual(peringatan[1].duplikat,
+    [{ jumlah: 2, ids: ["akun-3", "akun-4"] }]);
+  assert.ok(catatan.join("\n").includes("akun-1"));
+  assert.ok(!catatan.join("\n").toLowerCase().includes("rahasia@contoh.id"));
+  // Pool sehat: dua indeks terpasang, tidak ada peringatan.
+  const poolSehat = { async query() { return { rows: [] }; } };
+  assert.deepEqual(await pasangIndeksUnik(poolSehat, () => {}), []);
+  // Pencarian email store berkas tidak peka huruf.
+  const akun = app.store.data.accounts.find((a) => a.username === "kotak_a");
+  assert.equal((await app.store.getAccountByEmail(
+    akun.email.toUpperCase())).id, akun.id);
+});

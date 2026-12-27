@@ -20,9 +20,56 @@ const acct = (r) =>
     usernameChangedAt: r.username_changed_at && Number(r.username_changed_at),
     createdAt: Number(r.created_at) };
 
+// Indeks unik username dan email tanpa peduli huruf besar kecil.
+// UNIQUE biasa di tabel peka huruf, jadi daftar paralel "Budi" dan
+// "budi" bisa sama sama masuk dan pencarian lower(username) jadi
+// ambigu. Indeks ini juga melayani pencarian login.
+//
+// Dipasang satu per satu di luar transaksi skema dan gagal-lembut:
+// data lama yang sudah punya duplikat beda huruf tidak boleh
+// mematikan server saat migrasi. Yang gagal dilaporkan ke log
+// beserta id akun yang bertabrakan (email tidak pernah ditulis ke
+// log, cukup idnya), server tetap jalan tanpa indeks itu, dan
+// pemasangan dicoba lagi pada restart berikut sesudah duplikat
+// dibersihkan manual. Mengembalikan daftar peringatan migrasi.
+export async function pasangIndeksUnik(pool, catat = console.error) {
+  const definisi = [
+    { nama: "accounts_username_lower_uidx", kolom: "username", kunciPublik: true },
+    { nama: "accounts_email_lower_uidx", kolom: "email", kunciPublik: false },
+  ];
+  const peringatan = [];
+  for (const d of definisi) {
+    try {
+      await pool.query(
+        `CREATE UNIQUE INDEX IF NOT EXISTS ${d.nama} ON accounts(lower(${d.kolom}))`);
+    } catch (e) {
+      let duplikat = [];
+      try {
+        const r = await pool.query(
+          `SELECT lower(${d.kolom}) AS kunci, COUNT(*)::int AS jumlah,
+             array_agg(id ORDER BY created_at) AS ids,
+             array_agg(${d.kolom} ORDER BY created_at) AS nilai
+           FROM accounts GROUP BY lower(${d.kolom})
+           HAVING COUNT(*) > 1 ORDER BY COUNT(*) DESC LIMIT 50`);
+        duplikat = r.rows.map((x) => d.kunciPublik
+          ? { kunci: x.kunci, nilai: x.nilai, jumlah: x.jumlah, ids: x.ids }
+          : { jumlah: x.jumlah, ids: x.ids });
+      } catch { /* laporan duplikat gagal pun server tetap jalan */ }
+      const isi = { indeks: d.nama, kode: e.code || null, duplikat };
+      peringatan.push(isi);
+      catat("peringatan migrasi: indeks unik " + d.nama +
+        " gagal dipasang, server jalan tanpa indeks ini. " +
+        "Bersihkan duplikat beda huruf berikut lalu restart supaya " +
+        "indeks dicoba lagi: " + JSON.stringify(isi));
+    }
+  }
+  return peringatan;
+}
+
 export class PgStore {
   constructor(url) {
     this.url = url;
+    this.peringatanMigrasi = [];
   }
   async init() {
     let pg;
@@ -34,13 +81,18 @@ export class PgStore {
     this.pool = new pg.default.Pool({ connectionString: this.url, max: 5 });
     const schema = await readFile(new URL("../schema.sql", import.meta.url), "utf8");
     await this.pool.query(schema);
+    this.peringatanMigrasi = await pasangIndeksUnik(this.pool);
   }
   async getAccountByUsername(u) {
     const r = await this.pool.query("SELECT * FROM accounts WHERE lower(username)=lower($1)", [u]);
     return acct(r.rows[0]);
   }
   async getAccountByEmail(email) {
-    const r = await this.pool.query("SELECT * FROM accounts WHERE email=$1", [email]);
+    // Email lama bisa tersimpan berhuruf campuran sebelum pendaftaran
+    // menormalkan ke huruf kecil; pencarian tidak peka huruf supaya
+    // akun lama tetap ketemu dan tidak lahir duplikat beda huruf baru.
+    const r = await this.pool.query(
+      "SELECT * FROM accounts WHERE lower(email)=lower($1)", [email]);
     return acct(r.rows[0]);
   }
   async getAccountById(id) {

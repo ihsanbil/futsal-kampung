@@ -340,9 +340,15 @@ tanpa data perangkat atau pembayaran.
   laga berjalan ditolak `409 laga_berjalan`.
 - Operasi ruang, antrean, dan kiriman save diserialkan supaya cek ke
   database tidak membuka balapan dobel. Username dan email unik tanpa
-  peduli huruf besar kecil di Postgres; bila indeks unik barunya gagal
-  dibuat saat migrasi, ada duplikat beda huruf yang harus dibersihkan
-  manual dulu sebelum deploy.
+  peduli huruf besar kecil di Postgres lewat indeks unik
+  `lower(username)` dan `lower(email)` yang dipasang satu per satu di
+  luar transaksi skema dan gagal-lembut: duplikat beda huruf lama
+  tidak lagi mematikan server saat migrasi. Indeks yang gagal
+  dilaporkan ke log beserta id akun yang bertabrakan (email tidak
+  ditulis ke log), server jalan tanpa indeks itu, dan pemasangan
+  dicoba lagi pada restart berikut sesudah duplikat dibersihkan
+  manual. Selama indeks belum terpasang, keunikan hanya dijaga cek
+  aplikasi, jadi duplikatnya tetap wajib dibersihkan.
 - Gacha wajib koin penuh sebelum putar; klaim hadiah di saldo maksimum
   menjawab `409 saldo_penuh` dan hadiah tetap di kotak.
 - Surat lupa PIN dan kirim ulang verifikasi dibatasi gabungan 10 per

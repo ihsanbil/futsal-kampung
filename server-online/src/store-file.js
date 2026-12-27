@@ -33,7 +33,8 @@ export class FileStore {
     return this.data.accounts.find((a) => a.username.toLowerCase() === String(u).toLowerCase()) || null;
   }
   async getAccountByEmail(email) {
-    return this.data.accounts.find((a) => a.email === email) || null;
+    return this.data.accounts.find(
+      (a) => a.email.toLowerCase() === String(email).toLowerCase()) || null;
   }
   async getAccountById(id) {
     return this.data.accounts.find((a) => a.id === id) || null;
@@ -42,7 +43,8 @@ export class FileStore {
     // Cek dan sisip sinkron tanpa await di tengah: daftar paralel
     // username atau email yang sama tidak bisa sama sama lolos.
     if (this.data.accounts.some((x) =>
-      x.username.toLowerCase() === a.username.toLowerCase() || x.email === a.email))
+      x.username.toLowerCase() === a.username.toLowerCase() ||
+      x.email.toLowerCase() === a.email.toLowerCase()))
       return null;
     this.data.accounts.push(a);
     await this.persist();

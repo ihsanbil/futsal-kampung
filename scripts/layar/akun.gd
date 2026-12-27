@@ -561,10 +561,9 @@ func _kirim_reset() -> void:
 
 func _sesudah_masuk(pesan: String, baru_daftar := false) -> void:
 	app._akun["baru_daftar"] = false
-	if baru_daftar:
-		# Akun baru: setup tim dan pemain dulu, bukan langsung home.
-		# Pemain lama yang login biasa tidak masuk jalur ini.
-		Data.awal_selesai = false
+	if baru_daftar and not Data.awal_selesai:
+		# Akun baru yang belum punya tim: setup tim dan pemain dulu.
+		# Save offline yang sudah selesai tidak ditimpa onboarding ulang.
 		app.mode = "online"
 		app._akun["pesan"] = ""
 		app.show_screen("mulai")

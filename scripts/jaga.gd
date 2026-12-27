@@ -21,6 +21,10 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if aktif:
 		mulai(RenderingServer.get_video_adapter_name(), float(OS.get_memory_info().get("physical", 0)) / 1e9)
+	elif OS.has_feature("ios") and not FileAccess.file_exists(Settings.PATH):
+		# iPhone/iPad lama jangan mulai Tinggi penuh; anjuran awal disimpan.
+		Settings.pilih_grafis(anjuran(RenderingServer.get_video_adapter_name(), float(OS.get_memory_info().get("physical", 0)) / 1e9))
+		Settings.save_settings()
 
 func _notification(what: int) -> void:
 	if aktif and what == NOTIFICATION_APPLICATION_PAUSED:
@@ -79,6 +83,7 @@ func mulai(kartu: String, ram_gb: float) -> void:
 			Settings.save_settings()
 	elif not ada and not FileAccess.file_exists(Settings.PATH):
 		Settings.pilih_grafis(anjuran(kartu, ram_gb))
+		Settings.save_settings()
 	elif Settings.pindahan:      # dari versi sebelum layar Grafis
 		Settings.pilih_grafis(mini(anjuran(kartu, ram_gb), 0 if Settings.quality == 0 else 3))
 		Settings.save_settings()

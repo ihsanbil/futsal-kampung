@@ -48,6 +48,10 @@ var _akar: Control
 class Petak extends Control:
 	var jalur := []
 	var t := 0.0
+	func _ready() -> void:
+		if Settings.kurangi_gerak:      # jalur tips langsung utuh, tidak digambar ulang tiap bingkai
+			t = 2.0
+			set_process(false)
 	func _process(dt: float) -> void:
 		t += dt
 		queue_redraw()
@@ -110,8 +114,9 @@ func _ready() -> void:
 	g.size = vs
 	_akar.add_child(g)
 	_tulisan(vs)
-	_akar.modulate.a = 0.0
-	create_tween().tween_property(_akar, "modulate:a", 1.0, 0.3)
+	if not Settings.kurangi_gerak:
+		_akar.modulate.a = 0.0
+		create_tween().tween_property(_akar, "modulate:a", 1.0, 0.3)
 
 # ------------------------------------------------------------------ lorong
 func _bahan(col: Color, kasar := 0.8) -> StandardMaterial3D:
@@ -256,7 +261,8 @@ func _gerak(dt: float) -> void:
 	var n := _ruas.size()
 	for i in n:
 		_ruas[i].position.z = -fposmod(i * RUAS + _t * LAJU, n * RUAS) + RUAS * 1.2
-	_cam.position = Vector3(sin(_t * 0.4) * 0.12, 1.42 + 0.02 * sin(_t * 5.2), 0.9 - minf(_t, 9.0) * 0.12)
+	var ayun := 0.0 if Settings.kurangi_gerak else 1.0      # Kurangi gerak: kamera lorong tidak berayun dan tidak mengangguk
+	_cam.position = Vector3(sin(_t * 0.4) * 0.12 * ayun, 1.42 + 0.02 * sin(_t * 5.2) * ayun, 0.9 - minf(_t, 9.0) * 0.12)
 	_cam.look_at(Vector3(0.1, 1.42, -8.0), Vector3.UP)
 
 # ------------------------------------------------------------------ tulisan
@@ -309,7 +315,7 @@ func _process(dt: float) -> void:
 	if _pergi >= 0.0:
 		return
 	_bar.value = lerpf(_bar.value, 1.0 if siap else 0.35, 1.0 - exp(-dt * 3.0))
-	if siap:
+	if siap and _ket.text != "Ketuk untuk mulai" and _ket.text != "Tekan tombol apa saja":
 		_ket.text = "Ketuk untuk mulai" if not (Pad.aktif or PC.ketik) else "Tekan tombol apa saja"
 		_ket.add_theme_color_override("font_color", UI.DAUN)
 		if _t > LAMA:
@@ -326,6 +332,9 @@ func _akhiri() -> void:
 	_pergi = 0.0
 	selesai.emit()
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if Settings.kurangi_gerak:
+		queue_free()
+		return
 	var tw := create_tween()
 	tw.tween_property(_akar, "modulate:a", 0.0, 0.35)
 	tw.tween_callback(queue_free)

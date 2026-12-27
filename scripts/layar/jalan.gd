@@ -145,7 +145,10 @@ func _jalan(r: Rect2, s: Array, b: Array) -> void:
 	gerak.call(dari)
 	wj.set_meta("diam", true)      # letaknya diatur di sini, bukan oleh animasi masuk layar
 	if dari < ke:
-		create_tween().tween_method(gerak, dari, ke, 1.1).set_trans(Tween.TRANS_SINE).set_delay(0.35)
+		if Settings.kurangi_gerak:
+			gerak.call(ke)
+		else:
+			create_tween().tween_method(gerak, dari, ke, 1.1).set_trans(Tween.TRANS_SINE).set_delay(0.35)
 
 func _peti(r: Rect2) -> void:
 	var m := Jalan.maju(_kini)

@@ -149,6 +149,8 @@ func _gambar() -> void:
 
 ## Kartu masuk berurutan: memudar dan membesar halus dari tengahnya.
 func _muncul() -> void:
+	if Settings.kurangi_gerak:      # kartu langsung tampil di tempatnya
+		return
 	for i in _kartu_semua.size():
 		var c: Control = _kartu_semua[i]
 		if not is_instance_valid(c):

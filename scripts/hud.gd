@@ -1060,7 +1060,7 @@ func _pesan(kk: float) -> void:
 		var y := lerpf(-h - 60.0, 74.0 * kk, masuk) + pantul - keluar * (h + 160.0 * kk)
 		var r := Rect2((size.x - w) * 0.5, y, w, h)
 		var tim: Dictionary = _gol["tim"]
-		UI.gambar_spanduk(self, r, UI.KAIN, 12.0 * kk, _clock * 3.0, 200.0 * kk)
+		UI.gambar_spanduk(self, r, UI.KAIN, 12.0 * kk, 0.0 if Settings.kurangi_gerak else _clock * 3.0, 200.0 * kk)
 		UI.tulis_judul(self, "GOL!" if not _gol["geledek"] else "GOL GELEDEK!", Vector2(r.position.x, y + (112.0 if not _gol["geledek"] else 98.0) * kk), w, int((96 if not _gol["geledek"] else 58) * kk), UI.KUNYIT if (tim["jersey"] as Color).get_luminance() > 0.6 else tim["jersey"])
 		var bawah := "%d  %s   ·   %s" % [_gol["no"], _gol["nama"], String(_gol["cara"]).capitalize() if _gol["cara"] != "" and not _gol["geledek"] else tim["nama"]]
 		if String(_gol.get("assist", "")) != "":

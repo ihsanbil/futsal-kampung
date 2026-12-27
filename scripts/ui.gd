@@ -197,7 +197,7 @@ static func isian(e: LineEdit, size := 24) -> void:
 	e.add_theme_color_override("font_color", KAIN)
 	e.add_theme_color_override("caret_color", NYALA)
 	e.add_theme_font_override("font", badan())
-	e.add_theme_font_size_override("font_size", size)
+	e.add_theme_font_size_override("font_size", int(round(size * skala_huruf())))
 	e.add_to_group("pilihan")
 
 class CoinIcon extends Control:

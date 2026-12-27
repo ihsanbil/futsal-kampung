@@ -404,3 +404,18 @@ test("akses data terbatas: limit, sejak, statistik, dan papan satu query", async
   const akun = await app.store.getAccountsByIds(["riwayat-a", "tidak-ada"]);
   assert.equal(akun.length, 0);
 });
+
+test("kiriman save bentrok tidak menghabiskan jatah koin per jam", async () => {
+  const t = await verified("saveaudit");
+  let r = await api("/v1/save", { method: "PUT", token: t,
+    body: { baseVersion: 0, save: { versi: 2, koin: 0, level: 1 } } });
+  assert.equal(r.status, 200);
+  const dua = await Promise.all([0, 1].map(() =>
+    api("/v1/save", { method: "PUT", token: t,
+      body: { baseVersion: 1, save: { versi: 2, koin: 4000, level: 1 } } })));
+  assert.deepEqual(dua.map((x) => x.status).sort(), [200, 409]);
+  // Sisa jatah jam ini 1000: kiriman berikut harus lolos.
+  r = await api("/v1/save", { method: "PUT", token: t,
+    body: { baseVersion: 2, save: { versi: 2, koin: 5000, level: 1 } } });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+});

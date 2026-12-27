@@ -934,9 +934,11 @@ export async function createApp(overrides = {}) {
     catch { return fail(res, 400, "permintaan_tidak_sah"); }
     const path = url.pathname;
     const method = req.method;
-    if (method === "POST" && !req._serialRuang &&
-        ["/v1/rooms", "/v1/rooms/join", "/v1/rooms/invite/respond",
-         "/v1/casual/queue", "/v1/ranked/queue"].includes(path)) {
+    if (!req._serialRuang &&
+        ((method === "POST" &&
+          ["/v1/rooms", "/v1/rooms/join", "/v1/rooms/invite/respond",
+           "/v1/casual/queue", "/v1/ranked/queue"].includes(path)) ||
+         (method === "PUT" && path === "/v1/save"))) {
       req._serialRuang = true;
       const jalan = antreRuang.then(() => handle(req, res));
       antreRuang = jalan.catch(() => {});
@@ -1229,25 +1231,29 @@ export async function createApp(overrides = {}) {
               { detail: "koleksi bukan milik akun" });
         }
         // Batas kenaikan per kiriman tidak boleh diulang cepat: total
-        // kenaikan koin dari klien dibatasi per jam per akun.
-        if (cur?.save) {
-          const naik = Math.max(0, (b.save.koin || 0) - (cur.save.koin || 0));
-          if (naik > 0) {
-            const kunciNaik = "koinnaik:" + account.id;
-            const f = failures.get(kunciNaik);
-            const sudah = f && f.resetAt >= Date.now() ? f.count : 0;
-            if (sudah + naik > cfg.maxCoinGainPerHour)
-              return fail(res, 422, "save_tidak_sah",
-                { detail: "kenaikan koin terlalu besar dalam satu jam" });
-            if (!f || f.resetAt < Date.now())
-              failures.set(kunciNaik, { count: naik, resetAt: Date.now() + 3600 * 1000 });
-            else f.count += naik;
-          }
+        // kenaikan koin dari klien dibatasi per jam per akun. Jatah
+        // hanya dicatat sesudah kiriman benar tersimpan, kiriman yang
+        // gagal bentrok versi tidak menghabiskan jatah pemain.
+        const naikKoin = cur?.save
+          ? Math.max(0, (b.save.koin || 0) - (cur.save.koin || 0)) : 0;
+        if (naikKoin > 0) {
+          const f = failures.get("koinnaik:" + account.id);
+          const sudah = f && f.resetAt >= Date.now() ? f.count : 0;
+          if (sudah + naikKoin > cfg.maxCoinGainPerHour)
+            return fail(res, 422, "save_tidak_sah",
+              { detail: "kenaikan koin terlalu besar dalam satu jam" });
         }
         const row = await store.putSave(account.id, b.baseVersion, b.save, Date.now());
         if (!row) {
           const now = await store.getSave(account.id);
           return fail(res, 409, "save_bentrok", { serverVersion: now?.version ?? 0, serverUpdatedAt: now?.updatedAt ?? null });
+        }
+        if (naikKoin > 0) {
+          const kunciNaik = "koinnaik:" + account.id;
+          const f = failures.get(kunciNaik);
+          if (!f || f.resetAt < Date.now())
+            failures.set(kunciNaik, { count: naikKoin, resetAt: Date.now() + 3600 * 1000 });
+          else f.count += naikKoin;
         }
         return send(res, 200, { version: row.version, updatedAt: row.updatedAt });
       }

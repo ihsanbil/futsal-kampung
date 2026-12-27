@@ -23,7 +23,7 @@
   <h1>Panel Futsal 27</h1>
   <input name="username" value="admin" autocomplete="username" hidden>
   <label for="sandi">Sandi</label>
-  <div class="bersandi"><input id="sandi" name="password" type="password" autocomplete="current-password" required maxlength="200">
+  <div class="bersandi"><input id="sandi" name="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required maxlength="200">
     <button type="button" class="alat" id="lihat-sandi" aria-label="Lihat sandi" title="Lihat sandi" aria-pressed="false"><svg class="ik" aria-hidden="true"><use href="#i-eye"/></svg></button></div>
   <button class="utama">Masuk</button>
   <p class="salah" role="alert"></p>
@@ -31,13 +31,13 @@
 
 <div id="panel" hidden>
   <nav aria-label="Panel">
-    <button data-tab="ringkasan"><svg class="ik" aria-hidden="true"><use href="#i-house"/></svg>Ringkasan</button>
-    <button data-tab="donasi"><svg class="ik" aria-hidden="true"><use href="#i-heart"/></svg>Donasi</button>
-    <button data-tab="donatur"><svg class="ik" aria-hidden="true"><use href="#i-trophy"/></svg>Donatur</button>
-    <button data-tab="komentar"><svg class="ik" aria-hidden="true"><use href="#i-chat-circle-text"/></svg>Komentar</button>
+    <button data-tab="ringkasan" aria-label="Ringkasan"><svg class="ik" aria-hidden="true"><use href="#i-house"/></svg><span class="label-nav">Ringkasan</span></button>
+    <button data-tab="donasi" aria-label="Donasi"><svg class="ik" aria-hidden="true"><use href="#i-heart"/></svg><span class="label-nav">Donasi</span></button>
+    <button data-tab="donatur" aria-label="Donatur"><svg class="ik" aria-hidden="true"><use href="#i-trophy"/></svg><span class="label-nav">Donatur</span></button>
+    <button data-tab="komentar" aria-label="Komentar"><svg class="ik" aria-hidden="true"><use href="#i-chat-circle-text"/></svg><span class="label-nav">Komentar</span></button>
     <button data-tab="pengumuman" aria-label="Pengumuman"><svg class="ik" aria-hidden="true"><use href="#i-megaphone"/></svg><span class="panjang">Pengumuman</span><span class="pendek">Kabar</span></button>
-    <button data-tab="game"><svg class="ik" aria-hidden="true"><use href="#i-game-controller"/></svg>Game</button>
-    <button data-tab="halaman"><svg class="ik" aria-hidden="true"><use href="#i-layout"/></svg>Halaman</button>
+    <button data-tab="game" aria-label="Game"><svg class="ik" aria-hidden="true"><use href="#i-game-controller"/></svg><span class="label-nav">Game</span></button>
+    <button data-tab="halaman" aria-label="Halaman"><svg class="ik" aria-hidden="true"><use href="#i-layout"/></svg><span class="label-nav">Halaman</span></button>
   </nav>
   <main id="isi"></main>
   <aside id="pratinjau"><div class="hp" id="hp"></div></aside>

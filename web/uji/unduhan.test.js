@@ -95,7 +95,7 @@ test('tujuannya: tautan dari panel, versi terbaru, atau halaman rilis', async ()
   for (const s of ['', undefined, '1.0', '1.0.2/../../x']) assert.equal(alamatApk(s), TERBARU);
 });
 
-test('versi test punya berkas sendiri, tombol utama tetap yang stabil', async () => {
+test('versi resmi punya berkas sendiri, tombol utama tetap yang stabil', async () => {
   const ambil = (cari, ip, lain) => server.fetch(RUMAH + '/api/unduh' + cari, { redirect: 'manual', headers: { 'cf-connecting-ip': ip, 'user-agent': CHROME, 'sec-ch-ua-model': '"PC"', 'sec-fetch-site': 'same-origin', ...lain } });
   const awal = await jumlah(), r = await ambil('?berkas=windows', '10.6.0.1');
   assert.equal(r.headers.get('location'), BERKAS_TEST.windows);
@@ -109,7 +109,7 @@ test('versi test punya berkas sendiri, tombol utama tetap yang stabil', async ()
   for (const s of ['', '?berkas=', '?berkas=__proto__', '?berkas=toString', '?berkas=https://jahat.uji/']) assert.equal((await ambil(s, '10.6.0.1')).headers.get('location'), APK, s);
   const halaman = await readFile(new URL('../index.html', import.meta.url), 'utf8'), nama = TEST.replace('-test', '');
   for (const u of Object.values(BERKAS_TEST)) assert.ok(halaman.includes(`href="${u}"`), u);
-  assert.ok(halaman.includes(`Versi test ${nama}`));
+  assert.ok(halaman.includes(`Versi resmi ${nama}`));
 });
 
 test('tipe HP sama dari Chrome dan dari peramban di dalam aplikasi', () => {

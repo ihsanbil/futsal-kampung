@@ -68,3 +68,31 @@ test('panel: label isian game terhubung, tombol ikon punya state, gambar menjaga
   assert.match(html, /id="lihat-sandi"[^>]*aria-pressed="false"/);
   assert.match(html, /id="intip"[^>]*aria-pressed="false"/);
 });
+
+test('panel: waktu musim/gacha lokal, bilah simpan muat, tombol game 44px', () => {
+  const js = baca('admin/panel.js'), css = baca('admin/panel.css');
+  // datetime-local dibaca sebagai waktu lokal; toISOString itu UTC (geser 7 jam di WIB)
+  assert.ok(!js.includes('.toISOString().slice'), 'datetime-local jangan dari UTC');
+  assert.match(js, /waktuLokal\(game\.musim\.mulai\)/);
+  assert.match(js, /waktuLokal\(game\.gacha\.selesai\)/);
+  assert.match(css, /#simpan\{[^}]*max-width:calc\(100vw - 16px\)/);
+  assert.match(css, /button\[data-game\]:not\(\.utama\)\{min-height:44px/);
+  assert.ok(!css.includes('.simpan-bilah'), 'kelas mati');
+});
+
+test('masuk: batas isian sesuai bantuan, email/kode tidak dikapitalkan keyboard', () => {
+  const html = baca('masuk/index.html');
+  assert.match(html, /name="username"[^>]*minlength="2" maxlength="24"/);
+  assert.match(html, /name="pin"[^>]*minlength="6"/);
+  assert.match(html, /name="newPin"[^>]*minlength="6"/);
+  assert.ok((html.match(/autocapitalize="none"/g) ?? []).length >= 4);
+  const js = baca('masuk/masuk.js');
+  assert.ok(!js.includes('tombol.disabled = true'), 'disabled menjatuhkan fokus keyboard');
+});
+
+test('halaman depan punya CSP, panel dan masuk tetap lebih ketat', () => {
+  const h = baca('_headers');
+  assert.match(h, /\n\/\n {2}Content-Security-Policy: default-src 'none'; script-src 'self'/);
+  assert.match(h, /connect-src 'self' https:\/\/api\.github\.com/);
+  assert.match(h, /Permissions-Policy: camera=\(\), microphone=\(\), geolocation=\(\)/);
+});

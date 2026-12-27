@@ -70,11 +70,15 @@ tangani('lupa', '/api/pemain/lupa', (d, form) => {
   tampilPesan(d.pesan, true);
 });
 tangani('atur-ulang', '/api/pemain/atur-ulang', () => muatProfil(true));
-$('#kirim-ulang').onclick = async () => {
+$('#kirim-ulang').onclick = async (e) => {
+  const tombol = e.currentTarget;
+  if (tombol.getAttribute('aria-disabled')) return;
   const username = $('#form-verifikasi').username.value.trim();
   if (!username) { tampilPesan('Isi username dulu, lalu minta kode baru.'); $('#form-verifikasi').username.focus(); return; }
+  tombol.setAttribute('aria-disabled', 'true');
   try { tampilPesan((await kirim('/api/pemain/kirim-ulang', { username })).pesan, true); }
   catch (err) { tampilPesan(err.message); }
+  finally { tombol.removeAttribute('aria-disabled'); }
 };
 
 const el = (tag, teks, kelas) => {
@@ -145,12 +149,13 @@ async function muatProfil(fokus = false) {
     if (!h.diambil && h.id) {
       const tombol = el('button', 'Ambil', 'biasa kanan');
       tombol.onclick = async () => {
-        tombol.disabled = true;
+        if (tombol.getAttribute('aria-disabled')) return;
+        tombol.setAttribute('aria-disabled', 'true');
         try {
           const d = await kirim('/api/pemain/klaim', { id: h.id });
           await muatProfil();
           tampilPesanProfil(d.pesan, true);
-        } catch (err) { tombol.disabled = false; tampilPesanProfil(err.message); }
+        } catch (err) { tombol.removeAttribute('aria-disabled'); tampilPesanProfil(err.message); }
       };
       li.append(tombol);
     }
@@ -159,8 +164,11 @@ async function muatProfil(fokus = false) {
   return true;
 }
 
-$('#keluar').onclick = async () => {
+$('#keluar').onclick = async (e) => {
+  if (e.currentTarget.getAttribute('aria-disabled')) return;
+  e.currentTarget.setAttribute('aria-disabled', 'true');
   await kirim('/api/pemain/keluar', {}).catch(() => {});
+  e.currentTarget.removeAttribute('aria-disabled');
   $('#profil').hidden = true; $('#kotak-auth').hidden = false; ke('masuk');
   tampilPesan('Sudah keluar. Sampai jumpa di lapangan.', true);
   $('#tab-masuk').focus();
@@ -178,13 +186,15 @@ $('#batal-hapus').onclick = () => {
 $('#form-hapus').onsubmit = async (e) => {
   e.preventDefault();
   const tombol = e.target.querySelector('button[type=submit]');
-  tombol.disabled = true;
+  if (tombol.getAttribute('aria-disabled')) return;
+  tombol.setAttribute('aria-disabled', 'true');
   try {
     const d = await kirim('/api/pemain/hapus', { pin: isiForm(e.target).pin });
     $('#profil').hidden = true; $('#kotak-auth').hidden = false; ke('daftar');
     tampilPesan(d.pesan, true);
     $('#tab-daftar').focus();
-  } catch (err) { tampilPesanProfil(err.message); tombol.disabled = false; }
+  } catch (err) { tampilPesanProfil(err.message); }
+  finally { tombol.removeAttribute('aria-disabled'); }
 };
 
 if (new URLSearchParams(location.search).get('tab') === 'daftar') ke('daftar');

@@ -55,15 +55,25 @@ const TENANG = matchMedia('(prefers-reduced-motion: reduce)').matches;
   };
   document.addEventListener('kabar', (e) => tulisHitungan(e.detail.unduhan));
   const isi = (s, v) => document.querySelectorAll(s).forEach((e) => { e.textContent = v; });
-  fetch('https://api.github.com/repos/ihsanbil/futsal-kampung/releases/latest').then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((r) => {
+  // Hasil GitHub disimpan sejam: kuota API tanpa token kecil dan dipakai
+  // bersama satu alamat IP, jadi jangan ditanya tiap halaman dibuka.
+  const pakaiRilis = (r) => {
+    if (!r?.apk) return;
+    isi('[data-versi]', r.versi);
+    isi('[data-ukuran]', `${r.ukuran} MB`);
+    isi('[data-terbit]', `, terbit ${new Date(r.terbit).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`);
+    apkBaru = r.apk;
+    arah();
+  };
+  const rilisLama = Simpan.baca('rilis', null);
+  if (rilisLama && Date.now() - rilisLama.waktu < 3_600_000) pakaiRilis(rilisLama);
+  else fetch('https://api.github.com/repos/ihsanbil/futsal-kampung/releases/latest').then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((r) => {
     const apk = r.assets.find((a) => a.name.endsWith('.apk'));
     if (!apk) return;
-    isi('[data-versi]', r.tag_name.replace(/^v/, ''));
-    isi('[data-ukuran]', `${Math.round(apk.size / 1e6)} MB`);
-    isi('[data-terbit]', `, terbit ${new Date(r.published_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`);
-    apkBaru = apk.browser_download_url;
-    arah();
-  }).catch(() => { /* tautan bawaan membuka halaman rilis terbaru */ });
+    const simpan = { waktu: Date.now(), versi: r.tag_name.replace(/^v/, ''), ukuran: Math.round(apk.size / 1e6), terbit: r.published_at, apk: apk.browser_download_url };
+    Simpan.tulis('rilis', simpan);
+    pakaiRilis(simpan);
+  }).catch(() => { pakaiRilis(rilisLama); /* tautan bawaan membuka halaman rilis terbaru */ });
 
   // --- trailer: jalan tanpa suara; ketukan pertama memutar dari awal dengan suara
   const film = $('#film video');
@@ -86,6 +96,11 @@ const TENANG = matchMedia('(prefers-reduced-motion: reduce)').matches;
   tempat.forEach((b) => { b.onclick = () => pilih(b); b.onpointerenter = (e) => { if (e.pointerType === 'mouse') pilih(b); }; });
 
   // --- layar game
+  // gambar mode dimuat duluan saat tombolnya ditunjuk/difokus, supaya
+  // kliknya tidak menunggu unduhan gambar (~180 KB) baru berganti
+  const muatDulu = (e) => { const b = e.target.closest('button'); if (b) new Image().src = `aset/${b.dataset.id}.jpg`; };
+  $('#pilihan').addEventListener('pointerenter', muatDulu, true);
+  $('#pilihan').addEventListener('focusin', muatDulu);
   $('#pilihan').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;

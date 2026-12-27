@@ -65,13 +65,13 @@
 
     <form method="post" id="form-daftar" hidden>
       <label><span id="lbl-daftar-username"><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-user"/></svg>Username</span>
-        <input name="username" autocomplete="username" maxlength="60" required placeholder="Boleh nama sendiri, contoh Ihsan Bilhaq" aria-labelledby="lbl-daftar-username" aria-describedby="bantu-daftar-username">
+        <input name="username" autocomplete="username" minlength="2" maxlength="24" required placeholder="Boleh nama sendiri, contoh Ihsan Bilhaq" aria-labelledby="lbl-daftar-username" aria-describedby="bantu-daftar-username">
         <small id="bantu-daftar-username">2 sampai 24 huruf, boleh spasi. Jangan kata kasar atau menyamar admin.</small></label>
       <label><span id="lbl-daftar-email"><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-mail"/></svg>Email asli</span>
-        <input name="email" type="email" autocomplete="email" maxlength="254" required placeholder="email@kamu.com" aria-labelledby="lbl-daftar-email" aria-describedby="bantu-daftar-email">
+        <input name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" required placeholder="email@kamu.com" aria-labelledby="lbl-daftar-email" aria-describedby="bantu-daftar-email">
         <small id="bantu-daftar-email">Kode verifikasi dikirim ke sini. Email tidak tampil ke pemain lain.</small></label>
       <label><span id="lbl-daftar-pin"><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg>PIN atau kata sandi</span>
-        <input name="pin" type="password" autocomplete="new-password" maxlength="64" required aria-labelledby="lbl-daftar-pin" aria-describedby="bantu-daftar-pin">
+        <input name="pin" type="password" autocomplete="new-password" minlength="6" maxlength="64" required aria-labelledby="lbl-daftar-pin" aria-describedby="bantu-daftar-pin">
         <small id="bantu-daftar-pin">PIN 6 sampai 12 angka tidak berurutan, atau kata sandi 8 huruf lebih berisi huruf dan angka.</small></label>
       <button class="utama" type="submit"><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Daftar, kirim kode ke email</button>
     </form>
@@ -80,7 +80,7 @@
       <h2><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-mail"/></svg>Verifikasi email</h2>
       <p>Masukkan kode 6 angka dari email kamu. Kode berlaku 15 menit.</p>
       <label><span>Username</span><input name="username" autocomplete="username" maxlength="60" required></label>
-      <label><span>Kode dari email</span><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="6 angka"></label>
+      <label><span>Kode dari email</span><input name="code" inputmode="numeric" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" pattern="[0-9]{6}" maxlength="6" required placeholder="6 angka" title="Kode 6 angka dari email"></label>
       <button class="utama" type="submit">Verifikasi dan masuk</button>
       <div class="tautan"><button type="button" id="kirim-ulang">Kirim ulang kode</button>
       <button type="button" data-ke="masuk">Kembali masuk</button></div>
@@ -89,7 +89,7 @@
     <form method="post" id="form-lupa" hidden>
       <h2><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg>Lupa PIN</h2>
       <p>Kami kirim kode atur ulang ke email terdaftar. PIN lama tidak bisa dilihat siapa pun, termasuk kami.</p>
-      <label><span>Email terdaftar</span><input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+      <label><span>Email terdaftar</span><input name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" required></label>
       <button class="utama" type="submit">Kirim kode atur ulang</button>
       <div class="tautan"><button type="button" data-ke="atur-ulang">Sudah punya kode</button>
       <button type="button" data-ke="masuk">Kembali masuk</button></div>
@@ -97,9 +97,9 @@
 
     <form method="post" id="form-atur-ulang" hidden>
       <h2><svg class="ik" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg>Atur PIN baru</h2>
-      <label><span>Email terdaftar</span><input name="email" type="email" autocomplete="email" maxlength="254" required></label>
-      <label><span>Kode dari email</span><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
-      <label><span>PIN atau kata sandi baru</span><input name="newPin" type="password" autocomplete="new-password" maxlength="64" required></label>
+      <label><span>Email terdaftar</span><input name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" required></label>
+      <label><span>Kode dari email</span><input name="code" inputmode="numeric" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" pattern="[0-9]{6}" maxlength="6" required title="Kode 6 angka dari email"></label>
+      <label><span>PIN atau kata sandi baru</span><input name="newPin" type="password" autocomplete="new-password" minlength="6" maxlength="64" required></label>
       <button class="utama" type="submit">Simpan PIN baru dan masuk</button>
       <div class="tautan"><button type="button" data-ke="masuk">Kembali masuk</button></div>
     </form>

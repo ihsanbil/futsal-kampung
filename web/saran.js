@@ -14,7 +14,7 @@
     if (m < 1440) return `${Math.floor(m / 60)} jam lalu`;
     return new Date(w).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
   };
-  setInterval(() => { for (const { k, li } of semua.values()) li.querySelector('time').textContent = lama(k.waktu); }, 30_000);
+  setInterval(() => { if (document.hidden) return; for (const { k, li } of semua.values()) li.querySelector('time').textContent = lama(k.waktu); }, 30_000);
 
   // --- daftar
   const lembar = (k) => {

@@ -6,13 +6,17 @@
   const aman = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const rupiah = (n) => 'Rp' + n.toLocaleString('id-ID');
   const salinan = (o) => JSON.parse(JSON.stringify(o));
+  // Nilai datetime-local dibaca peramban sebagai waktu lokal, jadi jangan
+  // diisi dari toISOString (UTC): di WIB musim/gacha bergeser 7 jam tiap disimpan ulang.
+  const waktuLokal = (w) => { const d = new Date(w), dua = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${dua(d.getMonth() + 1)}-${dua(d.getDate())}T${dua(d.getHours())}:${dua(d.getMinutes())}`; };
   const sama = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const WEBHOOK = location.origin + '/api/saweria';
 
   const BAGIAN = [
     { id: 'pembuka', ikon: 'film-strip', nama: 'Pembuka', ke: '#atas' },
     { id: 'tempat', ikon: 'soccer-ball', nama: 'Empat lapangan', ke: '.tempat' },
-    { id: 'test', ikon: 'desktop', nama: 'Versi test' },
+    { id: 'test', ikon: 'desktop', nama: 'Versi resmi' },
     { id: 'penalti', ikon: 'game-controller', nama: 'Adu penalti' },
     { id: 'gocekan', ikon: 'person-simple-run', nama: 'Gocekan' },
     { id: 'mode', ikon: 'cards', nama: 'Yang bisa dimainkan' },
@@ -267,7 +271,7 @@
     },
     game() {
       if (!game) return `<section><h1>Game</h1><p>${aman(gameGalat || 'Memuat kendali game...')}</p><button class="utama" data-game="segar">Coba lagi</button></section>`;
-      const papan = (judul, isi) => `<div><h3>${judul}</h3>${isi.length ? `<ol>${isi.map((x) => `<li>${aman(x.username)} ${aman(x.tingkat)} ${x.poin} poin</li>`).join('')}</ol>` : '<p>Belum ada.</p>'}</div>`;
+      const papan = (judul, isi) => `<div><h3>${judul}</h3>${isi.length ? `<ol>${isi.map((x, i) => `<li>${i + 1}. ${aman(x.username)} ${aman(x.tingkat)} ${x.poin} poin</li>`).join('')}</ol>` : '<p>Belum ada.</p>'}</div>`;
       const tanggal = (w) => new Date(w).toLocaleString('id-ID');
       return `<section><h1>Game</h1><ul class="angka">
         <li>${ikon('users')}<b>${game.online}</b><span>pemain online</span></li>
@@ -276,8 +280,8 @@
         <h2>Leaderboard</h2>${papan('HP', game.papanMobile)}${papan('PC', game.papanPc)}
         <h2>Laporan chat</h2>${game.laporan.length ? `<ul>${game.laporan.map((r) => `<li><b>${aman(r.pelapor)}</b> melaporkan <b>${aman(r.terlapor)}</b>: ${aman(r.teks)} <small>${aman(r.ruang)} ${tanggal(r.waktu)}</small> ${r.dibisuSampai && r.dibisuSampai > Date.now() ? `<small>Dibisu sampai ${tanggal(r.dibisuSampai)}</small> <button data-game="buka-bisu" data-nama="${aman(r.terlapor)}">Buka bisu</button>` : `<button data-game="bisu" data-nama="${aman(r.terlapor)}">Bisu 24 jam</button>`}</li>`).join('')}</ul>` : '<p>Belum ada laporan.</p>'}
         <h2>Musim ranked</h2><form id="game-musim"><div class="kolom"><label for="gm-nama">Nama musim</label><input id="gm-nama" maxlength="60" value="${aman(game.musim.nama)}"></div>
-        <div class="kolom"><label for="gm-mulai">Mulai</label><input id="gm-mulai" type="datetime-local" value="${new Date(game.musim.mulai).toISOString().slice(0, 16)}"></div>
-        <div class="kolom"><label for="gm-selesai">Selesai</label><input id="gm-selesai" type="datetime-local" value="${new Date(game.musim.selesai).toISOString().slice(0, 16)}"></div>
+        <div class="kolom"><label for="gm-mulai">Mulai</label><input id="gm-mulai" type="datetime-local" value="${waktuLokal(game.musim.mulai)}"></div>
+        <div class="kolom"><label for="gm-selesai">Selesai</label><input id="gm-selesai" type="datetime-local" value="${waktuLokal(game.musim.selesai)}"></div>
         ${['Gang','Kampung','Kecamatan','Kota','Nusantara'].map((t) => `<div class="kolom"><label for="gm-${t}">Hadiah ${t} (koin)</label><input id="gm-${t}" type="number" min="0" max="100000" value="${game.musim.hadiah[t] ?? 0}"></div>`).join('')}
         <button class="utama">Simpan musim</button></form>
         <h2>Turnamen online</h2>${game.turnamen.length ? `<ul>${game.turnamen.map((t) => `<li><b>${aman(t.nama)}</b> ${tanggal(t.mulai)} ${aman(t.platform)} ${t.peserta.length} peserta <button data-game="hapus-turnamen" data-id="${aman(t.id)}">Hapus</button></li>`).join('')}</ul>` : '<p>Belum ada jadwal.</p>'}
@@ -300,8 +304,8 @@
         <div class="kolom"><label for="gg-harga">Harga koin hasil main</label><input id="gg-harga" type="number" min="1" max="10000" value="${game.gacha?.harga ?? 100}"></div>
         <div class="kolom"><label for="gg-pity">Pity jaminan Epik atau Legenda</label><input id="gg-pity" type="number" min="5" max="100" value="${game.gacha?.pityTarget ?? 25}"></div>
         ${['biasa','langka','epik','legenda'].map((t) => `<div class="kolom"><label for="gg-${t}">Peluang ${t} persen</label><input id="gg-${t}" type="number" min="0" max="100" value="${game.gacha?.peluang?.[t] ?? 0}"></div>`).join('')}
-        <div class="kolom"><label for="gg-mulai">Mulai</label><input id="gg-mulai" type="datetime-local" value="${game.gacha?.mulai ? new Date(game.gacha.mulai).toISOString().slice(0,16) : ''}"></div>
-        <div class="kolom"><label for="gg-selesai">Selesai</label><input id="gg-selesai" type="datetime-local" value="${game.gacha?.selesai && game.gacha.selesai < 4102444800000 ? new Date(game.gacha.selesai).toISOString().slice(0,16) : ''}"></div>
+        <div class="kolom"><label for="gg-mulai">Mulai</label><input id="gg-mulai" type="datetime-local" value="${game.gacha?.mulai ? waktuLokal(game.gacha.mulai) : ''}"></div>
+        <div class="kolom"><label for="gg-selesai">Selesai</label><input id="gg-selesai" type="datetime-local" value="${game.gacha?.selesai && game.gacha.selesai < 4102444800000 ? waktuLokal(game.gacha.selesai) : ''}"></div>
         <small>Isi bawaan kosmetik dan koleksi saja. Peluang wajib jumlah 100 persen, tampil jelas di game. Tidak ada uang asli dan tidak ada pembelian koin.</small>
         <button class="utama">Simpan gacha</button></form>
         <h2>Kirim hadiah</h2><form id="game-hadiah"><div class="kolom"><label for="gh-nama">Username pemain</label><input id="gh-nama" maxlength="24" required autocomplete="off"></div>
@@ -382,21 +386,28 @@
   };
   $('#isi').addEventListener('click', async (e) => {
     const b = e.target.closest('button');
-    if (!b) return;
+    if (!b || b.getAttribute('aria-disabled')) return;
+    // aksi ke server ditandai sibuk supaya klik ganda tidak mengirim dua kali;
+    // klik pertama "Yakin hapus?" hanya mengganti tulisan, jadi tidak ditandai
+    const yakinDulu = (b.dataset.game === 'hapus-event' || b.dataset.game === 'hapus-turnamen') && b.dataset.yakin !== '1';
+    if (!yakinDulu && (b.dataset.game || b.dataset.aksi || b.dataset.komentar === 'sembunyi' || b.dataset.komentar === 'hapus'))
+      b.setAttribute('aria-disabled', 'true');
     if (b.dataset.komentar) {
       const k = data.komentar.find((x) => x.id === Number(b.closest('li').dataset.id)), aksi = b.dataset.komentar;
       if (aksi === 'balas') { balas = { id: k.id, isi: k.balasan }; gambar(); $('#f-balas').focus(); }
       if (aksi === 'batal') { balas = null; gambar(); }
-      if (aksi === 'sembunyi') urusKomentar({ aksi, id: k.id, sembunyi: !k.sembunyi }, k.sembunyi ? 'Ditampilkan' : 'Disembunyikan');
-      if (aksi === 'hapus' && confirm(`Hapus komentar ${k.nama}? Ini tidak bisa dibatalkan.`)) urusKomentar({ aksi, id: k.id }, 'Dihapus');
+      if (aksi === 'sembunyi') await urusKomentar({ aksi, id: k.id, sembunyi: !k.sembunyi }, k.sembunyi ? 'Ditampilkan' : 'Disembunyikan');
+      if (aksi === 'hapus' && confirm(`Hapus komentar ${k.nama}? Ini tidak bisa dibatalkan.`)) await urusKomentar({ aksi, id: k.id }, 'Dihapus');
+      b.removeAttribute('aria-disabled');
       return;
     }
     if (b.dataset.game) {
-      if (b.dataset.game === 'segar') muatGame();
+      if (b.dataset.game === 'segar') await muatGame();
       if (b.dataset.game === 'bisu') { const r = await panggil('/game/mute', 'POST', { username: b.dataset.nama, menit: 1440 }); kabar(r.ok ? b.dataset.nama + ' dibisu 24 jam' : r.pesan, !r.ok); if (r.ok) muatGame(); }
       if (b.dataset.game === 'buka-bisu') { const r = await panggil('/game/unmute', 'POST', { username: b.dataset.nama }); kabar(r.ok ? 'Bisu ' + b.dataset.nama + ' dibuka' : r.pesan, !r.ok); if (r.ok) muatGame(); }
       if (b.dataset.game === 'hapus-event' && (b.dataset.yakin === '1' || (b.dataset.yakin = '1', b.textContent = 'Yakin hapus?', false))) { const r = await panggil('/game/event/delete', 'POST', { id: b.dataset.id }); kabar(r.ok ? 'Event dihapus' : r.pesan, !r.ok); muatGame(); }
       if (b.dataset.game === 'hapus-turnamen' && (b.dataset.yakin === '1' || (b.dataset.yakin = '1', b.textContent = 'Yakin hapus?', false))) { const r = await panggil('/game/tournament/delete', 'POST', { id: b.dataset.id }); kabar(r.ok ? 'Turnamen dihapus' : r.pesan, !r.ok); muatGame(); }
+      b.removeAttribute('aria-disabled');
       return;
     }
     if (b.dataset.keTab) { buka(b.dataset.keTab); $('nav [aria-current]')?.focus(); }
@@ -404,9 +415,10 @@
     if (b.id === 'salin') { try { await navigator.clipboard.writeText(WEBHOOK); kabar('Tersalin'); } catch { $('#f-webhook').select(); } }
     const d = b.dataset.aksi && data.donasi.find((x) => x.id === b.closest('li').dataset.id);
     if (!d) return;
-    if (b.dataset.aksi === 'sembunyi') urus({ aksi: 'ubah', id: d.id, sembunyi: !d.sembunyi }, d.sembunyi ? 'Ditampilkan' : 'Disembunyikan');
-    if (b.dataset.aksi === 'nama') { const n = prompt('Nama di papan', d.nama); if (n !== null && n.trim()) urus({ aksi: 'ubah', id: d.id, nama: n }, 'Namanya diganti'); }
-    if (b.dataset.aksi === 'hapus' && confirm(`Hapus donasi ${rupiah(d.jumlah)} dari ${d.nama}?`)) urus({ aksi: 'hapus', id: d.id }, 'Dihapus');
+    if (b.dataset.aksi === 'sembunyi') await urus({ aksi: 'ubah', id: d.id, sembunyi: !d.sembunyi }, d.sembunyi ? 'Ditampilkan' : 'Disembunyikan');
+    if (b.dataset.aksi === 'nama') { const n = prompt('Nama di papan', d.nama); if (n !== null && n.trim()) await urus({ aksi: 'ubah', id: d.id, nama: n }, 'Namanya diganti'); }
+    if (b.dataset.aksi === 'hapus' && confirm(`Hapus donasi ${rupiah(d.jumlah)} dari ${d.nama}?`)) await urus({ aksi: 'hapus', id: d.id }, 'Dihapus');
+    b.removeAttribute('aria-disabled');
   });
   $('#isi').addEventListener('submit', async (e) => {
     e.preventDefault();

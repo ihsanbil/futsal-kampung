@@ -111,6 +111,16 @@ func _tes_keputusan_sinkron() -> void:
 		"skor progres level lebih tinggi menang untuk auto save")
 	_cek(OnlineSkrip.skor_progres({"level": 2, "koin": 100}) == OnlineSkrip.skor_progres({"level": 2, "koin": 100}),
 		"skor seri berarti server yang dipakai")
+	_cek(OnlineSkrip.banding_progres({"level": 3, "koin": 0}, {"level": 2, "koin": 500000}) > 0,
+		"koin sebesar apa pun tidak mengalahkan level lebih tinggi saat bentrok")
+	_cek(OnlineSkrip.banding_progres({"level": 2, "xp": 10, "koin": 0}, {"level": 2, "xp": 90, "koin": 99999}) < 0,
+		"level sama: xp lebih besar menang sebelum koin dihitung")
+	_cek(OnlineSkrip.banding_progres({"level": 2, "koin": 100}, {"level": 2, "koin": 100}) == 0,
+		"progres persis sama seri, server yang dipakai")
+	_cek(OnlineSkrip.banding_progres(
+		{"level": 2, "karier": {"tingkat": 1}, "legenda": {"musim": 9}, "koin": 0},
+		{"level": 2, "karier": {"tingkat": 3}, "legenda": {"musim": 0}, "koin": 99999}) < 0,
+		"musim legenda banyak tidak mengalahkan tingkat karier lebih tinggi")
 
 func _tes_sesi_terenkripsi() -> void:
 	var berkas := "user://tes_online_sesi.bin"

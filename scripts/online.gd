@@ -628,6 +628,8 @@ static func ringkasan(d: Dictionary) -> Dictionary:
 	var karier: Dictionary = d.get("karier", {}) if d.get("karier") is Dictionary else {}
 	var legenda: Dictionary = d.get("legenda", {}) if d.get("legenda") is Dictionary else {}
 	return {"level": int(d.get("level", 1)), "koin": int(d.get("koin", 0)),
+		"xp": int(d.get("xp", 0)), "tingkat_terbuka": int(d.get("tingkat_terbuka", 1)),
+		"juara": (d.get("juara", []) as Array).size() if d.get("juara") is Array else 0,
 		"tingkat": int(karier.get("tingkat", 0)), "fase": String(karier.get("fase", "")),
 		"bintang": bintang_total, "musim": int(legenda.get("musim", 0)),
 		"tim": String((d.get("tim", {}) as Dictionary).get("nama", "")) if d.get("tim") is Dictionary else ""}
@@ -643,9 +645,27 @@ static func putuskan(hash_lokal: String, hash_server: String, base: int, versi_s
 		return "unggah" if hash_lokal != hash_sinkron else "otomatis"
 	return "muat" if hash_lokal == hash_sinkron else "otomatis"
 
+## Banding progres untuk bentrok: urutan kepentingan terang terangan,
+## bukan satu angka berbobot. Dulu koin tanpa batas bisa mengalahkan
+## level yang lebih tinggi (koin 500 ribu > naik satu level), dan musim
+## legenda yang banyak bisa mengalahkan tingkat karier. Koin paling
+## akhir: mata uang yang bisa dibelanjakan bukan bukti progres.
+## Hasil >0 a menang, <0 b menang, 0 seri (server yang dipakai).
+static func banding_progres(a: Dictionary, b: Dictionary) -> int:
+	var ra := ringkasan(a)
+	var rb := ringkasan(b)
+	for kunci in ["level", "tingkat_terbuka", "juara", "tingkat", "musim", "bintang", "xp", "koin"]:
+		if int(ra[kunci]) != int(rb[kunci]):
+			return 1 if int(ra[kunci]) > int(rb[kunci]) else -1
+	return 0
+
+## Skor ringkas lama, dipertahankan untuk pemanggil lama; komponennya
+## dijepit supaya tidak meluap ke tingkat di atasnya. Keputusan bentrok
+## memakai banding_progres, bukan angka ini.
 static func skor_progres(d: Dictionary) -> int:
 	var r := ringkasan(d)
-	return int(r["level"]) * 100000 + int(r["tingkat"]) * 10000 + int(r["musim"]) * 10000 + int(r["bintang"]) * 100 + int(r["koin"])
+	return int(r["level"]) * 100000 + mini(int(r["tingkat"]), 9) * 10000 \
+		+ mini(int(r["bintang"]), 99) * 100 + mini(int(r["koin"]), 99)
 
 func sinkron_awal() -> void:
 	if not sudah_masuk() or server_belum_aktif() or _sedang_unggah:
@@ -710,7 +730,7 @@ func _pakai_server(save_server: Dictionary, versi_server: int) -> void:
 ## Bentrok diselesaikan diam diam: progres lebih tinggi menang, seri server.
 ## Tanpa modal, tanpa notif pilih save HP atau server.
 func _selesaikan_otomatis(save_server: Dictionary, versi_server: int) -> void:
-	if skor_progres(_save_lokal()) > skor_progres(save_server):
+	if banding_progres(_save_lokal(), save_server) > 0:
 		await _unggah(versi_server)
 	else:
 		_pakai_server(save_server, versi_server)

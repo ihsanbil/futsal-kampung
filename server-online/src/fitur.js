@@ -121,7 +121,70 @@ export function pastikanSnapshotMusim(store, tingkatRanked, kini = Date.now()) {
   return kunciMusim(() => snapshotMusimBilaSelesai(store, tingkatRanked, kini));
 }
 
-export async function catatRiwayat(store, { code, mode, pemain, skor, pemenangId, poin, poinDibatasi }) {
+// Batas bawaan pemangkasan; server meneruskan nilai konfigurasinya.
+export const BATAS_RIWAYAT_BAWAAN = { maks: 1000, retensiMs: 180 * 86400e3 };
+export const BATAS_HADIAH_BAWAAN = { maksDiambil: 200, retensiMs: 90 * 86400e3 };
+
+// Pangkas riwayat satu akun: yang dipertahankan hanya sekian baris
+// terbaru dan yang belum melewati retensi. Baris yang dibuang dilipat
+// dulu ke agregat history_stat supaya statistik seumur akun (laga,
+// gol, menang, kalah, seri) tidak ikut menyusut. Mengembalikan jumlah
+// baris yang dipangkas.
+export async function pangkasRiwayat(store, accountId, kini = Date.now(),
+  batas = BATAS_RIWAYAT_BAWAAN) {
+  const maks = Math.max(1, batas.maks || BATAS_RIWAYAT_BAWAAN.maks);
+  const retensiMs = batas.retensiMs || BATAS_RIWAYAT_BAWAAN.retensiMs;
+  const baris = await store.listFeatures("history", accountId);
+  const korban = baris.filter((r, i) => i >= maks ||
+    Number(r.data?.waktu || r.updatedAt || 0) < kini - retensiMs);
+  if (!korban.length) return 0;
+  const lama = await store.getFeature("history_stat", accountId);
+  const dasar = { lagaOnline: 0, gol: 0, menang: 0, kalah: 0, seri: 0,
+    ...(lama ? lama.data : {}) };
+  for (const r of korban) {
+    dasar.lagaOnline++;
+    dasar.gol += Number(r.data?.skorSaya || 0);
+    if (r.data?.hasil === "menang") dasar.menang++;
+    else if (r.data?.hasil === "kalah") dasar.kalah++;
+    else dasar.seri++;
+  }
+  // Agregat ditulis sebelum baris dibuang: bila proses mati di tengah,
+  // statistik bisa menghitung korban dua kali pada pemangkasan berikut,
+  // tetapi tidak pernah kehilangan hitungan laga yang sudah dimainkan.
+  await store.putFeature({ kind: "history_stat", id: accountId,
+    accountId, data: dasar, updatedAt: kini });
+  for (const r of korban) await store.deleteFeature("history", r.id);
+  return korban.length;
+}
+
+// Pangkas kotak hadiah satu akun: hanya hadiah yang SUDAH diambil,
+// yang melewati retensi atau melebihi sekian terambil terbaru. Hadiah
+// belum diambil adalah koin pemain dan tidak pernah dipangkas,
+// berapa pun umurnya.
+export async function pangkasHadiahDiambil(store, accountId, kini = Date.now(),
+  batas = BATAS_HADIAH_BAWAAN) {
+  const maks = Math.max(0, batas.maksDiambil ?? BATAS_HADIAH_BAWAAN.maksDiambil);
+  const retensiMs = batas.retensiMs || BATAS_HADIAH_BAWAAN.retensiMs;
+  const terambil = (await store.listFeatures("reward", accountId))
+    .filter((r) => r.data?.diambil);
+  const korban = terambil.filter((r, i) => i >= maks ||
+    Number(r.data?.diambilPada || r.data?.waktu || r.updatedAt || 0) <
+      kini - retensiMs);
+  for (const r of korban) await store.deleteFeature("reward", r.id);
+  return korban.length;
+}
+
+// Catat riwayat diserialkan: pemangkasan membaca lalu mengubah
+// agregat, dua laga bersamaan untuk akun yang sama tidak boleh
+// melipat baris korban yang sama dua kali.
+let antreRiwayat = Promise.resolve();
+export function catatRiwayat(store, isi) {
+  const jalan = antreRiwayat.then(() => catatRiwayatDalam(store, isi));
+  antreRiwayat = jalan.catch(() => {});
+  return jalan;
+}
+async function catatRiwayatDalam(store,
+  { code, mode, pemain, skor, pemenangId, poin, poinDibatasi, batasRiwayat }) {
   // pemain: [{id, username, platform}], skor sejajar urutan pemain.
   const kini = Date.now();
   for (let i = 0; i < pemain.length; i++) {
@@ -143,6 +206,17 @@ export async function catatRiwayat(store, { code, mode, pemain, skor, pemenangId
         poin: poin ? poin[i] : 0,
         ...(poinDibatasi ? { poinDibatasi: true } : {}),
         waktu: kini } });
+  }
+  // Pemangkasan oportunistik per akun yang baru main: pertumbuhan
+  // riwayat dibatasi tanpa sapuan global yang mahal. Gagal memangkas
+  // tidak boleh menggagalkan pencatatan laga yang sudah selesai.
+  for (const p of pemain) {
+    try {
+      await pangkasRiwayat(store, p.id, kini,
+        batasRiwayat || BATAS_RIWAYAT_BAWAAN);
+    } catch (e) {
+      console.error("pangkas riwayat gagal:", e.message);
+    }
   }
 }
 
@@ -168,17 +242,29 @@ async function ubahKoinSave(store, accountId, delta, kini, maksKoin = 10_000_000
   if (!baru) return null;
   return { koin: save.koin, version: baru.version };
 }
-async function statistik(store, accountId) {
-  if (store.statistikHistory) return store.statistikHistory(accountId);
-  const riwayat = await store.listFeatures("history", accountId);
-  let gol = 0, menang = 0, kalah = 0, seri = 0;
-  for (const r of riwayat) {
-    gol += Number(r.data.skorSaya || 0);
-    if (r.data.hasil === "menang") menang++;
-    else if (r.data.hasil === "kalah") kalah++;
-    else seri++;
+export async function statistik(store, accountId) {
+  let kiniStat;
+  if (store.statistikHistory) kiniStat = await store.statistikHistory(accountId);
+  else {
+    const riwayat = await store.listFeatures("history", accountId);
+    let gol = 0, menang = 0, kalah = 0, seri = 0;
+    for (const r of riwayat) {
+      gol += Number(r.data.skorSaya || 0);
+      if (r.data.hasil === "menang") menang++;
+      else if (r.data.hasil === "kalah") kalah++;
+      else seri++;
+    }
+    kiniStat = { lagaOnline: riwayat.length, gol, menang, kalah, seri };
   }
-  return { lagaOnline: riwayat.length, gol, menang, kalah, seri };
+  // Tambahkan agregat riwayat yang sudah dipangkas supaya statistik
+  // seumur akun tidak menyusut karena pemangkasan.
+  const dasar = await store.getFeature("history_stat", accountId);
+  if (!dasar) return kiniStat;
+  return { lagaOnline: kiniStat.lagaOnline + (dasar.data.lagaOnline || 0),
+    gol: kiniStat.gol + (dasar.data.gol || 0),
+    menang: kiniStat.menang + (dasar.data.menang || 0),
+    kalah: kiniStat.kalah + (dasar.data.kalah || 0),
+    seri: kiniStat.seri + (dasar.data.seri || 0) };
 }
 
 // Semua fitur cek-lalu-tulis (klaim, daftar turnamen/event, gacha) wajib
@@ -191,7 +277,7 @@ export function tanganiFitur(ctx, req, res, url) {
   return jalan;
 }
 async function tanganiFiturDalam(ctx, req, res, url) {
-  const { store, mailer, send, fail, readBody, account, auth, adminSah,
+  const { store, mailer, cfg, send, fail, readBody, account, auth, adminSah,
     profilRanked, tingkatRanked, validUsername, bersihUsername, pemainOnline, platformAkun,
     laporanHasil } = ctx;
   const path = url.pathname, method = req.method, kini = Date.now();
@@ -366,6 +452,16 @@ async function tanganiFiturDalam(ctx, req, res, url) {
     if (saldo.penuh) return fail(res, 409, "saldo_penuh");
     row.data = { ...row.data, diambil: true, diambilPada: kini };
     await store.putFeature({ ...row, updatedAt: kini });
+    // Kotak hadiah dipangkas oportunistik sesudah klaim: hanya yang
+    // sudah diambil dan lama atau berlebih. Gagal memangkas tidak
+    // boleh menggagalkan klaim yang koinnya sudah masuk.
+    try {
+      await pangkasHadiahDiambil(store, account.id, kini, {
+        maksDiambil: cfg?.rewardClaimedMaxPerAccount,
+        retensiMs: cfg?.rewardClaimedRetentionMs });
+    } catch (e) {
+      console.error("pangkas kotak hadiah gagal:", e.message);
+    }
     return send(res, 200, { ok: true, koin: row.data.koin || 0,
       saldoKoin: saldo.koin, saveVersion: saldo.version, hadiah: row.data });
   }

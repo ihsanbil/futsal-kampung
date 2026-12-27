@@ -100,3 +100,81 @@ test("win-trading lawan sama: poin berhenti sesudah 3 laga, lawan lain tetap ber
   me = await api("/v1/ranked/me", { token: a });
   assert.equal(me.json.poin, 1100);
 });
+
+test("riwayat dipangkas per akun dan statistik seumur akun tetap utuh", async () => {
+  const { catatRiwayat, statistik } = await import("../src/fitur.js");
+  const sesi = await verified("pangkas_a");
+  const akun = app.store.data.accounts.find((a) => a.username === "pangkas_a");
+  const kini = Date.now();
+  // Lima riwayat lama: 3 menang, 1 kalah, 1 seri, total 9 gol.
+  const lama = [
+    ["menang", 3], ["menang", 2], ["menang", 1], ["kalah", 1], ["seri", 2],
+  ];
+  for (let i = 0; i < lama.length; i++)
+    await app.store.putFeature({ kind: "history", id: "pangkas-lama-" + i,
+      accountId: akun.id, updatedAt: kini - (10 - i) * 86400e3,
+      data: { code: "111111", mode: "seru", lawan: "pangkas_b",
+        platform: "mobile", platformLawan: "mobile",
+        skorSaya: lama[i][1], skorLawan: 0, hasil: lama[i][0], poin: 0,
+        waktu: kini - (10 - i) * 86400e3 } });
+  // Laga baru memicu pemangkasan dengan batas kecil untuk uji:
+  // hanya 3 baris terbaru yang dipertahankan.
+  await catatRiwayat(app.store, { code: "222222", mode: "seru",
+    pemain: [{ id: akun.id, username: "pangkas_a", platform: "mobile" },
+      { id: "pangkas-b-id", username: "pangkas_b", platform: "mobile" }],
+    skor: [4, 0], pemenangId: akun.id, poin: [0, 0],
+    batasRiwayat: { maks: 3, retensiMs: 365 * 86400e3 } });
+  const sisa = await app.store.listFeatures("history", akun.id);
+  assert.equal(sisa.length, 3, "riwayat dibatasi jumlahnya");
+  // Statistik tetap menghitung 6 laga dan 13 gol seumur akun.
+  assert.deepEqual(await statistik(app.store, akun.id),
+    { lagaOnline: 6, gol: 13, menang: 4, kalah: 1, seri: 1 });
+  const stats = await api("/v1/me/stats", { token: sesi.sessionToken });
+  assert.equal(stats.json.statistik.lagaOnline, 6);
+  // Riwayat melewati retensi umur juga dipangkas walau jumlah sedikit.
+  await app.store.putFeature({ kind: "history", id: "pangkas-sangat-lama",
+    accountId: akun.id, updatedAt: kini - 400 * 86400e3,
+    data: { code: "333333", mode: "seru", lawan: "pangkas_b",
+      platform: "mobile", platformLawan: "mobile", skorSaya: 1,
+      skorLawan: 0, hasil: "menang", poin: 0,
+      waktu: kini - 400 * 86400e3 } });
+  await catatRiwayat(app.store, { code: "444444", mode: "seru",
+    pemain: [{ id: akun.id, username: "pangkas_a", platform: "mobile" },
+      { id: "pangkas-b-id", username: "pangkas_b", platform: "mobile" }],
+    skor: [0, 0], pemenangId: null, poin: [0, 0],
+    batasRiwayat: { maks: 100, retensiMs: 180 * 86400e3 } });
+  assert.equal(await app.store.getFeature("history", "pangkas-sangat-lama"),
+    null, "riwayat melewati retensi dipangkas");
+  assert.equal((await statistik(app.store, akun.id)).lagaOnline, 8);
+});
+
+test("kotak hadiah: terambil lama dipangkas, belum diambil tidak pernah", async () => {
+  const sesi = await verified("kotak_a");
+  const akun = app.store.data.accounts.find((a) => a.username === "kotak_a");
+  const kini = Date.now();
+  let r = await api("/v1/save", { method: "PUT", token: sesi.sessionToken,
+    body: { baseVersion: 0, save: { versi: 2, koin: 0, level: 1 } } });
+  assert.equal(r.status, 200);
+  const tanam = (id, data, umurHari) => app.store.putFeature({
+    kind: "reward", id, accountId: akun.id,
+    updatedAt: kini - umurHari * 86400e3,
+    data: { id, judul: id, isi: "", koin: 10,
+      waktu: kini - umurHari * 86400e3, ...data } });
+  await tanam("kotak-terambil-lama",
+    { diambil: true, diambilPada: kini - 100 * 86400e3 }, 100);
+  await tanam("kotak-terambil-baru",
+    { diambil: true, diambilPada: kini - 86400e3 }, 1);
+  await tanam("kotak-belum-lama", { diambil: false }, 400);
+  await tanam("kotak-klaim", { diambil: false }, 0);
+  r = await api("/v1/rewards/claim", { method: "POST",
+    token: sesi.sessionToken, body: { id: "kotak-klaim" } });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(await app.store.getFeature("reward", "kotak-terambil-lama"),
+    null, "hadiah terambil melewati retensi dipangkas");
+  assert.ok(await app.store.getFeature("reward", "kotak-terambil-baru"),
+    "hadiah terambil baru dipertahankan");
+  assert.ok(await app.store.getFeature("reward", "kotak-belum-lama"),
+    "hadiah belum diambil tidak pernah dipangkas");
+  const kotak = await api("/v1/rewards", { token: sesi.sessionToken });
+  assert.equal(kotak.json.belumDiambil, 1);
+});

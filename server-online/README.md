@@ -350,3 +350,13 @@ tanpa data perangkat atau pembayaran.
 - Frame WebSocket tidak sah ditutup dengan kode protokol, total
   WebSocket dibatasi 1000, dan peta memori server disapu berkala.
 - Sesi aktif dibatasi 20 per akun.
+- Riwayat laga per akun dipangkas oportunistik setiap laga baru
+  tercatat: hanya 1000 baris terbaru dan yang belum melewati 180 hari
+  yang dipertahankan. Baris yang dibuang dilipat ke agregat statistik,
+  jadi statistik seumur akun tidak menyusut; unduh data akun hanya
+  memuat riwayat yang masih dipertahankan. Kotak hadiah dipangkas
+  sesudah klaim: hadiah yang sudah diambil dibuang sesudah 90 hari
+  atau bila melebihi 200 terambil terbaru. Hadiah belum diambil tidak
+  pernah dipangkas berapa pun umurnya. Akun yang tidak main atau tidak
+  mengklaim lagi tidak dipangkas sampai ia aktif lagi, jadi tumpukan
+  lama akun pasif berhenti tumbuh tetapi baru menyusut saat aktif.

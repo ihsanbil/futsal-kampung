@@ -101,6 +101,14 @@ export const DEFAULTS = {
   // tanding ulang wajar tidak tersentuh batas ini.
   rankedSameOpponentMaxMatches: 3,
   rankedSameOpponentWindowMs: 24 * 3600 * 1000,
+  // Riwayat laga dan kotak hadiah tidak tumbuh selamanya: riwayat
+  // per akun dibatasi jumlah dan umur (statistik seumur akun tetap
+  // utuh lewat agregat), hadiah yang sudah diambil dipangkas sesudah
+  // retensi ini. Hadiah belum diambil tidak pernah dipangkas.
+  historyMaxPerAccount: 1000,
+  historyRetentionMs: 180 * 24 * 3600 * 1000,
+  rewardClaimedMaxPerAccount: 200,
+  rewardClaimedRetentionMs: 90 * 24 * 3600 * 1000,
 };
 
 // Username bebas: nama sendiri apa adanya boleh, spasi, huruf besar
@@ -869,7 +877,9 @@ export async function createApp(overrides = {}) {
         await store.putRanked(row);
       }
       await catatRiwayat(store, { code, mode: "ranked", pemain,
-        skor: info.skor || null, pemenangId, poin: poinDelta, poinDibatasi });
+        skor: info.skor || null, pemenangId, poin: poinDelta, poinDibatasi,
+        batasRiwayat: { maks: cfg.historyMaxPerAccount,
+          retensiMs: cfg.historyRetentionMs } });
       return true;
     });
   }
@@ -906,7 +916,9 @@ export async function createApp(overrides = {}) {
     info.selesai = true;
     const pemenangId = skor[0] === skor[1] ? null : info.pemain[skor[0] > skor[1] ? 0 : 1].id;
     await catatRiwayat(store, { code, mode: "seru", pemain: info.pemain,
-      skor, pemenangId, poin: [0, 0] });
+      skor, pemenangId, poin: [0, 0],
+      batasRiwayat: { maks: cfg.historyMaxPerAccount,
+        retensiMs: cfg.historyRetentionMs } });
     return { ok: true, status: "dicatat" };
   }
   // Timer snapshot musim: sekali saat server naik (musim bisa sudah
@@ -949,7 +961,7 @@ export async function createApp(overrides = {}) {
     timerSapu = setInterval(sapuBerkala, cfg.sweepIntervalMs);
     timerSapu.unref?.();
   }
-  const konteksFitur = (account, auth) => ({ store, mailer,
+  const konteksFitur = (account, auth) => ({ store, mailer, cfg,
     send: (...a) => { send(...a); return true; },
     fail: (...a) => { fail(...a); return true; }, readBody,
     account, auth, adminSah, profilRanked, tingkatRanked, validUsername, bersihUsername,

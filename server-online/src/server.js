@@ -423,6 +423,24 @@ export async function createApp(overrides = {}) {
       if (room.host.accountId === accountId || room.guest?.accountId === accountId) return room;
     return null;
   }
+  // Sesi dicabut berarti kehadiran online akun itu berakhir: ruang laga
+  // ditutup untuk dua sisi, antrean dan undangan ruang yang belum
+  // dijawab dibersihkan, supaya token ruang lama tidak bisa dipakai
+  // melanjutkan laga sesudah logout-all, ganti PIN, atau reset PIN.
+  function tutupRuangAkun(accountId) {
+    const room = accountInRoom(accountId);
+    if (room) closeRoom(room, "room_closed");
+  }
+  function keluarkanDariAntrean(accountId) {
+    for (const q of [casualQueue, rankedQueues.pc, rankedQueues.mobile]) {
+      const sisa = q.filter((x) => x.accountId !== accountId);
+      q.length = 0; q.push(...sisa);
+    }
+    casualMatches.delete(accountId);
+    rankedMatches.delete(accountId);
+    for (const [id, u] of [...roomInvites])
+      if (u.fromId === accountId || u.toId === accountId) roomInvites.delete(id);
+  }
 
   // ------------------------------------------------------------ chat
   async function daftarBlokir(accountId) {
@@ -826,6 +844,8 @@ export async function createApp(overrides = {}) {
         });
         await store.deleteSessionsForAccount(account.id);
         tutupChatAkun(account.id);
+        tutupRuangAkun(account.id);
+        keluarkanDariAntrean(account.id);
         clearFailures("acct:" + sha256(account.username).slice(0, 32));
         return send(res, 200, { username: account.username, ...(await newSession(account.id, b.platform, req)) });
       }
@@ -901,8 +921,8 @@ export async function createApp(overrides = {}) {
           await store.updateAccount(target.id, { disabled: true });
           await store.deleteSessionsForAccount(target.id);
           tutupChatAkun(target.id);
-          const room = accountInRoom(target.id);
-          if (room) closeRoom(room, "room_closed");
+          tutupRuangAkun(target.id);
+          keluarkanDariAntrean(target.id);
           return send(res, 200, { ok: true, username, disabled: true });
         }
         if (method === "POST" && path === "/v1/admin/enable") {
@@ -923,13 +943,15 @@ export async function createApp(overrides = {}) {
       if (method === "POST" && path === "/v1/auth/logout") {
         await store.deleteSession(auth.tokenHash);
         tutupChatAkun(account.id);
-        const ruangKeluar = accountInRoom(account.id);
-        if (ruangKeluar) closeRoom(ruangKeluar, "room_closed");
+        tutupRuangAkun(account.id);
+        keluarkanDariAntrean(account.id);
         return send(res, 200, { ok: true });
       }
       if (method === "POST" && path === "/v1/auth/logout-all") {
         await store.deleteSessionsForAccount(account.id);
         tutupChatAkun(account.id);
+        tutupRuangAkun(account.id);
+        keluarkanDariAntrean(account.id);
         return send(res, 200, { ok: true });
       }
       if (method === "POST" && path === "/v1/auth/change-pin") {
@@ -944,6 +966,8 @@ export async function createApp(overrides = {}) {
         await store.updateAccount(account.id, { pinHash: await hashPin(b.newPin) });
         await store.deleteSessionsExcept(account.id, auth.tokenHash);
         tutupChatAkun(account.id);
+        tutupRuangAkun(account.id);
+        keluarkanDariAntrean(account.id);
         return send(res, 200, { ok: true });
       }
       if (method === "GET" && path === "/v1/me")

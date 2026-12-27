@@ -11,7 +11,7 @@ import { FileStore } from "./store-file.js";
 import { PgStore } from "./store-pg.js";
 import { acceptUpgrade } from "./ws.js";
 import { createMailer } from "./mailer.js";
-import { saringChat, kunciUlang } from "./filter.js";
+import { saringChat, kunciUlang, bentukPadat } from "./filter.js";
 import { tanganiFitur, catatRiwayat, kunciMusim,
   snapshotMusimBilaSelesai, pastikanSnapshotMusim } from "./fitur.js";
 
@@ -115,7 +115,7 @@ export function validUsername(u) {
   const nama = bersihUsername(u);
   if (nama.length < 2 || nama.length > 24) return false;
   if (/[\u0000-\u001f\u007f<>]/.test(nama)) return false;
-  const padat = nama.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const padat = bentukPadat(nama);
   if (RESERVED.has(padat)) return false;
   // Menyamar tidak harus persis: Admin123, HAQ Studio Official,
   // Moderator1, OfficialHAQ semua ditolak. Kontak di username juga

@@ -66,11 +66,29 @@ const LEET = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": 
 // Homoglyph Kiril/Yunani yang mirip huruf Latin, supaya "аnjing" tidak lolos.
 const HOMOGLYPH = { "а":"a","е":"e","о":"o","р":"p","с":"c","у":"y","х":"x","і":"i","ј":"j","ѕ":"s","һ":"h","к":"k","м":"m","н":"h","т":"t","в":"b","α":"a","ε":"e","ι":"i","κ":"k","ν":"v","ο":"o","ρ":"p","τ":"t","υ":"u","χ":"x" };
 
+// Lipat bentuk Unicode yang tampil sama: fullwidth, aksen gabungan,
+// dan beberapa huruf mirip Latin. Tanpa ini "ａｎｊｉｎｇ" dan
+// "ànjing" lolos saringan padahal terbaca sama oleh anak.
+export function lipatUnicode(teks) {
+  return String(teks).normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/ı/g, "i").replace(/đ/g, "d").replace(/ł/g, "l")
+    .replace(/ø/g, "o").replace(/æ/g, "ae").replace(/ß/g, "ss");
+}
+// Bentuk padat untuk cek menyamar di username: leet dan homoglyph
+// dilipat tanpa melipat huruf berulang.
+export function bentukPadat(teks) {
+  let out = "";
+  for (const c of lipatUnicode(teks).toLowerCase())
+    out += LEET[c] || HOMOGLYPH[c] || c;
+  return out.replace(/[^a-z0-9]/g, "");
+}
+
 // Huruf kecil, leet sederhana diganti huruf, huruf berulang dilipat satu:
 // "anjiiing" dan "4nj1ng" dua duanya menjadi "anjing".
 export function normalisasi(teks) {
   let out = "";
-  for (const c of String(teks).toLowerCase()) {
+  for (const c of lipatUnicode(teks).toLowerCase()) {
     const h = LEET[c] || HOMOGLYPH[c] || c;
     if (out[out.length - 1] !== h) out += h;
   }
@@ -113,7 +131,7 @@ function kenaFrasa(teks, daftar) {
 }
 
 function kenaTautan(teks) {
-  const t = String(teks).toLowerCase();
+  const t = lipatUnicode(teks).toLowerCase().replace(/[。．]/g, ".");
   if (/h[tx]{2}ps?:\/\//.test(t) || /\bwww\./.test(t)) return true;
   if (/\b[a-z0-9-]+\s*\.\s*(com|id|net|org|io|gg|xyz|site|online|me|co|info|link|click|ly)\b/.test(t)) return true;
   if (/\b[a-z0-9-]+\.(com|id|net|org|io|gg|xyz|site|online|me|co|info|link|click)\b/.test(t)) return true;
@@ -122,7 +140,7 @@ function kenaTautan(teks) {
 }
 
 function kenaKontak(teks) {
-  const t = String(teks);
+  const t = lipatUnicode(teks);
   if (/[^\s@]+@[^\s@]+\.[^\s@]{2,}/.test(t)) return true; // alamat email
   // Nomor HP Indonesia: 08..., +628..., 628..., dengan pemisah spasi,
   // titik, atau strip. Kode ruang enam digit tetap boleh disebut.

@@ -8,6 +8,8 @@ import { createApp } from "../src/server.js";
 import { FileStore } from "../src/store-file.js";
 import { CaptureMailer } from "../src/mailer.js";
 import { catatRiwayat } from "../src/fitur.js";
+import { saringChat } from "../src/filter.js";
+import { validUsername } from "../src/server.js";
 
 let app, base, mailer, port;
 const PIN = "84729163";
@@ -323,4 +325,14 @@ test("kode ruang dipakai ulang tidak menimpa riwayat dan sesi kedaluwarsa dipang
   assert.equal(await app.store.getSession("lama"), null);
   assert.ok(await app.store.getSession("baru"));
   app.sapuBerkala(); // tidak melempar galat
+});
+
+test("saringan dan username tidak lolos lewat huruf fullwidth atau aksen", () => {
+  for (const t of ["ａｎｊｉｎｇ", "ànjing", "anjıng", "contoh。com",
+    "０８１２３４５６７８９０"])
+    assert.equal(saringChat(t).ok, false, t);
+  assert.equal(saringChat("main bagus sekali").ok, true);
+  for (const u of ["ａｄｍｉｎ", "4dm1n", "HAQ Studio"])
+    assert.equal(validUsername(u), false, u);
+  assert.equal(validUsername("Budi Santoso"), true);
 });

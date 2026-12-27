@@ -149,26 +149,28 @@ func tab(nama: Array, kini: int, pilih: Callable, y := 92.0) -> void:
 	_tab = [nama.size(), kini, pilih]
 	var b := baris(4)
 	b.alignment = BoxContainer.ALIGNMENT_CENTER
+	var ramai := nama.size() >= 6      # tujuh tab berikon harus tetap muat di HP 960
 	for i in nama.size():
 		var t := Button.new()
 		t.text = String(nama[i]).to_upper()
 		var kind_tab := UI.ikon_untuk(String(nama[i]))
 		if kind_tab != "":
-			var ic_tab := UI.icon(kind_tab, 26, UI.KAIN if i == kini else UI.SAMAR)
-			ic_tab.position = Vector2(10, 9)
+			var uk_tab := 20 if ramai else 26
+			var ic_tab := UI.icon(kind_tab, uk_tab, UI.KAIN if i == kini else UI.SAMAR)
+			ic_tab.position = Vector2(8 if ramai else 10, (44 - uk_tab) * 0.5)
 			t.add_child(ic_tab)
 		t.focus_mode = Control.FOCUS_NONE
 		t.add_to_group("pilihan")
 		t.custom_minimum_size = Vector2(0, 44)
 		t.add_theme_font_override("font", UI.JUDUL)
-		t.add_theme_font_size_override("font_size", int(round(20.0 * UI.skala_huruf())))
+		t.add_theme_font_size_override("font_size", int(round((18.0 if ramai else 20.0) * UI.skala_huruf())))
 		for k in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color", "font_focus_color"]:
 			t.add_theme_color_override(k, UI.KAIN if i == kini else UI.SAMAR)
 		var g = Kaca.buat({"atas": Color(UI.KUNYIT, 0.10), "bawah": Color(UI.KUNYIT, 0.34), "tepi": Color(UI.KUNYIT, 0.0), "tebal": 0.0, "sudut": [0.0, 0.0, 0.0, 0.0], "miring": 8.0} if i == kini else {"atas": Color(0.03, 0.07, 0.12, 0.78), "bawah": Color(0.02, 0.05, 0.09, 0.78), "tepi": Color(UI.GARIS, 0.35), "tebal": 1.0, "sudut": [8.0, 8.0, 8.0, 8.0], "miring": 8.0})
 		for k in ["normal", "hover", "pressed", "hover_pressed"]:
 			var sb_tab = g.isian(20, 6)
 			if kind_tab != "":
-				sb_tab.content_margin_left = 44
+				sb_tab.content_margin_left = 34 if ramai else 44
 			t.add_theme_stylebox_override(k, sb_tab)
 		t.pressed.connect(func() -> void:
 			Suara.main("klik", 0.5)

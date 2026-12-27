@@ -14,7 +14,7 @@ const JALUR = new Set([
 
 // Server game dan panel memakai nama field berbeda. Samakan di sini
 // supaya panel tidak berhenti di layar memuat.
-const tanggal = (v) => typeof v === 'number' ? new Date(v).toISOString().slice(0, 10) : String(v || '').slice(0, 10);
+const tanggal = (v) => typeof v === 'number' ? new Date(v + 7 * 3600000).toISOString().slice(0, 10) : String(v || '').slice(0, 10);
 const daftar = (v) => Array.isArray(v) ? v : [];
 function sesuaikan(jalan, d) {
   if (!d || typeof d !== 'object') return d;

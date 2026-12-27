@@ -1,6 +1,8 @@
 extends Node
 ## Simpanan permainan di tablet: tim kamu, koin, karier, misi harian, rekor latihan.
-## Disimpan sebagai JSON di user://simpan.json.
+## Mode Offline memakai user://simpan.json; tiap akun online punya berkas
+## sendiri (jalur_akun) supaya progres satu akun tidak bocor ke akun lain
+## yang masuk di perangkat yang sama.
 
 const PATH := "user://simpan.json"
 ## Nomor versi format simpanan. Simpanan lama tanpa nomor ini dianggap versi 0
@@ -94,6 +96,7 @@ var klub := {}               # riwayat, rekor, piala: lihat klub.gd
 var bintang := {}            # "0".."29" -> bitmask 0b001..0b111, bit k = bintang syarat ke-k
 var legenda := {}            # karier satu pemain: lihat legenda.gd
 var awal_selesai := false    # onboarding buat tim dan pemain sudah selesai
+var jalur_aktif := PATH      # berkas simpanan yang sedang dipakai (offline atau akun)
 
 func _ready() -> void:
 	muat()
@@ -619,10 +622,66 @@ func isi_simpan() -> Dictionary:
 		"warna_terbuka": warna_terbuka, "tingkat_terbuka": tingkat_terbuka, "juara": juara,
 		"level": level, "xp": xp, "runtun": runtun, "jurus": jurus, "bintang": bintang, "klub": klub, "legenda": legenda, "awal": awal_selesai}
 
+## Jalur simpanan satu akun. Username di-hash supaya nama tidak terbaca
+## dari nama berkas dan tidak ada karakter aneh yang masuk jalur.
+static func jalur_akun(username: String) -> String:
+	return "user://simpan-akun-%s.json" % username.strip_edges().sha256_text().left(32)
+
+## Pindah berkas simpanan aktif. Keadaan sekarang disimpan dulu ke berkas
+## lamanya, lalu berkas baru dimuat; berkas baru yang belum ada berarti
+## mulai dari bawaan, bukan meneruskan keadaan akun sebelumnya.
+## benih=true menyalin berkas aktif sekarang jadi isi awal berkas baru:
+## hanya untuk save offline yang dibawa masuk akun pertama kali, dan
+## migrasi save lama yang dulu bercampur di berkas offline.
+func pakai_jalur(path: String, benih := false) -> void:
+	if path == jalur_aktif:
+		return
+	simpan()
+	if benih and not FileAccess.file_exists(path) and FileAccess.file_exists(jalur_aktif):
+		DirAccess.copy_absolute(jalur_aktif, path)
+	jalur_aktif = path
+	if not muat(path):
+		_kosongkan()
+	_siapkan()
+	simpan()
+
+## Akun yang sama berganti username: berkasnya ikut pindah, isinya sama.
+func pindah_jalur(path: String) -> void:
+	if path == jalur_aktif:
+		return
+	simpan()
+	if FileAccess.file_exists(jalur_aktif):
+		DirAccess.copy_absolute(jalur_aktif, path)
+	jalur_aktif = path
+
+## Hapus simpanan lokal satu akun beserta cadangannya (hapus akun).
+func hapus_jalur(path: String) -> void:
+	for akhiran in ["", ".cadangan", ".sementara", ".rusak"]:
+		if FileAccess.file_exists(path + akhiran):
+			DirAccess.remove_absolute(path + akhiran)
+
+func _kosongkan() -> void:
+	tim = {}
+	koin = 0
+	karier = {}
+	misi = {}
+	rekor = {"tembak": 0, "oper": 0, "penalti": 0}
+	warna_terbuka = []
+	tingkat_terbuka = 1
+	juara = []
+	level = 1
+	xp = 0
+	runtun = 0
+	jurus = []
+	klub = {}
+	bintang = {}
+	legenda = {}
+	awal_selesai = false
+
 ## Simpan lewat berkas sementara dan cadangan, lihat simpan_aman.gd.
-## Jalur bisa diganti hanya untuk tes, supaya simpanan asli tidak tersentuh.
-func simpan(path := PATH) -> bool:
-	return SimpanAman.tulis_teks(path, JSON.stringify(isi_simpan()), _sah_berkas)
+## Jalur kosong berarti berkas aktif; jalur terang terangan hanya untuk tes.
+func simpan(path := "") -> bool:
+	return SimpanAman.tulis_teks(path if path != "" else jalur_aktif, JSON.stringify(isi_simpan()), _sah_berkas)
 
 ## Terapkan save dari server awan sebagai simpanan lokal. Ditulis lewat
 ## jalur aman yang sama, jadi simpanan lokal sebelumnya menjadi cadangan
@@ -634,7 +693,7 @@ func terapkan_simpan(d: Dictionary) -> bool:
 	var versi = d.get("versi", 0)
 	if typeof(versi) not in [TYPE_INT, TYPE_FLOAT] or int(versi) > VERSI_FORMAT:
 		return false
-	if not SimpanAman.tulis_teks(PATH, JSON.stringify(d), _sah_berkas):
+	if not SimpanAman.tulis_teks(jalur_aktif, JSON.stringify(d), _sah_berkas):
 		return false
 	if not muat():
 		return false
@@ -1036,7 +1095,9 @@ static func _sah_berkas(path: String) -> bool:
 ## baik terakhir dipulihkan dulu oleh simpan_aman.gd, jadi keadaan kosong di
 ## sini tidak pernah menimpa simpanan yang rusak. false kalau memang tidak
 ## ada simpanan yang bisa dipakai.
-func muat(path := PATH) -> bool:
+func muat(path := "") -> bool:
+	if path == "":
+		path = jalur_aktif
 	if not SimpanAman.siapkan(path, _sah_berkas):
 		return false
 	var d = _baca_json(path)

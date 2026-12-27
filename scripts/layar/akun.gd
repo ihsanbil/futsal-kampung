@@ -751,7 +751,7 @@ func _kirim_ganti_pin() -> void:
 
 func _hapus() -> void:
 	var v := _panel_form("Hapus akun", "sampah", Color("ff5f5f"),
-		"Akun, email, sesi, dan save di server dihapus permanen dan tidak bisa dikembalikan. Save di HP ini tetap ada untuk Mode Offline.")
+		"Akun, email, sesi, dan save akun ini di server dan di HP ini dihapus permanen dan tidak bisa dikembalikan. Save Mode Offline di HP ini tetap ada.")
 	_isian(v, "pin", "PIN untuk konfirmasi", "", 64, true)
 	_utama_form(v, "Hapus akun saya", _tanya_hapus)
 	_kecil(v, "Batal", func() -> void: _ke("profil"),
@@ -768,7 +768,7 @@ func _tanya_hapus() -> void:
 			var r := await Online.hapus_akun(pin)
 			if is_instance_valid(self):
 				if r["ok"]:
-					_ke_awal("Akun sudah dihapus. Save di HP ini tetap ada untuk Mode Offline.")
+					_ke_awal("Akun sudah dihapus. Save Mode Offline di HP ini tetap ada.")
 				else:
 					_sibuk(false)
 					_galat(r))

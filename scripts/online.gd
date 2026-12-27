@@ -61,6 +61,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_muat_sesi()
 	if sudah_masuk():
+		_pakai_save_akun()
 		if server_belum_aktif():
 			keadaan_save = "server_belum_aktif"
 			pesan_save = "Server online belum diaktifkan. Save di HP ini tetap aman."
@@ -359,7 +360,10 @@ func hapus_akun(pin: String) -> Dictionary:
 	var gen := _generasi
 	var r := await _minta(HTTPClient.METHOD_POST, "/v1/account/delete", {"pin": pin}, true)
 	if r["ok"] and gen == _generasi:
+		var jalur := Data.jalur_akun(username)
 		_buang_sesi()
+		if not ambil_save_lokal.is_valid() and not terapkan_save.is_valid():
+			Data.hapus_jalur(jalur)
 	return r
 
 func buat_ruang() -> Dictionary:
@@ -532,6 +536,15 @@ func _ganti_generasi() -> void:
 	_coba_lagi_pada = 0.0
 	_poll_t = 0.0
 
+## Save lokal akun yang sedang masuk memakai berkasnya sendiri. Benih
+## dari save offline hanya bila yang aktif memang berkas offline:
+## progres offline dibawa masuk, progres akun lain tidak pernah.
+## Klien tes dengan penampung sendiri tidak menyentuh Data.
+func _pakai_save_akun() -> void:
+	if ambil_save_lokal.is_valid() or terapkan_save.is_valid():
+		return
+	Data.pakai_jalur(Data.jalur_akun(username), Data.jalur_aktif == Data.PATH)
+
 func _pasang_sesi(data: Dictionary) -> void:
 	_ganti_generasi()
 	var u := String(data.get("username", ""))
@@ -539,6 +552,7 @@ func _pasang_sesi(data: Dictionary) -> void:
 		base_version = -1
 		_hash_sinkron = ""
 	username = u
+	_pakai_save_akun()
 	platform_saya = String(data.get("platform", platform()))
 	_token = String(data.get("sessionToken", ""))
 	_kedaluwarsa = int(data.get("expiresAt", 0))
@@ -560,6 +574,9 @@ func _buang_sesi() -> void:
 	_hash_sinkron = ""
 	keadaan_save = "belum_masuk"
 	pesan_save = ""
+	if not ambil_save_lokal.is_valid() and not terapkan_save.is_valid() \
+			and Data.jalur_aktif != Data.PATH:
+		Data.pakai_jalur(Data.PATH)
 	if FileAccess.file_exists(berkas_sesi):
 		DirAccess.remove_absolute(berkas_sesi)
 	status_berubah.emit()
@@ -863,6 +880,8 @@ func ganti_username(nama_baru: String) -> Dictionary:
 		{"username": nama_baru.strip_edges()}, true)
 	if r["ok"] and gen == _generasi:
 		username = String(r["data"].get("username", username))
+		if not ambil_save_lokal.is_valid() and not terapkan_save.is_valid():
+			Data.pindah_jalur(Data.jalur_akun(username))
 		_simpan_sesi()
 	return r
 

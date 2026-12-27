@@ -43,6 +43,7 @@ func _ready() -> void:
 	_tes_data_rusak_tanpa_cadangan()
 	_tes_data_format_lama()
 	_tes_bintang_format_lama()
+	_tes_per_akun()
 	_tes_pengaturan()
 	_tes_pengaturan_rusak_tanpa_cadangan()
 	_tes_data_rusak_sebagian()
@@ -140,6 +141,35 @@ func _tes_bintang_format_lama() -> void:
 	_tulis(DATA_PATH, JSON.stringify({"tim": Data.tim_awal(), "koin": 555, "bintang": {"4": 2}}))
 	_cek(Data.muat(DATA_PATH) and Data.mask_bintang(4) == 0b011,
 		"bintang format lama tanpa nomor versi menjadi dua bintang pertama")
+
+## Save lokal terpisah per akun: akun B tidak mewarisi progres akun A,
+## dan kembali ke A memuat lagi progres A. Offline tetap berkasnya sendiri.
+func _tes_per_akun() -> void:
+	var a := "user://tes_simpan_akun_a.json"
+	var b := "user://tes_simpan_akun_b.json"
+	var c := "user://tes_simpan_akun_c.json"
+	_cek(Data.jalur_akun("Budi") != Data.jalur_akun("Sari")
+		and not Data.jalur_akun("Budi").contains("Budi")
+		and Data.jalur_akun("Budi") != Data.PATH,
+		"jalur save tiap akun beda, nama tidak terbaca, bukan berkas offline")
+	Data.pakai_jalur(a)
+	Data.koin = 111
+	Data.tim["nama"] = "Tim A"
+	Data.simpan()
+	Data.pakai_jalur(b)
+	_cek(Data.koin == 0 and String(Data.tim.get("nama", "")) != "Tim A",
+		"akun B mulai dari bawaan, bukan save akun A: koin %d" % Data.koin)
+	Data.koin = 222
+	Data.simpan()
+	Data.pakai_jalur(a)
+	_cek(Data.koin == 111 and String(Data.tim.get("nama", "")) == "Tim A",
+		"kembali ke akun A memuat progres A lagi")
+	Data.pakai_jalur(c, true)
+	_cek(Data.koin == 111, "benih dari save aktif hanya bila diminta terang terangan")
+	Data.pakai_jalur(b)
+	_cek(Data.koin == 222, "progres akun B utuh sesudah bolak balik")
+	Data.pakai_jalur(Data.PATH)
+	_cek(Data.jalur_aktif == Data.PATH, "keluar akun kembali ke save offline")
 
 func _tes_pengaturan() -> void:
 	_bersih()

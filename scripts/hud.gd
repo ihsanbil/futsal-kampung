@@ -38,6 +38,8 @@ var _tirai_cb := Callable()
 var _skor_t := 0.0
 var _wajah := {}          # pemain -> Potret (tidak tampil; hanya menyiapkan fotonya)
 var _skor_lama := [0, 0]
+var _tanda_utama := []     # keadaan diam lapis utama terakhir digambar
+var _fps_baru := false
 
 const BTN := {
 	"tendang": {"col": Color("e3262e"), "icon": "bola", "teks": "TEMBAK"},
@@ -308,8 +310,39 @@ func _process(dt: float) -> void:
 	if _fps_t > 0.5:
 		_fps_t = 0.0
 		_fps = Engine.get_frames_per_second()
+		_fps_baru = true
 	_perbarui_lapis(dt)
-	queue_redraw()
+	# Lapis utama hanya digambar ulang bila ada yang bergerak atau
+	# keadaan diamnya berubah; dulu queue_redraw tanpa syarat tiap
+	# bingkai, termasuk saat tidak ada laga sama sekali.
+	var tanda := [game.state if game != null else "", size, Settings.nama_pemain,
+		Settings.show_fps, Settings.button_scale, menata, _msg_t > 0.0,
+		_gol_t >= 0.0, _kam_t > 0.0, _tirai_t >= 0.0, not _sorot.is_empty()]
+	if _perlu_gambar_utama() or tanda != _tanda_utama or (Settings.show_fps and _fps_baru):
+		_tanda_utama = tanda
+		_fps_baru = false
+		queue_redraw()
+
+## Yang di lapis utama benar benar bergerak bingkai ini: nama di atas
+## kepala mengikuti pemain, bidikan dan tenaga, pesan, gol, tirai,
+## ulangan, dan spanduk kartu. Di luar itu gambar lama tetap sah.
+func _perlu_gambar_utama() -> bool:
+	if game == null:
+		return false
+	if _tirai_t >= 0.0 or _gol_t >= 0.0 or _msg_t > 0.0 or _kam_t > 0.0:
+		return true
+	if game.state in ["ulang", "kartu"]:
+		return true
+	if not _main():
+		return false
+	if Settings.nama_pemain != 0 or not _sorot.is_empty():
+		return true
+	if (game.charge >= 0.0 and game.human != null) or game.bidik_aktif():
+		return true
+	if game.isi[0] > 0.12 and game.human != null:
+		return true
+	return game.berdua and game.orang2 != null and \
+		(game.charge2 >= 0.0 or game.bidik_aktif(1) or game.isi[1] > 0.12)
 
 # Tombol gocek: ketuk, geser ke empat arah, atau tahan. Diputuskan paling lama 0,16 detik sesudah disentuh.
 const TAHAN := 0.16
@@ -557,7 +590,7 @@ func _perbarui_lapis(dt: float) -> void:
 	_tombol_l.modulate.a = Settings.tembus
 	_stik_l.modulate.a = Settings.tembus
 	var papan := [game.state, size, Settings.button_scale, game.score.duplicate(), int(game.clock)]
-	if papan != _tanda_papan or _papan_t > 0.066 or _skor_t > 0.0:
+	if papan != _tanda_papan or ((_papan_t > 0.066 or _skor_t > 0.0) and not game.state in ["end", "ulang"]):
 		_tanda_papan = papan
 		_papan_t = 0.0
 		_papan_l.queue_redraw()
@@ -567,7 +600,7 @@ func _perbarui_lapis(dt: float) -> void:
 		_stik_l.queue_redraw()
 	# sentuhan, ganti pemain, dan pindah bola langsung terlihat; denyut warnanya cukup 20 kali sedetik
 	var tombol := [_main(), size, Settings.button_scale, _down.duplicate(), _gocek_idx, _jurus_idx, game.human, game.ball.holder, pad1._turun.size(), pakai_pad(), pakai_ketik(), game.orang2]
-	if tombol != _tanda_tombol or _tombol_t > 0.05:
+	if tombol != _tanda_tombol or (_tombol_t > 0.05 and _main()):
 		_tanda_tombol = tombol
 		_tombol_t = 0.0
 		_tombol_l.queue_redraw()

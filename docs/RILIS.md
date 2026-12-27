@@ -1,12 +1,14 @@
-FUTSAL 27 versi resmi 1.1.1 untuk Android dan PC Windows.
+FUTSAL 27 versi resmi 1.1.0 untuk Android dan PC Windows.
 
 Unduh APK untuk Android atau berkas Windows di bawah. Bisa langsung menimpa versi lama, progres tetap ada. Siapkan ruang kosong 600 MB.
 
 Yang baru:
-- Tampilan game dan web diperbaiki: pemain tidak tertutup ikon, label terbaca, bilah chat rapi, halaman masuk web utuh di HP dan desktop, tombol unduh terlihat tanpa gulir.
-- Online sudah login auto save ke server diam diam, tanpa modal pilih save HP atau server.
-- Baru daftar langsung setup tim dan pemain, selesai baru masuk home.
-- Grafis adaptif mengikuti perangkat: HP lemah kualitas ringan, HP standar biasa, HP bagus kualitas tinggi, mutu turun otomatis saat FPS rendah dan naik lagi saat stabil.
-- Pengumuman tidak membajak beranda, cukup lencana Kabar.
+- Mode Offline dan Mode Online. Online wajib masuk akun, email asli terverifikasi, username bebas boleh nama sendiri.
+- Buat tim dan buat pemain di awal, sesudah itu langsung main.
+- Online: Seru-seruan santai lintas PC dan HP, Ranked menu sendiri sesama platform, leaderboard HP dan PC, musim ranked, turnamen online, misi harian online, Event, dan Gacha koin hasil main.
+- Chat global, chat teman, undang teman, aturan chat, lapor dan blokir.
+- Pengumuman dan wajib update terhubung web haqstudio.my.id.
+- Beranda berkelompok Main, Online, Tim, Toko. Bantuan, aksesibilitas, bahasa Indonesia dan English untuk menu utama.
+- Perbaikan pemain: bintang misi, kiper bola lambung, nama tim dan atur tombol mudah ditemukan, decit sepatu, lewati adegan masuk mendarat rapi di kickoff.
 
 Untuk main online dan mabar, kedua perangkat harus memakai versi yang sama.

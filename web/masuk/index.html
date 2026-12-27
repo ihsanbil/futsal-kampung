@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Akun Pemain FUTSAL 27</title>
+<meta name="description" content="Masuk akun FUTSAL 27 yang sama dengan di game. Lihat ranked, statistik, riwayat laga, dan kotak hadiah kamu.">
+<meta name="theme-color" content="#0c121e">
+<link rel="icon" href="../aset/haq-ikon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="masuk.css">
+</head>
+<body>
+<svg hidden>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+<symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 5H4a4 4 0 0 0 4 4M16 5h4a4 4 0 0 1-4 4M12 13v4M8 21h8M10 17h4l1 4H9z"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></symbol>
+<symbol id="i-pc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/></symbol>
+<symbol id="i-gift" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10"/><path d="M12 10v10M4 7h16v3H4zM12 7a3 3 0 1 1 3-3c0 2-3 3-3 3zm0 0a3 3 0 1 0-3-3c0 2 3 3 3 3z"/></symbol>
+<symbol id="i-history" viewBox="0 0 24 24"><path d="M4 5v5h5M4.5 10a8 8 0 1 1-.5 5"/><path d="M12 8v4l3 2"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></symbol>
+<symbol id="i-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
+<symbol id="i-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8l3 2-1 4h-4L9 10zM12 3v5M21 10l-6 0M18 20l-4-6M6 20l4-6M3 10h6"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+</svg>
+
+<header class="kepala">
+  <a class="merek" href="../"><img src="../aset/haq.svg" width="157" height="40" alt="Haq Studio"></a>
+  <nav><a href="../">Beranda</a><a href="../#pasang">Cara pasang</a></nav>
+</header>
+
+<main>
+  <section class="hero">
+    <img class="logo" src="../aset/logo.webp" width="1000" height="268" alt="FUTSAL 27">
+    <h1>Akun pemain kamu, aman di satu tempat.</h1>
+    <p>Masuk dengan akun yang sama seperti di game. Ranked, statistik, riwayat laga, dan kotak hadiahmu tidak hilang walau ganti HP atau PC.</p>
+    <ul class="janji">
+      <li><svg class="ik"><use href="#i-shield"/></svg>Email asli terverifikasi, tidak tampil ke pemain lain</li>
+      <li><svg class="ik"><use href="#i-ball"/></svg>Save game tersinkron dari akun yang sama</li>
+      <li><svg class="ik"><use href="#i-trophy"/></svg>Ranked HP dan PC terpisah, adil sesama platform</li>
+    </ul>
+  </section>
+
+  <section class="kartu" id="kotak-auth" aria-live="polite">
+    <div class="tab" role="tablist">
+      <button role="tab" id="tab-masuk" aria-selected="true">Masuk</button>
+      <button role="tab" id="tab-daftar" aria-selected="false">Daftar</button>
+    </div>
+    <p class="pesan" id="pesan" hidden></p>
+
+    <form id="form-masuk">
+      <label><span><svg class="ik"><use href="#i-user"/></svg>Username</span>
+        <input name="username" autocomplete="username" maxlength="60" required placeholder="Username di game"></label>
+      <label><span><svg class="ik"><use href="#i-lock"/></svg>PIN atau kata sandi</span>
+        <input name="pin" type="password" autocomplete="current-password" maxlength="64" required></label>
+      <button class="utama" type="submit"><svg class="ik"><use href="#i-user"/></svg>Masuk</button>
+      <div class="tautan">
+        <button type="button" data-ke="verifikasi">Sudah daftar, belum verifikasi email</button>
+        <button type="button" data-ke="lupa">Lupa PIN</button>
+      </div>
+    </form>
+
+    <form id="form-daftar" hidden>
+      <label><span><svg class="ik"><use href="#i-user"/></svg>Username</span>
+        <input name="username" autocomplete="username" maxlength="60" required placeholder="Boleh nama sendiri, contoh Ihsan Bilhaq">
+        <small>2 sampai 24 huruf, boleh spasi. Jangan kata kasar atau menyamar admin.</small></label>
+      <label><span><svg class="ik"><use href="#i-mail"/></svg>Email asli</span>
+        <input name="email" type="email" autocomplete="email" maxlength="254" required placeholder="email@kamu.com">
+        <small>Kode verifikasi dikirim ke sini. Email tidak tampil ke pemain lain.</small></label>
+      <label><span><svg class="ik"><use href="#i-lock"/></svg>PIN atau kata sandi</span>
+        <input name="pin" type="password" autocomplete="new-password" maxlength="64" required>
+        <small>PIN 6 sampai 12 angka tidak berurutan, atau kata sandi 8 huruf lebih berisi huruf dan angka.</small></label>
+      <button class="utama" type="submit"><svg class="ik"><use href="#i-check"/></svg>Daftar, kirim kode ke email</button>
+    </form>
+
+    <form id="form-verifikasi" hidden>
+      <h2><svg class="ik"><use href="#i-mail"/></svg>Verifikasi email</h2>
+      <p>Masukkan kode 6 angka dari email kamu. Kode berlaku 15 menit.</p>
+      <label><span>Username</span><input name="username" autocomplete="username" maxlength="60" required></label>
+      <label><span>Kode dari email</span><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="6 angka"></label>
+      <button class="utama" type="submit">Verifikasi dan masuk</button>
+      <div class="tautan"><button type="button" id="kirim-ulang">Kirim ulang kode</button>
+      <button type="button" data-ke="masuk">Kembali masuk</button></div>
+    </form>
+
+    <form id="form-lupa" hidden>
+      <h2><svg class="ik"><use href="#i-lock"/></svg>Lupa PIN</h2>
+      <p>Kami kirim kode atur ulang ke email terdaftar. PIN lama tidak bisa dilihat siapa pun, termasuk kami.</p>
+      <label><span>Email terdaftar</span><input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+      <button class="utama" type="submit">Kirim kode atur ulang</button>
+      <div class="tautan"><button type="button" data-ke="atur-ulang">Sudah punya kode</button>
+      <button type="button" data-ke="masuk">Kembali masuk</button></div>
+    </form>
+
+    <form id="form-atur-ulang" hidden>
+      <h2><svg class="ik"><use href="#i-lock"/></svg>Atur PIN baru</h2>
+      <label><span>Email terdaftar</span><input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+      <label><span>Kode dari email</span><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+      <label><span>PIN atau kata sandi baru</span><input name="newPin" type="password" autocomplete="new-password" maxlength="64" required></label>
+      <button class="utama" type="submit">Simpan PIN baru dan masuk</button>
+      <div class="tautan"><button type="button" data-ke="masuk">Kembali masuk</button></div>
+    </form>
+  </section>
+
+  <section class="profil" id="profil" hidden>
+    <div class="kartu identitas">
+      <div class="avatar"><svg class="ik besar"><use href="#i-user"/></svg></div>
+      <div>
+        <h2 id="p-username">-</h2>
+        <p id="p-meta">-</p>
+        <p class="lencana"><svg class="ik"><use href="#i-check"/></svg>Email terverifikasi</p>
+      </div>
+      <button class="biasa" id="keluar"><svg class="ik"><use href="#i-out"/></svg>Keluar</button>
+    </div>
+
+    <div class="grid-dua">
+      <article class="kartu">
+        <h3><svg class="ik"><use href="#i-phone"/></svg>Ranked HP</h3>
+        <div id="ranked-mobile" class="ranked"></div>
+      </article>
+      <article class="kartu">
+        <h3><svg class="ik"><use href="#i-pc"/></svg>Ranked PC</h3>
+        <div id="ranked-pc" class="ranked"></div>
+      </article>
+    </div>
+
+    <article class="kartu">
+      <h3><svg class="ik"><use href="#i-chart"/></svg>Statistik saya</h3>
+      <div class="angka" id="statistik"></div>
+    </article>
+
+    <div class="grid-dua">
+      <article class="kartu">
+        <h3><svg class="ik"><use href="#i-history"/></svg>Riwayat laga</h3>
+        <ul class="daftar" id="riwayat"></ul>
+      </article>
+      <article class="kartu">
+        <h3><svg class="ik"><use href="#i-gift"/></svg>Kotak hadiah <span class="pil-angka" id="hadiah-angka" hidden></span></h3>
+        <ul class="daftar" id="hadiah"></ul>
+      </article>
+    </div>
+
+    <article class="kartu bahaya">
+      <h3><svg class="ik"><use href="#i-trash"/></svg>Hapus akun</h3>
+      <p>Menghapus akun menghilangkan save, ranked, riwayat, dan hadiah selamanya. Tidak bisa dikembalikan.</p>
+      <button class="biasa merah" id="buka-hapus">Hapus akun saya</button>
+      <form id="form-hapus" hidden>
+        <label><span>Ketik PIN untuk memastikan</span>
+          <input name="pin" type="password" autocomplete="current-password" maxlength="64" required></label>
+        <label class="centang"><input type="checkbox" required> Saya paham akun dan semua datanya hilang selamanya</label>
+        <button class="utama merah" type="submit">Ya, hapus selamanya</button>
+        <button class="biasa" type="button" id="batal-hapus">Batal</button>
+      </form>
+    </article>
+  </section>
+</main>
+<footer>HAQ Studio, FUTSAL 27. Akun yang sama untuk Android, PC, dan web ini.</footer>
+<script src="masuk.js"></script>
+</body>
+</html>

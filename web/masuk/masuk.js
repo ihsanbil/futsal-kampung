@@ -1,0 +1,161 @@
+// Halaman akun pemain. Token sesi tidak pernah ada di sini, ia
+// hanya di kue HttpOnly yang diurus server web.
+const $ = (s) => document.querySelector(s);
+const pesan = $('#pesan');
+const tampilPesan = (teks, ok = false) => {
+  pesan.textContent = teks; pesan.hidden = !teks;
+  pesan.classList.toggle('ok', ok);
+};
+const FORM = ['masuk', 'daftar', 'verifikasi', 'lupa', 'atur-ulang'];
+function ke(nama) {
+  for (const f of FORM) $('#form-' + f).hidden = f !== nama;
+  $('#tab-masuk').setAttribute('aria-selected', nama === 'masuk');
+  $('#tab-daftar').setAttribute('aria-selected', nama === 'daftar');
+  tampilPesan('');
+}
+$('#tab-masuk').onclick = () => ke('masuk');
+$('#tab-daftar').onclick = () => ke('daftar');
+document.querySelectorAll('[data-ke]').forEach((b) => { b.onclick = () => ke(b.dataset.ke); });
+
+async function kirim(jalan, badan) {
+  const r = await fetch(jalan, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(badan),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.pesan || 'Ada yang tidak beres. Coba lagi.');
+  return d;
+}
+const isiForm = (form) => Object.fromEntries(new FormData(form).entries());
+
+function tangani(id, jalan, sesudah) {
+  const form = $('#form-' + id);
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const tombol = form.querySelector('button[type=submit]');
+    tombol.disabled = true; tampilPesan('');
+    try { await sesudah(await kirim(jalan, isiForm(form)), form); }
+    catch (err) { tampilPesan(err.message); }
+    finally { tombol.disabled = false; }
+  };
+}
+tangani('masuk', '/api/pemain/masuk', () => muatProfil());
+tangani('daftar', '/api/pemain/daftar', (d, form) => {
+  const u = isiForm(form).username;
+  ke('verifikasi');
+  $('#form-verifikasi').username.value = u;
+  tampilPesan(d.pesan, true);
+});
+tangani('verifikasi', '/api/pemain/verifikasi', () => muatProfil());
+tangani('lupa', '/api/pemain/lupa', (d, form) => {
+  const email = isiForm(form).email;
+  ke('atur-ulang');
+  $('#form-atur-ulang').email.value = email;
+  tampilPesan(d.pesan, true);
+});
+tangani('atur-ulang', '/api/pemain/atur-ulang', () => muatProfil());
+$('#kirim-ulang').onclick = async () => {
+  const username = $('#form-verifikasi').username.value.trim();
+  if (!username) return tampilPesan('Isi username dulu, lalu minta kode baru.');
+  try { tampilPesan((await kirim('/api/pemain/kirim-ulang', { username })).pesan, true); }
+  catch (err) { tampilPesan(err.message); }
+};
+
+const el = (tag, teks, kelas) => {
+  const n = document.createElement(tag);
+  if (teks != null) n.textContent = teks;
+  if (kelas) n.className = kelas;
+  return n;
+};
+const tanggal = (v) => v ? new Date(v).toLocaleDateString('id-ID',
+  { day: 'numeric', month: 'long', year: 'numeric' }) : '-';
+
+function gambarRanked(id, r) {
+  const kotak = $(id); kotak.replaceChildren();
+  if (!r) { kotak.append(el('p', 'Belum main ranked di platform ini.', 'kosong')); return; }
+  kotak.append(el('span', r.tingkat, 'tingkat'));
+  const poin = el('div', null, 'poin'); poin.textContent = r.poin + ' poin';
+  kotak.append(poin);
+  const baris = el('div', null, 'baris-angka');
+  for (const [label, nilai] of [['Menang', r.menang], ['Kalah', r.kalah], ['Seri', r.seri],
+      ['Peringkat', r.peringkat ? '#' + r.peringkat : 'belum masuk papan']]) {
+    const s = el('span'); s.append(el('b', String(nilai)), ' ' + label); baris.append(s);
+  }
+  kotak.append(baris);
+}
+
+async function muatProfil() {
+  const r = await fetch('/api/pemain/saya');
+  if (!r.ok) { $('#profil').hidden = true; $('#kotak-auth').hidden = false; return false; }
+  const d = await r.json();
+  $('#kotak-auth').hidden = true;
+  $('#profil').hidden = false;
+  $('#p-username').textContent = d.username;
+  $('#p-meta').textContent = 'Main di ' + (d.platform === 'pc' ? 'PC' : 'HP') +
+    ' lewat web ini, akun sejak ' + tanggal(d.sejak) + '.';
+  gambarRanked('#ranked-mobile', d.ranked.mobile);
+  gambarRanked('#ranked-pc', d.ranked.pc);
+  const st = $('#statistik'); st.replaceChildren();
+  for (const [label, nilai] of [['Laga online', d.statistik.lagaOnline], ['Gol', d.statistik.gol],
+      ['Menang', d.statistik.menang], ['Kalah', d.statistik.kalah], ['Seri', d.statistik.seri]]) {
+    const kotak = el('div'); kotak.append(el('b', String(nilai ?? 0)), el('span', label)); st.append(kotak);
+  }
+  const riwayat = $('#riwayat'); riwayat.replaceChildren();
+  if (!d.riwayat.length) riwayat.append(el('li', 'Belum ada laga online tercatat. Main Seru-seruan atau Ranked di game, hasilnya muncul di sini.'));
+  for (const x of d.riwayat) {
+    const li = el('li');
+    const hasil = ['menang', 'kalah', 'seri'].includes(x.hasil) ? x.hasil : 'seri';
+    li.append(el('span', hasil.toUpperCase(), 'hasil ' + hasil));
+    const tengah = el('div');
+    tengah.append(el('b', (x.lawan || 'Lawan') + '  ' + (x.skorSaya ?? '-') + ' - ' + (x.skorLawan ?? '-')));
+    tengah.append(el('small', [x.mode === 'ranked' ? 'Ranked' : 'Seru-seruan',
+      x.platform === 'pc' ? 'PC' : 'HP', tanggal(x.waktu)].join(', ')));
+    li.append(tengah);
+    if (x.poin) li.append(el('span', (x.poin > 0 ? '+' : '') + x.poin + ' poin', 'kanan'));
+    riwayat.append(li);
+  }
+  const hadiah = $('#hadiah'); hadiah.replaceChildren();
+  const angka = $('#hadiah-angka');
+  angka.hidden = !d.belumDiambil; angka.textContent = d.belumDiambil + ' belum diambil';
+  if (!d.hadiah.length) hadiah.append(el('li', 'Kotak hadiah masih kosong. Hadiah misi, musim, dan event masuk ke sini.'));
+  for (const h of d.hadiah) {
+    const li = el('li');
+    const tengah = el('div');
+    tengah.append(el('b', h.judul || 'Hadiah'));
+    tengah.append(el('small', [h.koin ? h.koin + ' koin' : '', h.diambil ? 'sudah diambil' : 'belum diambil',
+      tanggal(h.waktu || h.dibuatPada)].filter(Boolean).join(', ')));
+    li.append(tengah);
+    if (!h.diambil && h.id) {
+      const tombol = el('button', 'Ambil', 'biasa kanan');
+      tombol.onclick = async () => {
+        tombol.disabled = true;
+        try { await kirim('/api/pemain/klaim', { id: h.id }); await muatProfil(); }
+        catch (err) { tombol.disabled = false; alert(err.message); }
+      };
+      li.append(tombol);
+    }
+    hadiah.append(li);
+  }
+  return true;
+}
+
+$('#keluar').onclick = async () => {
+  await kirim('/api/pemain/keluar', {}).catch(() => {});
+  $('#profil').hidden = true; $('#kotak-auth').hidden = false; ke('masuk');
+  tampilPesan('Sudah keluar. Sampai jumpa di lapangan.', true);
+};
+$('#buka-hapus').onclick = () => { $('#form-hapus').hidden = false; $('#buka-hapus').hidden = true; };
+$('#batal-hapus').onclick = () => { $('#form-hapus').hidden = true; $('#buka-hapus').hidden = false; };
+$('#form-hapus').onsubmit = async (e) => {
+  e.preventDefault();
+  const tombol = e.target.querySelector('button[type=submit]');
+  tombol.disabled = true;
+  try {
+    const d = await kirim('/api/pemain/hapus', { pin: isiForm(e.target).pin });
+    $('#profil').hidden = true; $('#kotak-auth').hidden = false; ke('daftar');
+    tampilPesan(d.pesan, true);
+  } catch (err) { alert(err.message); tombol.disabled = false; }
+};
+
+if (new URLSearchParams(location.search).get('tab') === 'daftar') ke('daftar');
+muatProfil();

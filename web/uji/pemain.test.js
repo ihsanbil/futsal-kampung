@@ -1,0 +1,81 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { pemain } from '../server/pemain.js';
+
+const req = (jalan, { method = 'POST', badan, kue } = {}) => new Request('https://haqstudio.my.id' + jalan, {
+  method,
+  headers: { 'content-type': 'application/json', origin: 'https://haqstudio.my.id',
+    'sec-fetch-site': 'same-origin', ...(kue ? { cookie: kue } : {}) },
+  body: badan ? JSON.stringify(badan) : undefined,
+});
+const token = 'a'.repeat(43);
+const palsu = (peta) => async (url, opts = {}) => {
+  const jalan = new URL(url).pathname + new URL(url).search;
+  const hasil = peta[jalan] || peta[new URL(url).pathname];
+  assert.ok(hasil, 'panggilan tak terduga ' + jalan);
+  if (hasil.periksa) hasil.periksa(opts);
+  return Response.json(hasil.d, { status: hasil.status || 200 });
+};
+
+test('masuk: token jadi kue HttpOnly, tidak ada di badan jawaban', async () => {
+  const fetchFn = palsu({ '/v1/auth/login': {
+    d: { username: 'Budi', sessionToken: token, platform: 'pc', expiresAt: Date.now() + 86400000 },
+    periksa: (o) => assert.equal(JSON.parse(o.body).platform, 'pc'),
+  } });
+  const r = await pemain(req('/api/pemain/masuk', { badan: { username: 'Budi', pin: '123456' } }),
+    '/api/pemain/masuk', fetchFn);
+  assert.equal(r.status, 200);
+  const d = await r.json();
+  assert.equal(d.username, 'Budi');
+  assert.ok(!JSON.stringify(d).includes(token));
+  const kue = r.headers.get('set-cookie');
+  assert.match(kue, /__Host-pemain=/);
+  assert.match(kue, /HttpOnly/); assert.match(kue, /Secure/); assert.match(kue, /SameSite=Lax/);
+});
+
+test('galat masuk diterjemahkan ramah, tanpa membocorkan sebab', async () => {
+  const fetchFn = palsu({ '/v1/auth/login': { status: 401, d: { error: 'username_atau_pin_salah' } } });
+  const r = await pemain(req('/api/pemain/masuk', { badan: { username: 'X', pin: '1' } }),
+    '/api/pemain/masuk', fetchFn);
+  assert.equal(r.status, 401);
+  assert.match((await r.json()).pesan, /Username atau PIN salah/);
+});
+
+test('profil gabungan ranked HP PC, email tidak ikut', async () => {
+  const papan = (poin) => ({ d: { ok: true, saya: { poin, tingkat: 'Kampung', menang: 2, kalah: 1, seri: 0, peringkat: 3 } } });
+  const fetchFn = palsu({
+    '/v1/me': { d: { username: 'Budi', emailVerified: true, platform: 'pc', createdAt: 1 },
+      periksa: (o) => assert.equal(o.headers.authorization, 'Bearer ' + token) },
+    '/v1/me/stats': { d: { statistik: { lagaOnline: 3, gol: 5, menang: 2, kalah: 1, seri: 0 } } },
+    '/v1/ranked/leaderboard?platform=mobile': papan(1025),
+    '/v1/ranked/leaderboard?platform=pc': papan(1000),
+    '/v1/history': { d: { riwayat: [{ lawan: 'Ani', hasil: 'menang', skorSaya: 3, skorLawan: 1 }] } },
+    '/v1/rewards': { d: { hadiah: [{ id: 'h1', judul: 'Uji', koin: 10, diambil: false }], belumDiambil: 1 } },
+  });
+  const r = await pemain(req('/api/pemain/saya', { method: 'GET', kue: '__Host-pemain=' + token }),
+    '/api/pemain/saya', fetchFn);
+  assert.equal(r.status, 200);
+  const d = await r.json();
+  assert.equal(d.ranked.mobile.poin, 1025);
+  assert.equal(d.ranked.pc.poin, 1000);
+  assert.equal(d.belumDiambil, 1);
+  assert.ok(!('email' in d));
+});
+
+test('tanpa kue profil ditolak, POST dari asal lain ditolak', async () => {
+  const r = await pemain(req('/api/pemain/saya', { method: 'GET' }), '/api/pemain/saya', palsu({}));
+  assert.equal(r.status, 401);
+  const jahat = new Request('https://haqstudio.my.id/api/pemain/masuk', {
+    method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://jahat.example' },
+    body: '{}',
+  });
+  assert.equal((await pemain(jahat, '/api/pemain/masuk', palsu({}))).status, 403);
+});
+
+test('hapus akun membersihkan kue', async () => {
+  const fetchFn = palsu({ '/v1/account/delete': { d: { ok: true } } });
+  const r = await pemain(req('/api/pemain/hapus', { badan: { pin: '123456' }, kue: '__Host-pemain=' + token }),
+    '/api/pemain/hapus', fetchFn);
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('set-cookie'), /Max-Age=0/);
+});

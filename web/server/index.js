@@ -4,6 +4,7 @@ import { catatan, rapikan, sah } from './donasi.js';
 import { balasan, periksa } from './komentar.js';
 import { asalSama, dariSini, isi, jaga, jawab, keluar, masuk } from './pintu.js';
 import { kendaliGame } from './game.js';
+import { pemain } from './pemain.js';
 import { alamatApk, BERKAS_TEST, kueBaru, kueDari, layak, sidikKue, TERBARU, tipe, tulisKue, versiDari } from './unduhan.js';
 export { Gudang } from './gudang.js';
 
@@ -149,6 +150,8 @@ export default {
     const { pathname } = new URL(req.url), rute = `${req.method} ${pathname}`;
     const terbuka = Object.hasOwn(TERBUKA, rute) && TERBUKA[rute], dijaga = Object.hasOwn(DIJAGA, rute) && DIJAGA[rute];
     const game = pathname.startsWith('/api/admin/game/');
+    const akun = pathname.startsWith('/api/pemain/');
+    if (akun) return pemain(req, pathname);
     if (!terbuka && !dijaga && !game) return jawab(404, { pesan: 'Tidak ada' });
     try {
       const gudang = env.GUDANG.getByName('utama', { locationHint: 'apac' });

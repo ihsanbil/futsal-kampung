@@ -177,3 +177,38 @@ test("gabung ruang dan antre paralel tidak dobel walau database lambat", async (
     await app2.close();
   }
 });
+
+test("gacha wajib koin penuh dan hadiah tidak menembus batas koin", async () => {
+  const t = await verified("gachaaudit");
+  let r = await api("/v1/save", { method: "PUT", token: t,
+    body: { baseVersion: 0, save: { versi: 2, koin: 90, level: 1 } } });
+  assert.equal(r.status, 200);
+  const g = await api("/v1/gacha", { token: t });
+  const akun = app.store.data.accounts.find((a) => a.username === "gachaaudit");
+  // Koleksi lengkap: hasil apa pun duplikat dan kembali 20 koin,
+  // dulu putaran lolos dengan koin 90 untuk harga 100.
+  await app.store.putFeature({ kind: "gacha_state", id: akun.id,
+    accountId: akun.id, updatedAt: Date.now(),
+    data: { pity: 0, koleksi: g.json.gacha.isi.map((x) => x.id) } });
+  r = await api("/v1/gacha/spin", { method: "POST", token: t });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "koin_kurang");
+  r = await api("/v1/save", { token: t });
+  assert.equal(r.json.save.koin, 90, "koin tidak terpotong");
+  // Hadiah di saldo maksimum ditolak dan tetap di kotak.
+  const row = app.store.data.saves.find((x) => x.accountId === akun.id);
+  row.save = { ...row.save, koin: 10_000_000 };
+  const hadiah = await api("/v1/admin/game/reward", { method: "POST",
+    token: "admintest123",
+    body: { username: "gachaaudit", judul: "Uji penuh", koin: 1000 } });
+  assert.equal(hadiah.status, 200);
+  r = await api("/v1/rewards/claim", { method: "POST", token: t,
+    body: { id: hadiah.json.hadiah.id } });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "saldo_penuh");
+  row.save = { ...row.save, koin: 5000 };
+  r = await api("/v1/rewards/claim", { method: "POST", token: t,
+    body: { id: hadiah.json.hadiah.id } });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.saldoKoin, 6000);
+});

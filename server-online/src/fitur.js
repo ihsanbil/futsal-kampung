@@ -139,11 +139,14 @@ export async function catatRiwayat(store, { code, mode, pemain, skor, pemenangId
 // Koin hadiah dan gacha diubah di save awan oleh server, bukan dipercaya
 // ke klien. Mengembalikan {koin, version} atau null bila save belum ada
 // atau koin kurang untuk delta negatif.
-async function ubahKoinSave(store, accountId, delta, kini) {
+async function ubahKoinSave(store, accountId, delta, kini, maksKoin = 10_000_000) {
   const row = await store.getSave(accountId);
   if (!row || !row.save || typeof row.save !== "object") return null;
   const koin = Number(row.save.koin || 0);
   if (!Number.isFinite(koin) || koin + delta < 0) return null;
+  // Hadiah tidak boleh menembus batas koin save: save di atas batas
+  // ditolak validasi kiriman berikutnya dan pemain terkunci.
+  if (koin + delta > maksKoin) return { penuh: true };
   const save = { ...row.save, koin: koin + delta };
   const baru = await store.putSave(accountId, row.version, save, kini);
   if (!baru) return null;
@@ -344,6 +347,7 @@ async function tanganiFiturDalam(ctx, req, res, url) {
     if (row.data.diambil) return fail(res, 409, "hadiah_sudah_diambil");
     const saldo = await ubahKoinSave(store, account.id, row.data.koin || 0, kini);
     if (!saldo) return fail(res, 409, "save_belum_ada");
+    if (saldo.penuh) return fail(res, 409, "saldo_penuh");
     row.data = { ...row.data, diambil: true, diambilPada: kini };
     await store.putFeature({ ...row, updatedAt: kini });
     return send(res, 200, { ok: true, koin: row.data.koin || 0,
@@ -395,12 +399,17 @@ async function tanganiFiturDalam(ctx, req, res, url) {
   if (method === "POST" && path === "/v1/gacha/spin") {
     const g = await gachaKini(store);
     if (kini < g.mulai || kini >= g.selesai) return fail(res, 409, "gacha_tutup");
+    // Harga wajib terbayar penuh sebelum putar: kembalian duplikat
+    // bukan diskon, koin di bawah harga tidak bisa ikut putar.
+    const rowSave = await store.getSave(account.id);
+    if (!rowSave || Number(rowSave.save?.koin || 0) < g.harga)
+      return fail(res, 409, "koin_kurang");
     const st = await gachaState(store, account.id);
     const stBaru = JSON.parse(JSON.stringify(st));
     const hasil = putarGacha(g, stBaru, Math.random);
     const saldo = await ubahKoinSave(store, account.id,
       -g.harga + (hasil.kembaliKoin || 0), kini);
-    if (!saldo) return fail(res, 409, "koin_kurang");
+    if (!saldo || saldo.penuh) return fail(res, 409, "koin_kurang");
     await store.putFeature({ kind: "gacha_state", id: account.id, accountId: account.id, data: stBaru, updatedAt: kini });
     return send(res, 200, { ok: true, ...hasil, harga: g.harga, pity: stBaru.pity,
       koleksi: stBaru.koleksi, saldoKoin: saldo.koin, saveVersion: saldo.version });
@@ -672,10 +681,17 @@ function gachaSaring(b) {
     id: teks(x.id, 40) || "isi-" + i, nama: teks(x.nama, 60),
     tingkat: ["biasa", "langka", "epik", "legenda"].includes(x.tingkat) ? x.tingkat : "biasa",
     jenis: teks(x.jenis, 30) || "koleksi" })).filter((x) => x.nama) : d.isi;
+  // Tingkat berpeluang wajib punya isi, dan pity wajib punya tujuan
+  // epik atau legenda. Tanpa itu putaran memberi barang tingkat lain
+  // diam diam. Id isi kembar dibuang supaya koleksi tidak ambigu.
+  const unik = [...new Map(isi.map((x) => [x.id, x])).values()];
+  for (const t of ["biasa", "langka", "epik", "legenda"])
+    if (peluang[t] > 0 && !unik.some((x) => x.tingkat === t)) return d;
+  if (!unik.some((x) => x.tingkat === "epik" || x.tingkat === "legenda")) return d;
   return { harga: angka(b.harga, 1, 10000, d.harga),
     pityTarget: angka(b.pityTarget, 5, 100, d.pityTarget),
     mulai: tanggal(b.mulai, 0), selesai: tanggal(b.selesai, d.selesai),
-    peluang, isi: isi.length ? isi : d.isi };
+    peluang, isi: unik.length ? unik : d.isi };
 }
 async function gachaKini(store) {
   const row = await store.getFeature("gacha", "kini");
@@ -688,7 +704,11 @@ async function gachaState(store, accountId) {
 export function putarGacha(g, st, acak) {
   st.pity = (st.pity || 0) + 1;
   let tingkat;
-  if (st.pity >= g.pityTarget) tingkat = acak() < 0.25 ? "legenda" : "epik";
+  if (st.pity >= g.pityTarget) {
+    tingkat = acak() < 0.25 ? "legenda" : "epik";
+    if (!g.isi.some((x) => x.tingkat === tingkat))
+      tingkat = tingkat === "legenda" ? "epik" : "legenda";
+  }
   else {
     const r = acak() * 100;
     tingkat = r < g.peluang.biasa ? "biasa"

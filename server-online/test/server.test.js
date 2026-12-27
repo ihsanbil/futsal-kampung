@@ -200,7 +200,7 @@ test("token sesi bekerja dan keluar membatalkannya, keluar semua perangkat", asy
 test("simpan dan muat save, bentrok versi ditolak, klien kedua membaca save sama", async () => {
   const empty = await api("/v1/save", { token: tokenA });
   assert.deepEqual([empty.json.version, empty.json.save], [0, null]);
-  const save = { versi: 1, koin: 1200, level: 7, xp: 3400, karier: { musim: 2 }, koleksi: ["bola_panda"], pengaturan: { musik: 0.5 } };
+  const save = { versi: 2, koin: 1200, level: 7, xp: 300, karier: { musim: 2 }, pengaturan: { musik: 0.5 } };
   const put = await api("/v1/save", { method: "PUT", token: tokenA, body: { baseVersion: 0, save } });
   assert.equal(put.status, 200);
   assert.equal(put.json.version, 1);

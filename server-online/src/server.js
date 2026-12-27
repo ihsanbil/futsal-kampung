@@ -38,6 +38,9 @@ export const DEFAULTS = {
   maxCoinFirstSave: 100_000,
   maxCoinGainPerSave: 5_000,
   maxCoinGainPerHour: 5_000,
+  maxXpGainPerSave: 3_000,
+  maxStarGainPerSave: 9,
+  maxTrainGainPerSave: 8,
   loginMaxFailures: 5, // per akun per jendela
   loginMaxFailuresIp: 20, // per alamat per jendela
   loginWindowMs: 15 * 60 * 1000,
@@ -192,20 +195,101 @@ export function validateSave(save, cfg, prevSave) {
   const err = walk(save, 0);
   if (err) return err;
   const intIn = (v, lo, hi) => v === undefined || (Number.isInteger(v) && v >= lo && v <= hi);
+  // Bentuk progres mengikuti aturan game yang sebenarnya (level maks
+  // 40, XP per level 120 + 45 per tingkat, 5 tingkat karier, 16 warna,
+  // 30 babak bintang, jurus terbuka per level, latihan maks 5), bukan
+  // rentang longgar. Save yang mustahil dicapai lewat permainan
+  // ditolak, termasuk pada save pertama hasil unggahan progres
+  // offline. Batas jujurnya: save pertama yang bentuknya masuk akal
+  // tetap dipercaya sampai batas koin awal, karena progres offline
+  // memang tidak bisa dibuktikan server; yang dijaga di sini adalah
+  // kemustahilan bentuk dan lonjakan antar kiriman sesudahnya.
+  if (!intIn(save.versi, 0, 2)) return "versi save tidak dikenal";
   if (!intIn(save.koin, 0, cfg.maxCoinTotal)) return "koin di luar rentang";
-  if (!intIn(save.level, 1, 999)) return "level di luar rentang";
-  if (!intIn(save.xp, 0, 10_000_000)) return "xp di luar rentang";
-  if (save.koleksi !== undefined) {
-    if (!Array.isArray(save.koleksi) || save.koleksi.length > 500 ||
-        save.koleksi.some((x) => typeof x !== "string" || x.length > 64))
-      return "koleksi tidak sah";
-  }
+  if (!intIn(save.level, 1, 40)) return "level di luar rentang";
+  const level = save.level || 1;
+  const xpButuh = 120 + 45 * (level - 1);
+  if (!intIn(save.xp, 0, xpButuh)) return "xp di luar rentang";
+  if (!intIn(save.tingkat_terbuka, 1, 5)) return "tingkat terbuka di luar rentang";
+  if (!intIn(save.runtun, 0, 10000)) return "runtun di luar rentang";
+  const daftarUnik = (v, sah) => Array.isArray(v) &&
+    v.every(sah) && new Set(v).size === v.length;
+  if (save.juara !== undefined &&
+      !daftarUnik(save.juara, (x) => Number.isInteger(x) && x >= 1 && x <= 5))
+    return "juara tidak sah";
+  if (save.warna_terbuka !== undefined &&
+      !daftarUnik(save.warna_terbuka, (x) => Number.isInteger(x) && x >= 0 && x <= 15))
+    return "warna terbuka tidak sah";
+  const JURUS_LEVEL = { kilat: 2, warga: 3, laser: 5, lem: 7, palu: 9,
+    sarung: 12, maut: 15, baja: 18, bangkit: 22 };
+  const petak = level >= 20 ? 3 : level >= 10 ? 2 : level >= 2 ? 1 : 0;
+  if (save.jurus !== undefined &&
+      (!daftarUnik(save.jurus, (x) => x in JURUS_LEVEL && JURUS_LEVEL[x] <= level) ||
+       save.jurus.length > petak))
+    return "jurus tidak sah";
+  const bitBintang = (b) => {
+    let n = 0;
+    if (!b || typeof b !== "object" || Array.isArray(b)) return -1;
+    for (const [k, v] of Object.entries(b)) {
+      if (!/^\d+$/.test(k) || Number(k) > 29 ||
+          !Number.isInteger(v) || v < 0 || v > ((save.versi ?? 2) >= 2 ? 7 : 3))
+        return -1;
+      n += (save.versi ?? 2) >= 2
+        ? [0, 1, 1, 2, 1, 2, 2, 3][v] : v;
+    }
+    return n;
+  };
+  if (save.bintang !== undefined && bitBintang(save.bintang) < 0)
+    return "bintang tidak sah";
+  const totalLatih = (tim) => {
+    const latih = tim && typeof tim === "object" ? tim.latih : undefined;
+    if (latih === undefined) return 0;
+    if (!latih || typeof latih !== "object" || Array.isArray(latih)) return -1;
+    let n = 0;
+    for (const [k, v] of Object.entries(latih)) {
+      if (!["lari", "tembak", "rebut", "kiper"].includes(k) ||
+          !Number.isInteger(v) || v < 0 || v > 5) return -1;
+      n += v;
+    }
+    return n;
+  };
+  if (totalLatih(save.tim) < 0) return "latihan tim tidak sah";
+  if (save.tim && typeof save.tim === "object" && save.tim.kekuatan !== undefined &&
+      !(typeof save.tim.kekuatan === "number" &&
+        save.tim.kekuatan >= 0 && save.tim.kekuatan <= 1))
+    return "kekuatan tim di luar rentang";
+  if (save.koleksi !== undefined &&
+      (!daftarUnik(save.koleksi, (x) => typeof x === "string" && x.length <= 64) ||
+       save.koleksi.length > 50))
+    return "koleksi tidak sah";
   const koin = save.koin || 0;
   if (!prevSave) {
     if (koin > cfg.maxCoinFirstSave) return "koin awal terlalu besar";
-  } else if (koin - (prevSave.koin || 0) > cfg.maxCoinGainPerSave) {
-    return "kenaikan koin terlalu besar dalam satu kiriman";
+    return null;
   }
+  if (koin - (prevSave.koin || 0) > cfg.maxCoinGainPerSave)
+    return "kenaikan koin terlalu besar dalam satu kiriman";
+  // Lonjakan progres antar kiriman dibatasi seperti koin: satu sesi
+  // main wajar tidak menaikkan XP, bintang, juara, tingkat, dan
+  // latihan sekaligus sampai maksimum.
+  const totalXp = (s) => {
+    const l = Math.min(40, Math.max(1, s.level || 1));
+    return 120 * (l - 1) + 45 * ((l - 1) * (l - 2)) / 2 + (s.xp || 0);
+  };
+  if (totalXp(save) - totalXp(prevSave) > cfg.maxXpGainPerSave)
+    return "kenaikan xp terlalu besar dalam satu kiriman";
+  const bitBaru = Math.max(0, bitBintang(save.bintang || {})) -
+    Math.max(0, bitBintang(prevSave.bintang || {}));
+  if (bitBaru > cfg.maxStarGainPerSave)
+    return "kenaikan bintang terlalu besar dalam satu kiriman";
+  const juaraBaru = (save.juara || [])
+    .filter((x) => !(prevSave.juara || []).includes(x)).length;
+  if (juaraBaru > 1) return "kenaikan juara terlalu besar dalam satu kiriman";
+  if ((save.tingkat_terbuka || 1) - (prevSave.tingkat_terbuka || 1) > 1)
+    return "kenaikan tingkat terlalu besar dalam satu kiriman";
+  if (Math.max(0, totalLatih(save.tim)) -
+      Math.max(0, totalLatih(prevSave.tim)) > cfg.maxTrainGainPerSave)
+    return "kenaikan latihan terlalu besar dalam satu kiriman";
   return null;
 }
 
@@ -1026,6 +1110,16 @@ export async function createApp(overrides = {}) {
           return fail(res, 409, "save_bentrok", { serverVersion: curVersion, serverUpdatedAt: cur?.updatedAt ?? null });
         const err = validateSave(b.save, cfg, cur?.save || null);
         if (err) return fail(res, 422, "save_tidak_sah", { detail: err });
+        // Koleksi gacha dicatat server saat spin; save klien hanya
+        // boleh menyebut isi yang benar sudah dimenangkan akun ini.
+        if (Array.isArray(b.save.koleksi) && b.save.koleksi.length) {
+          const gacha = store.getFeature
+            ? await store.getFeature("gacha_state", account.id) : null;
+          const milik = new Set(gacha?.data?.koleksi || []);
+          if (b.save.koleksi.some((x) => !milik.has(x)))
+            return fail(res, 422, "save_tidak_sah",
+              { detail: "koleksi bukan milik akun" });
+        }
         // Batas kenaikan per kiriman tidak boleh diulang cepat: total
         // kenaikan koin dari klien dibatasi per jam per akun.
         if (cur?.save) {

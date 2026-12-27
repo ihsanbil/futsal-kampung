@@ -137,7 +137,18 @@ Aturan akun dan save:
   `tingkat_terbuka`, `juara`, `level`, `xp`, `runtun`, `jurus`, `bintang`,
   `klub`, `legenda`, `pengaturan`, `liga`, `koleksi`, `awal`. Angka, teks, daftar,
   dan kedalaman dibatasi. `koin` 0 sampai 10.000.000, save pertama maksimal
-  100.000 koin, kenaikan koin per kiriman maksimal 5.000.
+  100.000 koin, kenaikan koin per kiriman maksimal 5.000 dan per jam
+  maksimal 5.000. Bentuk progres mengikuti aturan game: level maksimal
+  40, XP tidak melebihi kebutuhan levelnya, tingkat karier maksimal 5,
+  bintang hanya 30 babak, jurus hanya yang terbuka di level itu,
+  latihan tim maksimal 5 per jenis, dan `koleksi` hanya boleh menyebut
+  isi gacha yang benar sudah dimenangkan akun itu menurut catatan
+  server. Lonjakan antar kiriman juga dibatasi: XP total maksimal
+  naik 3.000, bintang baru maksimal 9, juara baru maksimal 1, tingkat
+  terbuka naik maksimal 1, latihan naik total maksimal 8. Save pertama
+  yang bentuknya masuk akal tetap dipercaya sampai batas koin awal
+  karena progres offline tidak bisa dibuktikan server; itu batas
+  rancangan unggahan save offline, bukan bukti progres.
 - Bentrok dua perangkat: klien mengirim `baseVersion` versi terakhir yang
   ia pegang. Bila versi server sudah lain, server menolak 409 dan tidak
   menimpa apa pun. Klien wajib memuat ulang save server dan memberi tahu

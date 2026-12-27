@@ -13,6 +13,7 @@ const Bola = preload("res://scripts/ball.gd")
 const Tangan = preload("res://scripts/tangan.gd")
 const Wasit = preload("res://scripts/wasit.gd")
 const Jinjing = preload("res://scripts/jinjing.gd")
+const Lancar = preload("res://scripts/lancar.gd")
 const LAMA := 7.5
 const RUAS := 3.2              # panjang satu ruas lorong yang berulang
 const LAJU := 1.25
@@ -92,9 +93,13 @@ func _ready() -> void:
 	_akar.add_child(hitam)
 	_vp = SubViewport.new()
 	_vp.own_world_3d = true
-	_vp.msaa_3d = Viewport.MSAA_2X if Settings.quality < 2 else Viewport.MSAA_4X
+	# Lorong ikut mutu pilihan pemain: Rendah tanpa penghalus tepi dan
+	# 720 baris, Tinggi/Ultra tajam. Dulu memakai quality < 2 padahal
+	# quality hanya 0/1, jadi semua HP selalu 720 baris MSAA 2x.
+	_vp.msaa_3d = Lancar.msaa()
 	var px := Vector2(get_window().size)
-	_vp.size = Vector2i(px * minf(1.0, (720.0 if Settings.quality < 2 else 1080.0) / maxf(1.0, px.y))).max(Vector2i(16, 16))
+	var cap := float(Settings.baris) if Settings.baris > 0 else 1440.0
+	_vp.size = Vector2i(px * minf(1.0, cap / maxf(1.0, px.y))).max(Vector2i(16, 16))
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_vp)
 	_lorong()
@@ -236,7 +241,7 @@ func _badan(kit: Dictionary, benih: int, pos: Vector3, geser: float, bawa := fal
 	return m
 
 func _orang() -> void:
-	var banyak := 3 if Settings.quality < 2 else 4
+	var banyak := 4 if Settings.grafis >= 2 else 3      # Tinggi/Ultra: empat pemain tiap tim di lorong
 	for s in tim.size():
 		for i in banyak:
 			var r: int = [4, 2, 1, 0][i] if banyak == 4 else [4, 2, 0][i]

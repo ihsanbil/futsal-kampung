@@ -5,6 +5,7 @@ extends SubViewport
 const Pemain = preload("res://scripts/player.gd")
 const Bola = preload("res://scripts/ball.gd")
 const Tangan = preload("res://scripts/tangan.gd")
+const Lancar = preload("res://scripts/lancar.gd")
 const FOV := 24.0
 const TINGGI_ORANG := 1.80
 
@@ -18,7 +19,7 @@ var _jingga: OmniLight3D
 func _init() -> void:
 	own_world_3d = true
 	transparent_bg = true
-	msaa_3d = Viewport.MSAA_4X
+	msaa_3d = Lancar.msaa()      # ikut mutu pemain, bukan selalu 4x di HP lemah
 	render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	physics_object_picking = false
 
@@ -69,7 +70,9 @@ func _ready() -> void:
 ## Ukuran layar rancangan dan titik gambarnya; dipanggil tiap layar dibuka.
 func ukur(layar: Vector2, piksel: Vector2) -> void:
 	_layar = layar
-	var s := minf(1.0, 1080.0 / maxf(1.0, piksel.y))
+	msaa_3d = Lancar.msaa()      # mutu baru langsung terpasang tanpa mulai ulang
+	var cap := float(Settings.baris) if Settings.baris > 0 else 1440.0
+	var s := minf(1.0, cap / maxf(1.0, piksel.y))
 	size = Vector2i(piksel * s).max(Vector2i(16, 16))
 
 func kosongkan() -> void:

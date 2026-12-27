@@ -2,6 +2,7 @@ extends Control
 ## Foto kepala pemain: modelnya sendiri dipotret sekali di ruang kecil terpisah, lalu disimpan sebagai gambar.
 
 const Pemain = preload("res://scripts/player.gd")
+const Lancar = preload("res://scripts/lancar.gd")
 const L := 192
 const MAKS_FOTO := 72      # tiap foto 192x192 berjenjang; tanpa batas cache tumbuh terus di HP standar
 
@@ -44,7 +45,7 @@ static func _potret(kunci: String, w: Dictionary, benih: int, rapat := false) ->
 	vp.size = Vector2i(L, L)
 	vp.own_world_3d = true
 	vp.transparent_bg = true
-	vp.msaa_3d = Viewport.MSAA_4X
+	vp.msaa_3d = Lancar.msaa()
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR

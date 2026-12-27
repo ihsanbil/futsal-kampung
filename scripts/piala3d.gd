@@ -2,6 +2,7 @@ extends TextureRect
 ## Piala 3D yang berputar pelan, untuk layar menu. Geser jari untuk memutar.
 
 const Piala = preload("res://scripts/piala.gd")
+const Lancar = preload("res://scripts/lancar.gd")
 var jenis := 4
 var gelap := false
 var laju := 0.5
@@ -19,7 +20,7 @@ func _ready() -> void:
 	_vp = SubViewport.new()
 	_vp.own_world_3d = true
 	_vp.transparent_bg = true
-	_vp.msaa_3d = Viewport.MSAA_4X
+	_vp.msaa_3d = Lancar.msaa()
 	_vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	add_child(_vp)
 	var env := Environment.new()
@@ -50,13 +51,15 @@ func _ready() -> void:
 
 func _ukur() -> void:
 	var s := get_viewport_rect().size
-	var k := minf(1.5, float(get_window().size.y) / maxf(1.0, s.y))
+	var k := minf(1.0 if Settings.grafis == 0 else 1.5, float(get_window().size.y) / maxf(1.0, s.y))      # Rendah tidak digambar lebih besar dari layarnya
 	_vp.size = Vector2i(size * k).max(Vector2i(16, 16))
 	texture = _vp.get_texture()
 
 func _process(dt: float) -> void:
-	_n.rotation.y += laju * dt + _seret
-	_seret *= 0.86
+	# Seretan dihitung per detik, bukan per bingkai: di layar 120 Hz
+	# putarannya dulu dua kali lebih cepat dan redamnya dua kali lebih singkat.
+	_n.rotation.y += (0.0 if Settings.kurangi_gerak else laju) * dt + _seret * dt * 60.0
+	_seret *= pow(0.86, dt * 60.0)
 
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventScreenDrag or (e is InputEventMouseMotion and e.button_mask != 0):

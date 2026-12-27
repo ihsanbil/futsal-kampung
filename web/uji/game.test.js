@@ -18,14 +18,25 @@ test('panel game meneruskan token hanya ke server game', async () => {
   let lihat;
   const palsu = async (url, pilihan) => {
     lihat = { url, pilihan };
-    return new Response(JSON.stringify({ ok: true, online: 2, akun: 3 }), { status: 200 });
+    return new Response(JSON.stringify({ ok: true, pemainOnline: 2, akunTerdaftar: 3,
+      leaderboard: { mobile: [{ nama: 'A' }], pc: [] },
+      musim: { nama: 'Musim Uji', mulai: 1796058000000, selesai: 1798736400000,
+        hadiah: [{ tingkat: 'Gang', koin: 500 }] },
+      turnamen: [], event: [], riwayat: [], misi: [] }), { status: 200 });
   };
   const r = await kendaliGame(req('/game/overview'),
     { GAME_ADMIN_TOKEN: 't'.repeat(40) }, '/game/overview', palsu);
   assert.equal(r.status, 200);
   assert.equal(lihat.url, 'https://futsal-kampung.go.altare.global/v1/admin/game/overview');
   assert.equal(lihat.pilihan.headers.authorization, 'Bearer ' + 't'.repeat(40));
-  assert.doesNotMatch(JSON.stringify(await r.json()), /t{20}/);
+  const d = await r.json();
+  assert.equal(d.online, 2);
+  assert.equal(d.akun, 3);
+  assert.deepEqual(d.papanMobile, [{ nama: 'A' }]);
+  assert.deepEqual(d.papanPc, []);
+  assert.equal(d.musim.hadiah.Gang, 500);
+  assert.match(d.musim.mulai, /^\d{4}-\d{2}-\d{2}$/);
+  assert.doesNotMatch(JSON.stringify(d), /t{20}/);
 });
 
 test('jalur game di luar daftar ditolak', async () => {

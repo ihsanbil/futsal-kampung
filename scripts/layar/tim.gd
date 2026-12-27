@@ -290,12 +290,13 @@ func _warna(tempat: Dictionary, kunci: String, kini := "") -> GridContainer:
 		var hex: String = Data.PALETTE[i]
 		var kunci_: bool = i >= Data.PALETTE_FREE and not Data.warna_terbuka.has(i)
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(46, 40)
+		b.custom_minimum_size = Vector2(46, 46)
+		b.tooltip_text = "Warna " + ["merah", "biru", "kuning", "hijau", "putih", "hitam", "jingga", "ungu", "toska", "merah muda", "merah tua", "biru tua", "perak", "cokelat", "hijau zamrud", "emas"][i] + (" (terkunci, %d koin)" % Data.COLOR_PRICE if kunci_ else "")
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_to_group("pilihan")
 		var s := StyleBoxFlat.new()
 		s.bg_color = Color(hex) if not kunci_ else Color(hex).darkened(0.35)
-		s.set_corner_radius_all(20)
+		s.set_corner_radius_all(23)
 		s.border_color = UI.KUNYIT if hex == kini else Color(1, 1, 1, 0.22)
 		s.set_border_width_all(4 if hex == kini else 1)
 		for k in ["normal", "hover", "pressed", "hover_pressed"]:
@@ -303,7 +304,7 @@ func _warna(tempat: Dictionary, kunci: String, kini := "") -> GridContainer:
 		if kunci_:
 			var ik: Control = UI.icon("kunci", 20, UI.KAIN)
 			ik.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			ik.position = Vector2(13, 10)
+			ik.position = Vector2(13, 13)
 			b.add_child(ik)
 		b.pressed.connect(func() -> void:
 			Suara.main("klik", 0.5)

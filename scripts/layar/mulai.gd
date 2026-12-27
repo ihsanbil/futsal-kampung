@@ -148,12 +148,13 @@ func _warna_baris(v: Node, kunci: String) -> void:
 	for i in Data.PALETTE_FREE:
 		var hex: String = Data.PALETTE[i]
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(42, 42)
+		b.custom_minimum_size = Vector2(46, 46)
+		b.tooltip_text = "%s %s" % ["Warna seragam" if kunci == "jersey" else "Warna tepi logo", ["merah", "biru", "kuning", "hijau", "putih", "hitam", "jingga", "ungu", "toska", "merah muda"][i]]
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_to_group("pilihan")
 		var s := StyleBoxFlat.new()
 		s.bg_color = Color(hex)
-		s.set_corner_radius_all(21)
+		s.set_corner_radius_all(23)
 		s.border_color = UI.KUNYIT if String(_tim.get(kunci, "")) == hex else Color(1, 1, 1, 0.25)
 		s.set_border_width_all(4 if String(_tim.get(kunci, "")) == hex else 1)
 		for k in ["normal", "hover", "pressed", "hover_pressed"]:
@@ -185,6 +186,7 @@ func _langkah_tim() -> void:
 		var b := _kotak_pilih(int(_tim.get("logo_bentuk", 0)) == i, Vector2(70, 62), func() -> void:
 			_tim["logo_bentuk"] = i
 			ulang())
+		b.tooltip_text = "Bentuk logo " + ["perisai", "bulat", "bintang", "ketupat", "segi enam", "panji"][i]
 		var lg: Control = app._logo(d, 48)
 		lg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		lg.size = Vector2(48, 48)
@@ -200,9 +202,10 @@ func _langkah_tim() -> void:
 	for i in 9:
 		var d2 := Data.tim_laga(_tim_pratinjau())
 		d2["logo_isi"] = i
-		var b2 := _kotak_pilih(int(_tim.get("logo_isi", 0)) == i, Vector2(46, 54), func() -> void:
+		var b2 := _kotak_pilih(int(_tim.get("logo_isi", 0)) == i, Vector2(48, 54), func() -> void:
 			_tim["logo_isi"] = i
 			ulang())
+		b2.tooltip_text = "Gambar logo " + ["kode", "bola", "petir", "api", "mahkota", "gunung", "ombak", "cakar", "sayap"][i]
 		var lg2: Control = app._logo(d2, 38)
 		lg2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		lg2.size = Vector2(38, 38)
@@ -256,7 +259,7 @@ func _langkah_pemain() -> void:
 	g.add_theme_constant_override("h_separation", 8)
 	g.add_theme_constant_override("v_separation", 8)
 	for r in [4, 1, 2, 3]:
-		var b := UI.button(Skuad.PERAN[r], UI.KUNYIT if r == int(_pemain["posisi"]) else Color.WHITE, Vector2(0, 44), 20)
+		var b := UI.button(Skuad.PERAN[r], UI.KUNYIT if r == int(_pemain["posisi"]) else Color.WHITE, Vector2(0, 48), 20)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func() -> void:
 			_pemain["posisi"] = r
@@ -273,7 +276,7 @@ func _langkah_pemain() -> void:
 			n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			a.add_child(n)
 			continue
-		var b := UI.button("-" if s < 0 else "+", Color.WHITE, Vector2(82, 44), 27)
+		var b := UI.button("-" if s < 0 else "+", Color.WHITE, Vector2(82, 48), 27)
 		b.pressed.connect(func() -> void:
 			_pemain["nomor"] = wrapi(int(_pemain["nomor"]) + s, 1, 100)
 			ulang())
@@ -290,7 +293,8 @@ func _langkah_pemain() -> void:
 	kulit.add_theme_constant_override("h_separation", 7)
 	for i in Rupa.KULIT_NADA.size():
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(50, 34)
+		b.custom_minimum_size = Vector2(50, 44)
+		b.tooltip_text = "Warna kulit %d" % (i + 1)
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_to_group("pilihan")
 		var s := StyleBoxFlat.new()

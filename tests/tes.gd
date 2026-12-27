@@ -55,7 +55,6 @@ func _ready() -> void:
 func _tes_mode_awal() -> bool:
 	var username_lama := Online.username
 	var token_lama := Online._token
-	var awal_lama := Data.awal_selesai
 	Data.awal_selesai = true      # pemain lama: tidak diarahkan onboarding lagi
 	Online.username = ""
 	Online._token = ""
@@ -115,7 +114,7 @@ func _tes_mode_awal() -> bool:
 	if _app._last_screen != "beranda":
 		_gagal("sesudah onboarding tidak langsung beranda")
 		return false
-	Data.awal_selesai = awal_lama
+	Data.awal_selesai = true      # onboarding barusan selesai, layar berikutnya tidak diarahkan ulang
 	print("TES: pilihan awal Offline langsung beranda, Online wajib masuk, sesi tersimpan langsung lanjut, pemain baru onboarding dulu")
 	return true
 

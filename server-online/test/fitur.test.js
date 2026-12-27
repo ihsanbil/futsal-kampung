@@ -148,11 +148,9 @@ test("turnamen bagan, hasil dua laporan, juara dapat hadiah sekali, snapshot mus
       hadiah: [{ tingkat: "Gang", koin: 555 }] } });
   r = await api("/v1/season", { token: a });
   assert.equal(r.json.profil.snapshot, true, "profil musim akhir dari snapshot");
-  assert.equal(r.json.hadiahSaya, 555);
   r = await api("/v1/season/claim", { method: "POST", token: a, body: {} });
-  assert.equal(r.json.hadiah.koin, 555);
-  r = await api("/v1/season/claim", { method: "POST", token: a, body: {} });
-  assert.equal(r.status, 409, "hadiah musim tidak dobel");
+  assert.equal(r.status, 409, "belum main ranked tidak dapat hadiah musim");
+  assert.equal(r.json.error, "belum_main_ranked");
 });
 
 test("unduh data ke email dan ganti username sekali per 30 hari", async () => {

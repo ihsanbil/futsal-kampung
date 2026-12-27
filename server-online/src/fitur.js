@@ -148,7 +148,16 @@ async function statistik(store, accountId) {
   return { lagaOnline: riwayat.length, gol, menang, kalah, seri };
 }
 
-export async function tanganiFitur(ctx, req, res, url) {
+// Semua fitur cek-lalu-tulis (klaim, daftar turnamen/event, gacha) wajib
+// serial dalam satu proses: store Postgres mengembalikan salinan segar,
+// tanpa antrean ini klaim bersamaan bisa lolos berkali-kali.
+let antreFitur = Promise.resolve();
+export function tanganiFitur(ctx, req, res, url) {
+  const jalan = antreFitur.then(() => tanganiFiturDalam(ctx, req, res, url));
+  antreFitur = jalan.catch(() => {});
+  return jalan;
+}
+async function tanganiFiturDalam(ctx, req, res, url) {
   const { store, mailer, send, fail, readBody, account, auth, adminSah,
     profilRanked, tingkatRanked, validUsername, bersihUsername, pemainOnline, platformAkun,
     laporanHasil } = ctx;
@@ -184,7 +193,10 @@ export async function tanganiFitur(ctx, req, res, url) {
         mulai: tanggal(b.mulai, kini), selesai: tanggal(b.selesai, kini + 30 * 86400e3),
         hadiah: Array.isArray(b.hadiah) ? b.hadiah.slice(0, 10).map((h) => ({
           tingkat: teks(h.tingkat, 30), koin: angka(h.koin, 0, 100000) }))
-          : musimBawaan(kini).hadiah };
+          : b.hadiah && typeof b.hadiah === "object"
+            ? Object.entries(b.hadiah).slice(0, 10).map(([tingkat, koin]) => ({
+              tingkat: teks(tingkat, 30), koin: angka(koin, 0, 100000) }))
+            : musimBawaan(kini).hadiah };
       if (musim.selesai <= musim.mulai) return fail(res, 422, "tanggal_tidak_sah");
       await kunciMusim(async () => {
         // Musim lama yang sudah selesai di-snapshot dulu sebelum diganti,
@@ -464,6 +476,7 @@ export async function tanganiFitur(ctx, req, res, url) {
     if (await store.getFeature("season_claim", kunci))
       return fail(res, 409, "hadiah_sudah_diambil");
     const profil = await profilMusim(store, musim, account.id, auth.platform, profilRanked, tingkatRanked, kini);
+    if (!profil.ikut) return fail(res, 409, "belum_main_ranked");
     const hadiah = (musim.hadiah || []).find((h) => h.tingkat === profil.tingkat);
     await store.putFeature({ kind: "season_claim", id: kunci,
       accountId: account.id, data: { musim: musim.id, poin: profil.poin, tingkat: profil.tingkat }, updatedAt: kini });
@@ -553,8 +566,8 @@ async function profilMusim(store, musim, accountId, platform, profilRanked, ting
   if (!snap) return profilRanked(accountId, platform);
   const isi = (snap.platform[platform] || []).find((x) => x.accountId === accountId);
   return isi ? { platform, poin: isi.poin, tingkat: isi.tingkat, menang: isi.menang,
-      kalah: isi.kalah, seri: isi.seri, snapshot: true }
-    : { platform, poin: 1000, tingkat: "Gang", menang: 0, kalah: 0, seri: 0, snapshot: true };
+      kalah: isi.kalah, seri: isi.seri, snapshot: true, ikut: true }
+    : { platform, poin: 1000, tingkat: "Gang", menang: 0, kalah: 0, seri: 0, snapshot: true, ikut: false };
 }
 
 

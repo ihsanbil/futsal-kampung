@@ -68,6 +68,10 @@ export class PgStore {
       "INSERT INTO sessions(token_hash,account_id,platform,expires_at,created_at) VALUES($1,$2,$3,$4,$5)",
       [s.tokenHash, s.accountId, s.platform || "mobile", s.expiresAt, s.createdAt]
     );
+    await this.pool.query(
+      `DELETE FROM sessions WHERE account_id=$1 AND token_hash IN
+       (SELECT token_hash FROM sessions WHERE account_id=$1
+        ORDER BY created_at DESC OFFSET 20)`, [s.accountId]);
   }
   async getSession(tokenHash) {
     const r = await this.pool.query("SELECT * FROM sessions WHERE token_hash=$1", [tokenHash]);

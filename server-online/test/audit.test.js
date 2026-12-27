@@ -456,3 +456,15 @@ test("undangan teman masuk dibatasi supaya pemain tidak dibanjiri", async () => 
     await app2.close();
   }
 });
+
+test("sesi aktif per akun dibatasi 20", async () => {
+  for (let i = 0; i < 25; i++)
+    await app.store.createSession({ tokenHash: "sesi-" + i,
+      accountId: "sesi-audit", platform: "mobile",
+      expiresAt: Date.now() + 100000, createdAt: Date.now() + i });
+  const milik = app.store.data.sessions
+    .filter((x) => x.accountId === "sesi-audit");
+  assert.equal(milik.length, 20);
+  assert.ok(await app.store.getSession("sesi-24"));
+  assert.equal(await app.store.getSession("sesi-0"), null);
+});

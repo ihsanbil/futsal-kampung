@@ -997,7 +997,11 @@ export async function createApp(overrides = {}) {
         const result = await checkCode(req, account && !account.emailVerified ? account : null, "verify", b.code);
         if (result === "blocked") return fail(res, 429, "terlalu_banyak_percobaan");
         if (result !== "ok") return fail(res, 401, "kode_tidak_sah");
-        if (account.disabled) return fail(res, 403, "akun_dinonaktifkan");
+        if (account.disabled) {
+          await store.updateAccount(account.id,
+            { verifyCodeHash: null, verifyExpiresAt: null });
+          return fail(res, 403, "akun_dinonaktifkan");
+        }
         await store.updateAccount(account.id,
           { emailVerified: true, verifyCodeHash: null, verifyExpiresAt: null });
         return send(res, 200, { username: account.username, emailVerified: true, ...(await newSession(account.id, b.platform, req)) });
@@ -1045,7 +1049,11 @@ export async function createApp(overrides = {}) {
         const result = await checkCode(req, account && account.emailVerified ? account : null, "reset", b.code);
         if (result === "blocked") return fail(res, 429, "terlalu_banyak_percobaan");
         if (result !== "ok") return fail(res, 401, "kode_tidak_sah");
-        if (account.disabled) return fail(res, 403, "akun_dinonaktifkan");
+        if (account.disabled) {
+          await store.updateAccount(account.id,
+            { resetCodeHash: null, resetExpiresAt: null });
+          return fail(res, 403, "akun_dinonaktifkan");
+        }
         await store.updateAccount(account.id, {
           pinHash: await hashPin(b.newPin), resetCodeHash: null, resetExpiresAt: null,
         });
@@ -1892,7 +1900,16 @@ export async function createApp(overrides = {}) {
         side = found;
         side.conn = conn;
         const akunRuang = await store.getAccountById(side.accountId);
-        side.username = akunRuang ? akunRuang.username : side.username || "";
+        // Akun yang dinonaktifkan atau belum terverifikasi tidak
+        // masuk ruang walau sesi dan token ruangnya cocok, misalnya
+        // dinonaktifkan admin tepat sebelum auth ini diproses.
+        if (!akunRuang || akunRuang.disabled || !akunRuang.emailVerified) {
+          side.conn = null;
+          side = null;
+          room = null;
+          return conn.close(1008, "auth gagal");
+        }
+        side.username = akunRuang.username;
         side.platform = platformSah(s.platform);
         side.dukungAturan = msg.aturanChat === true;
         clearTimeout(authTimer);

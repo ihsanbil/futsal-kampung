@@ -54,6 +54,13 @@ export class FileStore {
     this.data.sessions = this.data.sessions.filter(
       (x) => !(x.accountId === s.accountId && x.expiresAt < Date.now()));
     this.data.sessions.push(s);
+    // Maksimal 20 sesi aktif per akun, yang tertua dicabut.
+    const milik = this.data.sessions.filter((x) => x.accountId === s.accountId)
+      .sort((a, b) => b.createdAt - a.createdAt);
+    if (milik.length > 20) {
+      const buang = new Set(milik.slice(20).map((x) => x.tokenHash));
+      this.data.sessions = this.data.sessions.filter((x) => !buang.has(x.tokenHash));
+    }
     await this.persist();
   }
   async getSession(tokenHash) {

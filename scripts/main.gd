@@ -125,6 +125,8 @@ func _ready() -> void:
 		if _match == null and _last_screen in ["beranda", "akun", "mulai"]:
 			if _last_screen == "mulai" and Data.awal_selesai:
 				show_screen("beranda")
+			elif _last_screen == "akun" and String(_akun.get("langkah", "")) != "profil":
+				pass      # formulir sedang diisi: membangun ulang menghapus PIN yang diketik
 			else:
 				_segarkan())
 	Pad.kembali.connect(func() -> void:

@@ -16,6 +16,10 @@ var _form_v: VBoxContainer
 var _panel_node: PanelContainer
 var _kiri_node: VBoxContainer
 var _form_lebar := 640.0
+var _banner_panel: PanelContainer
+var _banner_label: Label
+var _banner_coba: Button
+var _kirim := Callable()    # aksi tombol utama langkah ini, untuk tombol Enter di kolom isian
 
 func isi() -> void:
 	var a: Dictionary = app._akun
@@ -71,8 +75,7 @@ func _cek_jaringan() -> void:
 	if err != OK:
 		req.queue_free()
 		app._akun["jaringan"] = "tidak"
-		if is_instance_valid(self):
-			ulang()
+		_segar_banner()
 		return
 	var jawab: Array = await req.request_completed
 	req.queue_free()
@@ -80,12 +83,24 @@ func _cek_jaringan() -> void:
 		return
 	app._akun["jaringan"] = "ada" if int(jawab[0]) == HTTPRequest.RESULT_SUCCESS \
 		and int(jawab[1]) >= 200 and int(jawab[1]) < 300 else "tidak"
-	ulang()
+	_segar_banner()
+
+## Banner jaringan diganti di tempat. Dulu layar dibangun ulang begitu
+## hasil cek datang, dan PIN atau kode yang sudah diketik hilang.
+func _segar_banner() -> void:
+	if not is_instance_valid(_banner_panel):
+		return
+	var tidak := String(app._akun.get("jaringan", "")) == "tidak"
+	_banner_panel.visible = Online.server_belum_aktif() or tidak
+	if is_instance_valid(_banner_coba):
+		_banner_coba.visible = tidak and not Online.server_belum_aktif()
+	_rapikan()
 
 func _galat(r: Dictionary) -> void:
 	if String(r["error"]) == "jaringan":
 		app._akun["jaringan"] = "tidak"
-		ulang()
+		_segar_banner()
+		_pesan(Online.pesan_galat("jaringan"))
 	else:
 		_pesan(Online.pesan_galat(String(r["error"])))
 
@@ -261,10 +276,11 @@ func _panel_form(judul: String, ikon: String, warna: Color, keterangan: String) 
 	var v := kolom(11)
 	_panel_node.add_child(v)
 	_form_v = v
-	if Online.server_belum_aktif():
-		_banner(v, "Server belum aktif. Mode Offline tetap bisa dimainkan.", false)
-	elif not Online.sudah_masuk() and String(app._akun.get("jaringan", "")) == "tidak":
-		_banner(v, "Mode Online butuh internet untuk masuk atau daftar. Periksa koneksimu, atau main Mode Offline dulu, save di HP ini tetap aman.", true)
+	_banner_panel = null
+	if Online.server_belum_aktif() or not Online.sudah_masuk():
+		_banner(v, "Server belum aktif. Mode Offline tetap bisa dimainkan." if Online.server_belum_aktif()
+			else "Mode Online butuh internet untuk masuk atau daftar. Periksa koneksimu, atau main Mode Offline dulu, save di HP ini tetap aman.", true)
+		_segar_banner()
 	_strip_pesan(v)
 	return v
 
@@ -274,14 +290,16 @@ func _banner(v: VBoxContainer, teks: String, ada_coba: bool) -> void:
 	var b := baris(10)
 	p.add_child(b)
 	b.add_child(_lingkaran(UI.EMAS, "wifi", 38.0))
-	var l := paragraf(teks, 16, Color("ffe1a1"))
-	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	b.add_child(l)
+	_banner_label = paragraf(teks, 16, Color("ffe1a1"))
+	_banner_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.add_child(_banner_label)
+	_banner_coba = null
 	if ada_coba:
-		var coba := UI.button("Coba lagi", UI.KUNYIT, Vector2(140, 48), 18)
-		coba.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		coba.pressed.connect(func() -> void: _cek_jaringan())
-		b.add_child(coba)
+		_banner_coba = UI.button("Coba lagi", UI.KUNYIT, Vector2(140, 48), 18)
+		_banner_coba.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_banner_coba.pressed.connect(func() -> void: _cek_jaringan())
+		b.add_child(_banner_coba)
+	_banner_panel = p
 	v.add_child(p)
 
 ## Tinggi panel isian mengikuti isinya dan ditaruh di tengah area,
@@ -295,15 +313,15 @@ func _rapikan() -> void:
 	# keduanya ditaruh di tengah area supaya tidak ada panel kosong.
 	var perlu_form := _form_v.get_combined_minimum_size().y + 36.0
 	var tinggi := clampf(perlu_form, 300.0, area)
-	if perlu_form > area:
+	if perlu_form > area and _form_v.get_parent() == _panel_node:
 		var gulung := ScrollContainer.new()
 		gulung.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		_panel_node.remove_child(_form_v)
 		_panel_node.add_child(gulung)
 		_form_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		gulung.add_child(_form_v)
-	elif tinggi > perlu_form + 8.0:
-		_form_v.alignment = BoxContainer.ALIGNMENT_CENTER
+	_form_v.alignment = BoxContainer.ALIGNMENT_CENTER if tinggi > perlu_form + 8.0 \
+		else BoxContainer.ALIGNMENT_BEGIN
 	_panel_node.position.y = atas + (area - tinggi) * 0.5
 	_panel_node.size.y = tinggi
 	if _kiri_node != null and is_instance_valid(_kiri_node):
@@ -334,12 +352,20 @@ func _isian(v: VBoxContainer, nama: String, label: String, nilai: String, maks: 
 		baris_.add_child(lihat)
 	v.add_child(baris_)
 	_f[nama] = e
+	# Enter di papan ketik HP atau PC mengirim formulir, sama seperti
+	# menekan tombol utamanya; dulu tidak terjadi apa apa.
+	e.text_submitted.connect(func(_t: String) -> void:
+		if _kirim.is_valid() and not bool(app._akun.get("sibuk", false)):
+			_kirim.call())
 	if nama in ["username", "email"]:
 		e.text_changed.connect(func(t: String) -> void: app._akun[nama] = t.strip_edges())
 	return e
 
 func _utama_form(v: VBoxContainer, teks: String, tekan: Callable) -> Button:
-	var b := tombol_utama(teks, "", tekan, 66.0)
+	_kirim = tekan
+	var b := tombol_utama(teks, "", func() -> void:
+		if not bool(app._akun.get("sibuk", false)):
+			tekan.call(), 66.0)
 	b.disabled = Online.server_belum_aktif()
 	v.add_child(b)
 	_tombol.append(b)
@@ -775,9 +801,13 @@ func _tanya_hapus() -> void:
 
 
 func _unduh_data() -> void:
+	if bool(app._akun.get("sibuk", false)):
+		return
+	_sibuk(true)
 	_pesan("Mengirim salinan data ke email terdaftar...", false)
 	var r := await Online.unduh_data_akun()
 	if is_instance_valid(self):
+		_sibuk(false)
 		_pesan("Salinan data akun terkirim ke email terdaftar." if bool(r.get("ok", false))
 			else Online.pesan_galat(String(r.get("error", ""))), not bool(r.get("ok", false)))
 
@@ -795,8 +825,11 @@ func _kirim_ganti_username() -> void:
 	if not Online.username_sah(baru):
 		_pesan(Online.pesan_galat("username_tidak_sah"))
 		return
+	_sibuk(true)
+	_pesan("Menghubungi server...", false)
 	var r := await Online.ganti_username(baru)
 	if is_instance_valid(self):
+		_sibuk(false)
 		if bool(r.get("ok", false)):
 			_ke("profil", "Username diganti jadi " + Online.username, false)
 		else:

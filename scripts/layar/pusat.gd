@@ -8,7 +8,7 @@ extends "res://scripts/layar/dasar.gd"
 const Bahasa = preload("res://scripts/bahasa.gd")
 const TAB := ["Pengumuman", "Riwayat", "Kotak hadiah", "Misi online", "Turnamen online", "Profil", "Event", "Gacha"]
 const TAB_PENDEK := ["Pengumuman", "Riwayat", "Hadiah", "Misi", "Turnamen", "Profil", "Event", "Gacha"]
-const TAB_IKON := ["lonceng", "riwayat", "hadiah", "bintang", "piala", "akun", "kalender", "hadiah"]
+const TAB_IKON := ["lonceng", "riwayat", "hadiah", "bintang", "piala", "akun", "kalender", "gacha"]
 const WARNA := [Color("35d98a"), Color("2fd6ff"), Color("ff6a2b"), Color("b478ff"),
 	Color("ff5f9e"), Color("2b8fe0"), Color("ffc545"), Color("2ee6c8")]
 static var _kini := 0
@@ -329,7 +329,7 @@ func _riwayat() -> void:
 		var hasil := String(r.get("hasil", ""))
 		var warna := UI.DAUN if hasil == "menang" else UI.CABAI if hasil == "kalah" else UI.LANGIT
 		var poin := int(r.get("poin", 0))
-		g.add_child(_kartu("piala" if String(r.get("mode", "")) == "ranked" else "dunia", warna,
+		g.add_child(_kartu("tangga" if String(r.get("mode", "")) == "ranked" else "dunia", warna,
 			"%s lawan %s" % [hasil.capitalize() if hasil != "" else "Laga", String(r.get("lawan", ""))],
 			"%s, lawan main di %s\nPoin %s" % [
 				"Ranked" if String(r.get("mode", "")) == "ranked" else "Seru-seruan",
@@ -718,7 +718,7 @@ func _warna_tingkat(tingkat: String) -> Color:
 func _gacha() -> void:
 	var g: Dictionary = _data.get("gacha", {})
 	if g.is_empty():
-		_kosong("hadiah", "Gacha belum dibuka", "Isi gacha diatur dari panel admin HAQ Studio.")
+		_kosong("gacha", "Gacha belum dibuka", "Isi gacha diatur dari panel admin HAQ Studio.")
 		return
 	var peluang: Dictionary = g.get("peluang", {})
 	var hasil: Dictionary = _data.get("hasil", {})
@@ -732,7 +732,7 @@ func _gacha() -> void:
 	var harga := int(g.get("harga", 100))
 	var pity := int(_data.get("pity", 0))
 	var pity_target := int(g.get("pityTarget", 25))
-	_isi.add_child(_kartu("hadiah", UI.KUNYIT, "Gacha kosmetik",
+	_isi.add_child(_kartu("gacha", UI.KUNYIT, "Gacha kosmetik",
 		"Harga %d koin hasil main. Tidak ada uang asli, tidak ada pembelian koin. Isinya kosmetik dan koleksi, tidak mengubah kekuatan laga." % harga,
 		{"besar": true, "lencana": "%d KOIN" % harga,
 		"progres": Vector2(pity, pity_target),
@@ -751,7 +751,7 @@ func _gacha() -> void:
 				16, UI.SAMAR))}))
 	var isi_gacha: Array = g.get("isi", [])
 	if not isi_gacha.is_empty():
-		_judul_bagian("Isi gacha", "bintang", UI.EMAS)
+		_judul_bagian("Isi gacha", "gacha", UI.EMAS)
 		var gr := _grid()
 		for item in isi_gacha:
 			var jenis := String(item.get("jenis", ""))

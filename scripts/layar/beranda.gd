@@ -56,7 +56,7 @@ func isi() -> void:
 		_ikon_besar(k_online, "dunia", UI.KUNYIT, Vector2(312, 268))
 		_kartu(Rect2(TEPI, y + 280, 330, 196), {"judul": ["Tim"], "sub": "Tim saya, transfer, piala", "gambar": load(G % "seragam"), "miring": 0.0, "ukuran_gambar": 112.0, "huruf": 34}, func() -> void: _buka_kelompok("tim"))
 		var k_toko := _kartu(Rect2(TEPI + 340, y + 280, 312, 196), {"judul": ["Toko"], "sub": "Misi, kotak hadiah, perlengkapan", "ikon": "", "miring": 0.0, "huruf": 34, "pita": "%d HADIAH" % siap if siap > 0 else "", "pita_warna": UI.EMAS}, func() -> void: _buka_kelompok("toko"))
-		_ikon_besar(k_toko, "hadiah", UI.EMAS, Vector2(312, 196))
+		_ikon_besar(k_toko, "toko", UI.EMAS, Vector2(312, 196))
 	if kelompok != "":
 		_panel_kelompok(kelompok)
 	_profil()
@@ -75,7 +75,7 @@ func _karier(r: Rect2) -> void:
 	if ada:
 		var l := Legenda.berikut()
 		sub = "%s, %s" % [Legenda.aku()["nama"], Legenda.timku()["nama"] if not l.is_empty() else "musim selesai"]
-	var k := _kartu(r, {"judul": [Bahasa.t("Karier pemain")], "sub": sub, "gambar": null, "ikon": "" if ada else "bintang", "miring": 10.0, "panas": not ada, "pita": "" if ada else "BARU", "pita_warna": UI.DAUN}, app.buka_legenda)
+	var k := _kartu(r, {"judul": [Bahasa.t("Karier pemain")], "sub": sub, "gambar": null, "ikon": "" if ada else "karier", "miring": 10.0, "panas": not ada, "pita": "" if ada else "BARU", "pita_warna": UI.DAUN}, app.buka_legenda)
 	if ada:
 		var f: Control = app._wajah(Data.tim_laga(Legenda.timku()), int(Legenda.aku()["posisi"]), 62)
 		f.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -175,33 +175,33 @@ func _pilihan() -> Array:
 	match kelompok:
 		"main":
 			return [["bola", "Main cepat", "Lawan komputer atau teman", func() -> void: app.buka_vs()],
-				["piala", Bahasa.t("Perjalanan"), Jalan.nama_berikut(), func() -> void: app.show_screen("jalan")],
-				["bintang", Bahasa.t("Karier pemain"), "Jadi satu pemain, dari kampung", func() -> void: app.buka_legenda()],
-				["sepatu", Bahasa.t("Latihan"), "Asah skill dan tantangan", func() -> void: app.show_screen("latihan")],
+				["gocek", Bahasa.t("Perjalanan"), Jalan.nama_berikut(), func() -> void: app.show_screen("jalan")],
+				["karier", Bahasa.t("Karier pemain"), "Jadi satu pemain, dari kampung", func() -> void: app.buka_legenda()],
+				["latihan", Bahasa.t("Latihan"), "Asah skill dan tantangan", func() -> void: app.show_screen("latihan")],
 				["piala", Bahasa.t("Turnamen"), "Liga lokal dan piala", func() -> void: app.show_screen("karier")]]
 		"online":
 			if app.mode == "online":
-				return [["teman", "Seru-seruan", "Santai, lintas platform", func() -> void: app.show_screen("mabar")],
-					["piala", "Ranked", "Sesama platform, poin dan papan", func() -> void: app.show_screen("ranked")],
+				return [["mabar", "Seru-seruan", "Santai, lintas platform", func() -> void: app.show_screen("mabar")],
+					["tangga", "Ranked", "Sesama platform, poin dan papan", func() -> void: app.show_screen("ranked")],
 					["teman", "Teman", "Daftar teman dan undangan", func() -> void: Chat.buka_teman()],
 					["chat", "Chat global", "Ngobrol sopan bareng pemain", func() -> void: Chat.buka()],
 					["riwayat", "Riwayat laga", "Hasil online terakhir", func() -> void: app.buka_pusat(1)],
 					["piala", "Turnamen online", "Jadwal dan bagan", func() -> void: app.buka_pusat(4)],
 					["bintang", "Misi online", "Misi harian khusus online", func() -> void: app.buka_pusat(3)],
 				["kalender", "Event", "Event berjalan dan hadiahnya", func() -> void: app.buka_pusat(6)]]
-			return [["teman", Bahasa.t("Main bareng"), "WiFi atau kode online", func() -> void: app.show_screen("mabar")],
-				["dunia", "Masuk Online", "Chat, teman, Seru-seruan, Ranked", func() -> void: app.pilih_online()],
+			return [["mabar", Bahasa.t("Main bareng"), "WiFi atau kode online", func() -> void: app.show_screen("mabar")],
+				["wifi", "Masuk Online", "Chat, teman, Seru-seruan, Ranked", func() -> void: app.pilih_online()],
 				["lonceng", "Pengumuman", "Kabar dari HAQ Studio", func() -> void: app.buka_pusat(0)]]
 		"tim":
 			return [["baju", Bahasa.t("Tim saya"), "Seragam dan pemain", func() -> void: app.show_screen("tim")],
 				["ganti", Bahasa.t("Transfer"), "Bursa pemain", func() -> void: app.show_screen("transfer")],
 				["piala", Bahasa.t("Piala"), "Lemari piala", func() -> void: app.show_screen("lemari")]]
 		"toko":
-			return [["bintang", Bahasa.t("Misi & toko"), "Misi harian dan jalur hadiah", func() -> void: app.show_screen("toko")],
+			return [["toko", Bahasa.t("Misi & toko"), "Misi harian dan jalur hadiah", func() -> void: app.show_screen("toko")],
 				["hadiah", "Kotak hadiah", "Hadiah misi dan musim", func() -> void: app.buka_pusat(2)],
-				["baju", "Perlengkapan", "Bola, seragam, selebrasi", func() -> void: app.show_screen("toko")],
+				["sepatu", "Perlengkapan", "Bola, seragam, selebrasi", func() -> void: app.show_screen("toko")],
 				["bintang", "Misi online", "Khusus Mode Online", func() -> void: app.buka_pusat(3)],
-				["hadiah", "Gacha", "Koin hasil main, kosmetik saja", func() -> void: app.buka_pusat(7)]]
+				["gacha", "Gacha", "Koin hasil main, kosmetik saja", func() -> void: app.buka_pusat(7)]]
 	return []
 
 func _panel_kelompok(nama: String) -> void:
@@ -214,7 +214,7 @@ func _panel_kelompok(nama: String) -> void:
 	gelap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(gelap)
 	var judul: String = {"main": "Main", "online": "Online", "tim": "Tim", "toko": "Toko"}.get(nama, nama)
-	var ikon_judul: String = {"main": "bola", "online": "dunia", "tim": "baju", "toko": "hadiah"}.get(nama, "bola")
+	var ikon_judul: String = {"main": "main", "online": "dunia", "tim": "susun", "toko": "toko"}.get(nama, "bola")
 	var kepala := baris(12)
 	kepala.add_child(UI.icon(ikon_judul, 42, UI.KUNYIT))
 	var jt := tulisan(judul.to_upper(), 36, UI.KAIN, true)

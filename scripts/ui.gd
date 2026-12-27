@@ -104,7 +104,7 @@ static func ikon_untuk(t: String) -> String:
 		return ""
 	var aturan := [
 		["sembunyi", "mata_tutup"], ["lihat", "mata"], ["tayangan ulang", "kamera"],
-		["seru-seruan", "dunia"], ["cari lawan santai", "cari"], ["ranked", "piala"], ["chat dan teman", "chat"], ["chat global", "dunia"], ["chat", "chat"],
+		["seru-seruan", "mabar"], ["main bareng", "mabar"], ["masuk online", "wifi"], ["perjalanan", "gocek"], ["karier", "karier"], ["latihan", "latihan"], ["perlengkapan", "sepatu"], ["tim saya", "baju"], ["transfer", "ganti"], ["misi & toko", "toko"], ["gacha", "gacha"], ["turnamen", "piala"], ["piala", "piala"], ["cari lawan santai", "cari"], ["ranked", "tangga"], ["chat dan teman", "chat"], ["chat global", "chat"], ["chat", "chat"],
 		["undang", "undang"], ["teman", "teman"], ["global", "dunia"],
 		["event", "kalender"], ["pengumuman", "lonceng"], ["kotak hadiah", "hadiah"], ["hadiah", "hadiah"], ["riwayat", "riwayat"], ["misi", "bintang"], ["turnamen online", "piala"], ["profil pemain", "akun"], ["statistik", "taktik"], ["unduh data", "unduh"], ["ganti username", "atur"], ["bantuan", "aturan"], ["cara main", "bola"], ["keamanan", "kunci"], ["privasi", "mata_tutup"], ["aturan", "aturan"], ["lapor", "lapor"], ["blokir", "blokir"], ["kirim", "kirim"],
 		["verifikasi", "surat"], ["kode verifikasi", "surat"], ["kirim ulang", "ulang"],

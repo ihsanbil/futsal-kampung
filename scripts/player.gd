@@ -866,8 +866,14 @@ func _process(dt: float) -> void:
 		raih.active = tampak and role == 0
 		raih.segar = false
 	# rekaman ulangan memotret semua orang, juga yang sedang di luar kamera: kamera ulangan melihat dari sudut lain
-	if tampak or _tunda > 0.1 or game.ulangan != null and game.ulangan.memotret():
-		tree.advance(_tunda)
+	if tampak or _tunda > 0.05 or game.ulangan != null and game.ulangan.memotret():
+		# Bingkai tersendat atau pemain baru masuk layar: pose dimajukan
+		# dalam potongan 60 Hz, bukan satu lompatan besar yang menyentak.
+		var sisa := _tunda
+		while sisa > 0.0:
+			var potong := minf(sisa, 1.0 / 60.0)
+			tree.advance(potong)
+			sisa -= potong
 		_tunda = 0.0
 	if tampak:
 		var t := _sikap_tangan()
@@ -902,8 +908,12 @@ func _condong(dt: float, a: Vector3) -> void:
 		tx = clampf(a.dot(facing) * 0.008, -0.10, 0.09)
 		tz = clampf(-a.dot(kiri()) * 0.007, -0.09, 0.09)
 	var tujuan := Vector2(tx, tz)
-	_lean_v += ((tujuan - _lean) * 150.0 - _lean_v * 19.0) * dt
-	_lean += _lean_v * dt
+	var sisa := dt
+	while sisa > 0.0:
+		var potong := minf(sisa, 1.0 / 60.0)
+		_lean_v += ((tujuan - _lean) * 150.0 - _lean_v * 19.0) * potong
+		_lean += _lean_v * potong
+		sisa -= potong
 	model.rotation.x = -_lean.x
 	model.rotation.z = -_lean.y
 

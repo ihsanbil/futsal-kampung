@@ -62,6 +62,13 @@ func _ready() -> void:
 			_cek(l.skala * 1080.0 >= 899.0 and Lancar.msaa(l.hemat) != Viewport.MSAA_DISABLED, "komputer grafis %d diburamkan: %d baris" % [g, l.skala * 1080.0])
 			_cek(l.skala >= l.atas * 0.99 or l.hemat == 2, "komputer: gambar dikecilkan sebelum bayangannya disederhanakan")
 			l.nilai(1.0 / 40.0, 18446741929984.0)
+	# Frame pacing: rata-rata 60 fps tetapi 25 persen bingkai tersendat
+	# tetap harus menuruni tangga, bukan dinyatakan lancar.
+	Settings.pc = false
+	Settings.pilih_grafis(1)
+	var pacing := Lancar.new(get_viewport(), 1080.0)
+	pacing.nilai(1.0 / 60.0, 8.0, 0.25)
+	_cek(pacing.langkah_ke > 0, "frame pacing buruk tidak menuruni tangga")
 	Settings.pc = OS.has_environment("UJI_PC")
 	Settings.pilih_grafis(2)
 	# mati: setelan pemain tidak disentuh

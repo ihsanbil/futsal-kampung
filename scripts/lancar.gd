@@ -29,6 +29,7 @@ var _tinggi := 1080.0
 var _vp: Viewport
 var _t := -2.0            # dua detik pertama tidak dihitung, masih memuat
 var _n := 0
+var _buruk := 0       # bingkai jauh lebih lama dari target dalam jendela ukur
 var _awal := 0.0          # lama bingkai sebelum ketajaman mulai diturunkan
 var _mentok := false      # mengecilkan gambar tidak menolong: yang berat prosesornya, jadi ketajamannya dikembalikan
 var _lega := 0            # sudah berapa kali berturut-turut lancar
@@ -121,11 +122,15 @@ func langkah(dt_nyata: float) -> void:
 	if _t < 0.0:
 		return
 	_n += 1
-	if _t < 1.2:
+	if dt_nyata > 1.5 / minf(Settings.fps_batas, 60.0):
+		_buruk += 1
+	if _t < 0.6:
 		return
 	var rata := _t / _n
+	var bagian_buruk := float(_buruk) / maxf(float(_n), 1.0)
 	_t = 0.0
 	_n = 0
+	_buruk = 0
 	gpu = RenderingServer.viewport_get_measured_render_time_gpu(_vp.get_viewport_rid())
 	if gpu > 400.0:      # sebagian pengandar melaporkan angka ngawur: dianggap tidak terukur
 		gpu = 0.0
@@ -133,11 +138,15 @@ func langkah(dt_nyata: float) -> void:
 		skrip = Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 		fisika = Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 	if Settings.otomatis:
-		nilai(rata, gpu)
+		nilai(rata, gpu, bagian_buruk)
 
 ## rata: detik per bingkai. ms_gpu: kerja kartu grafis, 0 kalau HP tidak bisa mengukurnya.
-func nilai(rata: float, ms_gpu: float) -> void:
+func nilai(rata: float, ms_gpu: float, bagian_buruk := 0.0) -> void:
 	var tuju := minf(Settings.fps_batas, 60.0)      # di atas 60 fps ketajaman tidak dikorbankan
+	# Rata-rata bisa terlihat lancar padahal seperlima bingkai tersendat.
+	# Frame pacing buruk diperlakukan sama seperti fps rendah.
+	if bagian_buruk > 0.18:
+		rata = maxf(rata, 1.0 / (tuju * 0.8))
 	if rata < 1.0 / (tuju * 0.87):
 		_lancar(ms_gpu, tuju)
 		return

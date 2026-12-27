@@ -63,13 +63,15 @@ const APLIKASI_LAIN = [
 ];
 
 const LEET = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s", "!": "i" };
+// Homoglyph Kiril/Yunani yang mirip huruf Latin, supaya "аnjing" tidak lolos.
+const HOMOGLYPH = { "а":"a","е":"e","о":"o","р":"p","с":"c","у":"y","х":"x","і":"i","ј":"j","ѕ":"s","һ":"h","к":"k","м":"m","н":"h","т":"t","в":"b","α":"a","ε":"e","ι":"i","κ":"k","ν":"v","ο":"o","ρ":"p","τ":"t","υ":"u","χ":"x" };
 
 // Huruf kecil, leet sederhana diganti huruf, huruf berulang dilipat satu:
 // "anjiiing" dan "4nj1ng" dua duanya menjadi "anjing".
 export function normalisasi(teks) {
   let out = "";
   for (const c of String(teks).toLowerCase()) {
-    const h = LEET[c] || c;
+    const h = LEET[c] || HOMOGLYPH[c] || c;
     if (out[out.length - 1] !== h) out += h;
   }
   return out;
@@ -112,7 +114,8 @@ function kenaFrasa(teks, daftar) {
 
 function kenaTautan(teks) {
   const t = String(teks).toLowerCase();
-  if (/https?:\/\//.test(t) || /\bwww\./.test(t)) return true;
+  if (/h[tx]{2}ps?:\/\//.test(t) || /\bwww\./.test(t)) return true;
+  if (/\b[a-z0-9-]+\s*\.\s*(com|id|net|org|io|gg|xyz|site|online|me|co|info|link|click|ly)\b/.test(t)) return true;
   if (/\b[a-z0-9-]+\.(com|id|net|org|io|gg|xyz|site|online|me|co|info|link|click)\b/.test(t)) return true;
   if (/\b[a-z0-9-]+\s+(dot|titik)\s+(com|id|net|org|io)\b/.test(t)) return true;
   return false;
@@ -135,6 +138,9 @@ function kenaKontak(teks) {
 function kenaPindahAplikasi(teks) {
   const kata = token(teks);
   for (const k of kata) if (APLIKASI_LAIN.includes(k)) return true;
+  const padat = kata.join("");
+  for (const app of ["whatsap", "telegram", "discord", "instagram", "tiktok"])
+    if (padat.includes(app)) return true;
   const gabung = kata.join(" ");
   if (/\b(pindah|lanjut|chat|hubung|add|dm)\b.*\b(wa|ig|tele|discord|whatsapp|telegram|instagram)\b/.test(gabung)) return true;
   return false;

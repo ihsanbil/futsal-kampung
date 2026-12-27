@@ -106,6 +106,13 @@ export function validUsername(u) {
   if (/[\u0000-\u001f\u007f<>]/.test(nama)) return false;
   const padat = nama.toLowerCase().replace(/[^a-z0-9]/g, "");
   if (RESERVED.has(padat)) return false;
+  // Menyamar tidak harus persis: Admin123, HAQ Studio Official,
+  // Moderator1, OfficialHAQ semua ditolak. Kontak di username juga
+  // ditolak karena tampil di chat anak dan papan peringkat.
+  if (/(admin|moderator|haqstudio|official|pengelola|sistem|system)/.test(padat)) return false;
+  if (/^(62|0)?8\d{8,}$/.test(padat)) return false;
+  if (/\.(com|id|net|org|io|gg|xyz|site|online|me|co|info|link|click)\b/i.test(nama)) return false;
+  if (/\bwa\s*\d/i.test(nama)) return false;
   const saring = saringChat(nama);
   if (!saring.ok && ["kata_kasar", "dewasa", "sara", "menyamar"].includes(saring.alasan))
     return false;

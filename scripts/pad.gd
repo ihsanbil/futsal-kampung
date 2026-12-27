@@ -21,6 +21,8 @@ var kenal = null           # stik sedang dikenalkan: semua tombolnya milik layar
 var alat_terakhir := -1
 var _alat := -1
 var _kotak := Rect2()      # tempat pilihan terakhir; menu sering ditata ulang dan pilihannya harus tetap
+var _fokus: Control = null
+var _pindai_t := 0.0
 var _bingkai := Control.new()
 
 func _ready() -> void:
@@ -139,24 +141,37 @@ func _mati() -> void:
 	aktif = false
 	papan = false
 	_alat = -1
+	_fokus = null
 	for c in get_tree().get_nodes_in_group(GRUP):
 		if c is BaseButton:
 			c.focus_mode = Control.FOCUS_NONE      # sekaligus melepas pilihannya
 	_bingkai.queue_redraw()
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if not aktif and not papan:
 		return
-	_bingkai.queue_redraw()
+	# Fokus diam tidak perlu dipindai dan digambar ulang tiap bingkai;
+	# pindai berkala tetap menangkap tombol baru atau yang baru aktif.
+	_pindai_t += dt
+	var f := get_viewport().gui_get_focus_owner()
+	if f != null and f == _fokus and f.is_visible_in_tree() \
+			and not (f is BaseButton and f.disabled) \
+			and f.get_global_rect() == _kotak and _pindai_t < 0.25:
+		return
+	_pindai_t = 0.0
 	var isi := menu()
 	if isi.is_empty():
+		_fokus = null
+		_bingkai.queue_redraw()
 		return
 	for c in isi:
 		c.focus_mode = Control.FOCUS_ALL
-	var f := get_viewport().gui_get_focus_owner()
 	if f == null or not f in isi:
 		f = _pilih(isi)
 		f.grab_focus()
+	if f != _fokus or f.get_global_rect() != _kotak:
+		_bingkai.queue_redraw()
+	_fokus = f
 	_kotak = f.get_global_rect()
 
 func _pilih(isi: Array) -> Control:

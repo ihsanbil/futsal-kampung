@@ -1,0 +1,78 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import net from "node:net";
+import { createApp } from "../src/server.js";
+import { FileStore } from "../src/store-file.js";
+import { CaptureMailer } from "../src/mailer.js";
+
+let app, base, mailer, port;
+const PIN = "84729163";
+async function api(path, { method = "GET", token, body, raw } = {}) {
+  const res = await fetch(base + path, {
+    method,
+    headers: { "content-type": "application/json",
+      ...(token ? { authorization: "Bearer " + token } : {}) },
+    body: raw !== undefined ? raw : body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: res.status, json: await res.json().catch(() => null) };
+}
+const codeFor = (to) => [...mailer.sent].reverse()
+  .find((m) => m.to === to).text.match(/\b([0-9]{6})\b/)[1];
+async function verified(u) {
+  const reg = await api("/v1/auth/register", { method: "POST",
+    body: { username: u, email: u + "@uji.example", pin: PIN } });
+  assert.equal(reg.status, 201, JSON.stringify(reg.json));
+  const ver = await api("/v1/auth/verify", { method: "POST",
+    body: { username: u, code: codeFor(u + "@uji.example") } });
+  assert.equal(ver.status, 200, JSON.stringify(ver.json));
+  return ver.json.sessionToken;
+}
+before(async () => {
+  const dir = await mkdtemp(join(tmpdir(), "futsal27-audit-"));
+  mailer = new CaptureMailer();
+  app = await createApp({ port: 0, host: "127.0.0.1",
+    store: new FileStore(join(dir, "db.json")), mailer,
+    resendCooldownMs: 0, hasilMinMs: 0, adminToken: "admintest123" });
+  const addr = await app.listen();
+  port = addr.port;
+  base = `http://127.0.0.1:${port}`;
+});
+after(async () => { await app.close(); });
+
+test("badan JSON bukan objek ditolak 400 dan server tetap hidup", async () => {
+  for (const raw of ["null", "[1,2]", "\"teks\"", "42"]) {
+    const r = await api("/v1/auth/register", { method: "POST", raw });
+    assert.equal(r.status, 400, raw);
+    assert.equal(r.json.error, "json_tidak_sah");
+  }
+  // Jalur admin game dulu mematikan proses lewat promise tak di-await.
+  const adm = await api("/v1/admin/game/gacha", { method: "POST",
+    token: "admintest123", raw: "null" });
+  assert.equal(adm.status, 400);
+  const adm2 = await api("/v1/admin/game/gacha", { method: "POST",
+    token: "admintest123", body: { isi: [null, { nama: "Bola Uji", tingkat: "biasa" }] } });
+  assert.equal(adm2.status, 200);
+  const health = await api("/healthz");
+  assert.equal(health.status, 200);
+});
+
+test("target permintaan rusak dan persen rusak tidak mematikan server", async () => {
+  const token = await verified("persenuser");
+  const profil = await api("/v1/profile/%E0%A4%A", { token });
+  assert.equal(profil.status, 404);
+  const jawaban = await new Promise((resolve) => {
+    const s = net.connect(port, "127.0.0.1", () =>
+      s.write("OPTIONS * HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"));
+    let data = "";
+    s.on("data", (d) => { data += d; });
+    s.on("close", () => resolve(data));
+    s.on("error", () => resolve(data));
+    setTimeout(() => { s.destroy(); resolve(data); }, 3000);
+  });
+  assert.match(jawaban, /^HTTP\/1\.1 (400|401|404)/);
+  const health = await api("/healthz");
+  assert.equal(health.status, 200);
+});

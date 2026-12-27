@@ -204,7 +204,7 @@ async function tanganiFiturDalam(ctx, req, res, url) {
       const musim = { id: teks(b.id, 40) || musimBawaan(kini).id,
         nama: teks(b.nama, 60) || "Musim ranked",
         mulai: tanggal(b.mulai, kini), selesai: tanggal(b.selesai, kini + 30 * 86400e3),
-        hadiah: Array.isArray(b.hadiah) ? b.hadiah.slice(0, 10).map((h) => ({
+        hadiah: Array.isArray(b.hadiah) ? b.hadiah.slice(0, 10).filter((h) => h && typeof h === "object").map((h) => ({
           tingkat: teks(h.tingkat, 30), koin: angka(h.koin, 0, 100000) }))
           : b.hadiah && typeof b.hadiah === "object"
             ? Object.entries(b.hadiah).slice(0, 10).map(([tingkat, koin]) => ({
@@ -287,7 +287,7 @@ async function tanganiFiturDalam(ctx, req, res, url) {
     if (method === "POST" && path === "/v1/admin/game/missions") {
       if (!Array.isArray(b.misi) || b.misi.length > 10)
         return fail(res, 422, "misi_tidak_sah");
-      const misi = b.misi.map((m, i) => ({ id: teks(m.id, 30) || "misi-" + i,
+      const misi = b.misi.filter((m) => m && typeof m === "object").map((m, i) => ({ id: teks(m.id, 30) || "misi-" + i,
         judul: teks(m.judul, 60), target: angka(m.target, 1, 100, 1),
         jenis: ["laga", "menang", "gol"].includes(m.jenis) ? m.jenis : "laga",
         koin: angka(m.koin, 0, 10000, 100) })).filter((m) => m.judul);
@@ -313,7 +313,9 @@ async function tanganiFiturDalam(ctx, req, res, url) {
     return send(res, 200, { ok: true, status: hasil.status });
   }
   if (method === "GET" && path.startsWith("/v1/profile/")) {
-    const username = bersihUsername(decodeURIComponent(path.slice(12)));
+    let mentah = "";
+    try { mentah = decodeURIComponent(path.slice(12)); } catch { /* persen rusak */ }
+    const username = bersihUsername(mentah);
     const target = validUsername(username) ? await store.getAccountByUsername(username) : null;
     if (!target || !target.emailVerified || target.disabled)
       return fail(res, 404, "pemain_tidak_ditemukan");
@@ -650,6 +652,7 @@ export function gachaBawaan() {
     ] };
 }
 function gachaSaring(b) {
+  if (!b || typeof b !== "object") b = {};
   const d = gachaBawaan();
   const peluang = {};
   let total = 0;
@@ -657,7 +660,8 @@ function gachaSaring(b) {
     peluang[t] = angka(b.peluang?.[t], 0, 100, d.peluang[t]); total += peluang[t];
   }
   if (total !== 100) return d;
-  const isi = Array.isArray(b.isi) ? b.isi.slice(0, 50).map((x, i) => ({
+  const isi = Array.isArray(b.isi) ? b.isi.slice(0, 50)
+    .filter((x) => x && typeof x === "object").map((x, i) => ({
     id: teks(x.id, 40) || "isi-" + i, nama: teks(x.nama, 60),
     tingkat: ["biasa", "langka", "epik", "legenda"].includes(x.tingkat) ? x.tingkat : "biasa",
     jenis: teks(x.jenis, 30) || "koleksi" })).filter((x) => x.nama) : d.isi;

@@ -449,8 +449,15 @@ export async function createApp(overrides = {}) {
       });
       req.on("end", () => {
         if (tooLarge) return reject(new Error("too_large"));
-        try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : {}); }
-        catch { reject(new Error("bad_json")); }
+        try {
+          const isi = chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : {};
+          // Semua endpoint menerima objek JSON. null, daftar, dan nilai
+          // primitif ditolak di sini supaya penangan tidak membaca
+          // properti dari null dan menjawab 500.
+          if (!isi || typeof isi !== "object" || Array.isArray(isi))
+            return reject(new Error("bad_json"));
+          resolve(isi);
+        } catch { reject(new Error("bad_json")); }
       });
       req.on("error", reject);
     });
@@ -849,7 +856,9 @@ export async function createApp(overrides = {}) {
     platformAkun, laporanHasil, failureBlocked, bumpFailure });
 
   async function handle(req, res) {
-    const url = new URL(req.url, "http://x");
+    let url;
+    try { url = new URL(req.url, "http://x"); }
+    catch { return fail(res, 400, "permintaan_tidak_sah"); }
     const path = url.pathname;
     const method = req.method;
     try {
@@ -989,7 +998,9 @@ export async function createApp(overrides = {}) {
           return fail(res, 401, "admin_tidak_sah");
         }
         if (path.startsWith("/v1/admin/game/"))
-          return tanganiFitur(konteksFitur(null, null), req, res, url);
+          // Wajib await: tanpa itu galat penangan admin menjadi
+          // penolakan promise tak tertangani dan proses server mati.
+          return await tanganiFitur(konteksFitur(null, null), req, res, url);
         if (method === "GET" && path === "/v1/admin/reports") {
           await store.pruneReports(Date.now() - cfg.reportRetentionMs, cfg.reportMaxKeep);
           const reports = await store.listReports(100);
@@ -1563,12 +1574,17 @@ export async function createApp(overrides = {}) {
 
   const server = httpCreateServer((req, res) => {
     const t0 = Date.now();
-    res.on("finish", () => console.log(req.method, new URL(req.url, "http://x").pathname, res.statusCode, Date.now() - t0 + "ms"));
+    res.on("finish", () => {
+      let jalur = "?";
+      try { jalur = new URL(req.url, "http://x").pathname; } catch { /* target rusak */ }
+      console.log(req.method, jalur, res.statusCode, Date.now() - t0 + "ms");
+    });
     handle(req, res);
   });
 
   server.on("upgrade", (req, socket) => {
-    const url = new URL(req.url, "http://x");
+    let url;
+    try { url = new URL(req.url, "http://x"); } catch { return socket.destroy(); }
     if (url.pathname !== "/v1/ws" && url.pathname !== "/v1/ws/chat") return socket.destroy();
     const jalurChat = url.pathname === "/v1/ws/chat";
     const key = ipKey(req);

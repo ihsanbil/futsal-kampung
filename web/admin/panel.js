@@ -349,8 +349,8 @@
       if (b.dataset.game === 'segar') muatGame();
       if (b.dataset.game === 'bisu') { const r = await panggil('/game/mute', 'POST', { username: b.dataset.nama, menit: 1440 }); kabar(r.ok ? b.dataset.nama + ' dibisu 24 jam' : r.pesan, !r.ok); muatGame(); }
       if (b.dataset.game === 'buka-bisu') { const r = await panggil('/game/unmute', 'POST', { username: b.dataset.nama }); kabar(r.ok ? 'Bisu ' + b.dataset.nama + ' dibuka' : r.pesan, !r.ok); muatGame(); }
-      if (b.dataset.game === 'hapus-event' && confirm('Hapus event ini?')) { const r = await panggil('/game/event/delete', 'POST', { id: b.dataset.id }); kabar(r.ok ? 'Event dihapus' : r.pesan, !r.ok); muatGame(); }
-      if (b.dataset.game === 'hapus-turnamen' && confirm('Hapus turnamen ini?')) { const r = await panggil('/game/tournament/delete', 'POST', { id: b.dataset.id }); kabar(r.ok ? 'Turnamen dihapus' : r.pesan, !r.ok); muatGame(); }
+      if (b.dataset.game === 'hapus-event' && (b.dataset.yakin === '1' || (b.dataset.yakin = '1', b.textContent = 'Yakin hapus?', false))) { const r = await panggil('/game/event/delete', 'POST', { id: b.dataset.id }); kabar(r.ok ? 'Event dihapus' : r.pesan, !r.ok); muatGame(); }
+      if (b.dataset.game === 'hapus-turnamen' && (b.dataset.yakin === '1' || (b.dataset.yakin = '1', b.textContent = 'Yakin hapus?', false))) { const r = await panggil('/game/tournament/delete', 'POST', { id: b.dataset.id }); kabar(r.ok ? 'Turnamen dihapus' : r.pesan, !r.ok); muatGame(); }
       return;
     }
     if (b.dataset.keTab) buka(b.dataset.keTab);

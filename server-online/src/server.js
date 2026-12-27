@@ -1339,6 +1339,14 @@ export async function createApp(overrides = {}) {
         if (semua.filter((f) => f.status === "accepted").length >= cfg.friendMax ||
             semua.filter((f) => f.status === "pending" && f.requestedBy === account.id).length >= cfg.friendPendingMax)
           return fail(res, 400, "tidak_bisa_undang");
+        // Sisi penerima juga dibatasi: banyak akun tidak bisa
+        // membanjiri satu pemain dengan undangan masuk, dan pemain
+        // yang temannya sudah penuh tidak menerima undangan baru.
+        const semuaTarget = await store.listFriendships(target.id);
+        if (semuaTarget.filter((f) => f.status === "accepted").length >= cfg.friendMax ||
+            semuaTarget.filter((f) => f.status === "pending" &&
+              f.requestedBy !== target.id).length >= cfg.friendPendingMax)
+          return fail(res, 400, "tidak_bisa_undang");
         const [aId, bId] = pasanganId(account.id, target.id);
         const kini = Date.now();
         if (lama) {
@@ -1359,8 +1367,14 @@ export async function createApp(overrides = {}) {
         const lama = target ? await store.getFriendship(account.id, target.id) : null;
         if (!target || !lama || lama.status !== "pending" || lama.requestedBy !== target.id)
           return fail(res, 404, "undangan_tidak_ditemukan");
-        if (b.terima === true)
+        if (b.terima === true) {
+          for (const id of [account.id, target.id]) {
+            const daftar = await store.listFriendships(id);
+            if (daftar.filter((f) => f.status === "accepted").length >= cfg.friendMax)
+              return fail(res, 409, "teman_penuh");
+          }
           await store.putFriendship({ ...lama, status: "accepted", updatedAt: Date.now() });
+        }
         else {
           await store.deleteFriendship(account.id, target.id);
           putusSisaHubungan(account.id, target.id);
@@ -1385,6 +1399,10 @@ export async function createApp(overrides = {}) {
       // di pemberitahuan; kode hanya diberikan server sesudah undangan
       // diterima, lalu gabung berjalan lewat jalur kode yang sama.
       if (method === "POST" && path === "/v1/rooms/invite") {
+        const kunciUndang = "roominvite:" + account.id;
+        if (failureBlocked(kunciUndang, 30))
+          return fail(res, 429, "terlalu_banyak_percobaan");
+        bumpFailure(kunciUndang, 30, 3600 * 1000);
         const b = await readBody(req, 4096);
         const username = bersihUsername(b.username);
         const target = validUsername(username) ? await store.getAccountByUsername(username) : null;

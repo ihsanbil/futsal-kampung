@@ -419,3 +419,40 @@ test("kiriman save bentrok tidak menghabiskan jatah koin per jam", async () => {
     body: { baseVersion: 2, save: { versi: 2, koin: 5000, level: 1 } } });
   assert.equal(r.status, 200, JSON.stringify(r.json));
 });
+
+test("undangan teman masuk dibatasi supaya pemain tidak dibanjiri", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "futsal27-audit-teman-"));
+  const mailer2 = new CaptureMailer();
+  const app2 = await createApp({ port: 0, host: "127.0.0.1",
+    store: new FileStore(join(dir, "db.json")), mailer: mailer2,
+    resendCooldownMs: 0, hasilMinMs: 0, friendPendingMax: 2 });
+  const addr = await app2.listen();
+  const base2 = `http://127.0.0.1:${addr.port}`;
+  const api2 = async (path, { method = "POST", token, body } = {}) => {
+    const res = await fetch(base2 + path, { method,
+      headers: { "content-type": "application/json",
+        ...(token ? { authorization: "Bearer " + token } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body) });
+    return { status: res.status, json: await res.json().catch(() => null) };
+  };
+  const buat = async (u) => {
+    await api2("/v1/auth/register",
+      { body: { username: u, email: u + "@uji.example", pin: PIN } });
+    const code = [...mailer2.sent].reverse()
+      .find((m) => m.to === u + "@uji.example").text.match(/\b([0-9]{6})\b/)[1];
+    return (await api2("/v1/auth/verify", { body: { username: u, code } }))
+      .json.sessionToken;
+  };
+  try {
+    await buat("banjir_target");
+    const pengirim = await Promise.all(
+      ["banjir_a", "banjir_b", "banjir_c"].map(buat));
+    const hasil = [];
+    for (const t of pengirim)
+      hasil.push(await api2("/v1/friends/request",
+        { token: t, body: { username: "banjir_target" } }));
+    assert.deepEqual(hasil.map((x) => x.status), [200, 200, 400]);
+  } finally {
+    await app2.close();
+  }
+});

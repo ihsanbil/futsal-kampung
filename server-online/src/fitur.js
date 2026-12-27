@@ -429,6 +429,7 @@ async function tanganiFiturDalam(ctx, req, res, url) {
     if (kini >= row.data.selesai) return fail(res, 409, "event_selesai");
     row.data.peserta = row.data.peserta || [];
     if (!row.data.peserta.includes(account.username)) {
+      if (row.data.peserta.length >= 5000) return fail(res, 409, "event_penuh");
       row.data.peserta.push(account.username);
       await store.putFeature({ ...row, updatedAt: kini });
     }

@@ -170,6 +170,10 @@ static func button(t: String, col: Color, size := Vector2(180, 64), font := 24) 
 				b.custom_minimum_size.x = size.x + geser - 10.0
 		var ic := IconDraw.new()
 		ic.kind = kind
+		ic.ikut_teks = true
+		ic.huruf = int(round(font * skala_huruf()))
+		ic.font_tombol = badan(700)
+		ic.pemeta = ikon_untuk
 		ic.col = KAIN if col != REDUP else SAMAR
 		var uk := float(font) + 8.0
 		ic.custom_minimum_size = Vector2(uk, uk)
@@ -237,11 +241,41 @@ static func coin_row(n: int, size := 28, col := TINTA) -> HBoxContainer:
 class IconDraw extends Control:
 	var kind := "bola"
 	var col := Color.WHITE
+	var ikut_teks := false    # ikon dari UI.button: ikut teks tombolnya
+	var huruf := 24
+	var font_tombol: Font
+	var pemeta := Callable()  # ikon_untuk; kelas dalam tidak bisa memanggil fungsi statis luarnya
+	var _mati := false
+	var _teks := "\u0000"
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		# Ikon lepas tidak berubah sendiri; hanya ikon di dalam tombol yang
+		# perlu memantau keadaan mati dan teks tombolnya. Dulu semua ikon
+		# di menu menjalankan _process tiap bingkai walau diam.
+		set_process(get_parent() is Button)
 	func _process(_d: float) -> void:
 		var induk := get_parent() as Button
-		modulate.a = 0.4 if induk != null and induk.disabled else 1.0
+		if induk == null:
+			set_process(false)
+			return
+		if induk.disabled != _mati:
+			_mati = induk.disabled
+			modulate.a = 0.4 if _mati else 1.0
+		if not ikut_teks or induk.text == _teks:
+			return
+		_teks = induk.text
+		# Teks kosong berarti tombol ikon saja (mis. Aturan dan Tutup di
+		# chat): ikonnya tetap. Teks tanpa pemetaan (mis. "Mengirim...")
+		# juga tetap, hanya letaknya mengikuti panjang teks baru. Teks
+		# yang berlawanan arti (Lihat menjadi Sembunyi) mengganti ikon.
+		if _teks != "" and pemeta.is_valid():
+			var baru: String = pemeta.call(_teks)
+			if baru != "" and baru != kind:
+				kind = baru
+				queue_redraw()
+		if induk.alignment == HORIZONTAL_ALIGNMENT_CENTER and induk.size.x > 0.0 and font_tombol != null:
+			var lebar_teks := font_tombol.get_string_size(_teks, HORIZONTAL_ALIGNMENT_LEFT, -1, huruf).x
+			position = Vector2(maxf(12.0, (induk.size.x - lebar_teks) * 0.5 - size.x - 12.0), maxf(4.0, (induk.size.y - size.y) * 0.5))
 	func _draw() -> void:
 		Ikon.draw(self, kind, size / 2.0, minf(size.x, size.y), col)
 

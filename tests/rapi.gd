@@ -89,6 +89,32 @@ func _ready() -> void:
 	_cek(absf(hasil[0] - hasil[1]) < 0.02,
 		"seretan piala beda di 60/120 Hz: %.3f lawan %.3f" % hasil)
 
+	# Ikon lepas diam tidak menjalankan _process tiap bingkai; ikon tombol
+	# mengikuti teks dan keadaan mati tombolnya (Lihat menjadi Sembunyi
+	# harus berganti ikon mata tertutup, teks kosong ikon saja tetap).
+	var ikon_lepas = UI.icon("bola", 28, UI.KUNYIT)
+	add_child(ikon_lepas)
+	_cek(not ikon_lepas.is_processing(), "ikon lepas tetap _process tiap bingkai")
+	var lihat = UI.button("Lihat", Color.WHITE, Vector2(160, 56), 18)
+	add_child(lihat)
+	await get_tree().process_frame
+	var ikon_lihat = lihat.get_child(0)
+	_cek(ikon_lihat.kind == "mata", "ikon Lihat bukan mata: %s" % ikon_lihat.kind)
+	lihat.text = "Sembunyi"
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_cek(ikon_lihat.kind == "mata_tutup", "ikon Sembunyi tidak ikut berganti: %s" % ikon_lihat.kind)
+	lihat.text = ""
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_cek(ikon_lihat.kind == "mata_tutup", "tombol ikon saja kehilangan ikonnya")
+	lihat.disabled = true
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_cek(is_equal_approx(ikon_lihat.modulate.a, 0.4), "ikon tombol mati tidak meredup")
+	lihat.queue_free()
+	ikon_lepas.queue_free()
+
 	# Tombol berikon yang dibebaskan sebelum panggilan tertunda ikonnya
 	# jalan tidak boleh galat alignment Nil (penyebab CI Bangun APK gagal).
 	var tombol_sementara = UI.button("Main", UI.KUNYIT, Vector2(200, 56), 20)

@@ -2280,7 +2280,6 @@ export async function createApp(overrides = {}) {
         clearTimeout(authTimer);
         batalKedaluwarsa = jadwalTutupKedaluwarsa(s.expiresAt);
         const lawanHello = room.host === side ? room.guest : room.host;
-        if (room.host.conn && room.guest?.conn && !room.mulai) { room.mulai = true; room.mulaiPada = Date.now(); }
         conn.sendText(JSON.stringify({ type: "hello", mode: room.mode || "seru", role: room.host === side ? "host" : "guest",
           paired: !!room.guest,
           saya: { username: side.username, platform: side.platform },
@@ -2326,6 +2325,16 @@ export async function createApp(overrides = {}) {
       if (!side) return conn.close(1008, "auth dulu");
       if (buf.length > cfg.maxBinaryBytes) return conn.close(1009, "terlalu besar");
       if (!rateOk()) return conn.close(1008, "terlalu cepat");
+      // Ranked baru dianggap mulai sesudah tuan rumah mengirim MULAI
+      // (biner 4) dan tamu membalas SIAP (biner 5). Putus di lobi
+      // sebelum itu membatalkan pasangan tanpa poin.
+      if (buf.length) {
+        if (side === room.host && buf[0] === 4) room.hostMulai = true;
+        if (side === room.guest && buf[0] === 5) room.guestSiap = true;
+        if (room.hostMulai && room.guestSiap && !room.mulai) {
+          room.mulai = true; room.mulaiPada = Date.now();
+        }
+      }
       const p = peer();
       if (p?.conn && !p.conn.closed) p.conn.sendBinary(buf); // diteruskan apa adanya, tidak disimpan
     });

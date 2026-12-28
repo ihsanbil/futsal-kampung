@@ -27,14 +27,17 @@ async function daftar(username) {
   const ver = await api("/v1/auth/verify", { method: "POST",
     body: { username, code, platform: "mobile" } });
   assert.equal(ver.status, 200);
-  return ver.json.sessionToken;
+  const token = ver.json.sessionToken;
+  assert.equal((await api("/v1/chat/rules/accept", { method: "POST", token,
+    body: { version: 1 } })).status, 200);
+  return token;
 }
 before(async () => {
   const dir = await mkdtemp(join(tmpdir(), "futsal27-komunitas-"));
   mailer = new CaptureMailer();
   app = await createApp({ port: 0, host: "127.0.0.1",
     store: new FileStore(join(dir, "db.json")), mailer,
-    resendCooldownMs: 0, hasilMinMs: 0 });
+    resendCooldownMs: 0, hasilMinMs: 0, adminToken: "admin-uji-komunitas" });
   base = "http://127.0.0.1:" + (await app.listen()).port;
   a = await daftar("kom_a");
   b = await daftar("kom_b");
@@ -48,8 +51,9 @@ test("pool card pahlawan dan klub universitas fiktif", async () => {
   assert.equal(r.json.gacha.klubUniversitas.length, 8);
   for (const item of r.json.gacha.isi) {
     assert.equal(item.seri, "Legenda Gang: Pahlawan");
-    assert.ok(item.kisah && item.nilai && item.klub.startsWith("Universitas")
-      || item.klub.startsWith("Institut"), item.nama);
+    assert.ok(item.kisah && item.nilai &&
+      (item.klub.startsWith("Universitas") || item.klub.startsWith("Institut")),
+      item.nama);
   }
   const nama = r.json.gacha.isi.map((x) => x.nama).join(" ");
   for (const asli of ["Diponegoro", "Kartini", "Soekarno", "Hatta"])
@@ -70,6 +74,25 @@ test("komunitas buat gabung papan lapor keluar", async () => {
     body: { nama: "Hubungi wa 081234567890", deskripsi: "", terbuka: true } });
   assert.equal(r.status, 422, "nama berisi kontak ditahan saringan");
 
+  r = await api("/v1/komunitas/buat", { method: "POST", token: b,
+    body: { nama: "Ａｄｍｉｎ HAQ . Studio", deskripsi: "HAQ Studio resmi", terbuka: true } });
+  assert.equal(r.status, 422, "penyamaran Unicode ditahan");
+
+  r = await api("/v1/admin/game/gacha", { method: "POST",
+    token: "admin-uji-komunitas",
+    body: { harga: 120, pityTarget: 25,
+      peluang: { biasa: 60, langka: 28, epik: 9, legenda: 3 }, mulai: 0,
+      selesai: 4102444800000 } });
+  assert.equal(r.status, 200, "panel simpan gacha tanpa kirim ulang isi");
+  assert.equal(r.json.gacha.isi.length, 40);
+  assert.equal(r.json.gacha.harga, 120);
+
+  r = await api("/v1/komunitas", { token: b });
+  assert.deepEqual(r.json.komunitas[0].anggota, [],
+    "daftar anggota tidak bocor ke pemain luar");
+  assert.deepEqual(r.json.komunitas[0].papan, [],
+    "papan komunitas tidak bocor ke pemain luar");
+
   r = await api("/v1/komunitas/gabung", { method: "POST", token: b, body: { id } });
   assert.equal(r.status, 200);
   assert.equal(r.json.komunitas.jumlahAnggota, 2);
@@ -85,9 +108,23 @@ test("komunitas buat gabung papan lapor keluar", async () => {
 
   r = await api("/v1/komunitas/lapor", { method: "POST", token: b, body: { id } });
   assert.equal(r.status, 200);
+  r = await api("/v1/komunitas/lapor", { method: "POST", token: b, body: { id } });
+  assert.equal(r.status, 200);
+  r = await api("/v1/admin/game/overview", { token: "admin-uji-komunitas" });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.komunitas[0].nama, "Gang Fajar FC",
+    "komunitas tampil di overview panel admin");
+  assert.equal(r.json.laporanKomunitas.length, 1,
+    "laporan berulang dari pelapor sama tidak mengganda");
 
   r = await api("/v1/komunitas/keluar", { method: "POST", token: a, body: { id } });
   assert.equal(r.status, 200);
   r = await api("/v1/komunitas", { token: b });
   assert.equal(r.json.saya.peranSaya, "ketua", "ketua diteruskan ke anggota tersisa");
+
+  r = await api("/v1/account/delete", { method: "POST", token: a, body: { pin: PIN } });
+  assert.equal(r.status, 200);
+  r = await api("/v1/komunitas", { token: b });
+  assert.equal(r.json.saya.nama, "Gang Fajar FC",
+    "hapus akun pembuat tidak menghapus komunitas anggota tersisa");
 });

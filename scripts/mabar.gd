@@ -20,12 +20,12 @@ signal kabar_masuk(t: float, jenis: String, isi: Array)
 signal chat_masuk(id: String, username: String, teks: String, platform: String)  # chat ruang tersaring; username kosong berarti pesan sendiri yang diterima server
 signal chat_pemberitahuan(teks: String)
 
-const VERSI := 10               # naik dari 9: isi laga tuan rumah membawa corak bola (termasuk bola panda) supaya kedua tablet melihat bola yang sama; kedua tablet wajib versi sama
+const VERSI := 11               # naik dari 10: potret membawa cooldown powerplay kedua tim supaya tombol POWER tamu tidak tampil saat tuan rumah masih menolak; kedua tablet wajib versi sama
 const PORT := 24814             # laga
 const PORT_CARI := 24815        # pencarian ruang
 const SAPAAN := "FUTSAL-KAMPUNG-CARI"
 const JAWAB := "FUTSAL-KAMPUNG-RUANG"
-## Jenis pesan biner ruang kode. Isinya protokol mabar versi 10 yang sama:
+## Jenis pesan biner ruang kode. Isinya protokol mabar versi 11 yang sama:
 ## salam berisi versi dan tim, potret adalah bungkus tamu.gd apa adanya.
 const B_SALAM := 1
 const B_TERIMA := 2

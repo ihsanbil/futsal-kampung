@@ -155,6 +155,11 @@ func _ready() -> void:
 		label.append((c as Label).text)
 	_cek(label.any(func(t): return "Gang Fajar FC" in String(t)), "komunitas saya tidak tampil")
 	_cek(label.any(func(t): return "Universitas Arunika" in String(t)), "klub universitas fiktif tidak tampil")
+	var tombol_kom: Array = []
+	for c in app._screen.find_children("*", "Button", true, false):
+		tombol_kom.append(c)
+	_cek(tombol_kom.any(func(t): return t.text == "Sudah punya komunitas" and t.disabled),
+		"tombol gabung komunitas lain tidak mati saat sudah punya komunitas")
 	await _foto("sesudah-komunitas")
 	print("GACHA ", "OK" if gagal == 0 else "GAGAL %d" % gagal)
 	get_tree().quit(1 if gagal else 0)

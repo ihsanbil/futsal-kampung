@@ -203,7 +203,9 @@ test("leave ranked sesudah laga mulai: yang keluar kalah, lawan bebas", async ()
   const mH = (await statusAntre("ranked", h)).json;
   const wsH = await wsRuang(h, mH.roomToken);
   const wsI = await wsRuang(i, mI.roomToken);
-  await tunggu(300); // dua sisi tersambung, laga mulai
+  await tunggu(300); // dua sisi tersambung di lobi
+  wsH.send(new Uint8Array([4])); wsI.send(new Uint8Array([5]));
+  await tunggu(100); // MULAI tuan rumah + SIAP tamu: laga benar mulai
   assert.equal((await antre("casual", h)).status, 409);
   r = await antre("ranked", h, "leave");
   assert.equal(r.json.status, "keluar");

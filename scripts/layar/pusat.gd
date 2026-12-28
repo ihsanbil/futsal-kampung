@@ -166,18 +166,22 @@ func _gambar() -> void:
 
 ## Kartu masuk berurutan: memudar dan membesar halus dari tengahnya.
 func _muncul() -> void:
-	if Settings.kurangi_gerak:      # kartu langsung tampil di tempatnya
+	# HP mutu Rendah dan Kurangi gerak langsung tampil. Koleksi 40 card
+	# tidak boleh menunggu giliran animasi sampai dua detik atau membuat
+	# 40 tween menggambar ulang card vektor bersamaan di HP lemah.
+	if Settings.kurangi_gerak or Settings.grafis == 0:
 		return
 	for i in _kartu_semua.size():
 		var c: Control = _kartu_semua[i]
 		if not is_instance_valid(c):
 			continue
+		var jeda := minf(0.04 * i, 0.32)
 		c.modulate.a = 0.0
 		c.scale = Vector2(0.96, 0.96)
 		c.resized.connect(func() -> void: c.pivot_offset = c.size * 0.5)
 		var tw := c.create_tween().set_parallel(true)
-		tw.tween_property(c, "modulate:a", 1.0, 0.22).set_delay(0.05 * i)
-		tw.tween_property(c, "scale", Vector2.ONE, 0.3).set_delay(0.05 * i) \
+		tw.tween_property(c, "modulate:a", 1.0, 0.22).set_delay(jeda)
+		tw.tween_property(c, "scale", Vector2.ONE, 0.3).set_delay(jeda) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func _grid() -> GridContainer:
@@ -1330,17 +1334,18 @@ func _komunitas() -> void:
 		_judul_bagian("Buat komunitas", "bintang", UI.DAUN)
 		_isi.add_child(_form_komunitas(klub_daftar))
 	_judul_bagian("Komunitas pemain", "dunia", UI.LANGIT)
-	if daftar.is_empty():
-		_isi.add_child(_kartu("dunia", UI.LANGIT, "Belum ada komunitas",
-			"Jadi yang pertama membuat komunitas untuk kawan mabar dan jadwal main bareng."))
+	var lain: Array = daftar.filter(func(k): return not bool(k.get("anggotaSaya", false)))
+	if lain.is_empty():
+		_isi.add_child(_kartu("dunia", UI.LANGIT,
+			"Belum ada komunitas lain" if not saya.is_empty() else "Belum ada komunitas",
+			"Komunitas terbuka pemain lain akan tampil di sini." if not saya.is_empty()
+			else "Jadi yang pertama membuat komunitas untuk kawan mabar dan jadwal main bareng."))
 	else:
 		var g := _grid()
-		for k in daftar:
-			if bool(k.get("anggotaSaya", false)):
-				continue
-			g.add_child(_kartu_komunitas(k, false))
+		for k in lain:
+			g.add_child(_kartu_komunitas(k, false, not saya.is_empty()))
 
-func _kartu_komunitas(k: Dictionary, milik_saya: bool) -> PanelContainer:
+func _kartu_komunitas(k: Dictionary, milik_saya: bool, sudah_punya := false) -> PanelContainer:
 	var klub: Dictionary = k.get("klub", {}) if k.get("klub", {}) is Dictionary else {}
 	var id_kom := String(k.get("id", ""))
 	var peran := String(k.get("peranSaya", ""))
@@ -1358,22 +1363,36 @@ func _kartu_komunitas(k: Dictionary, milik_saya: bool) -> PanelContainer:
 		"progres": Vector2(int(k.get("jumlahAnggota", 0)), int(k.get("batasAnggota", 30))),
 		"progres_teks": "Terbuka" if bool(k.get("terbuka", true)) else "Tertutup"}
 	if milik_saya:
+		var semua_anggota: Array = k.get("anggota", [])
 		var nama_anggota: Array = []
-		for a in k.get("anggota", []):
+		for a in semua_anggota.slice(0, 12):
 			nama_anggota.append("%s (%s%s)" % [String(a.get("username", "")),
 				String(a.get("peran", "anggota")),
 				", online" if bool(a.get("online", false)) else ""])
 		isi_teks += "\nAnggota: " + ", ".join(nama_anggota)
+		if semua_anggota.size() > 12:
+			isi_teks += ", dan %d kawan lain" % (semua_anggota.size() - 12)
 		opsi["tombol"] = "Keluar komunitas"
 		opsi["warna_tombol"] = UI.CABAI
 		opsi["tekan"] = func() -> void: _aksi_komunitas("keluar", id_kom)
 	else:
-		opsi["tombol"] = "Gabung" if bool(k.get("terbuka", true)) else "Tertutup"
-		opsi["mati"] = not bool(k.get("terbuka", true))
+		var penuh := int(k.get("jumlahAnggota", 0)) >= int(k.get("batasAnggota", 30))
+		opsi["tombol"] = "Sudah punya komunitas" if sudah_punya else \
+			"Penuh" if penuh else "Gabung" if bool(k.get("terbuka", true)) else "Tertutup"
+		opsi["mati"] = sudah_punya or penuh or not bool(k.get("terbuka", true))
 		opsi["warna_tombol"] = UI.DAUN
 		opsi["tekan"] = func() -> void: _aksi_komunitas("gabung", id_kom)
 	var kartu := _kartu("teman", UI.DAUN if milik_saya else UI.LANGIT,
 		String(k.get("nama", "Komunitas")), isi_teks, opsi)
+	if milik_saya and peran == "ketua":
+		var v_atur := kartu.get_child(0) as VBoxContainer
+		var b_atur := UI.button("Tutup gabung" if bool(k.get("terbuka", true)) else "Buka gabung",
+			Color.WHITE, Vector2(190, 50), 17)
+		b_atur.pressed.connect(func() -> void: _atur_komunitas(id_kom, not bool(k.get("terbuka", true))))
+		var baris_atur := baris(0)
+		baris_atur.alignment = BoxContainer.ALIGNMENT_END
+		baris_atur.add_child(b_atur)
+		v_atur.add_child(baris_atur)
 	if milik_saya and peran in ["ketua", "wakil"]:
 		var v := kartu.get_child(0) as VBoxContainer
 		var e := LineEdit.new()
@@ -1457,6 +1476,18 @@ func _buat_komunitas(nama: String, deskripsi: String, klub_id: String, terbuka: 
 		return
 	app.toast("Komunitas dibuat, selamat datang ketua" if bool(r.get("ok", false))
 		else Online.pesan_galat(String(r.get("error", ""))))
+	if bool(r.get("ok", false)):
+		_muat()
+
+func _atur_komunitas(id_kom: String, terbuka: bool) -> void:
+	if not _mulai_aksi():
+		return
+	var r := await Online.atur_komunitas(id_kom, terbuka)
+	_aksi_sibuk = false
+	if not is_instance_valid(self):
+		return
+	app.toast("Komunitas dibuka untuk gabung" if terbuka else "Komunitas ditutup untuk gabung baru"
+		if bool(r.get("ok", false)) else Online.pesan_galat(String(r.get("error", ""))))
 	if bool(r.get("ok", false)):
 		_muat()
 

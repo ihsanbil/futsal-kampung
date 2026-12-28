@@ -32,6 +32,7 @@ var _n := 0
 var _buruk := 0       # bingkai jauh lebih lama dari target dalam jendela ukur
 var _awal := 0.0          # lama bingkai sebelum ketajaman mulai diturunkan
 var _mentok := false      # mengecilkan gambar tidak menolong: yang berat prosesornya, jadi ketajamannya dikembalikan
+var _mentok_calun := 0    # jendela buruk CPU berturut turut sebelum resolusi dikunci penuh
 var _lega := 0            # sudah berapa kali berturut-turut lancar
 var _baru_naik := 0
 var _batas_naik := 0
@@ -189,22 +190,33 @@ func nilai(rata: float, ms_gpu: float, bagian_buruk := 0.0) -> void:
 		_sabar = mini(_sabar * 2, 320)
 		_pijak(langkah_ke + 1)
 		return
-	if langkah_ke >= tangga.size() - 1:
-		return
 	# Lag berat (di bawah kira kira 41 fps pada target 60) turun dua
 	# anak tangga sekaligus. Satu langkah per jendela ukur membuat
 	# pemain menunggu belasan detik sebelum terasa ringan.
 	var lompat := 2 if rata > 1.45 / tuju else 1
-	if _awal <= 0.0 and tangga[langkah_ke + 1][0] < tangga[langkah_ke][0]:
+	if _awal <= 0.0 and langkah_ke + 1 < tangga.size() and tangga[langkah_ke + 1][0] < tangga[langkah_ke][0]:
 		_awal = rata
 	# layar menunggu ketukannya, jadi fps baru naik sesudah gambarnya cukup ringan: tanpa ukuran, dinilai di anak tangga akhir
-	if ms_gpu > 0.0:
-		_mentok = _mentok or ms_gpu < 550.0 / tuju
+	# Satu sampel GPU ringan tidak mengunci resolusi penuh selaga.
+	# Wajib tiga jendela buruk berturut turut dengan GPU santai, dan
+	# kunci lepas lagi bila GPU terbukti berat.
+	if ms_gpu > 800.0 / tuju:
+		_mentok = false
+		_mentok_calun = 0
+	elif ms_gpu > 0.0 and ms_gpu < 550.0 / tuju:
+		_mentok_calun += 1
+		if _mentok_calun >= 3:
+			_mentok = true
 	elif langkah_ke >= tangga.size() - 2 and rata > _awal * 0.93:
-		_mentok = true
+		_mentok_calun += 1
+		if _mentok_calun >= 3:
+			_mentok = true
+	else:
+		_mentok_calun = 0
 	_pijak(mini(langkah_ke + lompat, tangga.size() - 1))
 
 func _lancar(ms_gpu: float, tuju: float) -> void:
+	_mentok_calun = 0
 	_lega += 1
 	if _baru_naik > 0:
 		_baru_naik = maxi(0, _baru_naik - 1)

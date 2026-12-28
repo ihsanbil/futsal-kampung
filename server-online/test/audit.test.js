@@ -104,7 +104,9 @@ test("logout di tengah laga ranked yang sudah mulai tetap kalah", async () => {
   const m1 = r.json;
   const ws1 = await wsRoom(t1, m1.roomToken);
   const ws2 = await wsRoom(t2, m2.roomToken);
-  await tunggu(300); // dua duanya tersambung, laga mulai
+  await tunggu(300); // dua duanya tersambung di lobi
+  ws1.send(new Uint8Array([4])); ws2.send(new Uint8Array([5]));
+  await tunggu(100); // MULAI + SIAP: laga benar mulai
   // Antre mode lain di tengah laga ditolak.
   r = await api("/v1/casual/queue", { method: "POST", token: t1, body: {} });
   assert.equal(r.status, 409);

@@ -1636,6 +1636,11 @@ func _give(p) -> void:
 		latihan.dapat(p)
 
 func _keeper_hold(gk) -> void:
+	# Tangan kiper hanya sah di kotak sendiri. Kiper powerplay di luar
+	# kotak mengontrol bola dengan kaki seperti pemain biasa.
+	if not in_area(ball.global_position, gk.team):
+		_give(gk)
+		return
 	_jejak_tim = gk.team
 	_jejak.clear()
 	_menang_t = _t

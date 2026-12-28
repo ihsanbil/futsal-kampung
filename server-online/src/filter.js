@@ -43,6 +43,12 @@ const FRASA_BERAT = [
   ["menyamar", /\b(saya|aku|gue|gw)\s+(ini\s+)?(admin|moderator|pengelola|dari\s+haq\s*studio)\b/],
   ["menyamar", /\b(admin|moderator)\s+resmi\b/],
   ["menyamar", /\b(minta|kirim|kasih|beri|sebutkan)\s+(pin|kata\s+sandi|password|kode\s+verifikasi)\b/],
+  // Grooming dan ajakan rahasia dari orang tua.
+  ["grooming", /\b(kirim|minta|tunjuk|foto|selfie)\b.*\b(foto|gambar|wajah|badan)\b/],
+  ["grooming", /\b(jangan|tidak usah|gak usah)\s+(bilang|kasih tahu|cerita)\s+(ke\s+)?(orang tua|ortu|ibu|ayah|mama|papa)\b/],
+  ["grooming", /\b(ketemuan|ketemu|jumpa|main ke rumah|datang ke rumah)\b/],
+  ["grooming", /\b(umur|usia|kelas)\s+(kamu|kau|lu|lo)\s+(berapa|apa)\b/],
+  ["grooming", /\b(kamu|kau|lu|lo)\s+(umur|usia|kelas)\s+(berapa|apa)\b/],
 ];
 const FRASA_DILARANG = [
   // Jual beli akun atau koin.

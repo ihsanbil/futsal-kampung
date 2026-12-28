@@ -318,6 +318,16 @@ static func pesan_galat(kode: String) -> String:
 			return "Kamu bukan anggota komunitas itu."
 		"bukan_pengurus_komunitas":
 			return "Hanya ketua atau wakil yang bisa menulis papan pengumuman."
+		"aturan_chat_belum_disetujui":
+			return "Setujui aturan chat dulu untuk membuat komunitas atau menulis papan."
+		"chat_dibisukan":
+			return "Akunmu sedang dibisu, jadi belum bisa menulis di komunitas."
+		"chat_dibatasi":
+			return "Akunmu sedang dibatasi dari chat dan komunitas karena pelanggaran aturan."
+		"komunitas_diblokir":
+			return "Tidak bisa gabung komunitas itu karena ada blokir antara kamu dan anggotanya."
+		"pengumuman_terlalu_cepat":
+			return "Pengumuman baru bisa dikirim lagi sesudah satu menit."
 		"save_belum_ada":
 			return "Save online belum ada. Main sebentar lalu coba lagi, progresmu akan tersinkron otomatis."
 		"saldo_penuh":
@@ -1067,11 +1077,22 @@ func keluar_komunitas(id_kom: String) -> Dictionary:
 	return await _minta(HTTPClient.METHOD_POST, "/v1/komunitas/keluar", {"id": id_kom}, true)
 func papan_komunitas(id_kom: String, isi: String) -> Dictionary:
 	return await _minta(HTTPClient.METHOD_POST, "/v1/komunitas/papan", {"id": id_kom, "isi": isi}, true)
+func atur_komunitas(id_kom: String, terbuka: bool) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/komunitas/atur",
+		{"id": id_kom, "terbuka": terbuka}, true)
 func lapor_komunitas(id_kom: String) -> Dictionary:
 	return await _minta(HTTPClient.METHOD_POST, "/v1/komunitas/lapor",
 		{"id": id_kom, "alasan": "Laporan dari pemain di game"}, true)
+var _spin_terakhir := ""
 func putar_gacha() -> Dictionary:
-	var r := await _minta(HTTPClient.METHOD_POST, "/v1/gacha/spin", {}, true)
+	# Id permintaan sama untuk satu ketukan: ulangan sesudah respons
+	# hilang mengembalikan hasil yang sama, bukan memotong koin lagi.
+	_spin_terakhir = "%d-%d" % [Time.get_ticks_msec(), randi()]
+	var r := await _minta(HTTPClient.METHOD_POST, "/v1/gacha/spin",
+		{"idPermintaan": _spin_terakhir}, true)
+	if not bool(r.get("ok", false)) and String(r.get("error", "")) == "jaringan":
+		r = await _minta(HTTPClient.METHOD_POST, "/v1/gacha/spin",
+			{"idPermintaan": _spin_terakhir}, true)
 	if bool(r.get("ok", false)) and r["data"].has("saldoKoin"):
 		Data.koin = int(r["data"]["saldoKoin"])
 		catat_versi_save(int(r["data"].get("saveVersion", base_version)))

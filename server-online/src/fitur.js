@@ -5,7 +5,7 @@
 // lewat klien pemain. Email pemain tidak dikirim ke pemain lain dan
 // tidak tampil utuh di panel admin.
 import { randomBytes } from "node:crypto";
-import { saringChat } from "./filter.js";
+import { saringChat, bentukPadat } from "./filter.js";
 
 const idBaru = () => randomBytes(8).toString("hex");
 const teks = (v, maks) => typeof v === "string" ? v.trim().slice(0, maks) : "";
@@ -299,7 +299,7 @@ const JALUR_FITUR = new Set([
   "/v1/season", "/v1/season/claim", "/v1/account/data-export",
   "/v1/account/username", "/v1/komunitas", "/v1/komunitas/buat",
   "/v1/komunitas/gabung", "/v1/komunitas/keluar", "/v1/komunitas/papan",
-  "/v1/komunitas/lapor",
+  "/v1/komunitas/lapor", "/v1/komunitas/atur",
 ]);
 // GET yang hanya membaca. Daftar turnamen dan gambaran admin tidak
 // termasuk: keduanya menyiapkan bagan turnamen yang bisa menulis.
@@ -389,10 +389,15 @@ async function tanganiFiturDalam(ctx, req, res, url) {
       // bukti kecurangan: pemain sah bisa punya PC dan HP.
       const platformBerubah = (await store.listFeatures(
         "platform_flag", null, 50)).map((r) => r.data);
+      const komunitasAdmin = (await store.listFeatures("community", null, 50))
+        .map((r) => bentukKomunitasAdmin(r.data));
+      const laporanKomunitas = (await store.listFeatures("community_report", null, 100))
+        .map((r) => r.data).sort((a, b) => (b.waktu || 0) - (a.waktu || 0));
       return send(res, 200, { ok: true, pemainOnline: pemainOnline(),
         gmAkun: await diagnosisGm(true),
         akunTerdaftar: await store.countAccounts(), leaderboard: papan,
-        riwayat, platformBerubah, musim: await musimKini(store, kini),
+        riwayat, platformBerubah, komunitas: komunitasAdmin, laporanKomunitas,
+        musim: await musimKini(store, kini),
         turnamen: await daftarTurnamen(store, kini), event: await daftarEvent(store, kini), gacha: await gachaKini(store),
         misi: await misiKini(store) });
     }
@@ -478,9 +483,17 @@ async function tanganiFiturDalam(ctx, req, res, url) {
       return send(res, 200, { ok: true });
     }
     if (method === "POST" && path === "/v1/admin/game/gacha") {
-      const g = gachaSaring(b);
+      // Panel hanya mengubah harga, pity, peluang, jadwal. Isi pool
+      // 40 card tidak dikirim ulang melewati batas body admin.
+      const kiniGacha = await gachaKini(store);
+      const g = gachaSaring({ ...kiniGacha, ...b,
+        isi: Array.isArray(b.isi) ? b.isi : kiniGacha.isi });
       await store.putFeature({ kind: "gacha", id: "kini", accountId: null, data: g, updatedAt: kini });
       return send(res, 200, { ok: true, gacha: g });
+    }
+    if (method === "POST" && path === "/v1/admin/game/community/delete") {
+      await store.deleteFeature("community", teks(b.id, 60));
+      return send(res, 200, { ok: true });
     }
     if (method === "POST" && path === "/v1/admin/game/reward") {
       const username = bersihUsername(teks(b.username, 30));
@@ -640,6 +653,13 @@ async function tanganiFiturDalam(ctx, req, res, url) {
       ...(gmSaya ? { gm: true } : {}) });
   }
   if (method === "POST" && path === "/v1/gacha/spin") {
+    const bSpin = await readBody(req, 4096);
+    const idPermintaan = teks(bSpin.idPermintaan, 80);
+    const kunciSpin = idPermintaan ? account.id + ":" + idPermintaan : "";
+    if (kunciSpin) {
+      const lama = await store.getFeature("gacha_spin", kunciSpin);
+      if (lama) return send(res, 200, lama.data);
+    }
     const g = await gachaKini(store);
     if (kini < g.mulai || kini >= g.selesai)
       return fail(res, 409, "gacha_tutup", { mulai: g.mulai, selesai: g.selesai });
@@ -669,8 +689,11 @@ async function tanganiFiturDalam(ctx, req, res, url) {
         g.harga - (hasil.kembaliKoin || 0), kini, 10_000_000, gmSaya).catch(() => null);
       throw e;
     }
-    return send(res, 200, { ok: true, ...hasil, harga: g.harga, pity: stBaru.pity,
-      koleksi: stBaru.koleksi, saldoKoin: saldo.koin, saveVersion: saldo.version });
+    const jawabanSpin = { ok: true, ...hasil, harga: g.harga, pity: stBaru.pity,
+      koleksi: stBaru.koleksi, saldoKoin: saldo.koin, saveVersion: saldo.version };
+    if (kunciSpin) await store.putFeature({ kind: "gacha_spin", id: kunciSpin,
+      accountId: account.id, data: jawabanSpin, updatedAt: kini });
+    return send(res, 200, jawabanSpin);
   }
 
   if (method === "GET" && path === "/v1/komunitas") {
@@ -681,16 +704,26 @@ async function tanganiFiturDalam(ctx, req, res, url) {
   }
   if (method === "POST" && path.startsWith("/v1/komunitas")) {
     const b = await readBody(req, 4096);
+    const penjagaTulis = () => {
+      if ((account.chatRulesVersion || 0) < (cfg.chatRulesVersion || 1))
+        return fail(res, 403, "aturan_chat_belum_disetujui");
+      if (account.chatRestrictedUntil && account.chatRestrictedUntil > kini)
+        return fail(res, 403, "chat_dibatasi");
+      if (account.mutedUntil && account.mutedUntil > kini)
+        return fail(res, 403, "chat_dibisukan");
+      return null;
+    };
     if (path === "/v1/komunitas/buat") {
+      const ditahan = penjagaTulis(); if (ditahan) return ditahan;
       if (await komunitasSaya(store, account.id))
         return fail(res, 409, "sudah_komunitas");
       const nama = teks(b.nama, 32), deskripsi = teks(b.deskripsi, 160);
       if (nama.length < 3 || !saringChat(nama).ok ||
           (deskripsi && !saringChat(deskripsi).ok) ||
-          /haq\s*studio|admin|moderator/i.test(nama))
+          /haqstudio|admin|moderator/.test(bentukPadat(nama + " " + deskripsi)))
         return fail(res, 422, "nama_komunitas_tidak_sah");
       const semua = await store.listFeatures("community");
-      if (semua.some((r) => String(r.data.nama || "").toLowerCase() === nama.toLowerCase()))
+      if (semua.some((r) => bentukPadat(r.data.nama || "") === bentukPadat(nama)))
         return fail(res, 409, "nama_komunitas_dipakai");
       const klub = KLUB_UNIVERSITAS.find((k) => k.id === b.klubId) || KLUB_UNIVERSITAS[0];
       const data = { id: "kom-" + idBaru(), nama, deskripsi,
@@ -699,7 +732,7 @@ async function tanganiFiturDalam(ctx, req, res, url) {
         dibuatPada: kini, papan: [],
         anggota: [{ id: account.id, username: account.username, peran: "ketua", masuk: kini }] };
       await store.putFeature({ kind: "community", id: data.id,
-        accountId: account.id, data, updatedAt: kini });
+        accountId: null, data, updatedAt: kini });
       return send(res, 200, { ok: true, komunitas: bentukKomunitas(data, account, platformAkun) });
     }
     const row = await store.getFeature("community", teks(b.id, 60));
@@ -713,6 +746,11 @@ async function tanganiFiturDalam(ctx, req, res, url) {
       if (await komunitasSaya(store, account.id)) return fail(res, 409, "sudah_komunitas");
       if (!k.terbuka) return fail(res, 403, "komunitas_tertutup");
       if (k.anggota.length >= BATAS_ANGGOTA_KOMUNITAS) return fail(res, 409, "komunitas_penuh");
+      if (store.isBlockedEither) {
+        for (const a of k.anggota)
+          if (await store.isBlockedEither(account.id, a.id))
+            return fail(res, 403, "komunitas_diblokir");
+      }
       k.anggota.push({ id: account.id, username: account.username, peran: "anggota", masuk: kini });
     } else if (path === "/v1/komunitas/keluar") {
       if (!anggotaSaya) return fail(res, 403, "bukan_anggota_komunitas");
@@ -726,20 +764,44 @@ async function tanganiFiturDalam(ctx, req, res, url) {
         penerus.peran = "ketua";
       }
     } else if (path === "/v1/komunitas/papan") {
+      const ditahan = penjagaTulis(); if (ditahan) return ditahan;
       if (!anggotaSaya || !["ketua", "wakil"].includes(anggotaSaya.peran))
         return fail(res, 403, "bukan_pengurus_komunitas");
       const isi = teks(b.isi, 240);
       if (!isi || !saringChat(isi).ok) return fail(res, 422, "pengumuman_ditahan");
+      if (k.papan[0]?.username === account.username &&
+          kini - Number(k.papan[0].waktu || 0) < 60_000)
+        return fail(res, 429, "pengumuman_terlalu_cepat");
       k.papan = [{ username: account.username, isi, waktu: kini }, ...k.papan].slice(0, 20);
+    } else if (path === "/v1/komunitas/atur") {
+      if (!anggotaSaya || anggotaSaya.peran !== "ketua")
+        return fail(res, 403, "bukan_pengurus_komunitas");
+      if (typeof b.terbuka === "boolean") k.terbuka = b.terbuka;
+      if (b.wakil) {
+        const target = k.anggota.find((a) => a.username === teks(b.wakil, 30));
+        if (!target || target.id === account.id)
+          return fail(res, 404, "anggota_tidak_ditemukan");
+        for (const a of k.anggota) if (a.peran === "wakil") a.peran = "anggota";
+        target.peran = "wakil";
+      }
+      if (b.keluarkan) {
+        const target = k.anggota.find((a) => a.username === teks(b.keluarkan, 30));
+        if (!target || target.id === account.id)
+          return fail(res, 404, "anggota_tidak_ditemukan");
+        k.anggota = k.anggota.filter((a) => a.id !== target.id);
+      }
     } else if (path === "/v1/komunitas/lapor") {
       const alasan = teks(b.alasan, 160);
-      await store.putFeature({ kind: "community_report", id: idBaru(),
+      // Satu laporan aktif per pelapor dan komunitas: ketuk berulang
+      // memperbarui laporan yang sama, bukan memenuhi penyimpanan.
+      await store.putFeature({ kind: "community_report",
+        id: account.id + ":" + k.id,
         accountId: account.id, updatedAt: kini,
         data: { komunitasId: k.id, nama: k.nama, pelapor: account.username,
           alasan: saringChat(alasan).ok ? alasan : "Laporan komunitas", waktu: kini } });
       return send(res, 200, { ok: true });
     } else return fail(res, 404, "tidak_ditemukan");
-    await store.putFeature({ ...row, data: k, updatedAt: kini });
+    await store.putFeature({ ...row, accountId: null, data: k, updatedAt: kini });
     return send(res, 200, { ok: true, komunitas: bentukKomunitas(k, account, platformAkun) });
   }
   if (method === "GET" && path === "/v1/events")
@@ -1119,9 +1181,22 @@ function bentukKomunitas(k, account, platformAkun) {
     klub: klubDari(k.klubId), perisai: k.perisai || "bintang",
     jumlahAnggota: anggota.length, batasAnggota: BATAS_ANGGOTA_KOMUNITAS,
     anggotaSaya: !!saya, peranSaya: saya?.peran || "",
-    anggota: anggota.map((a) => ({ username: a.username, peran: a.peran,
+    // Daftar anggota, status online, platform, dan papan hanya untuk
+    // anggota. Pemain luar cukup melihat nama, klub, dan jumlahnya,
+    // supaya komunitas anak tidak jadi daftar target orang asing.
+    anggota: saya ? anggota.map((a) => ({ username: a.username, peran: a.peran,
       online: platformAkun ? !!platformAkun(a.id) : false,
-      platform: platformAkun ? platformAkun(a.id) : null })),
+      platform: platformAkun ? platformAkun(a.id) : null })) : [],
+    papan: saya ? (Array.isArray(k.papan) ? k.papan : []).slice(0, 20) : [],
+    dibuatPada: k.dibuatPada || 0 };
+}
+function bentukKomunitasAdmin(k) {
+  const anggota = Array.isArray(k.anggota) ? k.anggota : [];
+  return { id: k.id, nama: k.nama, deskripsi: k.deskripsi || "",
+    terbuka: k.terbuka !== false, klub: klubDari(k.klubId),
+    jumlahAnggota: anggota.length, batasAnggota: BATAS_ANGGOTA_KOMUNITAS,
+    ketua: anggota.find((a) => a.peran === "ketua")?.username || "",
+    anggota: anggota.map((a) => ({ username: a.username, peran: a.peran })),
     papan: (Array.isArray(k.papan) ? k.papan : []).slice(0, 20),
     dibuatPada: k.dibuatPada || 0 };
 }
@@ -1131,11 +1206,20 @@ async function komunitasSaya(store, accountId) {
   return null;
 }
 async function daftarKomunitas(store, account, platformAkun) {
-  return (await store.listFeatures("community"))
-    .map((r) => bentukKomunitas(r.data, account, platformAkun))
-    .sort((a, b) => Number(b.anggotaSaya) - Number(a.anggotaSaya) ||
-      b.jumlahAnggota - a.jumlahAnggota || a.nama.localeCompare(b.nama))
-    .slice(0, 50);
+  // Urutkan data mentah lalu potong sebelum membentuk jawaban, supaya
+  // komunitas ke-51 dan seterusnya tidak ikut diproses tiap tab dibuka.
+  const baris = await store.listFeatures("community");
+  // Migrasi baris lama: komunitas bukan milik akun pembuat, supaya
+  // hapus akun pembuat tidak menghapus komunitas anggota tersisa.
+  for (const r of baris) if (r.accountId)
+    await store.putFeature({ ...r, accountId: null });
+  const mentah = baris.map((r) => r.data);
+  const milikSaya = (k) => (k.anggota || []).some((a) => a.id === account.id);
+  mentah.sort((a, b) => Number(milikSaya(b)) - Number(milikSaya(a)) ||
+    (b.anggota || []).length - (a.anggota || []).length ||
+    String(a.nama || "").localeCompare(String(b.nama || "")));
+  return mentah.slice(0, 50)
+    .map((k) => bentukKomunitas(k, account, platformAkun));
 }
 
 function gachaSaring(b) {
@@ -1172,6 +1256,9 @@ function gachaSaring(b) {
   // peluang simpanan admin tetap dipakai.
   if (!isi.some((x) => x.rating > 0) || !isi.some((x) => x.seri))
     isi.splice(0, isi.length, ...d.isi);
+  else if (isi.some((x) => x.seri !== "Legenda Gang: Pahlawan" ||
+      !KLUB_UNIVERSITAS.some((k) => k.id === x.klubId) || !x.nilai || !x.kisah))
+    return d;
   // Tingkat berpeluang wajib punya isi, dan pity wajib punya tujuan
   // epik atau legenda. Tanpa itu putaran memberi barang tingkat lain
   // diam diam. Id isi kembar dibuang supaya koleksi tidak ambigu.
@@ -1189,9 +1276,26 @@ async function gachaKini(store) {
   const row = await store.getFeature("gacha", "kini");
   return row ? gachaSaring(row.data) : gachaBawaan();
 }
+const PETA_CARD_LAMA = {
+  "arka-wisesa": "dipo-wira", "damar-langit": "kartika-rara",
+  "bimo-raksa": "karna-bima", "cakra-nara": "pena-merdeka",
+  "galih-panca": "gerbang-fajar", "laras-wening": "laras-arunika",
+  "fajar-utomo": "fajar-larik", "nadia-larik": "nadia-lentera",
+  "rizal-mahesa": "rizal-gerbang", "putra-angkasa": "putra-cakrawala",
+  "intan-permata": "intan-kirana", "dewa-saputra": "dewa-bintang",
+  "dedi-arun": "dedi-arunika", "agus-bima": "agus-wira",
+  "andi-kirana": "andi-kirana" };
 async function gachaState(store, accountId) {
   const row = await store.getFeature("gacha_state", accountId);
-  return row ? row.data : { pity: 0, koleksi: [] };
+  if (!row) return { pity: 0, koleksi: [] };
+  const st = row.data;
+  const lama = Array.isArray(st.koleksi) ? st.koleksi : [];
+  const baru = [...new Set(lama.map((id) => PETA_CARD_LAMA[id] || id))];
+  if (JSON.stringify(baru) !== JSON.stringify(lama)) {
+    st.koleksi = baru;
+    await store.putFeature({ ...row, data: st, updatedAt: Date.now() });
+  }
+  return st;
 }
 export function putarGacha(g, st, acak) {
   st.pity = (st.pity || 0) + 1;

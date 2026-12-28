@@ -366,7 +366,7 @@
     game() {
       if (!game) return `<section><h1>Game</h1><p>${aman(gameGalat || 'Memuat kendali game...')}</p><button class="utama" data-game="segar">Coba lagi</button></section>`;
       // daftar yang tidak dikirim server jangan membuat tab ini macet di "Memuat"
-      for (const k of ['papanMobile', 'papanPc', 'laporan', 'turnamen', 'event', 'riwayat', 'misi']) if (!Array.isArray(game[k])) game[k] = [];
+      for (const k of ['papanMobile', 'papanPc', 'laporan', 'turnamen', 'event', 'riwayat', 'misi', 'komunitas', 'laporanKomunitas']) if (!Array.isArray(game[k])) game[k] = [];
       game.musim ??= { nama: '', mulai: Date.now(), selesai: Date.now(), hadiah: {} };
       game.musim.hadiah ??= {};
       const papan = (judul, isi) => `<div><h3>${judul}</h3>${isi.length ? `<ol>${isi.map((x, i) => `<li>${i + 1}. ${aman(x.username)} ${aman(x.tingkat)} ${aman(x.poin)} poin</li>`).join('')}</ol>` : '<p>Belum ada.</p>'}</div>`;
@@ -378,6 +378,8 @@
         <h2>Akun GM</h2>${(game.gmAkun || []).length ? `<ul>${game.gmAkun.map((g) => g.ada ? `<li><b>${aman(g.username)}</b> level ${aman(g.level ?? '-')} koin server ${aman(g.koin ?? '-')} versi save ${aman(g.saveVersion)} tim ${aman(g.tim || '-')} <button data-game="paksa-gm" data-nama="${aman(g.username)}">Paksa koin penuh</button></li>` : `<li><b>${aman(g.username)}</b> akun tidak ditemukan di server</li>`).join('')}</ul>` : '<p>Belum ada akun GM terkonfigurasi di server.</p>'}
         <h2>Leaderboard</h2>${papan('HP', game.papanMobile)}${papan('PC', game.papanPc)}
         <h2>Laporan chat</h2>${laporanGalat ? `<p class="salah" role="alert">${aman(laporanGalat)}</p>` : ''}${game.laporan.length ? `<ul>${game.laporan.map((r) => `<li><b>${aman(r.pelapor)}</b> melaporkan <b>${aman(r.terlapor)}</b>: ${aman(r.teks)} <small>${aman(r.ruang)} ${tanggal(r.waktu)}</small> ${r.dibisuSampai && r.dibisuSampai > Date.now() ? `<small>Dibisu sampai ${tanggal(r.dibisuSampai)}</small> <button data-game="buka-bisu" data-nama="${aman(r.terlapor)}">Buka bisu</button>` : `<button data-game="bisu" data-nama="${aman(r.terlapor)}">Bisu 24 jam</button>`}</li>`).join('')}</ul>` : '<p>Belum ada laporan.</p>'}
+        <h2>Komunitas pemain</h2>${game.komunitas.length ? `<ul>${game.komunitas.map((k) => `<li><b>${aman(k.nama)}</b> ${aman(k.klub?.nama || '')}, ${aman(k.jumlahAnggota)}/${aman(k.batasAnggota)} anggota, ketua ${aman(k.ketua || '-')}, ${k.terbuka ? 'terbuka' : 'tertutup'}${k.deskripsi ? `<br>${aman(k.deskripsi)}` : ''}${k.papan?.length ? `<br>Papan: ${aman(k.papan[0].isi)}` : ''} <button data-game="hapus-komunitas" data-id="${aman(k.id)}">Hapus komunitas</button></li>`).join('')}</ul>` : '<p>Belum ada komunitas.</p>'}
+        <h2>Laporan komunitas</h2>${game.laporanKomunitas.length ? `<ul>${game.laporanKomunitas.map((r) => `<li><b>${aman(r.pelapor)}</b> melaporkan <b>${aman(r.nama)}</b>: ${aman(r.alasan)} <small>${tanggal(r.waktu)}</small></li>`).join('')}</ul>` : '<p>Belum ada laporan komunitas.</p>'}
         <h2>Musim ranked</h2><form id="game-musim"><div class="kolom"><label for="gm-nama">Nama musim</label><input id="gm-nama" maxlength="60" required value="${aman(game.musim.nama)}"></div>
         <div class="kolom"><label for="gm-mulai">Mulai</label><input id="gm-mulai" type="datetime-local" required value="${waktuLokal(game.musim.mulai)}"></div>
         <div class="kolom"><label for="gm-selesai">Selesai</label><input id="gm-selesai" type="datetime-local" required value="${waktuLokal(game.musim.selesai)}"></div>
@@ -497,7 +499,7 @@
     if (!b || b.getAttribute('aria-disabled')) return;
     // aksi ke server ditandai sibuk supaya klik ganda tidak mengirim dua kali;
     // klik pertama "Yakin hapus?" hanya mengganti tulisan, jadi tidak ditandai
-    const yakinDulu = (b.dataset.game === 'hapus-event' || b.dataset.game === 'hapus-turnamen') && b.dataset.yakin !== '1';
+    const yakinDulu = (b.dataset.game === 'hapus-event' || b.dataset.game === 'hapus-turnamen' || b.dataset.game === 'hapus-komunitas') && b.dataset.yakin !== '1';
     if (!yakinDulu && (b.dataset.game || b.dataset.aksi || b.dataset.donasiLagi || b.dataset.komentarLagi || b.dataset.komentar === 'sembunyi' || b.dataset.komentar === 'hapus'))
       b.setAttribute('aria-disabled', 'true');
     if (b.dataset.komentar) {
@@ -515,6 +517,7 @@
       if (b.dataset.game === 'bisu') { const r = await panggil('/game/mute', 'POST', { username: b.dataset.nama, menit: 1440 }); kabar(r.ok ? b.dataset.nama + ' dibisu 24 jam' : r.pesan, !r.ok); if (r.ok) muatGame(); }
       if (b.dataset.game === 'buka-bisu') { const r = await panggil('/game/unmute', 'POST', { username: b.dataset.nama }); kabar(r.ok ? 'Bisu ' + b.dataset.nama + ' dibuka' : r.pesan, !r.ok); if (r.ok) muatGame(); }
       if (b.dataset.game === 'hapus-event' && (b.dataset.yakin === '1' || (b.dataset.yakin = '1', b.textContent = 'Yakin hapus?', false))) { const r = await panggil('/game/event/delete', 'POST', { id: b.dataset.id }); kabar(r.ok ? 'Event dihapus' : r.pesan, !r.ok); if (r.ok) muatGame(); }
+      if (b.dataset.game === 'hapus-komunitas' && (b.dataset.yakin === '1' || (b.dataset.yakin = '1', b.textContent = 'Yakin hapus?', false))) { const r = await panggil('/game/community/delete', 'POST', { id: b.dataset.id }); kabar(r.ok ? 'Komunitas dihapus' : r.pesan, !r.ok); if (r.ok) muatGame(); }
       if (b.dataset.game === 'hapus-turnamen' && (b.dataset.yakin === '1' || (b.dataset.yakin = '1', b.textContent = 'Yakin hapus?', false))) { const r = await panggil('/game/tournament/delete', 'POST', { id: b.dataset.id }); kabar(r.ok ? 'Turnamen dihapus' : r.pesan, !r.ok); if (r.ok) muatGame(); }
       b.removeAttribute('aria-disabled');
       return;
@@ -593,7 +596,7 @@
       const mulai = $('#gg-mulai').value ? Date.parse($('#gg-mulai').value) : 0;
       const selesai = $('#gg-selesai').value ? Date.parse($('#gg-selesai').value) : 4102444800000;
       if (rentangSalah(mulai, selesai)) return;
-      const r = await panggil('/game/gacha', 'POST', { harga: Number($('#gg-harga').value), pityTarget: Number($('#gg-pity').value), peluang, isi: game.gacha?.isi, mulai, selesai });
+      const r = await panggil('/game/gacha', 'POST', { harga: Number($('#gg-harga').value), pityTarget: Number($('#gg-pity').value), peluang, mulai, selesai });
       kabar(r.ok ? 'Gacha tersimpan' : r.pesan, !r.ok); if (r.ok) muatGame();
     }
     if (e.target.id === 'game-hadiah') {

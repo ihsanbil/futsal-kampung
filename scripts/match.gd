@@ -3737,7 +3737,7 @@ func _update_markers() -> void:
 		_tanda2[1].visible = ada
 		if ada:
 			var q := _pos(orang2)
-			_tanda2[0].global_position = q + Vector3(0, 2.25 + 0.07 * sin(_t * 5.0 + 1.5), 0)
+			_tanda2[0].global_position = q + Vector3(0, 2.25 + (0.0 if Settings.kurangi_gerak else 0.07 * sin(_t * 5.0 + 1.5)), 0)
 			_tanda2[1].global_position = q + Vector3(0, 0.05, 0)
 	target_ring.visible = mode == "oper" and oper_target != null and state != "end"
 	if target_ring.visible:

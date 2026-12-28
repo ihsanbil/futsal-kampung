@@ -239,16 +239,31 @@ static func tulis(parent: Node, t: String, pos: Vector3, tinggi: float, w: Color
 
 ## Seberapa ramai penonton: 0 tenang, 1 melompat semua.
 ## Lampu sorot berkedip pelan (sekitar dua kali per detik, supaya aman di mata) saat gol.
+## Kurangi gerak: lampu tetap menyala diam di tenaga normalnya, kedip yang
+## sedang jalan pun dihentikan dan tenaganya dikembalikan.
 static func kedip(root: Node3D) -> void:
 	for l in root.get_tree().get_nodes_in_group("lampu_sorot"):
+		if Settings.kurangi_gerak:
+			if l.has_meta("kedip"):
+				(l.get_meta("kedip_tween") as Tween).kill()
+				l.light_energy = l.get_meta("kedip_awal")
+				l.remove_meta("kedip")
+				l.remove_meta("kedip_tween")
+				l.remove_meta("kedip_awal")
+			continue
 		if l.has_meta("kedip"):
 			continue
 		var e: float = l.light_energy
 		l.set_meta("kedip", true)
+		l.set_meta("kedip_awal", e)
 		var tw: Tween = l.create_tween()
+		l.set_meta("kedip_tween", tw)
 		for x in [0.6, 1.2, 0.6, 1.2, 0.6, 1.0]:
 			tw.tween_property(l, "light_energy", e * x, 0.24).set_trans(Tween.TRANS_SINE)
-		tw.tween_callback(l.remove_meta.bind("kedip"))
+		tw.tween_callback(func() -> void:
+			l.remove_meta("kedip")
+			l.remove_meta("kedip_tween")
+			l.remove_meta("kedip_awal"))
 
 static func set_riuh(n: float) -> void:
 	for wm in _warga_mat:

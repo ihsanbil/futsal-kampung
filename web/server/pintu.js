@@ -15,7 +15,9 @@ const tokenDari = (req) => new RegExp(`(?:^|;\\s*)${KUE}=([\\w-]{43})(?:;|$)`).e
 const tanpaSandi = (env) => ((env.ADMIN_SANDI ?? '').length >= MINIMAL ? null : jawab(503, { sebab: 'sandi', pesan: 'Sandi admin belum dipasang di Cloudflare' }));
 
 export const asalSama = (req) => {
-  try { return new URL(req.headers.get('origin')).host === new URL(req.url).host; } catch { return false; }
+  // Asal sama berarti skema, host, dan port persis sama; http di host
+  // yang sama bukan asal yang sama dengan halaman https.
+  try { return new URL(req.headers.get('origin')).origin === new URL(req.url).origin; } catch { return false; }
 };
 /** Permintaan yang mengubah sesuatu harus datang dari halaman web ini sendiri. */
 export const dariSini = (req) => asalSama(req) && (req.headers.get('sec-fetch-site') ?? 'same-origin') === 'same-origin';
@@ -42,7 +44,7 @@ export async function bacaTerbatas(req, maks) {
 
 /** Isi kiriman JSON, paling besar 100 KB. */
 export async function isi(req) {
-  if (!/^application\/json\b/.test(req.headers.get('content-type') ?? '')) return null;
+  if (!/^application\/json\s*(;|$)/i.test(req.headers.get('content-type') ?? '')) return null;
   const t = await bacaTerbatas(req, 100_000);
   if (t === null) return null;
   try { const d = JSON.parse(t); return d && typeof d === 'object' ? d : null; } catch { return null; }

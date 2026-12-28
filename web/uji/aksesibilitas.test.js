@@ -168,3 +168,40 @@ test('depan: tautan lewati tidak menunjuk bagian tersembunyi', () => {
   assert.match(baca('atur.js'), /lewati'\)\.href = atur\.bagian\.penalti === false \? '#atas' : '#penalti'/);
   assert.match(baca('index.html'), /<main id="atas" tabindex="-1">/);
 });
+
+test('panel keluar membersihkan isi dan data game lama, panggilan berbatas waktu', () => {
+  const panel = baca('admin/panel.js');
+  assert.match(panel, /AbortSignal\.timeout\(20_000\)/);
+  assert.match(panel, /\$\('#isi'\)\.innerHTML = '';/);
+  assert.match(panel, /game = null; gameGalat = ''; balas = null;/);
+  assert.match(panel, /if \(tab === 'game'\) muatGame\(\);/);
+  assert.match(panel, /const kunciInput = \$\('#f-kunci'\); if \(kunciInput\) kunciInput\.value = '';/);
+  // jawaban yang datang sesudah keluar tidak boleh menggambar panel lagi
+  assert.match(panel, /if \(!r\.ok \|\| !data \|\| \$\('#panel'\)\.hidden\) return;/);
+  assert.match(panel, /if \(!data \|\| \$\('#panel'\)\.hidden\) return;\s+\/\/ keluar selagi menunggu/);
+});
+
+test('masuk dan komentar berbatas waktu, galat timeout berbahasa ramah', () => {
+  const masuk = baca('masuk/masuk.js');
+  assert.equal((masuk.match(/AbortSignal\.timeout\(20_000\)/g) ?? []).length, 2);
+  assert.match(masuk, /err\?\.name === 'TimeoutError'/);
+  assert.match(masuk, /catch \{ return false; \}/);
+  assert.match(baca('saran.js'), /AbortSignal\.timeout\(15_000\)/);
+});
+
+test('pratinjau panel tidak membuka WebSocket kedua', () => {
+  const js = baca('langsung.js');
+  assert.match(js, /const pratinjau = parent !== self/);
+  assert.match(js, /if \(pratinjau \|\| kabel \|\| document\.hidden\) return;/);
+  assert.match(js, /if \(pratinjau\) ambil\(\);/);
+});
+
+test('kurangi gerak: gerak lambat memutar ulang gocekan sekali', () => {
+  assert.match(baca('gocekan.js'), /if \(TENANG\) \{ t = 0; putaran = 0; \} mulai\(\);/);
+});
+
+test('tautan unduh hasil penalti ikut diarahkan sesudah lahir belakangan', () => {
+  const js = baca('utama.js');
+  assert.match(js, /const arah = \(\) => document\.querySelectorAll\('\[data-unduh\]'\)\.forEach/);
+  assert.ok(!js.includes('const tombol = [...document.querySelectorAll'), 'daftar tombol ditangkap sekali');
+});

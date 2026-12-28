@@ -17,22 +17,32 @@ export const BAWAAN = {
   seragam: { kaus: 'c8102e', celana: 'f4f4f4', aksen: 'f2b705', motif: 2 },
 };
 
-const kalimat = (v, maks) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f\u2028-\u202e\u2066-\u2069]+/g, ' ').trim().slice(0, maks) : '');
+// Potong per huruf utuh, bukan per satuan UTF-16: emoji di batas potong
+// tidak boleh meninggalkan separuh pasangan pengganti yang rusak.
+const potong = (s, maks) => [...s].slice(0, maks).join('');
+const kalimat = (v, maks) => (typeof v === 'string' ? potong(v.replace(/[\u0000-\u001f\u007f\u2028-\u202e\u2066-\u2069]+/g, ' ').trim(), maks) : '');
 /** Seperti kalimat, tapi ganti barisnya dipertahankan. */
-const paragraf = (v, maks) => (typeof v === 'string' ? v.split(/\r\n?|\n/).map((b) => kalimat(b, maks)).join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, maks) : '');
+const paragraf = (v, maks) => (typeof v === 'string' ? potong(v.split(/\r\n?|\n/).map((b) => kalimat(b, maks)).join('\n').replace(/\n{3,}/g, '\n\n').trim(), maks) : '');
 /** Hanya alamat https; kalau `rumah` diisi, hanya situs itu. */
 const alamat = (v, rumah) => {
   let u;
   try { u = new URL(kalimat(v, 300)); } catch { return ''; }
   if (u.protocol !== 'https:' || u.username || u.password) return '';
+  if (rumah && u.port) return '';   // situs resmi tidak memakai port lain
   return !rumah || rumah.some((r) => u.hostname === r || u.hostname.endsWith('.' + r)) ? u.href : '';
 };
 const satuDari = (v, daftar, asal) => (daftar.includes(v) ? v : asal);
 const ya = (v, asal) => (typeof v === 'boolean' ? v : asal);
+/** Kiriman panel bisa berbentuk apa saja; bagian yang bukan objek polos
+ * dianggap kosong, bukan membuat penyaringnya melempar galat 500. */
+const objek = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 
 /** Saring kiriman panel. Hasilnya selalu lengkap dan aman; `salah` berisi isian yang ditolak supaya bisa ditunjukkan di panel. */
 export function saring(k) {
-  k = k && typeof k === 'object' ? k : {};
+  k = objek(k);
+  const pengumuman = objek(k.pengumuman), update = objek(k.update),
+    bagian = objek(k.bagian), sosial = objek(k.sosial),
+    penalti = objek(k.penalti), seragam = objek(k.seragam);
   const salah = {};
   const tautan = (letak, v, rumah, pesan) => {
     const s = kalimat(v, 300), u = s ? alamat(s, rumah) : '';
@@ -40,31 +50,31 @@ export function saring(k) {
     return u;
   };
   const teks = {};
-  for (const [n, v] of Object.entries(k.teks ?? {}).slice(0, 120)) if (/^[a-z][a-z0-9-]{0,39}$/.test(n) && typeof v === 'string') teks[n] = kalimat(v, 500);
+  for (const [n, v] of Object.entries(objek(k.teks)).slice(0, 120)) if (/^[a-z][a-z0-9-]{0,39}$/.test(n) && typeof v === 'string') teks[n] = kalimat(v, 500);
 
-  const d = k.donasi ?? {};
+  const d = objek(k.donasi);
   const jumlah = Array.isArray(d.jumlah) ? [...new Set(d.jumlah.map(Number))].filter((n) => Number.isSafeInteger(n) && n >= 1000 && n <= 10_000_000).sort((a, b) => a - b).slice(0, 6) : [];
   if (Array.isArray(d.jumlah) && !jumlah.length) salah['donasi.jumlah'] = 'Isi minimal satu jumlah, dari Rp1.000 sampai Rp10.000.000.';
   const atur = {
     pengumuman: {
-      tampil: ya(k.pengumuman?.tampil, false),
-      bentuk: satuDari(k.pengumuman?.bentuk, ['modal', 'baris'], 'modal'),
-      judul: kalimat(k.pengumuman?.judul, 60),
-      teks: paragraf(k.pengumuman?.teks, 400),
-      aksi: satuDari(k.pengumuman?.aksi, ['tutup', 'unduh', 'donasi', 'tautan'], k.pengumuman?.tautan ? 'tautan' : 'tutup'),
-      tautan: tautan('pengumuman.tautan', k.pengumuman?.tautan, null, 'Tautannya harus diawali https://'),
-      tombol: kalimat(k.pengumuman?.tombol, 24),
+      tampil: ya(pengumuman.tampil, false),
+      bentuk: satuDari(pengumuman.bentuk, ['modal', 'baris'], 'modal'),
+      judul: kalimat(pengumuman.judul, 60),
+      teks: paragraf(pengumuman.teks, 400),
+      aksi: satuDari(pengumuman.aksi, ['tutup', 'unduh', 'donasi', 'tautan'], pengumuman.tautan ? 'tautan' : 'tutup'),
+      tautan: tautan('pengumuman.tautan', pengumuman.tautan, null, 'Tautannya harus diawali https://'),
+      tombol: kalimat(pengumuman.tombol, 24),
     },
     update: {
-      terbaru: kalimat(k.update?.terbaru, 24).replace(/[^0-9A-Za-z.-]/g, ''),
-      minimum: kalimat(k.update?.minimum, 24).replace(/[^0-9A-Za-z.-]/g, ''),
-      android: tautan('update.android', k.update?.android, null, 'Tautannya harus diawali https://'),
-      pc: tautan('update.pc', k.update?.pc, null, 'Tautannya harus diawali https://'),
-      catatan: paragraf(k.update?.catatan, 400),
+      terbaru: kalimat(update.terbaru, 24).replace(/[^0-9A-Za-z.-]/g, ''),
+      minimum: kalimat(update.minimum, 24).replace(/[^0-9A-Za-z.-]/g, ''),
+      android: tautan('update.android', update.android, null, 'Tautannya harus diawali https://'),
+      pc: tautan('update.pc', update.pc, null, 'Tautannya harus diawali https://'),
+      catatan: paragraf(update.catatan, 400),
     },
-    bagian: Object.fromEntries(BAGIAN.map((b) => [b, ya(k.bagian?.[b], true)])),
+    bagian: Object.fromEntries(BAGIAN.map((b) => [b, ya(bagian[b], true)])),
     teks,
-    sosial: Object.fromEntries(Object.entries(SOSIAL).map(([n, r]) => [n, k.sosial && n in k.sosial ? tautan(`sosial.${n}`, k.sosial[n], r, `Harus alamat ${r[0]}`) : BAWAAN.sosial[n]])),
+    sosial: Object.fromEntries(Object.entries(SOSIAL).map(([n, r]) => [n, n in sosial ? tautan(`sosial.${n}`, sosial[n], r, `Harus alamat ${r[0]}`) : BAWAAN.sosial[n]])),
     unduh: tautan('unduh', k.unduh, null, 'Tautannya harus diawali https://'),
     pc: ya(k.pc, true),
     hitungan: ya(k.hitungan, true),
@@ -75,10 +85,10 @@ export function saring(k) {
       baris: satuDari(d.baris, [5, 10, 20], 10),
       total: ya(d.total, true),
     },
-    penalti: { lapangan: satuDari(k.penalti?.lapangan, ['arena', 'gor', 'gang', 'gang_malam'], 'arena'), kiper: satuDari(k.penalti?.kiper, [0, 1, 2], 1) },
+    penalti: { lapangan: satuDari(penalti.lapangan, ['arena', 'gor', 'gang', 'gang_malam'], 'arena'), kiper: satuDari(penalti.kiper, [0, 1, 2], 1) },
     seragam: {
-      ...Object.fromEntries(['kaus', 'celana', 'aksen'].map((b) => [b, WARNA.test(k.seragam?.[b]) ? k.seragam[b] : BAWAAN.seragam[b]])),
-      motif: satuDari(k.seragam?.motif, [0, 1, 2, 9], 2),
+      ...Object.fromEntries(['kaus', 'celana', 'aksen'].map((b) => [b, typeof seragam[b] === 'string' && WARNA.test(seragam[b]) ? seragam[b] : BAWAAN.seragam[b]])),
+      motif: satuDari(seragam.motif, [0, 1, 2, 9], 2),
     },
   };
   const u = atur.pengumuman;

@@ -92,7 +92,7 @@
     salah.textContent = '';
     let r, d = {};
     try {
-      r = await fetch('api/komentar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nama: nama.value, isi: isi.value, jenis: form.elements.jenis.value }) });
+      r = await fetch('api/komentar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nama: nama.value, isi: isi.value, jenis: form.elements.jenis.value }), signal: AbortSignal.timeout(15_000) });
       d = await r.json();
     } catch { /* pesannya di bawah */ }
     delete form.dataset.sibuk;

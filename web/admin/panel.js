@@ -41,7 +41,10 @@
   const panggil = async (jalan, cara = 'GET', isi) => {
     let r, d = {};
     try {
-      r = await fetch('/api/admin' + jalan, { method: cara, headers: isi ? { 'Content-Type': 'application/json' } : {}, body: isi ? JSON.stringify(isi) : undefined });
+      // Batas waktu: server yang menggantung tidak boleh membuat tombol
+      // simpan/masuk/keluar macet di keadaan sibuk selamanya. Kendali game
+      // di server web sendiri berhenti di 15 detik.
+      r = await fetch('/api/admin' + jalan, { method: cara, headers: isi ? { 'Content-Type': 'application/json' } : {}, body: isi ? JSON.stringify(isi) : undefined, signal: AbortSignal.timeout(20_000) });
       d = await r.json();
     } catch { return { ok: false, status: r?.status ?? 0, pesan: 'Servernya tidak menjawab. Cek internetmu.' }; }
     if (r.status === 401 && d.sebab === 'masuk') tampilMasuk(data ? 'Sesinya habis. Masuk lagi, perubahanmu masih ada.' : '');
@@ -55,6 +58,9 @@
     $('#simpan').hidden = true;
     $$('.hanya-panel').forEach((e) => { e.hidden = true; });
     $('#masuk .salah').textContent = pesan;
+    // kunci Saweria yang belum tersimpan jangan tertinggal di DOM
+    // tersembunyi selagi form masuk tampil
+    const kunciInput = $('#f-kunci'); if (kunciInput) kunciInput.value = '';
     // sandi yang tadi ditampilkan jangan tetap terlihat di form masuk berikutnya
     const s = $('#sandi'), lihat = $('#lihat-sandi');
     s.type = 'password';
@@ -96,6 +102,12 @@
     if (!r.ok && r.sebab !== 'masuk') { kabar('Belum bisa keluar. ' + r.pesan, true); return; }
     data = null; asli = kini = null; tertunda = false;
     kabel?.close(); kabel = null;   // kabar langsung berhenti; jangan segarkan panel yang sudah keluar
+    // Isi panel (donatur, komentar, laporan game) dan pratinjaunya jangan
+    // tertinggal di DOM tersembunyi, dan tab Game jangan menampilkan data
+    // sesi lama sesudah masuk lagi.
+    $('#isi').innerHTML = '';
+    game = null; gameGalat = ''; balas = null; terbuka.clear();
+    bingkai?.remove(); bingkai = null; tutupIntip();
     tampilMasuk();
   };
 
@@ -134,6 +146,7 @@
     if (!teksSiap) kabar('Panel terbuka, tapi teks halaman belum termuat. Buka tab Halaman untuk mencoba lagi.', true);
     if (dariFormMasuk) $('nav [aria-current]')?.focus();
     dengarkan();
+    if (tab === 'game') muatGame();   // sesudah keluar-masuk, jangan tampilkan data game lama
   }
 
   // --- kabar langsung: komentar dan donasi baru muncul di panel tanpa dimuat ulang
@@ -142,7 +155,7 @@
   const segarkan = async () => {
     if (!data || $('#panel').hidden) return;
     const r = await panggil('');
-    if (!r.ok) return;
+    if (!r.ok || !data || $('#panel').hidden) return;   // keluar selagi menunggu
     for (const k of ['donasi', 'papan', 'komentar', 'jumlahKomentar', 'unduhan', 'dariWeb']) data[k] = r[k];
     if (sedangMengetik()) tertunda = true; else if (['ringkasan', 'donatur', 'komentar'].includes(tab)) gambar();
   };
@@ -165,7 +178,7 @@
     bingkai.title = 'Pratinjau web';
     $('#hp').append(bingkai);
   };
-  addEventListener('message', (e) => { if (e.origin === location.origin && e.source === bingkai?.contentWindow && e.data.siap) perbarui(); });
+  addEventListener('message', (e) => { if (e.origin === location.origin && e.source === bingkai?.contentWindow && e.data?.siap) perbarui(); });
   const tutupIntip = () => {
     document.body.classList.remove('intip');
     $('#intip').innerHTML = ikon('eye');
@@ -412,6 +425,7 @@
   };
   const muatGame = async () => {
     const [r, laporan] = await Promise.all([panggil('/game/overview'), panggil('/game/reports')]);
+    if (!data || $('#panel').hidden) return;   // keluar selagi menunggu: jangan gambar lagi
     if (r.ok) { game = { ...r, laporan: laporan.ok ? (laporan.laporan ?? laporan.reports ?? []) : [] }; gameGalat = ''; }
     else { game = null; gameGalat = r.pesan || 'Kendali game belum tersambung.'; }
     if (tab === 'game') gambar();

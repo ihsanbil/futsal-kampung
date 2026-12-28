@@ -23,8 +23,8 @@
   if (pratinjau) {
     addEventListener('message', (e) => {
       if (e.origin !== location.origin || e.source !== parent) return;
-      if (e.data.atur) terapkan(e.data);
-      const ke = e.data.ke && document.querySelector(e.data.ke);          // bukan scrollIntoView: itu ikut menggeser halaman panelnya
+      if (e.data?.atur) terapkan(e.data);
+      const ke = e.data?.ke && document.querySelector(e.data.ke);          // bukan scrollIntoView: itu ikut menggeser halaman panelnya
       if (ke) scrollTo({ top: ke.getBoundingClientRect().top + scrollY - 84 });
     });
     parent.postMessage({ siap: true }, location.origin);

@@ -49,5 +49,5 @@
   // modal dari simpanan kunjungan lalu tidak dipakai, supaya pengumuman lama tidak sempat muncul
   if (!pratinjau) document.addEventListener('atur', (e) => { const p = e.detail.atur.pengumuman; if (!e.detail.lama || p?.bentuk === 'baris') terima(p); });
   document.addEventListener('kabar', (e) => { if (!pratinjau) terima(e.detail.pengumuman); });
-  if (pratinjau) addEventListener('message', (e) => { if (e.origin === location.origin && e.source === parent && e.data.atur) { const p = e.data.atur.pengumuman; terima({ ...p, tampil: e.data.umum || (p.tampil && p.bentuk === 'baris') }); } });
+  if (pratinjau) addEventListener('message', (e) => { if (e.origin === location.origin && e.source === parent && e.data?.atur) { const p = e.data.atur.pengumuman; terima({ ...p, tampil: e.data.umum || (p.tampil && p.bentuk === 'baris') }); } });
 }

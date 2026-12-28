@@ -29,9 +29,9 @@ const TENANG = matchMedia('(prefers-reduced-motion: reduce)').matches;
   });
 
   // --- unduhan: lewat server supaya terhitung, lalu diteruskan ke APK terbaru. Kalau servernya tidak menjawab, langsung ke GitHub.
-  const tombol = [...document.querySelectorAll('[data-unduh]')], RILIS = $('.versi [data-unduh=""]').href, PC = $('[data-unduh=windows]').href;
+  const RILIS = $('.versi [data-unduh=""]').href, PC = $('[data-unduh=windows]').href;
   let apkBaru = '', lewatServer = false, adaPc = true;
-  const arah = () => tombol.forEach((a) => {
+  const arah = () => document.querySelectorAll('[data-unduh]').forEach((a) => {
     // tombol di kepala halaman tidak menyebut perangkatnya: di Windows langsung versi PC
     const berkas = a.dataset.unduh || (a.closest('.kepala') && adaPc && /Windows NT/.test(navigator.userAgent) ? 'windows' : '');
     a.href = lewatServer ? 'api/unduh' + (berkas && '?berkas=' + berkas) : berkas === 'windows' ? PC : berkas ? a.href : apkBaru || RILIS;

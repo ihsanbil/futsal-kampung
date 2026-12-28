@@ -35,9 +35,11 @@ $('#tab-daftar').onclick = () => ke('daftar');
 document.querySelectorAll('[data-ke]').forEach((b) => { b.onclick = () => ke(b.dataset.ke, true); });
 
 async function kirim(jalan, badan) {
+  // Batas waktu di atas batas server web ke server game (15 detik),
+  // supaya tombol tidak macet sibuk selamanya saat jaringan menggantung.
   const r = await fetch(jalan, {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(badan),
+    body: JSON.stringify(badan), signal: AbortSignal.timeout(20_000),
   });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.pesan || 'Ada yang tidak beres. Coba lagi.');
@@ -45,7 +47,7 @@ async function kirim(jalan, badan) {
 }
 const isiForm = (form) => Object.fromEntries(new FormData(form).entries());
 /** Galat jaringan dari peramban berbahasa Inggris; tampilkan yang ramah. */
-const pesanGalat = (err) => (err instanceof TypeError
+const pesanGalat = (err) => (err instanceof TypeError || err?.name === 'TimeoutError'
   ? 'Koneksi bermasalah. Cek internetmu, lalu coba lagi.' : err.message);
 
 function tangani(id, jalan, sesudah) {
@@ -112,9 +114,12 @@ function gambarRanked(id, r) {
 }
 
 async function muatProfil(fokus = false) {
-  const r = await fetch('/api/pemain/saya');
+  let r, d;
+  try {
+    r = await fetch('/api/pemain/saya', { signal: AbortSignal.timeout(20_000) });
+    if (r.ok) d = await r.json();
+  } catch { return false; }   // jaringan gagal: form masuk tetap tampil, bukan galat tak tertangani
   if (!r.ok) { $('#profil').hidden = true; $('#kotak-auth').hidden = false; return false; }
-  const d = await r.json();
   $('#kotak-auth').hidden = true;
   $('#profil').hidden = false;
   $('#p-username').textContent = d.username;

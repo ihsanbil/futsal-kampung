@@ -48,7 +48,7 @@
     if (!b) return;
     pilih(D.find((d) => d.id === b.dataset.id));
   });
-  $('#g-lambat').onclick = () => { lambat = !lambat; $('#g-lambat').setAttribute('aria-pressed', lambat); mulai(); };
+  $('#g-lambat').onclick = () => { lambat = !lambat; $('#g-lambat').setAttribute('aria-pressed', lambat); if (TENANG) { t = 0; putaran = 0; } mulai(); };
   new IntersectionObserver(([e]) => {
     terlihat = e.isIntersecting;
     if (terlihat) { if (kini) mulai(); else pilih(D[0]); }

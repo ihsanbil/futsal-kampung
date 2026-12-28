@@ -5,7 +5,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createTestHarness } from 'wrangler';
 import { ambilKunci, BAWAAN, saring } from '../server/atur.js';
-import { bacaTerbatas, isi } from '../server/pintu.js';
+import { asalSama, bacaTerbatas, isi } from '../server/pintu.js';
 
 const SANDI = 'sandi-untuk-uji-saja', RUMAH = 'https://web.uji';
 const setelan = (sandi) => ({ root: fileURLToPath(new URL('..', import.meta.url)), workers: [{ configPath: 'wrangler.jsonc', vars: sandi === null ? {} : { ADMIN_SANDI: sandi } }] });
@@ -66,8 +66,14 @@ test('salah sandi lima kali harus menunggu, biar sandi keenam benar', async () =
 
 test('kiriman dari situs lain ditolak walau kuenya benar', async () => {
   const kue = await masukkan();
-  for (const asal of ['https://jahat.uji', '', 'null']) assert.equal((await minta('PUT', '/api/admin', { atur: BAWAAN }, { kue, asal })).status, 403);
-  assert.equal((await minta('PUT', '/api/admin', { atur: BAWAAN }, { kue, jenis: 'text/plain' })).status, 400);
+  for (const asal of ['https://jahat.uji', '', 'null']) assert.equal((await minta('PUT', '/api/admin', { atur: BAWAAN }, { kue, asal })).status, 403, asal);
+  // http/port lain di host yang sama bukan asal yang sama dengan halaman
+  // https (diuji langsung: harness workerd menormalkan skema Origin)
+  const permintaan = (asal) => new Request(RUMAH + '/api/admin', { headers: { origin: asal } });
+  assert.equal(asalSama(permintaan(RUMAH)), true);
+  assert.equal(asalSama(permintaan('http://web.uji')), false);
+  assert.equal(asalSama(permintaan('https://web.uji:8443')), false);
+  for (const jenis of ['text/plain', 'application/json-foo']) assert.equal((await minta('PUT', '/api/admin', { atur: BAWAAN }, { kue, jenis })).status, 400, jenis);
 });
 
 test('keluar menutup sesinya di server juga', async () => {
@@ -121,6 +127,17 @@ test('setelan disaring: tautan berbahaya ditolak, nilai aneh kembali ke bawaan',
   assert.deepEqual(Object.keys(teks), ['janji', 'kosong']);
   assert.equal(teks.janji.length, 500);
   assert.equal(saring({ seragam: { kaus: 'red;}' } }).atur.seragam.kaus, BAWAAN.seragam.kaus);
+  // bentuk kiriman aneh tidak boleh membuat penyaring melempar galat 500,
+  // dan warna berbentuk daftar tidak boleh lolos sebagai warna
+  assert.deepEqual(saring({ sosial: 'x', pengumuman: 5, donasi: [], teks: 'x' }).atur.sosial, BAWAAN.sosial);
+  assert.equal(saring({ seragam: { kaus: ['c8102e'] } }).atur.seragam.kaus, BAWAAN.seragam.kaus);
+  // situs resmi dengan port lain ditolak
+  assert.ok(saring({ sosial: { tiktok: 'https://tiktok.com:8443/@x' } }).salah['sosial.tiktok']);
+  assert.ok(saring({ donasi: { status: 'buka', tautan: 'https://saweria.co:8443/x' } }).salah['donasi.tautan']);
+  // emoji persis di batas potong tetap utuh, bukan separuh pasangan pengganti
+  const judul = saring({ pengumuman: { judul: 'a'.repeat(59) + '\u{1F600}b' } }).atur.pengumuman.judul;
+  assert.equal([...judul].length, 60);
+  assert.ok(judul.endsWith('\u{1F600}'));
 });
 
 test('kunci Saweria bisa ditempel sebagai kunci atau sebagai alamat widget', () => {

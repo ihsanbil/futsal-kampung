@@ -129,7 +129,10 @@ func _ready() -> void:
 			else:
 				_segarkan())
 	Pad.kembali.connect(func() -> void:
-		if _match != null or _last_screen != "beranda":      # B di beranda tidak menutup game
+		# B di beranda polos tidak menutup game; lapis modal, panel chat,
+		# dan panel kelompok tetap ditutup B seperti tombol kembali HP.
+		if _match != null or _last_screen != "beranda" or _lapis_atas() != null \
+				or String(LAYAR["beranda"].kelompok) != "":
 			_mundur())
 	Pad.asing.connect(func() -> void:
 		if _match == null:
@@ -160,10 +163,28 @@ func buka_dandan(tim: Dictionary, i: int, ke: String) -> void:
 	dandan = {"tim": tim, "i": i, "ke": ke}
 	show_screen("orang")
 
+## Lapis modal paling atas yang sedang tampil, bila ada.
+func _lapis_atas() -> Control:
+	var lapis := get_tree().get_nodes_in_group("lapis").filter(func(c: Node) -> bool:
+		return c is Control and c.is_visible_in_tree() and not c.is_queued_for_deletion())
+	return lapis[lapis.size() - 1] if not lapis.is_empty() else null
+
 func _mundur() -> void:
 	if _match != null:
 		if _match.state != "end":
 			_match.toggle_pause()
+	elif _lapis_atas() != null:
+		# Kembali menutup lapisnya dulu (batal modal, tutup chat, nanti
+		# update), bukan meninggalkan layar di belakangnya.
+		var atas := _lapis_atas()
+		var mundur: Callable = atas.get_meta("mundur", Callable())
+		if mundur.is_valid():
+			mundur.call()
+		else:
+			atas.queue_free()
+	elif _last_screen == "beranda" and String(LAYAR["beranda"].kelompok) != "":
+		LAYAR["beranda"].kelompok = ""
+		show_screen("beranda")
 	elif _last_screen == "awal":
 		Data.simpan()
 		get_tree().quit()
@@ -358,6 +379,9 @@ func show_screen(n: String) -> void:
 		n = "akun"
 	if mode != "" and not Data.awal_selesai and n not in ["awal", "akun", "mulai"]:
 		n = "mulai"      # pemain baru: buat tim dan pemain dulu, sesudah itu tidak ditanya lagi
+	if n == "awal":
+		LAYAR["beranda"].kelompok = ""
+		Chat.tutup()
 	Chat.bilah_tampil(n == "beranda" and mode == "online")
 	get_tree().paused = false
 	if n != "mabar":
@@ -1147,6 +1171,7 @@ func tampil_update(wajib: bool) -> void:
 	var u: Dictionary = Online.update_web
 	var tutup := Control.new()
 	tutup.add_to_group("lapis_update")
+	tutup.add_to_group("lapis")
 	tutup.size = _vs()
 	var g := ColorRect.new()
 	g.color = Color(0, 0, 0, 0.72)
@@ -1167,10 +1192,12 @@ func tampil_update(wajib: bool) -> void:
 	unduh.pressed.connect(func() -> void: OS.shell_open(Online.tautan_update()))
 	v.add_child(unduh)
 	var nanti := UI.button("Main Offline dulu" if wajib else "Nanti saja", Color.WHITE, Vector2(0, 52), 19)
-	nanti.pressed.connect(func() -> void:
+	var tutup_update := func() -> void:
 		tutup.queue_free()
 		if wajib:
-			pilih_offline_tanpa_update())
+			pilih_offline_tanpa_update()
+	nanti.pressed.connect(tutup_update)
+	tutup.set_meta("mundur", tutup_update)
 	v.add_child(nanti)
 	p.add_child(v)
 	tutup.add_child(p)

@@ -56,9 +56,18 @@ func _ready() -> void:
 				asing.emit())
 
 ## Isi menu yang sedang tampil. Kosong berarti laga sedang berjalan.
+## Lapis modal (tanya, panel chat, update) mengurung pilihan: stik dan
+## papan ketik tidak boleh memilih tombol di belakangnya, sama seperti
+## sentuhan yang tertahan gelap modal.
 func menu() -> Array:
-	return get_tree().get_nodes_in_group(GRUP).filter(func(c: Control) -> bool:
+	var isi := get_tree().get_nodes_in_group(GRUP).filter(func(c: Control) -> bool:
 		return c.is_visible_in_tree() and not c.is_queued_for_deletion() and not (c is BaseButton and c.disabled))
+	var lapis := get_tree().get_nodes_in_group("lapis").filter(func(c: Node) -> bool:
+		return c is Control and c.is_visible_in_tree() and not c.is_queued_for_deletion())
+	if lapis.is_empty():
+		return isi
+	var atas: Node = lapis[lapis.size() - 1]
+	return isi.filter(func(c: Control) -> bool: return atas.is_ancestor_of(c))
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventJoypadButton or e is InputEventJoypadMotion:

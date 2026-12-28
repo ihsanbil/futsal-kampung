@@ -250,6 +250,7 @@ func pilihan(induk: Node, nama: String, isi_: Array, kini: int, pilih: Callable,
 func tanya(judul: String, teks: String, ya: String, panggil: Callable) -> void:
 	var tutup := Control.new()
 	tutup.add_to_group("lapis")
+	tutup.set_meta("mundur", func() -> void: tutup.queue_free())      # kembali = batal, bukan pindah layar
 	var g := ColorRect.new()
 	g.color = Color(0, 0, 0, 0.62)
 	g.size = Vector2(w, h)

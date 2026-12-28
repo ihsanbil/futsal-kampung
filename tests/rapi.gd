@@ -6,6 +6,7 @@ const Panggung = preload("res://scripts/panggung.gd")
 const Piala3D = preload("res://scripts/piala3d.gd")
 const Masuk = preload("res://scripts/masuk.gd")
 const Pusat = preload("res://scripts/layar/pusat.gd")
+const Dasar = preload("res://scripts/layar/dasar.gd")
 var gagal := 0
 
 func _cek(ok: bool, n: String) -> void:
@@ -127,6 +128,22 @@ func _ready() -> void:
 	add_child(tombol_sementara)
 	tombol_sementara.free()
 	await get_tree().process_frame
+	await get_tree().process_frame
+
+	# Modal tanya mengurung pilihan stik: tombol di belakangnya tidak
+	# ikut terpilih, hanya Batal dan tombol ya di dalam modal.
+	var layar_modal = Dasar.new()
+	layar_modal.w = 1280.0
+	layar_modal.h = 720.0
+	add_child(layar_modal)
+	var belakang := UI.button("Main", UI.KUNYIT, Vector2(200, 56), 20)
+	layar_modal.add_child(belakang)
+	layar_modal.tanya("Jual pemain?", "Tidak bisa kembali.", "Jual", Callable())
+	await get_tree().process_frame
+	var pilihan_modal := Pad.menu()
+	_cek(pilihan_modal.size() == 2 and not pilihan_modal.has(belakang),
+		"pilihan stik tembus modal: %d tombol" % pilihan_modal.size())
+	layar_modal.queue_free()
 	await get_tree().process_frame
 
 	Settings.pilih_grafis(2)

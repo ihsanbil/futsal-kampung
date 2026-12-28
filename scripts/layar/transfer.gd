@@ -338,7 +338,7 @@ func _jadi(o: Dictionary, h: int) -> void:
 		Suara.main("naik", 0.9)
 		app._orang = Data.tim["pemain"].size() - 1
 		ulang()
-		app._screen.tanya("%s bergabung!" % o["p"]["nama"], "Dia masuk cadangan. Atur tempatnya di Susunan atau Tim saya.", "Lihat", func() -> void:
+		tanya("%s bergabung!" % o["p"]["nama"], "Dia masuk cadangan. Atur tempatnya di Susunan atau Tim saya.", "Lihat", func() -> void:
 			app.LAYAR["tim"]._kini = 2
 			app.show_screen("tim"))
 	else:

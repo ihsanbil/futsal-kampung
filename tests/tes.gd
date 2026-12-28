@@ -21,7 +21,7 @@ func _ready() -> void:
 	_app = App.new()
 	add_child(_app)
 	await get_tree().create_timer(0.3).timeout
-	if not _tes_mode_awal():
+	if not await _tes_mode_awal():
 		return
 	# semua layar dengan semua tabnya
 	for l in [["karier", 4], ["mabar", 1], ["latihan", 5], ["tim", 7], ["orang", 5], ["transfer", 4], ["toko", 3], ["lemari", 4], ["atur", 1], ["grafis", 1], ["kontrol", 1], ["beranda", 1]]:
@@ -117,6 +117,27 @@ func _tes_mode_awal() -> bool:
 	_app.show_screen("beranda")
 	if _app._last_screen != "beranda":
 		_gagal("sesudah onboarding tidak langsung beranda")
+		return false
+	# Kembali menutup lapis dulu: panel kelompok, panel chat, dan modal
+	# tanya tertutup di beranda, bukan meninggalkan layar di belakangnya.
+	App.LAYAR["beranda"].kelompok = "main"
+	_app.show_screen("beranda")
+	_app._mundur()
+	if _app._last_screen != "beranda" or String(App.LAYAR["beranda"].kelompok) != "":
+		_gagal("kembali tidak menutup panel kelompok beranda")
+		return false
+	Chat._foto = true
+	Chat.buka()
+	_app._mundur()
+	Chat._foto = false
+	if _app._last_screen != "beranda" or Chat.terbuka:
+		_gagal("kembali tidak menutup panel chat di beranda")
+		return false
+	_app._screen.get_children().filter(func(c: Node) -> bool: return c.has_method("tanya"))[0].tanya("Beli?", "Koin berkurang.", "Beli", Callable())
+	_app._mundur()
+	await _app.get_tree().process_frame
+	if _app._last_screen != "beranda" or _app._lapis_atas() != null:
+		_gagal("kembali tidak membatalkan modal tanya di beranda")
 		return false
 	Data.awal_selesai = true      # onboarding barusan selesai, layar berikutnya tidak diarahkan ulang
 	print("TES: pilihan awal Offline langsung beranda, Online wajib masuk, sesi tersimpan langsung lanjut, pemain baru onboarding dulu")

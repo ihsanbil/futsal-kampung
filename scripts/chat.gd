@@ -651,6 +651,8 @@ func _jawab_kartu(terima: bool) -> void:
 # ------------------------------------------------------------------ tampilan
 func _bangun() -> void:
 	_akar = Control.new()
+	_akar.add_to_group("lapis")      # panel terbuka mengurung fokus stik, kembali menutupnya
+	_akar.set_meta("mundur", tutup)
 	_akar.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_akar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_akar)

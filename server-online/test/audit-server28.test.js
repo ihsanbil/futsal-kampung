@@ -214,3 +214,90 @@ test("flood frame ping WebSocket dibatasi laju frame", async () => {
     "koneksi flood ping tidak ditutup, pong=" + hasil.pong);
   assert.ok(hasil.pong < 1500, "semua ping dibalas: " + hasil.pong);
 });
+
+test("klaim hadiah dan spin gacha gagal simpan tidak menggandakan atau menelan koin", async () => {
+  const tok = await verified("koin_gagal_simpan");
+  await api("/v1/save", { method: "PUT", token: tok,
+    body: { baseVersion: 0, save: { versi: 2, koin: 1000, level: 1, xp: 0 } } });
+  const buat = await api("/v1/admin/game/reward", { method: "POST",
+    token: "admintest123",
+    body: { username: "koin_gagal_simpan", judul: "Uji", koin: 500 } });
+  const rewardId = buat.json.hadiah.id;
+  // Semantik Postgres: getFeature mengembalikan salinan segar, jadi
+  // mutasi lokal yang gagal disimpan tidak ikut terbawa.
+  const getAsli = store.getFeature.bind(store);
+  const putAsli = store.putFeature.bind(store);
+  store.getFeature = async (...a) => {
+    const r = await getAsli(...a);
+    return r ? structuredClone(r) : r;
+  };
+  let gagalReward = true, gagalGacha = true;
+  store.putFeature = async (row) => {
+    if (gagalReward && row.kind === "reward" && row.data?.diambil) {
+      gagalReward = false;
+      throw new Error("simpan gagal simulasi");
+    }
+    if (gagalGacha && row.kind === "gacha_state") {
+      gagalGacha = false;
+      throw new Error("simpan gagal simulasi");
+    }
+    return putAsli(row);
+  };
+  try {
+    const klaim1 = await api("/v1/rewards/claim",
+      { method: "POST", token: tok, body: { id: rewardId } });
+    assert.equal(klaim1.status, 500);
+    let save = await api("/v1/save", { token: tok });
+    assert.equal(save.json.save.koin, 1000,
+      "koin klaim yang gagal simpan tidak dikembalikan");
+    const klaim2 = await api("/v1/rewards/claim",
+      { method: "POST", token: tok, body: { id: rewardId } });
+    assert.equal(klaim2.status, 200, JSON.stringify(klaim2.json));
+    save = await api("/v1/save", { token: tok });
+    assert.equal(save.json.save.koin, 1500, "hadiah 500 masuk dua kali");
+
+    const spin1 = await api("/v1/gacha/spin",
+      { method: "POST", token: tok, body: {} });
+    assert.equal(spin1.status, 500);
+    save = await api("/v1/save", { token: tok });
+    assert.equal(save.json.save.koin, 1500,
+      "harga spin yang gagal simpan tidak dikembalikan");
+    const spin2 = await api("/v1/gacha/spin",
+      { method: "POST", token: tok, body: {} });
+    assert.equal(spin2.status, 200, JSON.stringify(spin2.json));
+    assert.equal(spin2.json.saldoKoin, 1400);
+    assert.equal(spin2.json.koleksi.length, 1);
+  } finally {
+    store.getFeature = getAsli;
+    store.putFeature = putAsli;
+  }
+});
+
+test("klaim misi gagal simpan hadiah tidak menelan hak klaim", async () => {
+  const tok = await verified("misi_gagal_simpan");
+  const akun = await store.getAccountByUsername("misi_gagal_simpan");
+  await store.putFeature({ kind: "history", id: "uji-misi-28",
+    accountId: akun.id, updatedAt: Date.now(),
+    data: { code: "123456", mode: "seru", lawan: "lawan", platform: "mobile",
+      skorSaya: 3, skorLawan: 0, hasil: "menang", poin: 0, waktu: Date.now() } });
+  const putAsli = store.putFeature.bind(store);
+  let gagal = true;
+  store.putFeature = async (row) => {
+    if (gagal && row.kind === "reward") {
+      gagal = false;
+      throw new Error("simpan gagal simulasi");
+    }
+    return putAsli(row);
+  };
+  try {
+    const klaim1 = await api("/v1/missions/claim",
+      { method: "POST", token: tok, body: { id: "main-1" } });
+    assert.equal(klaim1.status, 500);
+    const klaim2 = await api("/v1/missions/claim",
+      { method: "POST", token: tok, body: { id: "main-1" } });
+    assert.equal(klaim2.status, 200,
+      "hak klaim misi hilang sesudah gagal simpan: " + JSON.stringify(klaim2.json));
+  } finally {
+    store.putFeature = putAsli;
+  }
+});

@@ -488,7 +488,16 @@ async function tanganiFiturDalam(ctx, req, res, url) {
     if (!saldo) return fail(res, 409, "save_belum_ada");
     if (saldo.penuh) return fail(res, 409, "saldo_penuh");
     row.data = { ...row.data, diambil: true, diambilPada: kini };
-    await store.putFeature({ ...row, updatedAt: kini });
+    try {
+      await store.putFeature({ ...row, updatedAt: kini });
+    } catch (e) {
+      // Koin sudah masuk tetapi penanda diambil gagal disimpan:
+      // kembalikan koinnya, kalau tidak klaim ulang menggandakan
+      // hadiah yang sama.
+      await ubahKoinSave(store, account.id, -(row.data.koin || 0), kini)
+        .catch(() => null);
+      throw e;
+    }
     // Kotak hadiah dipangkas oportunistik sesudah klaim: hanya yang
     // sudah diambil dan lama atau berlebih. Gagal memangkas tidak
     // boleh menggagalkan klaim yang koinnya sudah masuk.
@@ -538,8 +547,14 @@ async function tanganiFiturDalam(ctx, req, res, url) {
       accountId: account.id, data: { hari, misiId: misi.id }, updatedAt: kini });
     const hadiah = { id: idBaru(), judul: "Misi harian: " + misi.judul,
       isi: "Hadiah misi online hari ini.", koin: misi.koin, waktu: kini, diambil: false };
-    await store.putFeature({ kind: "reward", id: hadiah.id,
-      accountId: account.id, data: hadiah, updatedAt: kini });
+    try {
+      await store.putFeature({ kind: "reward", id: hadiah.id,
+        accountId: account.id, data: hadiah, updatedAt: kini });
+    } catch (e) {
+      // Penanda klaim tanpa hadiah menelan hak pemain selamanya.
+      await store.deleteFeature("mission_claim", kunci).catch(() => {});
+      throw e;
+    }
     return send(res, 200, { ok: true, hadiah });
   }
   if (method === "GET" && path === "/v1/gacha") {
@@ -561,7 +576,16 @@ async function tanganiFiturDalam(ctx, req, res, url) {
     const saldo = await ubahKoinSave(store, account.id,
       -g.harga + (hasil.kembaliKoin || 0), kini);
     if (!saldo || saldo.penuh) return fail(res, 409, "koin_kurang");
-    await store.putFeature({ kind: "gacha_state", id: account.id, accountId: account.id, data: stBaru, updatedAt: kini });
+    try {
+      await store.putFeature({ kind: "gacha_state", id: account.id, accountId: account.id, data: stBaru, updatedAt: kini });
+    } catch (e) {
+      // Harga sudah terpotong tetapi hasil spin gagal disimpan:
+      // kembalikan harga bersihnya, pemain tidak membayar barang
+      // yang tidak pernah diterimanya.
+      await ubahKoinSave(store, account.id,
+        g.harga - (hasil.kembaliKoin || 0), kini).catch(() => null);
+      throw e;
+    }
     return send(res, 200, { ok: true, ...hasil, harga: g.harga, pity: stBaru.pity,
       koleksi: stBaru.koleksi, saldoKoin: saldo.koin, saveVersion: saldo.version });
   }
@@ -593,7 +617,12 @@ async function tanganiFiturDalam(ctx, req, res, url) {
     const hadiah = { id: idBaru(), judul: "Event: " + e.judul,
       isi: e.hadiahPerlengkapan ? "Perlengkapan: " + e.hadiahPerlengkapan : "Hadiah event masuk kotak hadiah.",
       koin: e.hadiahKoin, waktu: kini, diambil: false };
-    await store.putFeature({ kind: "reward", id: hadiah.id, accountId: account.id, data: hadiah, updatedAt: kini });
+    try {
+      await store.putFeature({ kind: "reward", id: hadiah.id, accountId: account.id, data: hadiah, updatedAt: kini });
+    } catch (err) {
+      await store.deleteFeature("event_claim", kunci).catch(() => {});
+      throw err;
+    }
     return send(res, 200, { ok: true, hadiah });
   }
   if (method === "GET" && path === "/v1/tournaments")
@@ -699,8 +728,13 @@ async function tanganiFiturDalam(ctx, req, res, url) {
     const kotak = { id: idBaru(), judul: "Hadiah " + musim.nama,
       isi: "Tingkat " + profil.tingkat + " di " + musim.nama + ".",
       koin: hadiah ? hadiah.koin : 0, waktu: kini, diambil: false };
-    await store.putFeature({ kind: "reward", id: kotak.id,
-      accountId: account.id, data: kotak, updatedAt: kini });
+    try {
+      await store.putFeature({ kind: "reward", id: kotak.id,
+        accountId: account.id, data: kotak, updatedAt: kini });
+    } catch (e) {
+      await store.deleteFeature("season_claim", kunci).catch(() => {});
+      throw e;
+    }
     return send(res, 200, { ok: true, hadiah: kotak });
   }
   if (method === "POST" && path === "/v1/account/data-export") {

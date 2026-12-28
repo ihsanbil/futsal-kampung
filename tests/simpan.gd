@@ -316,6 +316,17 @@ versi="3"
 	_cek(Settings.grafis == 4 and Settings.quality == 1 and Settings.fps_batas == 60 and Settings.baris == 0
 		and Settings.bayangan == 2 and Settings.penonton == 2 and Settings.tangga == 7 and not Settings.pantulan,
 		"bagian grafis dijepit semua: grafis %d penonton %d tangga %d" % [Settings.grafis, Settings.penonton, Settings.tangga])
+	# Susunan tombol stik rusak (dua fungsi satu tombol, nama asing)
+	# kembali ke bawaan; susunan tukar yang sah tetap dipakai.
+	_bersih()
+	_tulis(SET_PATH, "[main]\nversi_format=1\npad_tombol={\"oper\": \"A\", \"umpan\": \"A\", \"tembak\": \"ZZ\"}\n")
+	_cek(Settings.load_settings(SET_PATH) and Settings.pad_tombol == Settings.PAD_AWAL,
+		"susunan tombol stik rusak tidak kembali ke bawaan: %s" % str(Settings.pad_tombol))
+	_bersih()
+	_tulis(SET_PATH, "[main]\nversi_format=1\npad_tombol={\"oper\": \"B\", \"umpan\": \"A\"}\n")
+	_cek(Settings.load_settings(SET_PATH) and Settings.pad_tombol["oper"] == "B" and Settings.pad_tombol["umpan"] == "A"
+		and Settings.pad_tombol["jurus"] == "R3",
+		"susunan tombol stik sah tidak dipakai: %s" % str(Settings.pad_tombol))
 	_bersih()
 	_tulis(SET_PATH, "[main]\nversi_format=1\nassist=-5\nhalf_minutes=4\n")
 	_cek(Settings.load_settings(SET_PATH) and Settings.assist == 0 and Settings.half_minutes == 3,

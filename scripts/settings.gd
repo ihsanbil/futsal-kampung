@@ -24,7 +24,8 @@ var penonton := 2        # 0 sedikit, 1 sedang, 2 ramai
 var halus_tepi := true
 var otomatis := true     # turun naik sendiri mengikuti kesanggupan HP (lancar.gd)
 var hemat_baterai := false      # menu cukup 30 fps
-var pad_tombol := {"oper": "A", "umpan": "B", "tembak": "X", "terobos": "Y", "lari": "RB", "gocek": "RT", "ganti": "LB", "jurus": "R3"}
+const PAD_AWAL := {"oper": "A", "umpan": "B", "tembak": "X", "terobos": "Y", "lari": "RB", "gocek": "RT", "ganti": "LB", "jurus": "R3"}
+var pad_tombol: Dictionary = PAD_AWAL.duplicate()
 var petunjuk_tombol := false      # gambar tombol stik atau huruf papan ketik di layar laga
 var getar_pad := true     # hanya di komputer
 var gambar_pad := 0       # 0 menurut nama stiknya, 1 Xbox, 2 PlayStation
@@ -157,10 +158,23 @@ func load_settings(path := PATH) -> bool:
 	stik_diam = _benar(c.get_value("main", "stik_diam", false), false)
 	tembus = _pecahan(c.get_value("main", "tembus", 1.0), 1.0, 0.3, 1.0)
 	var pt = c.get_value("main", "pad_tombol", {})
-	if pt is Dictionary and pt.keys().all(func(x) -> bool: return pad_tombol.has(x)) and pt.values().all(func(x) -> bool: return x is String):
+	if pt is Dictionary and pt.keys().all(func(x) -> bool: return PAD_AWAL.has(x)) and pt.values().all(func(x) -> bool: return x is String):
 		# simpanan lama belum punya fungsi baru (jurus): yang kurang diisi bawaan, susunan pemain tetap dipakai
+		var calon: Dictionary = PAD_AWAL.duplicate()
 		for f in pt:
-			pad_tombol[f] = pt[f]
+			calon[f] = pt[f]
+		# Nama tombol asing atau dua fungsi di satu tombol membuat fungsi
+		# lain tidak bisa ditekan sama sekali; susunan rusak begitu
+		# dikembalikan ke bawaan, bukan dipakai apa adanya.
+		var sah := ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "R3"]
+		var nilai: Array = calon.values()
+		if nilai.all(func(x) -> bool: return x in sah) and nilai.size() == sah.size() - 1 \
+				and sah.all(func(x) -> bool: return nilai.count(x) <= 1):
+			pad_tombol = calon
+		else:
+			pad_tombol = PAD_AWAL.duplicate()
+	else:
+		pad_tombol = PAD_AWAL.duplicate()
 	vs = _vs_sah(c.get_value("main", "vs", {}))
 	ganti_otomatis = _angka(c.get_value("main", "ganti_otomatis", 1), 1, 0, 2)
 	if c.has_section("grafis"):

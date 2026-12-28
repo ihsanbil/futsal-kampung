@@ -364,12 +364,21 @@ wajar.
   dicoba lagi pada restart berikut sesudah duplikat dibersihkan
   manual. Selama indeks belum terpasang, keunikan hanya dijaga cek
   aplikasi, jadi duplikatnya tetap wajib dibersihkan. Indeks bernama
-  sama yang sudah ada tetapi non-unik, invalid, atau belum siap tidak
-  lagi dilewati diam diam oleh `CREATE UNIQUE INDEX IF NOT EXISTS`:
-  sesudah pemasangan keadaannya diperiksa di `pg_index`
-  (`indisunique`, `indisvalid`, `indisready`) dan yang tidak sehat
-  dilaporkan sebagai peringatan migrasi. Indeks itu tidak di-drop
-  otomatis, perbaikannya manual lalu restart.
+  sama yang sudah ada tidak lagi dilewati diam diam oleh
+  `CREATE UNIQUE INDEX IF NOT EXISTS`: sesudah pemasangan keadaan dan
+  definisinya diperiksa di `pg_index` (`indisunique`, `indisvalid`,
+  `indisready`, ekspresi, jumlah kolom kunci, predikat parsial,
+  kolasi, dan operator class). Indeks yang non-unik, invalid, belum
+  siap, atau unik-valid tetapi definisinya beda (mengindeks kolom
+  lain, tanpa `lower()`, komposit, parsial ber-`WHERE`, kolasi atau
+  opclass lain) dilaporkan sebagai peringatan migrasi beserta
+  duplikat yang sudah telanjur ada, karena indeks seperti itu tidak
+  melindungi keunikan `lower(username)`/`lower(email)`. Alat
+  `tools/diagnosis-duplikat.js` memakai penilaian yang sama persis
+  (`src/indeks-unik.js`), jadi vonisnya tidak bisa berbeda dari
+  peringatan server. Indeks itu tidak pernah di-drop otomatis,
+  perbaikannya manual (drop lalu buat ulang sesudah duplikat
+  dibersihkan) lalu restart.
 - Gacha wajib koin penuh sebelum putar; klaim hadiah di saldo maksimum
   menjawab `409 saldo_penuh` dan hadiah tetap di kotak.
 - Surat lupa PIN dan kirim ulang verifikasi dibatasi gabungan 10 per

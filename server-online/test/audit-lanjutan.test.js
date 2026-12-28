@@ -218,11 +218,17 @@ test("migrasi indeks unik Postgres gagal-lembut dan melaporkan duplikat", async 
   assert.ok(catatan.join("\n").includes("akun-1"));
   assert.ok(!catatan.join("\n").toLowerCase().includes("rahasia@contoh.id"));
   // Pool sehat: dua indeks terpasang dan pg_index menyatakan unik,
-  // valid, siap, jadi tidak ada peringatan.
-  const poolSehat = { async query(sql) {
-    if (sql.includes("pg_index"))
-      return { rows: [{ indisunique: true, indisvalid: true,
-        indisready: true }] };
+  // valid, siap, dengan definisi persis lower(kolom), jadi tidak ada
+  // peringatan. Bentuk ekspresi Postgres lama lower((kolom)::text)
+  // juga sehat, bukan peringatan palsu.
+  const poolSehat = { async query(sql, params) {
+    if (sql.includes("pg_index")) {
+      const kolom = params[0][0].includes("username") ? "username" : "email";
+      return { rows: [{ nama: params[0][0], unik: true, valid: true,
+        siap: true, ekspresi: `lower((${kolom})::text)`, jumlah_kunci: 1,
+        parsial: false, metode: "btree", opclass_nama: "text_ops",
+        opclass_default: true, kolasi_cocok: true }] };
+    }
     return { rows: [] };
   } };
   assert.deepEqual(await pasangIndeksUnik(poolSehat, () => {}), []);
@@ -243,11 +249,13 @@ test("indeks bernama sama non-unik atau invalid dilaporkan, bukan dilewati diam 
     async query(sql, params) {
       kueri.push(sql);
       if (sql.includes("pg_index")) {
-        if (params[0] === "accounts_username_lower_uidx")
-          return { rows: [{ indisunique: false, indisvalid: true,
-            indisready: true }] };
-        return { rows: [{ indisunique: true, indisvalid: false,
-          indisready: false }] };
+        const dasar = { jumlah_kunci: 1, parsial: false, metode: "btree",
+          opclass_nama: "text_ops", opclass_default: true, kolasi_cocok: true };
+        if (params[0][0] === "accounts_username_lower_uidx")
+          return { rows: [{ ...dasar, nama: params[0][0], unik: false,
+            valid: true, siap: true, ekspresi: "lower(username)" }] };
+        return { rows: [{ ...dasar, nama: params[0][0], unik: true,
+          valid: false, siap: false, ekspresi: "lower(email)" }] };
       }
       return { rows: [] };
     },
@@ -257,8 +265,8 @@ test("indeks bernama sama non-unik atau invalid dilaporkan, bukan dilewati diam 
   assert.equal(peringatan.length, 2);
   assert.equal(peringatan[0].indeks, "accounts_username_lower_uidx");
   assert.ok(peringatan[0].masalah.includes("tidak unik"));
-  assert.deepEqual(peringatan[0].keadaan,
-    { indisunique: false, indisvalid: true, indisready: true });
+  assert.equal(peringatan[0].keadaan.indisunique, false);
+  assert.equal(peringatan[0].keadaan.definisiCocok, true);
   assert.equal(peringatan[1].indeks, "accounts_email_lower_uidx");
   assert.ok(peringatan[1].masalah.includes("tidak valid"));
   assert.ok(peringatan[1].masalah.includes("tidak siap"));
@@ -267,6 +275,90 @@ test("indeks bernama sama non-unik atau invalid dilaporkan, bukan dilewati diam 
   assert.ok(log.includes("tidak di-drop otomatis"));
   // Indeks produksi tidak pernah di-drop oleh migrasi.
   assert.ok(!kueri.some((sql) => /DROP/i.test(sql)));
+});
+
+test("indeks unik valid tetapi definisi kolomnya beda dilaporkan, tidak di-drop", async () => {
+  const { pasangIndeksUnik } = await import("../src/store-pg.js");
+  // Semua indeks di bawah unik, valid, dan siap, jadi pemeriksaan
+  // lama meloloskannya. Padahal tidak satu pun melindungi keunikan
+  // lower(kolom) yang diharapkan.
+  const varian = [
+    // Nama username, isinya lower(email); nama email isinya komposit.
+    [{ ekspresi: "lower(email)" },
+     { ekspresi: "lower(username), lower(email)", jumlah_kunci: 2 }],
+    // Tanpa lower(), dan parsial berpredikat WHERE.
+    [{ ekspresi: null },
+     { ekspresi: "lower(email)", parsial: true }],
+    // upper() dan operator class per byte.
+    [{ ekspresi: "upper(username)" },
+     { ekspresi: "lower(email)", opclass_nama: "text_pattern_ops",
+       opclass_default: false }],
+    // Kolasi beda dari kolomnya, dan nama dipakai relasi lain
+    // sehingga indeksnya tidak ditemukan pada accounts.
+    [{ ekspresi: "lower(username)", kolasi_cocok: false }, null],
+  ];
+  const dasar = { unik: true, valid: true, siap: true, jumlah_kunci: 1,
+    parsial: false, metode: "btree", opclass_nama: "text_ops",
+    opclass_default: true, kolasi_cocok: true };
+  for (const [barisUsername, barisEmail] of varian) {
+    const catatan = [];
+    const kueri = [];
+    const poolPalsu = {
+      async query(sql, params) {
+        kueri.push(sql);
+        if (sql.includes("pg_index")) {
+          const baris = params[0][0].includes("username")
+            ? barisUsername : barisEmail;
+          return { rows: baris ? [{ ...dasar, ...baris,
+            nama: params[0][0] }] : [] };
+        }
+        if (sql.includes("GROUP BY lower(username)"))
+          return { rows: [{ kunci: "budi", nilai: ["Budi", "budi"],
+            jumlah: 2, ids: ["akun-1", "akun-2"] }] };
+        if (sql.includes("GROUP BY lower(email)"))
+          return { rows: [{ kunci: "rahasia@contoh.id",
+            nilai: ["Rahasia@contoh.id", "rahasia@contoh.id"],
+            jumlah: 2, ids: ["akun-3", "akun-4"] }] };
+        return { rows: [] };
+      },
+    };
+    const peringatan = await pasangIndeksUnik(poolPalsu,
+      (pesan) => catatan.push(pesan));
+    assert.equal(peringatan.length, 2, JSON.stringify(peringatan));
+    assert.ok(peringatan.every((x) => x.keadaan === null ||
+      x.keadaan.definisiCocok === false));
+    // Duplikat yang telanjur lahir ikut dilaporkan; email tidak bocor.
+    assert.deepEqual(peringatan[0].duplikat[0].ids, ["akun-1", "akun-2"]);
+    assert.deepEqual(peringatan[1].duplikat, [{ jumlah: 2,
+      ids: ["akun-3", "akun-4"] }]);
+    const log = catatan.join("\n");
+    assert.ok(log.includes("TIDAK melindungi"), log);
+    assert.ok(log.includes("tidak di-drop otomatis"), log);
+    assert.ok(!log.toLowerCase().includes("rahasia@contoh.id"), log);
+    assert.ok(!kueri.some((sql) => /DROP/i.test(sql)));
+  }
+  // Pesan tiap varian menyebut masalahnya dengan jelas.
+  const { nilaiIndeksUnik, INDEKS_UNIK } =
+    await import("../src/indeks-unik.js");
+  const nilai = (i, baris) => nilaiIndeksUnik(INDEKS_UNIK[i],
+    { ...dasar, ...baris }).masalah.join("; ");
+  assert.ok(nilai(0, { ekspresi: "lower(email)" })
+    .includes('bukan lower(username)'));
+  assert.ok(nilai(1, { ekspresi: "lower(username), lower(email)",
+    jumlah_kunci: 2 }).includes("komposit"));
+  assert.ok(nilai(0, { ekspresi: null }).includes("kolom biasa"));
+  assert.ok(nilai(1, { ekspresi: "lower(email)", parsial: true })
+    .includes("parsial"));
+  assert.ok(nilai(1, { ekspresi: "lower(email)",
+    opclass_nama: "text_pattern_ops", opclass_default: false })
+    .includes("text_pattern_ops"));
+  assert.ok(nilai(0, { ekspresi: "lower(username)", kolasi_cocok: false })
+    .includes("kolasi"));
+  assert.ok(nilaiIndeksUnik(INDEKS_UNIK[0], null).masalah[0]
+    .includes("relasi lain"));
+  // Bentuk setara dari Postgres sendiri tetap sehat.
+  assert.equal(nilaiIndeksUnik(INDEKS_UNIK[0],
+    { ...dasar, ekspresi: "lower((username)::text)" }).sehat, true);
 });
 
 test("platform sesi dicatat riwayatnya dan perubahannya di-flag untuk admin", async () => {

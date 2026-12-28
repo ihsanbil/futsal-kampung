@@ -2,6 +2,7 @@
 // adalah pg, dimuat dinamis hanya bila DATABASE_URL terisi, supaya jalur
 // berkas lokal dan tes tidak butuh dependensi apa pun.
 import { readFile } from "node:fs/promises";
+import { INDEKS_UNIK, SQL_KEADAAN_INDEKS, nilaiIndeksUnik } from "./indeks-unik.js";
 
 const acct = (r) =>
   r && { id: r.id, username: r.username, email: r.email, emailVerified: r.email_verified,
@@ -34,53 +35,59 @@ const acct = (r) =>
 // dibersihkan manual. Mengembalikan daftar peringatan migrasi.
 //
 // CREATE ... IF NOT EXISTS saja tidak cukup bukti: indeks bernama
-// sama yang sudah ada tetapi non-unik, invalid, atau belum siap
-// dilewati diam diam dan tidak melindungi apa apa. Karena itu
-// sesudah pemasangan keadaan indeks diperiksa di pg_index
-// (indisunique, indisvalid, indisready); yang tidak sehat
-// dilaporkan sebagai peringatan. Indeks produksi tidak pernah
-// di-drop otomatis, perbaikannya keputusan manual pengelola.
+// sama yang sudah ada dilewati diam diam walau non-unik, invalid,
+// belum siap, atau unik-valid tetapi definisinya beda (kolom lain,
+// tanpa lower(), komposit, parsial, kolasi/opclass lain) dan tidak
+// melindungi apa apa. Karena itu sesudah pemasangan keadaan dan
+// definisi indeks diperiksa di pg_index lewat nilaiIndeksUnik yang
+// sama dengan alat diagnosis; yang tidak sehat dilaporkan sebagai
+// peringatan beserta duplikat yang sudah telanjur ada. Indeks
+// produksi tidak pernah di-drop otomatis, perbaikannya keputusan
+// manual pengelola lalu restart.
+async function ambilDuplikat(pool, d) {
+  try {
+    const r = await pool.query(
+      `SELECT lower(${d.kolom}) AS kunci, COUNT(*)::int AS jumlah,
+         array_agg(id ORDER BY created_at) AS ids,
+         array_agg(${d.kolom} ORDER BY created_at) AS nilai
+       FROM accounts GROUP BY lower(${d.kolom})
+       HAVING COUNT(*) > 1 ORDER BY COUNT(*) DESC LIMIT 50`);
+    return r.rows.map((x) => d.kunciPublik
+      ? { kunci: x.kunci, nilai: x.nilai, jumlah: x.jumlah, ids: x.ids }
+      : { jumlah: x.jumlah, ids: x.ids });
+  } catch { return []; /* laporan duplikat gagal pun server tetap jalan */ }
+}
+
 export async function pasangIndeksUnik(pool, catat = console.error) {
-  const definisi = [
-    { nama: "accounts_username_lower_uidx", kolom: "username", kunciPublik: true },
-    { nama: "accounts_email_lower_uidx", kolom: "email", kunciPublik: false },
-  ];
   const peringatan = [];
-  for (const d of definisi) {
+  for (const d of INDEKS_UNIK) {
     try {
       await pool.query(
         `CREATE UNIQUE INDEX IF NOT EXISTS ${d.nama} ON accounts(lower(${d.kolom}))`);
-      let keadaan = null;
+      let baris = null;
       let galatPeriksa = null;
       try {
-        const r = await pool.query(
-          `SELECT i.indisunique, i.indisvalid, i.indisready
-             FROM pg_index i
-             JOIN pg_class c ON c.oid = i.indexrelid
-             JOIN pg_class t ON t.oid = i.indrelid
-            WHERE c.relname = $1 AND t.relname = 'accounts'`, [d.nama]);
-        keadaan = r.rows[0] || null;
+        const r = await pool.query(SQL_KEADAAN_INDEKS, [[d.nama]]);
+        baris = r.rows[0] || null;
       } catch (e) { galatPeriksa = e; }
-      const sehat = keadaan && keadaan.indisunique &&
-        keadaan.indisvalid && keadaan.indisready;
-      if (!sehat) {
-        const masalah = galatPeriksa
-          ? "keadaannya tidak bisa diperiksa di pg_index"
-          : !keadaan
-            ? "tidak ditemukan di pg_index sesudah pemasangan"
-            : [!keadaan.indisunique && "tidak unik (indisunique=false)",
-               !keadaan.indisvalid && "tidak valid (indisvalid=false)",
-               !keadaan.indisready && "tidak siap (indisready=false)"]
-              .filter(Boolean).join(", ");
+      const nilai = galatPeriksa
+        ? { sehat: false, keadaan: null,
+            masalah: ["keadaan dan definisinya tidak bisa diperiksa di pg_index"] }
+        : nilaiIndeksUnik(d, baris);
+      if (!nilai.sehat) {
+        const masalah = nilai.masalah.join("; ");
         const isi = { indeks: d.nama,
           kode: (galatPeriksa && galatPeriksa.code) || null, masalah,
-          keadaan: keadaan ? { indisunique: !!keadaan.indisunique,
-            indisvalid: !!keadaan.indisvalid,
-            indisready: !!keadaan.indisready } : null,
-          duplikat: [] };
+          keadaan: nilai.keadaan,
+          // Indeks yang tidak melindungi bisa sudah membiarkan
+          // duplikat lahir; laporkan sekalian supaya bisa dibersihkan
+          // sebelum indeks diperbaiki manual.
+          duplikat: await ambilDuplikat(pool, d) };
         peringatan.push(isi);
         catat("peringatan migrasi: indeks " + d.nama + " " + masalah +
           ", jadi TIDAK melindungi keunikan lower(" + d.kolom + "). " +
+          "Yang diharapkan persis CREATE UNIQUE INDEX " + d.nama +
+          " ON accounts(lower(" + d.kolom + ")) tanpa predikat WHERE. " +
           "CREATE UNIQUE INDEX IF NOT EXISTS melewati indeks bernama " +
           "sama yang sudah ada, jadi keberadaannya bukan bukti sehat. " +
           "Server jalan tanpa perlindungan indeks ini. Periksa dan " +
@@ -89,19 +96,8 @@ export async function pasangIndeksUnik(pool, catat = console.error) {
           "di-drop otomatis: " + JSON.stringify(isi));
       }
     } catch (e) {
-      let duplikat = [];
-      try {
-        const r = await pool.query(
-          `SELECT lower(${d.kolom}) AS kunci, COUNT(*)::int AS jumlah,
-             array_agg(id ORDER BY created_at) AS ids,
-             array_agg(${d.kolom} ORDER BY created_at) AS nilai
-           FROM accounts GROUP BY lower(${d.kolom})
-           HAVING COUNT(*) > 1 ORDER BY COUNT(*) DESC LIMIT 50`);
-        duplikat = r.rows.map((x) => d.kunciPublik
-          ? { kunci: x.kunci, nilai: x.nilai, jumlah: x.jumlah, ids: x.ids }
-          : { jumlah: x.jumlah, ids: x.ids });
-      } catch { /* laporan duplikat gagal pun server tetap jalan */ }
-      const isi = { indeks: d.nama, kode: e.code || null, duplikat };
+      const isi = { indeks: d.nama, kode: e.code || null,
+        duplikat: await ambilDuplikat(pool, d) };
       peringatan.push(isi);
       catat("peringatan migrasi: indeks unik " + d.nama +
         " gagal dipasang, server jalan tanpa indeks ini. " +

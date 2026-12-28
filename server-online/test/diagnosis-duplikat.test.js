@@ -1,6 +1,8 @@
 // Alat diagnosis duplikat Postgres: bawaan hanya membaca, karantina
 // hanya per id eksplisit, tidak pernah menghapus akun. Diuji dengan pool
-// palsu; tidak ada Postgres lokal di mesin ini dan produksi tidak disentuh.
+// palsu; Postgres lokal sungguhan diuji terpisah di
+// indeks-unik-pg.test.js bila FUTSAL_UJI_DATABASE_URL terisi, dan
+// produksi tidak disentuh.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
@@ -33,6 +35,9 @@ test("diagnosis hanya membaca, email tidak dicetak, grup terpotong ketahuan", as
       sql.push(q);
       if (q.includes("pg_class")) return { rows: [
         { nama: "accounts_email_lower_uidx", unik: true, valid: false, siap: true,
+          ekspresi: "lower((email)::text)", jumlah_kunci: 1, parsial: false,
+          metode: "btree", opclass_nama: "text_ops", opclass_default: true,
+          kolasi_cocok: true,
           definisi: "CREATE UNIQUE INDEX accounts_email_lower_uidx ON public.accounts USING btree (lower((email)::text))" },
       ] };
       if (q.includes("GROUP BY lower(username)")) return { rows: [
@@ -64,6 +69,43 @@ test("diagnosis hanya membaca, email tidak dicetak, grup terpotong ketahuan", as
   assert.equal(hasil.akun.a1.dataTerkait.save, 1);
   assert.ok(hasil.saran.some((s) => s.includes("tidak memilihkan")));
   assert.ok(hasil.saran.some((s) => s.includes("tidak valid")));
+  assert.ok(hasil.indeks[1].masalah.some((m) => m.includes("tidak valid")));
+});
+
+test("diagnosis: indeks unik valid definisi beda tidak sehat, saran jelas", async () => {
+  const sql = [];
+  const dasar = { unik: true, valid: true, siap: true, jumlah_kunci: 1,
+    parsial: false, metode: "btree", opclass_nama: "text_ops",
+    opclass_default: true, kolasi_cocok: true };
+  const klien = {
+    async query(q) {
+      sql.push(q);
+      if (q.includes("pg_class")) return { rows: [
+        // Nama username tetapi mengindeks lower(email).
+        { ...dasar, nama: "accounts_username_lower_uidx",
+          ekspresi: "lower(email)",
+          definisi: "CREATE UNIQUE INDEX accounts_username_lower_uidx ON public.accounts USING btree (lower(email))" },
+        // Komposit sekaligus parsial: lolos regex lower(email) lama,
+        // padahal tidak menjamin lower(email) unik untuk semua baris.
+        { ...dasar, nama: "accounts_email_lower_uidx",
+          ekspresi: "lower(email), lower(username)", jumlah_kunci: 2,
+          parsial: true,
+          definisi: "CREATE UNIQUE INDEX accounts_email_lower_uidx ON public.accounts USING btree (lower(email), lower(username)) WHERE (email <> ''::text)" },
+      ] };
+      return { rows: [] };
+    },
+    release() {},
+  };
+  const hasil = await diagnosis({ connect: async () => klien });
+  assert.deepEqual(hasil.indeks.map((i) => i.sehat), [false, false]);
+  assert.equal(hasil.ringkasan.indeksSehat, 0);
+  assert.ok(hasil.indeks[0].masalah.join("; ")
+    .includes('definisi ekspresinya "lower(email)", bukan lower(username)'));
+  assert.ok(hasil.indeks[1].masalah.join("; ").includes("komposit"));
+  assert.ok(hasil.indeks[1].masalah.join("; ").includes("parsial"));
+  assert.ok(hasil.saran.some((x) => x.includes("TIDAK melindungi") &&
+    x.includes("tidak mengubah atau men-drop indeks")));
+  assert.ok(!sql.some((q) => /DROP/i.test(q)));
 });
 
 const BARIS = [

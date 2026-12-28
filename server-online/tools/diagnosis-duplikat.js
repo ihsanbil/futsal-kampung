@@ -30,11 +30,13 @@
 import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
+import {
+  INDEKS_UNIK, SQL_KEADAAN_INDEKS, nilaiIndeksUnik,
+} from "../src/indeks-unik.js";
 
-export const INDEKS = [
-  { nama: "accounts_username_lower_uidx", kolom: "username" },
-  { nama: "accounts_email_lower_uidx", kolom: "email" },
-];
+// Definisi dan vonis sehat indeks sama persis dengan migrasi
+// pasangIndeksUnik, dari src/indeks-unik.js.
+export const INDEKS = INDEKS_UNIK;
 
 const BANTUAN = `Pakai:
   node tools/diagnosis-duplikat.js [--batas=50]
@@ -90,21 +92,19 @@ export async function diagnosis(pool, { batas = 50 } = {}) {
     await klien.query("BEGIN READ ONLY");
     try {
       await klien.query("SET LOCAL statement_timeout = '30s'");
-      const idx = await klien.query(
-        `SELECT c.relname AS nama, i.indisunique AS unik, i.indisvalid AS valid,
-                i.indisready AS siap, pg_get_indexdef(i.indexrelid) AS definisi
-           FROM pg_class c
-           JOIN pg_index i ON i.indexrelid = c.oid
-           JOIN pg_class t ON t.oid = i.indrelid
-          WHERE t.relname = 'accounts' AND c.relname = ANY($1)`,
+      const idx = await klien.query(SQL_KEADAAN_INDEKS,
         [INDEKS.map((d) => d.nama)]);
       const indeks = INDEKS.map((d) => {
         const r = idx.rows.find((x) => x.nama === d.nama);
-        const sehat = Boolean(r && r.unik && r.valid && r.siap &&
-          new RegExp(`lower\\(\\(?${d.kolom}\\)?\\)`, "i").test(r.definisi ?? ""));
+        // Unik dan valid saja tidak cukup: definisi ekspresi, jumlah
+        // kolom kunci, predikat parsial, kolasi, dan opclass ikut
+        // dinilai, sama seperti peringatan migrasi di server.
+        const nilai = nilaiIndeksUnik(d, r || null);
         return { nama: d.nama, kolom: d.kolom, ada: Boolean(r),
           unik: Boolean(r?.unik), valid: Boolean(r?.valid),
-          siap: Boolean(r?.siap), definisi: r?.definisi ?? null, sehat };
+          siap: Boolean(r?.siap), definisi: r?.definisi ?? null,
+          ekspresi: r?.ekspresi ?? null, parsial: Boolean(r?.parsial),
+          masalah: nilai.masalah, sehat: nilai.sehat };
       });
 
       const duplikat = {};
@@ -164,13 +164,17 @@ export async function diagnosis(pool, { batas = 50 } = {}) {
           saran.push(`Indeks ${i.nama} belum ada padahal tidak ada duplikat ` +
             `${i.kolom}: restart server supaya pemasangannya dicoba lagi, ` +
             "lalu diagnosis ulang.");
-        else if (i.ada && !i.valid)
-          saran.push(`Indeks ${i.nama} ada tetapi tidak valid: jangan ` +
-            "diandalkan; jadwalkan pembuangan dan pembuatan ulang manual " +
-            "di jendela perawatan, alat ini tidak mengubah indeks.");
         else if (i.ada)
-          saran.push(`Indeks ${i.nama} ada tetapi definisinya bukan unik ` +
-            `lower(${i.kolom}): periksa manual sebelum mengandalkannya.`);
+          saran.push(`Indeks ${i.nama} ada tetapi TIDAK melindungi ` +
+            `keunikan lower(${i.kolom}): ${i.masalah.join("; ")}. ` +
+            "Jangan diandalkan; perbaiki manual di jendela perawatan " +
+            "(misalnya drop lalu buat ulang persis lower(" + i.kolom +
+            ") sesudah duplikat dibersihkan) lalu restart dan diagnosis " +
+            "ulang. Alat ini tidak mengubah atau men-drop indeks.");
+        else
+          saran.push(`Indeks ${i.nama} belum ada: bersihkan duplikat ` +
+            `${i.kolom} dulu, lalu restart server supaya pemasangannya ` +
+            "dicoba lagi.");
       }
       if (!jumlahGrup && indeks.every((i) => i.sehat))
         saran.push("Tidak ada duplikat dan kedua indeks unik sehat.");

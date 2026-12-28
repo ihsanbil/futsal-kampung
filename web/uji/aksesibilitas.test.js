@@ -231,3 +231,10 @@ test('panel: angka dari server game disaring sebelum masuk HTML', () => {
   for (const mentah of ['${x.poin}', '<b>${game.online}</b>', '${e.jumlahPeserta}', '${m.target}', '${r.skorSaya}'])
     assert.ok(!panel.includes(mentah), mentah);
 });
+
+test('depan HP kecil: logo kepala tidak menyusut gepeng, komentar tersembunyi tetap terbaca', () => {
+  const gaya = baca('gaya.css'), panel = baca('admin/panel.css');
+  assert.match(gaya, /@media \(max-width:380px\)[\s\S]*\.merek img\{width:118px\}/);
+  assert.match(gaya, /\.merek\{flex:none\}/);
+  assert.ok(!panel.includes('.komentar .tertutup :is(.kata,.nama){opacity:.5;text-decoration:line-through}'));
+});

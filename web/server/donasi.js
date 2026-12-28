@@ -31,7 +31,11 @@ export function catatan(d) {
   return { id: d.id, nama: rapikan(d.donator_name), jumlah, waktu: new Date(Number.isNaN(waktu) ? Date.now() : waktu).toISOString() };
 }
 
-/** Papan: donasi dengan nama yang sama dijumlahkan, terbesar di atas, yang lebih dulu menang kalau seri. Yang disembunyikan admin tidak ikut. */
+/** Papan: donasi dengan nama yang sama dijumlahkan, terbesar di atas, yang lebih dulu menang kalau seri. Yang disembunyikan admin tidak ikut.
+ * `daftar` boleh baris donasi satu satu, boleh hasil gabungan SQL per nama
+ * persis (jumlah dan kali sudah dijumlahkan, waktu yang paling awal):
+ * penggabungan beda huruf besar kecil tetap di sini, karena lower() SQLite
+ * hanya mengenal huruf ASCII sedangkan nama donatur tidak. */
 export function papan(daftar, baris = BARIS) {
   const orang = new Map();
   for (const c of daftar) {
@@ -39,7 +43,7 @@ export function papan(daftar, baris = BARIS) {
     const kunci = c.nama.toLowerCase();
     const o = orang.get(kunci) ?? { nama: c.nama, jumlah: 0, kali: 0, sejak: c.waktu };
     o.jumlah += c.jumlah;
-    o.kali += 1;
+    o.kali += c.kali ?? 1;
     if (c.waktu < o.sejak) o.sejak = c.waktu;
     orang.set(kunci, o);
   }

@@ -152,11 +152,25 @@
   // --- kabar langsung: komentar dan donasi baru muncul di panel tanpa dimuat ulang
   let kabel = null, jamSegar, tertunda = false;
   const sedangMengetik = () => $('#isi').contains(document.activeElement) && document.activeElement.matches('input,textarea');
+  // Jawaban server hanya halaman pertama donasi. Baris lama yang sudah
+  // termuat lebih jauh dipertahankan (kursornya juga), yang baru diurus
+  // diperbarui dari `diubah`, yang dihapus dibuang: menyegarkan panel
+  // tidak mengembalikan daftar ke halaman pertama.
+  const gabungDonasi = (r, perintah = {}) => {
+    const sisa = (data.donasi ?? [])
+      .filter((x) => x.id !== (perintah.aksi === 'hapus' ? perintah.id : null) && !r.donasi.some((y) => y.id === x.id))
+      .map((x) => (r.diubah && x.id === r.diubah.id ? r.diubah : x));
+    data.donasi = [...r.donasi, ...sisa];
+    data.jumlahDonasi = r.jumlahDonasi;
+    data.dariSaweria = r.dariSaweria;
+    if (!sisa.length) data.kursorDonasi = r.kursorDonasi;
+  };
   const segarkan = async () => {
     if (!data || $('#panel').hidden) return;
     const r = await panggil('');
     if (!r.ok || !data || $('#panel').hidden) return;   // keluar selagi menunggu
-    for (const k of ['donasi', 'papan', 'komentar', 'jumlahKomentar', 'unduhan', 'dariWeb']) data[k] = r[k];
+    for (const k of ['papan', 'komentar', 'jumlahKomentar', 'unduhan', 'dariWeb']) data[k] = r[k];
+    gabungDonasi(r);
     if (sedangMengetik()) tertunda = true; else if (['ringkasan', 'donatur', 'komentar'].includes(tab)) gambar();
   };
   const dengarkan = () => {
@@ -267,7 +281,7 @@
   // --- layar
   const LAYAR = {
     ringkasan() {
-      const d = asli.donasi, dariSaweria = data.donasi.some((x) => !x.langsung);
+      const d = asli.donasi, dariSaweria = data.dariSaweria ?? data.donasi.some((x) => !x.langsung);
       const langkah = [[Boolean(d.tautan), 'Alamat halaman Saweria', 'Isi'], [data.kunci, 'Kunci Saweria', 'Isi'], [dariSaweria, 'Webhook dipasang di Saweria', 'Lihat'], [d.status === 'buka', 'Donasi dibuka', 'Buka']];
       return `<section><h1>Ringkasan</h1><ul class="angka">
           <li>${ikon('heart')}<b>${rupiah(data.papan.total)}</b><span>donasi terkumpul</span></li>
@@ -293,14 +307,15 @@
             <small>Tempel di bagian Webhook di Saweria.</small></div></section>`;
     },
     donatur() {
-      const l = [...data.donasi].sort((a, b) => (a.waktu < b.waktu ? 1 : -1));
+      const l = data.donasi;   // server mengirim terbaru dulu, per halaman
       return `<section><h1>Donatur</h1>
           <form class="tambah" id="tambah"><label for="t-nama">Donasi yang diterima langsung</label><input id="t-nama" maxlength="24" placeholder="Nama" autocomplete="off" required>
             <input id="t-jumlah" aria-label="Jumlah" data-rp inputmode="numeric" placeholder="Rp" required>
             <button class="alat" aria-label="Tambah" title="Tambah">${ikon('plus')}</button></form>
           ${l.length ? `<ul class="donatur">${l.map((d) => `<li class="${d.sembunyi ? 'tertutup' : ''}" data-id="${aman(d.id)}"><span class="nama"><b>${aman(d.nama)}</b><small>${new Date(d.waktu).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}${d.langsung ? ', langsung' : ', Saweria'}</small></span><span class="rp">${rupiah(d.jumlah)}</span>
             <span class="aksi"><button class="alat" data-aksi="nama" aria-label="Ganti nama ${aman(d.nama)}" title="Ganti nama">${ikon('pencil-simple')}</button><button class="alat" data-aksi="sembunyi" aria-label="${d.sembunyi ? 'Tampilkan' : 'Sembunyikan'} ${aman(d.nama)}" title="${d.sembunyi ? 'Tampilkan' : 'Sembunyikan'}">${d.sembunyi ? ikon('eye-slash') : ikon('eye')}</button>${d.langsung ? `<button class="alat" data-aksi="hapus" aria-label="Hapus ${aman(d.nama)}" title="Hapus">${ikon('trash')}</button>` : ''}</span></li>`).join('')}</ul>`
-          : '<p>Belum ada donasi. Yang masuk lewat Saweria muncul sendiri di sini.</p>'}</section>`;
+          : '<p>Belum ada donasi. Yang masuk lewat Saweria muncul sendiri di sini.</p>'}
+          ${data.kursorDonasi ? `<p class="lagi"><button data-donasi-lagi="1">Tampilkan yang lebih lama</button><small>Yang tampil ${l.length} dari ${data.jumlahDonasi}.</small></p>` : ''}</section>`;
     },
     komentar() {
       const waktu = (w) => new Date(w).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -410,6 +425,7 @@
         : aktif.dataset.komentar ? `[data-komentar="${aktif.dataset.komentar}"]`
         : aktif.dataset.aksi ? `[data-aksi="${aktif.dataset.aksi}"]`
         : aktif.dataset.game ? `[data-game="${aktif.dataset.game}"]${aktif.dataset.id ? `[data-id="${CSS.escape(aktif.dataset.id)}"]` : aktif.dataset.nama ? `[data-nama="${CSS.escape(aktif.dataset.nama)}"]` : ''}`
+        : aktif.dataset.donasiLagi ? '[data-donasi-lagi]'
         : aktif.dataset.asal ? `[data-asal="${aktif.dataset.asal}"]`
         : aktif.getAttribute('aria-label') ? `[aria-label="${CSS.escape(aktif.getAttribute('aria-label'))}"]` : null;
       if (li && (aktif.dataset.komentar || aktif.dataset.aksi)) kunci = `li[data-id="${CSS.escape(li)}"] ${kunci}`;
@@ -443,7 +459,7 @@
   const urus = async (perintah, kata) => {
     const r = await panggil('/donatur', 'POST', perintah);
     if (!r.ok) { if (r.sebab !== 'masuk') kabar(r.pesan, true); return; }
-    data.donasi = r.donasi;
+    gabungDonasi(r, perintah);
     data.papan = r.papan;
     gambar();
     kabar(kata);
@@ -463,7 +479,7 @@
     // aksi ke server ditandai sibuk supaya klik ganda tidak mengirim dua kali;
     // klik pertama "Yakin hapus?" hanya mengganti tulisan, jadi tidak ditandai
     const yakinDulu = (b.dataset.game === 'hapus-event' || b.dataset.game === 'hapus-turnamen') && b.dataset.yakin !== '1';
-    if (!yakinDulu && (b.dataset.game || b.dataset.aksi || b.dataset.komentar === 'sembunyi' || b.dataset.komentar === 'hapus'))
+    if (!yakinDulu && (b.dataset.game || b.dataset.aksi || b.dataset.donasiLagi || b.dataset.komentar === 'sembunyi' || b.dataset.komentar === 'hapus'))
       b.setAttribute('aria-disabled', 'true');
     if (b.dataset.komentar) {
       const k = data.komentar.find((x) => x.id === Number(b.closest('li').dataset.id)), aksi = b.dataset.komentar;
@@ -480,6 +496,21 @@
       if (b.dataset.game === 'buka-bisu') { const r = await panggil('/game/unmute', 'POST', { username: b.dataset.nama }); kabar(r.ok ? 'Bisu ' + b.dataset.nama + ' dibuka' : r.pesan, !r.ok); if (r.ok) muatGame(); }
       if (b.dataset.game === 'hapus-event' && (b.dataset.yakin === '1' || (b.dataset.yakin = '1', b.textContent = 'Yakin hapus?', false))) { const r = await panggil('/game/event/delete', 'POST', { id: b.dataset.id }); kabar(r.ok ? 'Event dihapus' : r.pesan, !r.ok); if (r.ok) muatGame(); }
       if (b.dataset.game === 'hapus-turnamen' && (b.dataset.yakin === '1' || (b.dataset.yakin = '1', b.textContent = 'Yakin hapus?', false))) { const r = await panggil('/game/tournament/delete', 'POST', { id: b.dataset.id }); kabar(r.ok ? 'Turnamen dihapus' : r.pesan, !r.ok); if (r.ok) muatGame(); }
+      b.removeAttribute('aria-disabled');
+      return;
+    }
+    if (b.dataset.donasiLagi) {
+      const r = await panggil('/donatur?kursor=' + encodeURIComponent(data.kursorDonasi));
+      if (!r.ok) { if (r.sebab !== 'masuk') kabar(r.pesan, true); }
+      else {
+        const ada = new Set(data.donasi.map((x) => x.id));
+        data.donasi = [...data.donasi, ...r.donasi.filter((x) => !ada.has(x.id))];
+        data.jumlahDonasi = r.jumlahDonasi;
+        data.dariSaweria = r.dariSaweria;
+        data.kursorDonasi = r.kursorDonasi;
+        gambar();
+        kabar(`Menampilkan ${data.donasi.length} dari ${data.jumlahDonasi} donasi`);
+      }
       b.removeAttribute('aria-disabled');
       return;
     }

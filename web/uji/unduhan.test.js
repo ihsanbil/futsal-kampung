@@ -69,6 +69,22 @@ test('setelah 30 hari sidik alamatnya dilupakan, kuenya tetap diingat', async ()
   assert.equal(await jumlah(), awal + 2);
 });
 
+test('baris perangkat dilupakan sesudah umur kuenya, pangkasnya berbatas', async () => {
+  const kini = Date.now(), hari = 86_400_000, awal = await jumlah();
+  const hitung = (kue, waktu, ip = '10.7.0.1') => gudang.hitungUnduhan(kue, ip, 'HP', waktu);
+  assert.equal(await hitung('kue-lama', kini), true);
+  assert.equal(await hitung('kue-lama', kini + 399 * hari), false);   // kuenya masih berlaku
+  assert.equal(await hitung('kue-lama', kini + 401 * hari), true);    // kue kedaluwarsa, barisnya dipangkas
+  assert.equal(await jumlah(), awal + 2);
+
+  // tumpukan baris kedaluwarsa tidak dibuang semua dalam satu permintaan:
+  // yang paling baru dari tumpukan itu masih dikenal sesudah satu pangkas
+  for (let n = 0; n < 1005; n++)
+    await hitung(`pangkas-${n}`, kini - 401 * hari + n * 1000, `10.8.${n >> 8}.${n & 255}`);
+  assert.equal(await hitung('pangkas-1004', kini, '10.9.0.1'), false);
+  assert.equal(await hitung('pangkas-0', kini, '10.9.0.2'), true);    // yang tertua sudah terpangkas
+});
+
 test('hitungan baru langsung sampai ke halaman yang terbuka', async () => {
   const r = await server.fetch(RUMAH + '/api/langsung', { headers: { upgrade: 'websocket', origin: RUMAH, 'cf-connecting-ip': '10.4.0.9' } }), kabar = [];
   r.webSocket.addEventListener('message', (e) => kabar.push(JSON.parse(e.data)));

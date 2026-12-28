@@ -40,3 +40,16 @@ test('papan menjumlahkan nama yang sama dan mengurutkannya', () => {
   assert.equal(p.orang, 3);
   assert.deepEqual(papan([]), { orang: 0, total: 0, urutan: [] });
 });
+
+test('papan menerima hasil gabungan SQL per nama persis', () => {
+  // gudang menggabungkan per nama persis di SQL; beda huruf besar kecil
+  // (termasuk huruf bukan ASCII) tetap digabung di sini
+  const p = papan([
+    { nama: 'Éka', jumlah: 30000, kali: 3, waktu: '2027-01-02' },
+    { nama: 'éka', jumlah: 5000, kali: 1, waktu: '2027-01-01' },
+    { nama: 'Budi', jumlah: 35000, kali: 2, waktu: '2027-01-03' },
+  ]);
+  assert.deepEqual(p.urutan, [{ nama: 'Éka', jumlah: 35000, kali: 4 }, { nama: 'Budi', jumlah: 35000, kali: 2 }]);
+  assert.equal(p.orang, 2);
+  assert.equal(p.total, 70000);
+});

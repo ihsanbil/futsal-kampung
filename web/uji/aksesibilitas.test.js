@@ -64,6 +64,12 @@ test('panel: label isian game terhubung, tombol ikon punya state, gambar menjaga
   assert.match(js, /lihat-sandi.*aria-pressed/s);
   assert.match(js, /intip.*aria-pressed/s);
   assert.match(js, /document\.activeElement === document\.body/);
+  // daftar donatur berpaginasi: tombolnya bernama jelas, fokusnya
+  // dipertahankan gambar(), baris termuat tidak hilang saat menyegarkan
+  assert.match(js, /<button data-donasi-lagi="1">Tampilkan yang lebih lama<\/button>/);
+  assert.match(js, /\[data-donasi-lagi\]/);
+  assert.match(js, /const gabungDonasi = /);
+  assert.match(baca('admin/panel.css'), /\.lagi button\{min-height:44px/);
   const html = baca('admin/index.html');
   assert.match(html, /id="lihat-sandi"[^>]*aria-pressed="false"/);
   assert.match(html, /id="intip"[^>]*aria-pressed="false"/);

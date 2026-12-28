@@ -48,17 +48,32 @@ async function urusDonatur(req, env, gudang) {
   const d = await isi(req);
   if (!d) return jawab(400, { pesan: 'Kirimannya rusak' });
   const id = typeof d.id === 'string' ? d.id : '';
+  let idBaru = '';
   if (d.aksi === 'tambah') {
     const jumlah = Number(d.jumlah);
     if (!Number.isSafeInteger(jumlah) || jumlah < 1000 || jumlah > 100_000_000) return jawab(422, { pesan: 'Jumlahnya minimal Rp1.000' });
-    await gudang.tambah({ id: `langsung-${crypto.randomUUID()}`, nama: rapikan(d.nama), jumlah, waktu: new Date().toISOString() }, true);
+    idBaru = `langsung-${crypto.randomUUID()}`;
+    await gudang.tambah({ id: idBaru, nama: rapikan(d.nama), jumlah, waktu: new Date().toISOString() }, true);
   } else if (d.aksi === 'ubah') {
     if (!(await gudang.ubah(id, typeof d.nama === 'string' ? rapikan(d.nama) : null, typeof d.sembunyi === 'boolean' ? d.sembunyi : null))) return jawab(422, { pesan: 'Donasinya tidak ditemukan' });
   } else if (d.aksi === 'hapus') {
     if (!(await gudang.hapus(id))) return jawab(422, { pesan: 'Donasi dari Saweria hanya bisa disembunyikan' });
   } else return jawab(422, { pesan: 'Perintahnya tidak dikenal' });
-  const { donasi, papan } = await gudang.panel();
-  return jawab(200, { donasi, papan });
+  // Halaman pertama saja, bukan semua donasi; `diubah` baris yang baru
+  // diurus supaya panel bisa memperbarui salinan lamanya yang sudah
+  // termuat lebih jauh dari halaman pertama.
+  const diubah = d.aksi === 'hapus' ? null : await gudang.satuDonasi(idBaru || id);
+  return jawab(200, { ...(await gudang.donasiPanel()), papan: await gudang.papanDonasi(), diubah });
+}
+
+/** Halaman donasi berikutnya untuk panel. Kursornya dari jawaban
+ * sebelumnya; bentuk rusak ditolak, isinya tetap parameter terikat. */
+async function bacaDonatur(req, env, gudang) {
+  const mentah = new URL(req.url).searchParams.get('kursor');
+  if (mentah === null) return jawab(200, await gudang.donasiPanel());
+  const cocok = /^([^|]{1,40})\|(\d{1,15})$/.exec(mentah), urut = Number(cocok?.[2]);
+  if (!cocok || Number.isNaN(Date.parse(cocok[1])) || !Number.isSafeInteger(urut) || urut <= 0) return jawab(422, { pesan: 'Daftar donasinya sudah berubah. Muat ulang panelnya.' });
+  return jawab(200, await gudang.donasiPanel({ waktu: cocok[1], urut }));
 }
 
 /** Sambungan yang mengabarkan komentar baru dan papan donatur ke halaman yang sedang terbuka. */
@@ -140,6 +155,7 @@ const DIJAGA = {
   'PUT /api/admin': simpanAtur,
   'PUT /api/admin/kunci': simpanKunci,
   'POST /api/admin/donatur': urusDonatur,
+  'GET /api/admin/donatur': bacaDonatur,
   'GET /api/admin/komentar': async (req, env, gudang) => jawab(200, await gudang.komentarPanel()),
   'POST /api/admin/komentar': urusKomentar,
   'DELETE /api/admin/masuk': keluar,

@@ -37,4 +37,8 @@ export function layak(kepala, cf, rumah) {
 export const sidikKue = (token) => createHash('sha256').update(token).digest('base64url');
 export const kueDari = (kepala) => new RegExp(`(?:^|;\\s*)${KUE}=([\\w-]{22})(?:;|$)`).exec(kepala.get('cookie') ?? '')?.[1] ?? '';
 export const kueBaru = () => randomBytes(16).toString('base64url');
-export const tulisKue = (token) => `${KUE}=${token}; Path=/; Max-Age=${400 * 24 * 3600}; HttpOnly; Secure; SameSite=Lax`;
+/** Umur kue penanda perangkat. Baris perangkatnya di gudang dilupakan
+ * sesudah umur ini juga: peramban sudah tidak mengirim kuenya, jadi
+ * mengingat sidiknya lebih lama tidak mengenali siapa siapa lagi. */
+export const UMUR_KUE = 400 * 24 * 3600_000;
+export const tulisKue = (token) => `${KUE}=${token}; Path=/; Max-Age=${UMUR_KUE / 1000}; HttpOnly; Secure; SameSite=Lax`;

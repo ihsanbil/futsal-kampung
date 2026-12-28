@@ -5,14 +5,15 @@ import { DurableObject } from 'cloudflare:workers';
 import { BAWAAN, saring } from './atur.js';
 import { papan } from './donasi.js';
 import { SEHALAMAN } from './komentar.js';
-import { DARI_GITHUB } from './unduhan.js';
+import { DARI_GITHUB, UMUR_KUE } from './unduhan.js';
 import { createHash, randomBytes } from 'node:crypto';
 
 const JATAH = 5, TAHAN = 15 * 60_000;            // salah sandi lima kali: tunggu 15 menit
 const RENTANG = 10 * 60_000, SEORANG = 5, SEMUA = 200;   // komentar per 10 menit: dari satu alamat, dan dari semua orang
 const SAMBUNG_SEORANG = 12, SAMBUNG_SEMUA = 3000;
 const INGAT = 30 * 24 * 3600_000, SEHARI = 24 * 3600_000, SEALAMAT = 5;   // unduhan: sidik alamat diingat 30 hari; satu alamat paling banyak 5 perangkat baru sehari
-const PANEL = 200;                               // komentar terbaru yang ditampilkan di panel
+const PANEL = 200;                               // komentar dan donasi terbaru yang ditampilkan di panel per halaman
+const PANGKAS = 1000;                            // baris perangkat kedaluwarsa yang dibuang per unduhan, supaya tumpukan lama tidak menahan satu permintaan
 const umum = ({ id, nama, isi, jenis, waktu, balasan }) => ({ id, nama, isi, jenis, waktu, balasan });
 
 export class Gudang extends DurableObject {
@@ -33,7 +34,10 @@ export class Gudang extends DurableObject {
       CREATE TABLE IF NOT EXISTS perangkat (kue TEXT PRIMARY KEY, hp TEXT, alamat TEXT, waktu INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS perangkat_hp ON perangkat (hp) WHERE hp IS NOT NULL;
       CREATE INDEX IF NOT EXISTS perangkat_alamat ON perangkat (alamat, waktu) WHERE alamat IS NOT NULL;
-      CREATE INDEX IF NOT EXISTS perangkat_waktu ON perangkat (waktu) WHERE alamat IS NOT NULL;`);
+      CREATE INDEX IF NOT EXISTS perangkat_umur ON perangkat (waktu);
+      DROP INDEX IF EXISTS perangkat_waktu;
+      CREATE INDEX IF NOT EXISTS donasi_waktu ON donasi (waktu DESC);
+      CREATE INDEX IF NOT EXISTS donasi_papan ON donasi (sembunyi, nama, jumlah, waktu);`);
     this.mulaiSeribu();
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));   // dijawab tanpa membangunkan gudang
   }
@@ -55,10 +59,10 @@ export class Gudang extends DurableObject {
   // --- halaman dan setelan
   setelan() { const a = this.baca('atur'); return a ? saring(a).atur : BAWAAN; }
   halaman() {
-    if (!this.halamanKini) { const atur = this.setelan(); this.halamanKini = { atur, papan: papan(this.donasi(), atur.donasi.baris), unduhan: this.unduhan() }; }
+    if (!this.halamanKini) { const atur = this.setelan(); this.halamanKini = { atur, papan: this.papanDonasi(atur.donasi.baris), unduhan: this.unduhan() }; }
     return this.halamanKini;
   }
-  panel() { const donasi = this.donasi(); return { atur: this.setelan(), donasi, papan: papan(donasi), kunci: Boolean(this.kunci()), unduhan: this.unduhan(), dariWeb: this.dariWeb(), ...this.komentarPanel() }; }
+  panel() { return { atur: this.setelan(), ...this.donasiPanel(), papan: this.papanDonasi(), kunci: Boolean(this.kunci()), unduhan: this.unduhan(), dariWeb: this.dariWeb(), ...this.komentarPanel() }; }
   simpanAtur(atur) {
     const lama = JSON.stringify(this.setelan().pengumuman);
     this.tulis('atur', atur);
@@ -69,9 +73,33 @@ export class Gudang extends DurableObject {
   simpanKunci(kunci) { this.tulis('kunci', kunci); }
 
   // --- donasi
-  donasi() {
-    return this.jalankan('SELECT id, nama, jumlah, waktu, sembunyi, langsung FROM donasi ORDER BY rowid')
-      .map((d) => ({ ...d, sembunyi: d.sembunyi === 1, langsung: d.langsung === 1 }));
+  /** Papan donatur tanpa membaca semua baris donasi: SQL menggabungkan per
+   * nama persis, papan() menggabungkan sisanya yang hanya beda huruf besar
+   * kecil. total() bukan SUM(): jumlah raksasa tidak meledakkan papan.
+   * Urutan MIN(rowid) menjaga nama tampil dari donasi yang paling dulu. */
+  papanDonasi(baris) {
+    return papan(this.jalankan('SELECT nama, total(jumlah) AS jumlah, COUNT(*) AS kali, MIN(waktu) AS waktu FROM donasi WHERE sembunyi = 0 GROUP BY nama ORDER BY MIN(rowid)'), baris);
+  }
+  /** Satu halaman donasi untuk panel, terbaru dulu. `kursor` menunjuk baris
+   * terakhir halaman sebelumnya; kursorDonasi null berarti sudah habis.
+   * dariSaweria dihitung dari semua baris, bukan halaman ini saja, supaya
+   * langkah webhook di ringkasan tidak mundur saat halaman pertama penuh
+   * donasi langsung. */
+  donasiPanel(kursor = null) {
+    const l = kursor
+      ? this.jalankan('SELECT rowid AS urut, id, nama, jumlah, waktu, sembunyi, langsung FROM donasi WHERE (waktu, rowid) < (?, ?) ORDER BY waktu DESC, rowid DESC LIMIT ?', kursor.waktu, kursor.urut, PANEL + 1)
+      : this.jalankan('SELECT rowid AS urut, id, nama, jumlah, waktu, sembunyi, langsung FROM donasi ORDER BY waktu DESC, rowid DESC LIMIT ?', PANEL + 1);
+    const akhir = l[PANEL - 1];
+    return {
+      donasi: l.slice(0, PANEL).map(({ urut, ...d }) => ({ ...d, sembunyi: d.sembunyi === 1, langsung: d.langsung === 1 })),
+      jumlahDonasi: this.jalankan('SELECT COUNT(*) AS n FROM donasi')[0].n,
+      dariSaweria: this.jalankan('SELECT 1 FROM donasi WHERE langsung = 0 LIMIT 1').length === 1,
+      kursorDonasi: l.length > PANEL ? `${akhir.waktu}|${akhir.urut}` : null,
+    };
+  }
+  satuDonasi(id) {
+    const [d] = this.jalankan('SELECT id, nama, jumlah, waktu, sembunyi, langsung FROM donasi WHERE id = ?', id);
+    return d ? { ...d, sembunyi: d.sembunyi === 1, langsung: d.langsung === 1 } : null;
   }
   /** true kalau baru; kiriman ulang untuk donasi yang sama tidak dicatat dua kali. */
   tambah({ id, nama, jumlah, waktu }, langsung = false) {
@@ -96,6 +124,11 @@ export class Gudang extends DurableObject {
   unduhan() { return DARI_GITHUB + this.dariWeb(); }
   /** true kalau perangkat ini baru, jadi hitungannya naik satu. `kue` sudah berupa sidik; alamat dan tipe HP disimpan sebagai sidik dan dilupakan setelah 30 hari. */
   hitungUnduhan(kue, ip, tipe, sekarang) {
+    // Baris yang lebih tua dari umur kuenya dibuang: kuenya sendiri sudah
+    // kedaluwarsa di peramban, jadi perangkat itu memang akan terhitung
+    // lagi kalau kembali, sama seperti menghapus kue sesudah 400 hari.
+    // Berbatas per permintaan; sisanya menyusul di unduhan berikutnya.
+    this.jalankan('DELETE FROM perangkat WHERE kue IN (SELECT kue FROM perangkat WHERE waktu <= ? ORDER BY waktu LIMIT ?)', sekarang - UMUR_KUE, PANGKAS);
     this.jalankan('UPDATE perangkat SET hp = NULL, alamat = NULL WHERE alamat IS NOT NULL AND waktu <= ?', sekarang - INGAT);
     const alamat = this.sidik(ip), hp = createHash('sha256').update(`${alamat} ${tipe}`).digest('base64url');
     if (this.jalankan('SELECT 1 FROM perangkat WHERE kue = ?', kue).length || this.jalankan('SELECT 1 FROM perangkat WHERE hp = ? LIMIT 1', hp).length) return false;

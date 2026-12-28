@@ -22,7 +22,7 @@ const minta = (cara, jalan, isi, { kue, asal = RUMAH, ip = `10.0.0.${++urut}`, j
 });
 const coba = (sandi, ip) => minta('POST', '/api/admin/masuk', { sandi }, { ip });
 const masukkan = async () => (await coba(SANDI)).headers.get('set-cookie').split(';')[0];
-const PINTU = [['GET', '/api/admin'], ['PUT', '/api/admin', {}], ['POST', '/api/admin/donatur', {}], ['PUT', '/api/admin/kunci', {}], ['GET', '/api/admin/komentar'], ['POST', '/api/admin/komentar', {}], ['DELETE', '/api/admin/masuk']];
+const PINTU = [['GET', '/api/admin'], ['PUT', '/api/admin', {}], ['POST', '/api/admin/donatur', {}], ['GET', '/api/admin/donatur'], ['PUT', '/api/admin/kunci', {}], ['GET', '/api/admin/komentar'], ['POST', '/api/admin/komentar', {}], ['DELETE', '/api/admin/masuk']];
 const DONASI = { version: '1', id: 'a1b2c3d4-0000-4000-8000-000000000001', type: 'donation', amount_raw: 25000, donator_name: 'Budi', donator_email: 'budi@example.com', created_at: '2027-01-02T03:04:05Z' };
 const cap = (d, k = 'kunci-saweria-uji') => createHmac('sha256', k).update(d.version + d.id + d.amount_raw + d.donator_name + d.donator_email).digest('hex');
 const kirim = (isi, tanda) => server.fetch(RUMAH + '/api/saweria', { method: 'POST', body: typeof isi === 'string' ? isi : JSON.stringify(isi), headers: tanda ? { 'Saweria-Callback-Signature': tanda } : {} });
@@ -102,14 +102,14 @@ test('pintu Saweria menolak tanpa kunci, tanpa tanda, dan isi rusak', async () =
   for (const [isi, tanda, hasil] of [[DONASI, null, 401], [DONASI, palsu, 401], [{ ...DONASI, amount_raw: 9000000 }, cap(DONASI), 401], ['bukan json', palsu, 400], ['null', palsu, 401], ['x'.repeat(20001), palsu, 413]]) assert.equal((await kirim(isi, tanda)).status, hasil);
   const uji = { ...DONASI, id: '00000000-0000-0000-0000-000000000000' };
   assert.equal((await kirim(uji, cap(uji))).status, 200);
-  assert.equal((await gudang.donasi()).length, 0);
+  assert.equal((await gudang.donasiPanel()).jumlahDonasi, 0);
 });
 
 test('banyak donasi bersamaan tercatat semua, yang dikirim ulang tidak dobel', async () => {
   const semua = Array.from({ length: 20 }, (_, n) => ({ ...DONASI, id: `serentak-${n % 10}` }));
   const r = await Promise.all(semua.map((d) => kirim(d, cap(d))));
   assert.ok(r.every((x) => x.status === 200));
-  assert.equal((await gudang.donasi()).length, 10);
+  assert.equal((await gudang.donasiPanel()).jumlahDonasi, 10);
   for (let n = 0; n < 10; n++) assert.equal(await gudang.ubah(`serentak-${n}`, null, true), true);
 });
 
@@ -191,4 +191,49 @@ test('badan kiriman raksasa ditolak tanpa ditampung utuh', async () => {
   assert.equal(await bacaTerbatas(aliran, 20_000), null);
   const pas = new Request('https://web.uji/api/saweria', { method: 'POST', body: '{"ok":true}' });
   assert.equal(await bacaTerbatas(pas, 20_000), '{"ok":true}');
+});
+
+test('daftar donasi panel berpaginasi, papan tetap dari semua baris', async () => {
+  const kue = await masukkan();
+  const awal = (await gudang.donasiPanel()).jumlahDonasi;
+  const papanAwal = await gudang.papanDonasi();
+  // satu donasi Saweria paling lama, lalu halaman pertama penuh donasi
+  // langsung: langkah webhook di ringkasan tidak boleh mundur karenanya
+  await gudang.tambah({ id: 'halaman-saweria', nama: 'Lama', jumlah: 5000, waktu: '2027-02-01T00:00:00.000Z' });
+  for (let n = 0; n < 205; n++)
+    await gudang.tambah({ id: `halaman-${n}`, nama: 'Halaman', jumlah: 1000, waktu: new Date(Date.UTC(2027, 1, 2) + n * 60_000).toISOString() }, true);
+  await gudang.tambah({ id: 'halaman-eka-1', nama: 'Éka', jumlah: 3000, waktu: '2027-03-01T00:00:00.000Z' }, true);
+  await gudang.tambah({ id: 'halaman-eka-2', nama: 'éka', jumlah: 2000, waktu: '2027-03-02T00:00:00.000Z' }, true);
+
+  const pertama = await (await minta('GET', '/api/admin', undefined, { kue })).json();
+  assert.equal(pertama.donasi.length, 200);
+  assert.equal(pertama.jumlahDonasi, awal + 208);
+  assert.equal(pertama.dariSaweria, true);
+  assert.ok(pertama.kursorDonasi);
+  assert.equal(pertama.donasi[0].id, 'halaman-eka-2');   // terbaru dulu
+  assert.ok(pertama.donasi.every((d) => d.langsung));
+
+  const kedua = await (await minta('GET', '/api/admin/donatur?kursor=' + encodeURIComponent(pertama.kursorDonasi), undefined, { kue })).json();
+  assert.equal(kedua.donasi.length, awal + 8);
+  assert.equal(kedua.kursorDonasi, null);
+  assert.ok(kedua.donasi.some((d) => d.id === 'halaman-saweria' && !d.langsung));
+  const semuaId = [...pertama.donasi, ...kedua.donasi].map((d) => d.id);
+  assert.equal(new Set(semuaId).size, semuaId.length);   // tidak ada yang dobel antarhalaman
+
+  // papan dihitung dari semua baris, bukan halaman pertama saja
+  assert.equal(pertama.papan.total, papanAwal.total + 215_000);
+  assert.equal(pertama.papan.orang, papanAwal.orang + 3);
+  assert.deepEqual(pertama.papan.urutan[0], { nama: 'Halaman', jumlah: 205_000, kali: 205 });
+  assert.ok(pertama.papan.urutan.some((o) => o.nama === 'Éka' && o.jumlah === 5000 && o.kali === 2));
+
+  // kursor rusak ditolak, bukan membuat server galat
+  for (const k of ['rusak', 'x|1', '2026-01-01|0', '2026-01-01|-1', "2026-01-01|1' OR '1'='1", '|1'])
+    assert.equal((await minta('GET', '/api/admin/donatur?kursor=' + encodeURIComponent(k), undefined, { kue })).status, 422, k);
+
+  // mengurus baris di luar halaman pertama tetap bisa; jawabannya
+  // halaman pertama plus baris yang diubah, bukan semua donasi
+  const ubah = await (await minta('POST', '/api/admin/donatur', { aksi: 'ubah', id: 'halaman-saweria', nama: 'Lama Sekali' }, { kue })).json();
+  assert.equal(ubah.donasi.length, 200);
+  assert.equal(ubah.diubah.nama, 'Lama Sekali');
+  assert.equal(ubah.jumlahDonasi, awal + 208);
 });

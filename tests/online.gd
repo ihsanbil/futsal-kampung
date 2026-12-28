@@ -85,6 +85,9 @@ func _tes_pesan() -> void:
 		"galat jaringan menjelaskan Online butuh internet, Offline tetap jalan")
 	_cek(OnlineSkrip.pesan_galat("kode_tidak_ditemukan").contains("kedaluwarsa"),
 		"kode ruang salah atau kedaluwarsa satu pesan generik")
+	_cek(OnlineSkrip.pesan_galat("laga_berjalan").contains("antrean atau ruang lain")
+		and OnlineSkrip.pesan_galat("laga_berjalan").contains("Keluar dulu"),
+		"antre ditolak karena masih di antrean atau ruang lain dijelaskan, bukan generik")
 
 func _tes_kanonis_dan_ringkasan() -> void:
 	var a := {"koin": 500, "tim": {"nama": "Kampung Merah", "pemain": [{"nomor": 7}]}, "level": 3}

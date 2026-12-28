@@ -239,6 +239,8 @@ static func pesan_galat(kode: String) -> String:
 			return "Kode ruang tidak ditemukan. Periksa kodenya, mungkin sudah kedaluwarsa atau sudah dipakai."
 		"ruang_penuh":
 			return "Ruang sedang penuh. Coba lagi sebentar lagi."
+		"laga_berjalan":
+			return "Kamu masih berada di antrean atau ruang lain. Keluar dulu dari sana, lalu coba antre lagi."
 		"save_bentrok":
 			return "Save sedang disinkronkan otomatis."
 		"save_terlalu_besar":

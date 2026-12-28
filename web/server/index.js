@@ -2,7 +2,7 @@
 import { ambilKunci, saring } from './atur.js';
 import { catatan, rapikan, sah } from './donasi.js';
 import { balasan, periksa } from './komentar.js';
-import { asalSama, dariSini, isi, jaga, jawab, keluar, masuk } from './pintu.js';
+import { asalSama, bacaTerbatas, dariSini, isi, jaga, jawab, keluar, masuk } from './pintu.js';
 import { kendaliGame } from './game.js';
 import { pemain } from './pemain.js';
 import { alamatApk, BERKAS_TEST, kueBaru, kueDari, layak, sidikKue, TERBARU, tipe, tulisKue, versiDari } from './unduhan.js';
@@ -10,8 +10,8 @@ export { Gudang } from './gudang.js';
 
 /** Dipanggil Saweria setiap ada donasi. */
 async function saweria(req, env, gudang) {
-  const teks = await req.text();
-  if (teks.length > 20000) return jawab(413, { pesan: 'Terlalu besar' });
+  const teks = await bacaTerbatas(req, 20_000);
+  if (teks === null) return jawab(413, { pesan: 'Terlalu besar' });
   const tanda = req.headers.get('saweria-callback-signature');
   if (!/^[0-9a-f]{64}$/i.test(tanda ?? '')) return jawab(401, { pesan: 'Tanda tangan salah' });
   let d;

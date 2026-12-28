@@ -20,11 +20,31 @@ export const asalSama = (req) => {
 /** Permintaan yang mengubah sesuatu harus datang dari halaman web ini sendiri. */
 export const dariSini = (req) => asalSama(req) && (req.headers.get('sec-fetch-site') ?? 'same-origin') === 'same-origin';
 
+/** Badan kiriman sebagai teks, berhenti membaca begitu melewati batas.
+ * null kalau terlalu besar; jangan tampung kiriman raksasa dulu baru ditolak. */
+export async function bacaTerbatas(req, maks) {
+  if (Number(req.headers.get('content-length')) > maks) return null;
+  if (!req.body) return '';
+  const pembaca = req.body.getReader(), potongan = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await pembaca.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maks) { await pembaca.cancel().catch(() => {}); return null; }
+    potongan.push(value);
+  }
+  const gabung = new Uint8Array(total);
+  let letak = 0;
+  for (const p of potongan) { gabung.set(p, letak); letak += p.byteLength; }
+  return new TextDecoder().decode(gabung);
+}
+
 /** Isi kiriman JSON, paling besar 100 KB. */
 export async function isi(req) {
   if (!/^application\/json\b/.test(req.headers.get('content-type') ?? '')) return null;
-  const t = await req.text();
-  if (t.length > 100_000) return null;
+  const t = await bacaTerbatas(req, 100_000);
+  if (t === null) return null;
   try { const d = JSON.parse(t); return d && typeof d === 'object' ? d : null; } catch { return null; }
 }
 

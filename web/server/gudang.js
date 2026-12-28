@@ -170,16 +170,18 @@ export class Gudang extends DurableObject {
   webSocketClose(s, kode) { try { s.close(kode === 1005 || kode === 1006 ? 1000 : kode); } catch { /* sudah tertutup */ } }
 
   // --- masuk panel
-  /** Hitung satu percobaan masuk. Mengembalikan sisa tunggu (milidetik), 0 kalau boleh mencoba. */
+  /** Hitung satu percobaan masuk. Mengembalikan sisa tunggu (milidetik), 0 kalau boleh mencoba.
+   * Alamat internetnya disimpan sebagai sidik, sama seperti komentar. */
   coba(ip, sekarang) {
+    const tanda = this.sidik(ip);
     this.jalankan('DELETE FROM gagal WHERE sampai <= ?', sekarang);
-    const [g] = this.jalankan('SELECT kali, sampai FROM gagal WHERE ip = ?', ip);
+    const [g] = this.jalankan('SELECT kali, sampai FROM gagal WHERE ip = ?', tanda);
     if (g && g.kali >= JATAH) return g.sampai - sekarang;
-    this.jalankan('INSERT INTO gagal (ip, kali, sampai) VALUES (?, 1, ?) ON CONFLICT (ip) DO UPDATE SET kali = kali + 1, sampai = excluded.sampai', ip, sekarang + TAHAN);
+    this.jalankan('INSERT INTO gagal (ip, kali, sampai) VALUES (?, 1, ?) ON CONFLICT (ip) DO UPDATE SET kali = kali + 1, sampai = excluded.sampai', tanda, sekarang + TAHAN);
     return 0;
   }
   mulaiSesi(ip, sidik, cap, sekarang, umur) {
-    this.jalankan('DELETE FROM gagal WHERE ip = ?', ip);
+    this.jalankan('DELETE FROM gagal WHERE ip = ?', this.sidik(ip));
     this.jalankan('DELETE FROM sesi WHERE sampai <= ?', sekarang);
     this.jalankan('INSERT INTO sesi (sidik, cap, sampai) VALUES (?, ?, ?)', sidik, cap, sekarang + umur);
   }

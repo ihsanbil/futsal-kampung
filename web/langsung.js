@@ -10,7 +10,7 @@
     if (kabel || document.hidden) return;
     try { kabel = new WebSocket(new URL('api/langsung', location.href).href.replace(/^http/, 'ws')); } catch { return; }
     const ini = kabel;
-    ini.onmessage = (e) => { if (e.data !== 'pong') { gagal = 0; sebar(JSON.parse(e.data)); } };
+    ini.onmessage = (e) => { if (e.data === 'pong') return; try { const d = JSON.parse(e.data); gagal = 0; sebar(d); } catch { /* kabar rusak, abaikan */ } };
     ini.onclose = () => {
       if (kabel !== ini) return;
       kabel = null;

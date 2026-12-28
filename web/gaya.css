@@ -265,6 +265,7 @@ footer li a:hover{background:var(--kain);color:var(--malam)}
 footer li .ik{width:25px;height:25px}
 footer li:has([hidden]){display:none}
 footer .fakta{flex-basis:100%;max-width:none}
+footer .fakta a{display:inline-flex;align-items:center;min-height:44px;padding:0 2px}
 footer :focus-visible{outline-color:#fff}
 
 /* modal: spanduk kain diikat tali di empat sudut */

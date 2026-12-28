@@ -178,6 +178,6 @@ aside{position:sticky;top:78px}
 #isi button[data-game]:not(.utama){min-height:44px;padding:9px 14px;font-weight:700;box-shadow:inset 0 0 0 2px var(--tinta);vertical-align:middle}
 #isi button[data-game]:not(.utama):hover{background:var(--tinta);color:var(--kain)}
 button[aria-disabled=true]{opacity:.55;cursor:wait}
-select{min-height:48px;font:inherit;padding:10px;border-radius:10px;width:100%}
+select{min-height:48px;font:inherit;padding:10px 13px;border:2px solid var(--tinta);background:#fff;border-radius:0;width:100%}
 @media(max-width:480px){#simpan{padding-left:14px;gap:6px}#simpan .utama{padding:0 16px}}
 @media(max-width:400px){.label-nav,.pendek{display:none}nav button{padding:12px 1px}#simpan span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}

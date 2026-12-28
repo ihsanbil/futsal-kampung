@@ -115,7 +115,7 @@
   const lepas = () => {
     if (!pegang) return;
     pegang = null;
-    const luncur = () => { if (pegang || Math.abs(laju) < 0.03) return; sudut += laju; laju *= 0.92; gambar(); requestAnimationFrame(luncur); };
+    const luncur = () => { if (TENANG || pegang || Math.abs(laju) < 0.03) return; sudut += laju; laju *= 0.92; gambar(); requestAnimationFrame(luncur); };
     luncur();
   };
   kv.addEventListener('pointerup', lepas);

@@ -96,3 +96,44 @@ test('halaman depan punya CSP, panel dan masuk tetap lebih ketat', () => {
   assert.match(h, /connect-src 'self' https:\/\/api\.github\.com/);
   assert.match(h, /Permissions-Policy: camera=\(\), microphone=\(\), geolocation=\(\)/);
 });
+
+test('panel: galat simpan membuka lipatan, sandi tersembunyi lagi, tab game tidak macet', () => {
+  const js = baca('admin/panel.js');
+  // galat di isian dalam details tertutup harus terlihat dan terfokus
+  assert.match(js, /closest\('details'\)/);
+  assert.match(js, /lipatan\.open = true/);
+  assert.match(js, /setAttribute\('aria-invalid', 'true'\)/);
+  assert.match(js, /removeAttribute\('aria-invalid'\)/);
+  // form masuk berikutnya tidak menampilkan sandi yang tadi dibuka
+  assert.match(js, /s\.type = 'password'/);
+  // keluar menutup kabar langsung, segarkan tidak jalan sesudah keluar
+  assert.match(js, /kabel\?\.close\(\)/);
+  assert.match(js, /if \(!data \|\| \$\('#panel'\)\.hidden\) return;/);
+  // jembatan server menormalkan laporan; daftar kosong tidak membuat tab macet
+  assert.match(js, /laporan\.laporan \?\? laporan\.reports \?\? \[\]/);
+  assert.match(js, /if \(!Array\.isArray\(game\[k\]\)\) game\[k\] = \[\]/);
+  // gagal simpan game tidak menggambar ulang form dan menghapus isian
+  assert.ok(!/kabar\(r\.ok \? '(Musim tersimpan|Event dibuat|Gacha tersimpan)' : r\.pesan, !r\.ok\); muatGame\(\)/.test(js));
+  assert.match(js, /jumlahPeluang !== 100/);
+  assert.match(js, /Tanggal selesai harus sesudah tanggal mulai/);
+  // submit tambah/balas ditunggu sampai selesai
+  assert.match(js, /await urus\(\{ aksi: 'tambah'/);
+  assert.match(js, /await urusKomentar\(\{ aksi: 'balas'/);
+});
+
+test('masuk: PIN dan kode dibersihkan sesudah berhasil, galat jaringan ramah', () => {
+  const js = baca('masuk/masuk.js');
+  assert.match(js, /bersihkanRahasia/);
+  assert.ok((js.match(/bersihkanRahasia\(\)/g) ?? []).length >= 3);
+  assert.match(js, /Koneksi bermasalah/);
+  assert.ok(!js.includes('tampilPesan(err.message)'));
+  assert.ok(!js.includes('tampilPesanProfil(err.message)'));
+});
+
+test('depan: tautan kaki 44px, gocekan terpilih sejak awal, kabar rusak diabaikan', () => {
+  assert.match(baca('gaya.css'), /footer \.fakta a\{[^}]*min-height:44px/);
+  assert.match(baca('gocekan.js'), /aria-pressed="\$\{i === 0\}"/);
+  assert.match(baca('langsung.js'), /kabar rusak, abaikan/);
+  assert.match(baca('utama.js'), /AbortSignal\.timeout\(8000\)/);
+  assert.match(baca('seragam.js'), /if \(TENANG \|\| pegang/);
+});

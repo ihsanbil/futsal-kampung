@@ -8,12 +8,13 @@
   let kini = null, t = 0, lalu = 0, terlihat = false, jalan = false, lambat = false, putaran = 0;
 
   const gambar = (i) => {
+    if (!lembar[kini.id]?.naturalWidth) return;
     const { kol, w, h, x, y, id } = kini;
     g.clearRect(0, 0, kv.width, kv.height);
     g.drawImage(lembar[id], (i % kol) * w, Math.floor(i / kol) * h, w, h, x, y, w, h);
   };
   const detak = (waktu) => {
-    if (!terlihat || !lembar[kini.id].complete) { jalan = false; return; }
+    if (!terlihat || !lembar[kini.id].complete || !lembar[kini.id].naturalWidth) { jalan = false; return; }
     t += Math.min(0.1, (waktu - lalu) / 1000) * (lambat ? 0.35 : 0.8);
     lalu = waktu;
     const lama = kini.n / kini.fps, jeda = lambat ? 0.25 : 0.7;
@@ -23,7 +24,7 @@
     requestAnimationFrame(detak);
   };
   const mulai = () => {
-    if (jalan || !terlihat || !kini || !lembar[kini.id].complete) return;
+    if (jalan || !terlihat || !kini || !lembar[kini.id].complete || !lembar[kini.id].naturalWidth) return;
     jalan = true;
     lalu = performance.now();
     requestAnimationFrame(detak);
@@ -41,7 +42,7 @@
       lembar[d.id].src = `aset/gocek/${d.id}.webp`;
     } else mulai();
   };
-  $('#g-daftar').innerHTML = D.map((d) => `<li><button data-id="${d.id}">${d.nama}</button></li>`).join('');
+  $('#g-daftar').innerHTML = D.map((d, i) => `<li><button data-id="${d.id}" aria-pressed="${i === 0}">${d.nama}</button></li>`).join('');
   $('#g-daftar').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;

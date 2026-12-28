@@ -40,6 +40,12 @@ async function kirim(jalan, badan) {
   return d;
 }
 const isiForm = (form) => Object.fromEntries(new FormData(form).entries());
+/** PIN dan kode yang sudah dipakai jangan tertinggal di form tersembunyi. */
+const bersihkanRahasia = () => document.querySelectorAll('input[type=password], input[name=code]')
+  .forEach((i) => { i.value = ''; });
+/** Galat jaringan dari peramban berbahasa Inggris; tampilkan yang ramah. */
+const pesanGalat = (err) => (err instanceof TypeError
+  ? 'Koneksi bermasalah. Cek internetmu, lalu coba lagi.' : err.message);
 
 function tangani(id, jalan, sesudah) {
   const form = $('#form-' + id);
@@ -50,8 +56,8 @@ function tangani(id, jalan, sesudah) {
     const tombol = form.querySelector('button[type=submit]');
     // aria-disabled, bukan disabled: disabled menjatuhkan fokus keyboard ke body
     tombol.setAttribute('aria-disabled', 'true'); tampilPesan('');
-    try { await sesudah(await kirim(jalan, isiForm(form)), form); }
-    catch (err) { tampilPesan(err.message); }
+    try { await sesudah(await kirim(jalan, isiForm(form)), form); bersihkanRahasia(); }
+    catch (err) { tampilPesan(pesanGalat(err)); }
     finally { delete form.dataset.sibuk; tombol.removeAttribute('aria-disabled'); }
   };
 }
@@ -77,7 +83,7 @@ $('#kirim-ulang').onclick = async (e) => {
   if (!username) { tampilPesan('Isi username dulu, lalu minta kode baru.'); $('#form-verifikasi').username.focus(); return; }
   tombol.setAttribute('aria-disabled', 'true');
   try { tampilPesan((await kirim('/api/pemain/kirim-ulang', { username })).pesan, true); }
-  catch (err) { tampilPesan(err.message); }
+  catch (err) { tampilPesan(pesanGalat(err)); }
   finally { tombol.removeAttribute('aria-disabled'); }
 };
 
@@ -155,7 +161,7 @@ async function muatProfil(fokus = false) {
           const d = await kirim('/api/pemain/klaim', { id: h.id });
           await muatProfil();
           tampilPesanProfil(d.pesan, true);
-        } catch (err) { tombol.removeAttribute('aria-disabled'); tampilPesanProfil(err.message); }
+        } catch (err) { tombol.removeAttribute('aria-disabled'); tampilPesanProfil(pesanGalat(err)); }
       };
       li.append(tombol);
     }
@@ -169,6 +175,7 @@ $('#keluar').onclick = async (e) => {
   e.currentTarget.setAttribute('aria-disabled', 'true');
   await kirim('/api/pemain/keluar', {}).catch(() => {});
   e.currentTarget.removeAttribute('aria-disabled');
+  bersihkanRahasia();
   $('#profil').hidden = true; $('#kotak-auth').hidden = false; ke('masuk');
   tampilPesan('Sudah keluar. Sampai jumpa di lapangan.', true);
   $('#tab-masuk').focus();
@@ -190,10 +197,11 @@ $('#form-hapus').onsubmit = async (e) => {
   tombol.setAttribute('aria-disabled', 'true');
   try {
     const d = await kirim('/api/pemain/hapus', { pin: isiForm(e.target).pin });
+    bersihkanRahasia();
     $('#profil').hidden = true; $('#kotak-auth').hidden = false; ke('daftar');
     tampilPesan(d.pesan, true);
     $('#tab-daftar').focus();
-  } catch (err) { tampilPesanProfil(err.message); }
+  } catch (err) { tampilPesanProfil(pesanGalat(err)); }
   finally { tombol.removeAttribute('aria-disabled'); }
 };
 

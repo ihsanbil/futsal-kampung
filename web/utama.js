@@ -67,7 +67,7 @@ const TENANG = matchMedia('(prefers-reduced-motion: reduce)').matches;
   };
   const rilisLama = Simpan.baca('rilis', null);
   if (rilisLama && Date.now() - rilisLama.waktu < 3_600_000) pakaiRilis(rilisLama);
-  else fetch('https://api.github.com/repos/ihsanbil/futsal-kampung/releases/latest').then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((r) => {
+  else fetch('https://api.github.com/repos/ihsanbil/futsal-kampung/releases/latest', { signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((r) => {
     const apk = r.assets.find((a) => a.name.endsWith('.apk'));
     if (!apk) return;
     const simpan = { waktu: Date.now(), versi: r.tag_name.replace(/^v/, ''), ukuran: Math.round(apk.size / 1e6), terbit: r.published_at, apk: apk.browser_download_url };

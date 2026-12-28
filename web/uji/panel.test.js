@@ -5,6 +5,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createTestHarness } from 'wrangler';
 import { ambilKunci, BAWAAN, saring } from '../server/atur.js';
+import { bacaTerbatas, isi } from '../server/pintu.js';
 
 const SANDI = 'sandi-untuk-uji-saja', RUMAH = 'https://web.uji';
 const setelan = (sandi) => ({ root: fileURLToPath(new URL('..', import.meta.url)), workers: [{ configPath: 'wrangler.jsonc', vars: sandi === null ? {} : { ADMIN_SANDI: sandi } }] });
@@ -159,4 +160,18 @@ test('dari ujung ke ujung: simpan setelan, isi kunci, donasi masuk, urus papan',
   assert.equal((await urus({ aksi: 'hapus', id: t.donasi.find((x) => x.langsung).id })).status, 200);
   assert.equal((await papanKini()).orang, 0);
   assert.equal((await urus({ aksi: 'hapus', id: 'tidak-ada' })).status, 422);
+});
+
+test('badan kiriman raksasa ditolak tanpa ditampung utuh', async () => {
+  const besar = new Request('https://web.uji/api/admin/masuk', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ sandi: 'x'.repeat(200_000) }),
+  });
+  assert.equal(await isi(besar), null);
+  const aliran = new Request('https://web.uji/api/saweria', {
+    method: 'POST', body: 'x'.repeat(20_001),
+  });
+  assert.equal(await bacaTerbatas(aliran, 20_000), null);
+  const pas = new Request('https://web.uji/api/saweria', { method: 'POST', body: '{"ok":true}' });
+  assert.equal(await bacaTerbatas(pas, 20_000), '{"ok":true}');
 });

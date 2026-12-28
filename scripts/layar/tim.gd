@@ -73,6 +73,20 @@ func _isian(t: String, maks: int, ubah: Callable, ukuran := 21) -> LineEdit:
 	e.text_changed.connect(ubah)
 	return e
 
+## Nama yang tampil ke lawan (tim, kode, pemain, tulisan dada) melewati
+## saringan yang sama dengan onboarding. Diperiksa saat selesai mengetik
+## supaya huruf di tengah kata tidak memicu penolakan; yang ditolak
+## dikembalikan ke nama sebelumnya, bukan tersimpan dan terunggah.
+func _jaga_nama(e: LineEdit, semula: String, pulih: Callable) -> void:
+	var periksa := func() -> void:
+		if Data.nama_ditolak(e.text):
+			pulih.call()
+			e.text = semula
+			if app != null:
+				app.toast("Nama itu tidak boleh dipakai, pilih nama lain")
+	e.focus_exited.connect(periksa)
+	e.text_submitted.connect(func(_t: String) -> void: periksa.call())
+
 func _anak(v: Node, t: String) -> void:
 	v.add_child(tulisan(t, 16, UI.SAMAR))
 
@@ -96,6 +110,14 @@ func _tab_logo() -> void:
 		kode.text = Data.tim["kode"]
 		segar.call())
 	_anak(v, "Nama tim dan kodenya")
+	_jaga_nama(nama, String(semula[0]), func() -> void:
+		Data.tim["nama"] = semula[0]
+		Data.tim["kode"] = semula[1]
+		kode.text = String(semula[1])
+		segar.call())
+	_jaga_nama(kode, String(semula[1]), func() -> void:
+		Data.tim["kode"] = semula[1]
+		segar.call())
 	var a := baris(8)
 	a.add_child(nama)
 	a.add_child(kode)
@@ -234,9 +256,14 @@ func _kanan_seragam() -> void:
 		(b.get_child(i) as Button).add_theme_font_size_override("font_size", 30)
 	v.add_child(b)
 	_anak(v, "Tulisan di dada")
-	v.add_child(_isian(String(hs.get("teks", "")), 14, func(s: String) -> void:
+	var teks_semula := [String(hs.get("teks", ""))]
+	var tulisan_dada := _isian(teks_semula[0], 14, func(s: String) -> void:
 		hs["teks"] = s.strip_edges()
-		_berdiri(0 if _kit == 2 else 4, TEPI + 400, w - TEPI - 360, Data.tim_laga(Data.berseragam(Data.tim, 1 if _kit == 1 else 0)))))
+		_berdiri(0 if _kit == 2 else 4, TEPI + 400, w - TEPI - 360, Data.tim_laga(Data.berseragam(Data.tim, 1 if _kit == 1 else 0))))
+	_jaga_nama(tulisan_dada, teks_semula[0], func() -> void:
+		hs["teks"] = teks_semula[0]
+		ulang())
+	v.add_child(tulisan_dada)
 	var k := baris(10)
 	for it in [["Acak", UI.KUNYIT, _acak], ["Kembalikan awal", Color.WHITE, _awal]]:
 		var t := UI.button(it[0], it[1], Vector2(0, 64), 19)
@@ -372,7 +399,9 @@ func _rinci(r: Rect2, p: Dictionary, i: int) -> void:
 	var v := panel(r, "", {}, 7)
 	var a := baris(8)
 	var semula := String(p["nama"])
-	a.add_child(_isian(semula, 14, func(x: String) -> void: p["nama"] = semula if x.strip_edges() == "" else x.strip_edges()))
+	var isian_nama := _isian(semula, 14, func(x: String) -> void: p["nama"] = semula if x.strip_edges() == "" else x.strip_edges())
+	_jaga_nama(isian_nama, semula, func() -> void: p["nama"] = semula)
+	a.add_child(isian_nama)
 	var no := tulisan(str(int(p["nomor"])), 27, UI.KAIN, true)
 	no.custom_minimum_size.x = 44
 	no.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

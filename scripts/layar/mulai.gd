@@ -10,8 +10,14 @@ const Rupa = preload("res://scripts/rupa.gd")
 static var _langkah := 0
 static var _tim := {}
 static var _pemain := {}
+static var _pemilik_draf := ""      # username pemilik draf; ganti akun membuang draf akun lama
 
 static func _siapkan_draf() -> void:
+	if _pemilik_draf != Online.username:
+		_pemilik_draf = Online.username
+		_tim = {}
+		_pemain = {}
+		_langkah = 0
 	if _tim.is_empty():
 		_tim = Data.tim.duplicate(true)
 		if String(_tim.get("nama", "")) == "Kampung Merah":

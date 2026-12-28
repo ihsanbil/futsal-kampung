@@ -149,6 +149,24 @@ func _tes_mode_awal() -> bool:
 			or int(_app._mabar["antre_gen"]) != gen_antre + 1:
 		_gagal("pindah layar tidak membatalkan antre lawan")
 		return false
+	# Draf onboarding dan karier milik akun lama tidak terbawa akun baru.
+	Mulai._tim = {"nama": "Tim Akun Lama"}
+	Mulai._pemain = {"nama": "Pemain Lama"}
+	Mulai._langkah = 2
+	Mulai._pemilik_draf = "akun_lama"
+	Online.username = "akun_baru"
+	Mulai._siapkan_draf()
+	var LegendaBaru = preload("res://scripts/layar/legenda_baru.gd")
+	LegendaBaru._draf = {"nama": "Pemain Lama"}
+	LegendaBaru._pemilik_draf = "akun_lama"
+	LegendaBaru._cek_pemilik()
+	Online.username = username_lama
+	Mulai._pemilik_draf = username_lama
+	LegendaBaru._pemilik_draf = username_lama
+	if String(Mulai._tim.get("nama", "")) == "Tim Akun Lama" or int(Mulai._langkah) != 0 \
+			or not LegendaBaru._draf.is_empty():
+		_gagal("draf akun lama terbawa ke akun baru")
+		return false
 	Data.awal_selesai = true      # onboarding barusan selesai, layar berikutnya tidak diarahkan ulang
 	print("TES: pilihan awal Offline langsung beranda, Online wajib masuk, sesi tersimpan langsung lanjut, pemain baru onboarding dulu")
 	return true

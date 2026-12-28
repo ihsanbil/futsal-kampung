@@ -7,8 +7,17 @@ const Rupa = preload("res://scripts/rupa.gd")
 static var _draf := {}
 static var _pilihan := []          # tiga tim RT yang mau menerimamu
 static var _ke := 0
+static var _pemilik_draf := ""      # username pemilik draf; ganti akun membuang draf akun lama
+
+static func _cek_pemilik() -> void:
+	if _pemilik_draf != Online.username:
+		_pemilik_draf = Online.username
+		_draf = {}
+		_pilihan = []
+		_ke = 0
 
 func isi() -> void:
+	_cek_pemilik()
 	if _draf.is_empty():
 		_draf = L.calon(4)
 		_draf["nama"] = ""
@@ -85,6 +94,9 @@ func isi() -> void:
 func _mulai() -> void:
 	if String(_draf["nama"]) == "":
 		app.toast("Isi nama pemainmu dulu")
+		return
+	if Data.nama_ditolak(String(_draf["nama"])):
+		app.toast("Nama pemain itu tidak boleh dipakai, pilih nama lain")
 		return
 	L.baru(_draf, int(_pilihan[_ke]))
 	_draf = {}

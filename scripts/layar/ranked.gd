@@ -390,8 +390,13 @@ func _antre() -> void:
 	app.antre_online("ranked")
 
 
+var _klaim_sibuk := false
 func _klaim_musim() -> void:
+	if _klaim_sibuk:
+		return
+	_klaim_sibuk = true
 	var r := await Online.ambil_hadiah_musim()
+	_klaim_sibuk = false
 	if is_instance_valid(self):
 		app.toast("Hadiah musim masuk kotak hadiah" if bool(r.get("ok", false))
 			else Online.pesan_galat(String(r.get("error", ""))))

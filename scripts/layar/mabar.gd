@@ -99,6 +99,7 @@ func _cari() -> void:
 	h_.add_child(e)
 	var b := UI.button("Masuk", UI.KUNYIT, Vector2(120, 50), 20)
 	b.pressed.connect(func() -> void: app._gabung_mabar(e.text.strip_edges()))
+	e.text_submitted.connect(func(_t: String) -> void: b.pressed.emit())
 	h_.add_child(b)
 	v.add_child(h_)
 	var d := panel(Rect2(TEPI + lk + 16, 152, w - TEPI * 2.0 - lk - 16, tg), "Ruang di sekitarmu", {}, 10)
@@ -244,6 +245,9 @@ func _awal_online() -> void:
 	var gabung_b := UI.button("Gabung", UI.KUNYIT, Vector2(150, 52), 20)
 	gabung_b.disabled = bool(m.get("sibuk", false))
 	gabung_b.pressed.connect(func() -> void: _gabung_online(e.text.strip_edges()))
+	e.text_submitted.connect(func(_t: String) -> void:
+		if not gabung_b.disabled:
+			gabung_b.pressed.emit())
 	baris_kode.add_child(gabung_b)
 	vs.add_child(baris_kode)
 	var chat_b := UI.button("Chat dan teman", Color.WHITE, Vector2(230, 52), 19)

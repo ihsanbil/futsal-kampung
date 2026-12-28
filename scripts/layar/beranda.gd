@@ -181,7 +181,7 @@ func _pilihan() -> Array:
 			return [["bola", "Main cepat", "Lawan komputer atau teman", func() -> void: app.buka_vs()],
 				["gocek", Bahasa.t("Perjalanan"), Jalan.nama_berikut(), func() -> void: app.show_screen("jalan")],
 				["karier", Bahasa.t("Karier pemain"), "Jadi satu pemain, dari kampung", func() -> void: app.buka_legenda()],
-				["latihan", Bahasa.t("Latihan"), "Asah skill dan tantangan", func() -> void: app.show_screen("latihan")],
+				["latihan", Bahasa.t("Latihan"), "Asah skill dan tantangan", func() -> void: app.buka_tab("latihan", 0)],
 				["piala", Bahasa.t("Turnamen"), "Liga lokal dan piala", func() -> void: app.show_screen("karier")]]
 		"online":
 			if app.mode == "online":
@@ -197,13 +197,13 @@ func _pilihan() -> Array:
 				["wifi", "Masuk Online", "Chat, teman, Seru-seruan, Ranked", func() -> void: app.pilih_online()],
 				["lonceng", "Pengumuman", "Kabar dari HAQ Studio", func() -> void: app.buka_pusat(0)]]
 		"tim":
-			return [["baju", Bahasa.t("Tim saya"), "Seragam dan pemain", func() -> void: app.show_screen("tim")],
+			return [["baju", Bahasa.t("Tim saya"), "Seragam dan pemain", func() -> void: app.buka_tab("tim", 1)],
 				["ganti", Bahasa.t("Transfer"), "Bursa pemain", func() -> void: app.show_screen("transfer")],
-				["piala", Bahasa.t("Piala"), "Lemari piala", func() -> void: app.show_screen("lemari")]]
+				["piala", Bahasa.t("Piala"), "Lemari piala", func() -> void: app.buka_tab("lemari", 0)]]
 		"toko":
-			return [["toko", Bahasa.t("Misi & toko"), "Misi harian dan jalur hadiah", func() -> void: app.show_screen("toko")],
+			return [["toko", Bahasa.t("Misi & toko"), "Misi harian dan jalur hadiah", func() -> void: app.buka_tab("toko", 0)],
 				["hadiah", "Kotak hadiah", "Hadiah misi dan musim", func() -> void: app.buka_pusat(2)],
-				["sepatu", "Perlengkapan", "Bola, seragam, selebrasi", func() -> void: app.show_screen("toko")],
+				["sepatu", "Perlengkapan", "Bola, seragam, selebrasi", func() -> void: app.buka_tab("toko", 1)],
 				["bintang", "Misi online", "Khusus Mode Online", func() -> void: app.buka_pusat(3)],
 				["gacha", "Gacha", "Koin hasil main, kosmetik saja", func() -> void: app.buka_pusat(7)]]
 	return []

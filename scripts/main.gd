@@ -44,6 +44,13 @@ func buka_atur(i: int) -> void:
 
 ## Pusat online: tab 0 pengumuman, 1 riwayat, 2 hadiah, 3 misi,
 ## 4 turnamen, 5 profil pemain.
+## Kartu beranda membuka tab yang dijanjikan tulisannya, bukan tab
+## terakhir yang kebetulan ditinggalkan pemain.
+func buka_tab(layar: String, tab_ke: int) -> void:
+	if LAYAR.has(layar):
+		LAYAR[layar]._kini = tab_ke
+	show_screen(layar)
+
 func buka_pusat(tab_pusat: int, nama := "") -> void:
 	var Pusat = preload("res://scripts/layar/pusat.gd")
 	Pusat._kini = clampi(tab_pusat, 0, 7)

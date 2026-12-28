@@ -167,6 +167,12 @@ func _tes_mode_awal() -> bool:
 			or not LegendaBaru._draf.is_empty():
 		_gagal("draf akun lama terbawa ke akun baru")
 		return false
+	# Kartu beranda membuka tab yang dijanjikan, bukan tab terakhir.
+	_app.buka_tab("toko", 1)
+	if _app._last_screen != "toko" or int(App.LAYAR["toko"]._kini) != 1:
+		_gagal("kartu Perlengkapan tidak membuka tab Perlengkapan")
+		return false
+	_app.show_screen("beranda")
 	Data.awal_selesai = true      # onboarding barusan selesai, layar berikutnya tidak diarahkan ulang
 	print("TES: pilihan awal Offline langsung beranda, Online wajib masuk, sesi tersimpan langsung lanjut, pemain baru onboarding dulu")
 	return true

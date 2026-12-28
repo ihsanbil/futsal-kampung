@@ -17,6 +17,13 @@ var _isi: VBoxContainer
 var _data := {}
 var _kartu_semua: Array = []
 var _skor_lapor := {}      # "id:ronde:lawan" -> [skor saya, skor lawan] yang sedang diisi
+var _aksi_sibuk := false    # satu aksi server sekali jalan: ketuk ganda tidak menggandakan klaim atau gacha
+
+func _mulai_aksi() -> bool:
+	if _aksi_sibuk:
+		return false
+	_aksi_sibuk = true
+	return true
 
 func isi() -> void:
 	var gelap := ColorRect.new()
@@ -361,7 +368,10 @@ func _hadiah() -> void:
 			"warna_tombol": UI.EMAS}))
 
 func _ambil_hadiah(id_h: String) -> void:
+	if not _mulai_aksi():
+		return
 	var r := await Online.ambil_hadiah(id_h)
+	_aksi_sibuk = false
 	if not is_instance_valid(self):
 		return
 	if bool(r.get("ok", false)):
@@ -399,7 +409,10 @@ func _misi() -> void:
 			"warna_tombol": UI.EMAS}))
 
 func _ambil_misi(id_m: String) -> void:
+	if not _mulai_aksi():
+		return
 	var r := await Online.ambil_misi(id_m)
+	_aksi_sibuk = false
 	if is_instance_valid(self):
 		app.toast("Hadiah misi masuk kotak hadiah" if bool(r.get("ok", false))
 			else Online.pesan_galat(String(r.get("error", ""))))
@@ -621,7 +634,10 @@ func _tanggal(ms: int) -> String:
 	return "%d %s %d" % [int(d["day"]), bulan[clampi(int(d["month"]) - 1, 0, 11)], int(d["year"])]
 
 func _daftar_turnamen(id_t: String) -> void:
+	if not _mulai_aksi():
+		return
 	var r := await Online.daftar_turnamen(id_t)
+	_aksi_sibuk = false
 	if is_instance_valid(self):
 		app.toast("Kamu terdaftar di turnamen" if bool(r.get("ok", false))
 			else Online.pesan_galat(String(r.get("error", ""))))
@@ -666,7 +682,10 @@ func _profil() -> void:
 			{"tombol": "Undang teman", "tekan": func() -> void: _undang(nama)}))
 
 func _undang(nama: String) -> void:
+	if not _mulai_aksi():
+		return
 	var r := await Online.undang_teman(nama)
+	_aksi_sibuk = false
 	if is_instance_valid(self):
 		app.toast("Undangan teman terkirim" if bool(r.get("ok", false))
 			else Online.pesan_galat(String(r.get("error", ""))))
@@ -711,7 +730,10 @@ func _event() -> void:
 			"mati": mati, "warna_tombol": UI.EMAS}))
 
 func _aksi_event(id_e: String, sudah_ikut: bool) -> void:
+	if not _mulai_aksi():
+		return
 	var r := await Online.klaim_event(id_e) if sudah_ikut else await Online.ikut_event(id_e)
+	_aksi_sibuk = false
 	if is_instance_valid(self):
 		app.toast("Hadiah event masuk kotak hadiah" if sudah_ikut and bool(r.get("ok", false)) else "Kamu ikut event" if bool(r.get("ok", false)) else Online.pesan_galat(String(r.get("error", ""))))
 		if bool(r.get("ok", false)):
@@ -772,7 +794,10 @@ func _putar_gacha() -> void:
 	if Data.koin < harga:
 		app.toast("Koin hasil main belum cukup")
 		return
+	if not _mulai_aksi():
+		return
 	var r := await Online.putar_gacha()
+	_aksi_sibuk = false
 	if not is_instance_valid(self):
 		return
 	if bool(r.get("ok", false)):

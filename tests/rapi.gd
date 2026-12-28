@@ -145,6 +145,10 @@ func _ready() -> void:
 		"pilihan stik tembus modal: %d tombol" % pilihan_modal.size())
 	layar_modal.queue_free()
 	await get_tree().process_frame
+	# Aksi Pusat sekali jalan: ketuk kedua selagi server menjawab ditolak.
+	_cek(pusat._mulai_aksi() and not pusat._mulai_aksi(),
+		"aksi Pusat bisa jalan dua kali bersamaan")
+	pusat._aksi_sibuk = false
 
 	Settings.pilih_grafis(2)
 	print("RAPI ", "OK" if gagal == 0 else "GAGAL %d" % gagal)

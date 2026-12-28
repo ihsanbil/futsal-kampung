@@ -88,6 +88,13 @@ export const DEFAULTS = {
   // Token admin hanya dari variabel lingkungan, tidak pernah di repo,
   // APK, atau log. Kosong berarti endpoint admin tidak ada sama sekali.
   adminToken: process.env.ADMIN_TOKEN || "",
+  // Akun GM pemilik game (IHSAN): hanya username yang ditandai di sini
+  // lewat variabel lingkungan GM_USERNAMES di server (pisah koma,
+  // bukan rahasia, tidak pernah dari klien) atau flag gm di akun.
+  // Koin GM selalu 999999 dan belanja tidak menguranginya. Pemain
+  // lain tidak bisa mengklaimnya: penanda hanya dibaca server.
+  gmUsernames: (process.env.GM_USERNAMES || "").split(",")
+    .map((u) => u.trim().toLowerCase()).filter(Boolean),
   // Snapshot musim ranked dibuat tepat waktu oleh timer server, bukan
   // menunggu akses pemain pertama sesudah musim selesai. 0 mematikan
   // timer; pemicu sebelum hasil ranked diterapkan tetap selalu jalan.
@@ -112,6 +119,14 @@ export const DEFAULTS = {
   rewardClaimedMaxPerAccount: 200,
   rewardClaimedRetentionMs: 90 * 24 * 3600 * 1000,
 };
+
+export const KOIN_GM = 999999;
+export function akunGm(cfg, account) {
+  if (!account) return false;
+  if (account.gm === true) return true;
+  const daftar = cfg?.gmUsernames || [];
+  return daftar.includes(String(account.username || "").trim().toLowerCase());
+}
 
 // Username bebas: nama sendiri apa adanya boleh, spasi, huruf besar
 // kecil, angka, dan simbol wajar boleh. Gerbang utamanya email asli
@@ -1083,6 +1098,7 @@ export async function createApp(overrides = {}) {
     send: (...a) => { send(...a); return true; },
     fail: (...a) => { fail(...a); return true; }, readBody,
     account, auth, adminSah, profilRanked, tingkatRanked, validUsername, bersihUsername,
+    akunGm: (a) => akunGm(cfg, a),
     pemainOnline: () => new Set([...chatConns].map((c) => c.accountId)).size,
     platformAkun, laporanHasil, failureBlocked, bumpFailure });
 
@@ -1388,8 +1404,12 @@ export async function createApp(overrides = {}) {
 
       if (method === "GET" && path === "/v1/save") {
         const row = await store.getSave(account.id);
-        if (!row) return send(res, 200, { version: 0, save: null, updatedAt: null });
-        return send(res, 200, { version: row.version, save: row.save, updatedAt: row.updatedAt });
+        const gm = akunGm(cfg, account);
+        if (!row) return send(res, 200, { version: 0, save: null, updatedAt: null,
+          ...(gm ? { gm: true, koin: KOIN_GM } : {}) });
+        const save = gm ? { ...row.save, koin: KOIN_GM } : row.save;
+        return send(res, 200, { version: row.version, save, updatedAt: row.updatedAt,
+          ...(gm ? { gm: true, koin: KOIN_GM } : {}) });
       }
       if (method === "PUT" && path === "/v1/save") {
         let b;
@@ -1403,7 +1423,12 @@ export async function createApp(overrides = {}) {
         const curVersion = cur ? cur.version : 0;
         if (curVersion !== b.baseVersion)
           return fail(res, 409, "save_bentrok", { serverVersion: curVersion, serverUpdatedAt: cur?.updatedAt ?? null });
-        const err = validateSave(b.save, cfg, cur?.save || null);
+        const gm = akunGm(cfg, account);
+        if (gm && b.save && typeof b.save === "object" && !Array.isArray(b.save))
+          b.save = { ...b.save, koin: KOIN_GM };
+        const err = validateSave(b.save, gm
+          ? { ...cfg, maxCoinFirstSave: KOIN_GM, maxCoinGainPerSave: KOIN_GM }
+          : cfg, cur?.save || null);
         if (err) return fail(res, 422, "save_tidak_sah", { detail: err });
         // Koleksi gacha dicatat server saat spin; save klien hanya
         // boleh menyebut isi yang benar sudah dimenangkan akun ini.
@@ -1419,7 +1444,7 @@ export async function createApp(overrides = {}) {
         // kenaikan koin dari klien dibatasi per jam per akun. Jatah
         // hanya dicatat sesudah kiriman benar tersimpan, kiriman yang
         // gagal bentrok versi tidak menghabiskan jatah pemain.
-        const naikKoin = cur?.save
+        const naikKoin = gm ? 0 : cur?.save
           ? Math.max(0, (b.save.koin || 0) - (cur.save.koin || 0)) : 0;
         if (naikKoin > 0) {
           const f = failures.get("koinnaik:" + account.id);
@@ -1440,7 +1465,8 @@ export async function createApp(overrides = {}) {
             failures.set(kunciNaik, { count: naikKoin, resetAt: Date.now() + 3600 * 1000 });
           else f.count += naikKoin;
         }
-        return send(res, 200, { version: row.version, updatedAt: row.updatedAt });
+        return send(res, 200, { version: row.version, updatedAt: row.updatedAt,
+          ...(gm ? { gm: true, koin: KOIN_GM } : {}) });
       }
 
       // Lapor pesan chat dan blokir pemain. Nama tampil hanya username;

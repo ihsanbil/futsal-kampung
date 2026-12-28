@@ -42,6 +42,11 @@ Variabel lingkungan yang diisi di panel Altare, jangan di repo:
   dan port server tidak bisa dijangkau langsung dari internet selain
   lewat proxy itu. Tanpa tiga hal itu batas per alamat bisa dilewati
   atau malah menyatukan semua pemain dalam satu alamat proxy.
+- `GM_USERNAMES`: username akun GM pemilik game, pisah koma bila
+  lebih dari satu. Hanya akun yang ditandai di server ini yang koinnya
+  selalu 999999 dan belanja gacha/toko tidak menguranginya. Username
+  bukan rahasia, tetapi jangan diumumkan ke pemain. Kosong berarti
+  tidak ada akun GM.
 - `ADMIN_TOKEN`: token alat admin chat dan moderasi, nilai acak panjang
   hanya di panel lingkungan server. Tanpa variabel ini endpoint admin
   menjawab 404 seolah tidak ada. Tidak pernah di repo, APK, atau log.

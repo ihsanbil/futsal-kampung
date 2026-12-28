@@ -229,9 +229,23 @@ export function riwayatPublik(data) {
 // Koin hadiah dan gacha diubah di save awan oleh server, bukan dipercaya
 // ke klien. Mengembalikan {koin, version} atau null bila save belum ada
 // atau koin kurang untuk delta negatif.
-async function ubahKoinSave(store, accountId, delta, kini, maksKoin = 10_000_000) {
-  const row = await store.getSave(accountId);
+export const KOIN_GM = 999999;
+async function ubahKoinSave(store, accountId, delta, kini, maksKoin = 10_000_000, gm = false) {
+  let row = await store.getSave(accountId);
+  if (gm && (!row || !row.save || typeof row.save !== "object")) {
+    const baru = await store.putSave(accountId, 0,
+      { versi: 2, koin: KOIN_GM, level: 1, xp: 0 }, kini);
+    if (!baru) return null;
+    return { koin: KOIN_GM, version: baru.version };
+  }
   if (!row || !row.save || typeof row.save !== "object") return null;
+  if (gm) {
+    // GM unlimited: saldo selalu 999999, delta belanja/hadiah diabaikan.
+    const save = { ...row.save, koin: KOIN_GM };
+    const baru = await store.putSave(accountId, row.version, save, kini);
+    if (!baru) return null;
+    return { koin: KOIN_GM, version: baru.version };
+  }
   const koin = Number(row.save.koin || 0);
   if (!Number.isFinite(koin) || koin + delta < 0) return null;
   // Hadiah tidak boleh menembus batas koin save: save di atas batas
@@ -311,7 +325,8 @@ export async function tanganiFitur(ctx, req, res, url) {
 async function tanganiFiturDalam(ctx, req, res, url) {
   const { store, mailer, cfg, send, fail, readBody, account, auth, adminSah,
     profilRanked, tingkatRanked, validUsername, bersihUsername, pemainOnline, platformAkun,
-    laporanHasil } = ctx;
+    laporanHasil, akunGm } = ctx;
+  const gmSaya = akunGm ? akunGm(account) : false;
   const path = url.pathname, method = req.method, kini = Date.now();
 
   // ---------------------------------------------------------- admin
@@ -462,6 +477,8 @@ async function tanganiFiturDalam(ctx, req, res, url) {
     if (!target || !target.emailVerified || target.disabled)
       return fail(res, 404, "pemain_tidak_ditemukan");
     return send(res, 200, { ok: true, username: target.username,
+      ...(account && account.id === target.id && akunGm && akunGm(target)
+        ? { gm: true, koin: KOIN_GM } : {}),
       online: !!platformAkun(target.id), platform: platformAkun(target.id),
       ranked: { mobile: await profilRanked(target.id, "mobile"),
         pc: await profilRanked(target.id, "pc") },
@@ -470,6 +487,7 @@ async function tanganiFiturDalam(ctx, req, res, url) {
   }
   if (method === "GET" && path === "/v1/me/stats")
     return send(res, 200, { ok: true, username: account.username,
+      ...(gmSaya ? { gm: true, koin: KOIN_GM } : {}),
       platform: auth.platform, statistik: await statistik(store, account.id),
       ranked: await profilRanked(account.id, auth.platform),
       musim: await musimKini(store, kini) });
@@ -484,7 +502,7 @@ async function tanganiFiturDalam(ctx, req, res, url) {
     const row = await store.getFeature("reward", teks(b.id, 60));
     if (!row || row.accountId !== account.id) return fail(res, 404, "hadiah_tidak_ditemukan");
     if (row.data.diambil) return fail(res, 409, "hadiah_sudah_diambil");
-    const saldo = await ubahKoinSave(store, account.id, row.data.koin || 0, kini);
+    const saldo = await ubahKoinSave(store, account.id, row.data.koin || 0, kini, 10_000_000, gmSaya);
     if (!saldo) return fail(res, 409, "save_belum_ada");
     if (saldo.penuh) return fail(res, 409, "saldo_penuh");
     row.data = { ...row.data, diambil: true, diambilPada: kini };
@@ -494,7 +512,7 @@ async function tanganiFiturDalam(ctx, req, res, url) {
       // Koin sudah masuk tetapi penanda diambil gagal disimpan:
       // kembalikan koinnya, kalau tidak klaim ulang menggandakan
       // hadiah yang sama.
-      await ubahKoinSave(store, account.id, -(row.data.koin || 0), kini)
+      await ubahKoinSave(store, account.id, -(row.data.koin || 0), kini, 10_000_000, gmSaya)
         .catch(() => null);
       throw e;
     }
@@ -560,22 +578,32 @@ async function tanganiFiturDalam(ctx, req, res, url) {
   if (method === "GET" && path === "/v1/gacha") {
     const g = await gachaKini(store);
     const st = await gachaState(store, account.id);
-    return send(res, 200, { ok: true, gacha: g, pity: st.pity, koleksi: st.koleksi });
+    const rowSave = await store.getSave(account.id);
+    return send(res, 200, { ok: true, gacha: g, pity: st.pity, koleksi: st.koleksi,
+      aktif: kini >= g.mulai && kini < g.selesai,
+      saldoKoin: gmSaya ? KOIN_GM : Number(rowSave?.save?.koin || 0),
+      ...(gmSaya ? { gm: true } : {}) });
   }
   if (method === "POST" && path === "/v1/gacha/spin") {
     const g = await gachaKini(store);
-    if (kini < g.mulai || kini >= g.selesai) return fail(res, 409, "gacha_tutup");
+    if (kini < g.mulai || kini >= g.selesai)
+      return fail(res, 409, "gacha_tutup", { mulai: g.mulai, selesai: g.selesai });
     // Harga wajib terbayar penuh sebelum putar: kembalian duplikat
     // bukan diskon, koin di bawah harga tidak bisa ikut putar.
+    // GM unlimited tidak pernah gagal koin.
     const rowSave = await store.getSave(account.id);
-    if (!rowSave || Number(rowSave.save?.koin || 0) < g.harga)
-      return fail(res, 409, "koin_kurang");
+    if (!gmSaya && !rowSave)
+      return fail(res, 409, "save_belum_ada", { harga: g.harga });
+    if (!gmSaya && Number(rowSave.save?.koin || 0) < g.harga)
+      return fail(res, 409, "koin_kurang",
+        { harga: g.harga, saldoKoin: Number(rowSave.save?.koin || 0) });
     const st = await gachaState(store, account.id);
     const stBaru = JSON.parse(JSON.stringify(st));
     const hasil = putarGacha(g, stBaru, Math.random);
     const saldo = await ubahKoinSave(store, account.id,
-      -g.harga + (hasil.kembaliKoin || 0), kini);
-    if (!saldo || saldo.penuh) return fail(res, 409, "koin_kurang");
+      -g.harga + (hasil.kembaliKoin || 0), kini, 10_000_000, gmSaya);
+    if (!saldo || saldo.penuh) return fail(res, 409, "koin_kurang",
+      { harga: g.harga, saldoKoin: Number(rowSave?.save?.koin || 0) });
     try {
       await store.putFeature({ kind: "gacha_state", id: account.id, accountId: account.id, data: stBaru, updatedAt: kini });
     } catch (e) {
@@ -583,7 +611,7 @@ async function tanganiFiturDalam(ctx, req, res, url) {
       // kembalikan harga bersihnya, pemain tidak membayar barang
       // yang tidak pernah diterimanya.
       await ubahKoinSave(store, account.id,
-        g.harga - (hasil.kembaliKoin || 0), kini).catch(() => null);
+        g.harga - (hasil.kembaliKoin || 0), kini, 10_000_000, gmSaya).catch(() => null);
       throw e;
     }
     return send(res, 200, { ok: true, ...hasil, harga: g.harga, pity: stBaru.pity,

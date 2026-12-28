@@ -34,6 +34,8 @@ var kunci_uji := ""             # hanya tes: kunci berkas sesi tetap
 var skala_jeda_409 := 1.0       # hanya tes: mempercepat jeda backoff 409
 
 var username := ""
+var gm := false            # akun GM pemilik: server yang menentukan, koin selalu penuh
+const KOIN_GM := 999999
 var platform_saya := ""   # platform sesi ini menurut server: pc atau mobile
 var aturan_chat_versi := 0        # versi aturan chat server, 0 belum tahu
 var aturan_chat_disetujui := false # persetujuan tercatat di server per akun
@@ -80,6 +82,9 @@ func _notification(what: int) -> void:
 		unggah_sekarang()
 
 func _process(dt: float) -> void:
+	if gm and sudah_masuk() and not ambil_save_lokal.is_valid() and Data.koin != KOIN_GM:
+		Data.koin = KOIN_GM
+		Data.simpan()
 	if not sudah_masuk() or server_belum_aktif() or _sedang_unggah:
 		return
 	if keadaan_save == "memeriksa" or keadaan_save == "mengunggah":
@@ -292,6 +297,14 @@ static func pesan_galat(kode: String) -> String:
 			return "Surat belum bisa dikirim. Coba lagi sebentar lagi."
 		"pemain_tidak_ditemukan", "akun_tidak_ditemukan":
 			return "Profil pemain itu tidak ditemukan. Mungkin username-nya sudah berganti atau akunnya belum terverifikasi."
+		"koin_kurang":
+			return "Koin hasil main belum cukup untuk putar gacha. Main dulu untuk mengumpulkan koin."
+		"gacha_tutup":
+			return "Gacha sedang tutup. Coba lagi saat gacha dibuka."
+		"save_belum_ada":
+			return "Save online belum ada. Main sebentar lalu coba lagi, progresmu akan tersinkron otomatis."
+		"saldo_penuh":
+			return "Saldo koin sudah penuh, hadiah tetap aman di kotak hadiah."
 		"save_tidak_sah":
 			return "Save ditolak server, misalnya koin naik terlalu besar dalam satu kiriman. Save di HP ini tetap aman dan tidak hilang."
 	return "Ada yang gagal di server. Coba lagi sebentar lagi."
@@ -576,6 +589,7 @@ func _pasang_sesi(data: Dictionary) -> void:
 		base_version = -1
 		_hash_sinkron = ""
 	username = u
+	gm = bool(data.get("gm", false))
 	_pakai_save_akun()
 	platform_saya = String(data.get("platform", platform()))
 	_token = String(data.get("sessionToken", ""))
@@ -588,6 +602,7 @@ func _pasang_sesi(data: Dictionary) -> void:
 
 func _buang_sesi() -> void:
 	_ganti_generasi()
+	gm = false
 	username = ""
 	platform_saya = ""
 	aturan_chat_versi = 0
@@ -711,6 +726,11 @@ func sinkron_awal() -> void:
 		_coba_lagi_pada = Time.get_ticks_msec() / 1000.0 + JEDA_COBA_LAGI
 		status_berubah.emit()
 		return
+	if bool(r["data"].get("gm", false)):
+		gm = true
+		if not ambil_save_lokal.is_valid() and Data.koin != KOIN_GM:
+			Data.koin = KOIN_GM
+			Data.simpan()
 	var versi_server := int(r["data"].get("version", 0))
 	var save_server = r["data"].get("save")
 	var lokal := _save_lokal()
@@ -796,6 +816,8 @@ func _unggah(base: int) -> void:
 			_sedang_unggah = false
 			return
 		if r["ok"]:
+			if bool(r["data"].get("gm", false)):
+				gm = true
 			_sedang_unggah = false
 			base_version = int(r["data"].get("version", versi + 1))
 			_hash_sinkron = hash_kirim

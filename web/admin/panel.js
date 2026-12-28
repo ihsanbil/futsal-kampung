@@ -403,6 +403,7 @@
         ${['biasa','langka','epik','legenda'].map((t) => `<div class="kolom"><label for="gg-${t}">Peluang ${t} persen</label><input id="gg-${t}" type="number" min="0" max="100" required value="${aman(game.gacha?.peluang?.[t] ?? 0)}"></div>`).join('')}
         <div class="kolom"><label for="gg-mulai">Mulai</label><input id="gg-mulai" type="datetime-local" value="${game.gacha?.mulai ? waktuLokal(game.gacha.mulai) : ''}"></div>
         <div class="kolom"><label for="gg-selesai">Selesai</label><input id="gg-selesai" type="datetime-local" value="${game.gacha?.selesai && game.gacha.selesai < 4102444800000 ? waktuLokal(game.gacha.selesai) : ''}"></div>
+        <small>Status sekarang: ${(!game.gacha?.mulai || Date.now() >= game.gacha.mulai) && (!game.gacha?.selesai || Date.now() < game.gacha.selesai) ? 'aktif, pemain bisa putar' : 'tutup, tombol putar di game mati dan pesan tutup tampil jelas'}. Kosongkan Selesai supaya gacha selalu aktif.</small>
         <small>Isi bawaan kosmetik dan koleksi saja. Peluang wajib jumlah 100 persen, tampil jelas di game. Tidak ada uang asli dan tidak ada pembelian koin.</small>
         <button class="utama">Simpan gacha</button></form>
         <h2>Kirim hadiah</h2><form id="game-hadiah"><div class="kolom"><label for="gh-nama">Username pemain</label><input id="gh-nama" maxlength="24" required autocomplete="off"></div>

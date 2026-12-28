@@ -134,6 +134,13 @@ func _muat() -> void:
 		_data = {"galat": Online.pesan_galat(String(r.get("error", "")))}
 	else:
 		_data = r.get("data", {})
+		if _kini == 7 and _data.has("saldoKoin"):
+			# Saldo server yang benar: koin lokal bisa tertinggal dari
+			# belanja perangkat lain, tombol gacha jangan menipu.
+			if bool(_data.get("gm", false)):
+				Online.gm = true
+			Data.koin = int(_data["saldoKoin"])
+			Data.simpan()
 	_gambar()
 
 func _gambar() -> void:
@@ -758,6 +765,7 @@ func _gacha() -> void:
 				" Duplikat, kembali %d koin." % int(hasil.get("kembaliKoin", 0)) if bool(hasil.get("duplikat", false)) else ""],
 			{"besar": true, "lencana": String(item.get("tingkat", "")).to_upper()}))
 	var harga := int(g.get("harga", 100))
+	var aktif := bool(_data.get("aktif", true))
 	var pity := int(_data.get("pity", 0))
 	var pity_target := int(g.get("pityTarget", 25))
 	_isi.add_child(_kartu("gacha", UI.KUNYIT, "Gacha kosmetik",
@@ -791,8 +799,11 @@ func _gacha() -> void:
 func _putar_gacha() -> void:
 	var g: Dictionary = _data.get("gacha", {})
 	var harga := int(g.get("harga", 100))
-	if Data.koin < harga:
-		app.toast("Koin hasil main belum cukup")
+	if not bool(_data.get("aktif", true)):
+		app.toast("Gacha sedang tutup. Coba lagi saat gacha dibuka.")
+		return
+	if not Online.gm and Data.koin < harga:
+		app.toast("Koin hasil main belum cukup untuk putar gacha")
 		return
 	if not _mulai_aksi():
 		return

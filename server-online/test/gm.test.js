@@ -1,0 +1,100 @@
+// Akun GM pemilik: koin selalu 999999, gacha tidak gagal koin dan
+// tidak mengurangi. Pemain biasa tetap dibatasi dan galatnya jelas.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createApp } from "../src/server.js";
+import { FileStore } from "../src/store-file.js";
+import { CaptureMailer } from "../src/mailer.js";
+
+let app, base, mailer, gm, biasa;
+const PIN = "84729163";
+async function api(path, { method = "GET", token, body } = {}) {
+  const res = await fetch(base + path, { method,
+    headers: { "content-type": "application/json",
+      ...(token ? { authorization: "Bearer " + token } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body) });
+  return { status: res.status, json: await res.json().catch(() => null) };
+}
+async function daftar(username) {
+  const email = username + "@uji.example";
+  assert.equal((await api("/v1/auth/register", { method: "POST",
+    body: { username, email, pin: PIN } })).status, 201);
+  const mail = [...mailer.sent].reverse().find((m) => m.to === email);
+  const code = mail.text.match(/\b([0-9]{6})\b/)[1];
+  const ver = await api("/v1/auth/verify", { method: "POST",
+    body: { username, code, platform: "mobile" } });
+  assert.equal(ver.status, 200);
+  return ver.json.sessionToken;
+}
+before(async () => {
+  const dir = await mkdtemp(join(tmpdir(), "futsal27-gm-"));
+  mailer = new CaptureMailer();
+  app = await createApp({ port: 0, host: "127.0.0.1",
+    gmUsernames: ["gm_uji"],
+    store: new FileStore(join(dir, "db.json")), mailer, resendCooldownMs: 0 });
+  base = "http://127.0.0.1:" + (await app.listen()).port;
+  gm = await daftar("gm_uji");
+  biasa = await daftar("biasa_uji");
+});
+after(async () => { await app.close(); });
+
+test("GM koin 999999 dari save kosong, belanja tidak mengurangi", async () => {
+  let r = await api("/v1/save", { token: gm });
+  assert.equal(r.json.gm, true);
+  assert.equal(r.json.koin, 999999);
+  r = await api("/v1/save", { method: "PUT", token: gm,
+    body: { baseVersion: 0, save: { versi: 2, koin: 0, level: 1 } } });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.koin, 999999);
+  r = await api("/v1/save", { token: gm });
+  assert.equal(r.json.save.koin, 999999);
+  // Simulasi belanja toko: klien mengirim koin berkurang, server
+  // mengembalikan penuh.
+  r = await api("/v1/save", { method: "PUT", token: gm,
+    body: { baseVersion: r.json.version,
+      save: { versi: 2, koin: 12, level: 1 } } });
+  assert.equal(r.json.koin, 999999);
+  r = await api("/v1/profile/gm_uji", { token: gm });
+  assert.equal(r.json.gm, true);
+  assert.equal(r.json.koin, 999999);
+  // Pemain lain tidak melihat penanda GM.
+  r = await api("/v1/profile/gm_uji", { token: biasa });
+  assert.equal(r.json.gm, undefined);
+  assert.equal(r.json.koin, undefined);
+});
+
+test("gacha GM tidak gagal koin dan saldo tetap penuh", async () => {
+  let r = await api("/v1/gacha", { token: gm });
+  assert.equal(r.json.aktif, true);
+  assert.equal(r.json.saldoKoin, 999999);
+  assert.equal(r.json.gm, true);
+  for (let i = 0; i < 3; i++) {
+    r = await api("/v1/gacha/spin", { method: "POST", token: gm, body: {} });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(r.json.saldoKoin, 999999);
+  }
+});
+
+test("pemain biasa tidak bisa klaim GM, galat gacha jelas", async () => {
+  let r = await api("/v1/save", { method: "PUT", token: biasa,
+    body: { baseVersion: 0, save: { versi: 2, koin: 999999, level: 1 } } });
+  assert.equal(r.status, 422, "koin awal mustahil ditolak");
+  r = await api("/v1/gacha/spin", { method: "POST", token: biasa, body: {} });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "save_belum_ada");
+  r = await api("/v1/save", { method: "PUT", token: biasa,
+    body: { baseVersion: 0, save: { versi: 2, koin: 10, level: 1 } } });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.gm, undefined);
+  r = await api("/v1/gacha", { token: biasa });
+  assert.equal(r.json.saldoKoin, 10);
+  assert.equal(r.json.gm, undefined);
+  r = await api("/v1/gacha/spin", { method: "POST", token: biasa, body: {} });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "koin_kurang");
+  assert.equal(r.json.harga, 100);
+  assert.equal(r.json.saldoKoin, 10);
+});

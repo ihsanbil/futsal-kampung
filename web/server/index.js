@@ -135,7 +135,19 @@ async function urusKomentar(req, env, gudang) {
   } else if (d.aksi === 'sembunyi' && typeof d.sembunyi === 'boolean') ada = await gudang.ubahKomentar(id, null, d.sembunyi);
   else if (d.aksi === 'hapus') ada = await gudang.hapusKomentar(id);
   else return jawab(422, { pesan: 'Perintahnya tidak dikenal' });
-  return ada ? jawab(200, await gudang.komentarPanel()) : jawab(422, { pesan: 'Komentarnya sudah tidak ada' });
+  // Halaman pertama saja; `diubah` baris yang baru diurus supaya panel
+  // bisa memperbarui salinan lamanya yang sudah termuat lebih jauh.
+  return ada ? jawab(200, { ...(await gudang.komentarPanel()), diubah: d.aksi === 'hapus' ? null : await gudang.satuKomentar(id) })
+    : jawab(422, { pesan: 'Komentarnya sudah tidak ada' });
+}
+
+/** Halaman komentar berikutnya untuk panel. */
+async function bacaKomentarPanel(req, env, gudang) {
+  const mentah = new URL(req.url).searchParams.get('sebelum');
+  if (mentah === null) return jawab(200, await gudang.komentarPanel());
+  const sebelum = nomor(mentah);
+  if (!sebelum) return jawab(422, { pesan: 'Daftar komentarnya sudah berubah. Muat ulang panelnya.' });
+  return jawab(200, await gudang.komentarPanel(sebelum));
 }
 
 const nomor = (v) => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? n : 0; };
@@ -156,7 +168,7 @@ const DIJAGA = {
   'PUT /api/admin/kunci': simpanKunci,
   'POST /api/admin/donatur': urusDonatur,
   'GET /api/admin/donatur': bacaDonatur,
-  'GET /api/admin/komentar': async (req, env, gudang) => jawab(200, await gudang.komentarPanel()),
+  'GET /api/admin/komentar': bacaKomentarPanel,
   'POST /api/admin/komentar': urusKomentar,
   'DELETE /api/admin/masuk': keluar,
 };

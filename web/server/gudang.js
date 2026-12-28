@@ -148,11 +148,22 @@ export class Gudang extends DurableObject {
     const l = this.jalankan('SELECT id, nama, isi, jenis, waktu, balasan FROM komentar WHERE sembunyi = 0 AND id < ? ORDER BY id DESC LIMIT ?', sebelum, SEHALAMAN + 1);
     return { komentar: l.slice(0, SEHALAMAN), lagi: l.length > SEHALAMAN };
   }
-  komentarPanel() {
+  /** Satu halaman komentar untuk panel, terbaru dulu. `sebelum` id
+   * terakhir halaman sebelumnya; kursorKomentar null berarti habis.
+   * Tanpa ini komentar ke-201 dan seterusnya tidak bisa diurus lagi. */
+  komentarPanel(sebelum = null) {
+    const l = sebelum
+      ? this.jalankan('SELECT id, nama, isi, jenis, waktu, balasan, sembunyi FROM komentar WHERE id < ? ORDER BY id DESC LIMIT ?', sebelum, PANEL + 1)
+      : this.jalankan('SELECT id, nama, isi, jenis, waktu, balasan, sembunyi FROM komentar ORDER BY id DESC LIMIT ?', PANEL + 1);
     return {
-      komentar: this.jalankan('SELECT id, nama, isi, jenis, waktu, balasan, sembunyi FROM komentar ORDER BY id DESC LIMIT ?', PANEL).map((k) => ({ ...k, sembunyi: k.sembunyi === 1 })),
+      komentar: l.slice(0, PANEL).map((k) => ({ ...k, sembunyi: k.sembunyi === 1 })),
       jumlahKomentar: this.jalankan('SELECT COUNT(*) AS n FROM komentar')[0].n,
+      kursorKomentar: l.length > PANEL ? l[PANEL - 1].id : null,
     };
+  }
+  satuKomentar(id) {
+    const [k] = this.jalankan('SELECT id, nama, isi, jenis, waktu, balasan, sembunyi FROM komentar WHERE id = ?', id);
+    return k ? { ...k, sembunyi: k.sembunyi === 1 } : null;
   }
   /** Sidik alamat internet, bukan alamatnya. Diacak dengan garam milik gudang ini. IPv6 dihitung per rumah (/64). */
   sidik(ip) {

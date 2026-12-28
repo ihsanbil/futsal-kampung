@@ -165,12 +165,21 @@
     data.dariSaweria = r.dariSaweria;
     if (!sisa.length) data.kursorDonasi = r.kursorDonasi;
   };
+  const gabungKomentar = (r, perintah = {}) => {
+    const sisa = (data.komentar ?? [])
+      .filter((x) => x.id !== (perintah.aksi === 'hapus' ? perintah.id : null) && !r.komentar.some((y) => y.id === x.id))
+      .map((x) => (r.diubah && x.id === r.diubah.id ? r.diubah : x));
+    data.komentar = [...r.komentar, ...sisa];
+    data.jumlahKomentar = r.jumlahKomentar;
+    if (!sisa.length) data.kursorKomentar = r.kursorKomentar;
+  };
   const segarkan = async () => {
     if (!data || $('#panel').hidden) return;
     const r = await panggil('');
     if (!r.ok || !data || $('#panel').hidden) return;   // keluar selagi menunggu
-    for (const k of ['papan', 'komentar', 'jumlahKomentar', 'unduhan', 'dariWeb']) data[k] = r[k];
+    for (const k of ['papan', 'unduhan', 'dariWeb']) data[k] = r[k];
     gabungDonasi(r);
+    gabungKomentar(r);
     if (sedangMengetik()) tertunda = true; else if (['ringkasan', 'donatur', 'komentar'].includes(tab)) gambar();
   };
   const dengarkan = () => {
@@ -326,7 +335,7 @@
               <span class="aksi">${tombol('balas', 'Balas', ikon('arrow-bend-up-left'), k)}${k.sembunyi ? tombol('sembunyi', 'Tampilkan', ikon('eye-slash'), k) : tombol('sembunyi', 'Sembunyikan', ikon('eye'), k)}${tombol('hapus', 'Hapus', ikon('trash'), k)}</span></div>
             <p class="kata">${aman(k.isi)}</p>
             ${balas?.id === k.id ? `<form class="membalas" id="balas"><label for="f-balas">Balasan sebagai Haq Studio</label><textarea id="f-balas" maxlength="500">${aman(balas.isi)}</textarea><div><button class="utama">Kirim</button><button type="button" class="alat" data-komentar="batal" aria-label="Batal membalas" title="Batal">${ikon('x')}</button></div></form>`
-              : k.balasan ? `<p class="kata balasan"><b>Haq Studio</b>\n${aman(k.balasan)}</p>` : ''}</li>`).join('')}</ul>${data.jumlahKomentar > data.komentar.length ? `<small>Yang tampil ${data.komentar.length} terbaru dari ${data.jumlahKomentar}.</small>` : ''}`
+              : k.balasan ? `<p class="kata balasan"><b>Haq Studio</b>\n${aman(k.balasan)}</p>` : ''}</li>`).join('')}</ul>${data.kursorKomentar ? `<p class="lagi"><button data-komentar-lagi="1">Tampilkan yang lebih lama</button><small>Yang tampil ${data.komentar.length} dari ${data.jumlahKomentar}.</small></p>` : ''}`
           : '<p>Belum ada komentar. Yang baru langsung muncul di sini.</p>'}</section>`;
     },
     pengumuman() {
@@ -426,6 +435,7 @@
         : aktif.dataset.aksi ? `[data-aksi="${aktif.dataset.aksi}"]`
         : aktif.dataset.game ? `[data-game="${aktif.dataset.game}"]${aktif.dataset.id ? `[data-id="${CSS.escape(aktif.dataset.id)}"]` : aktif.dataset.nama ? `[data-nama="${CSS.escape(aktif.dataset.nama)}"]` : ''}`
         : aktif.dataset.donasiLagi ? '[data-donasi-lagi]'
+        : aktif.dataset.komentarLagi ? '[data-komentar-lagi]'
         : aktif.dataset.asal ? `[data-asal="${aktif.dataset.asal}"]`
         : aktif.getAttribute('aria-label') ? `[aria-label="${CSS.escape(aktif.getAttribute('aria-label'))}"]` : null;
       if (li && (aktif.dataset.komentar || aktif.dataset.aksi)) kunci = `li[data-id="${CSS.escape(li)}"] ${kunci}`;
@@ -467,8 +477,7 @@
   const urusKomentar = async (perintah, kata) => {
     const r = await panggil('/komentar', 'POST', perintah);
     if (!r.ok) { if (r.sebab !== 'masuk') kabar(r.pesan, true); return; }
-    data.komentar = r.komentar;
-    data.jumlahKomentar = r.jumlahKomentar;
+    gabungKomentar(r, perintah);
     if (perintah.aksi === 'balas') balas = null;
     gambar();
     kabar(kata);
@@ -479,7 +488,7 @@
     // aksi ke server ditandai sibuk supaya klik ganda tidak mengirim dua kali;
     // klik pertama "Yakin hapus?" hanya mengganti tulisan, jadi tidak ditandai
     const yakinDulu = (b.dataset.game === 'hapus-event' || b.dataset.game === 'hapus-turnamen') && b.dataset.yakin !== '1';
-    if (!yakinDulu && (b.dataset.game || b.dataset.aksi || b.dataset.donasiLagi || b.dataset.komentar === 'sembunyi' || b.dataset.komentar === 'hapus'))
+    if (!yakinDulu && (b.dataset.game || b.dataset.aksi || b.dataset.donasiLagi || b.dataset.komentarLagi || b.dataset.komentar === 'sembunyi' || b.dataset.komentar === 'hapus'))
       b.setAttribute('aria-disabled', 'true');
     if (b.dataset.komentar) {
       const k = data.komentar.find((x) => x.id === Number(b.closest('li').dataset.id)), aksi = b.dataset.komentar;
@@ -510,6 +519,20 @@
         data.kursorDonasi = r.kursorDonasi;
         gambar();
         kabar(`Menampilkan ${data.donasi.length} dari ${data.jumlahDonasi} donasi`);
+      }
+      b.removeAttribute('aria-disabled');
+      return;
+    }
+    if (b.dataset.komentarLagi) {
+      const r = await panggil('/komentar?sebelum=' + encodeURIComponent(data.kursorKomentar));
+      if (!r.ok) { if (r.sebab !== 'masuk') kabar(r.pesan, true); }
+      else {
+        const ada = new Set(data.komentar.map((x) => x.id));
+        data.komentar = [...data.komentar, ...r.komentar.filter((x) => !ada.has(x.id))];
+        data.jumlahKomentar = r.jumlahKomentar;
+        data.kursorKomentar = r.kursorKomentar;
+        gambar();
+        kabar(`Menampilkan ${data.komentar.length} dari ${data.jumlahKomentar} komentar`);
       }
       b.removeAttribute('aria-disabled');
       return;

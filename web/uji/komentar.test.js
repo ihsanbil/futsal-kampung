@@ -142,3 +142,28 @@ test('pilihan donasi yang lama pindah ke yang mulai Rp1.000, sekali saja', async
   assert.equal((await gudang.halaman()).atur.donasi.jumlah[0], 5000);
   await gudang.simpanAtur(BAWAAN);
 });
+
+test('daftar komentar panel berpaginasi, yang lama tetap bisa diurus', async () => {
+  const kue = await masuk();
+  const awal = (await gudang.komentarPanel()).jumlahKomentar;
+  // langsung ke tabel: lewat kirimKomentar kena batas 200 per 10 menit
+  await gudang.jalankan(`WITH RECURSIVE s(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM s WHERE n < 204)
+    INSERT INTO komentar (nama, isi, jenis, waktu) SELECT 'Paginasi', 'paginasi ' || n, 'saran', ? FROM s`, new Date().toISOString());
+  const pertama = await (await minta('GET', '/api/admin/komentar', undefined, { kue })).json();
+  assert.equal(pertama.komentar.length, 200);
+  assert.equal(pertama.jumlahKomentar, awal + 205);
+  assert.ok(pertama.kursorKomentar);
+  const kedua = await (await minta('GET', '/api/admin/komentar?sebelum=' + pertama.kursorKomentar, undefined, { kue })).json();
+  assert.equal(kedua.komentar.length, awal + 5);
+  assert.equal(kedua.kursorKomentar, null);
+  const semua = [...pertama.komentar, ...kedua.komentar];
+  assert.equal(new Set(semua.map((k) => k.id)).size, semua.length);
+  assert.deepEqual(semua.map((k) => k.id), semua.map((k) => k.id).sort((a, b) => b - a));
+  assert.equal((await minta('GET', '/api/admin/komentar?sebelum=abc', undefined, { kue })).status, 422);
+  // mengurus komentar di halaman lama: baris barunya ikut di `diubah`
+  const lama = kedua.komentar.at(-1);
+  const r = await (await minta('POST', '/api/admin/komentar', { aksi: 'balas', id: lama.id, isi: 'dibalas dari halaman lama' }, { kue })).json();
+  assert.equal(r.diubah.id, lama.id);
+  assert.equal(r.diubah.balasan, 'dibalas dari halaman lama');
+  assert.equal(r.komentar.length, 200);
+});

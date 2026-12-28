@@ -6,11 +6,11 @@ extends "res://scripts/layar/dasar.gd"
 ## Tab pil delapan muat selebar layar di 1280 maupun ukuran HP.
 
 const Bahasa = preload("res://scripts/bahasa.gd")
-const TAB := ["Pengumuman", "Riwayat", "Kotak hadiah", "Misi online", "Turnamen online", "Profil", "Event", "Gacha"]
-const TAB_PENDEK := ["Pengumuman", "Riwayat", "Hadiah", "Misi", "Turnamen", "Profil", "Event", "Gacha"]
-const TAB_IKON := ["lonceng", "riwayat", "hadiah", "bintang", "piala", "akun", "kalender", "gacha"]
+const TAB := ["Pengumuman", "Riwayat", "Kotak hadiah", "Misi online", "Turnamen online", "Profil", "Event", "Gacha", "Komunitas"]
+const TAB_PENDEK := ["Pengumuman", "Riwayat", "Hadiah", "Misi", "Turnamen", "Profil", "Event", "Gacha", "Klub"]
+const TAB_IKON := ["lonceng", "riwayat", "hadiah", "bintang", "piala", "akun", "kalender", "gacha", "teman"]
 const WARNA := [Color("35d98a"), Color("2fd6ff"), Color("ff6a2b"), Color("b478ff"),
-	Color("ff5f9e"), Color("2b8fe0"), Color("ffc545"), Color("2ee6c8")]
+	Color("ff5f9e"), Color("2b8fe0"), Color("ffc545"), Color("2ee6c8"), Color("ff8a5c")]
 static var _kini := 0
 static var profil_nama := ""
 var _isi: VBoxContainer
@@ -97,7 +97,7 @@ func _tab_pusat() -> void:
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		dalam.add_child(ic)
-		var lb := tulisan(TAB_PENDEK[i].to_upper(), 18 if w >= 1150.0 else 16,
+		var lb := tulisan(TAB_PENDEK[i].to_upper(), 16 if w >= 1150.0 else 14,
 			UI.KAIN if aktif else UI.SAMAR, true)
 		lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		lb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -128,6 +128,7 @@ func _muat() -> void:
 		5: r = await Online.profil_pemain(profil_nama if profil_nama != "" else Online.username)
 		6: r = await Online.event_online()
 		7: r = await Online.gacha_online()
+		8: r = await Online.komunitas_online()
 		_: r = {"ok": true, "data": {}}
 	if not is_instance_valid(_isi):
 		return
@@ -160,6 +161,7 @@ func _gambar() -> void:
 			5: _profil()
 			6: _event()
 			7: _gacha()
+			8: _komunitas()
 	_muncul()
 
 ## Kartu masuk berurutan: memudar dan membesar halus dari tengahnya.
@@ -969,7 +971,7 @@ class KartuPemain extends Control:
 			o + Vector2(80, 208) * s, o + Vector2(57, 228) * s, o + Vector2(34, 208) * s])
 		draw_colored_polygon(perisai, Color(aksen, 0.92))
 		var inisial := ""
-		for kata in String(item.get("klub", "Kampung United")).split(" "):
+		for kata in String(item.get("julukanKlub", item.get("klub", "Kampung United"))).split(" "):
 			if kata.length() > 0 and inisial.length() < 2:
 				inisial += kata.left(1)
 		_teks(UI.JUDUL, o + Vector2(34, 205) * s, inisial.to_upper(), 24 * s, UI.TINTA,
@@ -991,9 +993,11 @@ class KartuPemain extends Control:
 		var ukuran_nama := 34.0 if nama.length() <= 15 else (29.0 if nama.length() <= 19 else 24.0)
 		_teks(UI.JUDUL, o + Vector2(15, 322) * s, nama, ukuran_nama * s, UI.KAIN,
 			HORIZONTAL_ALIGNMENT_CENTER, 270 * s)
+		var sub_kartu := String(item.get("nilai", ""))
+		if sub_kartu == "":
+			sub_kartu = String(item.get("gaya", ""))
 		_teks(UI.badan(700), o + Vector2(15, 344) * s,
-			"%s  |  %s" % [String(item.get("gaya", "")), String(item.get("klub", ""))],
-			16 * s, aksen, HORIZONTAL_ALIGNMENT_CENTER, 270 * s)
+			sub_kartu, 15 * s, aksen, HORIZONTAL_ALIGNMENT_CENTER, 270 * s)
 		if ringkas:
 			_bintang(o, s, aksen, tingkat, 382.0)
 		else:
@@ -1188,7 +1192,7 @@ func _gacha() -> void:
 	susun.add_child(bungkus_kanan)
 
 	var chip_baris := baris(8)
-	chip_baris.add_child(_chip("PACK KARTU PEMAIN", UI.DAUN))
+	chip_baris.add_child(_chip("LEGENDA GANG: PAHLAWAN", UI.DAUN))
 	chip_baris.add_child(_chip("KOLEKSI %d DARI %d" % [punya, isi_gacha.size()], UI.KUNYIT))
 	chip_baris.add_child(sela())
 	var saldo := baris(7)
@@ -1199,9 +1203,9 @@ func _gacha() -> void:
 	saldo.add_child(tulisan(_format_koin(Data.koin), 28, UI.EMAS, true))
 	chip_baris.add_child(saldo)
 	kanan.add_child(chip_baris)
-	kanan.add_child(tulisan("Kartu Arena", 44, UI.KAIN, true))
+	kanan.add_child(tulisan("Kartu Pahlawan", 44, UI.KAIN, true))
 	kanan.add_child(paragraf(
-		"Buka pack, kumpulkan card pemain fiktif dengan rating, posisi, negara, klub, dan statistik. Koin hanya dari hasil main, tidak ada uang asli dan tidak ada pembelian koin. Card koleksi saja, tidak mengubah kekuatan laga.", 17, UI.SAMAR))
+		"Buka pack, kumpulkan card karangan terinspirasi nilai pahlawan dunia. Nama dan wajahnya fiktif, klubnya universitas fiktif. Koin hanya dari hasil main, card koleksi saja dan tidak mengubah kekuatan laga.", 17, UI.SAMAR))
 
 	# Peluang sebagai batang sebanding, bukan empat kotak kaku.
 	var batang_peluang := baris(3)
@@ -1298,6 +1302,186 @@ func _gacha() -> void:
 	if not daftar_hasil.is_empty():
 		_tampil_reveal(daftar_hasil, harga)
 
+## Komunitas tahap aman: klub universitas fiktif sebagai identitas,
+## komunitas pemain maksimal 30, papan pengumuman pengurus tersaring
+## server, tanpa chat bebas baru dan tanpa data pribadi.
+func _komunitas() -> void:
+	var daftar: Array = _data.get("komunitas", [])
+	var saya: Dictionary = _data.get("saya", {}) if _data.get("saya", {}) is Dictionary else {}
+	var klub_daftar: Array = _data.get("klubUniversitas", [])
+	_judul_bagian("Komunitas dan klub kampus fiktif", "teman", UI.KUNYIT)
+	if saya.is_empty():
+		_isi.add_child(_kartu("teman", UI.DAUN, "Belum punya komunitas",
+			"Gabung komunitas terbuka atau buat komunitasmu sendiri. Maksimal 30 anggota, nama dan pengumuman tersaring aman anak, tanpa chat pribadi orang asing.",
+			{"besar": true, "lencana": "AMAN ANAK"}))
+	else:
+		_isi.add_child(_kartu_komunitas(saya, true))
+	if not klub_daftar.is_empty():
+		_judul_bagian("Klub universitas fiktif", "piala", UI.EMAS)
+		var gk := _grid()
+		for i in klub_daftar.size():
+			var k: Dictionary = klub_daftar[i]
+			gk.add_child(_kartu("piala", WARNA[i % WARNA.size()],
+				String(k.get("nama", "")), "%s, %s. Gaya: %s." % [
+					String(k.get("julukan", "")), String(k.get("kota", "")),
+					String(k.get("gaya", ""))],
+				{"lencana": String(k.get("singkat", ""))}))
+	if saya.is_empty():
+		_judul_bagian("Buat komunitas", "bintang", UI.DAUN)
+		_isi.add_child(_form_komunitas(klub_daftar))
+	_judul_bagian("Komunitas pemain", "dunia", UI.LANGIT)
+	if daftar.is_empty():
+		_isi.add_child(_kartu("dunia", UI.LANGIT, "Belum ada komunitas",
+			"Jadi yang pertama membuat komunitas untuk kawan mabar dan jadwal main bareng."))
+	else:
+		var g := _grid()
+		for k in daftar:
+			if bool(k.get("anggotaSaya", false)):
+				continue
+			g.add_child(_kartu_komunitas(k, false))
+
+func _kartu_komunitas(k: Dictionary, milik_saya: bool) -> PanelContainer:
+	var klub: Dictionary = k.get("klub", {}) if k.get("klub", {}) is Dictionary else {}
+	var id_kom := String(k.get("id", ""))
+	var peran := String(k.get("peranSaya", ""))
+	var isi_teks := String(k.get("deskripsi", ""))
+	if isi_teks == "":
+		isi_teks = "Komunitas mabar yang sopan dan aman."
+	isi_teks += "\n%s, %s." % [String(klub.get("nama", "Klub kampus fiktif")),
+		String(klub.get("julukan", ""))]
+	var papan: Array = k.get("papan", [])
+	if not papan.is_empty():
+		isi_teks += "\nPapan: " + String((papan[0] as Dictionary).get("isi", ""))
+	var opsi := {"lencana": "%d/%d ANGGOTA" % [int(k.get("jumlahAnggota", 0)),
+			int(k.get("batasAnggota", 30))],
+		"besar": milik_saya,
+		"progres": Vector2(int(k.get("jumlahAnggota", 0)), int(k.get("batasAnggota", 30))),
+		"progres_teks": "Terbuka" if bool(k.get("terbuka", true)) else "Tertutup"}
+	if milik_saya:
+		var nama_anggota: Array = []
+		for a in k.get("anggota", []):
+			nama_anggota.append("%s (%s%s)" % [String(a.get("username", "")),
+				String(a.get("peran", "anggota")),
+				", online" if bool(a.get("online", false)) else ""])
+		isi_teks += "\nAnggota: " + ", ".join(nama_anggota)
+		opsi["tombol"] = "Keluar komunitas"
+		opsi["warna_tombol"] = UI.CABAI
+		opsi["tekan"] = func() -> void: _aksi_komunitas("keluar", id_kom)
+	else:
+		opsi["tombol"] = "Gabung" if bool(k.get("terbuka", true)) else "Tertutup"
+		opsi["mati"] = not bool(k.get("terbuka", true))
+		opsi["warna_tombol"] = UI.DAUN
+		opsi["tekan"] = func() -> void: _aksi_komunitas("gabung", id_kom)
+	var kartu := _kartu("teman", UI.DAUN if milik_saya else UI.LANGIT,
+		String(k.get("nama", "Komunitas")), isi_teks, opsi)
+	if milik_saya and peran in ["ketua", "wakil"]:
+		var v := kartu.get_child(0) as VBoxContainer
+		var e := LineEdit.new()
+		e.placeholder_text = "Tulis pengumuman sopan untuk anggota"
+		e.max_length = 240
+		e.custom_minimum_size = Vector2(0, 54)
+		e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UI.isian(e, 19)
+		v.add_child(e)
+		var b := UI.button("Kirim ke papan", UI.EMAS, Vector2(220, 52), 18)
+		b.pressed.connect(func() -> void: _aksi_komunitas("papan", id_kom, e.text))
+		var baris_t := baris(0)
+		baris_t.alignment = BoxContainer.ALIGNMENT_END
+		baris_t.add_child(b)
+		v.add_child(baris_t)
+	elif not milik_saya:
+		var v := kartu.get_child(0) as VBoxContainer
+		var b := UI.button("Lapor", Color.WHITE, Vector2(130, 48), 17)
+		b.pressed.connect(func() -> void: _aksi_komunitas("lapor", id_kom))
+		var baris_t := baris(0)
+		baris_t.alignment = BoxContainer.ALIGNMENT_END
+		baris_t.add_child(b)
+		v.add_child(baris_t)
+	return kartu
+
+func _form_komunitas(klub_daftar: Array) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", Kaca.buat({"miring": 10.0,
+		"sudut": [16.0, 16.0, 16.0, 16.0], "tepi": Color(UI.DAUN, 0.85), "tebal": 2.0,
+		"pijar": 4.0, "atas": Color(UI.DAUN.darkened(0.62), 0.92),
+		"bawah": Color(0.02, 0.05, 0.09, 0.94)}).isian(18, 16))
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var v := kolom(10)
+	p.add_child(v)
+	var nama := LineEdit.new()
+	nama.placeholder_text = "Nama komunitas, contoh Gang Fajar FC"
+	nama.max_length = 32
+	nama.custom_minimum_size = Vector2(0, 56)
+	UI.isian(nama, 20)
+	v.add_child(nama)
+	var deskripsi := LineEdit.new()
+	deskripsi.placeholder_text = "Deskripsi singkat, tanpa kontak atau tautan"
+	deskripsi.max_length = 160
+	deskripsi.custom_minimum_size = Vector2(0, 56)
+	UI.isian(deskripsi, 19)
+	v.add_child(deskripsi)
+	var pilih := OptionButton.new()
+	pilih.custom_minimum_size = Vector2(0, 56)
+	pilih.add_theme_font_size_override("font_size", 19)
+	for k in klub_daftar:
+		pilih.add_item(String(k.get("nama", "Klub kampus fiktif")))
+	v.add_child(pilih)
+	var terbuka := CheckBox.new()
+	terbuka.text = "Terbuka, pemain lain boleh gabung"
+	terbuka.button_pressed = true
+	terbuka.add_theme_font_size_override("font_size", 18)
+	terbuka.add_theme_color_override("font_color", UI.KAIN)
+	v.add_child(terbuka)
+	var b := UI.button("Buat komunitas", UI.DAUN, Vector2(240, 58), 20)
+	b.pressed.connect(func() -> void:
+		var klub_id := ""
+		if pilih.selected >= 0 and pilih.selected < klub_daftar.size():
+			klub_id = String((klub_daftar[pilih.selected] as Dictionary).get("id", ""))
+		_buat_komunitas(nama.text, deskripsi.text, klub_id, terbuka.button_pressed))
+	var baris_t := baris(0)
+	baris_t.alignment = BoxContainer.ALIGNMENT_END
+	baris_t.add_child(b)
+	v.add_child(baris_t)
+	_kartu_semua.append(p)
+	return p
+
+func _buat_komunitas(nama: String, deskripsi: String, klub_id: String, terbuka: bool) -> void:
+	if nama.strip_edges().length() < 3:
+		app.toast("Nama komunitas minimal 3 huruf")
+		return
+	if not _mulai_aksi():
+		return
+	var r := await Online.buat_komunitas(nama.strip_edges(), deskripsi.strip_edges(), klub_id, terbuka)
+	_aksi_sibuk = false
+	if not is_instance_valid(self):
+		return
+	app.toast("Komunitas dibuat, selamat datang ketua" if bool(r.get("ok", false))
+		else Online.pesan_galat(String(r.get("error", ""))))
+	if bool(r.get("ok", false)):
+		_muat()
+
+func _aksi_komunitas(aksi: String, id_kom: String, isi := "") -> void:
+	if not _mulai_aksi():
+		return
+	var r: Dictionary
+	match aksi:
+		"gabung": r = await Online.gabung_komunitas(id_kom)
+		"keluar": r = await Online.keluar_komunitas(id_kom)
+		"papan": r = await Online.papan_komunitas(id_kom, isi.strip_edges())
+		_: r = await Online.lapor_komunitas(id_kom)
+	_aksi_sibuk = false
+	if not is_instance_valid(self):
+		return
+	var pesan: String = {"gabung": "Kamu bergabung ke komunitas",
+		"keluar": "Kamu keluar dari komunitas",
+		"papan": "Pengumuman tampil di papan komunitas",
+		"lapor": "Laporan terkirim, terima kasih"}.get(aksi, "Berhasil")
+	app.toast(pesan if bool(r.get("ok", false))
+		else Online.pesan_galat(String(r.get("error", ""))))
+	if bool(r.get("ok", false)) and aksi != "lapor":
+		_muat()
+
+
 func _format_koin(n: int) -> String:
 	var s := str(absi(n))
 	var hasil := ""
@@ -1364,6 +1548,10 @@ func _tampil_reveal(daftar: Array, harga: int) -> void:
 		card_besar.custom_minimum_size = Vector2(300, 420)
 		card_besar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(card_besar)
+		if String(item.get("kisah", "")) != "":
+			var kisah := paragraf(String(item["kisah"]) + " Klub: " + String(item.get("klub", "")) + ".", 16, UI.SAMAR)
+			kisah.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(kisah)
 	else:
 		var judul := tulisan("Pack 10 card terbuka", 36, UI.KAIN, true)
 		judul.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

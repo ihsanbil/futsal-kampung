@@ -2,8 +2,7 @@
 
 Dokumen rencana matang sebelum eksekusi, disusun 28 Desember 2026 atas
 perintah IHSAN: plan sematang mungkin baru eksekusi, gunakan semua skill
-relevan semaksimal mungkin. Dokumen ini tidak mengubah fitur apa pun.
-Eksekusi tiap tahap menunggu lampu hijau IHSAN per tahap.
+relevan semaksimal mungkin. Pembaruan 28 Desember 2026 malam: IHSAN memberi lampu hijau eksekusi tanpa 5 lawan 5. Card pahlawan, klub universitas fiktif, dan komunitas tahap aman dieksekusi. Bagian 5 lawan 5 tidak dikerjakan atas keputusan IHSAN karena biaya server.
 
 Skill yang dipakai menyusun rencana ini: UI UX Pro Max dan frontend design
 untuk arah tampilan card, klub, dan lobi; audit anti design slop dan no AI

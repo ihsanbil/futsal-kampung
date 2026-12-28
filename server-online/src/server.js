@@ -2019,6 +2019,23 @@ export async function createApp(overrides = {}) {
           await store.putFeature({ kind: "username_reserve",
             id: account.username.toLowerCase(), accountId: null,
             data: { sampai: Date.now() + 30 * 86400e3 }, updatedAt: Date.now() });
+        // Keanggotaan komunitas ikut hilang dan ketua diteruskan,
+        // supaya username terhapus tidak tertinggal di daftar anggota.
+        if (store.listFeatures) {
+          for (const row of await store.listFeatures("community")) {
+            const anggota = (row.data.anggota || [])
+              .filter((a) => a.id !== account.id);
+            if (anggota.length === (row.data.anggota || []).length) continue;
+            if (!anggota.length) {
+              await store.deleteFeature("community", row.id);
+              continue;
+            }
+            if (!anggota.some((a) => a.peran === "ketua"))
+              (anggota.find((a) => a.peran === "wakil") || anggota[0]).peran = "ketua";
+            await store.putFeature({ ...row,
+              data: { ...row.data, anggota }, updatedAt: Date.now() });
+          }
+        }
         await store.deleteAccount(account.id);
         return send(res, 200, { ok: true });
       }

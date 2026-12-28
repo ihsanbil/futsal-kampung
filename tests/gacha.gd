@@ -15,22 +15,24 @@ func _kartu(id: String, nama: String, tingkat: String, rating: int, posisi: Stri
 		negara: String, kode: String, klub: String, gaya: String, st: Array) -> Dictionary:
 	return {"id": id, "nama": nama, "tingkat": tingkat, "jenis": "kartu pemain",
 		"rating": rating, "posisi": posisi, "negara": negara, "kodeNegara": kode,
-		"klub": klub, "gaya": gaya, "kaki": "Kanan",
+		"klub": klub, "klubId": "univ-arunika", "julukanKlub": "Surya Gang", "gaya": gaya, "kaki": "Kanan",
+		"seri": "Legenda Gang: Pahlawan", "nilai": "Berani membela yang lemah",
+		"kisah": "Kapten karangan yang maju paling depan saat timnya terdesak.",
 		"statistik": {"lari": st[0], "tembak": st[1], "oper": st[2],
 			"gocek": st[3], "jaga": st[4], "fisik": st[5]}}
 
 func _isi() -> Array:
 	return [
-		_kartu("arka-wisesa", "Arka Wisesa", "legenda", 94, "PIVO", "Arunika", "ARU", "Gang Emas", "Raja Gang", [92, 95, 88, 94, 55, 82]),
-		_kartu("damar-langit", "Damar Langit", "legenda", 91, "ALA", "Samudra", "SAM", "Samudra FC", "Sayap Kilat", [96, 88, 90, 93, 60, 78]),
-		_kartu("bimo-raksa", "Bimo Raksa", "epik", 87, "FIXO", "Arunika", "ARU", "Tembok Kota", "Benteng Gang", [74, 70, 84, 78, 90, 88]),
-		_kartu("cakra-nara", "Cakra Nara", "epik", 86, "ALA", "Kirana", "KIR", "Kirana City", "Gocek Ajaib", [90, 84, 87, 91, 58, 74]),
-		_kartu("galih-panca", "Galih Panca", "epik", 84, "GK", "Samudra", "SAM", "Samudra FC", "Tangan Petir", [62, 40, 82, 66, 91, 84]),
-		_kartu("fajar-utomo", "Fajar Utomo", "langka", 79, "ALA", "Teja", "TEJ", "Elang Gang", "Lari Sayap", [88, 76, 78, 82, 55, 70]),
-		_kartu("nadia-larik", "Nadia Larik", "langka", 78, "PIVO", "Larik", "LAR", "Kuda Larik", "Finisher Dingin", [80, 84, 72, 79, 48, 72]),
-		_kartu("dedi-arun", "Dedi Arun", "biasa", 71, "ALA", "Arunika", "ARU", "Kampung United", "Pekerja Keras", [78, 68, 70, 74, 56, 66]),
-		_kartu("agus-bima", "Agus Bima", "biasa", 70, "FIXO", "Wira", "WIR", "Banteng Kota", "Jaga Ketat", [64, 58, 68, 66, 78, 76]),
-		_kartu("budi-arunika", "Budi Arunika", "biasa", 62, "PIVO", "Arunika", "ARU", "Gang Emas", "Anak Gang", [68, 66, 60, 66, 44, 64])]
+		_kartu("arka-wisesa", "Dipo Wira", "legenda", 94, "PIVO", "Arunika", "ARU", "Universitas Arunika", "Raja Gang", [92, 95, 88, 94, 55, 82]),
+		_kartu("damar-langit", "Damar Langit", "legenda", 91, "ALA", "Samudra", "SAM", "Universitas Samudra Raya", "Sayap Kilat", [96, 88, 90, 93, 60, 78]),
+		_kartu("bimo-raksa", "Bimo Raksa", "epik", 87, "FIXO", "Arunika", "ARU", "Universitas Wira Arum", "Benteng Gang", [74, 70, 84, 78, 90, 88]),
+		_kartu("cakra-nara", "Cakra Nara", "epik", 86, "ALA", "Kirana", "KIR", "Institut Kirana", "Gocek Ajaib", [90, 84, 87, 91, 58, 74]),
+		_kartu("galih-panca", "Galih Panca", "epik", 84, "GK", "Samudra", "SAM", "Universitas Samudra Raya", "Tangan Petir", [62, 40, 82, 66, 91, 84]),
+		_kartu("fajar-utomo", "Fajar Utomo", "langka", 79, "ALA", "Teja", "TEJ", "Universitas Teja Larik", "Lari Sayap", [88, 76, 78, 82, 55, 70]),
+		_kartu("nadia-larik", "Nadia Larik", "langka", 78, "PIVO", "Larik", "LAR", "Institut Bintang Pasar", "Finisher Dingin", [80, 84, 72, 79, 48, 72]),
+		_kartu("dedi-arun", "Dedi Arun", "biasa", 71, "ALA", "Arunika", "ARU", "Universitas Cakrawala Gang", "Pekerja Keras", [78, 68, 70, 74, 56, 66]),
+		_kartu("agus-bima", "Agus Bima", "biasa", 70, "FIXO", "Wira", "WIR", "Universitas Wira Arum", "Jaga Ketat", [64, 58, 68, 66, 78, 76]),
+		_kartu("budi-arunika", "Budi Arunika", "biasa", 62, "PIVO", "Arunika", "ARU", "Universitas Arunika", "Anak Gang", [68, 66, 60, 66, 44, 64])]
 
 func _foto(n: String) -> void:
 	var dir := OS.get_environment("FOTO_DIR")
@@ -85,6 +87,7 @@ func _ready() -> void:
 	_cek(label.any(func(t): return "jaminan card Epik" in String(t)), "jarak pity tidak jelas")
 	_cek(label.any(func(t): return "Legenda 3%" in String(t)), "peluang legenda tidak tampil")
 	_cek(label.any(func(t): return "KOLEKSI 3 DARI 10" in String(t)), "progres koleksi tidak tampil")
+	_cek(label.any(func(t): return "Kartu Pahlawan" in String(t)), "judul seri pahlawan tidak tampil")
 	await _foto("sesudah-card")
 
 	# Card lama tanpa rating dilengkapi data card fiktif yang stabil.
@@ -128,5 +131,30 @@ func _ready() -> void:
 	_cek(label.any(func(t): return String(t) == "Pack 10 card terbuka"), "reveal pack 10 tidak tampil")
 	_cek(label.any(func(t): return "Card duplikat kembali 40 koin" in String(t)), "kembali duplikat 10x salah")
 	await _foto("sesudah-card-reveal10")
+	# Tab Komunitas: klub universitas fiktif dan komunitas pemain.
+	app._pusat = {"contoh": true, "data": {
+		"klubUniversitas": [
+			{"id": "univ-arunika", "nama": "Universitas Arunika", "singkat": "ARU", "kota": "Kota Arunika", "julukan": "Surya Gang", "gaya": "Menekan tinggi"},
+			{"id": "institut-pelita", "nama": "Institut Pelita Kota", "singkat": "PLT", "kota": "Kota Pelita", "julukan": "Lentera Lapangan", "gaya": "Sabar mengoper"}],
+		"saya": {"id": "kom-1", "nama": "Gang Fajar FC", "deskripsi": "Mabar sopan tiap sore",
+			"terbuka": true, "klub": {"nama": "Universitas Arunika", "julukan": "Surya Gang"},
+			"jumlahAnggota": 12, "batasAnggota": 30, "anggotaSaya": true, "peranSaya": "ketua",
+			"anggota": [{"username": "pemain_a", "peran": "ketua", "online": true},
+				{"username": "kawan_b", "peran": "anggota", "online": false}],
+			"papan": [{"username": "pemain_a", "isi": "Mabar Seru-seruan sore ini"}]},
+		"komunitas": [{"id": "kom-1", "nama": "Gang Fajar FC", "anggotaSaya": true,
+			"jumlahAnggota": 12, "batasAnggota": 30, "terbuka": true,
+			"klub": {"nama": "Universitas Arunika", "julukan": "Surya Gang"}, "papan": []},
+			{"id": "kom-2", "nama": "Pasar Bintang", "deskripsi": "Latihan gocek bareng",
+			"anggotaSaya": false, "jumlahAnggota": 8, "batasAnggota": 30, "terbuka": true,
+			"klub": {"nama": "Institut Bintang Pasar", "julukan": "Anak Pasar"}, "papan": []}]}}
+	app.buka_pusat(8, "pemain_a")
+	await get_tree().create_timer(0.9).timeout
+	label = []
+	for c in app._screen.find_children("*", "Label", true, false):
+		label.append((c as Label).text)
+	_cek(label.any(func(t): return "Gang Fajar FC" in String(t)), "komunitas saya tidak tampil")
+	_cek(label.any(func(t): return "Universitas Arunika" in String(t)), "klub universitas fiktif tidak tampil")
+	await _foto("sesudah-komunitas")
 	print("GACHA ", "OK" if gagal == 0 else "GAGAL %d" % gagal)
 	get_tree().quit(1 if gagal else 0)

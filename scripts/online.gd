@@ -302,6 +302,22 @@ static func pesan_galat(kode: String) -> String:
 			return "Koin hasil main belum cukup untuk putar gacha. Main dulu untuk mengumpulkan koin."
 		"gacha_tutup":
 			return "Gacha sedang tutup. Coba lagi saat gacha dibuka."
+		"sudah_komunitas":
+			return "Kamu sudah punya komunitas. Keluar dulu bila ingin pindah."
+		"nama_komunitas_tidak_sah", "pengumuman_ditahan":
+			return "Tulisan itu ditahan saringan aman anak. Coba kata lain yang sopan, tanpa tautan atau kontak."
+		"nama_komunitas_dipakai":
+			return "Nama komunitas itu sudah dipakai. Coba nama lain."
+		"komunitas_tidak_ditemukan":
+			return "Komunitas itu sudah tidak ada."
+		"komunitas_tertutup":
+			return "Komunitas itu tertutup, hanya bisa bergabung lewat pengurusnya."
+		"komunitas_penuh":
+			return "Komunitas itu sudah penuh."
+		"bukan_anggota_komunitas":
+			return "Kamu bukan anggota komunitas itu."
+		"bukan_pengurus_komunitas":
+			return "Hanya ketua atau wakil yang bisa menulis papan pengumuman."
 		"save_belum_ada":
 			return "Save online belum ada. Main sebentar lalu coba lagi, progresmu akan tersinkron otomatis."
 		"saldo_penuh":
@@ -1040,6 +1056,20 @@ func klaim_event(id_event: String) -> Dictionary:
 
 func gacha_online() -> Dictionary:
 	return await _minta(HTTPClient.METHOD_GET, "/v1/gacha", {}, true)
+func komunitas_online() -> Dictionary:
+	return await _minta(HTTPClient.METHOD_GET, "/v1/komunitas", {}, true)
+func buat_komunitas(nama: String, deskripsi: String, klub_id: String, terbuka: bool) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/komunitas/buat",
+		{"nama": nama, "deskripsi": deskripsi, "klubId": klub_id, "terbuka": terbuka}, true)
+func gabung_komunitas(id_kom: String) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/komunitas/gabung", {"id": id_kom}, true)
+func keluar_komunitas(id_kom: String) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/komunitas/keluar", {"id": id_kom}, true)
+func papan_komunitas(id_kom: String, isi: String) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/komunitas/papan", {"id": id_kom, "isi": isi}, true)
+func lapor_komunitas(id_kom: String) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/komunitas/lapor",
+		{"id": id_kom, "alasan": "Laporan dari pemain di game"}, true)
 func putar_gacha() -> Dictionary:
 	var r := await _minta(HTTPClient.METHOD_POST, "/v1/gacha/spin", {}, true)
 	if bool(r.get("ok", false)) and r["data"].has("saldoKoin"):

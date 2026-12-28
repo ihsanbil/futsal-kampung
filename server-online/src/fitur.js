@@ -297,13 +297,15 @@ const JALUR_FITUR = new Set([
   "/v1/gacha/spin", "/v1/events", "/v1/events/join", "/v1/events/claim",
   "/v1/tournaments", "/v1/tournaments/result", "/v1/tournaments/join",
   "/v1/season", "/v1/season/claim", "/v1/account/data-export",
-  "/v1/account/username",
+  "/v1/account/username", "/v1/komunitas", "/v1/komunitas/buat",
+  "/v1/komunitas/gabung", "/v1/komunitas/keluar", "/v1/komunitas/papan",
+  "/v1/komunitas/lapor",
 ]);
 // GET yang hanya membaca. Daftar turnamen dan gambaran admin tidak
 // termasuk: keduanya menyiapkan bagan turnamen yang bisa menulis.
 const GET_BACA_SAJA = new Set([
   "/v1/history", "/v1/me/stats", "/v1/rewards", "/v1/missions",
-  "/v1/gacha", "/v1/events", "/v1/season",
+  "/v1/gacha", "/v1/events", "/v1/season", "/v1/komunitas",
 ]);
 export async function tanganiFitur(ctx, req, res, url) {
   const path = url.pathname;
@@ -670,6 +672,76 @@ async function tanganiFiturDalam(ctx, req, res, url) {
     return send(res, 200, { ok: true, ...hasil, harga: g.harga, pity: stBaru.pity,
       koleksi: stBaru.koleksi, saldoKoin: saldo.koin, saveVersion: saldo.version });
   }
+
+  if (method === "GET" && path === "/v1/komunitas") {
+    const semua = await daftarKomunitas(store, account, platformAkun);
+    return send(res, 200, { ok: true, klubUniversitas: KLUB_UNIVERSITAS,
+      komunitas: semua, saya: semua.find((k) => k.anggotaSaya) || null,
+      batasAnggota: BATAS_ANGGOTA_KOMUNITAS });
+  }
+  if (method === "POST" && path.startsWith("/v1/komunitas")) {
+    const b = await readBody(req, 4096);
+    if (path === "/v1/komunitas/buat") {
+      if (await komunitasSaya(store, account.id))
+        return fail(res, 409, "sudah_komunitas");
+      const nama = teks(b.nama, 32), deskripsi = teks(b.deskripsi, 160);
+      if (nama.length < 3 || !saringChat(nama).ok ||
+          (deskripsi && !saringChat(deskripsi).ok) ||
+          /haq\s*studio|admin|moderator/i.test(nama))
+        return fail(res, 422, "nama_komunitas_tidak_sah");
+      const semua = await store.listFeatures("community");
+      if (semua.some((r) => String(r.data.nama || "").toLowerCase() === nama.toLowerCase()))
+        return fail(res, 409, "nama_komunitas_dipakai");
+      const klub = KLUB_UNIVERSITAS.find((k) => k.id === b.klubId) || KLUB_UNIVERSITAS[0];
+      const data = { id: "kom-" + idBaru(), nama, deskripsi,
+        terbuka: b.terbuka !== false, klubId: klub.id,
+        perisai: ["bintang", "bola", "api", "ombak", "lentera"].includes(b.perisai) ? b.perisai : "bintang",
+        dibuatPada: kini, papan: [],
+        anggota: [{ id: account.id, username: account.username, peran: "ketua", masuk: kini }] };
+      await store.putFeature({ kind: "community", id: data.id,
+        accountId: account.id, data, updatedAt: kini });
+      return send(res, 200, { ok: true, komunitas: bentukKomunitas(data, account, platformAkun) });
+    }
+    const row = await store.getFeature("community", teks(b.id, 60));
+    if (!row) return fail(res, 404, "komunitas_tidak_ditemukan");
+    const k = row.data;
+    k.anggota = Array.isArray(k.anggota) ? k.anggota : [];
+    k.papan = Array.isArray(k.papan) ? k.papan : [];
+    const anggotaSaya = k.anggota.find((a) => a.id === account.id);
+    if (path === "/v1/komunitas/gabung") {
+      if (anggotaSaya) return send(res, 200, { ok: true, komunitas: bentukKomunitas(k, account, platformAkun) });
+      if (await komunitasSaya(store, account.id)) return fail(res, 409, "sudah_komunitas");
+      if (!k.terbuka) return fail(res, 403, "komunitas_tertutup");
+      if (k.anggota.length >= BATAS_ANGGOTA_KOMUNITAS) return fail(res, 409, "komunitas_penuh");
+      k.anggota.push({ id: account.id, username: account.username, peran: "anggota", masuk: kini });
+    } else if (path === "/v1/komunitas/keluar") {
+      if (!anggotaSaya) return fail(res, 403, "bukan_anggota_komunitas");
+      k.anggota = k.anggota.filter((a) => a.id !== account.id);
+      if (!k.anggota.length) {
+        await store.deleteFeature("community", k.id);
+        return send(res, 200, { ok: true, komunitas: null });
+      }
+      if (anggotaSaya.peran === "ketua") {
+        const penerus = k.anggota.find((a) => a.peran === "wakil") || k.anggota[0];
+        penerus.peran = "ketua";
+      }
+    } else if (path === "/v1/komunitas/papan") {
+      if (!anggotaSaya || !["ketua", "wakil"].includes(anggotaSaya.peran))
+        return fail(res, 403, "bukan_pengurus_komunitas");
+      const isi = teks(b.isi, 240);
+      if (!isi || !saringChat(isi).ok) return fail(res, 422, "pengumuman_ditahan");
+      k.papan = [{ username: account.username, isi, waktu: kini }, ...k.papan].slice(0, 20);
+    } else if (path === "/v1/komunitas/lapor") {
+      const alasan = teks(b.alasan, 160);
+      await store.putFeature({ kind: "community_report", id: idBaru(),
+        accountId: account.id, updatedAt: kini,
+        data: { komunitasId: k.id, nama: k.nama, pelapor: account.username,
+          alasan: saringChat(alasan).ok ? alasan : "Laporan komunitas", waktu: kini } });
+      return send(res, 200, { ok: true });
+    } else return fail(res, 404, "tidak_ditemukan");
+    await store.putFeature({ ...row, data: k, updatedAt: kini });
+    return send(res, 200, { ok: true, komunitas: bentukKomunitas(k, account, platformAkun) });
+  }
   if (method === "GET" && path === "/v1/events")
     return send(res, 200, { ok: true, event: await daftarEvent(store, kini, account) });
   if (method === "POST" && path === "/v1/events/join") {
@@ -828,6 +900,8 @@ async function tanganiFiturDalam(ctx, req, res, url) {
       statistik: await statistik(store, account.id),
       ranked: { mobile: await profilRanked(account.id, "mobile"),
         pc: await profilRanked(account.id, "pc") },
+      komunitas: (await daftarKomunitas(store, account, platformAkun))
+        .filter((k) => k.anggotaSaya),
       riwayat: (await store.listFeatures("history", account.id))
         .map((r) => riwayatPublik(r.data)),
       hadiah: (await store.listFeatures("reward", account.id)).map((r) => r.data),
@@ -872,6 +946,14 @@ async function tanganiFiturDalam(ctx, req, res, url) {
     // Peserta turnamen dan event disimpan sebagai username: ikut
     // diganti supaya keikutsertaan dan bagan tidak putus, dan hadiah
     // juara tidak jatuh ke orang lain yang memakai nama lama.
+    for (const row of await store.listFeatures("community")) {
+      let berubah = false;
+      for (const a of row.data.anggota || [])
+        if (a.id === account.id && a.username !== baru) { a.username = baru; berubah = true; }
+      for (const pos of row.data.papan || [])
+        if (pos.username === lama) { pos.username = baru; berubah = true; }
+      if (berubah) await store.putFeature({ ...row, updatedAt: kini });
+    }
     for (const kind of ["tournament", "event"]) {
       for (const row of await store.listFeatures(kind)) {
         const d = row.data;
@@ -958,39 +1040,104 @@ async function daftarEvent(store, kini, account = null) {
 }
 
 
-// Card pemain fiktif ala pack FIFA/eFootball: nama, negara, dan klub
-// semuanya karangan Futsal 27, tanpa nama atau wajah pemain asli
-// berlisensi. Statistik enam: lari, tembak, oper, gocek, jaga, fisik.
-// Card koleksi saja, tidak mengubah kekuatan laga.
-const kartu = (id, nama, tingkat, rating, posisi, negara, kodeNegara, klub, gaya, kaki, s) => ({
-  id, nama, tingkat, jenis: "kartu pemain", rating, posisi, negara, kodeNegara, klub, gaya, kaki,
-  statistik: { lari: s[0], tembak: s[1], oper: s[2], gocek: s[3], jaga: s[4], fisik: s[5] } });
+// Card Legenda Gang seri Pahlawan: nama dan wajah karangan yang
+// terinspirasi nilai pahlawan dunia, bukan nama atau rupa tokoh asli.
+// Klubnya universitas fiktif. Card koleksi saja, tidak mengubah laga.
+export const KLUB_UNIVERSITAS = [
+  { id: "univ-arunika", nama: "Universitas Arunika", singkat: "ARU", kota: "Kota Arunika", julukan: "Surya Gang", gaya: "Menekan tinggi", warna: "emas" },
+  { id: "institut-pelita", nama: "Institut Pelita Kota", singkat: "PLT", kota: "Kota Pelita", julukan: "Lentera Lapangan", gaya: "Sabar mengoper", warna: "cyan" },
+  { id: "univ-cakrawala", nama: "Universitas Cakrawala Gang", singkat: "CKR", kota: "Kota Cakrawala", julukan: "Sayap Langit", gaya: "Serangan balik kilat", warna: "ungu" },
+  { id: "univ-samudra", nama: "Universitas Samudra Raya", singkat: "SAM", kota: "Kota Samudra", julukan: "Ombak Selatan", gaya: "Bertahan rapat", warna: "biru" },
+  { id: "institut-kirana", nama: "Institut Kirana", singkat: "KIR", kota: "Kota Kirana", julukan: "Bintang Pasar", gaya: "Gocek berani", warna: "merah muda" },
+  { id: "univ-teja", nama: "Universitas Teja Larik", singkat: "TEJ", kota: "Kota Teja", julukan: "Elang Larik", gaya: "Lari tanpa henti", warna: "oranye" },
+  { id: "univ-wira", nama: "Universitas Wira Arum", singkat: "WIR", kota: "Kota Wira", julukan: "Banteng Kampus", gaya: "Fisik dan disiplin", warna: "hijau" },
+  { id: "institut-bintang", nama: "Institut Bintang Pasar", singkat: "BIN", kota: "Kota Bintang", julukan: "Anak Pasar", gaya: "Kreatif di ruang sempit", warna: "merah" },
+];
+const klubDari = (id) => KLUB_UNIVERSITAS.find((k) => k.id === id) || KLUB_UNIVERSITAS[0];
+const kartu = (id, nama, tingkat, rating, posisi, klubId, gaya, nilai, kisah, s) => {
+  const klub = klubDari(klubId);
+  return { id, nama, tingkat, jenis: "kartu pemain", seri: "Legenda Gang: Pahlawan",
+    rating, posisi, negara: klub.kota, kodeNegara: klub.singkat,
+    klub: klub.nama, klubId: klub.id, julukanKlub: klub.julukan,
+    gaya, nilai, kisah, kaki: rating % 2 ? "Kanan" : "Kiri",
+    statistik: { lari: s[0], tembak: s[1], oper: s[2], gocek: s[3], jaga: s[4], fisik: s[5] } };
+};
 export function gachaBawaan() {
   return { harga: 100, pityTarget: 25, mulai: 0, selesai: 4102444800000,
     peluang: { biasa: 60, langka: 28, epik: 9, legenda: 3 },
+    klubUniversitas: KLUB_UNIVERSITAS,
     isi: [
-      kartu("arka-wisesa", "Arka Wisesa", "legenda", 94, "PIVO", "Arunika", "ARU", "Gang Emas", "Raja Gang", "Kanan", [92, 95, 88, 94, 55, 82]),
-      kartu("damar-langit", "Damar Langit", "legenda", 91, "ALA", "Samudra", "SAM", "Samudra FC", "Sayap Kilat", "Kiri", [96, 88, 90, 93, 60, 78]),
-      kartu("bimo-raksa", "Bimo Raksa", "epik", 87, "FIXO", "Arunika", "ARU", "Tembok Kota", "Benteng Gang", "Kanan", [74, 70, 84, 78, 90, 88]),
-      kartu("cakra-nara", "Cakra Nara", "epik", 86, "ALA", "Kirana", "KIR", "Kirana City", "Gocek Ajaib", "Kanan", [90, 84, 87, 91, 58, 74]),
-      kartu("galih-panca", "Galih Panca", "epik", 84, "GK", "Samudra", "SAM", "Samudra FC", "Tangan Petir", "Kanan", [62, 40, 82, 66, 91, 84]),
-      kartu("laras-wening", "Laras Wening", "epik", 82, "PIVO", "Kirana", "KIR", "Bintang Pasar", "Pemburu Gol", "Kiri", [86, 89, 80, 85, 52, 76]),
-      kartu("fajar-utomo", "Fajar Utomo", "langka", 79, "ALA", "Teja", "TEJ", "Elang Gang", "Lari Sayap", "Kanan", [88, 76, 78, 82, 55, 70]),
-      kartu("nadia-larik", "Nadia Larik", "langka", 78, "PIVO", "Larik", "LAR", "Kuda Larik", "Finisher Dingin", "Kanan", [80, 84, 72, 79, 48, 72]),
-      kartu("rizal-mahesa", "Rizal Mahesa", "langka", 77, "FIXO", "Wira", "WIR", "Banteng Kota", "Sapu Bersih", "Kiri", [70, 64, 76, 72, 84, 82]),
-      kartu("putra-angkasa", "Putra Angkasa", "langka", 76, "ALA", "Arunika", "ARU", "Kampung United", "Oper Satu Sentuhan", "Kanan", [82, 72, 84, 80, 58, 68]),
-      kartu("intan-permata", "Intan Permata", "langka", 74, "GK", "Kirana", "KIR", "Kirana City", "Refleks Kucing", "Kanan", [58, 36, 74, 62, 85, 72]),
-      kartu("dewa-saputra", "Dewa Saputra", "langka", 72, "PIVO", "Teja", "TEJ", "Macan Pasar", "Badan Kuat", "Kanan", [74, 80, 68, 73, 50, 84]),
-      kartu("dedi-arun", "Dedi Arun", "biasa", 71, "ALA", "Arunika", "ARU", "Kampung United", "Pekerja Keras", "Kanan", [78, 68, 70, 74, 56, 66]),
-      kartu("agus-bima", "Agus Bima", "biasa", 70, "FIXO", "Wira", "WIR", "Banteng Kota", "Jaga Ketat", "Kanan", [64, 58, 68, 66, 78, 76]),
-      kartu("bambang-teja", "Bambang Teja", "biasa", 69, "PIVO", "Teja", "TEJ", "Macan Pasar", "Tembak Keras", "Kiri", [70, 78, 62, 68, 46, 74]),
-      kartu("joko-larik", "Joko Larik", "biasa", 68, "ALA", "Larik", "LAR", "Kuda Larik", "Lari Kencang", "Kanan", [84, 62, 66, 72, 50, 62]),
-      kartu("rudi-samudra", "Rudi Samudra", "biasa", 67, "GK", "Samudra", "SAM", "Samudra FC", "Berani Maju", "Kanan", [54, 34, 68, 58, 76, 70]),
-      kartu("slamet-wira", "Slamet Wira", "biasa", 66, "FIXO", "Wira", "WIR", "Tembok Kota", "Tenang di Belakang", "Kiri", [60, 54, 70, 64, 74, 72]),
-      kartu("andi-kirana", "Andi Kirana", "biasa", 64, "ALA", "Kirana", "KIR", "Bintang Pasar", "Gocek Kampung", "Kanan", [76, 60, 64, 74, 48, 60]),
-      kartu("budi-arunika", "Budi Arunika", "biasa", 62, "PIVO", "Arunika", "ARU", "Gang Emas", "Anak Gang", "Kanan", [68, 66, 60, 66, 44, 64]),
+      kartu("dipo-wira","Dipo Wira","legenda",95,"PIVO","univ-arunika","Pemimpin Serangan","Berani membela yang lemah","Kapten karangan yang maju paling depan saat timnya terdesak.",[90,96,90,93,58,86]),
+      kartu("kartika-rara","Kartika Rara","legenda",94,"ALA","institut-kirana","Sayap Cahaya","Berani membuka jalan","Pemain karangan yang percaya semua anak berhak belajar dan bermain.",[95,90,93,95,62,78]),
+      kartu("karna-bima","Karna Bima","legenda",93,"FIXO","univ-wira","Panglima Belakang","Teguh dan menyatukan","Bek karangan yang menenangkan tim sebelum menyerang bersama.",[78,76,92,84,95,90]),
+      kartu("amara-samudra","Amara Samudra","legenda",92,"GK","univ-samudra","Penjaga Gerbang","Tenang menjaga rumah","Kiper karangan yang tidak panik walau ombak serangan datang.",[66,42,90,72,96,88]),
+      kartu("pena-merdeka","Pena Merdeka","epik",89,"ALA","institut-pelita","Arsitek Operan","Cerdik dan berani bersuara","Gelandang karangan yang membaca permainan seperti membaca peta.",[88,84,94,90,64,74]),
+      kartu("layar-timur","Layar Timur","epik",88,"ALA","univ-samudra","Penjelajah Sayap","Pantang menyerah","Sayap karangan yang berlayar jauh lalu pulang membawa cerita.",[94,86,88,91,58,76]),
+      kartu("gerbang-fajar","Gerbang Fajar","epik",87,"GK","univ-arunika","Tangan Fajar","Disiplin menjaga amanah","Kiper karangan yang datang paling pagi dan pulang paling akhir.",[62,40,86,68,92,86]),
+      kartu("bintang-selatan","Bintang Selatan","epik",87,"PIVO","institut-bintang","Pemburu Ruang","Berani mengambil tanggung jawab","Penyerang karangan yang berani menembak saat semua ragu.",[89,92,82,88,52,80]),
+      kartu("lentera-kota","Lentera Kota","epik",86,"FIXO","institut-pelita","Cahaya Belakang","Membimbing tanpa sombong","Bek karangan yang membuat rekan muda berani meminta bola.",[76,70,90,82,90,84]),
+      kartu("ombak-utara","Ombak Utara","epik",85,"PIVO","univ-cakrawala","Tabrak Ombak","Kuat menghadapi badai","Pivot karangan yang tetap berdiri saat ditekan dua lawan.",[84,90,78,84,56,90]),
+      kartu("sayap-merpati","Sayap Merpati","epik",84,"ALA","univ-teja","Kirim Kabar","Setia dan cepat","Sayap karangan yang selalu kembali membantu bertahan.",[93,82,89,88,66,72]),
+      kartu("tembok-arum","Tembok Arum","epik",83,"FIXO","univ-wira","Benteng Arum","Sabar dan teguh","Bek karangan yang jarang terpancing keluar dari posisinya.",[72,66,84,76,91,88]),
+      kartu("fajar-larik","Fajar Larik","langka",81,"ALA","univ-teja","Lari Pagi","Rajin berlatih","Pemain karangan yang mengalahkan kantuk sebelum mengalahkan lawan.",[90,78,80,84,56,70]),
+      kartu("nadia-lentera","Nadia Lentera","langka",80,"PIVO","institut-pelita","Finisher Dingin","Tenang di saat penting","Penyerang karangan yang menunggu momen, bukan memaksa tembakan.",[82,86,76,82,50,74]),
+      kartu("rizal-gerbang","Rizal Gerbang","langka",79,"FIXO","univ-wira","Sapu Bersih","Berani pasang badan","Bek karangan yang menjaga gawang seperti menjaga gerbang kampung.",[72,64,78,74,86,84]),
+      kartu("putra-cakrawala","Putra Cakrawala","langka",78,"ALA","univ-cakrawala","Oper Satu Sentuhan","Kerja sama","Sayap karangan yang percaya bola bergerak lebih cepat dari kaki.",[84,74,86,82,60,68]),
+      kartu("intan-kirana","Intan Kirana","langka",77,"GK","institut-kirana","Refleks Kucing","Waspada","Kiper karangan yang membaca arah tembakan dari bahu lawan.",[60,38,78,66,88,74]),
+      kartu("dewa-bintang","Dewa Bintang","langka",76,"PIVO","institut-bintang","Badan Kuat","Tidak mudah menyerah","Pivot karangan dari pasar yang berlatih sesudah membantu orang tua.",[76,82,70,76,52,86]),
+      kartu("laras-arunika","Laras Arunika","langka",75,"ALA","univ-arunika","Gocek Halus","Lembut tetapi berani","Sayap karangan yang melewati lawan tanpa perlu berteriak.",[86,76,82,87,54,66]),
+      kartu("galih-samudra","Galih Samudra","langka",74,"FIXO","univ-samudra","Jangkar Tim","Kuat dan setia","Bek karangan yang jadi jangkar saat tim kehilangan arah.",[68,60,80,72,85,86]),
+      kartu("sinta-teja","Sinta Teja","langka",73,"ALA","univ-teja","Sayap Kilat","Cepat mengambil peluang","Pemain karangan yang berlari sebelum lawan selesai berpikir.",[91,72,74,80,52,64]),
+      kartu("bimo-pelita","Bimo Pelita","langka",72,"PIVO","institut-pelita","Tembak Terarah","Fokus","Penyerang karangan yang mengincar sudut, bukan sekadar keras.",[74,84,72,74,48,78]),
+      kartu("rina-cakrawala","Rina Cakrawala","langka",71,"GK","univ-cakrawala","Berani Maju","Percaya diri","Kiper karangan yang berani keluar membantu serangan.",[64,44,82,70,84,72]),
+      kartu("yoga-kirana","Yoga Kirana","langka",70,"FIXO","institut-kirana","Baca Permainan","Cerdik","Bek karangan yang memotong operan sebelum bola sampai.",[74,62,82,78,82,74]),
+      kartu("dedi-arunika","Dedi Arunika","biasa",69,"ALA","univ-arunika","Pekerja Keras","Rajin","Anak gang karangan yang tidak pernah malas mengejar bola.",[80,68,72,76,58,68]),
+      kartu("agus-wira","Agus Wira","biasa",68,"FIXO","univ-wira","Jaga Ketat","Disiplin","Bek karangan yang selalu ingat posisi walau ingin ikut menyerang.",[66,58,70,68,80,78]),
+      kartu("bambang-teja","Bambang Teja","biasa",67,"PIVO","univ-teja","Tembak Keras","Berani mencoba","Penyerang karangan yang berani gagal lalu mencoba lagi.",[72,80,64,70,48,76]),
+      kartu("joko-larik","Joko Larik","biasa",66,"ALA","univ-teja","Lari Kencang","Semangat","Sayap karangan yang tertawa paling keras saat latihan.",[86,64,68,74,52,64]),
+      kartu("rudi-samudra","Rudi Samudra","biasa",65,"GK","univ-samudra","Berani Maju","Berani","Kiper karangan yang berani menutup sudut tembak.",[56,36,70,60,78,72]),
+      kartu("slamet-wira","Slamet Wira","biasa",64,"FIXO","univ-wira","Tenang di Belakang","Sabar","Bek karangan yang tidak panik saat ditekan.",[62,56,72,66,76,74]),
+      kartu("andi-kirana","Andi Kirana","biasa",63,"ALA","institut-kirana","Gocek Kampung","Kreatif","Pemain karangan yang belajar gocek di gang sempit.",[78,62,66,76,50,62]),
+      kartu("budi-bintang","Budi Bintang","biasa",62,"PIVO","institut-bintang","Anak Pasar","Pantang menyerah","Penyerang karangan yang berlatih dengan bola plastik.",[70,68,62,68,46,66]),
+      kartu("sari-pelita","Sari Pelita","biasa",61,"ALA","institut-pelita","Oper Rapi","Teliti","Sayap karangan yang operannya jarang meleset.",[76,64,78,74,54,62]),
+      kartu("tito-cakrawala","Tito Cakrawala","biasa",60,"FIXO","univ-cakrawala","Kaki Panjang","Waspada","Bek karangan yang jangkauannya mengejutkan lawan.",[70,54,68,64,78,72]),
+      kartu("mega-arunika","Mega Arunika","biasa",59,"PIVO","univ-arunika","Sundul Berani","Berani","Pivot karangan yang berani duel bola atas.",[68,74,60,66,48,80]),
+      kartu("eko-samudra","Eko Samudra","biasa",58,"GK","univ-samudra","Tangan Lengket","Fokus","Kiper karangan yang menangkap bola tanpa memantul jauh.",[54,34,66,58,76,70]),
+      kartu("rina-teja","Rina Teja","biasa",57,"ALA","univ-teja","Lari Sayap","Semangat","Sayap karangan yang selalu menawarkan diri menerima operan.",[84,60,66,72,50,60]),
+      kartu("dimas-kirana","Dimas Kirana","biasa",56,"FIXO","institut-kirana","Baca Arah","Cerdik","Bek karangan yang suka menebak arah operan lawan.",[64,52,70,66,74,68]),
+      kartu("putri-bintang","Putri Bintang","biasa",55,"PIVO","institut-bintang","Sentuhan Lembut","Sabar","Penyerang karangan yang mengontrol bola lambung dengan tenang.",[72,70,68,74,44,62]),
+      kartu("hendra-pelita","Hendra Pelita","biasa",54,"ALA","institut-pelita","Kerja Tim","Setia kawan","Pemain karangan yang lebih senang memberi assist daripada gol.",[74,62,76,72,56,64]),
     ] };
 }
+
+export const BATAS_ANGGOTA_KOMUNITAS = 30;
+function bentukKomunitas(k, account, platformAkun) {
+  const anggota = Array.isArray(k.anggota) ? k.anggota : [];
+  const saya = anggota.find((a) => a.id === account.id);
+  return { id: k.id, nama: k.nama, deskripsi: k.deskripsi || "",
+    terbuka: k.terbuka !== false, klubId: k.klubId,
+    klub: klubDari(k.klubId), perisai: k.perisai || "bintang",
+    jumlahAnggota: anggota.length, batasAnggota: BATAS_ANGGOTA_KOMUNITAS,
+    anggotaSaya: !!saya, peranSaya: saya?.peran || "",
+    anggota: anggota.map((a) => ({ username: a.username, peran: a.peran,
+      online: platformAkun ? !!platformAkun(a.id) : false,
+      platform: platformAkun ? platformAkun(a.id) : null })),
+    papan: (Array.isArray(k.papan) ? k.papan : []).slice(0, 20),
+    dibuatPada: k.dibuatPada || 0 };
+}
+async function komunitasSaya(store, accountId) {
+  for (const r of await store.listFeatures("community"))
+    if ((r.data.anggota || []).some((a) => a.id === accountId)) return r;
+  return null;
+}
+async function daftarKomunitas(store, account, platformAkun) {
+  return (await store.listFeatures("community"))
+    .map((r) => bentukKomunitas(r.data, account, platformAkun))
+    .sort((a, b) => Number(b.anggotaSaya) - Number(a.anggotaSaya) ||
+      b.jumlahAnggota - a.jumlahAnggota || a.nama.localeCompare(b.nama))
+    .slice(0, 50);
+}
+
 function gachaSaring(b) {
   if (!b || typeof b !== "object") b = {};
   const d = gachaBawaan();
@@ -1000,7 +1147,7 @@ function gachaSaring(b) {
     peluang[t] = angka(b.peluang?.[t], 0, 100, d.peluang[t]); total += peluang[t];
   }
   if (total !== 100) return d;
-  const isi = Array.isArray(b.isi) ? b.isi.slice(0, 50)
+  const isi = Array.isArray(b.isi) ? b.isi.slice(0, 80)
     .filter((x) => x && typeof x === "object").map((x, i) => {
     const st = x.statistik && typeof x.statistik === "object" ? x.statistik : {};
     return {
@@ -1013,6 +1160,9 @@ function gachaSaring(b) {
     kodeNegara: (teks(x.kodeNegara, 3) || "ARU").toUpperCase(),
     klub: teks(x.klub, 32) || "Kampung United",
     gaya: teks(x.gaya, 32) || "Pekerja Keras",
+    seri: teks(x.seri, 48), klubId: teks(x.klubId, 40),
+    julukanKlub: teks(x.julukanKlub, 40), nilai: teks(x.nilai, 80),
+    kisah: teks(x.kisah, 180),
     kaki: x.kaki === "Kiri" ? "Kiri" : "Kanan",
     statistik: { lari: angka(st.lari, 10, 99, 60), tembak: angka(st.tembak, 10, 99, 60),
       oper: angka(st.oper, 10, 99, 60), gocek: angka(st.gocek, 10, 99, 60),
@@ -1020,7 +1170,8 @@ function gachaSaring(b) {
     }).filter((x) => x.nama) : d.isi;
   // Pool lama kosmetik tanpa rating diganti pool card fiktif, harga dan
   // peluang simpanan admin tetap dipakai.
-  if (!isi.some((x) => x.rating > 0)) isi.splice(0, isi.length, ...d.isi);
+  if (!isi.some((x) => x.rating > 0) || !isi.some((x) => x.seri))
+    isi.splice(0, isi.length, ...d.isi);
   // Tingkat berpeluang wajib punya isi, dan pity wajib punya tujuan
   // epik atau legenda. Tanpa itu putaran memberi barang tingkat lain
   // diam diam. Id isi kembar dibuang supaya koleksi tidak ambigu.
@@ -1031,7 +1182,8 @@ function gachaSaring(b) {
   return { harga: angka(b.harga, 1, 10000, d.harga),
     pityTarget: angka(b.pityTarget, 5, 100, d.pityTarget),
     mulai: tanggal(b.mulai, 0), selesai: tanggal(b.selesai, d.selesai),
-    peluang, isi: unik.length ? unik : d.isi };
+    peluang, klubUniversitas: KLUB_UNIVERSITAS,
+    isi: unik.length ? unik : d.isi };
 }
 async function gachaKini(store) {
   const row = await store.getFeature("gacha", "kini");

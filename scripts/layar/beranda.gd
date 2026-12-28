@@ -189,7 +189,8 @@ func _pilihan() -> Array:
 					["chat", "Chat global", "Ngobrol sopan bareng pemain", func() -> void: Chat.buka("global")],
 					["riwayat", "Riwayat laga", "Hasil online terakhir", func() -> void: app.buka_pusat(1)],
 					["piala", "Turnamen online", "Jadwal dan bagan", func() -> void: app.buka_pusat(4)],
-				["kalender", "Event", "Event berjalan dan hadiahnya", func() -> void: app.buka_pusat(6)]]
+				["kalender", "Event", "Event berjalan dan hadiahnya", func() -> void: app.buka_pusat(6)],
+				["teman", "Komunitas", "Klub kampus fiktif dan kawan mabar", func() -> void: app.buka_pusat(8)]]
 			return [["mabar", Bahasa.t("Main bareng"), "WiFi atau kode online", func() -> void: app.buka_mabar(0)],
 				["wifi", "Masuk Online", "Chat, teman, Seru-seruan, Ranked", func() -> void: app.pilih_online()]]
 		"tim":
@@ -201,7 +202,7 @@ func _pilihan() -> Array:
 				["hadiah", "Kotak hadiah", "Hadiah misi dan musim", func() -> void: app.buka_pusat(2)],
 				["sepatu", "Perlengkapan", "Bola, seragam, selebrasi", func() -> void: app.buka_tab("toko", 1)],
 				["bintang", "Misi online", "Khusus Mode Online", func() -> void: app.buka_pusat(3)],
-				["gacha", "Gacha", "Pack card pemain, koin hasil main", func() -> void: app.buka_pusat(7)]]
+				["gacha", "Gacha", "Card Legenda Gang seri Pahlawan", func() -> void: app.buka_pusat(7)]]
 	return []
 
 func _panel_kelompok(nama: String) -> void:

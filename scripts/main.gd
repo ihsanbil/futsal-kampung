@@ -60,7 +60,7 @@ func buka_mabar(tab_mabar: int) -> void:
 
 func buka_pusat(tab_pusat: int, nama := "", asal := "beranda") -> void:
 	var Pusat = preload("res://scripts/layar/pusat.gd")
-	Pusat._kini = clampi(tab_pusat, 0, 7)
+	Pusat._kini = clampi(tab_pusat, 0, 8)
 	Pusat.profil_nama = nama
 	_pusat["asal"] = asal
 	show_screen("pusat")

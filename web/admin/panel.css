@@ -120,7 +120,7 @@ main>section{display:grid;gap:16px;padding:24px 26px 28px;background:var(--kain)
 .kepala-komentar .aksi .alat{width:44px}
 .kata{white-space:pre-line;font-weight:500}
 .kata.balasan{padding-left:14px;border-left:4px solid #eaa81c}
-.komentar .tertutup :is(.kata,.nama){opacity:.5;text-decoration:line-through}
+.komentar .tertutup :is(.kata,.nama){opacity:.55}   /* tanpa coretan: isi komentar tersembunyi tetap harus terbaca admin */
 .membalas{display:grid;gap:8px}
 .membalas div{display:flex;gap:8px}
 

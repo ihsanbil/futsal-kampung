@@ -320,7 +320,8 @@ dialog.modal{width:min(500px,calc(100vw - 32px));margin:auto}
 }
 @media (max-width:600px){
   body{font-size:17px;background-size:760px}
-  .merek img{width:134px;height:34px}
+  .merek{flex:none}
+  .merek img{width:134px;height:auto}
   .ke-donasi{padding:0 16px;gap:7px;font-size:17px}
   .ke-donasi{padding:0 16px}
   .film::before{background-size:300px 44px}
@@ -352,4 +353,12 @@ dialog.modal{width:min(500px,calc(100vw - 32px));margin:auto}
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   *{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+
+@media (max-width:380px){
+  /* HP kecil: logo jangan menyusut gepeng terhimpit tombol Donasi */
+  .kepala{padding-left:14px}
+  .merek img{width:118px}
+  .ke-donasi{padding:0 13px;font-size:16px}
+  .buka-menu{width:50px}
 }

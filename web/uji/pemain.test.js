@@ -108,3 +108,35 @@ test('masuk lewat HP tercatat mobile, lewat PC tercatat pc, di semua pintu masuk
     }
   }
 });
+
+test('keluar: server game gagal menutup sesi tidak mengaku keluar, kue tidak dibuang', async () => {
+  const gagal = palsu({ '/v1/auth/logout': { status: 500, d: { error: 'galat' } } });
+  const r = await pemain(req('/api/pemain/keluar', { badan: {}, kue: '__Host-pemain=' + token }),
+    '/api/pemain/keluar', gagal);
+  assert.equal(r.status, 502);
+  assert.equal(r.headers.get('set-cookie'), null);
+  // sesi yang memang sudah mati (401) boleh dianggap keluar
+  const mati = palsu({ '/v1/auth/logout': { status: 401, d: { error: 'belum_masuk' } } });
+  const r2 = await pemain(req('/api/pemain/keluar', { badan: {}, kue: '__Host-pemain=' + token }),
+    '/api/pemain/keluar', mati);
+  assert.equal(r2.status, 200);
+  assert.match(r2.headers.get('set-cookie'), /Max-Age=0/);
+});
+
+test('profil: sebagian panggilan gagal ditandai, bukan angka kosong diam-diam', async () => {
+  const papan = { d: { ok: true, saya: null } };
+  const fetchFn = palsu({
+    '/v1/me': { d: { username: 'Budi', emailVerified: false, platform: 'mobile', createdAt: 1 } },
+    '/v1/me/stats': { d: { statistik: { lagaOnline: 1, gol: 0, menang: 0, kalah: 1, seri: 0 } } },
+    '/v1/ranked/leaderboard?platform=mobile': papan,
+    '/v1/ranked/leaderboard?platform=pc': papan,
+    '/v1/history': { d: { riwayat: [] } },
+    '/v1/rewards': { status: 500, d: { error: 'galat' } },
+  });
+  const r = await pemain(req('/api/pemain/saya', { method: 'GET', kue: '__Host-pemain=' + token }),
+    '/api/pemain/saya', fetchFn);
+  assert.equal(r.status, 200);
+  const d = await r.json();
+  assert.equal(d.sebagian, true);
+  assert.equal(d.emailVerified, false);
+});

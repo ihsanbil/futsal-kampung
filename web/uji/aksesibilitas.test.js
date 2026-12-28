@@ -179,7 +179,7 @@ test('panel keluar membersihkan isi dan data game lama, panggilan berbatas waktu
   const panel = baca('admin/panel.js');
   assert.match(panel, /AbortSignal\.timeout\(20_000\)/);
   assert.match(panel, /\$\('#isi'\)\.innerHTML = '';/);
-  assert.match(panel, /game = null; gameGalat = ''; balas = null;/);
+  assert.match(panel, /game = null; gameGalat = ''; laporanGalat = ''; balas = null;/);
   assert.match(panel, /if \(tab === 'game'\) muatGame\(\);/);
   assert.match(panel, /const kunciInput = \$\('#f-kunci'\); if \(kunciInput\) kunciInput\.value = '';/);
   // jawaban yang datang sesudah keluar tidak boleh menggambar panel lagi
@@ -210,4 +210,31 @@ test('tautan unduh hasil penalti ikut diarahkan sesudah lahir belakangan', () =>
   const js = baca('utama.js');
   assert.match(js, /const arah = \(\) => document\.querySelectorAll\('\[data-unduh\]'\)\.forEach/);
   assert.ok(!js.includes('const tombol = [...document.querySelectorAll'), 'daftar tombol ditangkap sekali');
+});
+
+test('panel: isian donasi langsung tidak hilang disegarkan, teks halaman berbatas waktu, laporan gagal jujur', () => {
+  const panel = baca('admin/panel.js');
+  assert.match(panel, /if \(t\.id === 't-nama'\) tambah\.nama = t\.value;/);
+  assert.match(panel, /if \(t\.id === 't-jumlah'\) tambah\.jumlah = t\.value;/);
+  assert.match(panel, /value="\$\{aman\(tambah\.nama\)\}"/);
+  assert.match(panel, /fetch\('\/', \{ signal: AbortSignal\.timeout\(10_000\) \}\)/);
+  assert.match(panel, /ini\.onclose = \(\) => \{ if \(kabel !== ini\) return;/);
+  assert.match(panel, /laporanGalat = laporan\.ok \? '' : 'Laporan chat belum termuat/);
+  assert.ok(!panel.includes("laporan: laporan.ok ? (laporan.laporan ?? laporan.reports ?? []) : []"),
+    'laporan gagal tidak boleh terbaca belum ada laporan');
+});
+
+test('panel: angka dari server game disaring sebelum masuk HTML', () => {
+  const panel = baca('admin/panel.js');
+  assert.match(panel, /const aman = \(s\) => String\(s \?\? ''\)/);
+  assert.match(panel, /const rupiah = \(n\) => 'Rp' \+ \(Number\(n\) \|\| 0\)/);
+  for (const mentah of ['${x.poin}', '<b>${game.online}</b>', '${e.jumlahPeserta}', '${m.target}', '${r.skorSaya}'])
+    assert.ok(!panel.includes(mentah), mentah);
+});
+
+test('depan HP kecil: logo kepala tidak menyusut gepeng, komentar tersembunyi tetap terbaca', () => {
+  const gaya = baca('gaya.css'), panel = baca('admin/panel.css');
+  assert.match(gaya, /@media \(max-width:380px\)[\s\S]*\.merek img\{width:118px\}/);
+  assert.match(gaya, /\.merek\{flex:none\}/);
+  assert.ok(!panel.includes('.komentar .tertutup :is(.kata,.nama){opacity:.5;text-decoration:line-through}'));
 });

@@ -2094,6 +2094,16 @@ export async function createApp(overrides = {}) {
           conn.sendText(JSON.stringify({ type: "riwayat", pesan: riwayat,
             aturan: { versi: cfg.chatRulesVersion,
               disetujui: (akun.chatRulesVersion || 0) >= cfg.chatRulesVersion } }));
+          // Akun GM yang aplikasinya sudah lama terbuka tidak pernah
+          // menarik save lagi selama save lokal tidak berubah: polling
+          // klien hanya mengunggah, tidak mengunduh. Deploy server
+          // memutus chat dan klien menyambung ulang sendiri, jadi auth
+          // chat adalah satu satunya momen server bisa menyuruh klien
+          // sinkron ulang. Klien lama 1.1.1 mengabaikan tipe tak
+          // dikenal ini dengan aman; klien baru menjalankannya.
+          if (akunGm(cfg, akun))
+            conn.sendText(JSON.stringify({ type: "save_berubah",
+              gm: true, koin: KOIN_GM }));
           kabariStatusTeman(akun, true, saya.platform);
           return;
         }

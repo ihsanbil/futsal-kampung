@@ -177,3 +177,43 @@ test("klien lama 1.1.1: lokal level 15 menang unggah, koin GM tetap turun", asyn
     body: { baseVersion: r.json.version, save: dimuat } });
   assert.equal(r.status, 200);
 });
+
+test("auth chat mendorong save_berubah hanya ke akun GM", async () => {
+  // Aplikasi GM yang sudah lama terbuka tidak menarik save lagi selama
+  // lokal tidak berubah; deploy server memutus chat dan klien
+  // menyambung ulang, jadi auth chat wajib mendorong sinkron ulang.
+  // Pemain biasa tidak menerima dorongan dan penanda GM tidak bocor.
+  const sambung = (token) => new Promise((resolve, reject) => {
+    const ws = new WebSocket(base.replace("http", "ws") + "/v1/ws/chat");
+    const antre = [];
+    const penunggu = [];
+    ws.onmessage = (ev) => {
+      const item = JSON.parse(ev.data);
+      if (penunggu.length) penunggu.shift()(item);
+      else antre.push(item);
+    };
+    ws.next = (ms = 3000) => new Promise((res, rej) => {
+      if (antre.length) return res(antre.shift());
+      const t = setTimeout(() => rej(new Error("timeout chat")), ms);
+      penunggu.push((v) => { clearTimeout(t); res(v); });
+    });
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ type: "auth", sessionToken: token,
+        aturanChat: true }));
+      resolve(ws);
+    };
+    ws.onerror = reject;
+  });
+  const wsGm = await sambung(gm);
+  assert.equal((await wsGm.next()).type, "riwayat");
+  const dorongan = await wsGm.next();
+  assert.equal(dorongan.type, "save_berubah");
+  assert.equal(dorongan.gm, true);
+  assert.equal(dorongan.koin, 999999);
+  wsGm.close();
+  const wsBiasa = await sambung(biasa);
+  assert.equal((await wsBiasa.next()).type, "riwayat");
+  await assert.rejects(wsBiasa.next(400), /timeout chat/,
+    "pemain biasa tidak menerima save_berubah");
+  wsBiasa.close();
+});

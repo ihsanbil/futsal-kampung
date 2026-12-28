@@ -48,6 +48,7 @@ var _token := ""
 var _kedaluwarsa := 0
 var _hash_sinkron := ""             # hash save lokal terakhir yang sama dengan server
 var _sedang_unggah := false
+var _sedang_sinkron_awal := false
 var _perlu_sinkron_awal := false
 var _kotor_sejak := -1.0
 var _hash_dilihat := ""
@@ -567,6 +568,7 @@ func _muat_sesi() -> void:
 func _ganti_generasi() -> void:
 	_generasi += 1
 	_sedang_unggah = false
+	_sedang_sinkron_awal = false
 	_perlu_sinkron_awal = false
 	_kotor_sejak = -1.0
 	_hash_dilihat = ""
@@ -707,8 +709,14 @@ static func skor_progres(d: Dictionary) -> int:
 		+ mini(int(r["bintang"]), 99) * 100 + mini(int(r["koin"]), 99)
 
 func sinkron_awal() -> void:
-	if not sudah_masuk() or server_belum_aktif() or _sedang_unggah:
+	if not sudah_masuk() or server_belum_aktif() or _sedang_unggah \
+			or _sedang_sinkron_awal:
 		return
+	_sedang_sinkron_awal = true
+	await _sinkron_awal_jalan()
+	_sedang_sinkron_awal = false
+
+func _sinkron_awal_jalan() -> void:
 	keadaan_save = "memeriksa"
 	pesan_save = ""
 	status_berubah.emit()

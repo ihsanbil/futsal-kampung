@@ -398,6 +398,12 @@ func _terima(teks: String) -> void:
 				else "%s menolak undangan ruangmu." % String(d.get("username", "")))
 			if bool(d.get("terima", false)):
 				kode_undang_ruang = ""
+		"save_berubah":
+			# Server menyatakan save awan berubah di luar perangkat ini
+			# (mis. akun GM sesudah deploy server). Aplikasi yang sudah
+			# lama terbuka tidak menarik save sendiri selama lokal tidak
+			# berubah, jadi dorongan ini yang memicu sinkron ulang.
+			Online.sinkron_awal()
 		"pong":
 			pass
 	_segar_bilah()

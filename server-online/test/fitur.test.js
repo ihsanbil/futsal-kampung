@@ -80,6 +80,8 @@ test("misi harian dan kotak hadiah", async () => {
   r = await api("/v1/gacha/spin", { method: "POST", token: a, body: {} });
   assert.equal(r.status, 200);
   assert.ok(r.json.saldoKoin <= 1050, "gacha memotong koin server");
+  assert.ok(r.json.item.rating >= 40 && r.json.item.posisi && r.json.item.klub
+    && r.json.item.statistik.lari >= 10, "gacha memberi card pemain fiktif");
   r = await api("/v1/rewards/claim", { method: "POST", token: a, body: { id } });
   assert.equal(r.status, 409, "hadiah tidak bisa diambil dua kali");
 });

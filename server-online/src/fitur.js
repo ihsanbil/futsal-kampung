@@ -958,17 +958,37 @@ async function daftarEvent(store, kini, account = null) {
 }
 
 
+// Card pemain fiktif ala pack FIFA/eFootball: nama, negara, dan klub
+// semuanya karangan Futsal 27, tanpa nama atau wajah pemain asli
+// berlisensi. Statistik enam: lari, tembak, oper, gocek, jaga, fisik.
+// Card koleksi saja, tidak mengubah kekuatan laga.
+const kartu = (id, nama, tingkat, rating, posisi, negara, kodeNegara, klub, gaya, kaki, s) => ({
+  id, nama, tingkat, jenis: "kartu pemain", rating, posisi, negara, kodeNegara, klub, gaya, kaki,
+  statistik: { lari: s[0], tembak: s[1], oper: s[2], gocek: s[3], jaga: s[4], fisik: s[5] } });
 export function gachaBawaan() {
   return { harga: 100, pityTarget: 25, mulai: 0, selesai: 4102444800000,
     peluang: { biasa: 60, langka: 28, epik: 9, legenda: 3 },
     isi: [
-      { id: "seragam-biru", nama: "Seragam Biru Kampung", tingkat: "biasa", jenis: "seragam" },
-      { id: "bola-bintang", nama: "Bola Bintang", tingkat: "biasa", jenis: "bola" },
-      { id: "efek-konfeti", nama: "Efek Gol Konfeti", tingkat: "langka", jenis: "efek gol" },
-      { id: "kartu-kiper", nama: "Kartu Koleksi Kiper", tingkat: "langka", jenis: "kartu pemain" },
-      { id: "seragam-emas", nama: "Seragam Emas Arena", tingkat: "epik", jenis: "seragam" },
-      { id: "bola-panda", nama: "Bola Panda", tingkat: "epik", jenis: "bola" },
-      { id: "kartu-legenda", nama: "Kartu Koleksi Legenda Gang", tingkat: "legenda", jenis: "kartu pemain" },
+      kartu("arka-wisesa", "Arka Wisesa", "legenda", 94, "PIVO", "Arunika", "ARU", "Gang Emas", "Raja Gang", "Kanan", [92, 95, 88, 94, 55, 82]),
+      kartu("damar-langit", "Damar Langit", "legenda", 91, "ALA", "Samudra", "SAM", "Samudra FC", "Sayap Kilat", "Kiri", [96, 88, 90, 93, 60, 78]),
+      kartu("bimo-raksa", "Bimo Raksa", "epik", 87, "FIXO", "Arunika", "ARU", "Tembok Kota", "Benteng Gang", "Kanan", [74, 70, 84, 78, 90, 88]),
+      kartu("cakra-nara", "Cakra Nara", "epik", 86, "ALA", "Kirana", "KIR", "Kirana City", "Gocek Ajaib", "Kanan", [90, 84, 87, 91, 58, 74]),
+      kartu("galih-panca", "Galih Panca", "epik", 84, "GK", "Samudra", "SAM", "Samudra FC", "Tangan Petir", "Kanan", [62, 40, 82, 66, 91, 84]),
+      kartu("laras-wening", "Laras Wening", "epik", 82, "PIVO", "Kirana", "KIR", "Bintang Pasar", "Pemburu Gol", "Kiri", [86, 89, 80, 85, 52, 76]),
+      kartu("fajar-utomo", "Fajar Utomo", "langka", 79, "ALA", "Teja", "TEJ", "Elang Gang", "Lari Sayap", "Kanan", [88, 76, 78, 82, 55, 70]),
+      kartu("nadia-larik", "Nadia Larik", "langka", 78, "PIVO", "Larik", "LAR", "Kuda Larik", "Finisher Dingin", "Kanan", [80, 84, 72, 79, 48, 72]),
+      kartu("rizal-mahesa", "Rizal Mahesa", "langka", 77, "FIXO", "Wira", "WIR", "Banteng Kota", "Sapu Bersih", "Kiri", [70, 64, 76, 72, 84, 82]),
+      kartu("putra-angkasa", "Putra Angkasa", "langka", 76, "ALA", "Arunika", "ARU", "Kampung United", "Oper Satu Sentuhan", "Kanan", [82, 72, 84, 80, 58, 68]),
+      kartu("intan-permata", "Intan Permata", "langka", 74, "GK", "Kirana", "KIR", "Kirana City", "Refleks Kucing", "Kanan", [58, 36, 74, 62, 85, 72]),
+      kartu("dewa-saputra", "Dewa Saputra", "langka", 72, "PIVO", "Teja", "TEJ", "Macan Pasar", "Badan Kuat", "Kanan", [74, 80, 68, 73, 50, 84]),
+      kartu("dedi-arun", "Dedi Arun", "biasa", 71, "ALA", "Arunika", "ARU", "Kampung United", "Pekerja Keras", "Kanan", [78, 68, 70, 74, 56, 66]),
+      kartu("agus-bima", "Agus Bima", "biasa", 70, "FIXO", "Wira", "WIR", "Banteng Kota", "Jaga Ketat", "Kanan", [64, 58, 68, 66, 78, 76]),
+      kartu("bambang-teja", "Bambang Teja", "biasa", 69, "PIVO", "Teja", "TEJ", "Macan Pasar", "Tembak Keras", "Kiri", [70, 78, 62, 68, 46, 74]),
+      kartu("joko-larik", "Joko Larik", "biasa", 68, "ALA", "Larik", "LAR", "Kuda Larik", "Lari Kencang", "Kanan", [84, 62, 66, 72, 50, 62]),
+      kartu("rudi-samudra", "Rudi Samudra", "biasa", 67, "GK", "Samudra", "SAM", "Samudra FC", "Berani Maju", "Kanan", [54, 34, 68, 58, 76, 70]),
+      kartu("slamet-wira", "Slamet Wira", "biasa", 66, "FIXO", "Wira", "WIR", "Tembok Kota", "Tenang di Belakang", "Kiri", [60, 54, 70, 64, 74, 72]),
+      kartu("andi-kirana", "Andi Kirana", "biasa", 64, "ALA", "Kirana", "KIR", "Bintang Pasar", "Gocek Kampung", "Kanan", [76, 60, 64, 74, 48, 60]),
+      kartu("budi-arunika", "Budi Arunika", "biasa", 62, "PIVO", "Arunika", "ARU", "Gang Emas", "Anak Gang", "Kanan", [68, 66, 60, 66, 44, 64]),
     ] };
 }
 function gachaSaring(b) {
@@ -981,10 +1001,26 @@ function gachaSaring(b) {
   }
   if (total !== 100) return d;
   const isi = Array.isArray(b.isi) ? b.isi.slice(0, 50)
-    .filter((x) => x && typeof x === "object").map((x, i) => ({
+    .filter((x) => x && typeof x === "object").map((x, i) => {
+    const st = x.statistik && typeof x.statistik === "object" ? x.statistik : {};
+    return {
     id: teks(x.id, 40) || "isi-" + i, nama: teks(x.nama, 60),
     tingkat: ["biasa", "langka", "epik", "legenda"].includes(x.tingkat) ? x.tingkat : "biasa",
-    jenis: teks(x.jenis, 30) || "koleksi" })).filter((x) => x.nama) : d.isi;
+    jenis: teks(x.jenis, 30) || "kartu pemain",
+    rating: angka(x.rating, 40, 99, 0),
+    posisi: ["GK", "FIXO", "ALA", "PIVO"].includes(x.posisi) ? x.posisi : "ALA",
+    negara: teks(x.negara, 24) || "Arunika",
+    kodeNegara: (teks(x.kodeNegara, 3) || "ARU").toUpperCase(),
+    klub: teks(x.klub, 32) || "Kampung United",
+    gaya: teks(x.gaya, 32) || "Pekerja Keras",
+    kaki: x.kaki === "Kiri" ? "Kiri" : "Kanan",
+    statistik: { lari: angka(st.lari, 10, 99, 60), tembak: angka(st.tembak, 10, 99, 60),
+      oper: angka(st.oper, 10, 99, 60), gocek: angka(st.gocek, 10, 99, 60),
+      jaga: angka(st.jaga, 10, 99, 60), fisik: angka(st.fisik, 10, 99, 60) } };
+    }).filter((x) => x.nama) : d.isi;
+  // Pool lama kosmetik tanpa rating diganti pool card fiktif, harga dan
+  // peluang simpanan admin tetap dipakai.
+  if (!isi.some((x) => x.rating > 0)) isi.splice(0, isi.length, ...d.isi);
   // Tingkat berpeluang wajib punya isi, dan pity wajib punya tujuan
   // epik atau legenda. Tanpa itu putaran memberi barang tingkat lain
   // diam diam. Id isi kembar dibuang supaya koleksi tidak ambigu.

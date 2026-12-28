@@ -201,7 +201,7 @@ func _pilihan() -> Array:
 				["hadiah", "Kotak hadiah", "Hadiah misi dan musim", func() -> void: app.buka_pusat(2)],
 				["sepatu", "Perlengkapan", "Bola, seragam, selebrasi", func() -> void: app.buka_tab("toko", 1)],
 				["bintang", "Misi online", "Khusus Mode Online", func() -> void: app.buka_pusat(3)],
-				["gacha", "Gacha", "Koin hasil main, kosmetik saja", func() -> void: app.buka_pusat(7)]]
+				["gacha", "Gacha", "Pack card pemain, koin hasil main", func() -> void: app.buka_pusat(7)]]
 	return []
 
 func _panel_kelompok(nama: String) -> void:

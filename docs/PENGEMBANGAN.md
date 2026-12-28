@@ -40,7 +40,7 @@ Memeriksa laganya:
 | `godot --headless --fixed-fps 60 --path . res://tests/powerplay.tscn` | Kiper powerplay: tombol, titik dukung, pengaman bola hilang, AI tertinggal |
 | `godot --headless --path . res://tests/audit_lanjut.tscn` | POWER tamu dan stik, menu HP lemah tanpa MSAA |
 | `godot --headless --path . res://tests/rapi.tscn` | Ikon tab unik, grafis menu ikut mutu, huruf besar, Kurangi gerak |
-| `FOTO_DIR=/folder godot --path . res://tests/gacha.tscn` | Gacha Kapsul Arena: panggung ringan, peluang, pity, koleksi, reveal 1x dan 10x |
+| `FOTO_DIR=/folder godot --path . res://tests/gacha.tscn` | Gacha Kartu Arena: card pemain fiktif rating posisi negara klub statistik, peluang, pity, koleksi card, reveal pack 1x dan 10x |
 | `godot --headless --path . res://tests/tangan.tscn` | Jari tidak meloncat atau menekuk berlebihan |
 | `godot --headless --fixed-fps 60 --path . res://tests/ulangan.tscn` | Tayangan ulang gol, selebrasi pilihan, nilai pemain |
 | `godot --headless --fixed-fps 60 --path . res://tests/komentar.tscn` | Rekaman komentator, dan kalimat apa yang keluar di tiap keadaan |

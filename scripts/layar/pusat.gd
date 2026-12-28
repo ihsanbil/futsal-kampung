@@ -768,8 +768,8 @@ func _ikon_item(item: Dictionary) -> String:
 		return "sepatu"
 	return "hadiah"
 
-## Panggung kapsul arena: kubah kaca berisi bola warna tingkat, sorot
-## lampu berputar pelan, kapsul emas besar di tengah yang memantul.
+## Panggung latar pack: sorot lampu arena dan bola warna tingkat di
+## belakang kipas card. Card-nya sendiri digambar KartuPemain.
 ## Semua digambar vektor ringan tanpa tekstur. Mutu Rendah dan Kurangi
 ## gerak menggambar sekali diam, mutu Sedang 30 bingkai per detik.
 class PanggungGacha extends Control:
@@ -857,6 +857,255 @@ class PanggungGacha extends Control:
 				size.y * (0.14 + 0.1 * fmod(float(i) * 0.37, 1.0)))
 			_bintang(pos, 7.0 + 3.0 * sin(t * 2.4 + float(i) * 2.1), Color(1, 1, 1, 0.5))
 
+static func _benih(teks: String) -> int:
+	var n := 7
+	for i in teks.length():
+		n = (n * 31 + teks.unicode_at(i)) % 1000003
+	return n
+
+## Lengkapi data card. Item server baru sudah lengkap; item lama tanpa
+## rating tetap tampil sebagai card fiktif yang sama tiap dibuka.
+static func _data_kartu(item: Dictionary) -> Dictionary:
+	var d := item.duplicate(true)
+	var tingkat := String(d.get("tingkat", "biasa"))
+	var benih := _benih(String(d.get("id", d.get("nama", "kartu"))))
+	if int(d.get("rating", 0)) <= 0:
+		d["rating"] = {"legenda": 90, "epik": 83, "langka": 75}.get(tingkat, 66) + benih % 5
+	if String(d.get("posisi", "")) not in ["GK", "FIXO", "ALA", "PIVO"]:
+		d["posisi"] = ["ALA", "PIVO", "FIXO", "GK"][benih % 4]
+	if String(d.get("negara", "")) == "":
+		var negara: Array = [["Arunika", "ARU"], ["Samudra", "SAM"], ["Kirana", "KIR"],
+			["Teja", "TEJ"], ["Wira", "WIR"], ["Larik", "LAR"]][benih % 6]
+		d["negara"] = negara[0]
+		d["kodeNegara"] = negara[1]
+	if String(d.get("klub", "")) == "":
+		d["klub"] = ["Kampung United", "Gang Emas", "Bintang Pasar", "Elang Gang",
+			"Banteng Kota", "Samudra FC"][benih % 6]
+	if String(d.get("gaya", "")) == "":
+		d["gaya"] = ["Pekerja Keras", "Gocek Kampung", "Lari Sayap", "Pemburu Gol"][benih % 4]
+	var st: Dictionary = d.get("statistik", {})
+	if st.is_empty():
+		var r := int(d["rating"])
+		var geser: Array = {"GK": [-24, -44, -4, -18, 8, 2], "FIXO": [-8, -14, 2, -6, 8, 6],
+			"ALA": [6, -4, 4, 6, -18, -6], "PIVO": [2, 8, -4, 4, -26, 0]}[String(d["posisi"])]
+		var kunci := ["lari", "tembak", "oper", "gocek", "jaga", "fisik"]
+		st = {}
+		for i in kunci.size():
+			st[kunci[i]] = clampi(r + int(geser[i]) + (benih >> (i * 2)) % 5 - 2, 30, 99)
+		d["statistik"] = st
+	return d
+
+## Card pemain ala pack FIFA/eFootball, digambar vektor ringan tanpa
+## tekstur dan tanpa proses per bingkai, jadi HP lemah tetap ringan.
+## Rating dan posisi besar di kiri, kode negara dan perisai klub di
+## bawahnya, figur pemain fiktif di kanan, nama, gaya, enam statistik.
+class KartuPemain extends Control:
+	var item := {}
+	var dimiliki := true
+	var ringkas := false
+	var pameran := false   # card unggulan hero: tanpa tanda punya atau belum
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func atur(p_item: Dictionary, p_dimiliki := true, p_ringkas := false) -> void:
+		item = p_item
+		dimiliki = p_dimiliki
+		ringkas = p_ringkas
+		queue_redraw()
+	func _bentuk(r: Rect2, skala := 1.0) -> PackedVector2Array:
+		var c := r.get_center()
+		var pts := PackedVector2Array()
+		for p in [Vector2(0.09, 0.0), Vector2(0.91, 0.0), Vector2(1.0, 0.07),
+				Vector2(1.0, 0.93), Vector2(0.91, 1.0), Vector2(0.09, 1.0),
+				Vector2(0.0, 0.93), Vector2(0.0, 0.07)]:
+			pts.append(c + (r.position + Vector2(p.x * r.size.x, p.y * r.size.y) - c) * skala)
+		return pts
+	func _teks(font: Font, pos: Vector2, teks: String, ukuran: float, warna: Color,
+			rata := HORIZONTAL_ALIGNMENT_LEFT, lebar := -1.0) -> void:
+		draw_string(font, pos, teks, rata, lebar, int(round(ukuran)), warna)
+	func _draw() -> void:
+		if item.is_empty() or size.x < 40.0:
+			return
+		var tingkat := String(item.get("tingkat", "biasa"))
+		var aksen: Color = {"legenda": UI.EMAS, "epik": Color("b478ff"),
+			"langka": UI.KUNYIT}.get(tingkat, UI.LANGIT)
+		var dasar: Color = {"legenda": Color(0.23, 0.15, 0.02), "epik": Color(0.15, 0.05, 0.27),
+			"langka": Color(0.02, 0.19, 0.25)}.get(tingkat, Color(0.04, 0.15, 0.29))
+		var s := minf(size.x / 300.0, size.y / 420.0)
+		var r := Rect2((size - Vector2(300, 420) * s) * 0.5, Vector2(300, 420) * s)
+		var o := r.position
+		# Badan card: dasar tingkat, cahaya atas, gelap bawah, bingkai dalam.
+		draw_colored_polygon(_bentuk(r), dasar)
+		draw_colored_polygon(PackedVector2Array([o + Vector2(27, 0) * s, o + Vector2(273, 0) * s,
+			o + Vector2(300, 29) * s, o + Vector2(300, 150) * s, o + Vector2(0, 210) * s,
+			o + Vector2(0, 29) * s]), Color(aksen, 0.20))
+		draw_colored_polygon(PackedVector2Array([o + Vector2(0, 250) * s, o + Vector2(300, 205) * s,
+			o + Vector2(300, 391) * s, o + Vector2(273, 420) * s, o + Vector2(27, 420) * s,
+			o + Vector2(0, 391) * s]),
+			Color(0, 0, 0, 0.34))
+		for skala in [0.955, 0.90]:
+			var garis_dalam := _bentuk(r, skala)
+			garis_dalam.append(garis_dalam[0])
+			draw_polyline(garis_dalam, Color(aksen, 0.45 if skala > 0.93 else 0.18), 2.0 * s, true)
+		# Sinar arena di belakang figur, ujungnya tetap di dalam card.
+		var pusat_fig := o + Vector2(196, 168) * s
+		for i in 9:
+			var a := -PI * 0.92 + PI * 0.84 * float(i) / 8.0
+			draw_line(pusat_fig, pusat_fig + Vector2(cos(a), sin(a)) * 150.0 * s,
+				Color(aksen, 0.13), 7.0 * s, true)
+		var benih := PusatBenih.hitung(String(item.get("id", item.get("nama", "kartu"))))
+		_figur(o, s, aksen, benih)
+		# Rating, posisi, negara, klub: kolom kiri khas card pack.
+		_teks(UI.JUDUL, o + Vector2(26, 80) * s, str(int(item.get("rating", 0))), 64 * s, UI.KAIN)
+		_teks(UI.JUDUL, o + Vector2(28, 114) * s, String(item.get("posisi", "ALA")), 31 * s, aksen)
+		draw_line(o + Vector2(28, 126) * s, o + Vector2(86, 126) * s, Color(aksen, 0.8), 3.0 * s, true)
+		var chip_negara := Rect2(o + Vector2(28, 136) * s, Vector2(58, 28) * s)
+		draw_rect(chip_negara, Color(0, 0, 0, 0.42))
+		draw_rect(chip_negara, Color(UI.KAIN, 0.55), false, 1.5 * s)
+		_teks(UI.badan(700), chip_negara.position + Vector2(0, 21) * s,
+			String(item.get("kodeNegara", "ARU")), 19 * s, UI.KAIN,
+			HORIZONTAL_ALIGNMENT_CENTER, chip_negara.size.x)
+		# Perisai klub fiktif dengan inisial klub.
+		var perisai := PackedVector2Array([o + Vector2(34, 176) * s, o + Vector2(80, 176) * s,
+			o + Vector2(80, 208) * s, o + Vector2(57, 228) * s, o + Vector2(34, 208) * s])
+		draw_colored_polygon(perisai, Color(aksen, 0.92))
+		var inisial := ""
+		for kata in String(item.get("klub", "Kampung United")).split(" "):
+			if kata.length() > 0 and inisial.length() < 2:
+				inisial += kata.left(1)
+		_teks(UI.JUDUL, o + Vector2(34, 205) * s, inisial.to_upper(), 24 * s, UI.TINTA,
+			HORIZONTAL_ALIGNMENT_CENTER, 46 * s)
+		_teks(UI.badan(700), o + Vector2(14, 250) * s, String(item.get("negara", "")).to_upper(),
+			15 * s, Color(UI.KAIN, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 86 * s)
+		# Tingkat di kanan atas dan tanda punya.
+		_teks(UI.badan(700), o + Vector2(150, 40) * s,
+			String({"legenda": "LEGENDA", "epik": "EPIK", "langka": "LANGKA"}.get(tingkat, "BIASA")),
+			19 * s, aksen, HORIZONTAL_ALIGNMENT_RIGHT, 128 * s)
+		if dimiliki and not pameran:
+			var c := o + Vector2(262, 66) * s
+			draw_circle(c, 15 * s, UI.DAUN)
+			draw_polyline(PackedVector2Array([c + Vector2(-7, 0) * s, c + Vector2(-2, 6) * s,
+				c + Vector2(8, -6) * s]), UI.TINTA, 4.0 * s, true)
+		# Nama dan gaya di pita tengah.
+		draw_line(o + Vector2(30, 288) * s, o + Vector2(270, 288) * s, Color(aksen, 0.85), 2.5 * s, true)
+		var nama := String(item.get("nama", "")).to_upper()
+		var ukuran_nama := 34.0 if nama.length() <= 15 else (29.0 if nama.length() <= 19 else 24.0)
+		_teks(UI.JUDUL, o + Vector2(15, 322) * s, nama, ukuran_nama * s, UI.KAIN,
+			HORIZONTAL_ALIGNMENT_CENTER, 270 * s)
+		_teks(UI.badan(700), o + Vector2(15, 344) * s,
+			"%s  |  %s" % [String(item.get("gaya", "")), String(item.get("klub", ""))],
+			16 * s, aksen, HORIZONTAL_ALIGNMENT_CENTER, 270 * s)
+		if ringkas:
+			_bintang(o, s, aksen, tingkat, 382.0)
+		else:
+			# Enam statistik dua kolom seperti card FIFA.
+			var st: Dictionary = item.get("statistik", {})
+			var baris_stat := [["lari", "LARI"], ["gocek", "GOCEK"], ["tembak", "TEMBAK"],
+				["jaga", "JAGA"], ["oper", "OPER"], ["fisik", "FISIK"]]
+			for i in baris_stat.size():
+				var x := 52.0 if i % 2 == 0 else 168.0
+				var y := 368.0 + 25.0 * float(i / 2)
+				_teks(UI.JUDUL, o + Vector2(x, y) * s, str(int(st.get(baris_stat[i][0], 60))),
+					25 * s, UI.KAIN)
+				_teks(UI.badan(700), o + Vector2(x + 40, y) * s, baris_stat[i][1], 18 * s,
+					Color(UI.KAIN, 0.82))
+		# Bingkai luar paling akhir supaya tepi bersih.
+		var tepi := _bentuk(r)
+		tepi.append(tepi[0])
+		draw_polyline(tepi, aksen, 3.5 * s, true)
+		if not dimiliki and not pameran:
+			draw_colored_polygon(_bentuk(r), Color(0.01, 0.02, 0.05, 0.52))
+			var pita := Rect2(o + Vector2(0, 188) * s, Vector2(300, 40) * s)
+			draw_rect(pita, Color(UI.CABAI, 0.92))
+			_teks(UI.JUDUL, pita.position + Vector2(0, 29) * s, "BELUM PUNYA", 26 * s, UI.KAIN,
+				HORIZONTAL_ALIGNMENT_CENTER, pita.size.x)
+	func _bintang(o: Vector2, s: float, aksen: Color, tingkat: String, y: float) -> void:
+		var banyak: int = {"biasa": 2, "langka": 3, "epik": 4, "legenda": 5}.get(tingkat, 2)
+		for i in banyak:
+			var c := o + Vector2(150 + (float(i) - float(banyak - 1) * 0.5) * 30.0, y) * s
+			var pts := PackedVector2Array()
+			for j in 10:
+				var a := -PI * 0.5 + TAU * float(j) / 10.0
+				pts.append(c + Vector2(cos(a), sin(a)) * (13.0 if j % 2 == 0 else 5.5) * s)
+			draw_colored_polygon(pts, aksen)
+	func _figur(o: Vector2, s: float, aksen: Color, benih: int) -> void:
+		var kulit: Color = [Color("f2c49b"), Color("d99a68"), Color("a96a42"), Color("7a4a2b")][benih % 4]
+		var rambut: Color = [Color("16100c"), Color("2c1c10"), Color("4a2c14"), Color("0d0d12")][(benih / 4) % 4]
+		var seragam: Color = [Color("e33b3b"), Color("2477e0"), Color("1fae62"), Color("ff7a1a"),
+			Color("7c4dff"), Color("00a8a8"), Color("e84393"), Color("f2b705")][(benih / 16) % 8]
+		if String(item.get("posisi", "")) == "GK":
+			seragam = Color("111827")
+		var cx := 196.0
+		# Kaki dan sepatu lebih dulu, badan menutup pangkalnya.
+		draw_line(o + Vector2(cx - 24, 248) * s, o + Vector2(cx - 38, 286) * s, kulit, 17 * s, true)
+		draw_line(o + Vector2(cx + 24, 248) * s, o + Vector2(cx + 52, 278) * s, kulit, 17 * s, true)
+		draw_line(o + Vector2(cx - 33, 272) * s, o + Vector2(cx - 38, 286) * s, seragam, 15 * s, true)
+		draw_line(o + Vector2(cx + 43, 266) * s, o + Vector2(cx + 52, 278) * s, seragam, 15 * s, true)
+		draw_circle(o + Vector2(cx - 42, 289) * s, 10 * s, UI.KAIN)
+		draw_circle(o + Vector2(cx + 58, 281) * s, 10 * s, UI.KAIN)
+		# Lengan: kiper tangan naik, pemain lain pose lari.
+		var kiper := String(item.get("posisi", "")) == "GK"
+		var tangan_kiri := Vector2(cx - 78, 132) if kiper else Vector2(cx - 72, 218)
+		var tangan_kanan := Vector2(cx + 82, 124) if kiper else Vector2(cx + 74, 178)
+		draw_line(o + Vector2(cx - 42, 148) * s, o + tangan_kiri * s, kulit, 16 * s, true)
+		draw_line(o + Vector2(cx + 42, 148) * s, o + tangan_kanan * s, kulit, 16 * s, true)
+		draw_circle(o + Vector2(cx - 46, 150) * s, 19 * s, seragam)
+		draw_circle(o + Vector2(cx + 46, 150) * s, 19 * s, seragam)
+		if kiper:
+			draw_circle(o + tangan_kiri * s, 16 * s, aksen)
+			draw_circle(o + tangan_kanan * s, 16 * s, aksen)
+		else:
+			draw_circle(o + tangan_kiri * s, 10 * s, kulit)
+			draw_circle(o + tangan_kanan * s, 10 * s, kulit)
+		# Seragam, garis dada, celana, nomor punggung depan.
+		draw_colored_polygon(PackedVector2Array([o + Vector2(cx - 48, 132) * s,
+			o + Vector2(cx + 48, 132) * s, o + Vector2(cx + 40, 222) * s,
+			o + Vector2(cx - 40, 222) * s]), seragam)
+		draw_colored_polygon(PackedVector2Array([o + Vector2(cx - 48, 132) * s,
+			o + Vector2(cx - 12, 132) * s, o + Vector2(cx + 18, 222) * s,
+			o + Vector2(cx - 18, 222) * s]), Color(1, 1, 1, 0.20))
+		draw_line(o + Vector2(cx - 44, 162) * s, o + Vector2(cx + 44, 162) * s,
+			Color(1, 1, 1, 0.85), 6 * s, true)
+		_teks(UI.JUDUL, o + Vector2(cx - 30, 208) * s, str(benih % 89 + 2),
+			42 * s, Color(1, 1, 1, 0.92), HORIZONTAL_ALIGNMENT_CENTER, 60 * s)
+		draw_colored_polygon(PackedVector2Array([o + Vector2(cx - 40, 222) * s,
+			o + Vector2(cx + 40, 222) * s, o + Vector2(cx + 44, 260) * s,
+			o + Vector2(cx + 8, 260) * s, o + Vector2(cx, 240) * s,
+			o + Vector2(cx - 8, 260) * s, o + Vector2(cx - 44, 260) * s]), Color("101820"))
+		# Kepala dan rambut fiktif, gaya rambut berganti menurut benih.
+		var kepala := o + Vector2(cx, 96) * s
+		draw_rect(Rect2(o + Vector2(cx - 11, 116) * s, Vector2(22, 20) * s), kulit)
+		draw_circle(kepala, 27 * s, kulit)
+		match (benih / 128) % 4:
+			0:
+				draw_arc(kepala + Vector2(0, -4) * s, 26 * s, PI, TAU, 24, rambut, 15 * s, true)
+			1:
+				draw_rect(Rect2(kepala + Vector2(-9, -42) * s, Vector2(18, 24) * s), rambut)
+				draw_arc(kepala + Vector2(0, -4) * s, 26 * s, PI * 1.05, PI * 1.95, 20, rambut, 10 * s, true)
+			2:
+				draw_arc(kepala + Vector2(0, -2) * s, 27 * s, PI * 0.95, PI * 2.05, 24, rambut, 18 * s, true)
+				draw_line(kepala + Vector2(-25, 0) * s, kepala + Vector2(-25, 30) * s, rambut, 11 * s, true)
+				draw_line(kepala + Vector2(25, 0) * s, kepala + Vector2(25, 30) * s, rambut, 11 * s, true)
+			_:
+				draw_arc(kepala + Vector2(0, -8) * s, 24 * s, PI * 1.1, PI * 1.9, 18, rambut, 8 * s, true)
+		draw_circle(kepala + Vector2(-9, 2) * s, 2.6 * s, UI.TINTA)
+		draw_circle(kepala + Vector2(9, 2) * s, 2.6 * s, UI.TINTA)
+		draw_arc(kepala + Vector2(0, 8) * s, 9 * s, PI * 0.15, PI * 0.85, 12, Color("7a3b2e"), 3 * s, true)
+		# Bola futsal di kaki kanan.
+		var bola := o + Vector2(cx + 76, 282) * s
+		draw_circle(bola, 19 * s, UI.KAIN)
+		draw_circle(bola, 7 * s, UI.TINTA)
+		for i in 5:
+			var a := TAU * float(i) / 5.0
+			draw_circle(bola + Vector2(cos(a), sin(a)) * 13 * s, 3.4 * s, UI.TINTA)
+
+## Pembantu benih untuk kelas dalam, satu rumus dengan _benih.
+class PusatBenih:
+	static func hitung(teks: String) -> int:
+		var n := 7
+		for i in teks.length():
+			n = (n * 31 + teks.unicode_at(i)) % 1000003
+		return n
+
 var _panggung: PanggungGacha
 var _tombol_putar: Array = []
 
@@ -878,7 +1127,7 @@ func _gacha() -> void:
 		if String(item.get("id", "")) in koleksi:
 			punya += 1
 
-	# Panggung utama: kapsul hidup di kiri, keputusan putar di kanan.
+	# Panggung utama: kipas tiga card unggulan di kiri, buka pack di kanan.
 	var hero := PanelContainer.new()
 	hero.add_theme_stylebox_override("panel", Kaca.buat({"miring": 10.0,
 		"sudut": [18.0, 18.0, 18.0, 18.0], "tepi": Color(UI.EMAS, 0.9), "tebal": 2.0,
@@ -891,10 +1140,41 @@ func _gacha() -> void:
 	var sempit := w < 980.0
 	var susun: BoxContainer = kolom(0) if sempit else baris(0)
 	hero.add_child(susun)
+	var wadah_kipas := Control.new()
+	wadah_kipas.custom_minimum_size = Vector2(0, 300) if sempit else Vector2(470, 386)
+	wadah_kipas.size_flags_horizontal = Control.SIZE_EXPAND_FILL if sempit else Control.SIZE_FILL
+	wadah_kipas.clip_contents = true
+	susun.add_child(wadah_kipas)
 	_panggung = PanggungGacha.new()
-	_panggung.custom_minimum_size = Vector2(0, 250) if sempit else Vector2(440, 356)
-	_panggung.size_flags_horizontal = Control.SIZE_EXPAND_FILL if sempit else Control.SIZE_FILL
-	susun.add_child(_panggung)
+	_panggung.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_panggung.modulate.a = 0.5
+	wadah_kipas.add_child(_panggung)
+	# Card unggulan rating tertinggi tiap tingkat atas, dikipas seperti
+	# pack dibuka. Card tengah legenda paling depan dan paling besar.
+	var unggulan: Array = []
+	for tingkat in ["langka", "legenda", "epik"]:
+		var terbaik := {}
+		for item in isi_gacha:
+			var data_item := _data_kartu(item)
+			if String(data_item.get("tingkat", "")) == tingkat and \
+					int(data_item.get("rating", 0)) > int(terbaik.get("rating", 0)):
+				terbaik = data_item
+		if not terbaik.is_empty():
+			unggulan.append(terbaik)
+	var lebar_card := 160.0 if sempit else 192.0
+	var tinggi_card := lebar_card * 1.4
+	for i in ([0, 2, 1] if unggulan.size() == 3 else range(unggulan.size())):
+		var card := KartuPemain.new()
+		card.atur(unggulan[i], String(unggulan[i].get("id", "")) in koleksi)
+		card.pameran = true
+		card.size = Vector2(lebar_card, tinggi_card)
+		var geser := float(i - 1) * lebar_card * 0.64
+		card.position = Vector2(300.0 + geser - lebar_card * 0.5,
+			(386.0 - tinggi_card) * 0.5 + (0.0 if i == 1 else 22.0)) if not sempit else \
+			Vector2(w * 0.5 + geser - lebar_card * 0.5, 28.0 + (0.0 if i == 1 else 18.0))
+		card.pivot_offset = card.size * 0.5
+		card.rotation = float(i - 1) * 0.13
+		wadah_kipas.add_child(card)
 	var kanan := kolom(12)
 	kanan.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	kanan.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -908,7 +1188,7 @@ func _gacha() -> void:
 	susun.add_child(bungkus_kanan)
 
 	var chip_baris := baris(8)
-	chip_baris.add_child(_chip("KOSMETIK DAN KOLEKSI", UI.DAUN))
+	chip_baris.add_child(_chip("PACK KARTU PEMAIN", UI.DAUN))
 	chip_baris.add_child(_chip("KOLEKSI %d DARI %d" % [punya, isi_gacha.size()], UI.KUNYIT))
 	chip_baris.add_child(sela())
 	var saldo := baris(7)
@@ -919,9 +1199,9 @@ func _gacha() -> void:
 	saldo.add_child(tulisan(_format_koin(Data.koin), 28, UI.EMAS, true))
 	chip_baris.add_child(saldo)
 	kanan.add_child(chip_baris)
-	kanan.add_child(tulisan("Kapsul Arena", 44, UI.KAIN, true))
+	kanan.add_child(tulisan("Kartu Arena", 44, UI.KAIN, true))
 	kanan.add_child(paragraf(
-		"Putar kapsul, dapat seragam, bola, efek gol, dan kartu koleksi. Koin hanya dari hasil main, tidak ada uang asli dan tidak ada pembelian koin. Isinya tidak mengubah kekuatan laga.", 17, UI.SAMAR))
+		"Buka pack, kumpulkan card pemain fiktif dengan rating, posisi, negara, klub, dan statistik. Koin hanya dari hasil main, tidak ada uang asli dan tidak ada pembelian koin. Card koleksi saja, tidak mengubah kekuatan laga.", 17, UI.SAMAR))
 
 	# Peluang sebagai batang sebanding, bukan empat kotak kaku.
 	var batang_peluang := baris(3)
@@ -954,8 +1234,8 @@ func _gacha() -> void:
 	pity_ikon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	pity_baris.add_child(pity_ikon)
 	var pity_teks := tulisan(
-		"Putaran berikut jaminan Epik atau Legenda" if sisa_pity <= 1 else
-		"%d putaran lagi menuju jaminan Epik atau Legenda" % sisa_pity, 18, UI.EMAS, true)
+		"Pack berikut jaminan card Epik atau Legenda" if sisa_pity <= 1 else
+		"%d pack lagi menuju jaminan card Epik atau Legenda" % sisa_pity, 18, UI.EMAS, true)
 	pity_teks.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pity_teks.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	pity_baris.add_child(pity_teks)
@@ -964,20 +1244,20 @@ func _gacha() -> void:
 	var batang_pity := batang(clampf(float(pity) / float(pity_target), 0.0, 1.0), UI.EMAS, 10)
 	kanan.add_child(batang_pity)
 	kanan.add_child(paragraf(
-		"Duplikat kembali %d koin (20%% harga). Pity kembali ke nol sesudah dapat Epik atau Legenda." % int(harga * 0.2),
+		"Card duplikat kembali %d koin (20%% harga). Pity kembali ke nol sesudah dapat card Epik atau Legenda." % int(harga * 0.2),
 		15, UI.SAMAR))
 
 	_tombol_putar = []
 	var tombol_baris := baris(12)
 	var bisa_satu := aktif and (Online.gm or Data.koin >= harga)
 	var bisa_sepuluh := aktif and (Online.gm or Data.koin >= harga * 10)
-	var t1 := UI.button("Putar 1x  %d koin" % harga,
+	var t1 := UI.button("Buka pack 1x  %d koin" % harga,
 		UI.EMAS if bisa_satu else UI.REDUP, Vector2(240, 64), 21)
 	t1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	t1.disabled = not bisa_satu
 	t1.pressed.connect(func() -> void: _putar_gacha(1))
 	tombol_baris.add_child(t1)
-	var t10 := UI.button("Putar 10x  %d koin" % (harga * 10),
+	var t10 := UI.button("Buka pack 10x  %d koin" % (harga * 10),
 		UI.KUNYIT if bisa_sepuluh else UI.REDUP, Vector2(240, 64), 21)
 	t10.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	t10.disabled = not bisa_sepuluh
@@ -991,23 +1271,25 @@ func _gacha() -> void:
 		kanan.add_child(paragraf("Koin hasil main belum cukup. Main laga, misi, dan event untuk menambah koin.", 16, UI.CABAI))
 
 	if not isi_gacha.is_empty():
-		_judul_bagian("Isi kapsul, koleksimu %d dari %d" % [punya, isi_gacha.size()], "gacha", UI.EMAS)
-		var urut := isi_gacha.duplicate()
-		var peringkat := {"legenda": 0, "epik": 1, "langka": 2, "biasa": 3}
-		urut.sort_custom(func(a, b): return int(peringkat.get(String(a.get("tingkat", "")), 4)) \
-			< int(peringkat.get(String(b.get("tingkat", "")), 4)))
-		var gr := _grid()
+		_judul_bagian("Koleksi card, %d dari %d terkumpul" % [punya, isi_gacha.size()], "gacha", UI.EMAS)
+		var urut: Array = []
+		for item in isi_gacha:
+			urut.append(_data_kartu(item))
+		urut.sort_custom(func(a, b): return int(a.get("rating", 0)) > int(b.get("rating", 0)))
+		var gr := GridContainer.new()
+		gr.columns = 4 if w >= 980.0 else 3
+		gr.add_theme_constant_override("h_separation", 14)
+		gr.add_theme_constant_override("v_separation", 14)
+		gr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_isi.add_child(gr)
 		for item in urut:
-			var tingkat := String(item.get("tingkat", "biasa"))
 			var dimiliki := String(item.get("id", "")) in koleksi
-			var kartu := _kartu(_ikon_item(item),
-				_warna_tingkat(tingkat) if dimiliki else UI.SAMAR,
-				String(item.get("nama", "")),
-				"%s, %s" % [_nama_tingkat(tingkat), String(item.get("jenis", "koleksi"))],
-				{"lencana": "PUNYA" if dimiliki else "BELUM PUNYA"})
-			if not dimiliki:
-				kartu.modulate = Color(1, 1, 1, 0.62)
-			gr.add_child(kartu)
+			var card := KartuPemain.new()
+			card.atur(item, dimiliki)
+			card.custom_minimum_size = Vector2(0, 330) if w >= 980.0 else Vector2(0, 300)
+			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			gr.add_child(card)
+			_kartu_semua.append(card)
 
 	# Hasil putaran terakhir tampil sebagai panggung reveal, bukan kartu teks.
 	var daftar_hasil: Array = _data.get("hasil_daftar", [])
@@ -1024,8 +1306,8 @@ func _format_koin(n: int) -> String:
 		s = s.left(s.length() - 3)
 	return ("-" if n < 0 else "") + s + hasil
 
-## Reveal hasil: layar gelap, kartu tingkat membesar memantul, kilau di
-## belakangnya. Kurangi gerak cukup memudar tanpa membesar.
+## Reveal pack: layar gelap, card besar membalik dan membesar memantul,
+## kilau di belakangnya. Kurangi gerak cukup memudar tanpa membesar.
 func _tampil_reveal(daftar: Array, harga: int) -> void:
 	var terbaik := "biasa"
 	var peringkat := {"biasa": 0, "langka": 1, "epik": 2, "legenda": 3}
@@ -1051,95 +1333,66 @@ func _tampil_reveal(daftar: Array, harga: int) -> void:
 	panggung.modulate.a = 0.55
 	lapis.add_child(panggung)
 
-	var lebar := minf(620.0, w - 64.0) if daftar.size() == 1 else minf(860.0, w - 64.0)
+	var lebar := minf(560.0, w - 64.0) if daftar.size() == 1 else minf(920.0, w - 64.0)
 	var kartu := PanelContainer.new()
 	kartu.add_theme_stylebox_override("panel", Kaca.buat({"miring": 10.0,
 		"sudut": [20.0, 20.0, 20.0, 20.0], "tepi": Color(warna, 0.95), "tebal": 2.5,
 		"pijar": 8.0, "atas": Color(warna.darkened(0.68), 0.97),
 		"bawah": Color(0.015, 0.04, 0.08, 0.98)}).isian(28, 24))
-	var tinggi_kartu := 480.0 if daftar.size() == 1 else 580.0
-	tinggi_kartu = minf(tinggi_kartu, h - 48.0)
+	var tinggi_kartu := 640.0 if daftar.size() == 1 else 620.0
+	tinggi_kartu = minf(tinggi_kartu, h - 32.0)
 	kartu.custom_minimum_size = Vector2(lebar, tinggi_kartu)
 	kartu.size = Vector2(lebar, tinggi_kartu)
 	kartu.position = Vector2((w - lebar) * 0.5, (h - tinggi_kartu) * 0.5)
 	kartu.pivot_offset = kartu.size * 0.5
 	lapis.add_child(kartu)
-	var v := kolom(12)
+	var v := kolom(10)
 	kartu.add_child(v)
+	var card_besar: KartuPemain = null
 	if daftar.size() == 1:
 		var h: Dictionary = daftar[0]
-		var item: Dictionary = h.get("item", {})
-		var tingkat := String(item.get("tingkat", "biasa"))
+		var item := _data_kartu(h.get("item", {}))
 		var lencana_baris := baris(8)
 		lencana_baris.alignment = BoxContainer.ALIGNMENT_CENTER
 		lencana_baris.add_child(_chip(
 			"DUPLIKAT, KEMBALI %d KOIN" % int(h.get("kembaliKoin", 0))
-			if bool(h.get("duplikat", false)) else "BARU DI KOLEKSIMU",
+			if bool(h.get("duplikat", false)) else "CARD BARU DI KOLEKSIMU",
 			UI.CABAI if bool(h.get("duplikat", false)) else UI.DAUN))
 		v.add_child(lencana_baris)
-		var lingkaran := Panel.new()
-		var ls := StyleBoxFlat.new()
-		ls.bg_color = Color(warna, 0.95)
-		ls.set_corner_radius_all(64)
-		lingkaran.add_theme_stylebox_override("panel", ls)
-		lingkaran.custom_minimum_size = Vector2(128, 128)
-		lingkaran.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		var ic := UI.icon(_ikon_item(item), 84, UI.TINTA)
-		ic.position = Vector2(22, 22)
-		ic.size = Vector2(84, 84)
-		lingkaran.add_child(ic)
-		v.add_child(lingkaran)
-		var nama := tulisan(String(item.get("nama", "")), 38, UI.KAIN, true)
-		nama.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		nama.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		v.add_child(nama)
-		var bintang_baris := baris(4)
-		bintang_baris.alignment = BoxContainer.ALIGNMENT_CENTER
-		var banyak_bintang: int = {"biasa": 2, "langka": 3, "epik": 4, "legenda": 5}.get(tingkat, 2)
-		for i in banyak_bintang:
-			bintang_baris.add_child(UI.icon("bintang", 30, warna))
-		v.add_child(bintang_baris)
-		var sub := tulisan("%s, %s" % [_nama_tingkat(tingkat),
-			String(item.get("jenis", "koleksi"))], 19, warna, true)
-		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(sub)
+		card_besar = KartuPemain.new()
+		card_besar.atur(item, true)
+		card_besar.custom_minimum_size = Vector2(300, 420)
+		card_besar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(card_besar)
 	else:
-		var judul := tulisan("Hasil 10 putaran", 36, UI.KAIN, true)
+		var judul := tulisan("Pack 10 card terbuka", 36, UI.KAIN, true)
 		judul.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(judul)
+		var urut_hasil := daftar.duplicate()
+		urut_hasil.sort_custom(func(a, b): return int(_data_kartu(a.get("item", {})).get("rating", 0)) \
+			> int(_data_kartu(b.get("item", {})).get("rating", 0)))
 		var gr := GridContainer.new()
 		gr.columns = 5
 		gr.add_theme_constant_override("h_separation", 10)
-		gr.add_theme_constant_override("v_separation", 10)
+		gr.add_theme_constant_override("v_separation", 8)
 		v.add_child(gr)
-		for h in daftar:
-			var item: Dictionary = h.get("item", {})
-			var tingkat := String(item.get("tingkat", "biasa"))
-			var sel := PanelContainer.new()
-			sel.add_theme_stylebox_override("panel", Kaca.buat({"miring": 6.0,
-				"sudut": [12.0, 12.0, 12.0, 12.0],
-				"tepi": Color(_warna_tingkat(tingkat), 0.9), "tebal": 2.0,
-				"atas": Color(_warna_tingkat(tingkat).darkened(0.66), 0.95),
-				"bawah": Color(0.015, 0.04, 0.08, 0.97)}).isian(10, 10))
+		for h in urut_hasil:
+			var item := _data_kartu(h.get("item", {}))
+			var sel := kolom(2)
 			sel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			var sv := kolom(4)
-			sv.alignment = BoxContainer.ALIGNMENT_CENTER
-			var ic2 := UI.icon(_ikon_item(item), 44, _warna_tingkat(tingkat))
-			ic2.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			sv.add_child(ic2)
-			var nm := tulisan(String(item.get("nama", "")), 14, UI.KAIN, true)
-			nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			sv.add_child(nm)
-			var tg := tulisan(_nama_tingkat(tingkat).to_upper() +
-				(" DUPLIKAT" if bool(h.get("duplikat", false)) else " BARU"),
-				12, _warna_tingkat(tingkat), true)
+			var card := KartuPemain.new()
+			card.atur(item, true, true)
+			card.custom_minimum_size = Vector2(0, 196)
+			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			sel.add_child(card)
+			var tg := tulisan("DUPLIKAT +%d" % int(h.get("kembaliKoin", 0))
+				if bool(h.get("duplikat", false)) else "BARU", 13,
+				UI.CABAI if bool(h.get("duplikat", false)) else UI.DAUN, true)
 			tg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			sv.add_child(tg)
-			sel.add_child(sv)
+			sel.add_child(tg)
 			gr.add_child(sel)
 		if total_kembali > 0:
-			var kembali := tulisan("Duplikat kembali %d koin" % total_kembali, 17, UI.EMAS, true)
+			var kembali := tulisan("Card duplikat kembali %d koin" % total_kembali, 17, UI.EMAS, true)
 			kembali.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			v.add_child(kembali)
 	var pity_kini := int(_data.get("pity", 0))
@@ -1148,7 +1401,7 @@ func _tampil_reveal(daftar: Array, harga: int) -> void:
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(info)
 	var tombol_baris := baris(12)
-	var lagi := UI.button("Putar lagi %d koin" % harga, UI.EMAS, Vector2(250, 60), 20)
+	var lagi := UI.button("Buka pack lagi %d koin" % harga, UI.EMAS, Vector2(250, 60), 20)
 	lagi.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lagi.disabled = not Online.gm and Data.koin < harga
 	lagi.pressed.connect(func() -> void:
@@ -1177,6 +1430,11 @@ func _tampil_reveal(daftar: Array, harga: int) -> void:
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.tween_property(kartu, "rotation", 0.0, 0.42) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if card_besar != null and not Settings.kurangi_gerak:
+		card_besar.pivot_offset = Vector2(150, 210)
+		card_besar.scale = Vector2(0.02, 1.0)
+		card_besar.create_tween().tween_property(card_besar, "scale", Vector2.ONE, 0.5) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.12)
 	Suara.main("naik" if terbaik in ["epik", "legenda"] else "koin", 0.8)
 
 func _putar_gacha(jumlah := 1) -> void:
@@ -1186,7 +1444,7 @@ func _putar_gacha(jumlah := 1) -> void:
 		app.toast("Gacha sedang tutup. Coba lagi saat gacha dibuka.")
 		return
 	if not Online.gm and Data.koin < harga * jumlah:
-		app.toast("Koin hasil main belum cukup untuk putar gacha")
+		app.toast("Koin hasil main belum cukup untuk buka pack")
 		return
 	if not _mulai_aksi():
 		return
@@ -1197,7 +1455,7 @@ func _putar_gacha(jumlah := 1) -> void:
 	for t in _tombol_putar:
 		if is_instance_valid(t):
 			(t as Button).disabled = true
-			(t as Button).text = "Memutar..."
+			(t as Button).text = "Membuka pack..."
 	Suara.main("koin", 0.6)
 	var daftar: Array = []
 	var galat := ""

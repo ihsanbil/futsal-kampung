@@ -54,17 +54,28 @@ test("GM koin 999999 dari save kosong, belanja tidak mengurangi", async () => {
   r = await api("/v1/save", { token: gm });
   assert.equal(r.json.version, versiAwal + 1);
   assert.equal(r.json.save.koin, 999999);
+  // Unggahan koin belum penuh dijawab bentrok sesudah gabungan
+  // tersimpan, supaya klien lama memuat save berkoin penuh.
   r = await api("/v1/save", { method: "PUT", token: gm,
     body: { baseVersion: r.json.version, save: { versi: 2, koin: 0, level: 1 } } });
-  assert.equal(r.status, 200);
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, "save_bentrok");
   assert.equal(r.json.koin, 999999);
   r = await api("/v1/save", { token: gm });
   assert.equal(r.json.save.koin, 999999);
   // Simulasi belanja toko: klien mengirim koin berkurang, server
-  // mengembalikan penuh.
+  // mengembalikan penuh lewat bentrok yang sama.
   r = await api("/v1/save", { method: "PUT", token: gm,
     body: { baseVersion: r.json.version,
       save: { versi: 2, koin: 12, level: 1 } } });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.koin, 999999);
+  // Sesudah klien memuat koin penuh, unggahan biasa lolos 200.
+  r = await api("/v1/save", { token: gm });
+  r = await api("/v1/save", { method: "PUT", token: gm,
+    body: { baseVersion: r.json.version,
+      save: { versi: 2, koin: 999999, level: 1 } } });
+  assert.equal(r.status, 200);
   assert.equal(r.json.koin, 999999);
   r = await api("/v1/profile/gm_uji", { token: gm });
   assert.equal(r.json.gm, true);
@@ -120,4 +131,49 @@ test("login dan healthz menyatakan GM terkonfigurasi", async () => {
   const profil = await api("/v1/profile/GM_UJI", { token: masuk.json.sessionToken });
   assert.equal(profil.status, 200);
   assert.equal(profil.json.username, "gm_uji");
+});
+
+test("klien lama 1.1.1: lokal level 15 menang unggah, koin GM tetap turun", async () => {
+  // Banding progres klien 1.1.1 (scripts/online.gd banding_progres):
+  // level dulu, koin paling akhir. Save GM server masih level 1,
+  // lokal level 15 koin 1194 bintang 8, jadi lokal menang dan
+  // diunggah; tanpa bentrok paksa layar tetap 1194.
+  const ringkas = (d) => {
+    let bintang = 0;
+    for (const v of Object.values(d.bintang || {}))
+      bintang += [0, 1, 1, 2, 1, 2, 2, 3][v & 7];
+    return { level: d.level || 1, tingkat_terbuka: d.tingkat_terbuka || 1,
+      juara: (d.juara || []).length, tingkat: d.karier?.tingkat || 0,
+      musim: d.legenda?.musim || 0, bintang, xp: d.xp || 0,
+      koin: d.koin || 0 };
+  };
+  const banding = (a, b) => {
+    const ra = ringkas(a), rb = ringkas(b);
+    for (const k of ["level", "tingkat_terbuka", "juara", "tingkat",
+      "musim", "bintang", "xp", "koin"])
+      if (ra[k] !== rb[k]) return ra[k] > rb[k] ? 1 : -1;
+    return 0;
+  };
+  const lokal = { versi: 2, level: 15, xp: 40, koin: 1194,
+    tingkat_terbuka: 3, juara: [1, 2],
+    bintang: { 0: 7, 1: 7, 2: 3 }, tim: { nama: "Bilhaq fc" } };
+  // Sinkron awal klien lama: GET save GM, lokal menang, unggah lokal.
+  let r = await api("/v1/save", { token: gm });
+  assert.ok(banding(lokal, r.json.save) > 0, "lokal level 15 menang");
+  r = await api("/v1/save", { method: "PUT", token: gm,
+    body: { baseVersion: r.json.version, save: lokal } });
+  assert.equal(r.status, 409, "server memaksa klien lama memuat ulang");
+  // Penangan 409 klien lama: GET, banding lagi, muat save server.
+  r = await api("/v1/save", { token: gm });
+  assert.ok(banding(lokal, r.json.save) < 0,
+    "gabungan progres sama, koin penuh menang");
+  const dimuat = r.json.save;
+  assert.equal(dimuat.koin, 999999);
+  assert.equal(dimuat.level, 15, "level tidak terhapus");
+  assert.equal(ringkas(dimuat).bintang, 8, "bintang tidak terhapus");
+  assert.equal(dimuat.tim.nama, "Bilhaq fc", "tim tidak terhapus");
+  // Unggahan sesudah memuat koin penuh lolos biasa, tanpa putaran.
+  r = await api("/v1/save", { method: "PUT", token: gm,
+    body: { baseVersion: r.json.version, save: dimuat } });
+  assert.equal(r.status, 200);
 });

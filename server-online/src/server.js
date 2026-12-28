@@ -44,6 +44,8 @@ export const DEFAULTS = {
   maxXpGainPerSave: 3_000,
   maxStarGainPerSave: 9,
   maxTrainGainPerSave: 8,
+  maxJuaraGainPerSave: 1,
+  maxTingkatGainPerSave: 1,
   loginMaxFailures: 5, // per akun per jendela
   loginMaxFailuresIp: 20, // per alamat per jendela
   loginWindowMs: 15 * 60 * 1000,
@@ -322,8 +324,9 @@ export function validateSave(save, cfg, prevSave) {
     return "kenaikan bintang terlalu besar dalam satu kiriman";
   const juaraBaru = (save.juara || [])
     .filter((x) => !(prevSave.juara || []).includes(x)).length;
-  if (juaraBaru > 1) return "kenaikan juara terlalu besar dalam satu kiriman";
-  if ((save.tingkat_terbuka || 1) - (prevSave.tingkat_terbuka || 1) > 1)
+  if (juaraBaru > (cfg.maxJuaraGainPerSave ?? 1)) return "kenaikan juara terlalu besar dalam satu kiriman";
+  if ((save.tingkat_terbuka || 1) - (prevSave.tingkat_terbuka || 1) >
+      (cfg.maxTingkatGainPerSave ?? 1))
     return "kenaikan tingkat terlalu besar dalam satu kiriman";
   if (Math.max(0, totalLatih(save.tim)) -
       Math.max(0, totalLatih(prevSave.tim)) > cfg.maxTrainGainPerSave)
@@ -1441,10 +1444,22 @@ export async function createApp(overrides = {}) {
         if (curVersion !== b.baseVersion)
           return fail(res, 409, "save_bentrok", { serverVersion: curVersion, serverUpdatedAt: cur?.updatedAt ?? null });
         const gm = akunGm(cfg, account);
+        const koinAsli = b.save && typeof b.save === "object" &&
+          !Array.isArray(b.save) ? b.save.koin : undefined;
         if (gm && b.save && typeof b.save === "object" && !Array.isArray(b.save))
           b.save = { ...b.save, koin: KOIN_GM };
+        // GM pemilik bebas batas lonjakan: save servernya bisa masih
+        // level 1 hasil materialisasi kosong, sedangkan save lokal
+        // aslinya level 15; batas kenaikan XP/bintang/latihan pemain
+        // biasa menolak unggahan itu 422 dan koin GM tidak pernah
+        // turun. Bentuk save tetap divalidasi penuh.
         const err = validateSave(b.save, gm
-          ? { ...cfg, maxCoinFirstSave: KOIN_GM, maxCoinGainPerSave: KOIN_GM }
+          ? { ...cfg, maxCoinFirstSave: KOIN_GM, maxCoinGainPerSave: KOIN_GM,
+              maxXpGainPerSave: Number.MAX_SAFE_INTEGER,
+              maxStarGainPerSave: Number.MAX_SAFE_INTEGER,
+              maxTrainGainPerSave: Number.MAX_SAFE_INTEGER,
+              maxJuaraGainPerSave: Number.MAX_SAFE_INTEGER,
+              maxTingkatGainPerSave: Number.MAX_SAFE_INTEGER }
           : cfg, cur?.save || null);
         if (err) return fail(res, 422, "save_tidak_sah", { detail: err });
         // Koleksi gacha dicatat server saat spin; save klien hanya
@@ -1474,6 +1489,24 @@ export async function createApp(overrides = {}) {
         if (!row) {
           const now = await store.getSave(account.id);
           return fail(res, 409, "save_bentrok", { serverVersion: now?.version ?? 0, serverUpdatedAt: now?.updatedAt ?? null });
+        }
+        if (gm && koinAsli !== KOIN_GM) {
+          // Klien lama 1.1.1 belum kenal flag gm dan mengabaikan koin
+          // pada jawaban PUT 200. Save lokal berprogres tinggi
+          // (level 15) mengalahkan save GM server yang masih level 1
+          // pada banding_progres karena koin kunci terakhir, lalu
+          // klien mengunggah lokal koin 1194 dan layar tetap 1194
+          // walau server menyimpan 999999. Gabungan progres lokal +
+          // koin penuh barusan tersimpan utuh di atas; jawab bentrok
+          // supaya klien lama mengambil GET, membandingkan lokal
+          // melawan gabungan yang progresnya sama persis kecuali
+          // koin 999999, dan memuat save server itu. Level, bintang,
+          // tim, dan progres lain tidak berubah, hanya koin penuh.
+          // Unggahan berikutnya yang sudah berkoin penuh lolos 200
+          // biasa, jadi tidak ada putaran bentrok tanpa akhir.
+          return fail(res, 409, "save_bentrok", {
+            serverVersion: row.version, serverUpdatedAt: row.updatedAt,
+            gm: true, koin: KOIN_GM });
         }
         if (naikKoin > 0) {
           const kunciNaik = "koinnaik:" + account.id;

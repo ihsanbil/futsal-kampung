@@ -276,7 +276,8 @@
     if (r.ok) { asli = r.atur; kini = salinan(asli); gambar(); kabar('Tersimpan dan sudah tayang'); return; }
     if (r.salah) {
       const letak = Object.keys(r.salah)[0];
-      buka(/^(donasi|pengumuman)\./.exec(letak)?.[1] ?? 'halaman');
+      const awal = /^(donasi|pengumuman|update)\./.exec(letak)?.[1];
+      buka(awal === 'update' ? 'pengumuman' : awal ?? 'halaman');   // isian update game ada di tab Pengumuman
       for (const [k, v] of Object.entries(r.salah)) {
         const s = $(`[data-salah="${k}"]`), isianSalah = $(`[data-isi="${k}"]`);
         if (s) s.textContent = v;
@@ -470,7 +471,7 @@
     if (t === 'halaman' && cobaTeks && !teksAsal.length)
       muatTeks().then((siap) => { if (tab !== 'halaman') return; gambar(); if (!siap) kabar('Teks halaman belum termuat. Cek internetmu, lalu buka tab ini lagi.', true); });
   };
-  $('nav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { tutupIntip(); buka(b.dataset.tab, true); if (tab !== 'halaman') kirim({ ke: { ringkasan: '#atas', komentar: '#saran', pengumuman: '#atas' }[tab] ?? '#donatur' }); } });
+  $('nav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { tutupIntip(); buka(b.dataset.tab, true); if (tab !== 'halaman') kirim({ ke: { ringkasan: '#atas', komentar: '#saran', pengumuman: '#atas', game: '#atas' }[tab] ?? '#donatur' }); } });
   $('#isi').addEventListener('toggle', (e) => { const d = e.target; if (d.dataset?.id && d.tagName === 'DETAILS') { if (d.open) { terbuka.add(d.dataset.id); kirim({ ke: d.dataset.ke }); } else terbuka.delete(d.dataset.id); } }, true);
 
   // --- tombol di dalam layar

@@ -238,3 +238,24 @@ test('depan HP kecil: logo kepala tidak menyusut gepeng, komentar tersembunyi te
   assert.match(gaya, /\.merek\{flex:none\}/);
   assert.ok(!panel.includes('.komentar .tertutup :is(.kata,.nama){opacity:.5;text-decoration:line-through}'));
 });
+
+test('menu tidak dobel: satu pintu donasi, masuk tanpa tautan kembar, alur tidak salah halaman', () => {
+  const depan = baca('index.html'), masuk = baca('masuk/index.html');
+  // tombol Donasi kepala lengket satu-satunya pintu dialog donasi;
+  // tombol kedua di bagian donatur terlihat bersamaan dan tujuannya sama
+  assert.equal((depan.match(/data-donasi/g) ?? []).length, 1);
+  assert.match(depan, /class="ke-donasi" data-donasi[^>]*>.*data-teks="tombol-donasi"/s);
+  // logo sudah ke beranda, tautan Beranda kedua tidak perlu;
+  // tab Masuk selalu terlihat, Kembali masuk di tiap form tidak perlu
+  assert.ok(!masuk.includes('>Beranda</a>'));
+  assert.ok(!masuk.includes('Kembali masuk'));
+  assert.match(masuk, /id="tab-masuk"/);
+  // unduh pengumuman ikut tombol kepala yang diarahkan per perangkat,
+  // bukan APK Android hero untuk semua orang
+  assert.match(baca('umumkan.js'), /unduh: \$\('\.ke-unduh'\)\.href/);
+  // panel: tab Game tidak menggeser pratinjau ke papan donatur, dan
+  // galat isian update game dibuka di tab Pengumuman tempat isiannya
+  const panel = baca('admin/panel.js');
+  assert.match(panel, /game: '#atas'/);
+  assert.match(panel, /awal === 'update' \? 'pengumuman'/);
+});

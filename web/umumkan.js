@@ -10,7 +10,8 @@
   const aksi = (p) => ((p.aksi === 'tautan' && !p.tautan) || (p.aksi === 'donasi' && $('.ke-donasi').hidden) ? 'tutup' : p.aksi);
   /** Tombol atau tautan untuk satu pengumuman. */
   const pencet = (p, kelas, kata) => {
-    const a = aksi(p), href = { unduh: $('.kotak-gawang [data-unduh]').href, tautan: p.tautan }[a], e = document.createElement(href ? 'a' : 'button');
+    // unduh ikut tombol kepala: sudah diarahkan per perangkat, Windows dapat versi PC bukan APK
+    const a = aksi(p), href = { unduh: $('.ke-unduh').href, tautan: p.tautan }[a], e = document.createElement(href ? 'a' : 'button');
     e.className = kelas;
     e.textContent = kata;
     if (href) e.href = href; else e.type = 'button';

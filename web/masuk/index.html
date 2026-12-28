@@ -28,8 +28,8 @@
 </svg>
 
 <header class="kepala">
-  <a class="merek" href="../"><img src="../aset/haq.svg" width="157" height="40" alt="Haq Studio"></a>
-  <nav><a href="../">Beranda</a><a href="../#pasang">Cara pasang</a></nav>
+  <a class="merek" href="../" aria-label="Haq Studio, ke beranda"><img src="../aset/haq.svg" width="157" height="40" alt="Haq Studio"></a>
+  <nav><a href="../#pasang">Cara pasang</a></nav>
 </header>
 
 <main>
@@ -82,8 +82,7 @@
       <label><span>Username</span><input name="username" autocomplete="username" maxlength="60" required></label>
       <label><span>Kode dari email</span><input name="code" inputmode="numeric" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" pattern="[0-9]{6}" maxlength="6" required placeholder="6 angka" title="Kode 6 angka dari email"></label>
       <button class="utama" type="submit">Verifikasi dan masuk</button>
-      <div class="tautan"><button type="button" id="kirim-ulang">Kirim ulang kode</button>
-      <button type="button" data-ke="masuk">Kembali masuk</button></div>
+      <div class="tautan"><button type="button" id="kirim-ulang">Kirim ulang kode</button></div>
     </form>
 
     <form method="post" id="form-lupa" hidden>
@@ -91,8 +90,7 @@
       <p>Kami kirim kode atur ulang ke email terdaftar. PIN lama tidak bisa dilihat siapa pun, termasuk kami.</p>
       <label><span>Email terdaftar</span><input name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" required></label>
       <button class="utama" type="submit">Kirim kode atur ulang</button>
-      <div class="tautan"><button type="button" data-ke="atur-ulang">Sudah punya kode</button>
-      <button type="button" data-ke="masuk">Kembali masuk</button></div>
+      <div class="tautan"><button type="button" data-ke="atur-ulang">Sudah punya kode</button></div>
     </form>
 
     <form method="post" id="form-atur-ulang" hidden>
@@ -101,7 +99,6 @@
       <label><span>Kode dari email</span><input name="code" inputmode="numeric" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" pattern="[0-9]{6}" maxlength="6" required title="Kode 6 angka dari email"></label>
       <label><span>PIN atau kata sandi baru</span><input name="newPin" type="password" autocomplete="new-password" minlength="6" maxlength="64" required></label>
       <button class="utama" type="submit">Simpan PIN baru dan masuk</button>
-      <div class="tautan"><button type="button" data-ke="masuk">Kembali masuk</button></div>
     </form>
   </section>
 

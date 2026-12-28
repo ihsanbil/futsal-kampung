@@ -51,10 +51,18 @@ func buka_tab(layar: String, tab_ke: int) -> void:
 		LAYAR[layar]._kini = tab_ke
 	show_screen(layar)
 
-func buka_pusat(tab_pusat: int, nama := "") -> void:
+## Main bareng dua tab: 0 WiFi, 1 Online Seru-seruan. Kartu yang
+## menjanjikan salah satunya wajib mendarat di tab itu, bukan tab
+## sisa kunjungan sebelumnya.
+func buka_mabar(tab_mabar: int) -> void:
+	_mabar["tab"] = tab_mabar
+	show_screen("mabar")
+
+func buka_pusat(tab_pusat: int, nama := "", asal := "beranda") -> void:
 	var Pusat = preload("res://scripts/layar/pusat.gd")
 	Pusat._kini = clampi(tab_pusat, 0, 7)
 	Pusat.profil_nama = nama
+	_pusat["asal"] = asal
 	show_screen("pusat")
 
 ## Main bebas sebentar untuk merasakan tombolnya, lalu kembali ke layar pengaturannya.
@@ -554,8 +562,8 @@ func _tombol_ikon(kind: String, col: Color, ukuran: float, cb: Callable) -> Butt
 	b.pressed.connect(cb)
 	return b
 
-func _top_bar(title: String) -> void:
-	var b := _tombol_ikon("kembali", UI.KAIN, 62, func() -> void: show_screen("beranda"))
+func _top_bar(title: String, ke := "beranda") -> void:
+	var b := _tombol_ikon("kembali", UI.KAIN, 62, func() -> void: show_screen(ke))
 	b.position = Vector2(24, 16)
 	b.size = Vector2(62, 62)
 	_screen.add_child(b)
@@ -1172,7 +1180,7 @@ func _scr_tombol() -> void:
 	_screen.add_child(t)
 
 func _scr_kamera() -> void:
-	_top_bar("Kamera")
+	_top_bar("Kamera", "atur")
 	var p := PanelKamera.new()
 	p.berubah.connect(func() -> void: _atur_kamera())
 	p.selesai.connect(show_screen.bind("atur"))

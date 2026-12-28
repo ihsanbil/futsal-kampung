@@ -607,6 +607,12 @@ func _sesudah_masuk(pesan: String, baru_daftar := false) -> void:
 		app.show_screen("mabar")
 		if pesan != "":
 			app.toast(pesan)
+	elif String(app._akun.get("kembali", "")) == "ranked":
+		# Masuk dari gerbang Ranked pulang ke Ranked, bukan profil.
+		app._akun["pesan"] = ""
+		app.show_screen("ranked")
+		if pesan != "":
+			app.toast(pesan)
 	else:
 		_ke("profil", pesan, false)
 
@@ -686,7 +692,7 @@ func _profil() -> void:
 	# beranda (kelompok Online/Toko dan ikon Kabar), tidak diulang di sini.
 	var pilihan := [
 		["Statistik saya", "Laga, menang, gol online", "taktik", Color("b478ff"),
-			func() -> void: app.buka_pusat(5, Online.username)],
+			func() -> void: app.buka_pusat(5, Online.username, "akun")],
 		["Ganti PIN", "Perangkat lain dikeluarkan", "kunci", UI.EMAS,
 			func() -> void: _ke("ganti_pin")],
 		["Ganti username", "Sekali per 30 hari", "atur", Color("2ee6c8"),

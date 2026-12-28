@@ -183,14 +183,14 @@ func _pilihan() -> Array:
 				["piala", Bahasa.t("Turnamen"), "Liga lokal dan piala", func() -> void: app.show_screen("karier")]]
 		"online":
 			if app.mode == "online":
-				return [["mabar", "Seru-seruan", "Santai, lintas platform", func() -> void: app.show_screen("mabar")],
+				return [["mabar", "Seru-seruan", "Santai, lintas platform", func() -> void: app.buka_mabar(1)],
 					["tangga", "Ranked", "Sesama platform, poin dan papan", func() -> void: app.show_screen("ranked")],
 					["teman", "Teman", "Daftar teman dan undangan", func() -> void: Chat.buka_teman()],
-					["chat", "Chat global", "Ngobrol sopan bareng pemain", func() -> void: Chat.buka()],
+					["chat", "Chat global", "Ngobrol sopan bareng pemain", func() -> void: Chat.buka("global")],
 					["riwayat", "Riwayat laga", "Hasil online terakhir", func() -> void: app.buka_pusat(1)],
 					["piala", "Turnamen online", "Jadwal dan bagan", func() -> void: app.buka_pusat(4)],
 				["kalender", "Event", "Event berjalan dan hadiahnya", func() -> void: app.buka_pusat(6)]]
-			return [["mabar", Bahasa.t("Main bareng"), "WiFi atau kode online", func() -> void: app.show_screen("mabar")],
+			return [["mabar", Bahasa.t("Main bareng"), "WiFi atau kode online", func() -> void: app.buka_mabar(0)],
 				["wifi", "Masuk Online", "Chat, teman, Seru-seruan, Ranked", func() -> void: app.pilih_online()]]
 		"tim":
 			return [["baju", Bahasa.t("Tim saya"), "Seragam dan pemain", func() -> void: app.buka_tab("tim", 1)],

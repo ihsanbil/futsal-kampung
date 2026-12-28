@@ -1091,7 +1091,14 @@ export async function createApp(overrides = {}) {
     if (!req._serialRuang &&
         ((method === "POST" &&
           ["/v1/rooms", "/v1/rooms/join", "/v1/rooms/invite/respond",
-           "/v1/casual/queue", "/v1/ranked/queue"].includes(path)) ||
+           "/v1/casual/queue", "/v1/ranked/queue",
+           // Teman dan blokir juga cek-lalu-ubah dengan await di
+           // tengah: undangan paralel bisa menembus batas pending
+           // penerima, dan blokir yang balapan dengan undangan bisa
+           // meninggalkan pertemanan dengan akun yang diblokir.
+           "/v1/friends/request", "/v1/friends/respond",
+           "/v1/friends/remove", "/v1/chat/block",
+           "/v1/chat/unblock"].includes(path)) ||
          (method === "PUT" && path === "/v1/save"))) {
       // Badan dibaca sebelum masuk antrean serial: pengirim body
       // lambat hanya menahan koneksinya sendiri, bukan antrean laga

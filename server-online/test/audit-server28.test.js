@@ -113,3 +113,44 @@ test("body lambat antrean tidak memblokir antrean pemain lain", async () => {
   await api("/v1/casual/queue",
     { method: "POST", token: tokB, body: { action: "leave" } });
 });
+
+test("undangan teman paralel tidak menembus batas pending penerima", async () => {
+  const tokTarget = await verified("teman_target28");
+  const tok1 = await verified("teman_pengirim1");
+  const tok2 = await verified("teman_pengirim2");
+  // Snapshot dibaca lalu responsnya lambat, seperti latensi Postgres:
+  // dua permintaan sama sama melihat pending penerima masih kosong.
+  const asli = store.listFriendships.bind(store);
+  store.listFriendships = async (...a) => {
+    const r = await asli(...a);
+    await tunggu(150);
+    return r;
+  };
+  try {
+    // http.request mentah dua soket: fetch bisa menserialkan koneksi
+    // ke asal yang sama dan menyembunyikan race ini.
+    const kirimMentah = (token) => new Promise((resolve, reject) => {
+      const body = JSON.stringify({ username: "teman_target28" });
+      const req = http.request(base + "/v1/friends/request", {
+        method: "POST",
+        headers: { "content-type": "application/json",
+          authorization: "Bearer " + token,
+          "content-length": Buffer.byteLength(body) },
+      }, (res) => {
+        let d = "";
+        res.on("data", (c) => { d += c; });
+        res.on("end", () => resolve({ status: res.statusCode,
+          json: JSON.parse(d) }));
+      });
+      req.on("error", reject);
+      req.end(body);
+    });
+    const hasil = await Promise.all([kirimMentah(tok1), kirimMentah(tok2)]);
+    assert.deepEqual(hasil.map((r) => r.status).sort(), [200, 400],
+      "dua undangan lolos batas pending 1: " + JSON.stringify(hasil));
+  } finally {
+    store.listFriendships = asli;
+  }
+  const daftar = await api("/v1/friends", { token: tokTarget });
+  assert.equal(daftar.json.undanganMasuk.length, 1);
+});

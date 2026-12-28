@@ -137,3 +137,34 @@ test('depan: tautan kaki 44px, gocekan terpilih sejak awal, kabar rusak diabaika
   assert.match(baca('utama.js'), /AbortSignal\.timeout\(8000\)/);
   assert.match(baca('seragam.js'), /if \(TENANG \|\| pegang/);
 });
+
+test('keluar tidak macet dan tidak mengaku keluar saat server gagal', () => {
+  const masuk = baca('masuk/masuk.js');
+  // e.currentTarget kosong sesudah await; tombolnya harus ditangkap dulu
+  assert.ok(!/await kirim\('\/api\/pemain\/keluar'[^;]*;\s*e\.currentTarget/.test(masuk));
+  assert.match(masuk, /const tombol = e\.currentTarget;[\s\S]*?await kirim\('\/api\/pemain\/keluar'/);
+  assert.match(masuk, /Belum bisa keluar/);
+  const panel = baca('admin/panel.js');
+  assert.match(panel, /Belum bisa keluar/);
+  assert.match(panel, /if \(!r\.ok && r\.sebab !== 'masuk'\)/);
+});
+
+test('rahasia dibersihkan saat pindah form dan batal hapus akun', () => {
+  const js = baca('masuk/masuk.js');
+  assert.match(js, /function ke\(nama, fokus = false\) \{\s*bersihkanRahasia\(\);/);
+  assert.match(js, /batal-hapus[\s\S]*?bersihkanRahasia\(\);[\s\S]*?checked = false/);
+});
+
+test('panel tidak macet saat teks halaman gagal, pratinjau ikut layar lebar', () => {
+  const js = baca('admin/panel.js');
+  assert.match(js, /const muatTeks = async/);
+  assert.match(js, /catch \{ return false; \}/);
+  assert.ok(!js.includes("await (await fetch('/')).text()"), 'fetch teks tanpa penangkap galat');
+  assert.match(js, /await mulai\(\)/, 'masuk ditunggu sampai panel terbuka');
+  assert.match(js, /matchMedia\('\(min-width:1181px\)'\)\.addEventListener\('change'/);
+});
+
+test('depan: tautan lewati tidak menunjuk bagian tersembunyi', () => {
+  assert.match(baca('atur.js'), /lewati'\)\.href = atur\.bagian\.penalti === false \? '#atas' : '#penalti'/);
+  assert.match(baca('index.html'), /<main id="atas" tabindex="-1">/);
+});

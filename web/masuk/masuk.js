@@ -13,10 +13,14 @@ const tampilPesanProfil = (teks, ok = false) => {
   if (teks) pesanProfil.focus();
 };
 const FORM = ['masuk', 'daftar', 'verifikasi', 'lupa', 'atur-ulang'];
+/** PIN dan kode yang sudah dipakai jangan tertinggal di form tersembunyi. */
+const bersihkanRahasia = () => document.querySelectorAll('input[type=password], input[name=code]')
+  .forEach((i) => { i.value = ''; });
 /** Pindah form. `fokus` memindahkan fokus keyboard ke isian pertama form
  * tujuan (atau isian bernama `fokus`), supaya fokus tidak jatuh ke body
  * saat tombol yang ditekan ikut tersembunyi bersama form lamanya. */
 function ke(nama, fokus = false) {
+  bersihkanRahasia();
   for (const f of FORM) $('#form-' + f).hidden = f !== nama;
   $('#tab-masuk').setAttribute('aria-pressed', nama === 'masuk');
   $('#tab-daftar').setAttribute('aria-pressed', nama === 'daftar');
@@ -40,9 +44,6 @@ async function kirim(jalan, badan) {
   return d;
 }
 const isiForm = (form) => Object.fromEntries(new FormData(form).entries());
-/** PIN dan kode yang sudah dipakai jangan tertinggal di form tersembunyi. */
-const bersihkanRahasia = () => document.querySelectorAll('input[type=password], input[name=code]')
-  .forEach((i) => { i.value = ''; });
 /** Galat jaringan dari peramban berbahasa Inggris; tampilkan yang ramah. */
 const pesanGalat = (err) => (err instanceof TypeError
   ? 'Koneksi bermasalah. Cek internetmu, lalu coba lagi.' : err.message);
@@ -171,10 +172,20 @@ async function muatProfil(fokus = false) {
 }
 
 $('#keluar').onclick = async (e) => {
-  if (e.currentTarget.getAttribute('aria-disabled')) return;
-  e.currentTarget.setAttribute('aria-disabled', 'true');
-  await kirim('/api/pemain/keluar', {}).catch(() => {});
-  e.currentTarget.removeAttribute('aria-disabled');
+  // tombolnya ditangkap dulu: e.currentTarget kosong sesudah await,
+  // membacanya di sana membuat keluar macet dan profil tetap tampil
+  const tombol = e.currentTarget;
+  if (tombol.getAttribute('aria-disabled')) return;
+  tombol.setAttribute('aria-disabled', 'true');
+  try { await kirim('/api/pemain/keluar', {}); }
+  catch (err) {
+    // server belum menutup sesinya: jangan mengaku sudah keluar,
+    // kue sesinya masih hidup dan muat ulang akan masuk lagi sendiri
+    tombol.removeAttribute('aria-disabled');
+    tampilPesanProfil('Belum bisa keluar. ' + pesanGalat(err));
+    return;
+  }
+  tombol.removeAttribute('aria-disabled');
   bersihkanRahasia();
   $('#profil').hidden = true; $('#kotak-auth').hidden = false; ke('masuk');
   tampilPesan('Sudah keluar. Sampai jumpa di lapangan.', true);
@@ -186,6 +197,8 @@ $('#buka-hapus').onclick = () => {
   $('#form-hapus').elements.pin.focus();
 };
 $('#batal-hapus').onclick = () => {
+  bersihkanRahasia();
+  $('#form-hapus').querySelector('[type=checkbox]').checked = false;
   $('#form-hapus').hidden = true; $('#buka-hapus').hidden = false;
   $('#buka-hapus').setAttribute('aria-expanded', 'false');
   $('#buka-hapus').focus();

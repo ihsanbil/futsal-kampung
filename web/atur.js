@@ -12,6 +12,8 @@
       e.hidden = t === '';
     }
     $$('[data-bagian]').forEach((e) => { e.hidden = atur.bagian[e.dataset.bagian] === false; });
+    // tautan lewati jangan menunjuk bagian yang disembunyikan admin
+    document.querySelector('.lewati').href = atur.bagian.penalti === false ? '#atas' : '#penalti';
     $$('[data-tampil]').forEach((e) => { e.hidden = atur[e.dataset.tampil] === false; });
     $$('#menu a').forEach((a) => { a.hidden = atur.bagian[a.hash.slice(1)] === false; });
     $$('[data-sosial]').forEach((a) => { const u = atur.sosial[a.dataset.sosial]; a.hidden = !u; if (u) a.href = u; });

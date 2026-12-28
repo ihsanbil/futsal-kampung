@@ -25,6 +25,7 @@ img{height:auto}
 ol,ul{list-style:none}
 :focus-visible{outline:4px solid var(--tinta);outline-offset:3px}
 [hidden]{display:none!important}
+main:focus{outline:none}
 .isi{padding-inline:var(--tepi)}
 .lewati{position:absolute;left:-999px;z-index:9;background:var(--kain);padding:12px 18px}
 .lewati:focus{left:8px;top:8px}

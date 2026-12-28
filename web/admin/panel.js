@@ -70,10 +70,11 @@
     if (tombol.getAttribute('aria-disabled')) return;
     tombol.setAttribute('aria-disabled', 'true');
     const r = await panggil('/masuk', 'POST', { sandi: $('#sandi').value });
-    tombol.removeAttribute('aria-disabled');
-    if (!r.ok) { $('#masuk .salah').textContent = r.pesan; $('#sandi').select(); return; }
+    if (!r.ok) { tombol.removeAttribute('aria-disabled'); $('#masuk .salah').textContent = r.pesan; $('#sandi').select(); return; }
     $('#sandi').value = '';
-    mulai();
+    // ditunggu sampai panelnya terbuka, supaya klik kedua tidak
+    // mengirim masuk dan memuat panel dua kali bersamaan
+    try { await mulai(); } finally { tombol.removeAttribute('aria-disabled'); }
   });
   $('#lihat-sandi').onclick = () => {
     const s = $('#sandi'), buka = s.type === 'password', tombol = $('#lihat-sandi');
@@ -84,11 +85,35 @@
     tombol.title = buka ? 'Sembunyikan sandi' : 'Lihat sandi';
   };
   $('#keluar').onclick = async () => {
+    const tombol = $('#keluar');
+    if (tombol.getAttribute('aria-disabled')) return;
     if (berubah() && !confirm('Perubahan yang belum disimpan akan hilang. Keluar?')) return;
-    await panggil('/masuk', 'DELETE');
+    tombol.setAttribute('aria-disabled', 'true');
+    const r = await panggil('/masuk', 'DELETE');
+    tombol.removeAttribute('aria-disabled');
+    // server belum menutup sesinya: tetap di panel, jangan mengaku
+    // sudah keluar selagi kue sesinya masih hidup
+    if (!r.ok && r.sebab !== 'masuk') { kabar('Belum bisa keluar. ' + r.pesan, true); return; }
     data = null; asli = kini = null; tertunda = false;
     kabel?.close(); kabel = null;   // kabar langsung berhenti; jangan segarkan panel yang sudah keluar
     tampilMasuk();
+  };
+
+  // Teks asal halaman depan untuk tab Halaman. Gagal memuatnya tidak
+  // boleh membuat panel macet di form masuk; dicoba lagi saat tab
+  // Halaman dibuka.
+  const muatTeks = async () => {
+    if (teksAsal.length) return true;
+    try {
+      const r = await fetch('/');
+      if (!r.ok) return false;
+      const h = new DOMParser().parseFromString(await r.text(), 'text/html');
+      const sudah = new Set();
+      teksAsal = $$('[data-teks]', h).filter((e) => !sudah.has(e.dataset.teks) && sudah.add(e.dataset.teks)).map((e) => ({
+        kunci: e.dataset.teks, asal: e.textContent, bagian: e.closest('[data-bagian]')?.dataset.bagian ?? (e.closest('#donasi') && 'donatur') ?? (e.closest('footer') ? 'kaki' : 'pembuka'),
+      }));
+    } catch { return false; }
+    return teksAsal.length > 0;
   };
 
   async function mulai() {
@@ -99,19 +124,14 @@
     data = r;
     asli = r.atur;
     if (!lanjut) kini = salinan(asli);
-    if (!teksAsal.length) {
-      const h = new DOMParser().parseFromString(await (await fetch('/')).text(), 'text/html');
-      const sudah = new Set();
-      teksAsal = $$('[data-teks]', h).filter((e) => !sudah.has(e.dataset.teks) && sudah.add(e.dataset.teks)).map((e) => ({
-        kunci: e.dataset.teks, asal: e.textContent, bagian: e.closest('[data-bagian]')?.dataset.bagian ?? (e.closest('#donasi') && 'donatur') ?? (e.closest('footer') ? 'kaki' : 'pembuka'),
-      }));
-    }
+    const teksSiap = await muatTeks();
     const dariFormMasuk = $('#masuk').contains(document.activeElement);
     $('#masuk').hidden = true;
     $('#panel').hidden = false;
     $$('.hanya-panel').forEach((e) => { e.hidden = false; });
     if (matchMedia('(min-width:1181px)').matches) pasangBingkai();
     gambar();
+    if (!teksSiap) kabar('Panel terbuka, tapi teks halaman belum termuat. Buka tab Halaman untuk mencoba lagi.', true);
     if (dariFormMasuk) $('nav [aria-current]')?.focus();
     dengarkan();
   }
@@ -159,6 +179,13 @@
   };
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && document.body.classList.contains('intip')) { tutupIntip(); $('#intip').focus(); }
+  });
+  // layar dilebarkan melewati batas pratinjau samping: bingkainya
+  // dipasang sekarang, kalau tidak kotaknya kosong tanpa tombol intip
+  matchMedia('(min-width:1181px)').addEventListener('change', (e) => {
+    if (!e.matches) return;
+    tutupIntip();
+    if (data && !$('#panel').hidden) pasangBingkai();
   });
 
   // --- isian: tiap isian menunjuk satu letak di setelan, misalnya donasi.tautan
@@ -389,8 +416,13 @@
     else { game = null; gameGalat = r.pesan || 'Kendali game belum tersambung.'; }
     if (tab === 'game') gambar();
   };
-  const buka = (t) => { tab = t; gambar(); scrollTo(0, 0); if (t === 'game') muatGame(); };
-  $('nav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { tutupIntip(); buka(b.dataset.tab); if (tab !== 'halaman') kirim({ ke: { ringkasan: '#atas', komentar: '#saran', pengumuman: '#atas' }[tab] ?? '#donatur' }); } });
+  const buka = (t, cobaTeks = false) => {
+    tab = t; gambar(); scrollTo(0, 0);
+    if (t === 'game') muatGame();
+    if (t === 'halaman' && cobaTeks && !teksAsal.length)
+      muatTeks().then((siap) => { if (tab !== 'halaman') return; gambar(); if (!siap) kabar('Teks halaman belum termuat. Cek internetmu, lalu buka tab ini lagi.', true); });
+  };
+  $('nav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { tutupIntip(); buka(b.dataset.tab, true); if (tab !== 'halaman') kirim({ ke: { ringkasan: '#atas', komentar: '#saran', pengumuman: '#atas' }[tab] ?? '#donatur' }); } });
   $('#isi').addEventListener('toggle', (e) => { const d = e.target; if (d.dataset?.id && d.tagName === 'DETAILS') { if (d.open) { terbuka.add(d.dataset.id); kirim({ ke: d.dataset.ke }); } else terbuka.delete(d.dataset.id); } }, true);
 
   // --- tombol di dalam layar

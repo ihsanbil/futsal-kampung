@@ -217,6 +217,7 @@ func _ready() -> void:
 	gk = m.gk_of(0)
 	gk.taruh(Vector3(-18.4, 0, 0), Vector3(1, 0, 0))
 	m.ball.last_team = 1
+	m.ball.global_position = gk.global_position + Vector3(0.5, 1.0, 0)
 	m._keeper_hold(gk)
 	_cek(m.human == gk and m.ball.in_hands, "kiper menangkap: langsung dipegang orang")
 	m.hud.joy = m._ke_layar(Vector3(1, 0, 0))

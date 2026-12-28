@@ -32,6 +32,14 @@ const acct = (r) =>
 // log, cukup idnya), server tetap jalan tanpa indeks itu, dan
 // pemasangan dicoba lagi pada restart berikut sesudah duplikat
 // dibersihkan manual. Mengembalikan daftar peringatan migrasi.
+//
+// CREATE ... IF NOT EXISTS saja tidak cukup bukti: indeks bernama
+// sama yang sudah ada tetapi non-unik, invalid, atau belum siap
+// dilewati diam diam dan tidak melindungi apa apa. Karena itu
+// sesudah pemasangan keadaan indeks diperiksa di pg_index
+// (indisunique, indisvalid, indisready); yang tidak sehat
+// dilaporkan sebagai peringatan. Indeks produksi tidak pernah
+// di-drop otomatis, perbaikannya keputusan manual pengelola.
 export async function pasangIndeksUnik(pool, catat = console.error) {
   const definisi = [
     { nama: "accounts_username_lower_uidx", kolom: "username", kunciPublik: true },
@@ -42,6 +50,44 @@ export async function pasangIndeksUnik(pool, catat = console.error) {
     try {
       await pool.query(
         `CREATE UNIQUE INDEX IF NOT EXISTS ${d.nama} ON accounts(lower(${d.kolom}))`);
+      let keadaan = null;
+      let galatPeriksa = null;
+      try {
+        const r = await pool.query(
+          `SELECT i.indisunique, i.indisvalid, i.indisready
+             FROM pg_index i
+             JOIN pg_class c ON c.oid = i.indexrelid
+             JOIN pg_class t ON t.oid = i.indrelid
+            WHERE c.relname = $1 AND t.relname = 'accounts'`, [d.nama]);
+        keadaan = r.rows[0] || null;
+      } catch (e) { galatPeriksa = e; }
+      const sehat = keadaan && keadaan.indisunique &&
+        keadaan.indisvalid && keadaan.indisready;
+      if (!sehat) {
+        const masalah = galatPeriksa
+          ? "keadaannya tidak bisa diperiksa di pg_index"
+          : !keadaan
+            ? "tidak ditemukan di pg_index sesudah pemasangan"
+            : [!keadaan.indisunique && "tidak unik (indisunique=false)",
+               !keadaan.indisvalid && "tidak valid (indisvalid=false)",
+               !keadaan.indisready && "tidak siap (indisready=false)"]
+              .filter(Boolean).join(", ");
+        const isi = { indeks: d.nama,
+          kode: (galatPeriksa && galatPeriksa.code) || null, masalah,
+          keadaan: keadaan ? { indisunique: !!keadaan.indisunique,
+            indisvalid: !!keadaan.indisvalid,
+            indisready: !!keadaan.indisready } : null,
+          duplikat: [] };
+        peringatan.push(isi);
+        catat("peringatan migrasi: indeks " + d.nama + " " + masalah +
+          ", jadi TIDAK melindungi keunikan lower(" + d.kolom + "). " +
+          "CREATE UNIQUE INDEX IF NOT EXISTS melewati indeks bernama " +
+          "sama yang sudah ada, jadi keberadaannya bukan bukti sehat. " +
+          "Server jalan tanpa perlindungan indeks ini. Periksa dan " +
+          "perbaiki indeks itu manual (misalnya drop lalu buat ulang " +
+          "sesudah duplikat dibersihkan) lalu restart; indeks tidak " +
+          "di-drop otomatis: " + JSON.stringify(isi));
+      }
     } catch (e) {
       let duplikat = [];
       try {

@@ -217,13 +217,56 @@ test("migrasi indeks unik Postgres gagal-lembut dan melaporkan duplikat", async 
     [{ jumlah: 2, ids: ["akun-3", "akun-4"] }]);
   assert.ok(catatan.join("\n").includes("akun-1"));
   assert.ok(!catatan.join("\n").toLowerCase().includes("rahasia@contoh.id"));
-  // Pool sehat: dua indeks terpasang, tidak ada peringatan.
-  const poolSehat = { async query() { return { rows: [] }; } };
+  // Pool sehat: dua indeks terpasang dan pg_index menyatakan unik,
+  // valid, siap, jadi tidak ada peringatan.
+  const poolSehat = { async query(sql) {
+    if (sql.includes("pg_index"))
+      return { rows: [{ indisunique: true, indisvalid: true,
+        indisready: true }] };
+    return { rows: [] };
+  } };
   assert.deepEqual(await pasangIndeksUnik(poolSehat, () => {}), []);
   // Pencarian email store berkas tidak peka huruf.
   const akun = app.store.data.accounts.find((a) => a.username === "kotak_a");
   assert.equal((await app.store.getAccountByEmail(
     akun.email.toUpperCase())).id, akun.id);
+});
+
+test("indeks bernama sama non-unik atau invalid dilaporkan, bukan dilewati diam diam", async () => {
+  const { pasangIndeksUnik } = await import("../src/store-pg.js");
+  const catatan = [];
+  const kueri = [];
+  // CREATE UNIQUE INDEX IF NOT EXISTS berhasil tanpa galat karena
+  // indeks bernama sama sudah ada, padahal yang satu non-unik dan
+  // yang lain unik tetapi invalid dan belum siap.
+  const poolPalsu = {
+    async query(sql, params) {
+      kueri.push(sql);
+      if (sql.includes("pg_index")) {
+        if (params[0] === "accounts_username_lower_uidx")
+          return { rows: [{ indisunique: false, indisvalid: true,
+            indisready: true }] };
+        return { rows: [{ indisunique: true, indisvalid: false,
+          indisready: false }] };
+      }
+      return { rows: [] };
+    },
+  };
+  const peringatan = await pasangIndeksUnik(poolPalsu,
+    (pesan) => catatan.push(pesan));
+  assert.equal(peringatan.length, 2);
+  assert.equal(peringatan[0].indeks, "accounts_username_lower_uidx");
+  assert.ok(peringatan[0].masalah.includes("tidak unik"));
+  assert.deepEqual(peringatan[0].keadaan,
+    { indisunique: false, indisvalid: true, indisready: true });
+  assert.equal(peringatan[1].indeks, "accounts_email_lower_uidx");
+  assert.ok(peringatan[1].masalah.includes("tidak valid"));
+  assert.ok(peringatan[1].masalah.includes("tidak siap"));
+  const log = catatan.join("\n");
+  assert.ok(log.includes("TIDAK melindungi"));
+  assert.ok(log.includes("tidak di-drop otomatis"));
+  // Indeks produksi tidak pernah di-drop oleh migrasi.
+  assert.ok(!kueri.some((sql) => /DROP/i.test(sql)));
 });
 
 test("platform sesi dicatat riwayatnya dan perubahannya di-flag untuk admin", async () => {

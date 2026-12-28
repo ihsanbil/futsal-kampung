@@ -363,7 +363,13 @@ wajar.
   ditulis ke log), server jalan tanpa indeks itu, dan pemasangan
   dicoba lagi pada restart berikut sesudah duplikat dibersihkan
   manual. Selama indeks belum terpasang, keunikan hanya dijaga cek
-  aplikasi, jadi duplikatnya tetap wajib dibersihkan.
+  aplikasi, jadi duplikatnya tetap wajib dibersihkan. Indeks bernama
+  sama yang sudah ada tetapi non-unik, invalid, atau belum siap tidak
+  lagi dilewati diam diam oleh `CREATE UNIQUE INDEX IF NOT EXISTS`:
+  sesudah pemasangan keadaannya diperiksa di `pg_index`
+  (`indisunique`, `indisvalid`, `indisready`) dan yang tidak sehat
+  dilaporkan sebagai peringatan migrasi. Indeks itu tidak di-drop
+  otomatis, perbaikannya manual lalu restart.
 - Gacha wajib koin penuh sebelum putar; klaim hadiah di saldo maksimum
   menjawab `409 saldo_penuh` dan hadiah tetap di kotak.
 - Surat lupa PIN dan kirim ulang verifikasi dibatasi gabungan 10 per

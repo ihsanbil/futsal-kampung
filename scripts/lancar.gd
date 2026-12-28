@@ -50,10 +50,20 @@ static func batas(tinggi := 0.0) -> float:
 
 ## Setelan yang sama untuk lapangan di belakang menu.
 static func menu(vp: Viewport) -> void:
-	Rupa.hemat_cpu = false   # hemat prosesor hanya untuk laga, menu tidak ikut menanggungnya
+	# Rendah: wajah dan kain menu cukup belasan kali per detik.
+	# Animasi badan tetap per bingkai, jadi pemain tidak patah patah.
+	Rupa.hemat_cpu = Settings.grafis == 0 and not Settings.pc
 	Lapangan.set_hemat_penonton(false)
 	vp.scaling_3d_scale = batas()
 	vp.msaa_3d = msaa()
+
+## Menu dan foto wajah: Rendah dan Sedang tanpa penghalus tepi.
+## Menu tidak punya tangga adaptif seperti laga, jadi beban tetapnya
+## harus ringan sejak awal, bukan menunggu lag terasa.
+static func msaa_menu() -> Viewport.MSAA:
+	if not Settings.pc and Settings.grafis <= 1:
+		return Viewport.MSAA_DISABLED
+	return msaa()
 
 static func msaa(hemat_ := 0) -> Viewport.MSAA:
 	if not Settings.halus_tepi or hemat_ >= 3:

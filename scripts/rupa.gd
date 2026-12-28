@@ -327,6 +327,9 @@ func _siapkan(root: Node, benih: int, tampil := {}) -> void:
 		if not c is MeshInstance3D:
 			continue
 		c.layers = 1
+		# Pose tulang tidak masuk hitungan kotak culling. Tanpa margin,
+		# badan bisa terpotong saat dekat dan tinggal rambutnya saja.
+		c.extra_cull_margin = 2.0
 		_bagian.append(c)
 		var n := String(c.name)
 		if c.has_meta("alat"):
@@ -486,6 +489,8 @@ func _kaus_terdorong() -> void:
 func _ganti(jauh: bool) -> void:
 	if jauh and _jauh == null:
 		_jauh = _gabung()
+	if jauh and _jauh == null:
+		return      # gabungan gagal: tetap versi dekat, jangan hilangkan badan
 	_dari_jauh = jauh
 	_ayun = Vector4.INF
 	if _jauh != null:
@@ -548,7 +553,8 @@ func _gabung() -> MeshInstance3D:
 		warna.append(w)
 		aksen.append(a)
 		ciri.append(c)
-	assert(bahan.size() <= 16)
+	if bahan.is_empty() or bahan.size() > 16:
+		return null      # shader jauh hanya menampung 16 bahan
 	warna.resize(16)
 	aksen.resize(16)
 	ciri.resize(16)
@@ -565,6 +571,8 @@ func _gabung() -> MeshInstance3D:
 	m.skin = _kain.skin
 	m.skeleton = _kain.skeleton
 	m.material_override = mat
+	m.custom_aabb = AABB(Vector3(-1.0, -0.1, -1.0), Vector3(2.0, 2.1, 2.0))
+	m.extra_cull_margin = 2.0
 	_kain.get_parent().add_child(m)
 	return m
 

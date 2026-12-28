@@ -19,7 +19,7 @@ var _jingga: OmniLight3D
 func _init() -> void:
 	own_world_3d = true
 	transparent_bg = true
-	msaa_3d = Lancar.msaa()      # ikut mutu pemain, bukan selalu 4x di HP lemah
+	msaa_3d = Lancar.msaa_menu()      # ikut mutu pemain, bukan selalu 4x di HP lemah
 	render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	physics_object_picking = false
 
@@ -70,17 +70,23 @@ func _ready() -> void:
 ## Ukuran layar rancangan dan titik gambarnya; dipanggil tiap layar dibuka.
 func ukur(layar: Vector2, piksel: Vector2) -> void:
 	_layar = layar
-	msaa_3d = Lancar.msaa()      # mutu baru langsung terpasang tanpa mulai ulang
+	msaa_3d = Lancar.msaa_menu()      # mutu baru langsung terpasang tanpa mulai ulang
 	var cap := float(Settings.baris) if Settings.baris > 0 else 1440.0
+	if not Settings.pc and Settings.grafis <= 1:
+		cap = minf(cap, 720.0)      # menu Sedang tidak perlu 900 baris transparan layar penuh
 	var s := minf(1.0, cap / maxf(1.0, piksel.y))
 	size = Vector2i(piksel * s).max(Vector2i(16, 16))
 
 func kosongkan() -> void:
 	for t in tokoh:
 		t["model"].visible = false
+	# Layar tanpa pemain tidak perlu menggambar viewport transparan
+	# layar penuh tiap bingkai. Itu beban tetap menu di HP lemah.
+	render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 ## Pemain ke-i berdiri dengan kaki di titik layar `kaki`, setinggi `tinggi`. kit seperti untuk Pemain.dandani.
 func pajang(i: int, kit: Dictionary, benih: int, kaki: Vector2, tinggi: float, yaw := 0.0, klip := "g/injak", bola := true) -> Node3D:
+	render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	while tokoh.size() <= i:
 		tokoh.append(_buat())
 	var t: Dictionary = tokoh[i]

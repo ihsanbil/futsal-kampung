@@ -242,7 +242,7 @@ func _process(dt: float) -> void:
 		if not Settings.kurangi_gerak or _contoh != "" or _raya != "":
 			for i in _panggung.tokoh.size():
 				var s := "genggam" if _contoh != "" and i == 0 else "santai"
-				_panggung.tokoh[i]["jari"].langkah(dt, s, s)
+				_panggung.tokoh[i]["jari"].langkah(dt, s, s, Settings.grafis == 0 and not Settings.pc)
 
 func _vs() -> Vector2:
 	return get_viewport().get_visible_rect().size

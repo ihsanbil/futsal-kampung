@@ -10,6 +10,16 @@ static var _foto := {}         # kunci dandanan -> ImageTexture
 static var _antre := {}        # kunci yang sedang dipotret
 static var _jalan := 0
 
+## HP lemah memotret wajah satu per satu. Tiga model penuh sekaligus
+## di tab Wajah membuat pemain utama hilang dan menu tersendat.
+static func batas_jalan() -> int:
+	if Settings.pc or Settings.grafis >= 2:
+		return 3
+	return 1 if Settings.grafis == 0 else 2
+
+static func ukuran() -> int:
+	return 128 if not Settings.pc and Settings.grafis == 0 else L
+
 var gambar: Texture2D
 var latar := Color("3f8fc4")
 var bulat := true
@@ -38,14 +48,14 @@ func _process(_dt: float) -> void:
 static func _potret(kunci: String, w: Dictionary, benih: int, rapat := false) -> void:
 	var pohon := Engine.get_main_loop() as SceneTree
 	var akar := pohon.root
-	while _jalan >= 3:             # bergantian, supaya layar berisi banyak wajah tidak tersendat
+	while _jalan >= batas_jalan():      # bergantian, supaya layar berisi banyak wajah tidak tersendat
 		await pohon.process_frame
 	_jalan += 1
 	var vp := SubViewport.new()
-	vp.size = Vector2i(L, L)
+	vp.size = Vector2i(ukuran(), ukuran())
 	vp.own_world_3d = true
 	vp.transparent_bg = true
-	vp.msaa_3d = Lancar.msaa()
+	vp.msaa_3d = Lancar.msaa_menu()
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR

@@ -1,14 +1,13 @@
-FUTSAL 27 versi resmi 1.1.0 untuk Android dan PC Windows.
+FUTSAL 27 versi resmi 1.1.1 untuk Android dan PC Windows.
 
 Unduh APK untuk Android atau berkas Windows di bawah. Bisa langsung menimpa versi lama, progres tetap ada. Siapkan ruang kosong 600 MB.
 
-Yang baru:
-- Mode Offline dan Mode Online. Online wajib masuk akun, email asli terverifikasi, username bebas boleh nama sendiri.
-- Buat tim dan buat pemain di awal, sesudah itu langsung main.
-- Online: Seru-seruan santai lintas PC dan HP, Ranked menu sendiri sesama platform, leaderboard HP dan PC, musim ranked, turnamen online, misi harian online, Event, dan Gacha koin hasil main.
-- Chat global, chat teman, undang teman, aturan chat, lapor dan blokir.
-- Pengumuman dan wajib update terhubung web haqstudio.my.id.
-- Beranda berkelompok Main, Online, Tim, Toko. Bantuan, aksesibilitas, bahasa Indonesia dan English untuk menu utama.
-- Perbaikan pemain: bintang misi, kiper bola lambung, nama tim dan atur tombol mudah ditemukan, decit sepatu, lewati adegan masuk mendarat rapi di kickoff.
+Yang diperbaiki dan ditambah sejak 1.1.0:
+- Alur lebih rapi: baru daftar langsung setup tim dan pemain dulu, sesudah itu home. Online sudah login auto save ke server tanpa modal save yang mengganggu.
+- Semua perangkat bisa main: grafis menyesuaikan kemampuan HP masing masing, HP bagus kualitas bagus, HP standar kualitas biasa tapi lancar. Pergerakan pemain lebih smooth, frame pacing dan fisika diperbaiki untuk HP lemah.
+- Tampilan dirapikan menyeluruh: ikon unik per makna, target sentuh minimal 44, tombol kembali Android menutup modal dan chat dulu, Kurangi gerak dan huruf besar berlaku semua layar.
+- Online diperkuat: antre Seru-seruan dan Ranked tidak lagi terkunci, satu akun satu kehadiran, skor ranked wajib sepakat dua pemain, anti win trading lawan sama, turnamen online bagan otomatis sampai juara dengan lapor hasil dari game, snapshot hadiah musim.
+- Keamanan akun dan chat: username menyamar admin ditolak, saringan chat lebih kuat, save per akun tidak bocor antar akun, klaim hadiah dan gacha tidak bisa dobel, moderasi bisu dan buka bisu dari panel.
+- Panel admin dan web haqstudio.my.id dirapikan, pengumuman dan update terhubung panel.
 
 Untuk main online dan mabar, kedua perangkat harus memakai versi yang sama.

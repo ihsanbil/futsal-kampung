@@ -6,7 +6,7 @@ Futsal 3D 5 lawan 5 untuk HP dan tablet Android, sekarang juga di PC Windows. Mu
 
 | Versi | Untuk | Unduh |
 | --- | --- | --- |
-| Resmi 1.1.0 | Android dan Windows 10/11 | **[APK dan Windows](https://github.com/ihsanbil/futsal-kampung/releases/latest)** |
+| Resmi 1.1.1 | Android dan Windows 10/11 | **[APK dan Windows](https://github.com/ihsanbil/futsal-kampung/releases/latest)** |
 
 Web resmi: **[haqstudio.my.id](https://haqstudio.my.id)**
 

@@ -33,7 +33,8 @@
     : /^mode-/.test(k) ? `Mode ${asal}` : /^langkah-(\d)$/.test(k) ? `Langkah ${k.slice(-1)}` : /^tempat-/.test(k) ? `Lapangan ${k.slice(-1)}`
     : /-judul$/.test(k) ? 'Judul' : /-isi$/.test(k) ? 'Keterangan' : /-(minimal|lancar)$/.test(k) ? k.replace('ram', 'RAM').replace(/^\w/, (h) => h.toUpperCase()).replace('-', ' ') : k);
 
-  let data = null, asli = null, kini = null, teksAsal = [], tab = 'ringkasan', bingkai = null, terbuka = new Set(), balas = null, game = null, gameGalat = '';
+  let data = null, asli = null, kini = null, teksAsal = [], tab = 'ringkasan', bingkai = null, terbuka = new Set(), balas = null, game = null, gameGalat = '', laporanGalat = '';
+  let tambah = { nama: '', jumlah: '' };   // isian donasi langsung, jangan hilang saat panel disegarkan kabar baru
 
   // --- kabar singkat dan panggilan ke server
   let jam;
@@ -106,7 +107,7 @@
     // tertinggal di DOM tersembunyi, dan tab Game jangan menampilkan data
     // sesi lama sesudah masuk lagi.
     $('#isi').innerHTML = '';
-    game = null; gameGalat = ''; balas = null; terbuka.clear();
+    game = null; gameGalat = ''; laporanGalat = ''; balas = null; tambah = { nama: '', jumlah: '' }; terbuka.clear();
     bingkai?.remove(); bingkai = null; tutupIntip();
     tampilMasuk();
   };
@@ -117,7 +118,7 @@
   const muatTeks = async () => {
     if (teksAsal.length) return true;
     try {
-      const r = await fetch('/');
+      const r = await fetch('/', { signal: AbortSignal.timeout(10_000) });   // menggantung di sini membuat panel macet di form masuk
       if (!r.ok) return false;
       const h = new DOMParser().parseFromString(await r.text(), 'text/html');
       const sudah = new Set();
@@ -185,8 +186,11 @@
   const dengarkan = () => {
     if (kabel || !data || $('#panel').hidden) return;
     kabel = new WebSocket(location.origin.replace(/^http/, 'ws') + '/api/langsung');
-    kabel.onmessage = (e) => { if (e.data === 'pong') return; try { if (JSON.parse(e.data).jenis === 'awal') return; } catch { return; } clearTimeout(jamSegar); jamSegar = setTimeout(segarkan, 400); };
-    kabel.onclose = () => { kabel = null; setTimeout(() => { if (data && !$('#panel').hidden) { segarkan(); dengarkan(); } }, 5000); };
+    const ini = kabel;
+    ini.onmessage = (e) => { if (e.data === 'pong') return; try { if (JSON.parse(e.data).jenis === 'awal') return; } catch { return; } clearTimeout(jamSegar); jamSegar = setTimeout(segarkan, 400); };
+    // penutup sambungan lama (mis. sesudah keluar-masuk cepat) tidak
+    // boleh membuang rujukan sambungan baru dan membuka yang kedua
+    ini.onclose = () => { if (kabel !== ini) return; kabel = null; setTimeout(() => { if (data && !$('#panel').hidden) { segarkan(); dengarkan(); } }, 5000); };
   };
   setInterval(() => { if (kabel?.readyState === 1) kabel.send('ping'); }, 45_000);
   $('#isi').addEventListener('focusout', () => setTimeout(() => { if (tertunda && !sedangMengetik()) { tertunda = false; if (['ringkasan', 'donatur', 'komentar'].includes(tab)) gambar(); } }, 150));
@@ -242,6 +246,7 @@
   $('#isi').addEventListener('input', (e) => {
     const t = e.target;
     if (t.id === 'f-balas') { balas.isi = t.value; return; }
+    if (t.id === 't-nama') tambah.nama = t.value;
     if (t.dataset.isi) {
       tulis(t.dataset.isi, t.type === 'checkbox' ? t.checked : t.dataset.jenis === 'number' ? Number(t.value) : t.value);
       const s = $(`[data-salah="${t.dataset.isi}"]`);
@@ -254,6 +259,7 @@
     } else if (t.dataset.rp !== undefined) {
       const n = Number(t.value.replace(/\D/g, '')) || 0;
       t.value = n ? n.toLocaleString('id-ID') : '';
+      if (t.id === 't-jumlah') tambah.jumlah = t.value;
       if (t.closest('.jumlah')) kini.donasi.jumlah = $$('.jumlah input').map((x) => Number(x.value.replace(/\D/g, '')) || 0).filter(Boolean);
     } else return;
     cekSimpan();
@@ -318,8 +324,8 @@
     donatur() {
       const l = data.donasi;   // server mengirim terbaru dulu, per halaman
       return `<section><h1>Donatur</h1>
-          <form class="tambah" id="tambah"><label for="t-nama">Donasi yang diterima langsung</label><input id="t-nama" maxlength="24" placeholder="Nama" autocomplete="off" required>
-            <input id="t-jumlah" aria-label="Jumlah" data-rp inputmode="numeric" placeholder="Rp" required>
+          <form class="tambah" id="tambah"><label for="t-nama">Donasi yang diterima langsung</label><input id="t-nama" maxlength="24" placeholder="Nama" autocomplete="off" required value="${aman(tambah.nama)}">
+            <input id="t-jumlah" aria-label="Jumlah" data-rp inputmode="numeric" placeholder="Rp" required value="${aman(tambah.jumlah)}">
             <button class="alat" aria-label="Tambah" title="Tambah">${ikon('plus')}</button></form>
           ${l.length ? `<ul class="donatur">${l.map((d) => `<li class="${d.sembunyi ? 'tertutup' : ''}" data-id="${aman(d.id)}"><span class="nama"><b>${aman(d.nama)}</b><small>${new Date(d.waktu).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}${d.langsung ? ', langsung' : ', Saweria'}</small></span><span class="rp">${rupiah(d.jumlah)}</span>
             <span class="aksi"><button class="alat" data-aksi="nama" aria-label="Ganti nama ${aman(d.nama)}" title="Ganti nama">${ikon('pencil-simple')}</button><button class="alat" data-aksi="sembunyi" aria-label="${d.sembunyi ? 'Tampilkan' : 'Sembunyikan'} ${aman(d.nama)}" title="${d.sembunyi ? 'Tampilkan' : 'Sembunyikan'}">${d.sembunyi ? ikon('eye-slash') : ikon('eye')}</button>${d.langsung ? `<button class="alat" data-aksi="hapus" aria-label="Hapus ${aman(d.nama)}" title="Hapus">${ikon('trash')}</button>` : ''}</span></li>`).join('')}</ul>`
@@ -369,7 +375,7 @@
         <li>${ikon('user')}<b>${game.akun}</b><span>akun terdaftar</span></li></ul>
         <button class="utama" data-game="segar">Segarkan</button>
         <h2>Leaderboard</h2>${papan('HP', game.papanMobile)}${papan('PC', game.papanPc)}
-        <h2>Laporan chat</h2>${game.laporan.length ? `<ul>${game.laporan.map((r) => `<li><b>${aman(r.pelapor)}</b> melaporkan <b>${aman(r.terlapor)}</b>: ${aman(r.teks)} <small>${aman(r.ruang)} ${tanggal(r.waktu)}</small> ${r.dibisuSampai && r.dibisuSampai > Date.now() ? `<small>Dibisu sampai ${tanggal(r.dibisuSampai)}</small> <button data-game="buka-bisu" data-nama="${aman(r.terlapor)}">Buka bisu</button>` : `<button data-game="bisu" data-nama="${aman(r.terlapor)}">Bisu 24 jam</button>`}</li>`).join('')}</ul>` : '<p>Belum ada laporan.</p>'}
+        <h2>Laporan chat</h2>${laporanGalat ? `<p class="salah" role="alert">${aman(laporanGalat)}</p>` : ''}${game.laporan.length ? `<ul>${game.laporan.map((r) => `<li><b>${aman(r.pelapor)}</b> melaporkan <b>${aman(r.terlapor)}</b>: ${aman(r.teks)} <small>${aman(r.ruang)} ${tanggal(r.waktu)}</small> ${r.dibisuSampai && r.dibisuSampai > Date.now() ? `<small>Dibisu sampai ${tanggal(r.dibisuSampai)}</small> <button data-game="buka-bisu" data-nama="${aman(r.terlapor)}">Buka bisu</button>` : `<button data-game="bisu" data-nama="${aman(r.terlapor)}">Bisu 24 jam</button>`}</li>`).join('')}</ul>` : '<p>Belum ada laporan.</p>'}
         <h2>Musim ranked</h2><form id="game-musim"><div class="kolom"><label for="gm-nama">Nama musim</label><input id="gm-nama" maxlength="60" required value="${aman(game.musim.nama)}"></div>
         <div class="kolom"><label for="gm-mulai">Mulai</label><input id="gm-mulai" type="datetime-local" required value="${waktuLokal(game.musim.mulai)}"></div>
         <div class="kolom"><label for="gm-selesai">Selesai</label><input id="gm-selesai" type="datetime-local" required value="${waktuLokal(game.musim.selesai)}"></div>
@@ -452,7 +458,7 @@
   const muatGame = async () => {
     const [r, laporan] = await Promise.all([panggil('/game/overview'), panggil('/game/reports')]);
     if (!data || $('#panel').hidden) return;   // keluar selagi menunggu: jangan gambar lagi
-    if (r.ok) { game = { ...r, laporan: laporan.ok ? (laporan.laporan ?? laporan.reports ?? []) : [] }; gameGalat = ''; }
+    if (r.ok) { game = { ...r, laporan: laporan.ok ? (laporan.laporan ?? laporan.reports ?? []) : (game?.laporan ?? []) }; gameGalat = ''; laporanGalat = laporan.ok ? '' : 'Laporan chat belum termuat dari server game. Yang tampil di bawah bisa jadi bukan yang terbaru.'; }
     else { game = null; gameGalat = r.pesan || 'Kendali game belum tersambung.'; }
     if (tab === 'game') gambar();
   };
@@ -466,9 +472,10 @@
   $('#isi').addEventListener('toggle', (e) => { const d = e.target; if (d.dataset?.id && d.tagName === 'DETAILS') { if (d.open) { terbuka.add(d.dataset.id); kirim({ ke: d.dataset.ke }); } else terbuka.delete(d.dataset.id); } }, true);
 
   // --- tombol di dalam layar
-  const urus = async (perintah, kata) => {
+  const urus = async (perintah, kata, berhasil) => {
     const r = await panggil('/donatur', 'POST', perintah);
     if (!r.ok) { if (r.sebab !== 'masuk') kabar(r.pesan, true); return; }
+    berhasil?.();
     gabungDonasi(r, perintah);
     data.papan = r.papan;
     gambar();
@@ -594,7 +601,7 @@
       const r = await panggil('/game/missions', 'POST', { misi });
       kabar(r.ok ? 'Misi tersimpan' : r.pesan, !r.ok); if (r.ok) muatGame();
     }
-    if (e.target.id === 'tambah') await urus({ aksi: 'tambah', nama: $('#t-nama').value, jumlah: Number($('#t-jumlah').value.replace(/\D/g, '')) }, 'Tercatat di papan');
+    if (e.target.id === 'tambah') await urus({ aksi: 'tambah', nama: $('#t-nama').value, jumlah: Number($('#t-jumlah').value.replace(/\D/g, '')) }, 'Tercatat di papan', () => { tambah = { nama: '', jumlah: '' }; });
     if (e.target.id === 'balas') await urusKomentar({ aksi: 'balas', id: balas.id, isi: balas.isi }, balas.isi.trim() ? 'Balasannya tayang' : 'Balasannya dihapus');
     if (e.target.id === 'kunci') {
       const r = await panggil('/kunci', 'PUT', { kunci: $('#f-kunci').value });

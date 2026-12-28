@@ -9,6 +9,8 @@ import http from "node:http";
 import { createApp } from "../src/server.js";
 import { FileStore } from "../src/store-file.js";
 import { CaptureMailer } from "../src/mailer.js";
+import { validUsername } from "../src/server.js";
+import { saringChat } from "../src/filter.js";
 
 const PIN = "84729163";
 let app, base, mailer, store;
@@ -153,4 +155,21 @@ test("undangan teman paralel tidak menembus batas pending penerima", async () =>
   }
   const daftar = await api("/v1/friends", { token: tokTarget });
   assert.equal(daftar.json.undanganMasuk.length, 1);
+});
+
+test("username ancaman, jual beli, curang, dan pindah aplikasi ditolak", () => {
+  // Username tampil di chat anak dan papan peringkat; kategori
+  // saringan yang ditahan di chat tidak boleh lolos sebagai nama.
+  for (const u of ["aku bunuh kamu", "jual akun murah", "pakai cheat",
+    "whatsapp123", "alamat rumahku", "tidak ada yang suka kamu"])
+    assert.equal(validUsername(u), false, u);
+  for (const u of ["Budi Santoso", "Wati", "Iga", "Raka Pratama"])
+    assert.equal(validUsername(u), true, u);
+});
+
+test("saringan menangkap kata kasar pendek berpemisah dan zero-width", () => {
+  for (const t of ["a s u", "b a b i", "t a i", "a\u200bsu", "b\u200ba\u200bb\u200bi"])
+    assert.equal(saringChat(t).ok, false, JSON.stringify(t));
+  for (const t of ["main bagus sekali", "coba bisa main", "ayo main lagi"])
+    assert.equal(saringChat(t).ok, true, t);
 });

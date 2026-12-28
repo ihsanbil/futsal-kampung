@@ -140,9 +140,11 @@ export function validUsername(u) {
   if (/^(62|0)?8\d{8,}$/.test(padat)) return false;
   if (/\.(com|id|net|org|io|gg|xyz|site|online|me|co|info|link|click)\b/i.test(nama)) return false;
   if (/\bwa\s*\d/i.test(nama)) return false;
-  const saring = saringChat(nama);
-  if (!saring.ok && ["kata_kasar", "dewasa", "sara", "menyamar"].includes(saring.alasan))
-    return false;
+  // Semua kategori yang ditahan di chat juga ditolak sebagai username:
+  // nama tampil di chat anak dan papan peringkat, jadi ancaman, jual
+  // beli akun, ajakan curang, data pribadi, perundungan, tautan,
+  // kontak, dan pindah aplikasi tidak boleh lolos lewat nama.
+  if (!saringChat(nama).ok) return false;
   return true;
 }
 export function validPin(pin) {

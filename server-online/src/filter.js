@@ -72,6 +72,9 @@ const HOMOGLYPH = { "а":"a","е":"e","о":"o","р":"p","с":"c","у":"y","х":"
 export function lipatUnicode(teks) {
   return String(teks).normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
+    // Karakter format tak terlihat (zero-width, penanda arah, soft
+    // hyphen) dibuang: "a<zwsp>su" terbaca "asu" oleh anak.
+    .replace(/[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g, "")
     .replace(/ı/g, "i").replace(/đ/g, "d").replace(/ł/g, "l")
     .replace(/ø/g, "o").replace(/æ/g, "ae").replace(/ß/g, "ss");
 }
@@ -120,7 +123,26 @@ function kenaDaftarKata(teks, daftar) {
   for (const kasar of daftar) {
     if (kasar.length >= 5 && gabung.includes(kasar)) return true;
   }
-  return false;
+  // Kata kasar pendek berpemisah: "a s u", "ba bi", "t a i". Rangkaian
+  // token sangat pendek yang berurutan digabung dan dicocokkan persis,
+  // supaya gabungan lintas kata biasa ("coba bisa") tidak ikut kena.
+  let rangkaian = [];
+  const periksaRangkaian = () => {
+    if (rangkaian.length < 2) return false;
+    const gabungRangkaian = rangkaian.join("");
+    for (const kasar of daftar) {
+      if (gabungRangkaian === kasar) return true;
+      if (rangkaian.every((k) => k.length === 1) && kasar.length >= 4 &&
+          gabungRangkaian.startsWith(kasar)) return true;
+    }
+    return false;
+  };
+  for (const k of kata) {
+    if (k.length <= 2) { rangkaian.push(k); continue; }
+    if (periksaRangkaian()) return true;
+    rangkaian = [];
+  }
+  return periksaRangkaian();
 }
 
 function kenaFrasa(teks, daftar) {

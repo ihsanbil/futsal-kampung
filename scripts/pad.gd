@@ -116,6 +116,12 @@ func _ketik(e: InputEventKey) -> void:
 func lepas() -> void:
 	_mati()
 
+## Nomor stik yang sedang dipakai, -1 kalau belum ada. Layar yang membaca
+## sumbu stik langsung harus memakai nomor ini, bukan selalu 0: stik bisa
+## jadi alat kedua (mis. sensor sidik jari terbaca alat pertama di HP).
+func alat() -> int:
+	return _alat
+
 ## alat -1: stik yang sedang dipakai. Halus motor kecil, berat motor besar, 0 sampai 1. Hanya di komputer.
 func getar(alat: int, halus: float, berat: float, lama: float) -> void:
 	if not PC.aktif or not Settings.getar_pad or alat < 0 and not aktif:

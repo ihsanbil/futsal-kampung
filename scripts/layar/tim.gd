@@ -58,8 +58,8 @@ func _berdiri(r: int, kiri: float, kanan: float, t: Dictionary) -> void:
 
 func _process(dt: float) -> void:
 	super(dt)
-	if app != null and Pad.aktif:
-		var x := Input.get_joy_axis(0, JOY_AXIS_RIGHT_X)
+	if app != null and Pad.aktif and Pad.alat() >= 0:
+		var x := Input.get_joy_axis(Pad.alat(), JOY_AXIS_RIGHT_X)
 		if absf(x) > 0.25:
 			app._putar += x * dt * 3.0
 

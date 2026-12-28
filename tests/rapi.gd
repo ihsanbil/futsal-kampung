@@ -115,6 +115,12 @@ func _ready() -> void:
 	lihat.queue_free()
 	ikon_lepas.queue_free()
 
+	# Stik yang sedang dipakai belum tentu alat 0; layar Tim memutar pemain
+	# dari sumbu stik kanan alat yang aktif ini.
+	Pad._alat = 3
+	_cek(Pad.alat() == 3, "Pad.alat tidak melaporkan stik aktif")
+	Pad._alat = -1
+
 	# Tombol berikon yang dibebaskan sebelum panggilan tertunda ikonnya
 	# jalan tidak boleh galat alignment Nil (penyebab CI Bangun APK gagal).
 	var tombol_sementara = UI.button("Main", UI.KUNYIT, Vector2(200, 56), 20)

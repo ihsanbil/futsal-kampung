@@ -215,3 +215,24 @@ test("unduh data ke email dan ganti username sekali per 30 hari", async () => {
     body: { username: "anjing_keren" } });
   assert.equal(r.status, 400, "saringan kata kasar berlaku");
 });
+
+test("akun lama username kini terlarang tetap bisa masuk dan profilnya dimuat", async () => {
+  // Akun dibuat sebelum aturan menyamar diperketat, mis. haqstudioid.
+  // Lookup akun yang sudah ada tidak boleh divalidasi ulang dengan
+  // aturan pendaftaran, kalau tidak profilnya 404 pemain_tidak_ditemukan.
+  const lama = app.store.data.accounts[0];
+  await app.store.createAccount({ id: "akun-lama-uji", username: "haqstudioid",
+    email: "lama@uji.example", emailVerified: true, pinHash: lama.pinHash,
+    createdAt: Date.now() });
+  const masuk = await api("/v1/auth/login", { method: "POST",
+    body: { username: "haqstudioid", pin: PIN, platform: "mobile" } });
+  assert.equal(masuk.status, 200);
+  const profil = await api("/v1/profile/haqstudioid",
+    { token: masuk.json.sessionToken });
+  assert.equal(profil.status, 200);
+  assert.equal(profil.json.username, "haqstudioid");
+  // Pendaftaran baru dengan nama menyamar tetap ditolak.
+  const daftarBaru = await api("/v1/auth/register", { method: "POST",
+    body: { username: "haqstudio99", email: "baru@uji.example", pin: PIN } });
+  assert.equal(daftarBaru.status, 400);
+});

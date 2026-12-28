@@ -1167,7 +1167,7 @@ export async function createApp(overrides = {}) {
       if (method === "POST" && path === "/v1/auth/verify") {
         const b = await readBody(req, 4096);
         const username = bersihUsername(b.username);
-        const account = validUsername(username) ? await store.getAccountByUsername(username) : null;
+        const account = username ? await store.getAccountByUsername(username) : null;
         const result = await checkCode(req, account && !account.emailVerified ? account : null, "verify", b.code);
         if (result === "blocked") return fail(res, 429, "terlalu_banyak_percobaan");
         if (result !== "ok") return fail(res, 401, "kode_tidak_sah");
@@ -1184,7 +1184,7 @@ export async function createApp(overrides = {}) {
       if (method === "POST" && path === "/v1/auth/resend-verification") {
         const b = await readBody(req, 4096);
         const username = bersihUsername(b.username);
-        const account = validUsername(username) ? await store.getAccountByUsername(username) : null;
+        const account = username ? await store.getAccountByUsername(username) : null;
         // Jawaban selalu sama, ada akunnya atau tidak.
         if (account && !account.emailVerified && resendBoleh(account.id, "verify") &&
             suratIpBoleh(req)) {
@@ -1252,7 +1252,7 @@ export async function createApp(overrides = {}) {
           releaseFailure(acctKey);
           return fail(res, 429, "terlalu_banyak_percobaan");
         }
-        const account = validUsername(username) ? await store.getAccountByUsername(username) : null;
+        const account = username ? await store.getAccountByUsername(username) : null;
         const ok = typeof b.pin === "string" && (await verifyPin(b.pin, account?.pinHash));
         if (!account || !ok) {
           // Jeda bertambah sesudah gagal: 250, 500, 1000, 2000, maks 4000 ms.
@@ -1300,7 +1300,7 @@ export async function createApp(overrides = {}) {
         }
         const b = await readBody(req, 4096);
         const username = bersihUsername(b.username);
-        const target = validUsername(username) ? await store.getAccountByUsername(username) : null;
+        const target = username ? await store.getAccountByUsername(username) : null;
         if (!target) return fail(res, 404, "akun_tidak_ditemukan");
         if (method === "POST" && path === "/v1/admin/mute") {
           const menit = Number.isInteger(b.menit) ? Math.min(Math.max(b.menit, 1), 10080) : 60;
@@ -1476,7 +1476,7 @@ export async function createApp(overrides = {}) {
       if (method === "POST" && (path === "/v1/chat/block" || path === "/v1/chat/unblock")) {
         const b = await readBody(req, 4096);
         const username = bersihUsername(b.username);
-        const target = validUsername(username) ? await store.getAccountByUsername(username) : null;
+        const target = username ? await store.getAccountByUsername(username) : null;
         // Jawaban sama ada akunnya ada atau tidak, supaya blokir tidak
         // bisa dipakai memanen username terdaftar.
         if (target && target.id !== account.id) {
@@ -1508,7 +1508,7 @@ export async function createApp(overrides = {}) {
         if (failureBlocked(kunci, cfg.friendRequestMaxPerHour))
           return fail(res, 429, "terlalu_banyak_percobaan");
         bumpFailure(kunci, cfg.friendRequestMaxPerHour, 3600 * 1000);
-        const target = validUsername(username) ? await store.getAccountByUsername(username) : null;
+        const target = username ? await store.getAccountByUsername(username) : null;
         // Galat sama untuk username tidak ada, belum terverifikasi,
         // dinonaktifkan, dan memblokir atau diblokir: tidak membocorkan
         // mana yang terjadi.
@@ -1548,7 +1548,7 @@ export async function createApp(overrides = {}) {
       if (method === "POST" && path === "/v1/friends/respond") {
         const b = await readBody(req, 4096);
         const username = bersihUsername(b.username);
-        const target = validUsername(username) ? await store.getAccountByUsername(username) : null;
+        const target = username ? await store.getAccountByUsername(username) : null;
         const lama = target ? await store.getFriendship(account.id, target.id) : null;
         if (!target || !lama || lama.status !== "pending" || lama.requestedBy !== target.id)
           return fail(res, 404, "undangan_tidak_ditemukan");
@@ -1571,7 +1571,7 @@ export async function createApp(overrides = {}) {
       if (method === "POST" && path === "/v1/friends/remove") {
         const b = await readBody(req, 4096);
         const username = bersihUsername(b.username);
-        const target = validUsername(username) ? await store.getAccountByUsername(username) : null;
+        const target = username ? await store.getAccountByUsername(username) : null;
         if (target && target.id !== account.id) {
           await store.deleteFriendship(account.id, target.id);
           putusSisaHubungan(account.id, target.id);
@@ -1590,7 +1590,7 @@ export async function createApp(overrides = {}) {
         bumpFailure(kunciUndang, 30, 3600 * 1000);
         const b = await readBody(req, 4096);
         const username = bersihUsername(b.username);
-        const target = validUsername(username) ? await store.getAccountByUsername(username) : null;
+        const target = username ? await store.getAccountByUsername(username) : null;
         if (!target || !(await hubunganTeman(account.id, target.id)) ||
             (await diblokirSalahSatu(account.id, target.id)))
           return fail(res, 403, "bukan_teman");

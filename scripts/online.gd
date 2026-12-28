@@ -290,6 +290,8 @@ static func pesan_galat(kode: String) -> String:
 			return "Turnamen itu sudah selesai."
 		"surat_gagal":
 			return "Surat belum bisa dikirim. Coba lagi sebentar lagi."
+		"pemain_tidak_ditemukan", "akun_tidak_ditemukan":
+			return "Profil pemain itu tidak ditemukan. Mungkin username-nya sudah berganti atau akunnya belum terverifikasi."
 		"save_tidak_sah":
 			return "Save ditolak server, misalnya koin naik terlalu besar dalam satu kiriman. Save di HP ini tetap aman dan tidak hilang."
 	return "Ada yang gagal di server. Coba lagi sebentar lagi."

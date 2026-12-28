@@ -133,7 +133,9 @@ func kepala(judul: String, sub := "", kanan: Control = null, ke := "beranda") ->
 		kanan = koin()
 	add_child(kanan)
 	kanan.reset_size()
-	kanan.position = Vector2(w - TEPI - kanan.get_combined_minimum_size().x, 24)
+	# Panel koin digeser dari pojok kanan atas: indikator lokasi sistem
+	# Android (pil hijau) tampil di pojok itu dan menimpa koin.
+	kanan.position = Vector2(w - TEPI - 72.0 - kanan.get_combined_minimum_size().x, 24)
 
 func koin() -> Control:
 	var p := PanelContainer.new()

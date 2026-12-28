@@ -417,7 +417,7 @@ async function tanganiFiturDalam(ctx, req, res, url) {
     }
     if (method === "POST" && path === "/v1/admin/game/reward") {
       const username = bersihUsername(teks(b.username, 30));
-      const target = validUsername(username) ? await store.getAccountByUsername(username) : null;
+      const target = username ? await store.getAccountByUsername(username) : null;
       if (!target || !target.emailVerified) return fail(res, 404, "pemain_tidak_ditemukan");
       const hadiah = { id: idBaru(), judul: teks(b.judul, 60) || "Hadiah dari HAQ Studio",
         isi: teks(b.isi, 300), koin: angka(b.koin, 0, 100000),
@@ -458,7 +458,7 @@ async function tanganiFiturDalam(ctx, req, res, url) {
     let mentah = "";
     try { mentah = decodeURIComponent(path.slice(12)); } catch { /* persen rusak */ }
     const username = bersihUsername(mentah);
-    const target = validUsername(username) ? await store.getAccountByUsername(username) : null;
+    const target = username ? await store.getAccountByUsername(username) : null;
     if (!target || !target.emailVerified || target.disabled)
       return fail(res, 404, "pemain_tidak_ditemukan");
     return send(res, 200, { ok: true, username: target.username,

@@ -1148,14 +1148,17 @@ export async function createApp(overrides = {}) {
         tutupChatAkun(account.id);
         await tutupRuangAkun(account.id);
         keluarkanDariAntrean(account.id);
-        clearFailures("acct:" + sha256(account.username).slice(0, 32));
+        clearFailures("acct:" + sha256(account.username.toLowerCase()).slice(0, 32));
         return send(res, 200, { username: account.username, ...(await newSession(account.id, b.platform, req)) });
       }
 
       if (method === "POST" && path === "/v1/auth/login") {
         const b = await readBody(req, 4096);
         const username = bersihUsername(b.username);
-        const acctKey = "acct:" + sha256(username).slice(0, 32);
+        // Pencarian akun tidak peka huruf besar kecil, jadi kunci
+        // batas per akun wajib dinormalkan sama: tanpa ini variasi
+        // huruf username yang sama mendapat jatah gagal baru terus.
+        const acctKey = "acct:" + sha256(username.toLowerCase()).slice(0, 32);
         if (!reserveFailure(acctKey, cfg.loginMaxFailures, cfg.loginWindowMs))
           return fail(res, 429, "terlalu_banyak_percobaan");
         if (!reserveFailure(ipKey(req), cfg.loginMaxFailuresIp, cfg.loginWindowMs)) {
@@ -1659,8 +1662,9 @@ export async function createApp(overrides = {}) {
           : { peringkat: null, username: account.username, ...profil, saya: true };
         return send(res, 200, { ok: true, platform: plat, papan, saya });
       }
-      // Hasil ranked: dua pemain wajib melaporkan pemenang yang sama,
-      // baru poin berubah sekali. Laporan beda tidak mengubah apa pun.
+      // Hasil ranked: dua pemain wajib melaporkan pemenang dan skor
+      // yang sama, baru poin berubah sekali. Laporan beda tidak
+      // mengubah apa pun.
       if (method === "POST" && path === "/v1/ranked/result") {
         const b = await readBody(req, 4096);
         const info = typeof b.code === "string" ? rankedReports.get(b.code) : null;
@@ -1689,19 +1693,23 @@ export async function createApp(overrides = {}) {
           : skorSaya > skorLawan ? account.id
           : info.pemain.find((id) => id !== account.id);
         if (pemenangSkor !== pemenangId) return fail(res, 400, "skor_tidak_sesuai");
-        {
-          const idx = info.pemain.indexOf(account.id);
-          info.skor = idx === 0 ? [skorSaya, skorLawan] : [skorLawan, skorSaya];
-        }
-        info.laporan.set(account.id, pemenangId);
+        const idx = info.pemain.indexOf(account.id);
+        const skor = idx === 0 ? [skorSaya, skorLawan] : [skorLawan, skorSaya];
+        info.laporan.set(account.id, { pemenangId, skor });
         const nilai = [...info.laporan.values()];
         if (info.laporan.size < 2)
           return send(res, 200, { ok: true, status: "menunggu_lawan" });
-        if (nilai[0] !== nilai[1]) {
+        // Pemenang dan skornya wajib sama sama disepakati, seperti
+        // hasil seru-seruan: skor yang beda tidak boleh dicatat dari
+        // angka pelapor terakhir, karena skor itu masuk riwayat,
+        // statistik gol, misi, dan progres event.
+        if (nilai[0].pemenangId !== nilai[1].pemenangId ||
+            nilai[0].skor.join("-") !== nilai[1].skor.join("-")) {
           info.laporan.clear();
           return fail(res, 409, "hasil_beda");
         }
-        await terapkanHasilRanked(b.code, nilai[0]);
+        info.skor = nilai[0].skor;
+        await terapkanHasilRanked(b.code, nilai[0].pemenangId);
         return send(res, 200, { ok: true, status: "dicatat",
           ...(await profilRanked(account.id, auth.platform)) });
       }
@@ -1844,6 +1852,7 @@ export async function createApp(overrides = {}) {
       // pernah masuk URL. Hanya akun email terverifikasi yang sudah
       // masuk dan tidak dinonaktifkan yang bisa menulis atau membaca.
       let saya = null;
+      let authBerjalan = false;
       let batalKedaluwarsaChat = null;
       let terakhir = Date.now();
       let emberChat = 20, emberPada = Date.now();
@@ -1862,8 +1871,15 @@ export async function createApp(overrides = {}) {
         let msg;
         try { msg = JSON.parse(text); } catch { return conn.close(1003, "json tidak sah"); }
         if (!saya) {
+          // Frame kedua yang datang selagi auth pertama masih dicek
+          // ke database tidak boleh ikut auth: tanpa penanda sinkron
+          // ini koneksi yang sama masuk daftar chat dua kali, pesan
+          // global diterimanya dobel, dan satu entri bocor selamanya
+          // sesudah koneksi tutup sehingga akun tampak online terus.
+          if (authBerjalan) return;
           if (msg.type !== "auth" || typeof msg.sessionToken !== "string")
             return conn.close(1008, "auth dulu");
+          authBerjalan = true;
           const sesi = await store.getSession(sha256(msg.sessionToken));
           const akun = sesi && sesi.expiresAt >= Date.now()
             ? await store.getAccountById(sesi.accountId) : null;
@@ -1884,6 +1900,7 @@ export async function createApp(overrides = {}) {
           kabariStatusTeman(akun, true, saya.platform);
           return;
         }
+        if (msg.type === "auth") return; // auth ulang di koneksi yang sama diabaikan
         if (msg.type === "ping") return conn.sendText(JSON.stringify({ type: "pong" }));
         if (msg.type === "riwayat_teman") {
           const ke = bersihUsername(msg.username);

@@ -256,53 +256,9 @@ func _awal_online() -> void:
 
 ## Antre dua mode yang terpisah. Seru-seruan boleh lintas platform,
 ## ranked hanya sesama platform dan server yang menjaga aturannya.
+## Lingkarannya di app.antre_online supaya awet saat layar dibangun ulang.
 func _antre_mode(mode: String) -> void:
-	var m: Dictionary = app._mabar
-	m["sibuk"] = true
-	m["mode_online"] = mode
-	m["pesan"] = "Mencari lawan santai..." if mode == "seru" \
-		else "Mencari lawan ranked sesama %s..." % Online.nama_platform(Online.platform())
-	app.toast(String(m["pesan"]))
-	for coba in 40:
-		var r: Dictionary
-		if mode == "seru":
-			r = await Online.antre_seru() if coba == 0 else await Online.status_seru()
-		else:
-			r = await Online.antre_ranked() if coba == 0 else await Online.status_ranked()
-		if not is_instance_valid(self):
-			m["sibuk"] = false
-			return
-		if not r["ok"]:
-			m["sibuk"] = false
-			m["pesan"] = Online.pesan_galat(String(r["error"]))
-			ulang()
-			return
-		if String(r["data"].get("status", "")) == "berpasangan":
-			m["sibuk"] = false
-			var peran := "tuan" if String(r["data"].get("role", "")) == "host" else "tamu"
-			if Mabar.sambung_online(peran, String(r["data"].get("roomToken", "")),
-					Online.server, Online.token_sesi()):
-				m["kode"] = String(r["data"].get("code", ""))
-				m["chat"] = []
-				m["langkah"] = peran
-				m["pesan"] = ""
-				app.show_screen("mabar")
-				return
-			m["pesan"] = "Tidak bisa menyambung ke ruang online. Coba lagi."
-			ulang()
-			return
-		await get_tree().create_timer(2.0).timeout
-		if not is_instance_valid(self):
-			m["sibuk"] = false
-			return
-	m["sibuk"] = false
-	m["pesan"] = "Belum ada lawan santai. Coba lagi nanti atau buat ruang kode." if mode == "seru" \
-		else "Belum ada lawan ranked sesama %s. Coba lagi nanti atau main seru-seruan." % Online.nama_platform(Online.platform())
-	if mode == "seru":
-		await Online.keluar_antre_seru()
-	else:
-		await Online.keluar_antre_ranked()
-	ulang()
+	app.antre_online(mode)
 
 func _buat_online() -> void:
 	var m: Dictionary = app._mabar

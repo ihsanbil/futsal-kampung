@@ -71,10 +71,10 @@ var vs := {"jenis": "bebas", "cara": 0, "kiri": 0, "kanan": 1, "kit": [0, 0], "t
 var _semua_tim := []
 var susunan_pilih := 4
 var _last_cfg := {}
-var _mabar := {"langkah": "", "jenis": 0, "lapangan": 0, "alamat": "", "tab": 0, "kode": "", "pesan": "", "sibuk": false, "chat": []}
+var _mabar := {"langkah": "", "jenis": 0, "lapangan": 0, "alamat": "", "tab": 0, "kode": "", "pesan": "", "sibuk": false, "chat": [], "antre": "", "antre_gen": 0}
 ## Menu Ranked sendiri: papan per platform dan peringkatku dari server.
 var _pusat := {"contoh": false, "data": {}}
-var _ranked := {"platform": "", "papan": [], "saya": {}, "profil": {}, "pesan": "", "sibuk": false, "dimuat": false, "contoh": false}
+var _ranked := {"platform": "", "papan": [], "saya": {}, "profil": {}, "pesan": "", "sibuk": false, "dimuat": false, "contoh": false, "antre": "", "antre_gen": 0}
 ## Layar akun online: langkah formulir dan isian yang bukan rahasia. PIN tidak pernah disimpan di sini.
 var _akun := {"langkah": "masuk", "username": "", "email": "", "pesan": "", "galat": false, "sibuk": false, "kembali": "awal", "jaringan": ""}
 ## Pilihan cara main di awal: "" belum memilih, "offline" langsung
@@ -371,6 +371,87 @@ func pilih_online() -> void:
 	else:
 		buka_akun("awal")
 
+## Antre lawan online dipegang app, bukan layar: layar dibangun ulang
+## (putar HP, ubah ukuran jendela) tidak membunuh pencarian, dan pindah
+## layar membatalkannya lewat batal_antre supaya tidak ada antrean
+## hantu yang mempertemukan lawan dengan pemain yang sudah pergi.
+func antre_online(mode_antre: String) -> void:
+	var d: Dictionary = _ranked if mode_antre == "ranked" and _last_screen == "ranked" else _mabar
+	if String(d.get("antre", "")) != "":
+		return
+	d["antre"] = mode_antre
+	d["antre_gen"] = int(d.get("antre_gen", 0)) + 1
+	var gen := int(d["antre_gen"])
+	d["sibuk"] = true
+	if d == _mabar:
+		d["mode_online"] = mode_antre
+	d["pesan"] = "Mencari lawan santai..." if mode_antre == "seru" \
+		else "Mencari lawan ranked sesama %s..." % Online.nama_platform(Online.platform())
+	toast(String(d["pesan"]))
+	var layar_asal := _last_screen
+	for coba in 40:
+		var r: Dictionary
+		if mode_antre == "seru":
+			r = await Online.antre_seru() if coba == 0 else await Online.status_seru()
+		else:
+			r = await Online.antre_ranked() if coba == 0 else await Online.status_ranked()
+		if gen != int(d.get("antre_gen", 0)):
+			return      # sudah dibatalkan, antrean server ditinggalkan batal_antre
+		if not r["ok"]:
+			d["antre"] = ""
+			d["sibuk"] = false
+			d["pesan"] = Online.pesan_galat(String(r["error"]))
+			if _last_screen == layar_asal:
+				show_screen(layar_asal)
+			return
+		if String(r["data"].get("status", "")) == "berpasangan":
+			d["antre"] = ""
+			d["sibuk"] = false
+			var peran := "tuan" if String(r["data"].get("role", "")) == "host" else "tamu"
+			if Mabar.sambung_online(peran, String(r["data"].get("roomToken", "")),
+					Online.server, Online.token_sesi()):
+				_mabar["tab"] = 1
+				_mabar["mode_online"] = mode_antre
+				_mabar["kode"] = String(r["data"].get("code", ""))
+				_mabar["chat"] = []
+				_mabar["langkah"] = peran
+				_mabar["pesan"] = ""
+				d["pesan"] = ""
+				show_screen("mabar")
+				return
+			d["pesan"] = "Tidak bisa menyambung ke ruang online. Coba lagi."
+			if _last_screen == layar_asal:
+				show_screen(layar_asal)
+			return
+		await get_tree().create_timer(2.0).timeout
+		if gen != int(d.get("antre_gen", 0)):
+			return
+	d["antre"] = ""
+	d["sibuk"] = false
+	d["pesan"] = "Belum ada lawan santai. Coba lagi nanti atau buat ruang kode." if mode_antre == "seru" \
+		else "Belum ada lawan ranked sesama %s. Coba lagi nanti atau main seru-seruan." % Online.nama_platform(Online.platform())
+	if mode_antre == "seru":
+		await Online.keluar_antre_seru()
+	else:
+		await Online.keluar_antre_ranked()
+	if _last_screen == layar_asal:
+		show_screen(layar_asal)
+
+func batal_antre() -> void:
+	for d in [_mabar, _ranked]:
+		var mode_antre := String(d.get("antre", ""))
+		if mode_antre == "":
+			continue
+		d["antre"] = ""
+		d["antre_gen"] = int(d.get("antre_gen", 0)) + 1
+		d["sibuk"] = false
+		d["pesan"] = "Pencarian lawan dibatalkan."
+		if Online.sudah_masuk():
+			if mode_antre == "seru":
+				Online.keluar_antre_seru()
+			else:
+				Online.keluar_antre_ranked()
+
 func show_screen(n: String) -> void:
 	if mode == "online" and not Online.sudah_masuk() and n not in ["akun", "awal"]:
 		_akun["kembali"] = "awal"
@@ -383,6 +464,8 @@ func show_screen(n: String) -> void:
 		LAYAR["beranda"].kelompok = ""
 		Chat.tutup()
 	Chat.bilah_tampil(n == "beranda" and mode == "online")
+	if n not in ["mabar", "ranked"]:
+		batal_antre()      # pindah layar membatalkan pencarian lawan, antrean server ikut ditinggalkan
 	get_tree().paused = false
 	if n != "mabar":
 		_mabar["langkah"] = ""

@@ -139,6 +139,16 @@ func _tes_mode_awal() -> bool:
 	if _app._last_screen != "beranda" or _app._lapis_atas() != null:
 		_gagal("kembali tidak membatalkan modal tanya di beranda")
 		return false
+	# Pindah layar membatalkan antre lawan: tidak ada antrean hantu di
+	# server yang mempertemukan lawan dengan pemain yang sudah pergi.
+	_app._mabar["antre"] = "seru"
+	_app._mabar["sibuk"] = true
+	var gen_antre := int(_app._mabar["antre_gen"])
+	_app.show_screen("beranda")
+	if String(_app._mabar["antre"]) != "" or bool(_app._mabar["sibuk"]) \
+			or int(_app._mabar["antre_gen"]) != gen_antre + 1:
+		_gagal("pindah layar tidak membatalkan antre lawan")
+		return false
 	Data.awal_selesai = true      # onboarding barusan selesai, layar berikutnya tidak diarahkan ulang
 	print("TES: pilihan awal Offline langsung beranda, Online wajib masuk, sesi tersimpan langsung lanjut, pemain baru onboarding dulu")
 	return true

@@ -387,44 +387,7 @@ func _muat() -> void:
 	ulang()
 
 func _antre() -> void:
-	var r: Dictionary = app._ranked
-	r["sibuk"] = true
-	r["pesan"] = "Mencari lawan ranked sesama %s..." % Online.nama_platform(Online.platform())
-	app.toast(String(r["pesan"]))
-	for coba in 40:
-		var hasil := await Online.antre_ranked() if coba == 0 else await Online.status_ranked()
-		if not is_instance_valid(self):
-			r["sibuk"] = false
-			return
-		if not hasil["ok"]:
-			r["sibuk"] = false
-			r["pesan"] = Online.pesan_galat(String(hasil["error"]))
-			ulang()
-			return
-		if String(hasil["data"].get("status", "")) == "berpasangan":
-			r["sibuk"] = false
-			var peran := "tuan" if String(hasil["data"].get("role", "")) == "host" else "tamu"
-			if Mabar.sambung_online(peran, String(hasil["data"].get("roomToken", "")),
-					Online.server, Online.token_sesi()):
-				app._mabar["tab"] = 1
-				app._mabar["kode"] = String(hasil["data"].get("code", ""))
-				app._mabar["mode_online"] = "ranked"
-				app._mabar["chat"] = []
-				app._mabar["langkah"] = peran
-				app._mabar["pesan"] = ""
-				app.show_screen("mabar")
-				return
-			r["pesan"] = "Tidak bisa menyambung ke ruang online. Coba lagi."
-			ulang()
-			return
-		await get_tree().create_timer(2.0).timeout
-		if not is_instance_valid(self):
-			r["sibuk"] = false
-			return
-	r["sibuk"] = false
-	r["pesan"] = "Belum ada lawan ranked sesama %s. Coba lagi nanti atau main seru-seruan di Main bareng." % Online.nama_platform(Online.platform())
-	await Online.keluar_antre_ranked()
-	ulang()
+	app.antre_online("ranked")
 
 
 func _klaim_musim() -> void:

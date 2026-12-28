@@ -25,6 +25,16 @@ func _ready() -> void:
 	_cek(JagaSkrip.anjuran("Adreno 610", 3.0) == 0, "HP lemah RAM 3GB harus Rendah")
 	_cek(JagaSkrip.anjuran("Mali-G52", 4.0) == 0, "HP lemah Mali-G52 harus Rendah")
 	_cek(JagaSkrip.anjuran("Adreno 619", 6.0) == 1, "HP standar harus Sedang")
+	_cek(JagaSkrip.anjuran("Adreno 619", 4.0) == 0, "RAM 4 GB harus Rendah walau GPU standar")
+	_cek(Lancar.tangga_awal(4.0, 0, false) == 2, "RAM 4 GB mulai dua anak tangga hemat")
+	_cek(Lancar.tangga_awal(8.0, 0, false) == 0, "RAM besar mulai gambar penuh")
+	_cek(Lancar.tangga_awal(4.0, 0, true) == 0, "komputer tidak ikut tangga awal HP")
+	Settings.pilih_grafis(1)
+	_cek(Lancar.msaa(1) == Viewport.MSAA_DISABLED, "Sedang hemat 1 mematikan penghalus tepi")
+	# Lag berat turun dua anak tangga sekaligus, tidak menunggu belasan detik
+	var lag_berat := Lancar.new(get_viewport(), 1080.0)
+	lag_berat.nilai(1.0 / 30.0, 30.0)
+	_cek(lag_berat.langkah_ke >= 2, "lag 30 fps turun dua anak tangga (ke %d)" % lag_berat.langkah_ke)
 	_cek(JagaSkrip.anjuran("Adreno 730", 8.0) == 2, "HP bagus harus Tinggi")
 	print("  profil awal: lemah Rendah 720, standar Sedang 900, bagus Tinggi 1080")
 	# [nama, sisi pendek layar, ms prosesor, ms gambar pada 1080 baris, HP bisa mengukur kartu grafis]

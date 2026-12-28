@@ -14,6 +14,9 @@ const JANGKAU := 0.72       # paling jauh, ujung jari
 var m                       # match.gd
 var _bola_lalu := Vector3.ZERO
 var maju := [false, false]  # diminta orang yang memegang timnya: keluar menutup pembawa bola
+var power := [false, false] # powerplay: kiper ikut menyerang jadi pemain kelima
+var _power_cd := [0.0, 0.0] # jeda sesudah powerplay mati, supaya tidak nyala mati berulang
+var _power_cek := 0.0       # AI menilai keadaan powerplay berkala, bukan tiap tick
 var _t := [{}, {}]          # keadaan tiap kiper: tembakan mana yang sedang dibaca
 
 func _init(laga) -> void:
@@ -28,7 +31,61 @@ func _mutu(t: int) -> float:
 	var k: float = m.mutu(gk, "tahan") if gk != null else m.strength(t)
 	return clampf(k + (0.09 * m.latih("kiper") + (0.12 if m.jurus(0, "sarung") else 0.0) if t == 0 else 0.0), 0.0, 1.0)
 
+## Powerplay boleh dinyalakan hanya saat bola hidup, tim sedang menguasai
+## bola, dan bukan penalti atau bola mati. Mematikan selalu boleh.
+func boleh_power(t: int) -> bool:
+	return m.mode in ["laga", "santai"] and m.state == "play" and not m.sedang_penalti() \
+		and m.has_possession(t) and m.gk_of(t) != null and not m.ball.in_hands
+
+## Nyalakan atau matikan powerplay tim t. Mengembalikan keadaan barunya,
+## atau keadaan lama bila menyalakan belum boleh.
+func alih_power(t: int) -> bool:
+	if power[t]:
+		power[t] = false
+		_power_cd[t] = 4.0
+		return false
+	if not boleh_power(t):
+		return false
+	power[t] = true
+	return true
+
+## Titik dukung kiper powerplay: di belakang bola secukupnya, bergeser ke
+## sisi yang lebih kosong, paling jauh sedikit melewati garis tengah.
+## Tidak pernah menempel gawang lawan, jadi pulang masih sempat.
+func titik_power(t: int) -> Vector3:
+	var s: float = m.attack_sign(t)
+	var gx: float = -m.HX * s
+	var b: Vector3 = m.ball.global_position
+	var jarak := clampf((b.x - gx) * s - 4.5, 7.0, 25.0)
+	return Vector3(gx + s * jarak, 0, clampf(-b.z * 0.35, -4.0, 4.0))
+
+## Tim ini dipegang komputer, bukan orang di HP ini atau teman mabar.
+func _tim_ai(t: int) -> bool:
+	return m.auto or (t != m.timku and t != m.tim2)
+
+## AI memakai powerplay seperti tim futsal sungguhan: saat tertinggal,
+## atau akhir babak kedua belum unggul. Tidak saat sudah unggul, tidak
+## saat bola masih di daerah sendiri.
+func _ai_power(dt: float) -> void:
+	for t in 2:
+		_power_cd[t] = maxf(0.0, _power_cd[t] - dt)
+	_power_cek -= dt
+	if _power_cek > 0.0:
+		return
+	_power_cek = 1.5
+	for t in 2:
+		if power[t] or not _tim_ai(t) or _power_cd[t] > 0.0 or not boleh_power(t):
+			continue
+		var s: float = m.attack_sign(t)
+		if m.ball.global_position.x * s < 1.0:
+			continue      # bola belum masuk daerah lawan
+		var tertinggal: bool = m.score[t] < m.score[1 - t]
+		var akhir: bool = m.half >= 2 and m.clock < 75.0 and m.score[t] <= m.score[1 - t]
+		if tertinggal or akhir:
+			power[t] = true
+
 func langkah(dt: float) -> void:
+	_ai_power(dt)
 	for t in 2:
 		var gk = m.gk_of(t)
 		if gk != null and not (m.state == "ambil" and gk == m.setpiece_taker):
@@ -58,11 +115,21 @@ func _satu(gk, t: int, dt: float) -> void:
 	var bv: Vector3 = ball.linear_velocity
 	gk.tegang = 0.0 if ball.holder == gk else clampf(1.5 - m.flat_dist(gk.global_position, b) / 26.0, 0.35, 1.0)
 	gk.lapis_lengan = "pegang" if ball.holder == gk and ball.in_hands else ""
+	# Bola hilang atau permainan berhenti: powerplay mati sendiri dan
+	# kiper pulang ke gawangnya. Ini pengaman utamanya.
+	if power[t] and (m.state != "play" or m.sedang_penalti() or (ball.holder != null and ball.holder.team != t)):
+		power[t] = false
+		_power_cd[t] = 6.0
 	if ball.holder == gk:
 		if m.dikendali(gk) and not m.auto:
 			m.hitung_kiper(gk, dt)
 		else:
-			_pegang(gk, s, dt)
+			_pegang(gk, t, s, dt)
+		return
+	if power[t] and m.has_possession(t):
+		var titik := titik_power(t)
+		geser(gk, titik, 1.0, m.flat_dist(titik, gk.global_position) > 3.0)
+		gk.face_toward(b)
 		return
 	var k: Dictionary = _t[t]
 	if k.is_empty() or k["id"] != ball.shot_id:
@@ -390,10 +457,19 @@ func _tepis(gk, s: float, titik: Vector3, bv: Vector3, dz: float, sisa: float) -
 	else:
 		m.ball.kick(Vector3(s * laju * 0.16, 1.8, sisi * laju * 0.46), gk)
 
-func _pegang(gk, s: float, dt: float) -> void:
+func _pegang(gk, t: int, s: float, dt: float) -> void:
+	gk.hold_t += dt
+	# Kiper powerplay yang menerima bola di kaki ikut menggiring maju
+	# sebentar, lalu mengoper. Di luar kotak ia pemain biasa: kaki saja.
+	if power[t] and not m.ball.in_hands and m.state == "play":
+		var tekan_awal: bool = m.openness(gk.global_position, t) < 2.2
+		if gk.hold_t < 2.2 and not tekan_awal and gk.global_position.x * s < 7.0:
+			gk.sprinting = true
+			gk.move_dir = Vector3(s, 0, clampf(-gk.global_position.z * 0.12, -0.4, 0.4)).normalized()
+			gk.face_toward(gk.global_position + gk.move_dir)
+			return
 	gk.face_toward(Vector3(0, 0, gk.global_position.z))
 	gk.move_dir = Vector3.ZERO
-	gk.hold_t += dt
 	if m.practice or String(m.state).begins_with("adu"):
 		return
 	var tekan: bool = not m.ball.in_hands and m.openness(gk.global_position, gk.team) < 2.5

@@ -79,7 +79,7 @@ const ISI_PC := [
 	{"quality": 1, "baris": 0, "bayangan": 2, "pantulan": true, "penonton": 2, "halus_tepi": true},
 ]
 var pc := OS.has_feature("windows") or OS.has_environment("UJI_PC")
-const VERSI_TANGGA := "3"      # naikkan tiap kali TANGGA di lancar.gd berubah
+const VERSI_TANGGA := "4"      # naikkan tiap kali TANGGA di lancar.gd berubah
 const KUNCI_GRAFIS := ["grafis", "quality", "fps_batas", "baris", "bayangan", "pantulan", "penonton", "halus_tepi", "otomatis", "hemat_baterai", "tangga"]
 
 func pilih_grafis(i: int) -> void:

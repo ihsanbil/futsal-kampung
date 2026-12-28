@@ -36,6 +36,7 @@ Memeriksa laganya:
 | `godot --headless --fixed-fps 60 --path . res://tests/gaya.tscn` | 29 gocekan, juggling, salto, dan sudut leher semua gerakan |
 | `godot --headless --fixed-fps 60 --path . res://tests/aksi.tscn` | Operan gaya, adu bahu, potong operan, dan selebrasi |
 | `godot --headless --path . res://tests/lancar.tscn` | Pengatur kelancaran, dengan meniru HP lemah |
+| `godot --headless --fixed-fps 60 --path . res://tests/powerplay.tscn` | Kiper powerplay: tombol, titik dukung, pengaman bola hilang, AI tertinggal |
 | `godot --headless --path . res://tests/rapi.tscn` | Ikon tab unik, grafis menu ikut mutu, huruf besar, Kurangi gerak |
 | `godot --headless --path . res://tests/tangan.tscn` | Jari tidak meloncat atau menekuk berlebihan |
 | `godot --headless --fixed-fps 60 --path . res://tests/ulangan.tscn` | Tayangan ulang gol, selebrasi pilihan, nilai pemain |

@@ -54,6 +54,11 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 				var n := Vector2(-d.y, d.x)
 				ci.draw_line(c + v * s, c + d * 0.34 * s, gelap, 0.045 * s, true)
 				_poly(ci, c, s, [d * 0.31 , d * 0.36 + n * 0.13, d * 0.43 + n * 0.09, d * 0.445, d * 0.43 - n * 0.09, d * 0.36 - n * 0.13], gelap)
+		"power":
+			# sarung tangan kiper dengan panah maju ke atas
+			_poly(ci, c, s, [Vector2(-0.34, 0.42), Vector2(-0.34, -0.05), Vector2(-0.2, -0.05), Vector2(-0.2, -0.3), Vector2(-0.06, -0.3), Vector2(-0.06, -0.05), Vector2(0.08, -0.05), Vector2(0.08, -0.3), Vector2(0.22, -0.3), Vector2(0.22, 0.42)], col)
+			_line(ci, c, s, [Vector2(0.34, 0.42), Vector2(0.34, -0.22)], col, 0.11)
+			_poly(ci, c, s, [Vector2(0.18, -0.18), Vector2(0.5, -0.18), Vector2(0.34, -0.46)], col)
 		"sepatu":
 			_poly(ci, c, s, [Vector2(-0.42, -0.34), Vector2(-0.12, -0.34), Vector2(-0.02, -0.08), Vector2(0.3, 0.02), Vector2(0.44, 0.16), Vector2(0.44, 0.24), Vector2(-0.44, 0.24)], col)
 			for x in [-0.34, -0.12, 0.12, 0.32]:

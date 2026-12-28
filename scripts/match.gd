@@ -1840,6 +1840,9 @@ func _on_press(n: String) -> void:
 		_pad_tekan(n, has)
 		return
 	match n:
+		"power":
+			var nyala: bool = kiper.alih_power(timku)
+			_pesan_tim(timku, "POWERPLAY! KIPER MAJU" if nyala else "KIPER PULANG", Color("ffc21a") if nyala else Color.WHITE, 1.4)
 		"tendang":
 			if has:
 				charge = 0.0
@@ -2478,7 +2481,13 @@ func best_mate(p, dir: Vector3):
 		var adv: float = (m.global_position.x - pos.x) * attack_sign(p.team)
 		var sc := dot * 2.4 - absf(d - 8.0) * 0.07 + minf(lane_free(pos, m.global_position, p.team), 4.0) * 0.35 + adv * 0.04
 		if m.role == 0:
-			sc -= 99.0 if _lepas_kiper[m.team] and mode == "laga" else 1.6      # mengembalikan bola ke kiper dilarang
+			# Kiper powerplay yang sudah melewati garis tengah adalah pemain
+			# kelima yang sah menerima operan. Di daerah sendiri sesudah
+			# melepas bola tetap dilarang aturan oper balik.
+			if kiper.power[m.team] and m.global_position.x * attack_sign(m.team) > 0.0:
+				sc += 0.4
+			else:
+				sc -= 99.0 if _lepas_kiper[m.team] and mode == "laga" else 1.6
 		if sc > bs:
 			bs = sc
 			best = m

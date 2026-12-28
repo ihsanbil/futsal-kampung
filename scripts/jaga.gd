@@ -46,9 +46,10 @@ static func kuat(kartu: String, ram_gb: float) -> bool:
 	var k := _kelas(kartu)
 	return k[1] >= 640 if k[0] == "adreno" else k[1] >= 310
 
-## Kartu grafis kelas bawah (Helio G80, Snapdragon 680, dan di bawahnya) atau RAM kecil: laga pertama langsung Ringan.
+## Kartu grafis kelas bawah (Helio G80, Snapdragon 680, dan di bawahnya) atau RAM 4 GB ke bawah:
+## laga pertama langsung Rendah. RAM 4 GB yang dilaporkan sistem biasanya 3,6 sampai 4,4 GB.
 static func lemah(kartu: String, ram_gb: float) -> bool:
-	if ram_gb > 0.0 and ram_gb < 3.4:
+	if ram_gb > 0.0 and ram_gb <= 4.6:
 		return true
 	if kartu.to_lower().contains("apple"):
 		return false

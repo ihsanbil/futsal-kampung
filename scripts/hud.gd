@@ -48,12 +48,13 @@ const BTN := {
 	"lari": {"col": Color("ffc21a"), "icon": "lari", "teks": "LARI"},
 	"gocek": {"col": Color("7a3fb8"), "icon": "gocek", "teks": "GOCEK"},
 	"jurus": {"col": Color("d6336c"), "icon": "terobos", "teks": "JURUS"},
+	"power": {"col": Color("f07a1a"), "icon": "power", "teks": "POWER"},
 }
 ## Letak bawaan: [jarak dari pojok kanan bawah, jari-jari]. "umum" sama dengan kebanyakan game bola di HP:
 ## lari di pojok tempat jempol beristirahat, tembak di atasnya, oper di kiri, terobos di atas oper.
 const SUSUNAN := {
-	"umum": {"tendang": [Vector2(124, 262), 72.0], "oper": [Vector2(268, 92), 60.0], "terobos": [Vector2(268, 226), 56.0], "lari": [Vector2(112, 108), 62.0], "gocek": [Vector2(396, 160), 50.0], "jurus": [Vector2(396, 276), 46.0]},
-	"lama": {"tendang": [Vector2(132, 128), 78.0], "oper": [Vector2(296, 88), 56.0], "terobos": [Vector2(272, 226), 56.0], "lari": [Vector2(118, 294), 52.0], "gocek": [Vector2(238, 352), 52.0], "jurus": [Vector2(392, 352), 46.0]},
+	"umum": {"tendang": [Vector2(124, 262), 72.0], "oper": [Vector2(268, 92), 60.0], "terobos": [Vector2(268, 226), 56.0], "lari": [Vector2(112, 108), 62.0], "gocek": [Vector2(396, 160), 50.0], "jurus": [Vector2(396, 276), 46.0], "power": [Vector2(516, 160), 44.0]},
+	"lama": {"tendang": [Vector2(132, 128), 78.0], "oper": [Vector2(296, 88), 56.0], "terobos": [Vector2(272, 226), 56.0], "lari": [Vector2(118, 294), 52.0], "gocek": [Vector2(238, 352), 52.0], "jurus": [Vector2(392, 352), 46.0], "power": [Vector2(516, 352), 44.0]},
 }
 const BERTAHAN := {"tendang": ["sepatu", "REBUT"], "oper": ["ganti", "GANTI"], "terobos": ["sapu", "SAPU"], "lari": ["lari", "LARI"]}
 
@@ -75,6 +76,12 @@ func k() -> float:
 ## Tombol gocek dan jurus hanya ada saat pemain membawa bola.
 func ada_gocek() -> bool:
 	return _boleh_gocek(game.human if game != null else null)
+
+## Tombol POWER hanya tampil saat menyerang atau powerplay sedang jalan,
+## supaya layar bertahan tidak tambah ramai.
+func ada_power() -> bool:
+	return game != null and game.mode in ["laga", "santai"] and game.state == "play" \
+		and (game.kiper.power[game.timku] or game.kiper.boleh_power(game.timku))
 
 func _boleh_gocek(p) -> bool:
 	return p != null and game.mode in ["laga", "oper", "giring", "rondo", "gocek", "santai", "tutorial"] and game.ball.holder == p and not game.sedang_penalti()
@@ -99,7 +106,7 @@ func pakai_pad() -> bool:
 	return pad1.alat >= 0 if pad2 != null else Pad.aktif
 
 ## Pemain 1 memakai papan ketik: tombol layar diganti petunjuk huruf. Letaknya seperti di papan ketik, dari pojok kanan bawah.
-const TUTS := {"tendang": ["J", Vector2(256, 58)], "oper": ["K", Vector2(166, 58)], "terobos": ["L", Vector2(76, 58)], "gocek": ["I", Vector2(166, 136)], "lari": ["Shift", Vector2(346, 58)], "jurus": ["P", Vector2(76, 136)]}
+const TUTS := {"tendang": ["J", Vector2(256, 58)], "oper": ["K", Vector2(166, 58)], "terobos": ["L", Vector2(76, 58)], "gocek": ["I", Vector2(166, 136)], "lari": ["Shift", Vector2(346, 58)], "jurus": ["P", Vector2(76, 136)], "power": ["G", Vector2(256, 136)]}
 func pakai_ketik() -> bool:
 	return PC.ketik and not pakai_pad()
 
@@ -224,7 +231,7 @@ func tombol_di(pos: Vector2) -> String:
 	var dekat := 1.25
 	for n in BTN:
 		var d := pos.distance_to(btn_center(n)) / btn_radius(n)
-		if d < dekat and (n not in ["gocek", "jurus"] or ada_gocek()):
+		if d < dekat and (n not in ["gocek", "jurus"] or ada_gocek()) and (n != "power" or ada_power() or menata):
 			dekat = d
 			pilih = n
 	return pilih
@@ -467,7 +474,7 @@ func _input(event: InputEvent) -> void:
 		var ke: InputEventKey = event
 		if ke.echo:
 			return
-		var map := {KEY_J: "tendang", KEY_K: "oper", KEY_L: "terobos", KEY_I: "gocek", KEY_SHIFT: "lari", KEY_P: "jurus"}
+		var map := {KEY_J: "tendang", KEY_K: "oper", KEY_L: "terobos", KEY_I: "gocek", KEY_SHIFT: "lari", KEY_P: "jurus", KEY_G: "power"}
 		if map.has(ke.physical_keycode):
 			var n: String = map[ke.physical_keycode]
 			var idx := 1000 + int(ke.physical_keycode)
@@ -892,6 +899,8 @@ func _tombol(kk: float) -> void:
 	for n in BTN:
 		if n in ["gocek", "jurus"] and not ada_gocek():
 			continue
+		if n == "power" and not ada_power():
+			continue
 		var c := btn_center(n)
 		var r := btn_radius(n)
 		var b: Dictionary = BTN[n]
@@ -931,6 +940,9 @@ func _tombol(kk: float) -> void:
 			elif n == "tendang" and game.human.lintas == "juggling":
 				teks = "SALTO"
 				nyala = 0.85
+		if n == "power" and game.kiper.power[game.timku]:
+			teks = "PULANG"
+			nyala = 0.85
 		var mati: bool = penalti and (n != "tendang" or kiperku)
 		if n == "gocek" and ((game.human.gocek_cool > 0.0 and game.human.rantai_t <= 0.0 and game.human.lintas == "") or game.human.stamina < game.NAPAS_GOCEK):
 			mati = true
@@ -949,7 +961,11 @@ func _tombol(kk: float) -> void:
 			continue
 		var turun := Vector2(0, 5 * kk) if tekan else Vector2.ZERO
 		_kaca_bulat(c + turun * 0.4, r, kk, col, maxf(nyala, 0.75 if tekan and not mati else 0.14), mati)
-		_tengah(teks, c + turun * 0.4, int(r * (0.31 if teks.length() > 6 else 0.36)), fg)
+		if n == "power":      # ikon sarung tangan dan panah maju, teks kecil di bawahnya
+			Ikon.draw(_ci, "power", c + turun * 0.4 + Vector2(0, -r * 0.22), r * 0.95, fg)
+			_tengah(teks, c + turun * 0.4 + Vector2(0, r * 0.52), int(r * 0.30), fg)
+		else:
+			_tengah(teks, c + turun * 0.4, int(r * (0.31 if teks.length() > 6 else 0.36)), fg)
 		if game.wants_action_hint() and not mati and (n == "oper" or n == "tendang"):
 			var pulse := 0.5 + 0.5 * sin(_clock * 6.0)
 			_cincin(c, r + 8 * kk + pulse * 6 * kk, Color(UI.KAIN, 0.5 + 0.4 * pulse), 4.0)

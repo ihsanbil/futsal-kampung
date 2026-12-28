@@ -58,6 +58,11 @@ static func menu(vp: Viewport) -> void:
 static func msaa(hemat_ := 0) -> Viewport.MSAA:
 	if not Settings.halus_tepi or hemat_ >= 3:
 		return Viewport.MSAA_DISABLED
+	# HP kelas Rendah dan Sedang: penghalus tepi adalah beban isi piksel
+	# terbesar di GPU lemah. Anak tangga pertama sudah mematikannya,
+	# supaya lag teratasi tanpa mengecilkan gambar lebih dulu.
+	if not Settings.pc and hemat_ >= 1 and Settings.grafis <= 1:
+		return Viewport.MSAA_DISABLED
 	if Settings.pc:
 		return Viewport.MSAA_4X if Settings.grafis >= 1 and hemat_ < 2 else Viewport.MSAA_2X
 	return Viewport.MSAA_4X if Settings.grafis >= 2 and hemat_ == 0 else Viewport.MSAA_2X
@@ -68,6 +73,15 @@ static func _sederhana(hemat_: int) -> float:
 		return 4.0
 	return 0.5 if Settings.grafis >= 2 else (1.0 if Settings.pc else 2.0)
 
+## Anak tangga awal. HP RAM 4 GB ke bawah mulai dua langkah lebih hemat
+## (gambar 90 persen, bayangan sederhana, hemat prosesor di Rendah),
+## lalu naik sendiri bila ternyata lancar. Mulai dari gambar penuh lalu
+## menunggu tangga turun membuat menit pertama terasa lag.
+static func tangga_awal(ram_gb: float, tersimpan: int, pc: bool) -> int:
+	if pc or ram_gb <= 0.0 or ram_gb > 4.6:
+		return tersimpan
+	return maxi(tersimpan, 2)
+
 func _init(vp: Viewport, tinggi := 0.0) -> void:
 	_vp = vp
 	_tinggi = _sisi(tinggi)
@@ -76,7 +90,8 @@ func _init(vp: Viewport, tinggi := 0.0) -> void:
 	_vp.mesh_lod_threshold = _sederhana(0)
 	RenderingServer.viewport_set_measure_render_time(_vp.get_viewport_rid(), true)
 	Rupa.hemat_cpu = false      # laga sebelumnya bisa meninggalkan hemat prosesor menyala
-	_pijak(Settings.tangga if Settings.otomatis else 0)
+	var ram := float(OS.get_memory_info().get("physical", 0)) / 1e9 if OS.has_feature("android") or OS.has_feature("ios") else 0.0
+	_pijak(tangga_awal(ram, Settings.tangga, Settings.pc) if Settings.otomatis else 0)
 
 func _pijak(i: int) -> void:
 	langkah_ke = clampi(i, 0, tangga.size() - 1)
@@ -91,13 +106,16 @@ func _pijak(i: int) -> void:
 	if h != hemat or _cpu != (h >= 3 or _mentok):
 		hemat = h
 		pasang()
-		_t = minf(_t, -0.6)          # beri waktu menata ulang sebelum mengukur lagi
+		_t = minf(_t, -0.35)         # beri waktu menata ulang sebelum mengukur lagi
 
 ## Dipanggil sekali sesudah lapangan jadi, dan tiap kali tingkat hemat berganti.
 func pasang() -> void:
 	_vp.msaa_3d = msaa(hemat)
 	Rupa.hemat = hemat >= 2
-	_cpu = hemat >= 3 or _mentok      # mentok berarti prosesornya yang berat: ringankan kerja per pemain, bukan gambarnya
+	# Di mutu Rendah hemat prosesor mulai di hemat 2, bukan menunggu
+	# tangga terakhir: kain, wajah, tapak, dan penonton diringankan
+	# selagi gambar masih 90 persen, jadi tidak buram dan tidak glitch.
+	_cpu = hemat >= 3 or _mentok or (hemat >= 2 and Settings.grafis == 0 and not Settings.pc)
 	Rupa.hemat_cpu = _cpu
 	Lapangan.set_hemat_penonton(_cpu)      # tribun ikut ditipiskan dan geraknya dimatikan
 	if Settings.pc and _vp.is_inside_tree():      # langkah terakhir sebelum ketajaman: bayangan rumah, pohon, dan tribun
@@ -109,7 +127,7 @@ func pasang() -> void:
 		RenderingServer.directional_shadow_atlas_set_size(2048 if hemat >= 1 or Settings.grafis < 1 else (8192 if Settings.grafis == 3 else 4096), true)
 	else:
 		RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD if hemat >= 2 else (RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if Settings.grafis == 3 else RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW))
-		RenderingServer.directional_shadow_atlas_set_size(1024 if hemat >= 2 else 2048, true)
+		RenderingServer.directional_shadow_atlas_set_size(1024 if hemat >= 1 else 2048, true)
 	_vp.mesh_lod_threshold = _sederhana(hemat)
 	var dunia := _vp.find_world_3d()
 	if Settings.quality > 0 and dunia != null and dunia.environment != null:
@@ -163,6 +181,10 @@ func nilai(rata: float, ms_gpu: float, bagian_buruk := 0.0) -> void:
 		return
 	if langkah_ke >= tangga.size() - 1:
 		return
+	# Lag berat (di bawah kira kira 41 fps pada target 60) turun dua
+	# anak tangga sekaligus. Satu langkah per jendela ukur membuat
+	# pemain menunggu belasan detik sebelum terasa ringan.
+	var lompat := 2 if rata > 1.45 / tuju else 1
 	if _awal <= 0.0 and tangga[langkah_ke + 1][0] < tangga[langkah_ke][0]:
 		_awal = rata
 	# layar menunggu ketukannya, jadi fps baru naik sesudah gambarnya cukup ringan: tanpa ukuran, dinilai di anak tangga akhir
@@ -170,7 +192,7 @@ func nilai(rata: float, ms_gpu: float, bagian_buruk := 0.0) -> void:
 		_mentok = _mentok or ms_gpu < 550.0 / tuju
 	elif langkah_ke >= tangga.size() - 2 and rata > _awal * 0.93:
 		_mentok = true
-	_pijak(langkah_ke + 1)
+	_pijak(mini(langkah_ke + lompat, tangga.size() - 1))
 
 func _lancar(ms_gpu: float, tuju: float) -> void:
 	_lega += 1

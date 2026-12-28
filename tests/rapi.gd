@@ -149,6 +149,13 @@ func _ready() -> void:
 	_cek(pusat._mulai_aksi() and not pusat._mulai_aksi(),
 		"aksi Pusat bisa jalan dua kali bersamaan")
 	pusat._aksi_sibuk = false
+	# Tombol ikon saja tetap berlabel.
+	var tombol_ikon = preload("res://scripts/icon_button.gd").new()
+	tombol_ikon.kind = "kembali"
+	add_child(tombol_ikon)
+	_cek(tombol_ikon.tooltip_text == "Kembali",
+		"tombol ikon kembali tanpa label: %s" % tombol_ikon.tooltip_text)
+	tombol_ikon.queue_free()
 
 	Settings.pilih_grafis(2)
 	print("RAPI ", "OK" if gagal == 0 else "GAGAL %d" % gagal)

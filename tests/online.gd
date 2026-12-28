@@ -68,7 +68,8 @@ func _tes_validasi() -> void:
 		"PIN digit acak dan kata sandi huruf angka diterima")
 	_cek(not OnlineSkrip.pin_sah("123456") and not OnlineSkrip.pin_sah("654321")
 		and not OnlineSkrip.pin_sah("111111") and not OnlineSkrip.pin_sah("12345")
-		and not OnlineSkrip.pin_sah("hanya huruf") and not OnlineSkrip.pin_sah("12345678"),
+		and not OnlineSkrip.pin_sah("hanya huruf") and not OnlineSkrip.pin_sah("12345678")
+		and not OnlineSkrip.pin_sah("-847291") and not OnlineSkrip.pin_sah("+847291"),
 		"PIN urutan lurus, digit sama, kependekan, dan kata sandi tanpa huruf ditolak")
 
 func _tes_pesan() -> void:

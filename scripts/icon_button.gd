@@ -10,7 +10,15 @@ var round_shape := true
 var caption := ""
 var caption_size := 18
 
+## Nama tombol ikon untuk tooltip dan pembaca layar: ikon saja tidak
+## boleh tanpa label. Caption atau tooltip yang dipasang pemanggil menang.
+const NAMA := {"kembali": "Kembali", "silang": "Tutup", "atur": "Atur",
+	"keluar": "Keluar", "ganti": "Mode", "teman": "Teman", "akun": "Akun",
+	"lonceng": "Kabar", "hadiah": "Hadiah", "main": "Main", "bola": "Main"}
+
 func _ready() -> void:
+	if tooltip_text == "":
+		tooltip_text = caption if caption != "" else String(NAMA.get(kind, ""))
 	flat = true
 	focus_mode = Control.FOCUS_NONE
 	add_to_group("pilihan")

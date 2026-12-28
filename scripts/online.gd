@@ -187,7 +187,8 @@ static func email_sah(e: String) -> bool:
 	return bagian[0] != "" and bagian[1].contains(".") and bagian[1].get_slice(".", bagian[1].get_slice_count(".") - 1).length() >= 2
 
 static func pin_sah(p: String) -> bool:
-	if p.length() >= 6 and p.length() <= 12 and p.is_valid_int() and p == str(int(p)).pad_zeros(p.length()):
+	if p.length() >= 6 and p.length() <= 12 and p.is_valid_int() and p == str(int(p)).pad_zeros(p.length()) \
+			and p[0] >= "0" and p[0] <= "9":      # tanda + atau - bukan digit PIN
 		var sama_semua := true
 		for c in p:
 			if c != p[0]:

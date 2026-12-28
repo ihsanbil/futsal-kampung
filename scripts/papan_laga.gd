@@ -281,7 +281,7 @@ func _ganti(r: Rect2) -> Control:
 	a.add_child(sela())
 	if m.berdua and m.tim2 != m.timku:
 		for i in 2:
-			var b := UI.button("P%d" % (i + 1), [UI.KUNYIT, UI.CABAI][i] if [m.timku, m.tim2][i] == _tim else Color.WHITE, Vector2(58, 36), 17)
+			var b := UI.button("P%d" % (i + 1), [UI.KUNYIT, UI.CABAI][i] if [m.timku, m.tim2][i] == _tim else Color.WHITE, Vector2(58, 44), 17)
 			b.pressed.connect(func() -> void:
 				_tim = [m.timku, m.tim2][i]
 				_pilih = -1
@@ -398,7 +398,7 @@ func _aku(r: Rect2) -> Control:
 	if jenis == "hasil":
 		var t := baris(8)
 		for i in 2:
-			var b := UI.button(["Penampilanmu", "Nilai pemain"][i], UI.KUNYIT if i == 0 else Color.WHITE, Vector2(160, 40), 17)
+			var b := UI.button(["Penampilanmu", "Nilai pemain"][i], UI.KUNYIT if i == 0 else Color.WHITE, Vector2(160, 44), 17)
 			b.pressed.connect(func() -> void:
 				tab_hasil = i
 				_susun())
@@ -471,7 +471,7 @@ func _hasil_tengah(r: Rect2) -> Control:
 		return akar
 	var t := baris(8)
 	for i in 2:
-		var b := UI.button(["Pemain terbaik" if m.satu == null else "Penampilanmu", "Nilai pemain"][i], UI.KUNYIT if i == tab_hasil else Color.WHITE, Vector2(160, 40), 17)
+		var b := UI.button(["Pemain terbaik" if m.satu == null else "Penampilanmu", "Nilai pemain"][i], UI.KUNYIT if i == tab_hasil else Color.WHITE, Vector2(160, 44), 17)
 		b.pressed.connect(func() -> void:
 			tab_hasil = i
 			_susun())

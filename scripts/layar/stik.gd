@@ -12,7 +12,7 @@ class Lambang extends Control:
 func isi() -> void:
 	kepala("Atur", "Stik Bluetooth atau USB")
 	tab(app.TAB_ATUR, 2, app.buka_atur)
-	var v := panel(Rect2(TEPI, 152, 790, 0), "", {}, 6)
+	var v := panel(Rect2(TEPI, 140, 790, 0), "", {}, 4)
 	var j := baris(10)
 	for it in [["", 190], ["Bawa bola", 290], ["Bertahan", 270]]:
 		var l := tulisan(it[0], 16, UI.SAMAR)
@@ -21,7 +21,7 @@ func isi() -> void:
 	v.add_child(j)
 	for f in Stik.FUNGSI:
 		var b := baris(10)
-		var t := UI.button("", UI.KUNYIT if _menunggu == f else Color.WHITE, Vector2(180, 39), 16)
+		var t := UI.button("", UI.KUNYIT if _menunggu == f else Color.WHITE, Vector2(180, 44), 16)
 		if _menunggu == f:
 			t.text = "Tekan tombolnya"
 		else:
@@ -40,7 +40,7 @@ func isi() -> void:
 	v.add_child(garis())
 	var kaki := baris(10)
 	kaki.add_child(paragraf("Stik kiri lari. Stik kanan gocek, atau ganti pemain ke arah itu saat bertahan. Tombol jurus: ketuk Sodok Lewat, tahan Congkel Putar.", 16))
-	var ba := UI.button("Kembalikan awal", Color.WHITE, Vector2(170, 46), 17)
+	var ba := UI.button("Kembalikan awal", Color.WHITE, Vector2(170, 44), 17)
 	ba.pressed.connect(func() -> void:
 		Settings.pad_tombol = Stik.awal()
 		_simpan())
@@ -49,19 +49,19 @@ func isi() -> void:
 	var kb := GridContainer.new()      # kombinasi, sama dengan PES
 	kb.columns = 3
 	kb.add_theme_constant_override("h_separation", 26)
-	kb.add_theme_constant_override("v_separation", 4)
+	kb.add_theme_constant_override("v_separation", 2)
 	for it in Stik.KOMBINASI:
 		var g := baris(4)
 		for n in [it[0], it[1]]:
 			var lb := Lambang.new()
 			lb.tombol = Settings.pad_tombol[n]
-			lb.custom_minimum_size = Vector2(32, 32)
+			lb.custom_minimum_size = Vector2(26, 26)
 			g.add_child(lb)
 		g.add_child(tulisan(it[2], 16))
 		kb.add_child(g)
 	v.add_child(kb)
 	var x := TEPI + 806.0
-	var k := panel(Rect2(x, 152, minf(w - TEPI - x, 420), 0), "Stik", {}, 10)
+	var k := panel(Rect2(x, 140, minf(w - TEPI - x, 420), 0), "Stik", {}, 10)
 	var nama := ""
 	for a in Input.get_connected_joypads():
 		nama += ("\n" if nama != "" else "") + Input.get_joy_name(a)

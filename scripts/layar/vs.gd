@@ -146,7 +146,7 @@ func _isi_kartu(s: int, r: Rect2) -> void:
 		v.add_child(k)
 	var kt := baris(6)
 	for i in 2:
-		var t := UI.button(["Kandang", "Tandang"][i], (UI.KUNYIT if s == 0 else UI.CABAI) if app.vs["kit"][s] == i else Color.WHITE, Vector2(110, 42), 16)
+		var t := UI.button(["Kandang", "Tandang"][i], (UI.KUNYIT if s == 0 else UI.CABAI) if app.vs["kit"][s] == i else Color.WHITE, Vector2(110, 44), 16)
 		t.pressed.connect(func() -> void:
 			app.vs["kit"][s] = i
 			_simpan())

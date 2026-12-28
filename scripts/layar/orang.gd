@@ -158,7 +158,7 @@ func _wajah(kiri: Node, kanan: Node) -> void:
 	_bulatan(kanan, Rupa.KULIT_NADA.map(func(n: float) -> Color: return Color("e9b896").lerp(Color("4a2d20"), n)), _ambil("kulit"), func(i: int) -> void: _pakai("kulit", i), 8)
 	(kanan.get_child(-1) as GridContainer).add_theme_constant_override("h_separation", 5)
 	for b in kanan.get_child(-1).get_children():
-		(b as Control).custom_minimum_size = Vector2(35, 40)
+		(b as Control).custom_minimum_size = Vector2(35, 44)
 	kanan.add_child(garis())
 	_anak_judul(kanan, "Bentuk muka")
 	for k: String in Rupa.GESER:

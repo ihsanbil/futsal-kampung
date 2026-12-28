@@ -30,7 +30,7 @@ class Titik extends Button:
 		for k in ["normal", "hover", "pressed", "hover_pressed"]:
 			add_theme_stylebox_override(k, StyleBoxEmpty.new())
 		pressed.connect(func() -> void: Suara.main("klik", 0.6))
-		set_process(kini)
+		set_process(kini and not Settings.kurangi_gerak)      # denyut diam saat Kurangi gerak
 	func _process(dt: float) -> void:
 		t += dt
 		queue_redraw()
@@ -45,7 +45,7 @@ class Titik extends Button:
 		var jago: bool = p["jenis"] == "piala" or p["jenis"] == "babak" and Jenjang.BABAK[p["isi"]].get("jago", false)
 		var col: Color = UI.GARIS if not buka else (UI.CABAI if jago else UI.KUNYIT)
 		if kini:
-			var d := fmod(t * 0.7, 1.0)
+			var d := 0.18 if Settings.kurangi_gerak else fmod(t * 0.7, 1.0)
 			draw_polyline(_segi(r * (1.0 + 0.35 * d)), Color(col, 0.7 * (1.0 - d)), 3.0, true)
 		draw_colored_polygon(_segi(r).slice(0, 6), Color("0a1826").lerp(col, 0.5 if dipilih else (0.28 if beres or kini else 0.12)))
 		draw_polyline(_segi(r), col if buka else Color(UI.GARIS, 0.7), 4.0 if dipilih else 2.5, true)

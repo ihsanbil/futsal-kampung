@@ -77,7 +77,7 @@ class Papan extends Control:
 			if isi < 0.999:
 				for i in 4:
 					draw_circle(uj, 6.0 + i * 5.0, Color(1.0, 0.72, 0.35, 0.16), true, -1.0, true)
-				for i in 7:
+				for i in 0 if Settings.kurangi_gerak else 7:      # percik diam saat Kurangi gerak, bilahnya tetap jalan
 					var u := fposmod(t * 1.7 + i * 0.37, 1.0)
 					draw_circle(uj + Vector2(-6.0 + 20.0 * u, sin(i * 2.4) * 20.0 * u), 2.2 * (1.0 - u), Color(1.0, 0.8, 0.45, 1.0 - u), true, -1.0, true)
 		var fk := UI.badan(600)
@@ -89,8 +89,11 @@ func _ready() -> void:
 	_papan = Papan.new()
 	_papan.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_papan)
-	_papan.modulate = Color(0.35, 0.4, 0.45)
-	create_tween().tween_property(_papan, "modulate", Color.WHITE, 0.35)
+	if Settings.kurangi_gerak:
+		_papan.modulate = Color.WHITE
+	else:
+		_papan.modulate = Color(0.35, 0.4, 0.45)
+		create_tween().tween_property(_papan, "modulate", Color.WHITE, 0.35)
 	_muat()
 
 func _process(dt: float) -> void:
@@ -115,6 +118,9 @@ func _muat() -> void:
 	get_tree().current_scene = menu
 	for i in 3:
 		await get_tree().process_frame
+	if Settings.kurangi_gerak:
+		queue_free()
+		return
 	var tw := create_tween()
 	tw.tween_property(_papan, "modulate:a", 0.0, 0.35)
 	tw.tween_callback(queue_free)

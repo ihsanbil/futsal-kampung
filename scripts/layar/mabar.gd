@@ -7,11 +7,14 @@ const Skuad = preload("res://scripts/skuad.gd")
 class Pancar extends Control:
 	## Gelombang mencari di sekitar.
 	var warna := UI.KUNYIT
+	func _ready() -> void:
+		if Settings.kurangi_gerak:      # gelombang diam, tidak digambar ulang tiap bingkai
+			set_process(false)
 	func _process(_d: float) -> void:
 		queue_redraw()
 	func _draw() -> void:
 		var c := size * 0.5
-		var t := Time.get_ticks_msec() / 1000.0
+		var t := 0.0 if Settings.kurangi_gerak else Time.get_ticks_msec() / 1000.0
 		for i in 3:
 			var u := fposmod(t * 0.45 + i / 3.0, 1.0)
 			draw_arc(c, 26.0 + u * (size.x * 0.5 - 30.0), 0, TAU, 48, Color(warna, (1.0 - u) * 0.7), 3.0, true)

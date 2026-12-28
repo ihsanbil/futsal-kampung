@@ -6,7 +6,7 @@ import { EventEmitter } from "node:events";
 
 const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
-export function acceptUpgrade(req, socket, maxPayload = 4096) {
+export function acceptUpgrade(req, socket, maxPayload = 4096, batasFrame = {}) {
   const key = req.headers["sec-websocket-key"];
   if (!key) return null;
   const accept = createHash("sha1").update(key + GUID).digest("base64");
@@ -15,16 +15,24 @@ export function acceptUpgrade(req, socket, maxPayload = 4096) {
       `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
   );
   socket.setNoDelay(true);
-  return new WsConn(socket, maxPayload);
+  return new WsConn(socket, maxPayload, batasFrame);
 }
 
 export class WsConn extends EventEmitter {
-  constructor(socket, maxPayload = 4096) {
+  constructor(socket, maxPayload = 4096,
+    { frameRatePerSec = 240, frameBurst = 480 } = {}) {
     super();
     this.socket = socket;
     this.maxPayload = maxPayload;
     this.buf = Buffer.alloc(0);
     this.closed = false;
+    // Batas laju semua frame, termasuk ping dan pong kendali yang
+    // tidak melewati batas pesan teks/biner di server: flood ping
+    // tidak boleh memaksa server membalas pong tanpa batas.
+    this.frameRatePerSec = frameRatePerSec;
+    this.frameBurst = frameBurst;
+    this.frameTokens = frameBurst;
+    this.frameRefillAt = Date.now();
     socket.on("data", (d) => this.onData(d));
     socket.on("close", () => this.emitClose());
     socket.on("error", () => this.emitClose());
@@ -40,6 +48,12 @@ export class WsConn extends EventEmitter {
       const frame = this.parseFrame();
       if (!frame) return;
       if (frame.error) return this.close(frame.error, "format");
+      const kini = Date.now();
+      this.frameTokens = Math.min(this.frameBurst, this.frameTokens +
+        ((kini - this.frameRefillAt) / 1000) * this.frameRatePerSec);
+      this.frameRefillAt = kini;
+      if (this.frameTokens < 1) return this.close(1008, "terlalu cepat");
+      this.frameTokens -= 1;
       const { fin, opcode, payload } = frame;
       if (!fin) return this.close(1003, "fragmentasi tidak didukung");
       if (opcode === 0x8) {

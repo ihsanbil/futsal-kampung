@@ -173,3 +173,44 @@ test("saringan menangkap kata kasar pendek berpemisah dan zero-width", () => {
   for (const t of ["main bagus sekali", "coba bisa main", "ayo main lagi"])
     assert.equal(saringChat(t).ok, true, t);
 });
+
+test("flood frame ping WebSocket dibatasi laju frame", async () => {
+  const net = await import("node:net");
+  const { randomBytes } = await import("node:crypto");
+  const port = Number(new URL(base).port);
+  const hasil = await new Promise((resolve) => {
+    const sock = net.connect(port, "127.0.0.1", () => {
+      sock.write("GET /v1/ws/chat HTTP/1.1\r\nHost: x\r\n" +
+        "Upgrade: websocket\r\nConnection: Upgrade\r\n" +
+        "Sec-WebSocket-Key: " + randomBytes(16).toString("base64") +
+        "\r\nSec-WebSocket-Version: 13\r\n\r\n");
+    });
+    let buf = Buffer.alloc(0), upgraded = false, pong = 0, selesai = false;
+    const akhiri = (tertutup) => {
+      if (selesai) return;
+      selesai = true;
+      sock.destroy();
+      resolve({ tertutup, pong });
+    };
+    sock.on("data", (d) => {
+      buf = Buffer.concat([buf, d]);
+      if (!upgraded) {
+        const i = buf.indexOf("\r\n\r\n");
+        if (i < 0) return;
+        upgraded = true;
+        buf = buf.subarray(i + 4);
+        const frame = Buffer.from([0x89, 0x80, 1, 2, 3, 4]); // ping masked kosong
+        sock.write(Buffer.concat(Array(1500).fill(frame)));
+      }
+      for (let i = 0; i + 1 < buf.length; i++)
+        if (buf[i] === 0x8a && buf[i + 1] === 0x00) pong++;
+      buf = Buffer.alloc(0);
+    });
+    sock.on("close", () => akhiri(true));
+    sock.on("error", () => akhiri(true));
+    setTimeout(() => akhiri(false), 2500);
+  });
+  assert.equal(hasil.tertutup, true,
+    "koneksi flood ping tidak ditutup, pong=" + hasil.pong);
+  assert.ok(hasil.pong < 1500, "semua ping dibalas: " + hasil.pong);
+});

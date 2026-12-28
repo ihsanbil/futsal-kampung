@@ -34,6 +34,8 @@ export const DEFAULTS = {
   maxTextBytes: 1024,
   wsRatePerSec: 90,
   wsBurst: 180,
+  wsFrameRatePerSec: 240, // semua frame WS termasuk ping/pong kendali
+  wsFrameBurst: 480,
   maxSaveBytes: 64 * 1024,
   maxCoinTotal: 10_000_000,
   maxCoinFirstSave: 100_000,
@@ -1944,7 +1946,8 @@ export async function createApp(overrides = {}) {
     if ((connsPerIp.get(key) || 0) >= cfg.maxConnsPerIp) return socket.destroy();
     if (connsTotal >= cfg.maxConnsTotal) return socket.destroy();
     const conn = acceptUpgrade(req, socket,
-      Math.max(cfg.maxBinaryBytes, cfg.maxTextBytes) * 4);
+      Math.max(cfg.maxBinaryBytes, cfg.maxTextBytes) * 4,
+      { frameRatePerSec: cfg.wsFrameRatePerSec, frameBurst: cfg.wsFrameBurst });
     if (!conn) return socket.destroy();
     connsPerIp.set(key, (connsPerIp.get(key) || 0) + 1);
     connsTotal++;

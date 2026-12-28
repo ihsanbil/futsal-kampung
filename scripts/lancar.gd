@@ -55,7 +55,7 @@ static func menu(vp: Viewport) -> void:
 	Rupa.hemat_cpu = Settings.grafis == 0 and not Settings.pc
 	Lapangan.set_hemat_penonton(false)
 	vp.scaling_3d_scale = batas()
-	vp.msaa_3d = msaa()
+	vp.msaa_3d = msaa_menu()
 
 ## Menu dan foto wajah: Rendah dan Sedang tanpa penghalus tepi.
 ## Menu tidak punya tangga adaptif seperti laga, jadi beban tetapnya

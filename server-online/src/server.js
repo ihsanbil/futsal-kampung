@@ -977,11 +977,10 @@ export async function createApp(overrides = {}) {
       try {
         await snapshotMusimBilaSelesai(store, tingkatRanked);
       } catch (e) {
-        // Snapshot gagal berarti poin belum boleh berubah; laporan yang
-        // sama bisa dicoba lagi, hasilnya belum dicatat.
         info.selesai = false;
         throw e;
       }
+      try {
       const pemain = [];
       for (const id of info.pemain) {
         const a = await store.getAccountById(id);
@@ -1000,8 +999,16 @@ export async function createApp(overrides = {}) {
           (!r.data.lawanId && r.data.lawan === pemain[1].username)));
       const poinDibatasi =
         riwayatPasangan.length >= cfg.rankedSameOpponentMaxMatches;
-      const poinDelta = [];
+      const poinDelta = info.poinDelta || [];
+      info.baris = info.baris || {};
+      info.tercatat = info.tercatat || new Set();
       for (const id of info.pemain) {
+        if (info.tercatat.has(id)) continue;
+        if (info.baris[id]) {
+          await store.putRanked(info.baris[id]);
+          info.tercatat.add(id);
+          continue;
+        }
         const lama = await store.getRanked(id, info.platform);
         const row = lama || { accountId: id, platform: info.platform, points: 1000,
           wins: 0, losses: 0, draws: 0, updatedAt: Date.now() };
@@ -1016,13 +1023,25 @@ export async function createApp(overrides = {}) {
         else if (id === pemenangId) { row.points += 25; poinDelta.push(25); }
         else { const sebelum = row.points; row.points = Math.max(0, row.points - 20); poinDelta.push(row.points - sebelum); }
         row.updatedAt = Date.now();
+        info.baris[id] = row;
+        info.poinDelta = poinDelta;
         await store.putRanked(row);
+        info.tercatat.add(id);
       }
-      await catatRiwayat(store, { code, mode: "ranked", pemain,
-        skor: info.skor || null, pemenangId, poin: poinDelta, poinDibatasi,
-        batasRiwayat: { maks: cfg.historyMaxPerAccount,
-          retensiMs: cfg.historyRetentionMs } });
+      if (!info.riwayatTercatat) {
+        await catatRiwayat(store, { code, mode: "ranked", pemain,
+          skor: info.skor || null, pemenangId, poin: poinDelta, poinDibatasi,
+          batasRiwayat: { maks: cfg.historyMaxPerAccount,
+            retensiMs: cfg.historyRetentionMs } });
+        info.riwayatTercatat = true;
+      }
       return true;
+      } catch (e) {
+        // Kegagalan DB sesaat tidak mengunci hasil separuh: laporan
+        // yang sama bisa diulang, pemain yang sudah tercatat dilewati.
+        info.selesai = false;
+        throw e;
+      }
     });
   }
   // Hasil seru-seruan dan ruang kode untuk riwayat: dua pemain wajib
@@ -1874,7 +1893,14 @@ export async function createApp(overrides = {}) {
           return fail(res, 409, "laga_belum_selesai");
         const pemenangNama = bersihUsername(b.pemenang);
         let pemenangId = null;
-        if (pemenangNama !== "seri") {
+        if (pemenangNama === "seri") {
+          // Username seri sah. Skor tidak sama berarti pemenangnya
+          // pemain bernama seri, bukan hasil seri.
+          for (const id of info.pemain) {
+            const a = await store.getAccountById(id);
+            if (a && a.username.toLowerCase() === "seri") pemenangId = id;
+          }
+        } else {
           for (const id of info.pemain) {
             const a = await store.getAccountById(id);
             if (a && a.username.toLowerCase() === pemenangNama.toLowerCase()) pemenangId = id;
@@ -1887,6 +1913,7 @@ export async function createApp(overrides = {}) {
         const pemenangSkor = skorSaya === skorLawan ? null
           : skorSaya > skorLawan ? account.id
           : info.pemain.find((id) => id !== account.id);
+        if (pemenangNama === "seri" && pemenangSkor === null) pemenangId = null;
         if (pemenangSkor !== pemenangId) return fail(res, 400, "skor_tidak_sesuai");
         const idx = info.pemain.indexOf(account.id);
         const skor = idx === 0 ? [skorSaya, skorLawan] : [skorLawan, skorSaya];
@@ -2180,6 +2207,7 @@ export async function createApp(overrides = {}) {
 
     let side = null;
     let room = null;
+    let authRuangBerjalan = false;
     let batalKedaluwarsa = null;
     let tokens = cfg.wsBurst;
     let lastRefill = Date.now();
@@ -2207,8 +2235,10 @@ export async function createApp(overrides = {}) {
       let msg;
       try { msg = JSON.parse(text); } catch { return conn.close(1003, "json tidak sah"); }
       if (!side) {
+        if (authRuangBerjalan) return;
         if (msg.type !== "auth" || typeof msg.sessionToken !== "string" || typeof msg.roomToken !== "string")
           return conn.close(1008, "auth dulu");
+        authRuangBerjalan = true;
         const s = await store.getSession(sha256(msg.sessionToken));
         const r = roomsByToken.get(sha256(msg.roomToken));
         const found = r && [r.host, r.guest].find((x) => x && x.tokenHash === sha256(msg.roomToken));

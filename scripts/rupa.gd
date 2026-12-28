@@ -213,9 +213,11 @@ static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
 		if m3.name == "Rinci":
 			# bulu mata dan gigi hanya terlihat dari dekat
 			m3.visibility_range_end = 9.0
+			m3.visibility_range_end_margin = 1.5
 			m3.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif m3.name == "Mata":
 			m3.visibility_range_end = 30.0
+			m3.visibility_range_end_margin = 4.0
 			m3.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var sk: Skeleton3D = root.find_children("*", "Skeleton3D", true, false)[0]
 	_pasang_rambut(sk, gaya, warna_rambut)
@@ -305,7 +307,9 @@ static func _pasang_rambut(sk: Skeleton3D, gaya: String, warna: Color) -> void:
 		m.set_surface_override_material(0, _bahan("rambut%s%s%d" % [gaya, warna.to_html(), lapis], HELAI, {"peta": T_RAMBUT[gaya], "warna": warna, "helaian": true, "lapis": float(lapis)}))
 		if lapis > 0:
 			m.visibility_range_end = 12.0
+			m.visibility_range_end_margin = 2.0
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.extra_cull_margin = 1.0
 		at.add_child(m)
 	sumber.free()
 
@@ -583,6 +587,8 @@ func _cerminkan(jaring: ArrayMesh, warna: PackedColorArray, aksen: PackedColorAr
 		_pantul.name = "Pantul"
 		_pantul.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_pantul.lod_bias = 0.4
+		_pantul.extra_cull_margin = 3.0
+		_pantul.custom_aabb = AABB(Vector3(-1.5, -2.2, -1.5), Vector3(3.0, 4.4, 3.0))
 		_pantul.skin = _kain.skin
 		_pantul.skeleton = _kain.skeleton
 		var dalam := ShaderMaterial.new()

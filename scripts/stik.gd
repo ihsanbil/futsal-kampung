@@ -15,6 +15,7 @@ const FUNGSI := {
 	"gocek": ["RT", "Gocek, tahan: juggling", "Kuda-kuda (tahan)"],
 	"ganti": ["LB", "Tahan untuk kombinasi", "Ganti pemain"],
 	"jurus": ["R3", "Jurus: ketuk Sodok Lewat, tahan Congkel Putar", ""],
+	"power": ["LT", "Kiper powerplay maju atau pulang", "Kiper powerplay pulang"],
 }
 ## Kombinasi yang sama dengan PES: [fungsi yang ditahan, fungsi yang ditekan, artinya]
 const KOMBINASI := [["ganti", "oper", "Satu-dua"], ["ganti", "tembak", "Tembakan cungkil"], ["ganti", "terobos", "Terobosan lambung"],
@@ -92,6 +93,8 @@ func _pencet(f: String, bebas: bool) -> void:
 				_gocek_t = _t
 			else:
 				_mulai(f, "p_kuda")
+		"power":
+			_mulai(f, "power")
 		"jurus":
 			if bawa.call():
 				_jurus_t = _t

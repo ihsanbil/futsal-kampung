@@ -38,6 +38,7 @@ Memeriksa laganya:
 | `godot --headless --path . res://tests/lancar.tscn` | Pengatur kelancaran, dengan meniru HP lemah |
 | `godot --headless --path . res://tests/audit_tiktok.tscn` | Bug TikTok: panggung menu HP lemah, foto wajah satu per satu, badan tidak hilang tinggal rambut |
 | `godot --headless --fixed-fps 60 --path . res://tests/powerplay.tscn` | Kiper powerplay: tombol, titik dukung, pengaman bola hilang, AI tertinggal |
+| `godot --headless --path . res://tests/audit_lanjut.tscn` | POWER tamu dan stik, menu HP lemah tanpa MSAA |
 | `godot --headless --path . res://tests/rapi.tscn` | Ikon tab unik, grafis menu ikut mutu, huruf besar, Kurangi gerak |
 | `godot --headless --path . res://tests/tangan.tscn` | Jari tidak meloncat atau menekuk berlebihan |
 | `godot --headless --fixed-fps 60 --path . res://tests/ulangan.tscn` | Tayangan ulang gol, selebrasi pilihan, nilai pemain |

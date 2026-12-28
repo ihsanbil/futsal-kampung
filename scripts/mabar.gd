@@ -38,7 +38,7 @@ const B_POTRET := 8
 const B_KABAR := 9
 const B_MAKS := 1024            # batas biner server ruang kode
 const TOMBOL_SAH := ["tendang", "oper", "terobos", "gocek", "gocek_tahan", "gocek_atas", "gocek_bawah", "gocek_kiri", "gocek_kanan", "lari", "jurus", "jurus_tahan",
-	"p_oper", "p_umpan", "p_tembak", "p_terobos", "p_lambung", "p_ganti", "p_kuda", "p_arah", "p_cungkil", "p_terarah", "p_satu_dua", "p_tipu", "lewati_ulangan"]
+	"p_oper", "p_umpan", "p_tembak", "p_terobos", "p_lambung", "p_ganti", "p_kuda", "p_arah", "p_cungkil", "p_terarah", "p_satu_dua", "p_tipu", "lewati_ulangan", "power"]
 const KABAR_SAH := ["suara", "pesan", "sorot", "aksi", "henti", "wasit", "kartu", "sudut", "susunan", "tirai", "gol", "komentar", "amati", "statistik", "selesai", "efek", "kilat"]
 
 var peran := ""                 # "", "tuan", "tamu"

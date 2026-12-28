@@ -24,7 +24,7 @@ var penonton := 2        # 0 sedikit, 1 sedang, 2 ramai
 var halus_tepi := true
 var otomatis := true     # turun naik sendiri mengikuti kesanggupan HP (lancar.gd)
 var hemat_baterai := false      # menu cukup 30 fps
-const PAD_AWAL := {"oper": "A", "umpan": "B", "tembak": "X", "terobos": "Y", "lari": "RB", "gocek": "RT", "ganti": "LB", "jurus": "R3"}
+const PAD_AWAL := {"oper": "A", "umpan": "B", "tembak": "X", "terobos": "Y", "lari": "RB", "gocek": "RT", "ganti": "LB", "jurus": "R3", "power": "LT"}
 var pad_tombol: Dictionary = PAD_AWAL.duplicate()
 var petunjuk_tombol := false      # gambar tombol stik atau huruf papan ketik di layar laga
 var getar_pad := true     # hanya di komputer
@@ -168,7 +168,7 @@ func load_settings(path := PATH) -> bool:
 		# dikembalikan ke bawaan, bukan dipakai apa adanya.
 		var sah := ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "R3"]
 		var nilai: Array = calon.values()
-		if nilai.all(func(x) -> bool: return x in sah) and nilai.size() == sah.size() - 1 \
+		if nilai.all(func(x) -> bool: return x in sah) and nilai.size() == sah.size() \
 				and sah.all(func(x) -> bool: return nilai.count(x) <= 1):
 			pad_tombol = calon
 		else:

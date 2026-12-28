@@ -29,6 +29,8 @@ func isi() -> void:
 	kepala("Main bareng", "Seru-seruan lewat internet, Ranked ada menu sendiri" if online else "Satu WiFi atau hotspot")
 	if langkah in ["", "cari"]:
 		tab(["WiFi / hotspot", "Online"], int(m.get("tab", 0)), func(i: int) -> void:
+			if i != int(m.get("tab", 0)):
+				app.batal_antre()      # antre online tidak membajak alur WiFi
 			m["tab"] = i
 			m["langkah"] = ""
 			m["pesan"] = ""

@@ -2,6 +2,7 @@ extends MultiMeshInstance3D
 ## Bayangan murah untuk OpenGL dan kualitas rendah. Bayangan asli memaksa seluruh lapangan digambar dua kali; di sini tiap
 ## badan jadi sepuluh kapsul yang mengikuti tulang, dijatuhkan ke lantai menurut arah cahaya, dan semuanya sekali gambar.
 
+const Rupa = preload("res://scripts/rupa.gd")
 const TITIK := ["pelvis", "neck_01", "Head", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r"]
 # dari titik, ke titik, tebal (meter)
 const RUAS := [[0, 1, 0.18], [2, 2, 0.12], [3, 4, 0.095], [6, 7, 0.095], [4, 5, 0.06], [7, 8, 0.06], [9, 10, 0.055], [12, 13, 0.055], [10, 11, 0.042], [13, 14, 0.042]]
@@ -11,7 +12,8 @@ var _sk := []              # [Skeleton3D, PackedInt32Array]
 var _isi := PackedFloat32Array()
 var _arah := Vector3(0, -1, 0)
 var _tetap := 0            # banyaknya ruas gawang, tidak pernah berubah
-var _gedung := false       # banyak lampu: letak bayangannya dihitung kartu grafis (bayang_lampu dan bayang_sorot.gdshader)
+var _gedung := false
+var _lewat := false       # banyak lampu: letak bayangannya dihitung kartu grafis (bayang_lampu dan bayang_sorot.gdshader)
 
 static func perlu() -> bool:
 	return Settings.bayangan == 1 or (Settings.bayangan == 2 and RenderingServer.get_current_rendering_method() == "gl_compatibility")
@@ -138,6 +140,11 @@ func _ruas(a: Vector3, b: Vector3, r: float) -> void:
 	_n += 1
 
 func _process(_dt: float) -> void:
+	# HP lemah hemat prosesor: bayangan kapsul cukup 30 kali per detik,
+	# gerak pemainnya sendiri tetap per bingkai dan tidak patah.
+	_lewat = not _lewat
+	if _lewat and Rupa.hemat_cpu:
+		return
 	_n = _tetap
 	var u := PackedVector3Array()
 	u.resize(TITIK.size())

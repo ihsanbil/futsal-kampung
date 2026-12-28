@@ -26,6 +26,9 @@ func isi() -> void:
 	_tab = [2, 0 if String(r["platform"]) == "mobile" else 1, func(i: int) -> void:
 		r["platform"] = "mobile" if i == 0 else "pc"
 		r["dimuat"] = false
+		r["papan"] = []
+		r["saya"] = {}
+		r["pesan"] = ""
 		ulang()]
 	_kiri(r)
 	_papan(r)
@@ -496,6 +499,7 @@ func _chat_ruang(rect: Rect2) -> void:
 
 func _muat() -> void:
 	var r: Dictionary = app._ranked
+	var platform_diminta := String(r["platform"])
 	if Online.sudah_masuk():
 		var profil := await Online.profil_ranked()
 		if is_instance_valid(self) and profil["ok"]:
@@ -505,10 +509,10 @@ func _muat() -> void:
 			r["musim"] = musim_r["data"].get("musim", {})
 			r["hadiah_musim"] = int(musim_r["data"].get("hadiahSaya", 0))
 			r["bisa_klaim_musim"] = bool(musim_r["data"].get("bisaKlaim", false))
-		var papan := await Online.papan_ranked(String(r["platform"]))
-		if not is_instance_valid(self):
+		var papan := await Online.papan_ranked(platform_diminta)
+		if not is_instance_valid(self) or String(r["platform"]) != platform_diminta:
 			r["sibuk"] = false
-			return
+			return      # respons platform lama tidak menimpa papan baru
 		if papan["ok"]:
 			r["papan"] = papan["data"].get("papan", [])
 			r["saya"] = papan["data"].get("saya", {})

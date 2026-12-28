@@ -231,30 +231,31 @@ export function riwayatPublik(data) {
 // atau koin kurang untuk delta negatif.
 export const KOIN_GM = 999999;
 async function ubahKoinSave(store, accountId, delta, kini, maksKoin = 10_000_000, gm = false) {
-  let row = await store.getSave(accountId);
-  if (gm && (!row || !row.save || typeof row.save !== "object")) {
-    const baru = await store.putSave(accountId, 0,
-      { versi: 2, koin: KOIN_GM, level: 1, xp: 0 }, kini);
-    if (!baru) return null;
-    return { koin: KOIN_GM, version: baru.version };
-  }
-  if (!row || !row.save || typeof row.save !== "object") return null;
-  if (gm) {
-    // GM unlimited: saldo selalu 999999, delta belanja/hadiah diabaikan.
-    const save = { ...row.save, koin: KOIN_GM };
+  // Save awan bisa diunggah klien tepat di tengah spin atau klaim.
+  // Bentrok versi CAS bukan koin kurang: baca baris segar dan coba lagi.
+  for (let coba = 0; coba < 5; coba++) {
+    let row = await store.getSave(accountId);
+    if (gm && (!row || !row.save || typeof row.save !== "object")) {
+      const baru = await store.putSave(accountId, 0,
+        { versi: 2, koin: KOIN_GM, level: 1, xp: 0 }, kini);
+      if (baru) return { koin: KOIN_GM, version: baru.version };
+      continue;
+    }
+    if (!row || !row.save || typeof row.save !== "object") return null;
+    if (gm) {
+      const save = { ...row.save, koin: KOIN_GM };
+      const baru = await store.putSave(accountId, row.version, save, kini);
+      if (baru) return { koin: KOIN_GM, version: baru.version };
+      continue;
+    }
+    const koin = Number(row.save.koin || 0);
+    if (!Number.isFinite(koin) || koin + delta < 0) return null;
+    if (koin + delta > maksKoin) return { penuh: true };
+    const save = { ...row.save, koin: koin + delta };
     const baru = await store.putSave(accountId, row.version, save, kini);
-    if (!baru) return null;
-    return { koin: KOIN_GM, version: baru.version };
+    if (baru) return { koin: save.koin, version: baru.version };
   }
-  const koin = Number(row.save.koin || 0);
-  if (!Number.isFinite(koin) || koin + delta < 0) return null;
-  // Hadiah tidak boleh menembus batas koin save: save di atas batas
-  // ditolak validasi kiriman berikutnya dan pemain terkunci.
-  if (koin + delta > maksKoin) return { penuh: true };
-  const save = { ...row.save, koin: koin + delta };
-  const baru = await store.putSave(accountId, row.version, save, kini);
-  if (!baru) return null;
-  return { koin: save.koin, version: baru.version };
+  return null;
 }
 export async function statistik(store, accountId) {
   let kiniStat;

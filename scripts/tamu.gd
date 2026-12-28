@@ -34,7 +34,7 @@ func bungkus() -> PackedByteArray:
 		b.put_u8(m.score[t])
 		b.put_u8(m.langgar[t])
 		b.put_u8(int(m.semangat[t] * 255.0))
-	b.put_u8(int(m.geledek_pakai[0]) | int(m.geledek_pakai[1]) << 1 | int(m._geledek_t > 0.0) << 2 | int(ball.in_hands) << 3 | int(m.penalti_t > 0.0) << 4)
+	b.put_u8(int(m.geledek_pakai[0]) | int(m.geledek_pakai[1]) << 1 | int(m._geledek_t > 0.0) << 2 | int(ball.in_hands) << 3 | int(m.penalti_t > 0.0) << 4 | int(m.kiper.power[0]) << 5 | int(m.kiper.power[1]) << 6)
 	for p in [m.orang2, m.setpiece_taker, m.celebrate_p, ball.holder]:
 		b.put_8(_no(p))
 	b.put_8(ball.last_team)
@@ -147,6 +147,7 @@ func _umum(a: Dictionary) -> void:
 	m.geledek_pakai = [f & 1 != 0, f & 2 != 0]
 	m._geledek_t = 0.1 if f & 4 != 0 else 0.0
 	m.penalti_t = 0.1 if f & 16 != 0 else 0.0
+	m.kiper.power = [f & 32 != 0, f & 64 != 0]
 	var s := []
 	for i in a["siapa"]:
 		s.append(m.semua[i] if i >= 0 and i < m.semua.size() else null)

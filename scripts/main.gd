@@ -117,11 +117,11 @@ func _ready() -> void:
 			"username": Online.username if username == "" else username, "platform": platform, "teks": teks})
 		while _mabar["chat"].size() > 30:
 			_mabar["chat"].pop_front()
-		if _last_screen == "mabar":
+		if _last_screen in ["mabar", "ranked"]:
 			_segarkan())
 	Mabar.chat_pemberitahuan.connect(func(teks: String) -> void:
 		_mabar["chat"].append({"id": "", "username": "", "teks": teks})
-		if _last_screen == "mabar":
+		if _last_screen in ["mabar", "ranked"]:
 			_segarkan())
 	Chat.minta_profil.connect(func(nama: String) -> void: buka_pusat(5, nama))
 	Chat.minta_masuk.connect(func() -> void: buka_akun("beranda"))

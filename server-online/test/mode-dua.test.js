@@ -73,7 +73,14 @@ test("seru-seruan PC dan mobile berpasangan, poin tidak berubah", async () => {
 });
 
 test("ranked PC dan mobile tidak pernah dipasangkan, poin sesama platform", async () => {
-  let r = await antre("ranked", pc);
+  // Pasangan seru-seruan ditutup dulu: satu akun hanya boleh punya
+  // satu kehadiran, antre ranked selagi berpasangan seru ditolak.
+  let r = await api("/v1/casual/queue", {
+    method: "POST", token: pc, body: { action: "leave" } });
+  assert.equal(r.json.status, "keluar");
+  r = await api("/v1/casual/queue", { token: hp });
+  assert.equal(r.json.status, "keluar", "lawan seru tidak ditinggal hantu");
+  r = await antre("ranked", pc);
   assert.equal(r.json.status, "menunggu");
   r = await antre("ranked", hp);
   assert.equal(r.json.status, "menunggu", "mobile tidak diambil antrean PC");
@@ -103,6 +110,14 @@ test("ranked PC dan mobile tidak pernah dipasangkan, poin sesama platform", asyn
     body: { code, pemenang: "mode_pc2", skorSaya: 3, skorLawan: 1 } });
   assert.equal(r.json.status, "sudah_dicatat");
   assert.equal((await poin(pc2)).poin, 1025, "tidak dobel");
+  // Hasil sudah tercatat: antre lagi bebas tanpa menunggu pasangan
+  // kedaluwarsa, ruang laga selesai ditutup untuk dua sisi.
+  r = await antre("ranked", pc);
+  assert.equal(r.json.status, "menunggu");
+  await api("/v1/ranked/queue", {
+    method: "POST", token: pc, body: { action: "leave" } });
+  r = await api("/v1/ranked/queue", { token: pc2 });
+  assert.equal(r.json.status, "keluar");
   // Poin mobile pemain PC tidak ikut berubah: platform terpisah.
   assert.equal((await poin(hp)).poin, 1000);
   // Mobile masih menunggu di ranked, tidak dipasangkan dengan PC.

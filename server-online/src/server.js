@@ -595,6 +595,13 @@ export async function createApp(overrides = {}) {
     return { account, tokenHash: s.tokenHash, platform: platformSah(s.platform) };
   }
 
+  // Pasangan antrean satu kode dibersihkan untuk dua sisi sekaligus.
+  // Tanpa ini pihak yang ditinggal tetap membaca status berpasangan
+  // ke ruang yang sudah mati sampai masa berlakunya habis.
+  function hapusPasanganKode(code) {
+    for (const m of [casualMatches, rankedMatches])
+      for (const [id, v] of [...m]) if (v.code === code) m.delete(id);
+  }
   function closeRoom(room, reason) {
     if (room.closed) return;
     room.closed = true;
@@ -602,6 +609,12 @@ export async function createApp(overrides = {}) {
     // jadi laporannya tidak perlu disimpan sesudah ruang tutup dan
     // kode yang sama dipakai ulang tidak mewarisi status lama.
     casualReports.delete(room.code);
+    // Ranked yang tutup sebelum laga mulai tidak punya hasil sah:
+    // laporannya ikut dibuang supaya pasangan yang batal tidak bisa
+    // dilaporkan belakangan. Yang sudah mulai tetap disimpan, hasil
+    // putus atau laporan dua pemain masih harus bisa diterapkan.
+    if (room.mode === "ranked" && !room.mulai) rankedReports.delete(room.code);
+    hapusPasanganKode(room.code);
     clearTimeout(room.timer);
     rooms.delete(room.code);
     for (const side of [room.host, room.guest]) {
@@ -652,6 +665,54 @@ export async function createApp(overrides = {}) {
     rankedMatches.delete(accountId);
     for (const [id, u] of [...roomInvites])
       if (u.fromId === accountId || u.toId === accountId) roomInvites.delete(id);
+  }
+  // Satu akun hanya boleh punya satu kehadiran online: menunggu di
+  // satu antrean, berpasangan, atau berada di ruang. Antrean yang
+  // sudah lewat masa berlaku tidak dihitung, jadi semua antrean
+  // disegarkan dulu sebelum kehadiran akun diperiksa.
+  function segarkanAntrean() {
+    for (const q of [casualQueue, rankedQueues.pc, rankedQueues.mobile]) {
+      const segar = q.filter((x) => Date.now() - x.sejak < cfg.antreTtlMs);
+      q.length = 0; q.push(...segar);
+    }
+  }
+  // Entri pasangan hanya sah bila ruangnya masih hidup dan akun ini
+  // benar salah satu sisinya. Entri basi dibersihkan untuk dua sisi
+  // supaya tidak ada yang memegang kode ruang mati.
+  function pasanganHidup(pasangan, accountId) {
+    const sudah = pasangan.get(accountId);
+    if (!sudah) return null;
+    const room = rooms.get(sudah.code);
+    if (!room || (room.host.accountId !== accountId &&
+        room.guest?.accountId !== accountId)) {
+      hapusPasanganKode(sudah.code);
+      return null;
+    }
+    return sudah.kedaluwarsa > Date.now() ? sudah : null;
+  }
+  // Laga yang hasilnya sudah tercatat selesai: ruangnya ditutup saat
+  // pemain antre lagi, supaya ia bebas tanpa menunggu pasangan
+  // kedaluwarsa dan tidak membawa ruang lama ke laga berikutnya.
+  function tutupRuangSelesaiAkun(accountId) {
+    for (const room of [...rooms.values()]) {
+      if (room.host.accountId !== accountId && room.guest?.accountId !== accountId)
+        continue;
+      const selesai = room.mode === "ranked"
+        ? rankedReports.get(room.code)?.selesai
+        : casualReports.get(room.code)?.selesai;
+      if (selesai) closeRoom(room, "room_closed");
+    }
+  }
+  // Kehadiran selain menunggu di antrean yang sedang dimasuki:
+  // menunggu di antrean lain (termasuk ranked platform sebelah),
+  // berpasangan mode lain, atau berada di ruang mana pun.
+  function kehadiranLain(accountId, antreanSendiri) {
+    for (const q of [casualQueue, rankedQueues.pc, rankedQueues.mobile])
+      if (q !== antreanSendiri && q.some((x) => x.accountId === accountId))
+        return true;
+    if (accountInRoom(accountId)) return true;
+    return !!(pasanganHidup(casualMatches, accountId) ||
+      pasanganHidup(rankedMatches, accountId));
   }
 
   // ------------------------------------------------------------ chat
@@ -1555,11 +1616,10 @@ export async function createApp(overrides = {}) {
         const plat = auth.platform;
         const antrean = modeAntre === "seru" ? casualQueue : rankedQueues[plat];
         const pasangan = modeAntre === "seru" ? casualMatches : rankedMatches;
-        const segar = antrean.filter((q) => Date.now() - q.sejak < cfg.antreTtlMs);
-        antrean.length = 0; antrean.push(...segar);
+        segarkanAntrean();
         if (method === "GET") {
-          const sudah = pasangan.get(account.id);
-          if (sudah && sudah.kedaluwarsa > Date.now())
+          const sudah = pasanganHidup(pasangan, account.id);
+          if (sudah)
             return send(res, 200, { ok: true, status: "berpasangan", mode: modeAntre, platform: plat, ...sudah });
           const menunggu = antrean.some((q) => q.accountId === account.id);
           return send(res, 200, { ok: true, status: menunggu ? "menunggu" : "keluar",
@@ -1569,6 +1629,26 @@ export async function createApp(overrides = {}) {
         if (b.action === "leave") {
           const sisa = antrean.filter((q) => q.accountId !== account.id);
           antrean.length = 0; antrean.push(...sisa);
+          // Leave sesudah berpasangan membatalkan pasangan itu untuk
+          // dua sisi, bukan hanya menghapus entri menunggu yang memang
+          // sudah tidak ada. Sebelum laga mulai tidak ada hukuman
+          // poin, sama seperti putus sebelum dua sisi tersambung.
+          // Sesudah ranked mulai yang keluar kalah, sama seperti bye
+          // dan putus sambungan, supaya kekalahan tidak bisa
+          // dihindari lewat leave. Ruang mode lain tidak disentuh.
+          const room = [...rooms.values()].find((r) => r.guest &&
+            r.mode === modeAntre &&
+            (r.host.accountId === account.id || r.guest.accountId === account.id));
+          if (room) {
+            const lawan = room.host.accountId === account.id ? room.guest : room.host;
+            const kalah = room.mode === "ranked" && room.mulai;
+            closeRoom(room, "room_closed");
+            if (kalah)
+              await terapkanHasilRanked(room.code, lawan.accountId).catch(() => {});
+          } else {
+            const sudah = pasangan.get(account.id);
+            if (sudah) hapusPasanganKode(sudah.code);
+          }
           return send(res, 200, { ok: true, status: "keluar", mode: modeAntre, platform: plat });
         }
         // Pelanggaran berat chat membatasi ranked juga. Seru-seruan
@@ -1576,16 +1656,19 @@ export async function createApp(overrides = {}) {
         if (modeAntre === "ranked" && account.chatRestrictedUntil &&
             account.chatRestrictedUntil > Date.now())
           return fail(res, 403, "ranked_dibatasi", { sampai: account.chatRestrictedUntil });
-        const sudah = pasangan.get(account.id);
-        if (sudah && sudah.kedaluwarsa > Date.now())
+        // Ruang laga yang hasilnya sudah tercatat ditutup dulu,
+        // supaya antre lagi sesudah laga selesai tetap bebas.
+        tutupRuangSelesaiAkun(account.id);
+        const sudah = pasanganHidup(pasangan, account.id);
+        if (sudah)
           return send(res, 200, { ok: true, status: "berpasangan", mode: modeAntre, platform: plat, ...sudah });
-        pasangan.delete(account.id);
-        // Satu laga berjalan dalam satu waktu: antre mode lain di
-        // tengah laga yang sudah mulai ditolak, bukan membuat ruang
-        // kedua yang menelantarkan laga pertama.
-        for (const r of rooms.values())
-          if (r.mulai && (r.host.accountId === account.id || r.guest?.accountId === account.id))
-            return fail(res, 409, "laga_berjalan");
+        // Satu kehadiran dalam satu waktu: menunggu di mode lain,
+        // berpasangan, atau berada di ruang (termasuk ruang kode dan
+        // laga yang belum mulai) menolak antre baru, bukan membuat
+        // kehadiran kedua yang menelantarkan yang pertama. Pemain
+        // keluar dulu dari kehadiran lamanya lewat leave.
+        if (kehadiranLain(account.id, antrean))
+          return fail(res, 409, "laga_berjalan");
         if (antrean.some((q) => q.accountId === account.id))
           return send(res, 200, { ok: true, status: "menunggu", mode: modeAntre, platform: plat,
             antre: antrean.length });
@@ -1593,6 +1676,9 @@ export async function createApp(overrides = {}) {
         for (const q of antrean) {
           if (q.accountId === account.id) continue;
           if (modeAntre === "ranked" && q.platform !== plat) continue;
+          // Calon yang ternyata sudah berada di ruang tidak diambil,
+          // supaya satu akun tidak berpasangan dua kali.
+          if (accountInRoom(q.accountId)) continue;
           if (await diblokirSalahSatu(account.id, q.accountId)) continue;
           lawan = q;
           break;
@@ -1716,6 +1802,11 @@ export async function createApp(overrides = {}) {
 
       if (method === "POST" && path === "/v1/rooms") {
         if (rooms.size >= cfg.maxRooms) return fail(res, 503, "ruang_penuh");
+        // Pindah ke ruang kode mengakhiri kehadiran lama: entri
+        // menunggu dan pasangan antrean dibersihkan, ruang lama
+        // ditutup untuk dua sisi (ranked yang sudah mulai tetap
+        // kalah lewat tutupRuangAkun).
+        keluarkanDariAntrean(account.id);
         await tutupRuangAkun(account.id);
         let code;
         do { code = String(randomInt(0, 1_000_000)).padStart(6, "0"); } while (rooms.has(code));
@@ -1748,6 +1839,9 @@ export async function createApp(overrides = {}) {
           bumpFailure(ipKey(req) + ":join", cfg.joinMaxFailures * 2, cfg.loginWindowMs);
           return fail(res, 404, "kode_tidak_ditemukan");
         }
+        // Sama seperti buat ruang: gabung ruang kode mengakhiri
+        // antrean dan pasangan lama akun ini secara bersih.
+        keluarkanDariAntrean(account.id);
         await tutupRuangAkun(account.id);
         const roomToken = randomBytes(32).toString("base64url");
         room.guest = { accountId: account.id, username: account.username, platform: auth.platform, tokenHash: sha256(roomToken), conn: null };

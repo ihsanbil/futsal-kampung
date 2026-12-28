@@ -156,17 +156,21 @@ test("gabung ruang dan antre paralel tidak dobel walau database lambat", async (
     return v.json.sessionToken;
   };
   try {
-    const [a, b, c, d] = await Promise.all(
-      ["lambat_a", "lambat_b", "lambat_c", "lambat_d"].map(buat));
+    const [a, b, c, d, e] = await Promise.all(
+      ["lambat_a", "lambat_b", "lambat_c", "lambat_d", "lambat_e"].map(buat));
     const ruang = await api2("/v1/rooms", { method: "POST", token: a });
     const gabung = await Promise.all([b, c].map((t) =>
       api2("/v1/rooms/join", { method: "POST", token: t,
         body: { code: ruang.json.code } })));
     assert.deepEqual(gabung.map((x) => x.status).sort(), [200, 404],
       "hanya satu tamu yang masuk ruang");
-    // Antre: b menunggu, c dan d berebut bersamaan.
-    await api2("/v1/casual/queue", { method: "POST", token: b, body: {} });
-    const antre = await Promise.all([c, d].map((t) =>
+    // Antre: yang kalah gabung ruang menunggu (yang menang sudah
+    // punya kehadiran di ruang), d dan e berebut bersamaan.
+    const kalahGabung = gabung[0].status === 404 ? b : c;
+    const tungguAntre = await api2("/v1/casual/queue",
+      { method: "POST", token: kalahGabung, body: {} });
+    assert.equal(tungguAntre.json.status, "menunggu");
+    const antre = await Promise.all([d, e].map((t) =>
       api2("/v1/casual/queue", { method: "POST", token: t, body: {} })));
     assert.deepEqual(antre.map((x) => x.json.status).sort(),
       ["berpasangan", "menunggu"], "lawan yang sama tidak diambil dua kali");

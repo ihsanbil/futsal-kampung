@@ -510,7 +510,7 @@
     }
     if (b.dataset.game) {
       if (b.dataset.game === 'segar') await muatGame();
-      if (b.dataset.game === 'paksa-gm') { const r = await panggil('/game/gm-force', 'POST', { username: b.dataset.nama }); kabar(r.ok ? 'Save GM ' + b.dataset.nama + ' dipaksa koin penuh' : r.pesan, !r.ok); if (r.ok) muatGame(); }
+      if (b.dataset.game === 'paksa-gm') { const r = await panggil('/game/gm-force', 'POST', { username: b.dataset.nama }); const g = (r.gmAkun || []).find((x) => x.username === b.dataset.nama); const beres = r.ok && g && g.koin === 999999 && g.paksaBerhasil !== false; kabar(beres ? 'Save GM ' + b.dataset.nama + ' dipaksa koin penuh, versi save ' + g.saveVersion : (r.pesan || 'Save GM belum berubah di server. Coba segarkan lalu paksa lagi.'), !beres); muatGame(); }
       if (b.dataset.game === 'bisu') { const r = await panggil('/game/mute', 'POST', { username: b.dataset.nama, menit: 1440 }); kabar(r.ok ? b.dataset.nama + ' dibisu 24 jam' : r.pesan, !r.ok); if (r.ok) muatGame(); }
       if (b.dataset.game === 'buka-bisu') { const r = await panggil('/game/unmute', 'POST', { username: b.dataset.nama }); kabar(r.ok ? 'Bisu ' + b.dataset.nama + ' dibuka' : r.pesan, !r.ok); if (r.ok) muatGame(); }
       if (b.dataset.game === 'hapus-event' && (b.dataset.yakin === '1' || (b.dataset.yakin = '1', b.textContent = 'Yakin hapus?', false))) { const r = await panggil('/game/event/delete', 'POST', { id: b.dataset.id }); kabar(r.ok ? 'Event dihapus' : r.pesan, !r.ok); if (r.ok) muatGame(); }

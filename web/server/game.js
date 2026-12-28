@@ -22,6 +22,7 @@ const PESAN_GALAT = {
   misi_tidak_sah: 'Daftar misinya tidak sah.',
   tidak_ditemukan: 'Jalur kendali game tidak ditemukan.',
   akun_tidak_ditemukan: 'Akun itu tidak ditemukan.',
+  save_bentrok: 'Save GM belum berubah di server karena bentrok versi. Segarkan lalu paksa lagi.',
 };
 function sesuaikan(jalan, d) {
   if (d && typeof d === 'object' && d.error && !d.pesan)

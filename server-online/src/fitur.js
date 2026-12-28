@@ -343,14 +343,22 @@ async function tanganiFiturDalam(ctx, req, res, url) {
         const akun = await store.getAccountByUsername(nama);
         if (!akun) { hasil.push({ username: nama, ada: false }); continue; }
         let row = await store.getSave(akun.id);
+        let paksaBerhasil = !paksa;
         if (paksa) {
-          const dasar = row && row.save && typeof row.save === "object"
-            ? row.save : { versi: 2, level: 1, xp: 0 };
-          const baru = await store.putSave(akun.id, row ? row.version : 0,
-            { ...dasar, koin: KOIN_GM }, kini);
-          if (baru) row = baru;
+          // putSave mengembalikan null bila versi dasar basi. Coba
+          // lagi dari baris segar; hasil akhir wajib terbukti koin
+          // penuh, bukan sekadar endpoint menjawab ok (panel pernah
+          // menampilkan berhasil padahal koin dan versi tidak bergerak).
+          for (let coba = 0; coba < 3 && !paksaBerhasil; coba++) {
+            const dasar = row && row.save && typeof row.save === "object"
+              ? row.save : { versi: 2, level: 1, xp: 0 };
+            const baru = await store.putSave(akun.id, row ? row.version : 0,
+              { ...dasar, koin: KOIN_GM }, kini);
+            if (baru) { row = baru; paksaBerhasil = row.save?.koin === KOIN_GM; }
+            else row = await store.getSave(akun.id);
+          }
         }
-        hasil.push({ username: akun.username, ada: true,
+        hasil.push({ username: akun.username, ada: true, paksaBerhasil,
           emailVerified: !!akun.emailVerified, disabled: !!akun.disabled,
           saveVersion: row ? row.version : 0,
           level: row?.save?.level ?? null,
@@ -392,7 +400,11 @@ async function tanganiFiturDalam(ctx, req, res, url) {
       const nama = bersihUsername(teks(b.username, 30)).toLowerCase();
       if (!(cfg.gmUsernames || []).includes(nama))
         return fail(res, 404, "pemain_tidak_ditemukan");
-      return send(res, 200, { ok: true, gmAkun: await diagnosisGm(true) });
+      const gmAkun = await diagnosisGm(true);
+      const target = gmAkun.find((g) => g.username?.toLowerCase() === nama);
+      if (!target?.ada || !target.paksaBerhasil || target.koin !== KOIN_GM)
+        return fail(res, 409, "save_bentrok", { gmAkun });
+      return send(res, 200, { ok: true, gmAkun });
     }
     if (method === "POST" && path === "/v1/admin/game/season") {
       const musim = { id: teks(b.id, 40) || musimBawaan(kini).id,

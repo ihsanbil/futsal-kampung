@@ -208,13 +208,27 @@ export class PgStore {
     return x && { accountId: x.account_id, version: x.version, save: x.save, updatedAt: Number(x.updated_at) };
   }
   async putSave(accountId, baseVersion, save, now) {
-    // Satu pernyataan atomik: sisip hanya bila belum ada dan dasar 0,
-    // atau timpa hanya bila versi server persis sama dengan dasar klien.
+    // Satu pernyataan atomik: timpa hanya bila versi server persis
+    // sama dengan dasar klien, atau sisip versi 1 hanya bila belum
+    // ada baris dan dasar 0. Jangan pakai INSERT ... SELECT ...
+    // WHERE $4=0 ON CONFLICT DO UPDATE: untuk dasar di atas 0
+    // SELECT-nya kosong, jadi ON CONFLICT tidak pernah tercapai dan
+    // save yang sudah ada tidak pernah tertimpa (panel GM produksi:
+    // koin 129 versi 1 tidak bergerak walau gm-force menjawab ok,
+    // dan unggahan save HP tidak pernah sampai server).
     const r = await this.pool.query(
-      `INSERT INTO saves(account_id,version,save,updated_at) SELECT $1,1,$2,$3 WHERE $4=0
-       ON CONFLICT(account_id) DO UPDATE SET version=saves.version+1, save=EXCLUDED.save, updated_at=EXCLUDED.updated_at
-       WHERE saves.version=$4
-       RETURNING version, updated_at`,
+      `WITH upd AS (
+         UPDATE saves SET version=version+1, save=$2::jsonb, updated_at=$3::bigint
+         WHERE account_id=$1 AND version=$4::int
+         RETURNING version, updated_at),
+       ins AS (
+         INSERT INTO saves(account_id,version,save,updated_at)
+         SELECT $1,1,$2::jsonb,$3::bigint
+         WHERE $4::int=0 AND NOT EXISTS (SELECT 1 FROM upd)
+         ON CONFLICT(account_id) DO NOTHING
+         RETURNING version, updated_at)
+       SELECT version, updated_at FROM upd
+       UNION ALL SELECT version, updated_at FROM ins`,
       [accountId, JSON.stringify(save), now, baseVersion]
     );
     if (!r.rows[0]) return null;

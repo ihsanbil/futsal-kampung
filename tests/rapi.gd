@@ -18,7 +18,7 @@ func _ready() -> void:
 	# Tiap deretan tab: semua berikon dan tidak ada ikon yang berulang.
 	for deret in [["Permainan", "Tombol", "Stik", "Grafis", "Suara", "Bantuan", "Aksesibilitas"],
 			["Latihan", "Tantangan", "Main bebas", "Belajar", "Rekor"],
-			["Lemari piala", "Target klub", "Riwayat laga", "Pemain hebat"],
+			["Lemari piala", "Target klub", "Riwayat lokal", "Pemain hebat"],
 			["Wajah", "Rambut", "Badan", "Perlengkapan", "Selebrasi"],
 			["Jalur hadiah", "Perlengkapan", "Misi harian"],
 			["Pasar", "Pemain muda", "Incaran", "Jual"],

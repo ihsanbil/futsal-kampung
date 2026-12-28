@@ -680,22 +680,13 @@ func _profil() -> void:
 	else:
 		_pesan_panel = null
 		_pesan_label = null
-	# Grid kartu pilihan empat kolom, tiga baris, mengisi sisa layar.
+	# Grid kartu pilihan empat kolom mengisi sisa layar.
+	# Grid profil hanya urusan akun. Riwayat, Kotak hadiah, Pengumuman,
+	# ruang kode, dan Chat global masing-masing punya satu pintu di
+	# beranda (kelompok Online/Toko dan ikon Kabar), tidak diulang di sini.
 	var pilihan := [
 		["Statistik saya", "Laga, menang, gol online", "taktik", Color("b478ff"),
 			func() -> void: app.buka_pusat(5, Online.username)],
-		["Riwayat laga", "Hasil online terakhir", "riwayat", UI.LANGIT,
-			func() -> void: app.buka_pusat(1)],
-		["Kotak hadiah", "Hadiah misi dan musim", "hadiah", UI.EMAS,
-			func() -> void: app.buka_pusat(2)],
-		["Pengumuman", "Kabar dari HAQ Studio", "lonceng", Color("ff5f9e"),
-			func() -> void: app.buka_pusat(0)],
-		["Main ruang kode", "Buat atau gabung ruang", "kode", UI.DAUN,
-			func() -> void:
-				app._mabar["tab"] = 1
-				app.show_screen("mabar")],
-		["Chat global", "Ngobrol sopan bareng pemain", "chat", UI.KUNYIT,
-			func() -> void: Chat.buka()],
 		["Ganti PIN", "Perangkat lain dikeluarkan", "kunci", UI.EMAS,
 			func() -> void: _ke("ganti_pin")],
 		["Ganti username", "Sekali per 30 hari", "atur", Color("2ee6c8"),
@@ -709,7 +700,7 @@ func _profil() -> void:
 		["Hapus akun", "Permanen, tidak bisa kembali", "sampah", Color("ff5f5f"),
 			func() -> void: _ke("hapus")]]
 	var kolom_n := 4
-	var baris_n := 3
+	var baris_n := int(ceil(float(pilihan.size()) / kolom_n))
 	var kartu_w := (lebar - 12.0 * (kolom_n - 1)) / kolom_n
 	var kartu_h := (h - 40.0 - y - 12.0 * (baris_n - 1)) / baris_n
 	var kartu := []

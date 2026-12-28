@@ -120,10 +120,12 @@ func _profil() -> void:
 	# Teman dan akun sejajar ikon keluar dan atur, tidak menimpa pemain.
 	# Panel teman melebar dari kiri, jadi daftarnya tidak menabrak
 	# tombol utama beranda di tengah.
+	# Ikon kanan atas hanya sistem: Mode dan Akun (Atur dan Keluar di
+	# sampingnya, Kabar berencana di baris kedua). Teman dan Hadiah
+	# punya satu pintu di kartu kelompok Online dan Toko.
 	var ikon_baris := [["ganti", "Mode", func() -> void:
 			app.mode = ""
 			app.show_screen("awal")],
-		["teman", "Teman", func() -> void: Chat.buka_teman()],
 		["akun", "Akun", func() -> void: app.buka_akun("beranda")]]
 	for i in ikon_baris.size():
 		var it: Array = ikon_baris[i]
@@ -144,20 +146,16 @@ func _profil() -> void:
 		get_tree().quit())
 	taruh(k, Vector2(w - TEPI - 116, 122), Vector2(52, 52))
 	_label_ikon(w - TEPI - 116, "Keluar")
-	# Kabar dan hadiah baris kedua di kanan, sejajar keluar dan atur,
-	# supaya tidak menimpa kepala pemain.
-	for i in 2:
-		var it2: Array = [["lonceng", "Kabar", func() -> void: app.buka_pusat(0)],
-			["hadiah", "Hadiah", func() -> void: app.buka_pusat(2)]][i]
-		var b3 := IconButton.new()
-		b3.kind = it2[0]
-		b3.bg = UI.EMAS if it2[0] == "lonceng" and Online.pengumuman_belum_dibaca else UI.KAIN
-		b3.pressed.connect(it2[2])
-		var x2 := w - TEPI - 116 + i * 64
-		taruh(b3, Vector2(x2, 204), Vector2(52, 52))
-		var cap2 := tulisan(it2[1], 15, UI.KAIN, true)
-		cap2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		taruh(cap2, Vector2(x2 - 6, 258), Vector2(64, 20))
+	# Kabar baris kedua di kanan, sejajar Keluar: satu-satunya pintu
+	# Pengumuman, lencana emasnya memberi tahu ada kabar belum dibaca.
+	var b3 := IconButton.new()
+	b3.kind = "lonceng"
+	b3.bg = UI.EMAS if Online.pengumuman_belum_dibaca else UI.KAIN
+	b3.pressed.connect(func() -> void: app.buka_pusat(0))
+	taruh(b3, Vector2(w - TEPI - 116, 204), Vector2(52, 52))
+	var cap2 := tulisan("Kabar", 15, UI.KAIN, true)
+	cap2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	taruh(cap2, Vector2(w - TEPI - 122, 258), Vector2(64, 20))
 
 
 ## Pengumuman tidak membajak beranda: cukup lencana emas di ikon Kabar,
@@ -191,17 +189,15 @@ func _pilihan() -> Array:
 					["chat", "Chat global", "Ngobrol sopan bareng pemain", func() -> void: Chat.buka()],
 					["riwayat", "Riwayat laga", "Hasil online terakhir", func() -> void: app.buka_pusat(1)],
 					["piala", "Turnamen online", "Jadwal dan bagan", func() -> void: app.buka_pusat(4)],
-					["bintang", "Misi online", "Misi harian khusus online", func() -> void: app.buka_pusat(3)],
 				["kalender", "Event", "Event berjalan dan hadiahnya", func() -> void: app.buka_pusat(6)]]
 			return [["mabar", Bahasa.t("Main bareng"), "WiFi atau kode online", func() -> void: app.show_screen("mabar")],
-				["wifi", "Masuk Online", "Chat, teman, Seru-seruan, Ranked", func() -> void: app.pilih_online()],
-				["lonceng", "Pengumuman", "Kabar dari HAQ Studio", func() -> void: app.buka_pusat(0)]]
+				["wifi", "Masuk Online", "Chat, teman, Seru-seruan, Ranked", func() -> void: app.pilih_online()]]
 		"tim":
 			return [["baju", Bahasa.t("Tim saya"), "Seragam dan pemain", func() -> void: app.buka_tab("tim", 1)],
 				["ganti", Bahasa.t("Transfer"), "Bursa pemain", func() -> void: app.show_screen("transfer")],
 				["piala", Bahasa.t("Piala"), "Lemari piala", func() -> void: app.buka_tab("lemari", 0)]]
 		"toko":
-			return [["toko", Bahasa.t("Misi & toko"), "Misi harian dan jalur hadiah", func() -> void: app.buka_tab("toko", 0)],
+			return [["toko", Bahasa.t("Jalur hadiah"), "XP main jadi hadiah gratis", func() -> void: app.buka_tab("toko", 0)],
 				["hadiah", "Kotak hadiah", "Hadiah misi dan musim", func() -> void: app.buka_pusat(2)],
 				["sepatu", "Perlengkapan", "Bola, seragam, selebrasi", func() -> void: app.buka_tab("toko", 1)],
 				["bintang", "Misi online", "Khusus Mode Online", func() -> void: app.buka_pusat(3)],

@@ -214,7 +214,7 @@ func _awal_online() -> void:
 	# ruang kode, undang teman, lawan acak boleh lintas platform.
 	# Ranked punya menu sendiri di beranda online.
 	var lb := minf(760.0, w - TEPI * 2.0)
-	var tg := h - 152.0 - 104.0
+	var tg := h - 152.0 - 84.0
 	var vs := panel(Rect2((w - lb) * 0.5, 152, lb, tg), "",
 		{"tepi": UI.DAUN, "tebal": 2.0, "atas": Color(UI.DAUN.darkened(0.72), 0.86)}, 12)
 	vs.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -252,13 +252,12 @@ func _awal_online() -> void:
 			gabung_b.pressed.emit())
 	baris_kode.add_child(gabung_b)
 	vs.add_child(baris_kode)
-	var chat_b := UI.button("Chat dan teman", Color.WHITE, Vector2(230, 52), 19)
-	chat_b.pressed.connect(func() -> void: Chat.buka())
-	taruh(chat_b, Vector2(w * 0.5 - 115, h - 84), Vector2(230, 52))
+	# Chat global dan Teman pintunya di kelompok Online beranda dan
+	# bilah chat beranda, tidak diulang sebagai tombol di sini.
 	if String(m.get("pesan", "")) != "":
 		var l := tulisan(String(m["pesan"]), 19, Color("ff8a70"))
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		taruh(l, Vector2(TEPI, h - 120), Vector2(w - TEPI * 2.0, 30))
+		taruh(l, Vector2(TEPI, h - 72), Vector2(w - TEPI * 2.0, 30))
 
 ## Antre dua mode yang terpisah. Seru-seruan boleh lintas platform,
 ## ranked hanya sesama platform dan server yang menjaga aturannya.

@@ -4,7 +4,7 @@ extends "res://scripts/layar/dasar.gd"
 const Klub = preload("res://scripts/klub.gd")
 const Piala3D = preload("res://scripts/piala3d.gd")
 const Skuad = preload("res://scripts/skuad.gd")
-const TAB := ["Lemari piala", "Target klub", "Riwayat laga", "Pemain hebat"]
+const TAB := ["Lemari piala", "Target klub", "Riwayat lokal", "Pemain hebat"]
 const HASIL := {"M": Color("35e0a0"), "S": Color("8fa3b5"), "K": Color("ff6a4a")}
 
 static var _kini := 0

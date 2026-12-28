@@ -89,6 +89,14 @@ func _ready() -> void:
 	_cek(absf(hasil[0] - hasil[1]) < 0.02,
 		"seretan piala beda di 60/120 Hz: %.3f lawan %.3f" % hasil)
 
+	# Tombol berikon yang dibebaskan sebelum panggilan tertunda ikonnya
+	# jalan tidak boleh galat alignment Nil (penyebab CI Bangun APK gagal).
+	var tombol_sementara = UI.button("Main", UI.KUNYIT, Vector2(200, 56), 20)
+	add_child(tombol_sementara)
+	tombol_sementara.free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+
 	Settings.pilih_grafis(2)
 	print("RAPI ", "OK" if gagal == 0 else "GAGAL %d" % gagal)
 	get_tree().quit(0 if gagal == 0 else 1)

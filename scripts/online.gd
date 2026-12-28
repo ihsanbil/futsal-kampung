@@ -955,14 +955,21 @@ func statistik_saya() -> Dictionary:
 func kotak_hadiah() -> Dictionary:
 	return await _minta(HTTPClient.METHOD_GET, "/v1/rewards", {}, true)
 
+func _terapkan_saldo(r: Dictionary) -> Dictionary:
+	if bool(r.get("ok", false)) and r["data"].has("saldoKoin"):
+		Data.koin = int(r["data"]["saldoKoin"])
+		catat_versi_save(int(r["data"].get("saveVersion", base_version)))
+		Data.simpan()
+	return r
+
 func ambil_hadiah(id_hadiah: String) -> Dictionary:
-	return await _minta(HTTPClient.METHOD_POST, "/v1/rewards/claim", {"id": id_hadiah}, true)
+	return _terapkan_saldo(await _minta(HTTPClient.METHOD_POST, "/v1/rewards/claim", {"id": id_hadiah}, true))
 
 func misi_online() -> Dictionary:
 	return await _minta(HTTPClient.METHOD_GET, "/v1/missions", {}, true)
 
 func ambil_misi(id_misi: String) -> Dictionary:
-	return await _minta(HTTPClient.METHOD_POST, "/v1/missions/claim", {"id": id_misi}, true)
+	return _terapkan_saldo(await _minta(HTTPClient.METHOD_POST, "/v1/missions/claim", {"id": id_misi}, true))
 
 func turnamen_online() -> Dictionary:
 	return await _minta(HTTPClient.METHOD_GET, "/v1/tournaments", {}, true)
@@ -978,7 +985,7 @@ func musim_ranked() -> Dictionary:
 	return await _minta(HTTPClient.METHOD_GET, "/v1/season", {}, true)
 
 func ambil_hadiah_musim() -> Dictionary:
-	return await _minta(HTTPClient.METHOD_POST, "/v1/season/claim", {}, true)
+	return _terapkan_saldo(await _minta(HTTPClient.METHOD_POST, "/v1/season/claim", {}, true))
 
 func unduh_data_akun() -> Dictionary:
 	return await _minta(HTTPClient.METHOD_POST, "/v1/account/data-export", {}, true)
@@ -1034,4 +1041,9 @@ func klaim_event(id_event: String) -> Dictionary:
 func gacha_online() -> Dictionary:
 	return await _minta(HTTPClient.METHOD_GET, "/v1/gacha", {}, true)
 func putar_gacha() -> Dictionary:
-	return await _minta(HTTPClient.METHOD_POST, "/v1/gacha/spin", {}, true)
+	var r := await _minta(HTTPClient.METHOD_POST, "/v1/gacha/spin", {}, true)
+	if bool(r.get("ok", false)) and r["data"].has("saldoKoin"):
+		Data.koin = int(r["data"]["saldoKoin"])
+		catat_versi_save(int(r["data"].get("saveVersion", base_version)))
+		Data.simpan()
+	return r

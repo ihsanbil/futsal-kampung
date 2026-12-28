@@ -806,6 +806,8 @@ func kabar_tamu(jenis: String, isi: Array) -> void:
 				for i in STATISTIK.size():
 					catatan[STATISTIK[i]] = [isi[2 + i * 2], isi[3 + i * 2]]
 		"selesai":
+			if _ended:
+				return
 			_ended = true
 			state = "end"
 			nilai_akhir = _sah_nilai(isi)
@@ -1841,8 +1843,10 @@ func _on_press(n: String) -> void:
 		return
 	match n:
 		"power":
+			var sebelum: bool = kiper.power[timku]
 			var nyala: bool = kiper.alih_power(timku)
-			_pesan_tim(timku, "POWERPLAY! KIPER MAJU" if nyala else "KIPER PULANG", Color("ffc21a") if nyala else Color.WHITE, 1.4)
+			if nyala or sebelum:
+				_pesan_tim(timku, "POWERPLAY! KIPER MAJU" if nyala else "KIPER PULANG", Color("ffc21a") if nyala else Color.WHITE, 1.4)
 		"tendang":
 			if has:
 				charge = 0.0

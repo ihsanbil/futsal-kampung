@@ -100,9 +100,9 @@ func _ready() -> void:
 	# Lorong ikut mutu pilihan pemain: Rendah tanpa penghalus tepi dan
 	# 720 baris, Tinggi/Ultra tajam. Dulu memakai quality < 2 padahal
 	# quality hanya 0/1, jadi semua HP selalu 720 baris MSAA 2x.
-	_vp.msaa_3d = Lancar.msaa()
+	_vp.msaa_3d = Lancar.msaa_menu()
 	var px := Vector2(get_window().size)
-	var cap := float(Settings.baris) if Settings.baris > 0 else 1440.0
+	var cap := minf(float(Settings.baris) if Settings.baris > 0 else 1440.0, 720.0) if Settings.grafis <= 1 else (float(Settings.baris) if Settings.baris > 0 else 1440.0)
 	_vp.size = Vector2i(px * minf(1.0, cap / maxf(1.0, px.y))).max(Vector2i(16, 16))
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_vp)

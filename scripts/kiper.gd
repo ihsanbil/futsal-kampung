@@ -34,7 +34,7 @@ func _mutu(t: int) -> float:
 ## Powerplay boleh dinyalakan hanya saat bola hidup, tim sedang menguasai
 ## bola, dan bukan penalti atau bola mati. Mematikan selalu boleh.
 func boleh_power(t: int) -> bool:
-	return m.mode in ["laga", "santai"] and m.state == "play" and not m.sedang_penalti() \
+	return _power_cd[t] <= 0.0 and m.mode in ["laga", "santai"] and m.state == "play" and not m.sedang_penalti() \
 		and m.has_possession(t) and m.gk_of(t) != null and not m.ball.in_hands
 
 ## Nyalakan atau matikan powerplay tim t. Mengembalikan keadaan barunya,

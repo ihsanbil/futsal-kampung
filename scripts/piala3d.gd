@@ -20,7 +20,7 @@ func _ready() -> void:
 	_vp = SubViewport.new()
 	_vp.own_world_3d = true
 	_vp.transparent_bg = true
-	_vp.msaa_3d = Lancar.msaa()
+	_vp.msaa_3d = Lancar.msaa_menu()
 	_vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	add_child(_vp)
 	var env := Environment.new()
@@ -51,7 +51,7 @@ func _ready() -> void:
 
 func _ukur() -> void:
 	var s := get_viewport_rect().size
-	var k := minf(1.0 if Settings.grafis == 0 else 1.5, float(get_window().size.y) / maxf(1.0, s.y))      # Rendah tidak digambar lebih besar dari layarnya
+	var k := minf(1.0 if Settings.grafis <= 1 else 1.5, float(get_window().size.y) / maxf(1.0, s.y))      # Rendah tidak digambar lebih besar dari layarnya
 	_vp.size = Vector2i(size * k).max(Vector2i(16, 16))
 	texture = _vp.get_texture()
 

@@ -1086,6 +1086,7 @@ func _lapor_hasil_online(skor_saya: int, skor_lawan: int) -> void:
 		return
 	if String(_mabar.get("mode_online", "seru")) == "ranked":
 		var pemenang := "seri" if skor_saya == skor_lawan else Online.username if skor_saya > skor_lawan else Mabar.lawan_username
+		_ranked["dimuat"] = false
 		Online.lapor_hasil_ranked(kode, pemenang, skor_saya, skor_lawan)
 	else:
 		Online.lapor_hasil_online(kode, skor_saya, skor_lawan)

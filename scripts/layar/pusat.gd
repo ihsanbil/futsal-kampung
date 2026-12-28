@@ -17,7 +17,7 @@ var _isi: VBoxContainer
 var _data := {}
 var _kartu_semua: Array = []
 var _skor_lapor := {}      # "id:ronde:lawan" -> [skor saya, skor lawan] yang sedang diisi
-var _aksi_sibuk := false    # satu aksi server sekali jalan: ketuk ganda tidak menggandakan klaim atau gacha
+static var _aksi_sibuk := false    # satu aksi server sekali jalan: ketuk ganda tidak menggandakan klaim atau gacha
 
 func _mulai_aksi() -> bool:
 	if _aksi_sibuk:
@@ -775,7 +775,7 @@ func _gacha() -> void:
 		"progres": Vector2(pity, pity_target),
 		"progres_teks": "Pity %d dari %d" % [pity, pity_target],
 		"tombol": "Putar %d koin" % harga, "tekan": _putar_gacha,
-		"mati": Data.koin < harga, "warna_tombol": UI.EMAS,
+		"mati": Data.koin < harga or not aktif, "warna_tombol": UI.EMAS,
 		"tambahan": func(v: VBoxContainer) -> void:
 			var bp := baris(12)
 			bp.add_child(_angka("%d%%" % int(peluang.get("biasa", 60)), "Biasa", UI.LANGIT))

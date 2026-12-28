@@ -19,6 +19,13 @@ func isi() -> void:
 		_lobi(String(app._mabar["langkah"]) == "tuan")
 		petunjuk([["A", "Pilih"], ["B", "Kembali"]])
 		return
+	if String(r.get("akun", "")) != Online.username:
+		r["akun"] = Online.username
+		r["dimuat"] = false
+		r["papan"] = []
+		r["saya"] = {}
+		r["profil"] = {}
+		r["musim"] = {}
 	if String(r.get("platform", "")) == "":
 		r["platform"] = Online.platform()
 	kepala("Ranked", "Tanding berjenjang sesama %s, biar adil" % Online.nama_platform(Online.platform()))
@@ -517,6 +524,7 @@ func _muat() -> void:
 			r["papan"] = papan["data"].get("papan", [])
 			r["saya"] = papan["data"].get("saya", {})
 		else:
+			r["dimuat"] = false
 			r["pesan"] = Online.pesan_galat(String(papan["error"]))
 	ulang()
 

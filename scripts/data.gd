@@ -379,11 +379,15 @@ func _majukan() -> void:
 	rng.randomize()
 	var fase: String = karier["fase"]
 	var sisa := false
+	var ronde_kamu := 99
+	for l in karier["laga"]:
+		if l["fase"] == fase and l["skor"] == null and (l["a"] == 0 or l["b"] == 0):
+			ronde_kamu = mini(ronde_kamu, int(l["ronde"]))
 	for l in karier["laga"]:
 		if l["fase"] == fase and l["skor"] == null:
 			if l["a"] == 0 or l["b"] == 0:
 				sisa = true
-			else:
+			elif int(l["ronde"]) < ronde_kamu:
 				_simulasi(l, rng)
 	if sisa:
 		return
@@ -642,6 +646,8 @@ func pakai_jalur(path: String, benih := false) -> void:
 	simpan()
 	if benih and not FileAccess.file_exists(path) and FileAccess.file_exists(jalur_aktif):
 		DirAccess.copy_absolute(jalur_aktif, path)
+		if FileAccess.file_exists(jalur_aktif + ".cadangan"):
+			DirAccess.copy_absolute(jalur_aktif + ".cadangan", path + ".cadangan")
 	jalur_aktif = path
 	if not muat(path):
 		_kosongkan()
@@ -655,13 +661,21 @@ func pindah_jalur(path: String) -> void:
 	simpan()
 	if FileAccess.file_exists(jalur_aktif):
 		DirAccess.copy_absolute(jalur_aktif, path)
+		if FileAccess.file_exists(jalur_aktif + ".cadangan"):
+			DirAccess.copy_absolute(jalur_aktif + ".cadangan", path + ".cadangan")
 	jalur_aktif = path
 
 ## Hapus simpanan lokal satu akun beserta cadangannya (hapus akun).
 func hapus_jalur(path: String) -> void:
-	for akhiran in ["", ".cadangan", ".sementara", ".rusak"]:
+	for akhiran in ["", ".cadangan", ".sementara", ".rusak", ".pulih", ".cadangan.sementara"]:
 		if FileAccess.file_exists(path + akhiran):
 			DirAccess.remove_absolute(path + akhiran)
+	var d := DirAccess.open("user://")
+	if d != null:
+		var awalan := path.get_file() + ".rusak."
+		for nama in d.get_files():
+			if nama.begins_with(awalan):
+				DirAccess.remove_absolute("user://" + nama)
 
 func _kosongkan() -> void:
 	tim = {}

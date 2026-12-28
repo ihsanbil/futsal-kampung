@@ -63,6 +63,8 @@ var _ws: WebSocketPeer = null
 var _ws_auth := false           # pesan auth JSON pertama sudah terkirim
 var _ws_paired := false
 var _ws_salam := false
+var _mulai_diterima := false
+var _siap_diterima := false
 var _ws_sengaja := false        # kita sendiri yang menutup, bukan putus
 var _ws_token_ruang := ""
 var _ws_token_sesi := ""
@@ -136,6 +138,8 @@ func _lepas() -> void:
 	_ws_auth = false
 	_ws_paired = false
 	_ws_salam = false
+	_mulai_diterima = false
+	_siap_diterima = false
 	_ws_token_ruang = ""
 	_ws_token_sesi = ""
 	_potret_kirim_terakhir = 0
@@ -531,7 +535,7 @@ func _terima_biner(isi: PackedByteArray) -> void:
 	var jenis := b.get_u8()
 	match jenis:
 		B_SALAM:
-			if peran != "tuan":
+			if peran != "tuan" or _teman != 0:
 				return
 			var versi := b.get_u8() if b.get_available_bytes() >= 1 else -1
 			if versi != VERSI:
@@ -547,7 +551,7 @@ func _terima_biner(isi: PackedByteArray) -> void:
 			_kirim_biner(PackedByteArray([B_TERIMA, VERSI]))
 			ruang_berubah.emit()
 		B_TERIMA:
-			if peran != "tamu":
+			if peran != "tamu" or _teman != 0:
 				return
 			var versi := b.get_u8() if b.get_available_bytes() >= 1 else -1
 			if versi != VERSI:
@@ -557,15 +561,19 @@ func _terima_biner(isi: PackedByteArray) -> void:
 			tersambung.emit()
 			ruang_berubah.emit()
 		B_TOLAK:
+			if peran != "tamu" or _teman != 0 or _mulai_diterima:
+				return
 			_selesai("Versi permainan berbeda. Perbarui game di kedua HP, lalu coba lagi.")
 		B_MULAI:
-			if peran != "tamu":
+			if peran != "tamu" or _teman == 0 or _mulai_diterima:
 				return
 			var cfg := buka_mulai(b)
 			if not cfg.is_empty():
+				_mulai_diterima = true
 				mulai.emit(cfg)
 		B_SIAP:
-			if peran == "tuan":
+			if peran == "tuan" and _teman != 0 and not _siap_diterima:
+				_siap_diterima = true
 				tamu_siap.emit()
 		B_TOMBOL:
 			if peran != "tuan":

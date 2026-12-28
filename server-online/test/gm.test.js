@@ -45,8 +45,17 @@ test("GM koin 999999 dari save kosong, belanja tidak mengurangi", async () => {
   let r = await api("/v1/save", { token: gm });
   assert.equal(r.json.gm, true);
   assert.equal(r.json.koin, 999999);
+  // Klien lama 1.1.1 belum kenal flag gm: save GM wajib
+  // dimaterialisasi berkoin penuh (bukan null) dan versi bergerak
+  // tiap sinkron awal, supaya klien lama memuatnya dan koin turun.
+  assert.equal(r.json.save.koin, 999999);
+  const versiAwal = r.json.version;
+  assert.ok(versiAwal >= 1);
+  r = await api("/v1/save", { token: gm });
+  assert.equal(r.json.version, versiAwal + 1);
+  assert.equal(r.json.save.koin, 999999);
   r = await api("/v1/save", { method: "PUT", token: gm,
-    body: { baseVersion: 0, save: { versi: 2, koin: 0, level: 1 } } });
+    body: { baseVersion: r.json.version, save: { versi: 2, koin: 0, level: 1 } } });
   assert.equal(r.status, 200);
   assert.equal(r.json.koin, 999999);
   r = await api("/v1/save", { token: gm });
@@ -97,4 +106,18 @@ test("pemain biasa tidak bisa klaim GM, galat gacha jelas", async () => {
   assert.equal(r.json.error, "koin_kurang");
   assert.equal(r.json.harga, 100);
   assert.equal(r.json.saldoKoin, 10);
+});
+
+test("login dan healthz menyatakan GM terkonfigurasi", async () => {
+  const masuk = await api("/v1/auth/login", { method: "POST",
+    body: { username: "GM_UJI", pin: PIN, platform: "mobile" } });
+  assert.equal(masuk.status, 200);
+  assert.equal(masuk.json.gm, true);
+  assert.equal(masuk.json.koin, 999999);
+  const sehat = await api("/healthz");
+  assert.equal(sehat.json.ok, true);
+  assert.equal(sehat.json.gmTerkonfigurasi, 1);
+  const profil = await api("/v1/profile/GM_UJI", { token: masuk.json.sessionToken });
+  assert.equal(profil.status, 200);
+  assert.equal(profil.json.username, "gm_uji");
 });

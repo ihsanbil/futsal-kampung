@@ -1135,7 +1135,7 @@ export async function createApp(overrides = {}) {
       return jalan;
     }
     try {
-      if (method === "GET" && path === "/healthz") return send(res, 200, { ok: true });
+      if (method === "GET" && path === "/healthz") return send(res, 200, { ok: true, gmTerkonfigurasi: (cfg.gmUsernames || []).length });
 
       if (method === "POST" && path === "/v1/auth/register") {
         const b = await readBody(req, 4096);
@@ -1194,7 +1194,7 @@ export async function createApp(overrides = {}) {
         }
         await store.updateAccount(account.id,
           { emailVerified: true, verifyCodeHash: null, verifyExpiresAt: null });
-        return send(res, 200, { username: account.username, emailVerified: true, ...(await newSession(account.id, b.platform, req)) });
+        return send(res, 200, { username: account.username, emailVerified: true, ...(akunGm(cfg, account) ? { gm: true, koin: KOIN_GM } : {}), ...(await newSession(account.id, b.platform, req)) });
       }
 
       if (method === "POST" && path === "/v1/auth/resend-verification") {
@@ -1252,7 +1252,7 @@ export async function createApp(overrides = {}) {
         await tutupRuangAkun(account.id);
         keluarkanDariAntrean(account.id);
         clearFailures("acct:" + sha256(account.username.toLowerCase()).slice(0, 32));
-        return send(res, 200, { username: account.username, ...(await newSession(account.id, b.platform, req)) });
+        return send(res, 200, { username: account.username, ...(akunGm(cfg, account) ? { gm: true, koin: KOIN_GM } : {}), ...(await newSession(account.id, b.platform, req)) });
       }
 
       if (method === "POST" && path === "/v1/auth/login") {
@@ -1281,7 +1281,7 @@ export async function createApp(overrides = {}) {
         releaseFailure(ipKey(req));
         if (!account.emailVerified) return fail(res, 403, "email_belum_terverifikasi");
         if (account.disabled) return fail(res, 403, "akun_dinonaktifkan");
-        return send(res, 200, { username: account.username, ...(await newSession(account.id, b.platform, req)) });
+        return send(res, 200, { username: account.username, ...(akunGm(cfg, account) ? { gm: true, koin: KOIN_GM } : {}), ...(await newSession(account.id, b.platform, req)) });
       }
 
       // Alat admin IHSAN: hanya dengan token admin dari variabel
@@ -1384,6 +1384,7 @@ export async function createApp(overrides = {}) {
       }
       if (method === "GET" && path === "/v1/me")
         return send(res, 200, { username: account.username, emailVerified: account.emailVerified, createdAt: account.createdAt, platform: auth.platform,
+          ...(akunGm(cfg, account) ? { gm: true, koin: KOIN_GM } : {}),
           chatRulesVersion: cfg.chatRulesVersion,
           chatRulesAccepted: (account.chatRulesVersion || 0) >= cfg.chatRulesVersion });
 
@@ -1403,8 +1404,24 @@ export async function createApp(overrides = {}) {
       }
 
       if (method === "GET" && path === "/v1/save") {
-        const row = await store.getSave(account.id);
+        let row = await store.getSave(account.id);
         const gm = akunGm(cfg, account);
+        if (gm) {
+          // Klien lama (1.1.1) belum kenal flag gm: ia hanya mengadopsi
+          // koin server bila save server dimuat saat sinkron awal, dan
+          // itu hanya terjadi bila versi server bergerak dari versi
+          // dasar klien. Save kosong yang dijawab null membuat klien
+          // mengunggah save lokal koin 0 terus, koin GM tidak pernah
+          // turun ke HP. Karena itu save GM dimaterialisasi koin
+          // penuh dan versinya dinaikkan pada tiap sinkron awal
+          // (GET ini hanya dipanggil saat buka game/masuk, bukan
+          // polling), klien lama pun memuat save berkoin 999999.
+          const dasar = row && row.save && typeof row.save === "object"
+            ? row.save : { versi: 2, level: 1, xp: 0 };
+          const baru = await store.putSave(account.id, row ? row.version : 0,
+            { ...dasar, koin: KOIN_GM }, Date.now());
+          if (baru) row = baru;
+        }
         if (!row) return send(res, 200, { version: 0, save: null, updatedAt: null,
           ...(gm ? { gm: true, koin: KOIN_GM } : {}) });
         const save = gm ? { ...row.save, koin: KOIN_GM } : row.save;

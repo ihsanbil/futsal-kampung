@@ -474,7 +474,10 @@ async function tanganiFiturDalam(ctx, req, res, url) {
     try { mentah = decodeURIComponent(path.slice(12)); } catch { /* persen rusak */ }
     const username = bersihUsername(mentah);
     const target = username ? await store.getAccountByUsername(username) : null;
-    if (!target || !target.emailVerified || target.disabled)
+    // Profil sendiri selalu bisa dimuat pemilik sesi, walau email
+    // belum terverifikasi; pemain lain tetap hanya yang terverifikasi.
+    if (!target || target.disabled ||
+        (!target.emailVerified && !(account && account.id === target.id)))
       return fail(res, 404, "pemain_tidak_ditemukan");
     return send(res, 200, { ok: true, username: target.username,
       ...(account && account.id === target.id && akunGm && akunGm(target)

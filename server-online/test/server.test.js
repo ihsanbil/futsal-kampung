@@ -375,7 +375,7 @@ test("PIN, kode surat, dan token mentah tidak ada di berkas simpanan", async () 
 
 test("health minimal", async () => {
   const h = await api("/healthz");
-  assert.deepEqual(h.json, { ok: true });
+  assert.deepEqual(h.json, { ok: true, gmTerkonfigurasi: 0 });
 });
 
 test("username bebas nama sendiri, kata kasar dan kembar ditolak", async () => {

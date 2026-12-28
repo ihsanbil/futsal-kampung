@@ -374,6 +374,7 @@
         <li>${ikon('users')}<b>${aman(game.online)}</b><span>pemain online</span></li>
         <li>${ikon('user')}<b>${aman(game.akun)}</b><span>akun terdaftar</span></li></ul>
         <button class="utama" data-game="segar">Segarkan</button>
+        <h2>Akun GM</h2>${(game.gmAkun || []).length ? `<ul>${game.gmAkun.map((g) => g.ada ? `<li><b>${aman(g.username)}</b> level ${aman(g.level ?? '-')} koin server ${aman(g.koin ?? '-')} versi save ${aman(g.saveVersion)} tim ${aman(g.tim || '-')} <button data-game="paksa-gm" data-nama="${aman(g.username)}">Paksa koin penuh</button></li>` : `<li><b>${aman(g.username)}</b> akun tidak ditemukan di server</li>`).join('')}</ul>` : '<p>Belum ada akun GM terkonfigurasi di server.</p>'}
         <h2>Leaderboard</h2>${papan('HP', game.papanMobile)}${papan('PC', game.papanPc)}
         <h2>Laporan chat</h2>${laporanGalat ? `<p class="salah" role="alert">${aman(laporanGalat)}</p>` : ''}${game.laporan.length ? `<ul>${game.laporan.map((r) => `<li><b>${aman(r.pelapor)}</b> melaporkan <b>${aman(r.terlapor)}</b>: ${aman(r.teks)} <small>${aman(r.ruang)} ${tanggal(r.waktu)}</small> ${r.dibisuSampai && r.dibisuSampai > Date.now() ? `<small>Dibisu sampai ${tanggal(r.dibisuSampai)}</small> <button data-game="buka-bisu" data-nama="${aman(r.terlapor)}">Buka bisu</button>` : `<button data-game="bisu" data-nama="${aman(r.terlapor)}">Bisu 24 jam</button>`}</li>`).join('')}</ul>` : '<p>Belum ada laporan.</p>'}
         <h2>Musim ranked</h2><form id="game-musim"><div class="kolom"><label for="gm-nama">Nama musim</label><input id="gm-nama" maxlength="60" required value="${aman(game.musim.nama)}"></div>
@@ -509,6 +510,7 @@
     }
     if (b.dataset.game) {
       if (b.dataset.game === 'segar') await muatGame();
+      if (b.dataset.game === 'paksa-gm') { const r = await panggil('/game/gm-force', 'POST', { username: b.dataset.nama }); kabar(r.ok ? 'Save GM ' + b.dataset.nama + ' dipaksa koin penuh' : r.pesan, !r.ok); if (r.ok) muatGame(); }
       if (b.dataset.game === 'bisu') { const r = await panggil('/game/mute', 'POST', { username: b.dataset.nama, menit: 1440 }); kabar(r.ok ? b.dataset.nama + ' dibisu 24 jam' : r.pesan, !r.ok); if (r.ok) muatGame(); }
       if (b.dataset.game === 'buka-bisu') { const r = await panggil('/game/unmute', 'POST', { username: b.dataset.nama }); kabar(r.ok ? 'Bisu ' + b.dataset.nama + ' dibuka' : r.pesan, !r.ok); if (r.ok) muatGame(); }
       if (b.dataset.game === 'hapus-event' && (b.dataset.yakin === '1' || (b.dataset.yakin = '1', b.textContent = 'Yakin hapus?', false))) { const r = await panggil('/game/event/delete', 'POST', { id: b.dataset.id }); kabar(r.ok ? 'Event dihapus' : r.pesan, !r.ok); if (r.ok) muatGame(); }

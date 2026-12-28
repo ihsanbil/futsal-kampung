@@ -9,7 +9,7 @@ const JALUR = new Set([
   'GET /game/overview', 'GET /game/reports',
   'POST /game/season', 'POST /game/tournament', 'POST /game/tournament/delete',
   'POST /game/reward', 'POST /game/event', 'POST /game/event/delete', 'POST /game/gacha', 'POST /game/missions',
-  'POST /game/mute', 'POST /game/unmute',
+  'POST /game/mute', 'POST /game/unmute', 'POST /game/gm-force',
 ]);
 
 // Server game dan panel memakai nama field berbeda. Samakan di sini

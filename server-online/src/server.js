@@ -234,6 +234,12 @@ export function validateSave(save, cfg, prevSave) {
   };
   const err = walk(save, 0);
   if (err) return err;
+  // GM pemilik: bentuk progres save aslinya tidak boleh menolak
+  // unggahan (mis. jurus/bintang/xp di luar rentang pemain biasa),
+  // karena penolakan 422 membuat klien lama tidak pernah memuat
+  // koin penuh. Kunci dikenal, kedalaman, dan ukuran tetap dijaga
+  // walk di atas; koin sudah dipaksa penuh sebelum validasi.
+  if (cfg.gmBebasBentuk) return null;
   const intIn = (v, lo, hi) => v === undefined || (Number.isInteger(v) && v >= lo && v <= hi);
   // Bentuk progres mengikuti aturan game yang sebenarnya (level maks
   // 40, XP per level 120 + 45 per tingkat, 5 tingkat karier, 16 warna,
@@ -1454,7 +1460,8 @@ export async function createApp(overrides = {}) {
         // biasa menolak unggahan itu 422 dan koin GM tidak pernah
         // turun. Bentuk save tetap divalidasi penuh.
         const err = validateSave(b.save, gm
-          ? { ...cfg, maxCoinFirstSave: KOIN_GM, maxCoinGainPerSave: KOIN_GM,
+          ? { ...cfg, gmBebasBentuk: true,
+              maxCoinFirstSave: KOIN_GM, maxCoinGainPerSave: KOIN_GM,
               maxXpGainPerSave: Number.MAX_SAFE_INTEGER,
               maxStarGainPerSave: Number.MAX_SAFE_INTEGER,
               maxTrainGainPerSave: Number.MAX_SAFE_INTEGER,
@@ -1464,7 +1471,7 @@ export async function createApp(overrides = {}) {
         if (err) return fail(res, 422, "save_tidak_sah", { detail: err });
         // Koleksi gacha dicatat server saat spin; save klien hanya
         // boleh menyebut isi yang benar sudah dimenangkan akun ini.
-        if (Array.isArray(b.save.koleksi) && b.save.koleksi.length) {
+        if (!gm && Array.isArray(b.save.koleksi) && b.save.koleksi.length) {
           const gacha = store.getFeature
             ? await store.getFeature("gacha_state", account.id) : null;
           const milik = new Set(gacha?.data?.koleksi || []);

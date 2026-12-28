@@ -33,7 +33,7 @@ before(async () => {
   const dir = await mkdtemp(join(tmpdir(), "futsal27-gm-"));
   mailer = new CaptureMailer();
   app = await createApp({ port: 0, host: "127.0.0.1",
-    gmUsernames: ["gm_uji"],
+    gmUsernames: ["gm_uji"], adminToken: "token-admin-uji-1234567890",
     store: new FileStore(join(dir, "db.json")), mailer, resendCooldownMs: 0 });
   base = "http://127.0.0.1:" + (await app.listen()).port;
   gm = await daftar("gm_uji");
@@ -216,4 +216,38 @@ test("auth chat mendorong save_berubah hanya ke akun GM", async () => {
   await assert.rejects(wsBiasa.next(400), /timeout chat/,
     "pemain biasa tidak menerima save_berubah");
   wsBiasa.close();
+});
+
+test("save GM bentuk progres di luar rentang tetap diterima, admin diagnosis dan paksa", async () => {
+  // Save asli pemilik bisa berisi jurus/xp/bintang di luar rentang
+  // pemain biasa; penolakan 422 membuat klien lama tidak pernah
+  // memuat koin penuh. GM bebas bentuk progres, kunci tetap dijaga.
+  let r = await api("/v1/save", { token: gm });
+  const lokal = { versi: 2, level: 15, xp: 9999, koin: 1194,
+    jurus: ["kilat", "warga", "laser"], bintang: { 99: 7 },
+    koleksi: ["bukan-dari-gacha"], tim: { nama: "Bilhaq fc" } };
+  r = await api("/v1/save", { method: "PUT", token: gm,
+    body: { baseVersion: r.json.version, save: lokal } });
+  assert.equal(r.status, 409, JSON.stringify(r.json));
+  r = await api("/v1/save", { token: gm });
+  assert.equal(r.json.save.koin, 999999);
+  assert.equal(r.json.save.level, 15);
+  assert.equal(r.json.save.tim.nama, "Bilhaq fc");
+  // Panel admin: overview menampilkan diagnosis GM dan memaksa
+  // save berkoin penuh; gm-force hanya untuk username GM terdaftar.
+  const admin = "token-admin-uji-1234567890";
+  r = await api("/v1/admin/game/overview", { token: admin });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.gmAkun.length, 1);
+  assert.equal(r.json.gmAkun[0].username, "gm_uji");
+  assert.equal(r.json.gmAkun[0].ada, true);
+  assert.equal(r.json.gmAkun[0].level, 15);
+  assert.equal(r.json.gmAkun[0].koin, 999999);
+  r = await api("/v1/admin/game/gm-force", { method: "POST", token: admin,
+    body: { username: "biasa_uji" } });
+  assert.equal(r.status, 404, "bukan GM tidak bisa dipaksa");
+  r = await api("/v1/admin/game/gm-force", { method: "POST", token: admin,
+    body: { username: "gm_uji" } });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.gmAkun[0].koin, 999999);
 });

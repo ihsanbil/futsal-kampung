@@ -332,6 +332,34 @@ async function tanganiFiturDalam(ctx, req, res, url) {
   // ---------------------------------------------------------- admin
   if (path.startsWith("/v1/admin/game/")) {
     if (!adminSah(req)) return fail(res, 404, "tidak_ditemukan");
+    // Diagnosis akun GM untuk panel: ada tidaknya akun, save server
+    // versi/level/koin terakhir. Tanpa email, tanpa token sesi.
+    // Membuka overview sekaligus memaksa save GM yang sudah ada
+    // berkoin penuh dan versinya bergerak, supaya klien lama yang
+    // membuka ulang game memuat gabungan progres + koin penuh.
+    const diagnosisGm = async (paksa) => {
+      const hasil = [];
+      for (const nama of (cfg.gmUsernames || [])) {
+        const akun = await store.getAccountByUsername(nama);
+        if (!akun) { hasil.push({ username: nama, ada: false }); continue; }
+        let row = await store.getSave(akun.id);
+        if (paksa) {
+          const dasar = row && row.save && typeof row.save === "object"
+            ? row.save : { versi: 2, level: 1, xp: 0 };
+          const baru = await store.putSave(akun.id, row ? row.version : 0,
+            { ...dasar, koin: KOIN_GM }, kini);
+          if (baru) row = baru;
+        }
+        hasil.push({ username: akun.username, ada: true,
+          emailVerified: !!akun.emailVerified, disabled: !!akun.disabled,
+          saveVersion: row ? row.version : 0,
+          level: row?.save?.level ?? null,
+          koin: row?.save?.koin ?? null,
+          tim: row?.save?.tim?.nama ?? null,
+          updatedAt: row?.updatedAt ?? null });
+      }
+      return hasil;
+    };
     if (method === "GET" && path === "/v1/admin/game/overview") {
       const papan = {};
       for (const plat of ["mobile", "pc"]) {
@@ -351,12 +379,21 @@ async function tanganiFiturDalam(ctx, req, res, url) {
       const platformBerubah = (await store.listFeatures(
         "platform_flag", null, 50)).map((r) => r.data);
       return send(res, 200, { ok: true, pemainOnline: pemainOnline(),
+        gmAkun: await diagnosisGm(true),
         akunTerdaftar: await store.countAccounts(), leaderboard: papan,
         riwayat, platformBerubah, musim: await musimKini(store, kini),
         turnamen: await daftarTurnamen(store, kini), event: await daftarEvent(store, kini), gacha: await gachaKini(store),
         misi: await misiKini(store) });
     }
     const b = method === "POST" ? await readBody(req, 16384) : {};
+    if (method === "POST" && path === "/v1/admin/game/gm-force") {
+      // Paksa save akun GM berkoin penuh, progres server utuh.
+      // Hanya username yang memang terdaftar GM di server.
+      const nama = bersihUsername(teks(b.username, 30)).toLowerCase();
+      if (!(cfg.gmUsernames || []).includes(nama))
+        return fail(res, 404, "pemain_tidak_ditemukan");
+      return send(res, 200, { ok: true, gmAkun: await diagnosisGm(true) });
+    }
     if (method === "POST" && path === "/v1/admin/game/season") {
       const musim = { id: teks(b.id, 40) || musimBawaan(kini).id,
         nama: teks(b.nama, 60) || "Musim ranked",

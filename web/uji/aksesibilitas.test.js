@@ -223,3 +223,11 @@ test('panel: isian donasi langsung tidak hilang disegarkan, teks halaman berbata
   assert.ok(!panel.includes("laporan: laporan.ok ? (laporan.laporan ?? laporan.reports ?? []) : []"),
     'laporan gagal tidak boleh terbaca belum ada laporan');
 });
+
+test('panel: angka dari server game disaring sebelum masuk HTML', () => {
+  const panel = baca('admin/panel.js');
+  assert.match(panel, /const aman = \(s\) => String\(s \?\? ''\)/);
+  assert.match(panel, /const rupiah = \(n\) => 'Rp' \+ \(Number\(n\) \|\| 0\)/);
+  for (const mentah of ['${x.poin}', '<b>${game.online}</b>', '${e.jumlahPeserta}', '${m.target}', '${r.skorSaya}'])
+    assert.ok(!panel.includes(mentah), mentah);
+});

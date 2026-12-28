@@ -3,8 +3,8 @@
   const $ = (s, d = document) => d.querySelector(s);
   const $$ = (s, d = document) => [...d.querySelectorAll(s)];
   const ikon = (n) => `<svg class="ik" aria-hidden="true"><use href="#i-${n}"/></svg>`;
-  const aman = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const rupiah = (n) => 'Rp' + n.toLocaleString('id-ID');
+  const aman = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const rupiah = (n) => 'Rp' + (Number(n) || 0).toLocaleString('id-ID');   // angka dari server jangan dipercaya bentuknya
   const salinan = (o) => JSON.parse(JSON.stringify(o));
   // Nilai datetime-local dibaca peramban sebagai waktu lokal, jadi jangan
   // diisi dari toISOString (UTC): di WIB musim/gacha bergeser 7 jam tiap disimpan ulang.
@@ -300,9 +300,9 @@
       const langkah = [[Boolean(d.tautan), 'Alamat halaman Saweria', 'Isi'], [data.kunci, 'Kunci Saweria', 'Isi'], [dariSaweria, 'Webhook dipasang di Saweria', 'Lihat'], [d.status === 'buka', 'Donasi dibuka', 'Buka']];
       return `<section><h1>Ringkasan</h1><ul class="angka">
           <li>${ikon('heart')}<b>${rupiah(data.papan.total)}</b><span>donasi terkumpul</span></li>
-          <li>${ikon('users')}<b>${data.papan.orang}</b><span>donatur</span></li>
-          <li>${ikon('chat-circle-text')}<b>${data.jumlahKomentar.toLocaleString('id-ID')}</b><span>komentar</span></li>
-          <li>${ikon('download-simple')}<b id="jumlah-unduhan">${data.unduhan.toLocaleString('id-ID')}</b><span>kali diunduh, <span id="dari-web">${data.dariWeb.toLocaleString('id-ID')}</span> dari web</span></li></ul></section>
+          <li>${ikon('users')}<b>${aman(data.papan.orang)}</b><span>donatur</span></li>
+          <li>${ikon('chat-circle-text')}<b>${aman(data.jumlahKomentar?.toLocaleString('id-ID'))}</b><span>komentar</span></li>
+          <li>${ikon('download-simple')}<b id="jumlah-unduhan">${aman(data.unduhan?.toLocaleString('id-ID'))}</b><span>kali diunduh, <span id="dari-web">${aman(data.dariWeb?.toLocaleString('id-ID'))}</span> dari web</span></li></ul></section>
         ${langkah.every((l) => l[0]) ? '' : `<section><h2>Membuka donasi</h2><ol class="langkah">${langkah.map(([s, n, t]) => `<li class="${s ? 'sudah' : ''}">${s ? ikon('check-circle') : '<i></i>'}${n}<span class="sembunyi">${s ? 'sudah' : 'belum'}</span>${s ? '' : `<button data-ke-tab="donasi">${t}</button>`}</li>`).join('')}</ol></section>`}`;
     },
     donasi() {
@@ -330,7 +330,7 @@
           ${l.length ? `<ul class="donatur">${l.map((d) => `<li class="${d.sembunyi ? 'tertutup' : ''}" data-id="${aman(d.id)}"><span class="nama"><b>${aman(d.nama)}</b><small>${new Date(d.waktu).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}${d.langsung ? ', langsung' : ', Saweria'}</small></span><span class="rp">${rupiah(d.jumlah)}</span>
             <span class="aksi"><button class="alat" data-aksi="nama" aria-label="Ganti nama ${aman(d.nama)}" title="Ganti nama">${ikon('pencil-simple')}</button><button class="alat" data-aksi="sembunyi" aria-label="${d.sembunyi ? 'Tampilkan' : 'Sembunyikan'} ${aman(d.nama)}" title="${d.sembunyi ? 'Tampilkan' : 'Sembunyikan'}">${d.sembunyi ? ikon('eye-slash') : ikon('eye')}</button>${d.langsung ? `<button class="alat" data-aksi="hapus" aria-label="Hapus ${aman(d.nama)}" title="Hapus">${ikon('trash')}</button>` : ''}</span></li>`).join('')}</ul>`
           : '<p>Belum ada donasi. Yang masuk lewat Saweria muncul sendiri di sini.</p>'}
-          ${data.kursorDonasi ? `<p class="lagi"><button data-donasi-lagi="1">Tampilkan yang lebih lama</button><small>Yang tampil ${l.length} dari ${data.jumlahDonasi}.</small></p>` : ''}</section>`;
+          ${data.kursorDonasi ? `<p class="lagi"><button data-donasi-lagi="1">Tampilkan yang lebih lama</button><small>Yang tampil ${l.length} dari ${aman(data.jumlahDonasi)}.</small></p>` : ''}</section>`;
     },
     komentar() {
       const waktu = (w) => new Date(w).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -341,7 +341,7 @@
               <span class="aksi">${tombol('balas', 'Balas', ikon('arrow-bend-up-left'), k)}${k.sembunyi ? tombol('sembunyi', 'Tampilkan', ikon('eye-slash'), k) : tombol('sembunyi', 'Sembunyikan', ikon('eye'), k)}${tombol('hapus', 'Hapus', ikon('trash'), k)}</span></div>
             <p class="kata">${aman(k.isi)}</p>
             ${balas?.id === k.id ? `<form class="membalas" id="balas"><label for="f-balas">Balasan sebagai Haq Studio</label><textarea id="f-balas" maxlength="500">${aman(balas.isi)}</textarea><div><button class="utama">Kirim</button><button type="button" class="alat" data-komentar="batal" aria-label="Batal membalas" title="Batal">${ikon('x')}</button></div></form>`
-              : k.balasan ? `<p class="kata balasan"><b>Haq Studio</b>\n${aman(k.balasan)}</p>` : ''}</li>`).join('')}</ul>${data.kursorKomentar ? `<p class="lagi"><button data-komentar-lagi="1">Tampilkan yang lebih lama</button><small>Yang tampil ${data.komentar.length} dari ${data.jumlahKomentar}.</small></p>` : ''}`
+              : k.balasan ? `<p class="kata balasan"><b>Haq Studio</b>\n${aman(k.balasan)}</p>` : ''}</li>`).join('')}</ul>${data.kursorKomentar ? `<p class="lagi"><button data-komentar-lagi="1">Tampilkan yang lebih lama</button><small>Yang tampil ${data.komentar.length} dari ${aman(data.jumlahKomentar)}.</small></p>` : ''}`
           : '<p>Belum ada komentar. Yang baru langsung muncul di sini.</p>'}</section>`;
     },
     pengumuman() {
@@ -368,25 +368,25 @@
       for (const k of ['papanMobile', 'papanPc', 'laporan', 'turnamen', 'event', 'riwayat', 'misi']) if (!Array.isArray(game[k])) game[k] = [];
       game.musim ??= { nama: '', mulai: Date.now(), selesai: Date.now(), hadiah: {} };
       game.musim.hadiah ??= {};
-      const papan = (judul, isi) => `<div><h3>${judul}</h3>${isi.length ? `<ol>${isi.map((x, i) => `<li>${i + 1}. ${aman(x.username)} ${aman(x.tingkat)} ${x.poin} poin</li>`).join('')}</ol>` : '<p>Belum ada.</p>'}</div>`;
+      const papan = (judul, isi) => `<div><h3>${judul}</h3>${isi.length ? `<ol>${isi.map((x, i) => `<li>${i + 1}. ${aman(x.username)} ${aman(x.tingkat)} ${aman(x.poin)} poin</li>`).join('')}</ol>` : '<p>Belum ada.</p>'}</div>`;
       const tanggal = (w) => new Date(w).toLocaleString('id-ID');
       return `<section><h1>Game</h1><ul class="angka">
-        <li>${ikon('users')}<b>${game.online}</b><span>pemain online</span></li>
-        <li>${ikon('user')}<b>${game.akun}</b><span>akun terdaftar</span></li></ul>
+        <li>${ikon('users')}<b>${aman(game.online)}</b><span>pemain online</span></li>
+        <li>${ikon('user')}<b>${aman(game.akun)}</b><span>akun terdaftar</span></li></ul>
         <button class="utama" data-game="segar">Segarkan</button>
         <h2>Leaderboard</h2>${papan('HP', game.papanMobile)}${papan('PC', game.papanPc)}
         <h2>Laporan chat</h2>${laporanGalat ? `<p class="salah" role="alert">${aman(laporanGalat)}</p>` : ''}${game.laporan.length ? `<ul>${game.laporan.map((r) => `<li><b>${aman(r.pelapor)}</b> melaporkan <b>${aman(r.terlapor)}</b>: ${aman(r.teks)} <small>${aman(r.ruang)} ${tanggal(r.waktu)}</small> ${r.dibisuSampai && r.dibisuSampai > Date.now() ? `<small>Dibisu sampai ${tanggal(r.dibisuSampai)}</small> <button data-game="buka-bisu" data-nama="${aman(r.terlapor)}">Buka bisu</button>` : `<button data-game="bisu" data-nama="${aman(r.terlapor)}">Bisu 24 jam</button>`}</li>`).join('')}</ul>` : '<p>Belum ada laporan.</p>'}
         <h2>Musim ranked</h2><form id="game-musim"><div class="kolom"><label for="gm-nama">Nama musim</label><input id="gm-nama" maxlength="60" required value="${aman(game.musim.nama)}"></div>
         <div class="kolom"><label for="gm-mulai">Mulai</label><input id="gm-mulai" type="datetime-local" required value="${waktuLokal(game.musim.mulai)}"></div>
         <div class="kolom"><label for="gm-selesai">Selesai</label><input id="gm-selesai" type="datetime-local" required value="${waktuLokal(game.musim.selesai)}"></div>
-        ${['Gang','Kampung','Kecamatan','Kota','Nusantara'].map((t) => `<div class="kolom"><label for="gm-${t}">Hadiah ${t} (koin)</label><input id="gm-${t}" type="number" min="0" max="100000" value="${game.musim.hadiah[t] ?? 0}"></div>`).join('')}
+        ${['Gang','Kampung','Kecamatan','Kota','Nusantara'].map((t) => `<div class="kolom"><label for="gm-${t}">Hadiah ${t} (koin)</label><input id="gm-${t}" type="number" min="0" max="100000" value="${aman(game.musim.hadiah[t] ?? 0)}"></div>`).join('')}
         <button class="utama">Simpan musim</button></form>
         <h2>Turnamen online</h2>${game.turnamen.length ? `<ul>${game.turnamen.map((t) => `<li><b>${aman(t.nama)}</b> ${tanggal(t.mulai)} ${aman(t.platform)} ${t.peserta?.length ?? 0} peserta <button data-game="hapus-turnamen" data-id="${aman(t.id)}">Hapus</button></li>`).join('')}</ul>` : '<p>Belum ada jadwal.</p>'}
         <form id="game-turnamen"><div class="kolom"><label for="gt-nama">Nama turnamen</label><input id="gt-nama" maxlength="60" required></div>
         <div class="kolom"><label for="gt-mulai">Mulai</label><input id="gt-mulai" type="datetime-local" required></div>
         <div class="kolom"><label for="gt-platform">Platform</label><select id="gt-platform"><option value="semua">Semua</option><option value="mobile">HP</option><option value="pc">PC</option></select></div>
         <button class="utama">Jadwalkan turnamen</button></form>
-        <h2>Event</h2>${(game.event || []).length ? `<ul>${game.event.map((e) => `<li><b>${aman(e.judul)}</b> ${aman(e.status)} ${e.jumlahPeserta} peserta <button data-game="hapus-event" data-id="${aman(e.id)}">Hapus</button></li>`).join('')}</ul>` : '<p>Belum ada event.</p>'}
+        <h2>Event</h2>${(game.event || []).length ? `<ul>${game.event.map((e) => `<li><b>${aman(e.judul)}</b> ${aman(e.status)} ${aman(e.jumlahPeserta)} peserta <button data-game="hapus-event" data-id="${aman(e.id)}">Hapus</button></li>`).join('')}</ul>` : '<p>Belum ada event.</p>'}
         <form id="game-event"><div class="kolom"><label for="ge-judul">Judul event</label><input id="ge-judul" maxlength="60" required></div>
         <div class="kolom"><label for="ge-warna">Warna</label><input id="ge-warna" maxlength="20" value="emas"></div>
         <div class="kolom"><label for="ge-mulai">Mulai</label><input id="ge-mulai" type="datetime-local" required></div>
@@ -398,9 +398,9 @@
         <div class="kolom"><label for="ge-perlengkapan">Hadiah perlengkapan</label><input id="ge-perlengkapan" maxlength="60" placeholder="Boleh kosong"></div>
         <button class="utama">Buat event</button></form>
         <h2>Gacha</h2><form id="game-gacha">
-        <div class="kolom"><label for="gg-harga">Harga koin hasil main</label><input id="gg-harga" type="number" min="1" max="10000" required value="${game.gacha?.harga ?? 100}"></div>
-        <div class="kolom"><label for="gg-pity">Pity jaminan Epik atau Legenda</label><input id="gg-pity" type="number" min="5" max="100" required value="${game.gacha?.pityTarget ?? 25}"></div>
-        ${['biasa','langka','epik','legenda'].map((t) => `<div class="kolom"><label for="gg-${t}">Peluang ${t} persen</label><input id="gg-${t}" type="number" min="0" max="100" required value="${game.gacha?.peluang?.[t] ?? 0}"></div>`).join('')}
+        <div class="kolom"><label for="gg-harga">Harga koin hasil main</label><input id="gg-harga" type="number" min="1" max="10000" required value="${aman(game.gacha?.harga ?? 100)}"></div>
+        <div class="kolom"><label for="gg-pity">Pity jaminan Epik atau Legenda</label><input id="gg-pity" type="number" min="5" max="100" required value="${aman(game.gacha?.pityTarget ?? 25)}"></div>
+        ${['biasa','langka','epik','legenda'].map((t) => `<div class="kolom"><label for="gg-${t}">Peluang ${t} persen</label><input id="gg-${t}" type="number" min="0" max="100" required value="${aman(game.gacha?.peluang?.[t] ?? 0)}"></div>`).join('')}
         <div class="kolom"><label for="gg-mulai">Mulai</label><input id="gg-mulai" type="datetime-local" value="${game.gacha?.mulai ? waktuLokal(game.gacha.mulai) : ''}"></div>
         <div class="kolom"><label for="gg-selesai">Selesai</label><input id="gg-selesai" type="datetime-local" value="${game.gacha?.selesai && game.gacha.selesai < 4102444800000 ? waktuLokal(game.gacha.selesai) : ''}"></div>
         <small>Isi bawaan kosmetik dan koleksi saja. Peluang wajib jumlah 100 persen, tampil jelas di game. Tidak ada uang asli dan tidak ada pembelian koin.</small>
@@ -409,8 +409,8 @@
         <div class="kolom"><label for="gh-judul">Judul</label><input id="gh-judul" maxlength="60" required></div>
         <div class="kolom"><label for="gh-koin">Koin</label><input id="gh-koin" type="number" min="1" max="100000" value="100" required></div>
         <button class="utama">Kirim ke kotak hadiah</button></form>
-        <h2>Misi harian online</h2><form id="game-misi">${game.misi.map((m, i) => `<div class="kolom"><label for="gmi-${i}">Misi ${i + 1}</label><input id="gmi-${i}" maxlength="80" required value="${aman(m.judul)}"><small>${aman(m.jenis)} target ${m.target}, ${m.koin} koin</small></div>`).join('')}<button class="utama">Simpan judul misi</button></form>
-        <h2>Riwayat laga online</h2>${game.riwayat.length ? `<ul>${game.riwayat.slice(0, 50).map((r) => `<li>${tanggal(r.waktu)} ${aman(r.mode)} ${aman(r.username)} lawan ${aman(r.lawan)} ${r.skorSaya}-${r.skorLawan} ${r.poin ? (r.poin > 0 ? '+' : '') + r.poin + ' poin' : ''}</li>`).join('')}</ul>` : '<p>Belum ada riwayat.</p>'}
+        <h2>Misi harian online</h2><form id="game-misi">${game.misi.map((m, i) => `<div class="kolom"><label for="gmi-${i}">Misi ${i + 1}</label><input id="gmi-${i}" maxlength="80" required value="${aman(m.judul)}"><small>${aman(m.jenis)} target ${aman(m.target)}, ${aman(m.koin)} koin</small></div>`).join('')}<button class="utama">Simpan judul misi</button></form>
+        <h2>Riwayat laga online</h2>${game.riwayat.length ? `<ul>${game.riwayat.slice(0, 50).map((r) => `<li>${tanggal(r.waktu)} ${aman(r.mode)} ${aman(r.username)} lawan ${aman(r.lawan)} ${aman(r.skorSaya)}-${aman(r.skorLawan)} ${r.poin ? aman((r.poin > 0 ? '+' : '') + r.poin + ' poin') : ''}</li>`).join('')}</ul>` : '<p>Belum ada riwayat.</p>'}
         </section>`;
     },
     halaman() {
@@ -525,7 +525,7 @@
         data.dariSaweria = r.dariSaweria;
         data.kursorDonasi = r.kursorDonasi;
         gambar();
-        kabar(`Menampilkan ${data.donasi.length} dari ${data.jumlahDonasi} donasi`);
+        kabar(`Menampilkan ${data.donasi.length} dari ${aman(data.jumlahDonasi)} donasi`);
       }
       b.removeAttribute('aria-disabled');
       return;
@@ -539,7 +539,7 @@
         data.jumlahKomentar = r.jumlahKomentar;
         data.kursorKomentar = r.kursorKomentar;
         gambar();
-        kabar(`Menampilkan ${data.komentar.length} dari ${data.jumlahKomentar} komentar`);
+        kabar(`Menampilkan ${data.komentar.length} dari ${aman(data.jumlahKomentar)} komentar`);
       }
       b.removeAttribute('aria-disabled');
       return;

@@ -7,10 +7,10 @@ const tampilPesan = (teks, ok = false) => {
   pesan.classList.toggle('ok', ok);
 };
 const pesanProfil = $('#pesan-profil');
-const tampilPesanProfil = (teks, ok = false) => {
+const tampilPesanProfil = (teks, ok = false, fokus = true) => {
   pesanProfil.textContent = teks; pesanProfil.hidden = !teks;
   pesanProfil.classList.toggle('ok', ok);
-  if (teks) pesanProfil.focus();
+  if (teks && fokus) pesanProfil.focus();
 };
 const FORM = ['masuk', 'daftar', 'verifikasi', 'lupa', 'atur-ulang'];
 /** PIN dan kode yang sudah dipakai jangan tertinggal di form tersembunyi. */
@@ -123,6 +123,10 @@ async function muatProfil(fokus = false) {
   $('#kotak-auth').hidden = true;
   $('#profil').hidden = false;
   $('#p-username').textContent = d.username;
+  // Lencana mengikuti keadaan akun dari server, bukan tulisan tetap:
+  // akun yang belum verifikasi tidak boleh mengaku sudah terverifikasi.
+  $('#p-email').hidden = !d.emailVerified;
+  if (d.sebagian) tampilPesanProfil('Sebagian data belum termuat dari server game. Angka kosong di bawah belum tentu benar, coba muat ulang sebentar lagi.', false, false);
   $('#p-meta').textContent = 'Main di ' + (d.platform === 'pc' ? 'PC' : 'HP') +
     ' lewat web ini, akun sejak ' + tanggal(d.sejak) + '.';
   gambarRanked('#ranked-mobile', d.ranked.mobile);

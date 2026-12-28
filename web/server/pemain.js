@@ -114,7 +114,12 @@ async function profil(req, token, fetchFn) {
     seri: p.d.saya.seri ?? p.d.saya.draws ?? 0,
     peringkat: p.d.saya.peringkat ?? null,
   } : null;
+  // Sebagian panggilan gagal: datanya ditampilkan apa adanya, tapi
+  // halaman wajib tahu supaya angka kosong tidak terbaca sebagai
+  // statistik/hadiah yang benar-benar hilang.
+  const sebagian = [statistik, papanHp, papanPc, riwayat, hadiah].some((p) => p.status >= 400);
   return jawab(200, {
+    sebagian,
     username: saya.d.username,
     platform: platformSah(saya.d.platform, req),
     emailVerified: !!saya.d.emailVerified,
@@ -130,7 +135,12 @@ async function profil(req, token, fetchFn) {
 const TERTUTUP = {
   'GET /api/pemain/saya': profil,
   'POST /api/pemain/keluar': async (req, token, fetchFn) => {
-    await panggil(req, '/v1/auth/logout', { method: 'POST', badan: {}, token }, fetchFn).catch(() => {});
+    const { status } = await panggil(req, '/v1/auth/logout', { method: 'POST', badan: {}, token }, fetchFn);
+    // Server game menolak/gagal menutup sesi: jangan mengaku keluar
+    // dan jangan buang kuenya, sesinya masih hidup di sana. 401
+    // berarti sesinya memang sudah mati, itu boleh dianggap keluar.
+    if (status >= 400 && status !== 401)
+      return jawab(502, { pesan: 'Server game belum menutup sesinya. Coba keluar lagi sebentar lagi.' });
     return jawab(200, { pesan: 'Sudah keluar. Sampai jumpa di lapangan.' }, { 'Set-Cookie': kue('', 0) });
   },
   'POST /api/pemain/hapus': async (req, token, fetchFn) => {

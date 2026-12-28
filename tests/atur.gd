@@ -293,7 +293,7 @@ func _tombol(app: Node) -> void:
 	_cek(t.NAMA.keys().all(func(n: String) -> bool: return t._muat(n, t.pusat(n))), "dibesarkan terus tetap tidak bertumpuk")
 	# stik di kanan, tembak di kiri: untuk yang kidal
 	t.bawaan()
-	_jari([t.pusat("stik"), t.pusat("stik") + Vector2(30, 0), Vector2(vs.x * 0.55, vs.y - 110)])
+	_jari([t.pusat("stik"), t.pusat("stik") + Vector2(30, 0), Vector2(vs.x * 0.45, vs.y - 110)])
 	_jari([t.pusat("tendang"), t.pusat("tendang") + Vector2(-30, 0), Vector2(150, vs.y - 110)])
 	var simpan := [Settings.letak.duplicate(), Settings.besar.duplicate()]
 	Settings.letak = {}
@@ -309,9 +309,9 @@ func _tombol(app: Node) -> void:
 	_sentuh(h, Vector2(150, vs.y - 110), true)
 	_cek(h.is_down("tendang"), "di laga, tombol tembak ada di tempat barunya")
 	_sentuh(h, Vector2(150, vs.y - 110), false)
-	_sentuh(h, Vector2(vs.x * 0.55, vs.y - 110), true)
+	_sentuh(h, Vector2(vs.x * 0.45, vs.y - 110), true)
 	_cek(h.joy_active, "di laga, stik ada di tempat barunya")
-	_sentuh(h, Vector2(vs.x * 0.55, vs.y - 110), false)
+	_sentuh(h, Vector2(vs.x * 0.45, vs.y - 110), false)
 	await _pad(m)
 	# tombol kamera di HUD: sudut berganti berurutan, kembali ke awal, dan tersimpan
 	Settings.kamera = 0

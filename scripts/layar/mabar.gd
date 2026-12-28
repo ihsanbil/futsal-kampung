@@ -69,6 +69,7 @@ func _awal() -> void:
 
 func _buat() -> void:
 	if Mabar.buat():
+		app._mabar["mode_online"] = ""
 		app._mabar["langkah"] = "tuan"
 		app.show_screen("mabar")
 	else:
@@ -76,6 +77,7 @@ func _buat() -> void:
 
 func _mulai_cari() -> void:
 	if Mabar.cari():
+		app._mabar["mode_online"] = ""
 		app._mabar["langkah"] = "cari"
 		app.show_screen("mabar")
 	else:
@@ -266,6 +268,7 @@ func _antre_mode(mode: String) -> void:
 
 func _buat_online() -> void:
 	var m: Dictionary = app._mabar
+	m["mode_online"] = "seru"      # ruang kode selalu Seru-seruan
 	m["sibuk"] = true
 	m["pesan"] = ""
 	app.toast("Membuat ruang kode...")
@@ -296,6 +299,7 @@ func _gabung_online(kode: String) -> void:
 		m["pesan"] = "Kode ruang enam digit angka dari temanmu."
 		ulang()
 		return
+	m["mode_online"] = "seru"      # ruang kode selalu Seru-seruan
 	m["sibuk"] = true
 	m["pesan"] = ""
 	app.toast("Gabung ruang...")

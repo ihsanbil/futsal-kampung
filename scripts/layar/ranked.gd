@@ -10,6 +10,15 @@ const ATAS := 104.0
 
 func isi() -> void:
 	var r: Dictionary = app._ranked
+	# Sudah berpasangan dari antrean Ranked: lobi tinggal di menu
+	# Ranked sendiri, bukan diarahkan ke Main Bareng Seru-seruan.
+	if String(app._mabar.get("mode_online", "")) == "ranked" \
+			and String(app._mabar.get("langkah", "")) in ["tuan", "tamu"]:
+		kepala("Ranked", "Tanding berjenjang sesama %s, poin dipertaruhkan"
+			% Online.nama_platform(Online.platform()))
+		_lobi(String(app._mabar["langkah"]) == "tuan")
+		petunjuk([["A", "Pilih"], ["B", "Kembali"]])
+		return
 	if String(r.get("platform", "")) == "":
 		r["platform"] = Online.platform()
 	kepala("Ranked", "Tanding berjenjang sesama %s, biar adil" % Online.nama_platform(Online.platform()))
@@ -363,6 +372,127 @@ func _baris(d: Dictionary, lebar: float, tinggi := 66.0) -> Control:
 	poin_b.add_child(pl)
 	b.add_child(poin_b)
 	return p
+
+# ------------------------------------------------------------------ lobi ranked
+## Lobi sesudah berpasangan: saling lawan, Arena nasional, poin
+## +25/-20/+5. Tidak ada pilihan cara main atau lapangan seperti
+## Main Bareng, dan lawan selalu sesama platform dari server.
+func _lobi(tuan: bool) -> void:
+	var teman: bool = Mabar.ada_teman()
+	var lawan: Dictionary = app._mabar.get("lawan", {})
+	var lawan_nama := String(lawan.get("username", Mabar.lawan_username))
+	var lawan_plat := String(lawan.get("platform", Mabar.lawan_platform))
+	var lb := minf(520.0, (w - TEPI * 2.0 - 130.0) * 0.5)
+	var ta := maxf(180.0, h - 404.0)      # sisa untuk strip info dan chat ruang
+	var tim: Array = [Data.tim_laga(Data.tim), Mabar.teman_tim if tuan else {}]
+	for s in 2:
+		var rect := Rect2(TEPI if s == 0 else w - TEPI - lb, 104, lb, ta)
+		var v := panel(rect, ["Kamu", "Lawanmu"][s],
+			{"tepi": UI.EMAS if s == 0 else UI.CABAI, "tebal": 2.0}, 8)
+		var ada: bool = s == 0 or (tuan and teman)
+		if ada:
+			var a := baris(14)
+			a.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			var lg: Control = app._logo(tim[s], minf(110, ta * 0.42))
+			lg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			a.add_child(lg)
+			var k := kolom(4)
+			k.alignment = BoxContainer.ALIGNMENT_CENTER
+			var n := tulisan(String(tim[s].get("nama", "")).to_upper(), 27, UI.KAIN, true)
+			k.add_child(n)
+			pas(n, lb - 190.0)
+			if s == 1 and lawan_nama != "":
+				var pb := baris(6)
+				if Online.ikon_platform(lawan_plat) != "":
+					pb.add_child(UI.icon(Online.ikon_platform(lawan_plat), 24, UI.KAIN))
+				pb.add_child(tulisan("%s main di %s" % [lawan_nama,
+					Online.nama_platform(lawan_plat)], 17, UI.SAMAR))
+				k.add_child(pb)
+			k.add_child(tulisan("Siap", 19, UI.DAUN))
+			a.add_child(k)
+			v.add_child(a)
+		else:
+			v.add_child(sela())
+			var ling := _lingkaran(UI.CABAI, "wifi", 92.0)
+			ling.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			v.add_child(ling)
+			var l := tulisan(("Sudah masuk. Tunggu tuan rumah menekan MAIN." if teman
+				else "Menyambung ke lawanmu...") if not tuan
+				else "Menunggu lawanmu masuk...", 20, UI.DAUN if teman else UI.KAIN)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(l)
+			if lawan_nama != "":
+				var l2 := tulisan("%s main di %s" % [lawan_nama,
+					Online.nama_platform(lawan_plat)], 17, UI.SAMAR)
+				l2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				v.add_child(l2)
+			v.add_child(sela())
+	var vs := tulisan("VS", 46, UI.KAIN, true)
+	vs.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	taruh(vs, Vector2(w * 0.5 - 60, 104 + ta * 0.5 - 34), Vector2(120, 60))
+	var y := 104.0 + ta + 14.0
+	var info := panel(Rect2(TEPI, y, w - TEPI * 2.0 - (316.0 if tuan else 0.0), 82.0), "", {}, 6)
+	info.alignment = BoxContainer.ALIGNMENT_CENTER
+	var ib := baris(12)
+	ib.add_child(_lingkaran(UI.EMAS, "tangga", 48.0))
+	var iv := kolom(2)
+	iv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	iv.add_child(tulisan("Saling lawan di Arena nasional", 21, UI.KAIN, true))
+	iv.add_child(tulisan("Menang +25 poin, kalah -20, seri +5. Putus sesudah laga mulai berarti kalah.",
+		16, UI.SAMAR))
+	ib.add_child(iv)
+	info.add_child(ib)
+	if tuan:
+		var go := utama("MAIN", "", app._mulai_mabar,
+			Rect2(w - TEPI - 300.0, y + (82.0 - 76.0) * 0.5, 300, 76))
+		go.disabled = not teman
+		if not teman:
+			go.modulate.a = 0.45
+	_chat_ruang(Rect2(TEPI, y + 96.0, w - TEPI * 2.0, h - y - 96.0 - 40.0))
+
+## Chat ruang ranked: saringan server sama dengan chat global.
+func _chat_ruang(rect: Rect2) -> void:
+	var v := panel(rect, "Chat ruang", {}, 6)
+	var daftar: Array = app._mabar.get("chat", [])
+	var baris_teks: Array = []
+	for m in daftar.slice(maxi(0, daftar.size() - 3)):
+		var plat := Online.nama_platform(String(m.get("platform", "")))
+		baris_teks.append(("%s (%s): %s" % [m["username"], plat, m["teks"]]
+			if plat != "" else "%s: %s" % [m["username"], m["teks"]])
+			if String(m["username"]) != "" else String(m["teks"]))
+	var l := paragraf("\n".join(baris_teks) if not baris_teks.is_empty()
+		else "Sapa lawanmu dengan sopan. Jangan kirim tautan, nomor HP, atau email.", 17, UI.SAMAR)
+	l.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(l)
+	var baris_ := baris(8)
+	var e: LineEdit = app._isian("", 200, 0.0, 19)
+	e.placeholder_text = "Tulis pesan yang sopan..."
+	e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	baris_.add_child(e)
+	var kirim := UI.button("Kirim", UI.KUNYIT, Vector2(110, 48), 18)
+	kirim.pressed.connect(func() -> void:
+		if Mabar.kirim_chat(e.text):
+			e.text = "")
+	e.text_submitted.connect(func(_t: String) -> void: kirim.pressed.emit())
+	baris_.add_child(kirim)
+	var terakhir_lawan := {}
+	for m in daftar:
+		if String(m["username"]) != "" and String(m["username"]) != Online.username \
+				and String(m["id"]) != "":
+			terakhir_lawan = m
+	if not terakhir_lawan.is_empty():
+		var lapor := UI.button("Lapor", Color.WHITE, Vector2(96, 48), 16)
+		lapor.pressed.connect(func() -> void:
+			var hasil := await Online.lapor_pesan(String(terakhir_lawan["id"]))
+			app.toast("Laporan terkirim ke pengelola." if hasil["ok"]
+				else Online.pesan_galat(String(hasil["error"]))))
+		baris_.add_child(lapor)
+		var blokir := UI.button("Blokir", Color.WHITE, Vector2(96, 48), 16)
+		blokir.pressed.connect(func() -> void:
+			await Online.blokir_pemain(String(terakhir_lawan["username"]))
+			app.toast("%s diblokir." % terakhir_lawan["username"]))
+		baris_.add_child(blokir)
+	v.add_child(baris_)
 
 func _muat() -> void:
 	var r: Dictionary = app._ranked

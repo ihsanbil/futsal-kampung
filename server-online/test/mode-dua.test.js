@@ -82,10 +82,16 @@ test("ranked PC dan mobile tidak pernah dipasangkan, poin sesama platform", asyn
   assert.equal(r.json.status, "keluar", "lawan seru tidak ditinggal hantu");
   r = await antre("ranked", pc);
   assert.equal(r.json.status, "menunggu");
+  assert.equal(r.json.mode, "ranked");
   r = await antre("ranked", hp);
   assert.equal(r.json.status, "menunggu", "mobile tidak diambil antrean PC");
+  assert.equal(r.json.mode, "ranked");
   r = await antre("ranked", pc2);
   assert.equal(r.json.status, "berpasangan");
+  assert.equal(r.json.mode, "ranked",
+    "klien wajib tahu pasangan ini Ranked, bukan Seru-seruan");
+  assert.equal(r.json.platform, "pc");
+  assert.equal(r.json.lawan.platform, "pc");
   assert.equal(r.json.lawan.username, "mode_pc");
   const code = r.json.code;
   // Laporan satu pihak belum mengubah poin.

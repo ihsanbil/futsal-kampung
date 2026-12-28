@@ -414,17 +414,34 @@ func antre_online(mode_antre: String) -> void:
 		if String(r["data"].get("status", "")) == "berpasangan":
 			d["antre"] = ""
 			d["sibuk"] = false
+			# Mode dari server wajib sama dengan antrean yang diminta.
+			# Ranked tidak boleh mendarat di Main Bareng, dan sebaliknya.
+			if String(r["data"].get("mode", mode_antre)) != mode_antre:
+				d["pesan"] = "Pasangan dari server tidak cocok dengan mode yang dipilih. Coba lagi."
+				if mode_antre == "seru":
+					Online.keluar_antre_seru()
+				else:
+					Online.keluar_antre_ranked()
+				if _last_screen == layar_asal:
+					show_screen(layar_asal)
+				return
 			var peran := "tuan" if String(r["data"].get("role", "")) == "host" else "tamu"
 			if Mabar.sambung_online(peran, String(r["data"].get("roomToken", "")),
 					Online.server, Online.token_sesi()):
 				_mabar["tab"] = 1
 				_mabar["mode_online"] = mode_antre
 				_mabar["kode"] = String(r["data"].get("code", ""))
+				_mabar["lawan"] = r["data"].get("lawan", {})
 				_mabar["chat"] = []
 				_mabar["langkah"] = peran
 				_mabar["pesan"] = ""
+				if mode_antre == "ranked":
+					# Ranked selalu saling lawan di Arena nasional, tuan
+					# rumah tidak bisa mengubahnya jadi satu tim santai.
+					_mabar["jenis"] = 0
+					_mabar["lapangan"] = 3
 				d["pesan"] = ""
-				show_screen("mabar")
+				show_screen("ranked" if mode_antre == "ranked" else "mabar")
 				return
 			d["pesan"] = "Tidak bisa menyambung ke ruang online. Coba lagi."
 			if _last_screen == layar_asal:
@@ -474,8 +491,15 @@ func show_screen(n: String) -> void:
 	if n not in ["mabar", "ranked"]:
 		batal_antre()      # pindah layar membatalkan pencarian lawan, antrean server ikut ditinggalkan
 	get_tree().paused = false
-	if n != "mabar":
+	# Lobi Ranked tinggal di layar Ranked sendiri, ruangnya jangan
+	# ditutup hanya karena layarnya bukan Main Bareng.
+	var lobi_ranked: bool = n == "ranked" \
+		and String(_mabar.get("mode_online", "")) == "ranked" \
+		and String(_mabar.get("langkah", "")) in ["tuan", "tamu"]
+	if n != "mabar" and not lobi_ranked:
 		_mabar["langkah"] = ""
+		_mabar["mode_online"] = ""
+		_mabar["lawan"] = {}
 		if Mabar.peran != "" or Mabar.ruang.size() > 0:
 			Mabar.tutup()
 	Data.simpan()
@@ -930,6 +954,7 @@ func gabung_ruang_kode(kode: String) -> void:
 		toast("Buat tim dan pemainmu dulu, sesudah itu minta temanmu mengundang lagi.")
 		return
 	_mabar["tab"] = 1
+	_mabar["mode_online"] = "seru"      # ruang kode selalu Seru-seruan, bukan sisa Ranked
 	_mabar["sibuk"] = true
 	_mabar["pesan"] = ""
 	var r := await Online.gabung_ruang(kode)
@@ -950,20 +975,29 @@ func gabung_ruang_kode(kode: String) -> void:
 func _segar_mabar() -> void:
 	if _mabar["langkah"] == "kode_tuan" and Mabar.ada_teman():
 		_mabar["langkah"] = "tuan"
-	if _last_screen == "mabar":
+	if _last_screen == "mabar" or (_last_screen == "ranked"
+			and String(_mabar.get("mode_online", "")) == "ranked"
+			and String(_mabar.get("langkah", "")) in ["tuan", "tamu"]):
 		_segarkan()
 
 func _mabar_putus(sebab: String) -> void:
 	if _match != null and _match.jar != "":
 		if not _match._ended:
 			show_screen("beranda")
-	elif _last_screen == "mabar":
+	elif _last_screen == "mabar" or (_last_screen == "ranked"
+			and String(_mabar.get("mode_online", "")) == "ranked"):
+		var ranked: bool = String(_mabar.get("mode_online", "")) == "ranked"
 		if Mabar.peran == "":
 			_mabar["langkah"] = ""
 			_mabar["kode"] = ""
-			_mabar["pesan"] = sebab
+			_mabar["mode_online"] = ""
+			_mabar["lawan"] = {}
 			_mabar["chat"] = []
-		show_screen("mabar")
+			if ranked:
+				_ranked["pesan"] = sebab
+			else:
+				_mabar["pesan"] = sebab
+		show_screen("ranked" if ranked else "mabar")
 	else:
 		return
 	if _toast != null:
@@ -978,10 +1012,14 @@ func _gabung_mabar(a: String) -> void:
 
 ## Tuan rumah menekan MAIN: kirim isi laga, lalu mulai begitu tablet teman selesai memuat.
 func _mulai_mabar() -> void:
+	var ranked: bool = String(_mabar.get("mode_online", "")) == "ranked"
 	if not Mabar.ada_teman():
-		show_screen("mabar")
-		toast("Temanmu sudah keluar")
+		show_screen("ranked" if ranked else "mabar")
+		toast("Lawanmu sudah keluar" if ranked else "Temanmu sudah keluar")
 		return
+	if ranked:
+		_mabar["jenis"] = 0          # Ranked wajib saling lawan
+		_mabar["lapangan"] = 3       # Arena nasional
 	var mine: Dictionary = Data.tim_laga(Data.tim)
 	var lain: Dictionary
 	var lawan_teman: bool = _mabar["jenis"] == 0
@@ -995,7 +1033,8 @@ func _mulai_mabar() -> void:
 	_mabar_cfg = {"mode": "laga", "tim": [mine, lain], "lapangan": _daftar_lapangan()[_mabar["lapangan"]], "babak_detik": Settings.half_minutes * 60.0, "tim_tamu": 1 if lawan_teman else 0,
 		"bola": preload("res://scripts/toko.gd").pakai("bola")}
 	Mabar.mulai_laga(_mabar_cfg)
-	toast("Menunggu HP temanmu memuat lapangan...")
+	toast("Menunggu lawanmu memuat lapangan..." if ranked
+		else "Menunggu HP temanmu memuat lapangan...")
 
 func _mabar_tuan() -> void:
 	if _mabar_cfg.is_empty():
@@ -1011,8 +1050,12 @@ func _mabar_tamu(cfg: Dictionary) -> void:
 	if not tim is Array or tim.size() != 2 or not tim[0] is Dictionary or not tim[1] is Dictionary:
 		return
 	var lap := str(cfg.get("lapangan"))
-	start_match({"mode": "laga", "jaringan": "tamu", "tim": [Mabar.rapikan(tim[0]), Mabar.rapikan(tim[1])], "lapangan": lap if lap in _daftar_lapangan() else "gang",
-		"babak_detik": clampf(float(cfg.get("babak_detik", 180.0)), 30.0, 600.0), "tim_tamu": clampi(int(cfg.get("tim_tamu", 1)), 0, 1), "bola": Mabar.corak_bola(cfg.get("bola", -1)), "hasil_cb": _hasil_mabar})
+	var ranked: bool = String(_mabar.get("mode_online", "")) == "ranked"
+	start_match({"mode": "laga", "jaringan": "tamu", "tim": [Mabar.rapikan(tim[0]), Mabar.rapikan(tim[1])],
+		"lapangan": "arena" if ranked else lap if lap in _daftar_lapangan() else "gang",
+		"babak_detik": clampf(float(cfg.get("babak_detik", 180.0)), 30.0, 600.0),
+		"tim_tamu": 1 if ranked else clampi(int(cfg.get("tim_tamu", 1)), 0, 1),
+		"bola": Mabar.corak_bola(cfg.get("bola", -1)), "hasil_cb": _hasil_mabar})
 
 func _hasil_mabar(res: Dictionary) -> Dictionary:
 	var s: Array = res["skor"]
@@ -1223,7 +1266,7 @@ func _on_keluar(tujuan: String) -> void:
 			var c := _last_cfg
 			if c.get("jaringan", "") == "tuan":
 				# laga ulang bersama: tablet teman ikut memuat dari awal
-				show_screen("mabar")
+				show_screen("ranked" if String(_mabar.get("mode_online", "")) == "ranked" else "mabar")
 				_mulai_mabar()
 				return
 			if _match != null:

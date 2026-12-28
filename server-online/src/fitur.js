@@ -269,9 +269,41 @@ export async function statistik(store, accountId) {
 
 // Semua fitur cek-lalu-tulis (klaim, daftar turnamen/event, gacha) wajib
 // serial dalam satu proses: store Postgres mengembalikan salinan segar,
-// tanpa antrean ini klaim bersamaan bisa lolos berkali-kali.
+// tanpa antrean ini klaim bersamaan bisa lolos berkali-kali. Yang masuk
+// antrean hanya jalur fitur yang mengubah keadaan: request non-fitur
+// (save, ruang, antrean laga, teman) dan GET yang hanya membaca tidak
+// boleh ikut menunggu di belakang fitur lambat seperti kirim surat
+// ekspor, dan badan permintaan dibaca sebelum masuk antrean supaya
+// pengirim body lambat tidak menahan semua fitur lain.
 let antreFitur = Promise.resolve();
-export function tanganiFitur(ctx, req, res, url) {
+const JALUR_FITUR = new Set([
+  "/v1/history", "/v1/matches/result", "/v1/me/stats", "/v1/rewards",
+  "/v1/rewards/claim", "/v1/missions", "/v1/missions/claim", "/v1/gacha",
+  "/v1/gacha/spin", "/v1/events", "/v1/events/join", "/v1/events/claim",
+  "/v1/tournaments", "/v1/tournaments/result", "/v1/tournaments/join",
+  "/v1/season", "/v1/season/claim", "/v1/account/data-export",
+  "/v1/account/username",
+]);
+// GET yang hanya membaca. Daftar turnamen dan gambaran admin tidak
+// termasuk: keduanya menyiapkan bagan turnamen yang bisa menulis.
+const GET_BACA_SAJA = new Set([
+  "/v1/history", "/v1/me/stats", "/v1/rewards", "/v1/missions",
+  "/v1/gacha", "/v1/events", "/v1/season",
+]);
+export async function tanganiFitur(ctx, req, res, url) {
+  const path = url.pathname;
+  const jalurFitur = JALUR_FITUR.has(path) ||
+    path.startsWith("/v1/profile/") || path.startsWith("/v1/admin/game/");
+  if (!jalurFitur) return null;
+  if (req.method === "POST")
+    await ctx.readBody(req, path.startsWith("/v1/admin/game/") ? 16384 : 4096);
+  const bacaSaja = (req.method === "GET" &&
+      (GET_BACA_SAJA.has(path) || path.startsWith("/v1/profile/"))) ||
+    // Ekspor data hanya membaca lalu mengirim surat; batas lajunya
+    // dicatat sinkron sebelum await pertama, jadi tidak butuh antrean
+    // dan surat lambatnya tidak menahan klaim pemain lain.
+    path === "/v1/account/data-export";
+  if (bacaSaja) return tanganiFiturDalam(ctx, req, res, url);
   const jalan = antreFitur.then(() => tanganiFiturDalam(ctx, req, res, url));
   antreFitur = jalan.catch(() => {});
   return jalan;

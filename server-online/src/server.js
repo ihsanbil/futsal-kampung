@@ -480,6 +480,11 @@ export async function createApp(overrides = {}) {
   const fail = (res, status, error, extra = {}) => send(res, status, { error, ...extra });
 
   function readBody(req, maxBytes) {
+    // Badan yang sudah dibaca sebelum masuk antrean serial dipakai
+    // ulang apa adanya; batas ukurannya sudah ditegakkan saat baca
+    // pertama dengan batas yang sama atau lebih ketat.
+    if (req._badanTersimpan !== undefined)
+      return Promise.resolve(req._badanTersimpan);
     return new Promise((resolve, reject) => {
       let size = 0;
       const chunks = [];
@@ -498,6 +503,7 @@ export async function createApp(overrides = {}) {
           // properti dari null dan menjawab 500.
           if (!isi || typeof isi !== "object" || Array.isArray(isi))
             return reject(new Error("bad_json"));
+          req._badanTersimpan = isi;
           resolve(isi);
         } catch { reject(new Error("bad_json")); }
       });
@@ -1087,6 +1093,15 @@ export async function createApp(overrides = {}) {
           ["/v1/rooms", "/v1/rooms/join", "/v1/rooms/invite/respond",
            "/v1/casual/queue", "/v1/ranked/queue"].includes(path)) ||
          (method === "PUT" && path === "/v1/save"))) {
+      // Badan dibaca sebelum masuk antrean serial: pengirim body
+      // lambat hanya menahan koneksinya sendiri, bukan antrean laga
+      // dan save semua pemain lain.
+      try {
+        await readBody(req, path === "/v1/save" ? cfg.maxSaveBytes + 4096 : 4096);
+      } catch (e) {
+        return fail(res, e.message === "too_large" ? 413 : 400,
+          e.message === "too_large" ? "terlalu_besar" : "json_tidak_sah");
+      }
       req._serialRuang = true;
       const jalan = antreRuang.then(() => handle(req, res));
       antreRuang = jalan.catch(() => {});

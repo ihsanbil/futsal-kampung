@@ -1,0 +1,115 @@
+// Audit server 28 Des 2026: regresi bug terbukti server online.
+// Setiap tes di berkas ini gagal pada kode sebelum perbaikannya.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import http from "node:http";
+import { createApp } from "../src/server.js";
+import { FileStore } from "../src/store-file.js";
+import { CaptureMailer } from "../src/mailer.js";
+
+const PIN = "84729163";
+let app, base, mailer, store;
+let tundaSuratEksporMs = 0;
+
+async function api(path, { method = "GET", token, body } = {}) {
+  const res = await fetch(base + path, {
+    method,
+    headers: { "content-type": "application/json",
+      ...(token ? { authorization: "Bearer " + token } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: res.status, json: await res.json().catch(() => null) };
+}
+async function verified(username) {
+  const email = username + "@uji.example";
+  const reg = await api("/v1/auth/register",
+    { method: "POST", body: { username, email, pin: PIN } });
+  assert.equal(reg.status, 201, JSON.stringify(reg.json));
+  const code = [...mailer.sent].reverse().find((m) => m.to === email)
+    .text.match(/\b([0-9]{6})\b/)[1];
+  const ver = await api("/v1/auth/verify",
+    { method: "POST", body: { username, code } });
+  assert.equal(ver.status, 200, JSON.stringify(ver.json));
+  return ver.json.sessionToken;
+}
+const tunggu = (ms) => new Promise((r) => setTimeout(r, ms));
+
+before(async () => {
+  const dir = await mkdtemp(join(tmpdir(), "futsal27-audit28-"));
+  mailer = new CaptureMailer();
+  const kirimAsli = mailer.send.bind(mailer);
+  mailer.send = async (m) => {
+    if (tundaSuratEksporMs && m.subject.includes("Salinan"))
+      await tunggu(tundaSuratEksporMs);
+    return kirimAsli(m);
+  };
+  store = new FileStore(join(dir, "db.json"));
+  app = await createApp({ port: 0, host: "127.0.0.1", store, mailer,
+    resendCooldownMs: 0, hasilMinMs: 0, adminToken: "admintest123",
+    friendPendingMax: 1 });
+  const addr = await app.listen();
+  base = `http://127.0.0.1:${addr.port}`;
+});
+after(async () => { await app.close(); });
+
+test("ekspor data lambat tidak memblokir request lain", async () => {
+  const tok = await verified("antre_ekspor");
+  tundaSuratEksporMs = 1500;
+  try {
+    const ekspor = api("/v1/account/data-export",
+      { method: "POST", token: tok, body: {} });
+    await tunggu(200); // ekspor sudah masuk antrean fitur
+    const t0 = Date.now();
+    const me = await api("/v1/me", { token: tok });
+    assert.equal(me.status, 200);
+    assert.ok(Date.now() - t0 < 700,
+      "/v1/me ikut antre di belakang ekspor: " + (Date.now() - t0) + "ms");
+    const t1 = Date.now();
+    const rewards = await api("/v1/rewards", { token: tok });
+    assert.equal(rewards.status, 200);
+    assert.ok(Date.now() - t1 < 700,
+      "GET fitur baca ikut antre: " + (Date.now() - t1) + "ms");
+    assert.equal((await ekspor).status, 200);
+  } finally {
+    tundaSuratEksporMs = 0;
+  }
+});
+
+test("body lambat antrean tidak memblokir antrean pemain lain", async () => {
+  const tokA = await verified("antre_lambat_a");
+  const tokB = await verified("antre_lambat_b");
+  const body = JSON.stringify({ action: "join" });
+  const setengah = Math.ceil(body.length / 2);
+  const lambat = new Promise((resolve, reject) => {
+    const req = http.request(base + "/v1/casual/queue", {
+      method: "POST",
+      headers: { "content-type": "application/json",
+        authorization: "Bearer " + tokA,
+        "content-length": Buffer.byteLength(body) },
+    }, (res) => {
+      let d = "";
+      res.on("data", (c) => { d += c; });
+      res.on("end", () => resolve({ status: res.statusCode,
+        json: JSON.parse(d) }));
+    });
+    req.on("error", reject);
+    req.write(body.slice(0, setengah));
+    setTimeout(() => req.end(body.slice(setengah)), 1500);
+  });
+  await tunggu(250); // request lambat sudah sampai server
+  const t0 = Date.now();
+  const cepat = await api("/v1/casual/queue",
+    { method: "POST", token: tokB, body: { action: "join" } });
+  assert.equal(cepat.status, 200, JSON.stringify(cepat.json));
+  assert.ok(Date.now() - t0 < 700,
+    "antrean kedua ikut menunggu body lambat: " + (Date.now() - t0) + "ms");
+  const hasilLambat = await lambat;
+  assert.equal(hasilLambat.status, 200, JSON.stringify(hasilLambat.json));
+  await api("/v1/casual/queue",
+    { method: "POST", token: tokA, body: { action: "leave" } });
+  await api("/v1/casual/queue",
+    { method: "POST", token: tokB, body: { action: "leave" } });
+});

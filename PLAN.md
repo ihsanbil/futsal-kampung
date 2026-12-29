@@ -129,7 +129,8 @@ Pemilik: "harusnya bisa login di web".
 - [x] Tombol Masuk selalu terlihat di kepala web, dulu tersembunyi di menu garis tiga sebagai "Akun". Sesudah masuk tertulis namanya
 - [x] Akun belum verifikasi langsung dibawa ke isian kode; donasi tetap bisa saat server web mati
 - [x] Kode server: masuk boleh pakai email (`server-online/src/server.js`)
-- [ ] Masukkan kode server itu ke `main`, pemilik pasang ulang Altare, lalu ganti label isian di `web/masuk` jadi "Username atau email"
+- [x] Kode server itu masuk `main`, pemilik memasang ulang Altare 29 Des
+- [ ] Pemilik mencoba masuk pakai email. Kalau berhasil, ganti label isian di `web/masuk` jadi "Username atau email"
 - [ ] Sesudah 07.00 WIB: cek `/api/kabar` 200 dan panel admin terbuka
 
 ## Lupa PIN tidak mengirim kode (29 Des 2026)
@@ -139,7 +140,7 @@ Pemilik: "lupa kata sandi kok gk berfungsi". Di Gmail pemilik hanya ada satu sur
 - [x] Game dan web memberi tahu bila surat sedang mati atau harus menunggu berapa detik, dan ada tombol Kirim ulang kode di layar PIN baru
 - [x] `GET /healthz` menyebut keadaan surat: `siap`, `gagal`, `belum_dipasang`
 - [x] Server Altare dipasang ulang pemilik 29 Des 2026; `/healthz` menjawab `"surat":"siap"`
-- [ ] Pemilik: coba Lupa PIN dan pastikan emailnya sampai. Sampai 29 Des 17:22 UTC belum ada email baru di Gmail pemilik
+- [x] Terbukti di server asli: email dari game sampai ke Gmail pemilik 29 Des 17:43 UTC, pertama sejak 26 Des
 - [ ] Belum bisa diukur di sini: kelancaran HP asli, dua HP beda jaringan.
 
 ## Urutan berikutnya

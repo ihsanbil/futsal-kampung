@@ -79,16 +79,21 @@ tangani('lupa', '/api/pemain/lupa', (d, form) => {
   tampilPesan(d.pesan, true);
 });
 tangani('atur-ulang', '/api/pemain/atur-ulang', () => muatProfil(true));
-$('#kirim-ulang').onclick = async (e) => {
-  const tombol = e.currentTarget;
-  if (tombol.getAttribute('aria-disabled')) return;
-  const username = $('#form-verifikasi').username.value.trim();
-  if (!username) { tampilPesan('Isi username dulu, lalu minta kode baru.'); $('#form-verifikasi').username.focus(); return; }
-  tombol.setAttribute('aria-disabled', 'true');
-  try { tampilPesan((await kirim('/api/pemain/kirim-ulang', { username })).pesan, true); }
-  catch (err) { tampilPesan(pesanGalat(err)); }
-  finally { tombol.removeAttribute('aria-disabled'); }
-};
+/** Tombol kirim ulang di dua form: isiannya, jalannya, dan ajakannya bila kosong. */
+function kirimUlang(tombolId, formId, nama, jalan, ajakan) {
+  $(tombolId).onclick = async (e) => {
+    const tombol = e.currentTarget, kotak = $(formId).elements[nama];
+    if (tombol.getAttribute('aria-disabled')) return;
+    const nilai = kotak.value.trim();
+    if (!nilai || !kotak.checkValidity()) { tampilPesan(ajakan); kotak.focus(); return; }
+    tombol.setAttribute('aria-disabled', 'true');
+    try { tampilPesan((await kirim(jalan, { [nama]: nilai })).pesan, true); }
+    catch (err) { tampilPesan(pesanGalat(err)); }
+    finally { tombol.removeAttribute('aria-disabled'); }
+  };
+}
+kirimUlang('#kirim-ulang', '#form-verifikasi', 'username', '/api/pemain/kirim-ulang', 'Isi username dulu, lalu minta kode baru.');
+kirimUlang('#kirim-lupa', '#form-atur-ulang', 'email', '/api/pemain/lupa', 'Isi email terdaftar dulu, lalu minta kode baru.');
 
 const el = (tag, teks, kelas) => {
   const n = document.createElement(tag);

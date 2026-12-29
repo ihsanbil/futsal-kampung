@@ -26,6 +26,14 @@ const PESAN = {
   hadiah_tidak_ditemukan: 'Hadiah itu tidak ditemukan.',
   hadiah_sudah_diambil: 'Hadiah itu sudah diambil.',
 };
+/** Jawaban minta kode. Server game yang belum diperbarui tidak mengirim
+ * `surat` dan `tunggu`; saat itu jawabannya tetap seperti biasa. */
+function jawabKode(d, terkirim) {
+  if (d?.surat === false) return jawab(503, { pesan: 'Surat kode sedang tidak bisa dikirim dari server kami. Coba lagi beberapa menit lagi.' });
+  const t = Number(d?.tunggu) || 0;
+  if (t > 0) return jawab(200, { pesan: `Kode baru saja diminta. Tunggu ${t > 90 ? Math.ceil(t / 60) + ' menit' : t + ' detik'} sebelum minta lagi, dan cek juga folder spam.` });
+  return jawab(200, { pesan: terkirim + ' Cek juga folder spam.' });
+}
 const pesanDari = (d) => PESAN[d?.error] || 'Ada yang tidak beres. Coba lagi sebentar lagi.';
 
 async function panggil(req, jalan, { method = 'GET', badan, token } = {}, fetchFn) {
@@ -70,17 +78,19 @@ const TERBUKA = {
     (b) => ({ username: teks(b.username, 60), code: teks(b.code, 6), platform: platformDari(req) }), fetchFn),
   'POST /api/pemain/kirim-ulang': async (req, fetchFn) => {
     const b = await isi(req); if (!b) return jawab(400, { pesan: 'Kirimannya rusak' });
-    await panggil(req, '/v1/auth/resend-verification',
+    const { status, d } = await panggil(req, '/v1/auth/resend-verification',
       { method: 'POST', badan: { username: teks(b.username, 60) } }, fetchFn);
-    return jawab(200, { pesan: 'Bila akunnya ada dan belum terverifikasi, kode baru sudah dikirim ke emailnya.' });
+    if (status >= 400) return jawab(status, { pesan: pesanDari(d) });
+    return jawabKode(d, 'Bila akunnya ada dan belum terverifikasi, kode baru sudah dikirim ke emailnya.');
   },
   'POST /api/pemain/masuk': (req, fetchFn) => masukkan(req, '/v1/auth/login',
     (b) => ({ username: teks(b.username, 60), pin: teks(b.pin, 64), platform: platformDari(req) }), fetchFn),
   'POST /api/pemain/lupa': async (req, fetchFn) => {
     const b = await isi(req); if (!b) return jawab(400, { pesan: 'Kirimannya rusak' });
-    await panggil(req, '/v1/auth/forgot',
+    const { status, d } = await panggil(req, '/v1/auth/forgot',
       { method: 'POST', badan: { email: teks(b.email) } }, fetchFn);
-    return jawab(200, { pesan: 'Bila email itu terdaftar, kode atur ulang PIN sudah dikirim ke sana.' });
+    if (status >= 400) return jawab(status, { pesan: pesanDari(d) });
+    return jawabKode(d, 'Bila email itu terdaftar, kode atur ulang PIN sudah dikirim ke sana.');
   },
   'POST /api/pemain/atur-ulang': (req, fetchFn) => masukkan(req, '/v1/auth/reset',
     (b) => ({ email: teks(b.email), code: teks(b.code, 6), newPin: teks(b.newPin, 64), platform: platformDari(req) }), fetchFn),

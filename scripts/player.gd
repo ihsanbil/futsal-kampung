@@ -971,6 +971,11 @@ func maju_fase(dt: float) -> void:
 	if (gait_phase < tadi - 0.5 or tadi < 0.5 and gait_phase >= 0.5) and flat_speed() > 2.4 and dekat_bola():
 		Suara.main("langkah", clampf(flat_speed() / 7.5, 0.3, 1.0), randf_range(0.9, 1.1), global_position)
 
+## Sedang tidak beraksi apa pun: klipnya boleh ditambahi gerak kecil.
+func lembut_boleh() -> bool:
+	return _slot_t[0] <= 0.0 and _slot_t[1] <= 0.0 and gocek_t <= 0.0 and lintas == "" and lutut_t <= 0.0 and slide_t <= 0.0 \
+		and dive_t <= 0.0 and stun <= 0.0 and action_salto <= 0.0 and not siap and game.celebrate_p != self
+
 ## Langkah pemain yang jauh dari bola tidak perlu dibunyikan.
 func dekat_bola() -> bool:
 	return tampak and game != null and game.ball != null and global_position.distance_squared_to(game.ball.global_position) < 20.0
@@ -1007,6 +1012,9 @@ func _update_anim(dt: float) -> void:
 		raih.active = tampak and (raih.sibuk() or raih.tahan[0] + raih.tahan[1] > 0.0)      # biasanya tidak perlu dihitung
 	lembut.napas = lerpf(1.0, 0.25, clampf(stamina, 0.0, 1.0)) if jauh < 18.0 else 0.0
 	lembut.laju_badan = s
+	# lengan dan berat badan tetap hidup saat berhenti: penuh kalau membawa bola atau menjaga, setengah kalau hanya menunggu
+	var bebas := role != 0 and not wasit and not keluar and lapis_lengan == "" and lembut_boleh()
+	lembut.siaga = (1.0 - smoothstep(1.2, 3.2, s)) * (1.0 if game.ball.holder == self or _tegang_w > 0.4 else 0.55) if bebas else 0.0
 	lembut.laju_dunia = velocity
 	lembut.membumi = _slot_t[0] <= 0.0 and _slot_t[1] <= 0.0 and lintas == "" and gocek_t <= 0.0 and lutut_t <= 0.0
 	padan.hemat = not tampak or jauh > 20.0

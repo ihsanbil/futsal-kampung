@@ -104,7 +104,7 @@ Dikerjakan 29 Des 2026 atas izin pemilik. Yang di game baru sampai ke pemain lew
 - [x] Getar HP: izin `VIBRATE` dinyalakan.
 - [x] Tombol laga dikecilkan dan dirapatkan ke pojok, berikon, pemain terlihat.
 - [x] Menu satu gaya: main cepat satu ketuk, kartu netral, warna hanya untuk arti (biru pilihan, jingga tombol utama, emas hadiah). Bantuannya di `scripts/layar/dasar.gd`: `kartu_kaca`, `lambang`, `warna_arti`, `tanggal`.
-- [x] Gerakan: lari mundur 1,7% jadi 0,2% waktu, badan berputar terlalu cepat 0,57% jadi 0,03%, kaki terlalu lebar 2,0% jadi 1,0% (`tests/periksa.tscn`, benih 7, 11, 23).
+- [x] Gerakan: lari mundur 1,7% jadi 0,2% waktu, badan berputar terlalu cepat 0,57% jadi 0,04%, kaki terlalu lebar 2,0% jadi 1,2% (`tests/periksa.tscn`, benih 7, 11, 23). Pemain yang berhenti tidak lagi mematung: siku menekuk, bahu dan berat badan bergerak (`lembut.gd` `_hidupkan`). Telapak pembawa bola yang berjalan pelan tidak lagi melayang 4 cm.
 - [x] `undefined/`, `webmail/`, dan `server-online/` tidak ikut terbungkus di game.
 - [x] Tes server `turnamen bagan` tidak lagi bergantung pada tes sebelumnya.
 - [x] Build Cloudflare: pasang terakhir (23bac98) berhasil. Yang gagal sebelumnya tidak mengubah isi web; sebabnya hanya terlihat di dasbor Cloudflare.

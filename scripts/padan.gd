@@ -13,7 +13,8 @@ const KOTAK := 16                          # bingkai per kotak batas
 const BESAR := 4                           # kotak per kotak besar
 const BEDA_JENIS := 1.2                   # kuda-kuda dipilih saat bertahan, badan tegap saat menyerang
 const BEDA_FASE := 9.0                    # pindah ke langkah dengan kaki tumpu yang sama; beda jauh membuat kaki berpapasan di udara
-const BEDA_LEBAR := 14.0                   # kaki yang terbuka jauh melebihi langkah wajar hanya dipilih kalau memang tidak ada yang lain
+const BEDA_LEBAR := 16.0                   # kaki terbuka melebihi langkah wajar, atau dua-duanya lepas dari lantai, hanya dipilih kalau tidak ada yang lain
+const LAYANG := 3.0                        # satu sentimeter melayang seburuk tiga sentimeter kelewat lebar
 const LAJU_REKAM := 4.9                    # di atas ini gerak diputar lebih cepat
 
 static var _siap := false
@@ -27,7 +28,7 @@ static var _c3 := PackedVector4Array()
 static var _c4 := PackedVector4Array()
 static var _jenis := PackedByteArray()     # tiap potongan: 1 = kuda-kuda bertahan
 static var _klip_ke := PackedInt32Array()
-static var _lebar := PackedFloat32Array()    # tiap bingkai: kelebihan bukaan kaki terlebar sepertiga detik ke depan, meter
+static var _lebar := PackedFloat32Array()    # tiap bingkai: kelebihan bukaan kaki dan tinggi melayangnya sepertiga detik ke depan, meter
 static var _akhir := PackedInt32Array()    # tiap bingkai: bingkai terakhir yang masih boleh diputar dari sini
 static var _kb0 := PackedVector4Array()    # batas bawah dan atas ciri 0 dan 1 tiap kotak
 static var _ka0 := PackedVector4Array()
@@ -58,13 +59,18 @@ static func siapkan(a: Animation) -> void:
 	_jenis = a.get_meta("jenis")
 	var c: Array = a.get_meta("ciri")
 	var letak: PackedVector4Array = c[3]
+	var tinggi_: PackedVector4Array = c[4]
 	_lebar.resize(letak.size())
 	for i in letak.size():
 		var lebih := 0.0
-		for j in range(i, mini(i + 10, letak.size())):
+		var layang := 0.0
+		var akhir := mini(i + 10, letak.size())
+		for j in range(i, akhir):
 			var k3 := letak[j]
-			lebih = maxf(lebih, Vector2(k3.x - k3.z, k3.y - k3.w).length() - 0.70 - 0.09 * Vector2(_laju[j].x, _laju[j].y).length())
-		_lebar[i] = lebih
+			var lj := Vector2(_laju[j].x, _laju[j].y).length()
+			lebih = maxf(lebih, Vector2(k3.x - k3.z, k3.y - k3.w).length() - 0.70 - 0.09 * lj)
+			layang += maxf(0.0, minf(tinggi_[j].z, tinggi_[j].w) - lerpf(0.052, 0.10, smoothstep(2.2, 4.6, lj)))
+		_lebar[i] = lebih + LAYANG * layang / float(akhir - i)
 	var isi := []
 	for k in 5:
 		var p: PackedVector4Array = c[k]

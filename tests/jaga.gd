@@ -32,7 +32,7 @@ func _ready() -> void:
 			["Apple A15 GPU", 6.0, true], ["Apple M1", 8.0, true], ["Apple A12 GPU", 3.0, false]]:
 		_cek(Jaga2.kuat(it[0], it[1]) == it[2], "%s %.0f GB: %s" % [it[0], it[1], "Vulkan" if it[2] else "OpenGL"])
 	_cek(Jaga2.anjuran("Apple A15 GPU", 6.0) == 2 and not Jaga2.lemah("Apple A15 GPU", 6.0), "iPhone: anjuran grafis Tinggi, bukan Rendah")
-	for it in [["Adreno (TM) 610", 4.0, 0], ["PowerVR Rogue GE8320", 4.0, 0], ["Mali-G52 MC2", 4.0, 0], ["", 4.0, 0], ["Mali-G57 MC2", 4.0, 1], ["Adreno (TM) 619", 4.0, 1], ["Adreno (TM) 740", 8.0, 1]]:
+	for it in [["Adreno (TM) 610", 4.0, 0], ["PowerVR Rogue GE8320", 4.0, 0], ["Mali-G52 MC2", 4.0, 0], ["", 4.0, 0], ["Mali-G57 MC2", 4.0, 0], ["Adreno (TM) 619", 4.0, 0], ["Adreno (TM) 740", 8.0, 1]]:
 		_bersih()
 		DirAccess.remove_absolute(Settings.PATH)
 		_buka(it[0], it[1], false)

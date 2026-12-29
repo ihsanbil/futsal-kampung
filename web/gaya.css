@@ -58,6 +58,9 @@ main:focus{outline:none}
 .kepala nav a{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:8px 0;text-decoration:none;font-weight:700}
 .kepala nav .ik{display:none}
 .kepala nav a:hover{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
+.ke-akun{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:0 16px;border:2px solid #fff;color:#fff;font-weight:700;text-decoration:none;white-space:nowrap}
+.ke-akun:hover{background:#fff;color:var(--malam)}
+.ke-akun span{max-width:12ch;overflow:hidden;text-overflow:ellipsis}
 .ke-donasi{align-self:stretch;display:flex;align-items:center;gap:9px;padding:0 24px;background:var(--cat);color:var(--tinta);font:400 18px/1 var(--judul)}
 .ke-donasi:hover{background:#f7bb39}
 .ke-unduh{align-self:stretch;display:flex;align-items:center;gap:9px;margin-right:-28px;padding:0 24px;background:var(--kain);color:var(--merah);font:400 18px/1 var(--judul);text-decoration:none}
@@ -296,6 +299,12 @@ dialog.modal{width:min(500px,calc(100vw - 32px));margin:auto}
 .tutup{position:absolute;right:14px;top:14px;display:grid;place-items:center;width:48px;height:48px;font-size:22px}
 .tutup:hover{color:var(--merah)}
 
+@media (max-width:1040px){
+  .kepala,.kepala nav{gap:18px}
+  .kepala nav a{white-space:nowrap}
+  .ke-unduh,.ke-donasi{padding:0 15px;font-size:16px}
+  .ke-unduh{margin-right:-18px}
+}
 @media (max-width:900px){
   .kepala{gap:0;padding-right:0}
   .buka-menu{display:grid;place-items:center;align-self:stretch;width:60px;font-size:24px}
@@ -304,6 +313,7 @@ dialog.modal{width:min(500px,calc(100vw - 32px));margin:auto}
   .kepala nav a{display:flex;align-items:center;justify-content:flex-start;gap:14px;padding:13px var(--tepi)}
   .kepala nav .ik{display:block;width:24px;height:24px}
   .ke-unduh{display:none}
+  .ke-akun{margin-right:14px}
   .kepala nav .di-hp{display:flex}
   .ke-donasi{padding:0 20px}
   .gocekan .tengah{grid-template-columns:1fr;gap:10px}
@@ -322,8 +332,11 @@ dialog.modal{width:min(500px,calc(100vw - 32px));margin:auto}
   body{font-size:17px;background-size:760px}
   .merek{flex:none}
   .merek img{width:134px;height:auto}
-  .ke-donasi{padding:0 16px;gap:7px;font-size:17px}
-  .ke-donasi{padding:0 16px}
+  .ke-donasi{padding:0 13px;gap:7px;font-size:16px}
+  .buka-menu{width:48px;flex:none}
+  .ke-akun{flex:none;padding:0 11px;margin-right:10px;border-width:2px}
+  .ke-akun .ik,.ke-akun.sudah span{display:none}
+  .ke-akun.sudah .ik{display:block;width:22px;height:22px}
   .film::before{background-size:300px 44px}
   .daerah{left:5vw;right:5vw;border-radius:0 0 40vw 40vw/0 0 38vw 38vw}
   .kotak-gawang{padding-inline:20px}
@@ -355,10 +368,16 @@ dialog.modal{width:min(500px,calc(100vw - 32px));margin:auto}
   *{animation-duration:.01ms!important;transition-duration:.01ms!important}
 }
 
+@media (max-width:430px){
+  .merek img{width:118px}
+  .ke-donasi{padding:0 11px;gap:6px;font-size:15px}
+}
 @media (max-width:380px){
   /* HP kecil: logo jangan menyusut gepeng terhimpit tombol Donasi */
   .kepala{padding-left:14px}
   .merek img{width:118px}
-  .ke-donasi{padding:0 13px;font-size:16px}
-  .buka-menu{width:50px}
+  .ke-donasi{width:48px;padding:0;justify-content:center;font-size:22px}
+  .ke-donasi span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}   /* tinggal ikon hati, tulisannya tetap dibaca pembaca layar */
+  .ke-akun{padding:0 10px;margin-right:8px}
+  .buka-menu{width:46px}
 }

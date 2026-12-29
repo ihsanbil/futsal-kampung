@@ -68,6 +68,8 @@
     $('#d-catat').textContent = buka ? 'Isi nama dan jumlah yang sama di Saweria. Namamu tertulis di papan setelah lunas.' : '';
   };
   pasang({ status: 'segera', tautan: '', jumlah: [1000, 5000, 10000, 25000, 50000, 100000], baris: 10, total: true }, { orang: 0, total: 0, urutan: [] });
+  // server setelan tidak menjawab dan orangnya baru pertama datang: donasi tetap bisa, jangan ditulis "Segera dibuka"
+  document.addEventListener('tanpa-setelan', () => pasang({ ...setelan, status: 'buka', tautan: 'https://saweria.co/haqstudio' }, { orang: 0, total: 0, urutan: [] }));
   document.addEventListener('atur', (e) => pasang(e.detail.atur.donasi, e.detail.papan));
   document.addEventListener('kabar', (e) => { if (e.detail.papan) pasangPapan(e.detail.papan, setelan.baris, setelan.total); });      // donasi baru, langsung dari server
 }

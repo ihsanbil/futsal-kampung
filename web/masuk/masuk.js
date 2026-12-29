@@ -12,6 +12,8 @@ const tampilPesanProfil = (teks, ok = false, fokus = true) => {
   pesanProfil.classList.toggle('ok', ok);
   if (teks && fokus) pesanProfil.focus();
 };
+/** Nama yang sedang masuk, supaya tombol di beranda tahu. Hanya nama, tokennya tetap di kue. */
+const ingatNama = (nama) => { try { if (nama) localStorage.setItem('futsal27.pemain', JSON.stringify(nama)); else localStorage.removeItem('futsal27.pemain'); } catch { /* penyimpanan dimatikan */ } };
 const FORM = ['masuk', 'daftar', 'verifikasi', 'lupa', 'atur-ulang'];
 /** PIN dan kode yang sudah dipakai jangan tertinggal di form tersembunyi. */
 const bersihkanRahasia = () => document.querySelectorAll('input[type=password], input[name=code]')
@@ -42,7 +44,7 @@ async function kirim(jalan, badan) {
     body: JSON.stringify(badan), signal: AbortSignal.timeout(20_000),
   });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.pesan || 'Ada yang tidak beres. Coba lagi.');
+  if (!r.ok) throw Object.assign(new Error(d.pesan || 'Ada yang tidak beres. Coba lagi.'), { sebab: d.sebab });
   return d;
 }
 const isiForm = (form) => Object.fromEntries(new FormData(form).entries());
@@ -50,7 +52,7 @@ const isiForm = (form) => Object.fromEntries(new FormData(form).entries());
 const pesanGalat = (err) => (err instanceof TypeError || err?.name === 'TimeoutError'
   ? 'Koneksi bermasalah. Cek internetmu, lalu coba lagi.' : err.message);
 
-function tangani(id, jalan, sesudah) {
+function tangani(id, jalan, sesudah, gagal) {
   const form = $('#form-' + id);
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -60,11 +62,19 @@ function tangani(id, jalan, sesudah) {
     // aria-disabled, bukan disabled: disabled menjatuhkan fokus keyboard ke body
     tombol.setAttribute('aria-disabled', 'true'); tampilPesan('');
     try { await sesudah(await kirim(jalan, isiForm(form)), form); bersihkanRahasia(); }
-    catch (err) { tampilPesan(pesanGalat(err)); }
+    catch (err) { if (!gagal?.(err, form)) tampilPesan(pesanGalat(err)); }
     finally { delete form.dataset.sibuk; tombol.removeAttribute('aria-disabled'); }
   };
 }
-tangani('masuk', '/api/pemain/masuk', () => muatProfil(true));
+tangani('masuk', '/api/pemain/masuk', () => muatProfil(true), (err, form) => {
+  // PIN-nya benar, tinggal verifikasi: langsung dibawa ke sana
+  if (err.sebab !== 'verifikasi') return false;
+  const u = isiForm(form).username.trim();
+  ke('verifikasi', u.includes('@') ? 'username' : 'code');
+  if (!u.includes('@')) $('#form-verifikasi').username.value = u;
+  tampilPesan('Email akun ini belum diverifikasi. Masukkan kode dari email, atau tekan Kirim ulang kode.');
+  return true;
+});
 tangani('daftar', '/api/pemain/daftar', (d, form) => {
   const u = isiForm(form).username;
   ke('verifikasi', 'code');
@@ -124,10 +134,12 @@ async function muatProfil(fokus = false) {
     r = await fetch('/api/pemain/saya', { signal: AbortSignal.timeout(20_000) });
     if (r.ok) d = await r.json();
   } catch { return false; }   // jaringan gagal: form masuk tetap tampil, bukan galat tak tertangani
+  if (r.status === 401) ingatNama('');
   if (!r.ok) { $('#profil').hidden = true; $('#kotak-auth').hidden = false; return false; }
   $('#kotak-auth').hidden = true;
   $('#profil').hidden = false;
   $('#p-username').textContent = d.username;
+  ingatNama(d.username);
   // Lencana mengikuti keadaan akun dari server, bukan tulisan tetap:
   // akun yang belum verifikasi tidak boleh mengaku sudah terverifikasi.
   $('#p-email').hidden = !d.emailVerified;
@@ -201,6 +213,7 @@ $('#keluar').onclick = async (e) => {
   }
   tombol.removeAttribute('aria-disabled');
   bersihkanRahasia();
+  ingatNama('');
   $('#profil').hidden = true; $('#kotak-auth').hidden = false; ke('masuk');
   tampilPesan('Sudah keluar. Sampai jumpa di lapangan.', true);
   $('#tab-masuk').focus();
@@ -225,6 +238,7 @@ $('#form-hapus').onsubmit = async (e) => {
   try {
     const d = await kirim('/api/pemain/hapus', { pin: isiForm(e.target).pin });
     bersihkanRahasia();
+    ingatNama('');
     $('#profil').hidden = true; $('#kotak-auth').hidden = false; ke('daftar');
     tampilPesan(d.pesan, true);
     $('#tab-daftar').focus();

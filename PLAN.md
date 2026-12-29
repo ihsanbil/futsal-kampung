@@ -112,7 +112,7 @@ Dikerjakan 29 Des 2026 atas izin pemilik. Yang di game baru sampai ke pemain lew
 - [ ] Pemilik: cadangan database save pemain di luar Altare, dan uji memulihkannya.
 - [x] Rilis 1.1.4 (kode 34) untuk Android dan Windows, izin pemilik 29 Des 2026. `apk.yml` sekarang merakit dan menerbitkan keduanya.
 
-## Gacha dan menu Online baru (29 Des 2026, belum dirilis)
+## Gacha dan menu Online baru (29 Des 2026, dirilis di 1.1.5)
 Pemilik: "Gacha nya jelek banget tampilannya", "Tampilan ui menu online pun jelek banget", "apakah ada duplikat menu?"
 - [x] Kartu pemain memakai potret 3D dari mesin game, seragam dan logo tiap klub: `scripts/kartu_pemain.gd`, `scripts/foto_kartu.gd`, potretnya di `assets/kartu/`
 - [x] Buka pack: bungkus robek, kartu terbang dan dibalik dari nilai terendah ke tertinggi, ketuk untuk melewati: `scripts/buka_kartu.gd`
@@ -123,17 +123,17 @@ Pemilik: "Gacha nya jelek banget tampilannya", "Tampilan ui menu online pun jele
 - [x] Diperbaiki: kartu Akun dan kelompok menu tertinggal 22 piksel dari tempatnya sesudah animasi masuk, sampai menimpa bilah chat
 - [x] Rilis 1.1.5 (kode 35) untuk Android dan Windows, izin pemilik 29 Des 2026
 
-## Ranked SIAP dan pemain gacha masuk tim (30 Des 2026, belum dirilis)
+## Ranked SIAP dan pemain gacha masuk tim (29 Des 2026, dirilis di 1.1.6)
 Pemilik: "Mode ranked GK bisa di play, harusnya pemain 1 ada tombol ready dan pemain juga sama ada ready, langsung otomatis main. Lalu ketika gacha percuma dapat pemain bagus kalo pemain dan lainnya GK masuk tim saya/inventori".
 - [x] Sebab ranked macet di "Menyambung ke lawanmu": tamu masuk ruang duluan dan salamnya hilang karena tuan rumah belum tersambung. Tamu sekarang mengulang salam sampai dijawab (`mabar.gd` `_menunggu_lawan`); lawan dari antrean yang tidak jadi masuk dilepas sesudah 25 detik
 - [x] Tombol SIAP di dua pemain, keadaan siap keduanya tampil, laga mulai sendiri (`layar/ranked.gd` `_lobi`, `mabar.gd` `nyatakan_siap`). Lawan yang masih memakai game 1.1.5 tidak ditunggu tombolnya
-- [x] Server: tamu baru dikabari berpasangan sesudah tuan rumah tersambung, jadi game 1.1.5 pun ikut beres (`server-online/src/server.js`). Belum di main dan belum di-redeploy di Altare
+- [x] Server: tamu baru dikabari berpasangan sesudah tuan rumah tersambung, jadi game 1.1.5 pun ikut beres (`server-online/src/server.js`). Sudah di main, menunggu redeploy pemilik di Altare
 - [x] Pemain kartu masuk Tim saya; skuad penuh (12) masuk inventori (`scripts/inventori.gd`, `layar/tim.gd` tab Pemain). Kartu lama ikut masuk. Tombol: Pilihkan terbaik, Jadikan inti, Masukkan ke cadangan, Ke inventori
 - [x] Pemain kartu tidak bisa dijual (kartunya tetap milik akun, jadi koinnya akan tidak habis habis)
 - [x] Uji: `tests/inventori`, `tests/ranked_lobi`, dan `tools/uji/ranked.sh [satu]` (dua game sungguhan lewat server di komputer sendiri, dari antrean sampai poin berubah)
-- [ ] Rilis 1.1.6 (menunggu izin pemilik)
+- [x] Rilis 1.1.6 (kode 36) untuk Android dan Windows, izin pemilik 29 Des 2026
 
-## Gacha 3D (30 Des 2026, belum dirilis)
+## Gacha 3D (29 Des 2026, dirilis di 1.1.6)
 Pemilik, sesudah 1.1.5: "gacha masih kaku". Penyebabnya desain geraknya: bungkus digetarkan cepat, kartu digepengkan, lalu diam.
 - [x] `scripts/pentas_kartu.gd`: panggung 3D kecil dengan kamera sungguhan. Semua benda digerakkan pegas, naskahnya hanya memindahkan tujuan, jadi dilewati pun tidak patah. Shader `kartu3d`, `bungkus3d`, `sinar_kartu`
 - [x] `scripts/buka_kartu.gd`: bungkus terbang dari toko, disobek dengan jari (ketuk, tombol A, atau diam 2,8 detik juga bisa), strip foilnya menggulung, kartu naik dari dalam lalu berbalik. Kartu Epik dan Legenda maju ke kamera dulu
@@ -142,7 +142,8 @@ Pemilik, sesudah 1.1.5: "gacha masih kaku". Penyebabnya desain geraknya: bungkus
 - [x] Layar 4:3: sepuluh kartu tidak lagi terpotong di tepi
 - [x] Suara `sobek` dan `kartu` dari `tools/bikin_suara_kartu.py`
 - [x] `tests/gacha`: mengukur lompatan letak, putaran, dan ukuran tiap bingkai. Satu kartu paling lama 3,2 detik, sepuluh kartu lazim 6 detik
-- [ ] Rilis berikutnya (tunggu izin pemilik), lalu pemilik mencoba kelancarannya di tablet dan laptop
+- [x] Rilis 1.1.6
+- [ ] Pemilik mencoba kelancarannya di tablet dan laptop
 
 ## Masuk di web (29 Des 2026)
 Pemilik: "harusnya bisa login di web".

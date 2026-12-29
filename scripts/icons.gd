@@ -127,6 +127,13 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 		"akun":
 			ci.draw_circle(c + Vector2(0, -0.2) * s, 0.18 * s, col)
 			_poly(ci, c, s, [Vector2(-0.34, 0.42), Vector2(-0.3, 0.12), Vector2(-0.14, 0.0), Vector2(0.14, 0.0), Vector2(0.3, 0.12), Vector2(0.34, 0.42)], col)
+		"komunitas":
+			# Tiga orang di bawah satu bendera: komunitas, beda dari daftar teman.
+			for x in [-0.3, 0.0, 0.3]:
+				ci.draw_circle(c + Vector2(x, 0.06) * s, 0.10 * s, col)
+				_poly(ci, c, s, [Vector2(x - 0.145, 0.44), Vector2(x - 0.12, 0.25), Vector2(x - 0.05, 0.19), Vector2(x + 0.05, 0.19), Vector2(x + 0.12, 0.25), Vector2(x + 0.145, 0.44)], col)
+			ci.draw_line(c + Vector2(-0.2, -0.46) * s, c + Vector2(-0.2, -0.10) * s, col, 0.06 * s, true)
+			_poly(ci, c, s, [Vector2(-0.18, -0.46), Vector2(0.26, -0.40), Vector2(0.14, -0.30), Vector2(0.26, -0.19), Vector2(-0.18, -0.19)], col)
 		"teman":
 			ci.draw_circle(c + Vector2(-0.18, -0.18) * s, 0.16 * s, col)
 			_poly(ci, c, s, [Vector2(-0.48, 0.42), Vector2(-0.44, 0.14), Vector2(-0.3, 0.02), Vector2(-0.06, 0.02), Vector2(0.02, 0.14), Vector2(0.06, 0.42)], col)
@@ -242,12 +249,16 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 			_poly(ci, c, s, [Vector2(-0.34, -0.1), Vector2(0.34, -0.1), Vector2(0.4, 0.42), Vector2(-0.4, 0.42)], col)
 			ci.draw_circle(c + Vector2(0, 0.14) * s, 0.07 * s, Color("fffaf0") if col.get_luminance() <= 0.5 else Color("1d1a2b"))
 		"gacha":
-			# Kapsul gacha: bola dua belahan dengan kancing tengah.
+			# Dua kartu bertumpuk, yang depan berbintang.
 			var detail := Color("fffaf0") if col.get_luminance() <= 0.5 else Color("1d1a2b")
-			ci.draw_circle(c, 0.4 * s, col)
-			ci.draw_rect(Rect2(c + Vector2(-0.4, -0.05) * s, Vector2(0.8, 0.1) * s), detail)
-			ci.draw_circle(c, 0.13 * s, col)
-			ci.draw_arc(c, 0.13 * s, 0, TAU, 20, detail, 0.05 * s, true)
+			_poly(ci, c, s, [Vector2(-0.44, -0.24), Vector2(0.0, -0.42), Vector2(0.24, 0.24), Vector2(-0.2, 0.42)], Color(col, 0.55 * col.a))
+			_poly(ci, c, s, [Vector2(-0.14, -0.36), Vector2(0.38, -0.36), Vector2(0.38, 0.42), Vector2(-0.14, 0.42)], detail)
+			_poly(ci, c, s, [Vector2(-0.08, -0.32), Vector2(0.34, -0.32), Vector2(0.34, 0.38), Vector2(-0.08, 0.38)], col)
+			var bintang := []
+			for k in 10:
+				var a := -PI / 2.0 + TAU * k / 10.0
+				bintang.append(Vector2(0.13, 0.03) + Vector2(cos(a), sin(a)) * (0.17 if k % 2 == 0 else 0.075))
+			_poly(ci, c, s, bintang, detail)
 		"karier":
 			# Satu pemain dengan bintang: karier pemain, beda dari akun.
 			ci.draw_circle(c + Vector2(-0.1, -0.22) * s, 0.17 * s, col)

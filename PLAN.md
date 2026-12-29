@@ -111,6 +111,25 @@ Dikerjakan 29 Des 2026 atas izin pemilik. Yang di game baru sampai ke pemain lew
 - [ ] Pemilik: pasang ulang server di Altare, verifikasi akun Altare sebelum 8 Januari 2027.
 - [ ] Pemilik: cadangan database save pemain di luar Altare, dan uji memulihkannya.
 - [x] Rilis 1.1.4 (kode 34) untuk Android dan Windows, izin pemilik 29 Des 2026. `apk.yml` sekarang merakit dan menerbitkan keduanya.
+
+## Gacha dan menu Online baru (29 Des 2026, belum dirilis)
+Pemilik: "Gacha nya jelek banget tampilannya", "Tampilan ui menu online pun jelek banget", "apakah ada duplikat menu?"
+- [x] Kartu pemain memakai potret 3D dari mesin game, seragam dan logo tiap klub: `scripts/kartu_pemain.gd`, `scripts/foto_kartu.gd`, potretnya di `assets/kartu/`
+- [x] Buka pack: bungkus robek, kartu terbang dan dibalik dari nilai terendah ke tertinggi, ketuk untuk melewati: `scripts/buka_kartu.gd`
+- [x] Layar gacha: peluang, sisa menuju jaminan, dan koleksi (yang belum punya berupa bayangan). Ketuk kartu untuk melihat dari dekat
+- [x] Diperbaiki: tombol tutup di layar hasil 1.1.4 tidak menutup hasilnya
+- [x] Menu Online, Tim, dan Toko: satu kartu utama besar berfoto, pendamping, lalu petak kecil (`layar/kartu_foto.gd`, `layar/beranda.gd`). Kartu Ranked memuat piala, poin, dan sisa poin ke tingkat berikutnya
+- [x] Duplikat: kartu Chat global dihapus (sudah ada di bilah bawah), ikon Komunitas beda dari Teman, koin gacha tampil sekali
+- [x] Diperbaiki: kartu Akun dan kelompok menu tertinggal 22 piksel dari tempatnya sesudah animasi masuk, sampai menimpa bilah chat
+- [ ] Rilis 1.1.5: tunggu izin pemilik
+
+## Lupa PIN tidak mengirim kode (29 Des 2026)
+Pemilik: "lupa kata sandi kok gk berfungsi". Di Gmail pemilik hanya ada satu surat dari game, 26 Des.
+- [x] Sebab di kode: izin (token) Cloud Mail yang mati dijawab HTTP 200 dengan kode 401 di badan, jadi server tidak pernah masuk ulang dan semua surat gagal diam-diam. Sekarang masuk ulang sendiri (`server-online/src/mailer.js`)
+- [x] Akun yang belum verifikasi email juga bisa memakai lupa PIN; dulu suratnya diam-diam tidak dikirim
+- [x] Game dan web memberi tahu bila surat sedang mati atau harus menunggu berapa detik, dan ada tombol Kirim ulang kode di layar PIN baru
+- [x] `GET /healthz` menyebut keadaan surat: `siap`, `gagal`, `belum_dipasang`
+- [ ] Pemilik: pasang ulang server di Altare, lalu coba Lupa PIN lagi. Belum terbukti di server asli
 - [ ] Belum bisa diukur di sini: kelancaran HP asli, dua HP beda jaringan.
 
 ## Urutan berikutnya

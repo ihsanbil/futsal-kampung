@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CaptureMailer, CloudMailMailer, createMailer } from "../src/mailer.js";
 
-function fetchPalsu({ alamatAda = true, tokenPertamaDitolak = false } = {}) {
+function fetchPalsu({ alamatAda = true, tokenPertamaDitolak = false, mati = {} } = {}) {
   const panggilan = [];
   let loginKe = 0;
   const fn = async (url, opts = {}) => {
@@ -13,6 +13,13 @@ function fetchPalsu({ alamatAda = true, tokenPertamaDitolak = false } = {}) {
     const body = opts.body ? JSON.parse(opts.body) : null;
     panggilan.push({ path, method: opts.method || "GET", body,
       auth: opts.headers && opts.headers.authorization });
+    // Cloud Mail menolak token mati dengan HTTP 200 dan kode 401 di badannya.
+    if (mati.token && path !== "/api/login" && opts.headers.authorization === mati.token)
+      return { ok: true, status: 200, async json() { return { code: 401, message: "masuk lagi" }; } };
+    if (mati.kirim && path === "/api/email/send")
+      return { ok: true, status: 200, async json() { return { code: 501, message: "jatah kirim habis" }; } };
+    if (mati.masuk && path === "/api/login")
+      return { ok: true, status: 200, async json() { return { code: 501, message: "sandi salah" }; } };
     const jawab = (data, status = 200) => ({
       ok: status < 300, status,
       async json() { return { code: status, message: "success", data }; },
@@ -82,6 +89,44 @@ test("Cloud Mail: token ditolak masuk lagi sekali lalu kirim", async () => {
   assert.equal(await mailer.send(
     { to: "pemain@contoh.id", subject: "Kode", text: "123456" }), true);
   assert.equal(panggilan.filter((p) => p.path === "/api/login").length, 2);
+});
+
+const mailerUji = (fn) => new CloudMailMailer({
+  baseUrl: "https://mail.haqstudio.my.id",
+  email: "admin@haqstudio.my.id", password: "rahasia-uji",
+  from: "noreply@haqstudio.my.id", fetchFn: fn,
+});
+const surat = { to: "pemain@contoh.id", subject: "Kode", text: "123456" };
+
+test("Cloud Mail: token yang mati sesudah lama hidup diganti sendiri, surat tetap terkirim", async () => {
+  const mati = {};
+  const { fn, panggilan } = fetchPalsu({ mati });
+  const mailer = mailerUji(fn);
+  await mailer.send(surat);
+  mati.token = "token-uji-1";
+  assert.equal(await mailer.send(surat), true);
+  assert.equal(panggilan.filter((p) => p.path === "/api/login").length, 2);
+  assert.equal(panggilan.filter((p) => p.path === "/api/email/send" && p.auth === "token-uji-2").length, 1);
+});
+
+test("keadaan surat jujur: siap, gagal masuk, gagal kirim, lalu pulih", async () => {
+  const mati = { masuk: true };
+  const { fn } = fetchPalsu({ mati });
+  const mailer = mailerUji(fn);
+  assert.equal(mailer.keadaan, "belum_dicek");
+  assert.equal(await mailer.siap(), false);
+  assert.equal(mailer.keadaan, "gagal");
+  mati.masuk = false;
+  mailer._dicek = 0;                      // jeda cek ulang sudah lewat
+  assert.equal(await mailer.siap(), true);
+  assert.equal(mailer.keadaan, "siap");
+  mati.kirim = true;
+  await assert.rejects(mailer.send(surat), /501.*jatah kirim habis/);
+  assert.equal(await mailer.siap(), false);
+  assert.equal(mailer.keadaan, "gagal");
+  mati.kirim = false;
+  assert.equal(await mailer.send(surat), true);
+  assert.equal(await mailer.siap(), true);
 });
 
 test("penangkap uji ditandai jelas dan capture dilarang produksi", async () => {

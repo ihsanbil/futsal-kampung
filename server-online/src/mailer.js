@@ -15,7 +15,9 @@ export class CaptureMailer {
     this.sent = [];
     this.isCapture = true;
     this.configured = true;
+    this.keadaan = "siap";
   }
+  async siap() { return true; }
   async send({ to, subject, text }) {
     this.sent.push({ to, subject: "[UJI LOKAL] " + subject, text });
     return true;
@@ -40,6 +42,8 @@ export class CloudMailMailer {
     this.fetch = fetchFn || fetch;
     this.isCapture = false; this.configured = true;
     this.token = null;
+    this.keadaan = "belum_dicek"; // belum_dicek, siap, atau gagal
+    this._dicek = 0; this._cek = null;
   }
   async _api(path, { method = "GET", body, token } = {}) {
     const res = await this.fetch(this.baseUrl + path, {
@@ -53,9 +57,13 @@ export class CloudMailMailer {
     });
     let data = null;
     try { data = await res.json(); } catch { /* badan kosong */ }
-    if (!res.ok || (data && data.code && data.code !== 200)) {
-      const err = new Error("Cloud Mail menjawab " + res.status);
-      err.status = res.status;
+    // Cloud Mail menaruh kode galatnya di badan jawaban, sering dengan
+    // HTTP 200. Token mati pun dijawab begitu, jadi yang dibaca kode badan.
+    const kode = data && data.code ? Number(data.code) : res.status;
+    if (!res.ok || kode !== 200) {
+      const err = new Error(`Cloud Mail menjawab ${kode} di ${path.split("?")[0]}: ` +
+        String((data && data.message) || "tanpa keterangan").slice(0, 160));
+      err.status = kode; err.ditolak = true;
       throw err;
     }
     return data ? data.data : null;
@@ -85,32 +93,57 @@ export class CloudMailMailer {
     this.accountId = dibuat.accountId;
     return this.accountId;
   }
-  async send({ to, subject, text }) {
-    const kirim = async () => {
-      const token = this.token || await this._login();
-      const accountId = await this._pastikanAccountId(token);
-      await this._api("/api/email/send", {
-        method: "POST", token,
-        body: {
-          accountId,
-          name: "FUTSAL 27",
-          receiveEmail: [to],
-          subject,
-          content: "<div>" + esc(text).replace(/\n/g, "<br>") + "</div>",
-          text,
-          sendType: "",
-        },
-      });
-      return true;
-    };
+  _catat(ok) {
+    this.keadaan = ok ? "siap" : "gagal";
+    this._dicek = Date.now();
+  }
+  // Jalankan dengan token tersimpan. Bila ditolak, masuk ulang sekali.
+  // Yang diulang hanya penolakan tegas; batas waktu habis tidak diulang
+  // karena suratnya mungkin sudah terkirim.
+  async _denganToken(kerja) {
+    const lama = !!this.token;
     try {
-      return await kirim();
+      return await kerja(this.token || await this._login());
     } catch (e) {
-      // Token kedaluwarsa: masuk sekali lagi lalu ulangi satu kali.
-      if (e.status !== 401 && e.status !== 403) throw e;
+      if (e.status !== 401 && e.status !== 403 && !(lama && e.ditolak)) throw e;
       this.token = null;
-      return kirim();
+      return kerja(await this._login());
     }
+  }
+  // Apakah surat sedang bisa dikirim. Diingat 5 menit bila siap, 2 menit
+  // bila gagal, dan pertanyaan bersamaan berbagi satu pemeriksaan.
+  async siap() {
+    const umur = Date.now() - this._dicek;
+    if (this.keadaan === "siap" && umur < 5 * 60_000) return true;
+    if (this.keadaan === "gagal" && umur < 2 * 60_000) return false;
+    this._cek ||= this._denganToken((token) => this._api("/api/account/list?size=30", { token }))
+      .then(() => true, (e) => { console.error("surat tidak siap:", e.message); return false; })
+      .then((ok) => { this._catat(ok); this._cek = null; return ok; });
+    return this._cek;
+  }
+  async send({ to, subject, text }) {
+    try {
+      await this._denganToken(async (token) => {
+        const accountId = await this._pastikanAccountId(token);
+        await this._api("/api/email/send", {
+          method: "POST", token,
+          body: {
+            accountId,
+            name: "FUTSAL 27",
+            receiveEmail: [to],
+            subject,
+            content: "<div>" + esc(text).replace(/\n/g, "<br>") + "</div>",
+            text,
+            sendType: "",
+          },
+        });
+      });
+    } catch (e) {
+      this._catat(false);
+      throw e;
+    }
+    this._catat(true);
+    return true;
   }
 }
 
@@ -129,6 +162,8 @@ export function createMailer(cfg = {}) {
     return {
       isCapture: false,
       configured: false,
+      keadaan: "belum_dipasang",
+      async siap() { return false; },
       async send() { return false; },
     };
   }

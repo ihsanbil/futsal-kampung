@@ -205,6 +205,11 @@ Hasil percobaan (Forward+, gang sore, 1080p, di salinan sementara): `_mutu_pc` y
 
 Batasnya: progres PC dan HP terpisah (belum ada akun). Pemasang tanpa sertifikat berbayar akan memunculkan peringatan biru Windows "Windows protected your PC". Kelancaran tidak bisa diukur di sini karena mesinnya tanpa kartu grafis, jadi butuh dicoba di PC sungguhan sebelum rilis. Mac dan Linux menyusul kalau ada yang minta.
 
+## Gacha dan menu Online (29 Des 2026)
+- [x] Kartu pemain berpotret, layar gacha, dan buka pack baru
+- [x] Menu Online, Tim, Toko dengan satu kartu utama; menu kembar dihapus
+- [ ] Rilis 1.1.5, tunggu izin pemilik
+
 ## Trailer baru (versi ringkas sudah tayang 25 Des 2026)
 - [x] Versi ringkas 26 detik di web: garis jadi asli lewat cincin, gang, GOR, arena, laptop, HP, web, logo. Disusun `tools/film/susun_ringkas.py` dari potongan trailer lama ditambah rekaman baru mode PC
 

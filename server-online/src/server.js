@@ -479,32 +479,54 @@ export async function createApp(overrides = {}) {
     releaseFailure(ipKey(req) + ":" + kind);
     return "ok";
   }
-  // Cek dan catat dipisah supaya jatah akun dan jatah alamat hanya
-  // terpakai bila dua duanya lolos, dicatat sinkron tanpa await di
-  // tengah supaya permintaan paralel tidak sama sama lolos.
-  const resendBoleh = (accountId, kind) => {
-    const key = "resend:" + kind + ":" + accountId;
-    if (failureBlocked(key, cfg.resendMax)) return false;
-    const last = failures.get(key + ":last");
-    return !(last && Date.now() - last < cfg.resendCooldownMs);
-  };
-  const catatResend = (accountId, kind) => {
-    failures.set("resend:" + kind + ":" + accountId + ":last", Date.now());
-    bumpFailure("resend:" + kind + ":" + accountId, cfg.resendMax, cfg.resendWindowMs);
-  };
+  // Jatah surat dihitung per tujuan (email atau username yang diketik)
+  // dan per alamat, ada akunnya atau tidak, supaya pemain bisa diberi
+  // tahu sisa tunggunya tanpa membocorkan email mana yang terdaftar.
+  // Hasilnya detik yang harus ditunggu, 0 berarti jatahnya sudah dipakai.
+  function pesanSurat(req, kind, tujuan) {
+    const kini = Date.now();
+    const key = "resend:" + kind + ":" + sha256(tujuan).slice(0, 32);
+    const ip = ipKey(req) + ":surat";
+    const sisa = [[key, cfg.resendMax], [ip, cfg.suratMaxPerIp]]
+      .map(([k, maks]) => (failureBlocked(k, maks) ? failures.get(k).resetAt - kini : 0));
+    sisa.push((failures.get(key + ":last") || 0) + cfg.resendCooldownMs - kini);
+    const tunggu = Math.max(0, ...sisa);
+    if (tunggu > 0) return Math.ceil(tunggu / 1000);
+    failures.set(key + ":last", kini);
+    bumpFailure(key, cfg.resendMax, cfg.resendWindowMs);
+    bumpFailure(ip, cfg.suratMaxPerIp, cfg.resendWindowMs);
+    return 0;
+  }
   // Surat yang gagal terkirim tidak menghabiskan jatah kirim ulang
   // dan tidak memasang jeda, supaya pemain bisa mencoba lagi.
-  const lepasResend = (accountId, kind) => {
-    releaseFailure("resend:" + kind + ":" + accountId);
-    failures.delete("resend:" + kind + ":" + accountId + ":last");
+  function lepasSurat(req, kind, tujuan) {
+    const key = "resend:" + kind + ":" + sha256(tujuan).slice(0, 32);
+    releaseFailure(key);
+    failures.delete(key + ":last");
+    releaseFailure(ipKey(req) + ":surat");
+  }
+  // Menunggu paling lama ms, sesudah itu memakai nilai lain. Pekerjaannya
+  // sendiri tetap berjalan; aplikasi menyerah sesudah 15 detik.
+  const palingLama = (kerja, ms, lain) => {
+    let t;
+    return Promise.race([kerja, new Promise((r) => { t = setTimeout(() => r(lain), ms); })])
+      .finally(() => clearTimeout(t));
   };
-  // Batas surat per alamat: batas per akun saja tidak menghentikan
-  // satu alamat memicu surat lupa PIN ke banyak akun berbeda.
-  // Jawaban endpoint tetap sama, suratnya saja yang tidak dikirim.
-  const suratIpBoleh = (req) =>
-    !failureBlocked(ipKey(req) + ":surat", cfg.suratMaxPerIp);
-  const catatSuratIp = (req) =>
-    bumpFailure(ipKey(req) + ":surat", cfg.suratMaxPerIp, cfg.resendWindowMs);
+  // Lupa PIN dan kirim ulang kode. surat: false berarti pengiriman
+  // sedang bermasalah untuk semua orang, bukan soal email yang diketik.
+  async function mintaKode(req, kind, tujuan, cariAkun) {
+    const surat = await palingLama(mailer.siap ? mailer.siap() : Promise.resolve(true), 5000, false);
+    const tunggu = tujuan ? pesanSurat(req, kind, tujuan) : 0;
+    if (tunggu) return { ok: true, surat, tunggu };
+    const account = tujuan ? await cariAkun() : null;
+    if (account) {
+      const terkirim = sendCodeMail(account, kind).then((ok) => {
+        if (!ok) lepasSurat(req, kind, tujuan);
+      });
+      await palingLama(terkirim, 6000);
+    }
+    return { ok: true, surat };
+  }
 
   // Alamat klien untuk batas per alamat. Di belakang proxy tepercaya,
   // X-Forwarded-For berbentuk "klaim klien, ..., alamat yang ditambah
@@ -1238,7 +1260,12 @@ export async function createApp(overrides = {}) {
       return jalan;
     }
     try {
-      if (method === "GET" && path === "/healthz") return send(res, 200, { ok: true, gmTerkonfigurasi: (cfg.gmUsernames || []).length });
+      if (method === "GET" && path === "/healthz") {
+        // Keadaan surat hanya dibaca, tidak ditunggu: pemeriksaan kesehatan harus cepat.
+        mailer.siap?.().catch(() => {});
+        return send(res, 200, { ok: true, gmTerkonfigurasi: (cfg.gmUsernames || []).length,
+          surat: mailer.keadaan || "siap" });
+      }
 
       if (method === "POST" && path === "/v1/auth/register") {
         const b = await readBody(req, 4096);
@@ -1303,35 +1330,21 @@ export async function createApp(overrides = {}) {
       if (method === "POST" && path === "/v1/auth/resend-verification") {
         const b = await readBody(req, 4096);
         const username = bersihUsername(b.username);
-        const account = username ? await store.getAccountByUsername(username) : null;
         // Jawaban selalu sama, ada akunnya atau tidak.
-        if (account && !account.emailVerified && resendBoleh(account.id, "verify") &&
-            suratIpBoleh(req)) {
-          catatResend(account.id, "verify");
-          catatSuratIp(req);
-          if (!(await sendCodeMail(account, "verify"))) {
-            lepasResend(account.id, "verify");
-            releaseFailure(ipKey(req) + ":surat");
-          }
-        }
-        return send(res, 200, { ok: true });
+        return send(res, 200, await mintaKode(req, "verify", username.toLowerCase(), async () => {
+          const account = await store.getAccountByUsername(username);
+          return account && !account.emailVerified ? account : null;
+        }));
       }
 
       if (method === "POST" && path === "/v1/auth/forgot") {
         const b = await readBody(req, 4096);
         const email = typeof b.email === "string" ? b.email.toLowerCase().trim() : "";
-        const account = validEmail(email) ? await store.getAccountByEmail(email) : null;
-        // Jawaban selalu sama, email terdaftar atau tidak.
-        if (account && account.emailVerified && resendBoleh(account.id, "reset") &&
-            suratIpBoleh(req)) {
-          catatResend(account.id, "reset");
-          catatSuratIp(req);
-          if (!(await sendCodeMail(account, "reset"))) {
-            lepasResend(account.id, "reset");
-            releaseFailure(ipKey(req) + ":surat");
-          }
-        }
-        return send(res, 200, { ok: true });
+        // Jawaban selalu sama, email terdaftar atau tidak. Akun yang belum
+        // verifikasi juga dikirimi: dulu diam saja, padahal pemain yang lupa
+        // PIN sebelum verifikasi jadi tidak bisa masuk lewat jalan mana pun.
+        return send(res, 200, await mintaKode(req, "reset", validEmail(email) ? email : "",
+          () => store.getAccountByEmail(email)));
       }
 
       if (method === "POST" && path === "/v1/auth/reset") {
@@ -1339,7 +1352,7 @@ export async function createApp(overrides = {}) {
         const email = typeof b.email === "string" ? b.email.toLowerCase().trim() : "";
         if (!validPin(b.newPin)) return fail(res, 400, "pin_tidak_sah");
         const account = validEmail(email) ? await store.getAccountByEmail(email) : null;
-        const result = await checkCode(req, account && account.emailVerified ? account : null, "reset", b.code);
+        const result = await checkCode(req, account, "reset", b.code);
         if (result === "blocked") return fail(res, 429, "terlalu_banyak_percobaan");
         if (result !== "ok") return fail(res, 401, "kode_tidak_sah");
         if (account.disabled) {
@@ -1349,6 +1362,8 @@ export async function createApp(overrides = {}) {
         }
         await store.updateAccount(account.id, {
           pinHash: await hashPin(b.newPin), resetCodeHash: null, resetExpiresAt: null,
+          // Kode dari surat membuktikan email ini memang miliknya.
+          emailVerified: true, verifyCodeHash: null, verifyExpiresAt: null,
         });
         await store.deleteSessionsForAccount(account.id);
         tutupChatAkun(account.id);

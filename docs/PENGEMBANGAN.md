@@ -40,7 +40,7 @@ Memeriksa laganya:
 | `godot --headless --fixed-fps 60 --path . res://tests/powerplay.tscn` | Kiper powerplay: tombol, titik dukung, pengaman bola hilang, AI tertinggal |
 | `godot --headless --path . res://tests/audit_lanjut.tscn` | POWER tamu dan stik, menu HP lemah tanpa MSAA |
 | `godot --headless --path . res://tests/rapi.tscn` | Ikon tab unik, grafis menu ikut mutu, huruf besar, Kurangi gerak |
-| `FOTO_DIR=/folder godot --path . res://tests/gacha.tscn` | Gacha Kartu Pahlawan seri Legenda Gang: 40 card karangan terinspirasi nilai pahlawan, klub universitas fiktif, peluang, pity, koleksi, reveal, tab Komunitas aman anak |
+| `FOTO_DIR=/folder godot --path . res://tests/gacha.tscn` | Gacha Kartu Pahlawan: potret tiap kartu, peluang, jaminan, koleksi, buka 1 dan 10, melewati animasi, tutup hasil, tab Komunitas aman anak |
 | `godot --headless --path . res://tests/tangan.tscn` | Jari tidak meloncat atau menekuk berlebihan |
 | `godot --headless --fixed-fps 60 --path . res://tests/ulangan.tscn` | Tayangan ulang gol, selebrasi pilihan, nilai pemain |
 | `godot --headless --fixed-fps 60 --path . res://tests/komentar.tscn` | Rekaman komentator, dan kalimat apa yang keluar di tiap keadaan |
@@ -55,7 +55,7 @@ Memeriksa laganya:
 | `MODE=penalti godot --headless --fixed-fps 60 --path . res://tests/ukur_tembak.tscn` | Berapa tembakan masuk per arah dan tenaga |
 | `MOMEN=bebas,penalti,gocek FOTO_DIR=/folder godot --path . res://tests/momen.tscn` | Foto momen tertentu |
 
-Foto penonton dibuat oleh `tools/foto_warga.gd`. Ikon dibuat oleh `tools/bikin_ikon.py`, corak bola oleh `tools/bikin_bola.py`. Suara dirakit oleh `tools/bikin_suara.py` dan `tools/bikin_musik.py`, kalimat komentator kedua oleh `tools/komentar/rekam.py` dari `naskah.py`. Model pemain dibangun `tools/bikin_pemain.py`; lipatan kainnya dari `tools/kain_sim.py` (perlu `numba`), dijalankan lagi kalau bentuk kaus atau celana berubah; helai rambutnya dari `tools/rambut.py`, lalu `tools/bake_jauh.tscn`.
+Foto penonton dibuat oleh `tools/foto_warga.gd`. Potret kartu gacha dibuat oleh `tools/foto_kartu.tscn` (`DAFTAR=kartu.json KE=/folder`, isinya `isi` dari `gachaBawaan()` di `server-online`), bungkusnya oleh `tools/bungkus_kartu.py`; kartu baru dari admin yang belum punya potret difoto sendiri di perangkat. Ikon dibuat oleh `tools/bikin_ikon.py`, corak bola oleh `tools/bikin_bola.py`. Suara dirakit oleh `tools/bikin_suara.py` dan `tools/bikin_musik.py`, kalimat komentator kedua oleh `tools/komentar/rekam.py` dari `naskah.py`. Model pemain dibangun `tools/bikin_pemain.py`; lipatan kainnya dari `tools/kain_sim.py` (perlu `numba`), dijalankan lagi kalau bentuk kaus atau celana berubah; helai rambutnya dari `tools/rambut.py`, lalu `tools/bake_jauh.tscn`.
 
 ## Membangun APK
 

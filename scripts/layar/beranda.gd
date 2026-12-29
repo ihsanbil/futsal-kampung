@@ -3,12 +3,15 @@ extends "res://scripts/layar/dasar.gd"
 
 const LogoGame = preload("res://scripts/logo_game.gd")
 const Kartu = preload("res://scripts/layar/kartu.gd")
+const KartuFoto = preload("res://scripts/layar/kartu_foto.gd")
+const Ranked = preload("res://scripts/layar/ranked.gd")
 const Jalan = preload("res://scripts/jalan.gd")
 const Legenda = preload("res://scripts/legenda.gd")
 const Bahasa = preload("res://scripts/bahasa.gd")
 static var kelompok := ""
 static var _pengumuman_dicek := false
 const G := "res://assets/menu/%s.png"
+const FOTO := "res://assets/menu/kartu_%s.jpg"
 
 func _kartu(r: Rect2, isi_: Dictionary, tekan: Callable) -> Button:
 	var k := Kartu.new()
@@ -22,13 +25,14 @@ func _kartu(r: Rect2, isi_: Dictionary, tekan: Callable) -> Button:
 func isi() -> void:
 	if app.mode == "online" and not bool(app._pusat.get("contoh", false)):
 		_tampil_pengumuman_penting()
+	if kelompok != "":
+		_panel_kelompok()
+		petunjuk([["A", "Pilih"], ["B", "Kembali"]])
+		return
 	app.pajang(0, Data.tim_laga(Data.tim), 4, Vector2(w - minf(330.0, w * 0.24), h - 56), minf(520.0, h - 300.0), -16.0)
 	var lg := LogoGame.new()
 	taruh(lg, Vector2(TEPI, 14), Vector2(392, 140))
-	if kelompok == "":
-		_kartu_utama()
-	else:
-		_panel_kelompok(kelompok)
+	_kartu_utama()
 	_profil()
 	var kaki := baris(12)
 	kaki.add_child(tulisan("Bilhaqtech", 16, UI.SAMAR))
@@ -159,102 +163,164 @@ func _tampil_pengumuman_penting() -> void:
 	if is_instance_valid(self) and bool(r.get("ok", false)) and Online.pengumuman_belum_dibaca:
 		ulang()
 
-## Panel kelompok di atas beranda: kartu pilihan besar berikon.
+## Online, Tim, dan Toko: satu kartu utama yang besar, beberapa kartu pendamping,
+## dan petak kecil untuk yang jarang dibuka.
 func _buka_kelompok(nama: String) -> void:
 	kelompok = nama
 	ulang()
 
-func _pilihan() -> Array:
+## Pintu ditutup dulu, supaya tombol kembali dari layar tujuan mendarat di beranda.
+func _pilih(tekan: Callable) -> void:
+	kelompok = ""
+	tekan.call()
+
+func _foto(r: Rect2, isi_: Dictionary, tekan: Callable) -> Button:
+	var k := KartuFoto.new()
+	for n in isi_:
+		k.set(n, isi_[n])
+	k.pressed.connect(_pilih.bind(tekan))
+	taruh(k, r.position, r.size)
+	return k
+
+func _panel_kelompok() -> void:
+	kepala({"online": "Online", "tim": Bahasa.t("Tim"), "toko": Bahasa.t("Toko")}.get(kelompok, "Menu"))
+	for b in get_children():
+		if b is IconButton and b.kind == "kembali":
+			b.tooltip_text = "Tutup"
+			for c in b.pressed.get_connections():
+				b.pressed.disconnect(c["callable"])
+			b.pressed.connect(_buka_kelompok.bind(""))
+	var bilah: bool = app.mode == "online"      # bilah chat di kaki layar
+	var r := Rect2(TEPI, 104, w - TEPI * 2.0, h - 104.0 - (78.0 if bilah else 46.0))
+	var kartu: Array = []
 	match kelompok:
 		"online":
-			if app.mode == "online":
-				return [["mabar", "Seru-seruan", "Santai, tanpa poin", func() -> void: app.buka_mabar(1)],
-					["tangga", "Ranked", "Rebut poin dan peringkat", func() -> void: app.show_screen("ranked")],
-					["teman", "Teman", "Daftar dan undangan", func() -> void: Chat.buka_teman()],
-					["chat", "Chat global", "Ngobrol dengan pemain", func() -> void: Chat.buka("global")],
-					["riwayat", "Riwayat laga", "Hasil online terakhir", func() -> void: app.buka_pusat(1)],
-					["piala", "Turnamen online", "Jadwal dan bagan", func() -> void: app.buka_pusat(4)],
-				["kalender", "Event", "Ikut, ambil hadiahnya", func() -> void: app.buka_pusat(6)],
-				["teman", "Komunitas", "Klub dan kawan mabar", func() -> void: app.buka_pusat(8)]]
-			return [["mabar", Bahasa.t("Main bareng"), "WiFi atau kode online", func() -> void: app.buka_mabar(0)],
-				["wifi", "Masuk Online", "Chat, teman, Seru-seruan, Ranked", func() -> void: app.pilih_online()]]
+			kartu = _isi_online(r) if app.mode == "online" else _isi_mabar(r)
 		"tim":
-			return [["baju", Bahasa.t("Tim saya"), "Seragam dan pemain", func() -> void: app.buka_tab("tim", 1)],
-				["ganti", Bahasa.t("Transfer"), "Bursa pemain", func() -> void: app.show_screen("transfer")],
-				["piala", Bahasa.t("Piala"), "Lemari piala", func() -> void: app.buka_tab("lemari", 0)]]
+			kartu = _isi_tim(r)
 		"toko":
-			return [["toko", Bahasa.t("Jalur hadiah"), "XP main jadi hadiah gratis", func() -> void: app.buka_tab("toko", 0)],
-				["hadiah", "Kotak hadiah", "Hadiah misi dan musim", func() -> void: app.buka_pusat(2)],
-				["sepatu", "Perlengkapan", "Bola, seragam, selebrasi", func() -> void: app.buka_tab("toko", 1)],
-				["bintang", "Misi online", "Khusus Mode Online", func() -> void: app.buka_pusat(3)],
-				["gacha", "Gacha", "Card Legenda Gang seri Pahlawan", func() -> void: app.buka_pusat(7)]]
-	return []
+			kartu = _isi_toko(r)
+	UI.masuk(kartu, Vector2(0, 22))
 
-func _panel_kelompok(nama: String) -> void:
-	# Kelompok terbuka menggantikan empat kartu beranda di area yang sama:
-	# grid kartu berikon, latar dan pemain tetap terlihat.
-	var gelap := ColorRect.new()
-	gelap.color = Color(0.01, 0.03, 0.06, 0.42)
-	gelap.size = Vector2(w, h)
-	gelap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(gelap)
-	var judul: String = {"online": "Online", "tim": "Tim", "toko": "Toko"}.get(nama, nama)
-	var ikon_judul: String = {"online": "dunia", "tim": "susun", "toko": "toko"}.get(nama, "bola")
-	var kepala := baris(12)
-	kepala.add_child(UI.icon(ikon_judul, 42, UI.KUNYIT))
-	var jt := tulisan(judul.to_upper(), 36, UI.KAIN, true)
-	kepala.add_child(jt)
-	taruh(kepala, Vector2(TEPI, 156), Vector2(560, 52))
-	var tutup_b := IconButton.new()
-	tutup_b.kind = "silang"
-	tutup_b.bg = UI.KAIN
-	tutup_b.tooltip_text = "Tutup"
-	tutup_b.pressed.connect(func() -> void:
-		kelompok = ""
-		ulang())
-	taruh(tutup_b, Vector2(TEPI + 618, 156), Vector2(52, 52))
-	var pilihan := _pilihan()
-	var kolom_n := 2
-	var baris_n := int(ceil(float(pilihan.size()) / kolom_n))
-	var lebar := 322.0
-	var atas := 222.0
-	var bawah := h - 78.0
-	var tinggi := minf(128.0, (bawah - atas - 14.0 * (baris_n - 1)) / baris_n)
-	var kartu := []
-	for i in pilihan.size():
-		var it: Array = pilihan[i]
-		# Kartu terakhir yang sendirian di baris bawah melebar penuh
-		# selebar dua kolom, supaya tidak ada lubang kosong kiri-kanan.
-		var sendiri := pilihan.size() % 2 == 1 and i == pilihan.size() - 1
-		var lebar_kartu := lebar * 2.0 + 14.0 if sendiri else lebar
-		var r := Rect2(TEPI + (i % kolom_n) * (lebar + 14.0), atas + int(i / kolom_n) * (tinggi + 14.0), lebar_kartu, tinggi)
-		var b := Button.new()
-		b.focus_mode = Control.FOCUS_NONE
-		b.add_to_group("pilihan")
-		b.tooltip_text = String(it[1])
-		for k in ["normal", "hover", "pressed", "hover_pressed"]:
-			b.add_theme_stylebox_override(k, kartu_kaca(false, 0.0 if k == "normal" else 0.12))
-		var d_ikon := 72.0 if tinggi > 150.0 else 58.0
-		var tanda := lambang(String(it[0]), d_ikon)
-		tanda.position = Vector2(20, (tinggi - d_ikon) * 0.5)
-		b.add_child(tanda)
-		var t := tulisan(String(it[1]), 23, UI.KAIN, true)
-		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var tx := 20.0 + d_ikon + 16.0
-		t.position = Vector2(tx, tinggi * 0.5 - 38.0)
-		t.size = Vector2(lebar_kartu - tx - 20.0, 34)
-		t.clip_text = true
-		b.add_child(t)
-		var sub := paragraf(String(it[2]), 16, UI.SAMAR)
-		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		sub.position = Vector2(tx, tinggi * 0.5 - 2.0)
-		sub.size = Vector2(lebar_kartu - tx - 20.0, 44)
-		b.add_child(sub)
-		var tekan: Callable = it[3]
-		b.pressed.connect(func() -> void:
-			Suara.main("klik", 0.6)
-			kelompok = ""
-			tekan.call())
-		taruh(b, r.position, r.size)
-		kartu.append(b)
-	UI.masuk(kartu, Vector2(0, 26))
+const JARAK := 14.0
+
+## Potong satu bidang menjadi kartu utama di kiri dan sisanya di kanan.
+static func _belah(r: Rect2, bagian: float) -> Array:
+	var a := (r.size.x - JARAK) * bagian
+	return [Rect2(r.position, Vector2(a, r.size.y)), Rect2(r.position + Vector2(a + JARAK, 0), Vector2(r.size.x - JARAK - a, r.size.y))]
+
+static func _kolom_rata(r: Rect2, n: int) -> Array:
+	var a := (r.size.x - JARAK * (n - 1)) / n
+	return range(n).map(func(i: int) -> Rect2: return Rect2(r.position + Vector2((a + JARAK) * i, 0), Vector2(a, r.size.y)))
+
+static func _baris_rata(r: Rect2, bagian: float) -> Array:
+	var a := (r.size.y - JARAK) * bagian
+	return [Rect2(r.position, Vector2(r.size.x, a)), Rect2(r.position + Vector2(0, a + JARAK), Vector2(r.size.x, r.size.y - JARAK - a))]
+
+func _isi_online(r: Rect2) -> Array:
+	var kecil := 62.0
+	var atas := Rect2(r.position, Vector2(r.size.x, r.size.y - kecil - JARAK))
+	var dua := _belah(atas, 0.54)
+	var kanan := _baris_rata(dua[1], 0.56)
+	var bawah := _kolom_rata(kanan[1], 2)
+	var rk := _foto(dua[0], {"judul": "Ranked", "sub": "Rebut poin dan peringkat", "utama": true, "ukuran_judul": 48,
+		"foto": load(FOTO % "ranked"), "fokus": Vector2(0.85, 0.7)}, app.show_screen.bind("ranked"))
+	_isi_ranked(rk)
+	_segarkan_ranked(rk)
+	var kartu := [rk,
+		_foto(kanan[0], {"judul": "Seru-seruan", "sub": "Santai, tanpa poin", "ukuran_judul": 34, "foto": load(FOTO % "seru"), "fokus": Vector2(0.5, 0.45)}, app.buka_mabar.bind(1)),
+		_foto(bawah[0], {"judul": "Turnamen online", "sub": "Jadwal dan bagan", "ukuran_judul": 25, "foto": load(FOTO % "turnamen"), "fokus": Vector2(0.36, 0.5)}, app.buka_pusat.bind(4)),
+		_foto(bawah[1], {"judul": "Event", "sub": "Ikut, ambil hadiahnya", "ukuran_judul": 25, "foto": load(FOTO % "event"), "fokus": Vector2(0.42, 0.5)}, app.buka_pusat.bind(6))]
+	var petak := _kolom_rata(Rect2(r.position.x, r.end.y - kecil, r.size.x, kecil), 3)
+	for i in 3:
+		var it: Array = [["teman", "Teman", func() -> void: Chat.buka_teman()], ["komunitas", "Komunitas", app.buka_pusat.bind(8)], ["riwayat", "Riwayat laga", app.buka_pusat.bind(1)]][i]
+		_petak(petak[i], it[0], it[1], _pilih.bind(it[2]), Chat._jumlah_lencana() if i == 0 else 0)
+	return kartu
+
+## Tingkat, poin, dan jarak ke tingkat berikutnya langsung terlihat di kartu Ranked.
+func _isi_ranked(k: Button) -> void:
+	for c in k.isian.get_children():
+		c.queue_free()
+	var p: Dictionary = app.ranked_milik().get("profil", {})
+	var t: float = k.size.y
+	if not p.is_empty():
+		var poin := int(p.get("poin", 1000))
+		var ke := Ranked.tingkat_ke(poin)
+		var piala := TextureRect.new()
+		piala.texture = load(G % ("piala%d" % ke))
+		piala.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		piala.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		piala.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		piala.position = Vector2(24, t - 262)
+		piala.size = Vector2(104, 132)
+		k.isian.add_child(piala)
+		var v := kolom(2)
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.position = Vector2(148, t - 256)
+		v.custom_minimum_size.x = 268
+		v.add_child(tulisan(String(p.get("tingkat", Ranked.TINGKAT[ke][0])), 38, UI.EMAS, true))
+		v.add_child(tulisan("%s poin" % UI.ribuan(poin), 21, UI.KAIN, true))
+		v.add_child(sela(0, 4))
+		var naik := ke + 1 < Ranked.TINGKAT.size()
+		if naik:
+			var dari: int = Ranked.TINGKAT[ke][1]
+			var sampai: int = Ranked.TINGKAT[ke + 1][1]
+			v.add_child(batang(clampf(float(poin - dari) / (sampai - dari), 0.0, 1.0), UI.EMAS, 8))
+		v.add_child(tulisan("%d poin lagi ke %s" % [int(Ranked.TINGKAT[ke + 1][1]) - poin, Ranked.TINGKAT[ke + 1][0]] if naik else "Tingkat tertinggi", 17, Color(UI.KAIN, 0.8)))
+		k.isian.add_child(v)
+	# Ajakan utama. Seluruh kartu bisa ditekan, jadi ini hanya gambar.
+	var a := PanelContainer.new()
+	a.add_theme_stylebox_override("panel", Kaca.buat({"tepi": UI.CABAI.lightened(0.2), "tebal": 2.0, "atas": UI.CABAI.darkened(0.18), "bawah": UI.CABAI.darkened(0.42), "sudut": [10.0, 10.0, 10.0, 10.0]}).isian(20, 8))
+	a.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := tulisan("Main ranked", 25, UI.KAIN, true)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	a.add_child(l)
+	a.position = Vector2(24, t - 88)
+	a.size = Vector2(minf(392.0, k.size.x - 48.0), 64)
+	k.isian.add_child(a)
+
+## Poin diambil dari server saat menu dibuka, paling sering sekali dalam 20 detik.
+func _segarkan_ranked(k: Button) -> void:
+	var r: Dictionary = app.ranked_milik()
+	if bool(r.get("contoh", false)) or not Online.sudah_masuk() or Time.get_ticks_msec() < int(r.get("segar_lagi", 0)):
+		return
+	r["segar_lagi"] = Time.get_ticks_msec() + 20000
+	var akun := Online.username
+	var hasil := await Online.profil_ranked()
+	if not hasil["ok"] or akun != Online.username:
+		return
+	r["profil"] = hasil["data"]
+	if is_instance_valid(k) and is_instance_valid(self):
+		_isi_ranked(k)
+
+func _isi_mabar(r: Rect2) -> Array:
+	var dua := _belah(r, 0.5)
+	return [_foto(dua[0], {"judul": Bahasa.t("Main bareng"), "sub": "WiFi atau kode online", "ukuran_judul": 40, "foto": load(FOTO % "seru"), "fokus": Vector2(0.4, 0.4)}, app.buka_mabar.bind(0)),
+		_foto(dua[1], {"judul": "Masuk Online", "sub": "Ranked, seru-seruan, chat, dan teman", "ukuran_judul": 40, "foto": load(FOTO % "ranked"), "fokus": Vector2(0.75, 0.6)}, app.pilih_online)]
+
+func _isi_tim(r: Rect2) -> Array:
+	var dua := _belah(r, 0.56)
+	var kanan := _baris_rata(dua[1], 0.5)
+	var a: Rect2 = dua[0]
+	var saya := _foto(a, {"judul": Bahasa.t("Tim saya"), "sub": String(Data.tim.get("nama", "")), "utama": true, "ukuran_judul": 48, "foto": load(FOTO % "turnamen"), "fokus": Vector2(0.9, 0.5)}, app.buka_tab.bind("tim", 1))
+	var lg: Control = app._logo(Data.tim_laga(Data.tim), 150)
+	lg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lg.position = Vector2(30, a.size.y - 190)
+	saya.isian.add_child(lg)
+	# Pemainmu sendiri, dengan seragam timmu, berdiri di dalam kartunya.
+	app.pajang(0, Data.tim_laga(Data.tim), 4, a.end + Vector2(-a.size.x * 0.32, -34), a.size.y * 0.9, -16.0)
+	pemain_di_sini()
+	return [saya, _foto(kanan[0], {"judul": Bahasa.t("Transfer"), "sub": "Bursa pemain", "ukuran_judul": 34, "foto": load(FOTO % "event"), "fokus": Vector2(0.42, 0.5)}, app.show_screen.bind("transfer")),
+		_foto(kanan[1], {"judul": Bahasa.t("Piala"), "sub": "Lemari piala", "ukuran_judul": 34, "benda": load(G % "piala4")}, app.buka_tab.bind("lemari", 0))]
+
+func _isi_toko(r: Rect2) -> Array:
+	var dua := _belah(r, 0.46)
+	var kanan := _baris_rata(dua[1], 0.5)
+	var k1 := _kolom_rata(kanan[0], 2)
+	var k2 := _kolom_rata(kanan[1], 2)
+	return [_foto(dua[0], {"judul": "Gacha", "sub": "Kumpulkan Kartu Pahlawan", "utama": true, "ukuran_judul": 48, "benda": load("res://assets/kartu/bungkus.webp"), "tinggi_benda": 0.86}, app.buka_pusat.bind(7)),
+		_foto(k1[0], {"judul": Bahasa.t("Jalur hadiah"), "sub": "XP jadi hadiah gratis", "ikon": "tangga", "warna_ikon": UI.EMAS}, app.buka_tab.bind("toko", 0)),
+		_foto(k1[1], {"judul": "Perlengkapan", "sub": "Bola, seragam, selebrasi", "benda": load(G % "seragam"), "tinggi_benda": 0.62}, app.buka_tab.bind("toko", 1)),
+		_foto(k2[0], {"judul": "Kotak hadiah", "sub": "Hadiah misi dan musim", "ikon": "hadiah", "warna_ikon": UI.EMAS}, app.buka_pusat.bind(2)),
+		_foto(k2[1], {"judul": "Misi online", "sub": "Khusus Mode Online", "ikon": "bintang", "warna_ikon": UI.EMAS}, app.buka_pusat.bind(3))]

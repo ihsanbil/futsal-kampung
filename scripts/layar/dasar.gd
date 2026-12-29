@@ -173,7 +173,7 @@ func kepala(judul: String, sub := "", kanan: Control = null, ke := "beranda") ->
 	b.bg = UI.KAIN
 	b.pressed.connect(func() -> void: app.show_screen(ke))
 	taruh(b, Vector2(TEPI, 22), Vector2(58, 58))
-	taruh(tulisan(judul.to_upper(), 33, UI.KAIN, true), Vector2(TEPI + 74, 18))
+	taruh(tulisan(judul.to_upper(), 33, UI.KAIN, true), Vector2(TEPI + 74, 18 if sub != "" else 29))
 	if sub != "":
 		taruh(tulisan(sub, 18, UI.SAMAR), Vector2(TEPI + 75, 56))
 	if kanan == null:

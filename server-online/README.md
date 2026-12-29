@@ -69,7 +69,10 @@ kredensial Cloud Mail surat tidak terkirim dan daftar menjawab
 `mailSent:false`. `MAIL_MODE=capture` hanya penangkap uji lokal yang
 ditandai jelas dan ditolak bila `NODE_ENV=production`.
 
-Pemeriksaan sesudah deploy: `GET /healthz` menjawab `{"ok":true}`,
+Pemeriksaan sesudah deploy: `GET /healthz` menjawab `"ok":true` dan, sesudah
+beberapa detik, `"surat":"siap"`. `"gagal"` berarti kode verifikasi dan lupa PIN
+sedang tidak terkirim (sebabnya di log, baris `surat tidak siap` atau `kirim surat
+gagal`), `"belum_dipasang"` berarti kredensial Cloud Mail belum diisi,
 lalu daftar akun uji dengan email IHSAN sendiri dan pastikan kode dari
 noreply@haqstudio.my.id sampai, sebelum pendaftaran dibuka ke pemain.
 

@@ -460,9 +460,19 @@ func _kirim_ulang() -> void:
 		return
 	_sibuk(false)
 	if r["ok"]:
-		_pesan("Bila username itu terdaftar dan belum terverifikasi, kode baru dikirim ke emailnya. Tunggu semenit sebelum minta lagi.", false)
+		var k := pesan_kode(r["data"], "Bila username itu terdaftar dan belum terverifikasi, kode baru dikirim ke emailnya. Periksa juga spam.")
+		_pesan(k[0], k[1])
 	else:
 		_galat(r)
+
+## [kalimat, merah]: hasil minta kode. Server lama tidak mengirim "surat" dan "tunggu".
+static func pesan_kode(d: Dictionary, terkirim: String) -> Array:
+	if not bool(d.get("surat", true)):
+		return ["Surat kode sedang tidak bisa dikirim dari server. Coba lagi beberapa menit lagi.", true]
+	var t := int(d.get("tunggu", 0))
+	if t > 0:
+		return ["Kode baru saja diminta. Tunggu %s sebelum minta lagi, dan periksa juga spam." % ("%d menit" % ceili(t / 60.0) if t > 90 else "%d detik" % t), false]
+	return [terkirim, false]
 
 func _lupa() -> void:
 	var v := _panel_form("Lupa PIN", "kunci", UI.EMAS,
@@ -485,7 +495,13 @@ func _kirim_lupa() -> void:
 		return
 	_sibuk(false)
 	if r["ok"]:
-		_ke("reset", "Bila email itu terdaftar, kode enam digit dikirim ke sana. Kode berlaku 15 menit.", false)
+		var k := pesan_kode(r["data"], "Bila email itu terdaftar, kode enam digit dikirim ke sana. Berlaku 15 menit, periksa juga spam.")
+		if k[1]:
+			_pesan(k[0])      # surat mati: jangan disuruh mengisi kode yang tidak akan datang
+		elif String(app._akun["langkah"]) == "reset":
+			_pesan(k[0], false)      # kirim ulang: PIN yang sudah diketik jangan hilang
+		else:
+			_ke("reset", k[0], false)
 	else:
 		_galat(r)
 
@@ -497,8 +513,8 @@ func _reset() -> void:
 	_isian(v, "kode", "Kode dari email", "", 6, false, LineEdit.KEYBOARD_TYPE_NUMBER, "123456")
 	_isian(v, "pin", "PIN baru 6 sampai 12 digit", "", 64, true)
 	_utama_form(v, "Atur PIN baru", _kirim_reset)
-	_kecil(v, "Kembali masuk", func() -> void: _ke("masuk"),
-		UI.KUNYIT, "PIN lama masih ingat", "akun")
+	_dua(v, "Kirim ulang kode", _kirim_lupa, "Kembali masuk", func() -> void: _ke("masuk"),
+		UI.EMAS, UI.KUNYIT, "Kode baru ke email", "PIN lama masih ingat")
 
 func _kirim_reset() -> void:
 	var email := _nilai("email").to_lower()

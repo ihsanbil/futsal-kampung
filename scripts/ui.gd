@@ -229,13 +229,22 @@ class CoinIcon extends Control:
 		draw_circle(c, r * 0.5, Color("e39a00"))
 		draw_circle(c, r * 0.36, EMAS)
 
+## 12500 menjadi 12.500.
+static func ribuan(n: int) -> String:
+	var s := str(absi(n))
+	var o := ""
+	while s.length() > 3:
+		o = "." + s.right(3) + o
+		s = s.left(s.length() - 3)
+	return ("-" if n < 0 else "") + s + o
+
 static func coin_row(n: int, size := 28, col := TINTA) -> HBoxContainer:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 6)
 	var ic := CoinIcon.new()
 	ic.custom_minimum_size = Vector2(size, size) * 1.1
 	h.add_child(ic)
-	h.add_child(label(str(n), size, col))
+	h.add_child(label(ribuan(n), size, col))
 	return h
 
 class IconDraw extends Control:
@@ -328,10 +337,19 @@ static func masuk(nodes: Array, dari := Vector2(0, 34)) -> void:
 	var i := 0
 	for n in nodes:
 		var c: Control = n
-		var p := c.position
+		# Dipanggil dua kali untuk benda yang sama (layar dan isinya sendiri): yang lama
+		# dihentikan dan tujuannya dipakai lagi, supaya kartunya tidak tertinggal melenceng.
+		var p: Vector2 = c.get_meta("masuk_ke", c.position)
+		if c.has_meta("masuk_tween") and is_instance_valid(c.get_meta("masuk_tween")):
+			(c.get_meta("masuk_tween") as Tween).kill()
 		c.modulate.a = 0.0
 		c.position = p + dari
 		var tw := c.create_tween().set_parallel(true)
+		c.set_meta("masuk_ke", p)
+		c.set_meta("masuk_tween", tw)
 		tw.tween_property(c, "modulate:a", 1.0, 0.18).set_delay(0.05 * i)
 		tw.tween_property(c, "position", p, 0.34).set_delay(0.05 * i).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.finished.connect(func() -> void:
+			c.remove_meta("masuk_ke")
+			c.remove_meta("masuk_tween"))
 		i += 1

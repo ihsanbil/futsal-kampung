@@ -5,9 +5,18 @@ extends "res://scripts/layar/dasar.gd"
 ## santai di Main Bareng. Keadaannya di app._ranked.
 
 const ATAS := 104.0
+## Batas poin tiap tingkat, sama dengan tingkatRanked di server.
+const TINGKAT := [["Gang", 0], ["Kampung", 1050], ["Kecamatan", 1200], ["Kota", 1400], ["Nusantara", 1600]]
+
+static func tingkat_ke(poin: int) -> int:
+	var n := 0
+	for i in TINGKAT.size():
+		if poin >= int(TINGKAT[i][1]):
+			n = i
+	return n
 
 func isi() -> void:
-	var r: Dictionary = app._ranked
+	var r: Dictionary = app.ranked_milik()
 	# Sudah berpasangan dari antrean Ranked: lobi tinggal di menu
 	# Ranked sendiri, bukan diarahkan ke Main Bareng Seru-seruan.
 	if String(app._mabar.get("mode_online", "")) == "ranked" \
@@ -17,13 +26,6 @@ func isi() -> void:
 		_lobi(String(app._mabar["langkah"]) == "tuan")
 		petunjuk([["A", "Pilih"], ["B", "Kembali"]])
 		return
-	if String(r.get("akun", "")) != Online.username:
-		r["akun"] = Online.username
-		r["dimuat"] = false
-		r["papan"] = []
-		r["saya"] = {}
-		r["profil"] = {}
-		r["musim"] = {}
 	if String(r.get("platform", "")) == "":
 		r["platform"] = Online.platform()
 	kepala("Ranked", "Tanding berjenjang sesama %s, biar adil" % Online.nama_platform(Online.platform()))
@@ -91,8 +93,13 @@ func _kiri(r: Dictionary) -> void:
 	var y := ATAS
 	# Kartu tingkat: ikon piala besar, tingkat dan poin rata kiri.
 	var hero := _kartu(Rect2(TEPI, y, lb, hero_h), UI.EMAS, true)
-	var ling := _lingkaran(UI.EMAS, "piala", 86.0)
-	ling.position = Vector2(24, (hero_h - 86.0) * 0.5)
+	var ling := TextureRect.new()
+	ling.texture = load("res://assets/menu/piala%d.png" % tingkat_ke(poin))
+	ling.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ling.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ling.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ling.position = Vector2(18, 12)
+	ling.size = Vector2(100, hero_h - 24.0)
 	hero.add_child(ling)
 	var tx := 130.0
 	_teks(hero, "RANKED %s" % plat.to_upper(), 17, UI.EMAS, Vector2(tx, hero_h * 0.5 - 52), lb - tx - 18, true)

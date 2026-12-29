@@ -153,17 +153,26 @@ test("kode verifikasi kedaluwarsa ditolak dan batas kirim ulang bekerja", async 
   const code1 = mailer2.sent.at(-1).text.match(/\b([0-9]{6})\b/)[1];
   await new Promise((r) => setTimeout(r, 450));
   assert.equal((await post("/v1/auth/verify", { username: "kode_a", code: code1 })).status, 401);
-  // Kirim ulang maksimal 2 kali; sesudah itu jawaban tetap generik tetapi
-  // tidak ada surat baru tertangkap.
-  await post("/v1/auth/resend-verification", { username: "kode_a" });
-  await post("/v1/auth/resend-verification", { username: "kode_a" });
+  // Kirim ulang maksimal 2 kali; yang ketiga tidak mengirim surat dan
+  // menyebut sisa tunggunya.
+  const minta = async (username) => {
+    const semua = [];
+    for (let i = 0; i < 3; i++) semua.push(await post("/v1/auth/resend-verification", { username }));
+    return semua;
+  };
   const count = mailer2.sent.length;
-  const generic = await post("/v1/auth/resend-verification", { username: "kode_a" });
-  assert.equal(generic.status, 200);
-  assert.equal(mailer2.sent.length, count);
-  // Username tidak ada dijawab sama persis.
-  const ghost = await post("/v1/auth/resend-verification", { username: "tidak_ada" });
-  assert.deepEqual(ghost.json, generic.json);
+  const generic = await minta("kode_a");
+  assert.equal(mailer2.sent.length, count + 2);
+  assert.ok(generic[2].json.tunggu > 3500 && generic[2].json.tunggu <= 3600);
+  // Username tidak ada dijawab sama persis di ketiga permintaan itu.
+  const ghost = await minta("tidak_ada");
+  assert.equal(mailer2.sent.length, count + 2);
+  for (let i = 0; i < 3; i++) {
+    assert.equal(ghost[i].status, 200);
+    assert.ok(Math.abs((ghost[i].json.tunggu || 0) - (generic[i].json.tunggu || 0)) <= 2);
+    delete ghost[i].json.tunggu; delete generic[i].json.tunggu;
+    assert.deepEqual(ghost[i], generic[i]);
+  }
   await app2.close();
 });
 
@@ -375,7 +384,7 @@ test("PIN, kode surat, dan token mentah tidak ada di berkas simpanan", async () 
 
 test("health minimal", async () => {
   const h = await api("/healthz");
-  assert.deepEqual(h.json, { ok: true, gmTerkonfigurasi: 0 });
+  assert.deepEqual(h.json, { ok: true, gmTerkonfigurasi: 0, surat: "siap" });
 });
 
 test("username bebas nama sendiri, kata kasar dan kembar ditolak", async () => {

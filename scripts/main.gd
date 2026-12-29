@@ -375,6 +375,12 @@ func pilih_offline() -> void:
 ## Mode Online: wajib masuk akun sebelum beranda online. Sesi yang
 ## tersimpan dan masih berlaku langsung lanjut tanpa login ulang,
 ## termasuk saat internet sedang mati, sinkron menyusul.
+## Data ranked akun yang sedang masuk; ganti akun mengosongkannya.
+func ranked_milik() -> Dictionary:
+	if String(_ranked.get("akun", "")) != Online.username:
+		_ranked.merge({"akun": Online.username, "dimuat": false, "papan": [], "saya": {}, "profil": {}, "musim": {}, "segar_lagi": 0}, true)
+	return _ranked
+
 func pilih_online() -> void:
 	if Online.wajib_update:
 		tampil_update(true)

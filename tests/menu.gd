@@ -116,8 +116,8 @@ func _ready() -> void:
 			Online._token = "foto"
 			Online.keadaan_save = "tersinkron"
 			Online.pesan_save = ""
-			if a[0] == "ranked":
-				app._ranked = {"platform": "mobile", "contoh": true, "dimuat": true, "sibuk": false, "pesan": "",
+			if OS.get_environment("RANKED_KOSONG") == "":
+				app._ranked = {"akun": "pemain_a", "platform": "mobile", "contoh": true, "dimuat": true, "sibuk": false, "pesan": "",
 					"profil": {"poin": 1075, "tingkat": "Kampung", "menang": 5, "kalah": 2, "seri": 1},
 					"saya": {"peringkat": 4, "username": "pemain_a", "poin": 1075, "tingkat": "Kampung", "menang": 5, "kalah": 2, "seri": 1},
 					"papan": [

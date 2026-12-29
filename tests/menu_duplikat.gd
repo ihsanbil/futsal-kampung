@@ -60,16 +60,43 @@ func _ready() -> void:
 	app.show_screen("beranda")
 	await get_tree().process_frame
 	teks = _semua(app)
-	for ada in ["Seru-seruan", "Ranked", "Teman", "Chat global",
+	for ada in ["Seru-seruan", "Ranked", "Teman", "Komunitas",
 			"Riwayat laga", "Turnamen online", "Event"]:
 		_cek(teks.has(ada), "kelompok Online kehilangan " + ada)
-	for tidak in ["Misi online", "Pengumuman", "Kotak hadiah"]:
+	# Chat global sudah ada di bilah kaki layar, tidak diulang jadi kartu.
+	for tidak in ["Misi online", "Pengumuman", "Kotak hadiah", "Chat global"]:
 		_cek(not teks.has(tidak), "kelompok Online masih menduplikat " + tidak)
 
-	# Chat global membuka tab global, bukan sisa tab Teman.
+	# Kartu diam di tempatnya sesudah masuk: tidak menimpa bilah chat atau kartu lain.
+	await get_tree().create_timer(1.2).timeout
+	var kotak := []
+	for b in app._screen.find_children("*", "Button", true, false):
+		kotak.append([(b as Button).tooltip_text + (b as Button).text, (b as Button).get_global_rect()])
+	_cek(Chat._bilah.is_visible_in_tree(), "bilah chat tidak tampil di kelompok Online")
+	kotak.append(["bilah chat", Chat._bilah.get_global_rect()])
+	for i in kotak.size():
+		for j in i:
+			_cek(not (kotak[i][1] as Rect2).grow(-1.0).intersects((kotak[j][1] as Rect2).grow(-1.0)),
+				"%s menimpa %s" % [kotak[i][0], kotak[j][0]])
+
+	# Kartu Ranked memuat tingkat, poin, dan sisa poin dari profil akun ini saja.
+	app.ranked_milik()["profil"] = {"poin": 1075, "tingkat": "Kampung"}
+	app.ranked_milik()["contoh"] = true
+	app.show_screen("beranda")
+	await get_tree().process_frame
+	teks = _semua(app)
+	for ada in ["Kampung", "1.075 poin", "125 poin lagi ke Kecamatan"]:
+		_cek(teks.has(ada), "kartu Ranked kehilangan " + ada)
+	Online.username = "pemain_lain"
+	app.show_screen("beranda")
+	await get_tree().process_frame
+	_cek(not _semua(app).has("1.075 poin"), "poin akun lama masih tampil sesudah ganti akun")
+	Online.username = "pemain_uji"
+
+	# Bilah chat membuka tab global, bukan sisa tab Teman.
 	Chat.mode = "teman"
-	_cek(_tekan(app, "Chat global"), "kartu Chat global tidak ditemukan")
-	_cek(Chat.mode == "global", "Chat global mendarat di tab " + Chat.mode)
+	Chat._bilah.pressed.emit()
+	_cek(Chat.mode == "global", "bilah chat mendarat di tab " + Chat.mode)
 	Chat.tutup()
 
 	# Seru-seruan mendarat di tab Online walau tab WiFi sisa kunjungan.
@@ -121,6 +148,25 @@ func _ready() -> void:
 	for tidak in ["Riwayat laga", "Kotak hadiah", "Pengumuman",
 			"Main ruang kode", "Chat global"]:
 		_cek(not teks.has(tidak), "akun masih menduplikat " + tidak)
+
+	# Lupa PIN: kode bisa diminta lagi dari layar PIN baru, dan pesannya jujur.
+	var Akun = App.LAYAR["akun"]
+	_cek(Akun.pesan_kode({"ok": true}, "terkirim") == ["terkirim", false], "server lama: pesan kode berubah")
+	_cek(Akun.pesan_kode({"ok": true, "surat": false}, "terkirim")[1], "surat mati masih mengaku terkirim")
+	_cek("42 detik" in Akun.pesan_kode({"surat": true, "tunggu": 42}, "")[0]
+		and "25 menit" in Akun.pesan_kode({"surat": true, "tunggu": 1500}, "")[0], "sisa tunggu kode tidak disebut")
+	var token_uji := Online._token
+	Online._token = ""
+	app._akun.merge({"langkah": "reset", "email": "bukan-email", "pesan": ""}, true)
+	app.show_screen("akun")
+	await get_tree().process_frame
+	_cek(_semua(app).has("Kirim ulang kode"), "layar PIN baru tanpa tombol kirim ulang")
+	_tekan(app, "Kirim ulang kode")
+	_cek(String(app._akun["langkah"]) == "reset" and String(app._akun["pesan"]) != "", "kirim ulang dengan email salah tidak ditegur")
+	Online._token = token_uji
+	app._akun["langkah"] = "profil"
+	app.show_screen("akun")
+	await get_tree().process_frame
 
 	# Statistik dari Akun: tombol kembali pulang ke Akun.
 	_cek(_tekan(app, "Statistik saya"), "kartu Statistik saya tidak ditemukan")

@@ -171,6 +171,10 @@ atau kecurangan tuan rumah membuat hasil tidak dipercaya.
 Isi: papan peringkat dari hasil laga online. Peringkat hanya masuk akal bila
 hasil laga bisa dipercaya, padahal tuan rumah menghitung laga di HPnya.
 
+Yang berlaku: hasil yang dilaporkan sama oleh kedua pemain langsung
+dihitung. Kalau hanya satu yang melapor, atau lawan meninggalkan laga,
+server memutuskannya sendiri sesudah batas waktu.
+
 Syarat masuk: ada cara memeriksa hasil yang cukup kuat, misalnya kedua
 klien mengirim ringkasan hasil yang harus cocok dan laga yang tidak cocok
 tidak dihitung, plus batas hadiah koin dari laga online. Syarat berhenti:
@@ -333,8 +337,9 @@ akun dengan nomor versi yang naik tiap kiriman diterima.
   tanpa sepengetahuan pemain.
 - Validasi server: save maksimal 64 KiB, kunci hanya yang dikenal game,
   angka dan teks dibatasi, koin total maksimal 10.000.000, save pertama
-  maksimal 100.000 koin, kenaikan koin per kiriman maksimal 5.000. Ini
-  menahan lonjakan tidak masuk akal dari satu kiriman, tetapi bukan bukti
+  maksimal 100.000 koin. Kenaikan yang diterima mengikuti lama waktu sejak
+  save terakhir (`jatahSave` di server), jadi progres sesudah lama main
+  offline tetap masuk. Ini menahan lonjakan tidak masuk akal dari satu kiriman, tetapi bukan bukti
   anti curang penuh karena klien yang diubah tetap bisa naik perlahan.
   Hadiah laga online nanti wajib dibatasi server per hari bila peringkat
   atau ekonomi koin dianggap serius.

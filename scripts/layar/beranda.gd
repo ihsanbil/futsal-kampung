@@ -61,8 +61,8 @@ func _kartu_utama() -> void:
 	_kartu(Rect2(TEPI, y2, 330, tb), {"judul": ["Online"], "sub": "Ranked, seru-seruan, teman" if ol else "Mabar WiFi, atau masuk akun", "ikon": "dunia", "miring": 10.0,
 		"pita": "TERSAMBUNG" if ol else "", "pita_warna": UI.KUNYIT}, func() -> void: _buka_kelompok("online"))
 	for i in 4:
-		var it: Array = [["susun", "Tim", func() -> void: _buka_kelompok("tim")], ["latihan", Bahasa.t("Latihan"), app.buka_tab.bind("latihan", 0)],
-			["piala", Bahasa.t("Turnamen"), app.show_screen.bind("karier")], ["toko", "Toko", func() -> void: _buka_kelompok("toko")]][i]
+		var it: Array = [["susun", Bahasa.t("Tim"), func() -> void: _buka_kelompok("tim")], ["latihan", Bahasa.t("Latihan"), app.buka_tab.bind("latihan", 0)],
+			["piala", Bahasa.t("Turnamen"), app.show_screen.bind("karier")], ["toko", Bahasa.t("Toko"), func() -> void: _buka_kelompok("toko")]][i]
 		_petak(Rect2(kanan + (i % 2) * 161.0, y2 + int(i / 2) * (tb + j) * 0.5, 151, (tb - j) * 0.5), it[0], it[1], it[2], siap if i == 3 else 0)
 
 ## Petak kecil: ikon dan nama. Lencana emas menghitung hadiah yang siap diambil.

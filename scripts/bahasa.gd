@@ -3,7 +3,7 @@ extends RefCounted
 ## aturan tetap Indonesia supaya tidak ada terjemahan setengah jadi yang
 ## menyesatkan pemain anak.
 const KATA := {
-	"Main": "Play", "Perjalanan": "Journey", "Karier pemain": "Player career",
+	"Main": "Play", "Main cepat": "Quick match", "Tim": "Team", "Toko": "Shop", "Perjalanan": "Journey", "Karier pemain": "Player career",
 	"Tim saya": "My team", "Latihan": "Training", "Main bareng": "Together",
 	"Misi & toko": "Missions", "Turnamen": "Tourney",
 	"Transfer": "Transfer", "Piala": "Trophy", "Ranked": "Ranked",

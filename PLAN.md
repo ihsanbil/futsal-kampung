@@ -95,19 +95,23 @@ Suara Gilang dibuat dengan akun ElevenLabs gratis (nonkomersial). Pemilik sudah 
 
 ## Audit 29 Des 2026 (versi 1.1.3)
 
-Yang harus dibereskan, urut dari yang paling penting. Belum ada yang dikerjakan.
+Dikerjakan 29 Des 2026 atas izin pemilik. Yang di game baru sampai ke pemain lewat rilis berikutnya, yang di server sesudah Altare dipasang ulang.
 
-- [ ] Save awan macet sesudah lama main offline: `validateSave` di `server-online/src/server.js` menolak kiriman yang naiknya lebih dari batas (5.000 koin, 3.000 XP, 9 bintang, 1 juara, 1 tingkat). Selisihnya hanya bertambah, jadi ditolak terus. Batas perlu mengikuti lama waktu sejak save terakhir.
-- [ ] Halaman kebijakan privasi di web belum ada, padahal akun online meminta email.
-- [ ] Kunci tanda tangan APK rilis: pakai kunci pribadi sebelum pemain makin banyak dan sebelum Play Store.
-- [ ] Ranked: laga yang selesai tapi hanya dilaporkan satu pemain tidak pernah diputuskan.
-- [ ] Getar HP tidak jalan di APK: izin `VIBRATE` belum dinyalakan di `export_presets.cfg`.
-- [ ] Tombol laga ada tujuh dan menutupi pemain di kanan bawah.
-- [ ] Layar Ranked: tulisan tab PAPAN HP dan PAPAN PC keluar dari kotaknya, tanggal musim masih format mentah.
-- [ ] Folder `undefined/` (foto uji web, 3,6 MB) dan `webmail/` tidak perlu ikut terbungkus di game.
-- [ ] Tes server `turnamen bagan` kadang gagal karena bagan acak bertemu laga dari tes sebelumnya.
-- [ ] Build Cloudflare untuk `main` terakhir gagal (isi web yang tayang masih sama persis dengan repo). Lognya di dasbor Cloudflare.
-- [ ] Cadangan database save pemain di luar Altare, dan uji memulihkannya.
+- [x] Save awan macet sesudah lama main offline: batas kenaikan sekarang mengikuti lama waktu sejak save terakhir (`jatahSave` di `server-online/src/server.js`), dan game mengirim ulang sendiri.
+- [x] Halaman kebijakan privasi: https://haqstudio.my.id/privasi/ (tayang), ditautkan dari kaki web, halaman masuk, form daftar, dan profil di game.
+- [x] Kunci APK rilis: `android/tandatangan.sh` menandatangani dengan kunci lama dan kunci baru sekaligus, jadi pemain tidak perlu pasang ulang. Baru aktif sesudah pemilik memasang rahasia `KUNCI_RILIS` dan `KUNCI_RILIS_SANDI` di GitHub (lihat `docs/PENGEMBANGAN.md`).
+- [x] Ranked: laga yang hanya dilaporkan satu pemain, atau ditinggal lawan, sekarang ada keputusannya.
+- [x] Getar HP: izin `VIBRATE` dinyalakan.
+- [x] Tombol laga dikecilkan dan dirapatkan ke pojok, berikon, pemain terlihat.
+- [x] Menu satu gaya: main cepat satu ketuk, kartu netral, warna hanya untuk arti (biru pilihan, jingga tombol utama, emas hadiah). Bantuannya di `scripts/layar/dasar.gd`: `kartu_kaca`, `lambang`, `warna_arti`, `tanggal`.
+- [x] Gerakan: lari mundur 1,7% jadi 0,2% waktu, badan berputar terlalu cepat 0,57% jadi 0,03%, kaki terlalu lebar 2,0% jadi 1,0% (`tests/periksa.tscn`, benih 7, 11, 23).
+- [x] `undefined/`, `webmail/`, dan `server-online/` tidak ikut terbungkus di game.
+- [x] Tes server `turnamen bagan` tidak lagi bergantung pada tes sebelumnya.
+- [x] Build Cloudflare: pasang terakhir (23bac98) berhasil. Yang gagal sebelumnya tidak mengubah isi web; sebabnya hanya terlihat di dasbor Cloudflare.
+- [ ] Pemilik: pasang ulang server di Altare, verifikasi akun Altare sebelum 8 Januari 2027.
+- [ ] Pemilik: cadangan database save pemain di luar Altare, dan uji memulihkannya.
+- [ ] Rilis berikutnya (APK dan Windows) menunggu izin pemilik.
+- [ ] Belum bisa diukur di sini: kelancaran HP asli, dua HP beda jaringan.
 
 ## Urutan berikutnya
 **Versi PC (Windows)**: disetujui pemilik 25 Des 2026, urutannya di `docs/RENCANA.md`. Semua yang khusus komputer ada di `scripts/pc.gd` (autoload `PC`, hanya hidup di Windows; `UJI_PC=1` menyalakannya di Linux). Tes: `tests/pc.tscn`, `tests/stik.tscn`. Alur "Coba di Windows" membukanya di Windows sungguhan (tanpa kartu grafis) dan memotretnya.

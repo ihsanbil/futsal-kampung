@@ -140,3 +140,25 @@ test('profil: sebagian panggilan gagal ditandai, bukan angka kosong diam-diam', 
   assert.equal(d.sebagian, true);
   assert.equal(d.emailVerified, false);
 });
+
+test('minta kode: sukses, terlalu cepat, surat mati, dan server lama', async () => {
+  for (const [jalan, ke, badan] of [
+    ['/api/pemain/lupa', '/v1/auth/forgot', { email: 'budi@example.com' }],
+    ['/api/pemain/kirim-ulang', '/v1/auth/resend-verification', { username: 'Budi' }],
+  ]) {
+    for (const [d, status, pesan] of [
+      [{ ok: true, surat: true }, 200, /sudah dikirim.*spam/],
+      [{ ok: true }, 200, /sudah dikirim.*spam/],
+      [{ ok: true, surat: true, tunggu: 42 }, 200, /Tunggu 42 detik/],
+      [{ ok: true, surat: true, tunggu: 1500 }, 200, /Tunggu 25 menit/],
+      [{ ok: true, surat: false }, 503, /tidak bisa dikirim/],
+    ]) {
+      const r = await pemain(req(jalan, { badan }), jalan, palsu({ [ke]: { d } }));
+      assert.equal(r.status, status, jalan);
+      assert.match((await r.json()).pesan, pesan, jalan);
+    }
+    // server game rusak: jangan mengaku suratnya sudah dikirim
+    const rusak = await pemain(req(jalan, { badan }), jalan, palsu({ [ke]: { status: 500, d: {} } }));
+    assert.equal(rusak.status, 500);
+  }
+});

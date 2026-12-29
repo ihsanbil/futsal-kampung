@@ -1375,7 +1375,11 @@ export async function createApp(overrides = {}) {
 
       if (method === "POST" && path === "/v1/auth/login") {
         const b = await readBody(req, 4096);
-        const username = bersihUsername(b.username);
+        // Boleh diisi email. Dicarikan username-nya dulu supaya jatah
+        // salah PIN tetap satu, tidak jadi dua kali lipat lewat email.
+        const isian = bersihUsername(b.username);
+        const lewatEmail = validEmail(isian) ? await store.getAccountByEmail(isian.toLowerCase()) : null;
+        const username = lewatEmail ? lewatEmail.username : isian;
         // Pencarian akun tidak peka huruf besar kecil, jadi kunci
         // batas per akun wajib dinormalkan sama: tanpa ini variasi
         // huruf username yang sama mendapat jatah gagal baru terus.

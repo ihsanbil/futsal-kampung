@@ -123,6 +123,15 @@ Pemilik: "Gacha nya jelek banget tampilannya", "Tampilan ui menu online pun jele
 - [x] Diperbaiki: kartu Akun dan kelompok menu tertinggal 22 piksel dari tempatnya sesudah animasi masuk, sampai menimpa bilah chat
 - [x] Rilis 1.1.5 (kode 35) untuk Android dan Windows, izin pemilik 29 Des 2026
 
+## Masuk di web (29 Des 2026)
+Pemilik: "harusnya bisa login di web".
+- [x] Jatah baca harian Cloudflare (5 juta baris) habis, jadi panel admin, komentar, dan papan donatur mati sampai 07.00 WIB. Tiap klik unduh membaca seluruh daftar perangkat; sekarang lewat indeks (308 jadi di bawah 20 baris untuk 300 perangkat), dijaga `web/uji/unduhan.test.js`
+- [x] Tombol Masuk selalu terlihat di kepala web, dulu tersembunyi di menu garis tiga sebagai "Akun". Sesudah masuk tertulis namanya
+- [x] Akun belum verifikasi langsung dibawa ke isian kode; donasi tetap bisa saat server web mati
+- [x] Kode server: masuk boleh pakai email (`server-online/src/server.js`)
+- [ ] Masukkan kode server itu ke `main`, pemilik pasang ulang Altare, lalu ganti label isian di `web/masuk` jadi "Username atau email"
+- [ ] Sesudah 07.00 WIB: cek `/api/kabar` 200 dan panel admin terbuka
+
 ## Lupa PIN tidak mengirim kode (29 Des 2026)
 Pemilik: "lupa kata sandi kok gk berfungsi". Di Gmail pemilik hanya ada satu surat dari game, 26 Des.
 - [x] Sebab di kode: izin (token) Cloud Mail yang mati dijawab HTTP 200 dengan kode 401 di badan, jadi server tidak pernah masuk ulang dan semua surat gagal diam-diam. Sekarang masuk ulang sendiri (`server-online/src/mailer.js`)

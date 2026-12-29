@@ -80,3 +80,19 @@ test("surat sedang mati: semua orang diberi tahu, jatah minta kode tidak hangus"
 test("healthz menyebut keadaan surat", async () => {
   assert.equal((await (await fetch(dasar + "/healthz")).json()).surat, "siap");
 });
+
+test("masuk boleh pakai email, jatah salah PIN dihitung bersama username", async () => {
+  await daftar("lewat_email");
+  const email = "lewat_email@uji.example";
+  await post("/v1/auth/verify", { username: "lewat_email", code: kode(email) });
+  const r = await post("/v1/auth/login", { username: " Lewat_Email@uji.example ", pin: PIN });
+  assert.equal(r.status, 200);
+  assert.equal(r.d.username, "lewat_email");
+  for (const u of ["lewat_email", email, "lewat_email", email, "lewat_email"])
+    assert.equal((await post("/v1/auth/login", { username: u, pin: "000111" })).status, 401);
+  for (const u of ["lewat_email", email])
+    assert.equal((await post("/v1/auth/login", { username: u, pin: PIN })).status, 429);
+  // email yang tidak terdaftar dijawab sama dengan PIN salah
+  const hantu = await post("/v1/auth/login", { username: "hantu_masuk@uji.example", pin: PIN });
+  assert.deepEqual(hantu, { status: 401, d: { error: "username_atau_pin_salah" } });
+});

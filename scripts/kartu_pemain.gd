@@ -7,7 +7,6 @@ const UI = preload("res://scripts/ui.gd")
 const Logo = preload("res://scripts/logo.gd")
 const Foto = preload("res://scripts/foto_kartu.gd")
 const LOGO := preload("res://assets/menu/logo.png")
-const KILAU := preload("res://shaders/kilau_kartu.gdshader")
 const RASIO := 1.4
 const NAMA := {"legenda": "Legenda", "epik": "Epik", "langka": "Langka", "biasa": "Biasa"}
 ## Logam tiap tingkat: atas, tengah, bawah, papan nama, garis tepi, tulisan nilai.
@@ -24,6 +23,7 @@ var item := {}
 var dimiliki := true
 var ringkas := false
 var terbalik := false: set = balik      # punggung kartu
+var tetap := false                      # digambar sekali untuk kartu 3D: fotonya dipasang dari luar
 var _foto: Texture2D
 var _terlihat := false
 
@@ -35,6 +35,8 @@ func _init() -> void:
 
 func _ready() -> void:
 	set_process(false)
+	if tetap:
+		return
 	var v := VisibleOnScreenNotifier2D.new()
 	add_child(v)
 	v.screen_entered.connect(_tampak.bind(true))
@@ -53,10 +55,25 @@ func atur(p_item: Dictionary, p_dimiliki := true, p_ringkas := false) -> void:
 func bisa_dipilih(tekan: Callable) -> void:
 	add_to_group("pilihan")
 	pressed.connect(tekan)
+	button_down.connect(_tekan.bind(0.95, 0.09))
+	button_up.connect(_tekan.bind(1.0, 0.32))
+
+func _tekan(ke: float, lama: float) -> void:
+	if Settings.kurangi_gerak:
+		return
+	pivot_offset = size * 0.5
+	create_tween().tween_property(self, "scale", Vector2.ONE * ke, lama).set_trans(Tween.TRANS_QUAD if ke < 1.0 else Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func balik(b: bool) -> void:
 	terbalik = b
 	queue_redraw()
+
+func pasang_foto(t: Texture2D) -> void:
+	_foto = t
+	queue_redraw()
+
+func punya_foto() -> bool:
+	return _foto != null
 
 func _tampak(ya: bool) -> void:
 	_terlihat = ya
@@ -71,19 +88,6 @@ func _process(_dt: float) -> void:
 	if _foto != null:
 		set_process(false)
 		queue_redraw()
-
-## Kilau foil yang lewat sesekali; hanya untuk kartu besar tingkat atas.
-func berkilau() -> void:
-	if Settings.grafis == 0 or Settings.kurangi_gerak or not tingkat() in ["legenda", "epik"]:
-		return
-	var k := ColorRect.new()
-	k.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	k.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var m := ShaderMaterial.new()
-	m.shader = KILAU
-	m.set_shader_parameter("warna", RUPA[tingkat()][4])
-	k.material = m
-	add_child(k)
 
 func tingkat() -> String:
 	var t := String(item.get("tingkat", "biasa"))

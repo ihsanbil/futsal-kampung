@@ -22,7 +22,8 @@
 
 ## Suara dan musik (`assets/suara/`, `assets/musik/`)
 
-Semua bahannya rekaman CC0 1.0 (domain publik), dirakit dengan `tools/bikin_suara.py` dan `tools/bikin_musik.py`:
+Suara membuka pack (`sobek`, `kartu`) dibuat dari derau oleh `tools/bikin_suara_kartu.py`, tanpa rekaman.
+Bahan lainnya rekaman CC0 1.0 (domain publik), dirakit dengan `tools/bikin_suara.py` dan `tools/bikin_musik.py`:
 
 - Alat musik: Versilian Community Sample Library (https://github.com/sgossner/VCSL) dan VSCO 2 Community Edition (https://github.com/sgossner/VSCO-2-CE), Versilian Studios
 - Tendangan, bola, dan badan dari freesound.org: 515908 (padpad), 521825 (purchasing102), 816823 (Luisa_Sanchez), 543179 (1skyland), 514989 (ToastHatter), 504617 (NeoSpica), 514640, 543167 (1skyland), 445673 (CrownieYT), 346694 (deleted_user_2104797), 395331 (ihitokage), 264378 (HowardV)

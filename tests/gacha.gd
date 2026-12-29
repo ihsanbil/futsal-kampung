@@ -61,9 +61,55 @@ func _tombol(n: Node, nama: String) -> Button:
 
 func _layar_buka(layar: Node) -> Node:
 	for c in layar.get_children():
-		if c.get_script() == Buka and not c.is_queued_for_deletion():
+		if c.get_script() == Buka and not c.is_queued_for_deletion() and not c.sedang_pergi():
 			return c
 	return null
+
+func _sentuh(b: Node, p: Vector2, tekan: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = tekan
+	e.position = p
+	b._gui_input(e)
+
+func _seret(b: Node, p: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = p
+	b._gui_input(e)
+
+## Menunggu keadaan, dihitung per bingkai: di komputer tanpa kartu grafis adegannya berjalan lebih pelan.
+func _sampai(syarat: Callable, bingkai := 900) -> bool:
+	for i in bingkai:
+		if syarat.call():
+			return true
+		await get_tree().process_frame
+	return false
+
+## Menjalankan adegan 60 kali sedetik dan mencatat lompatan terbesar antar bingkai: letak, putaran, dan besarnya.
+func _jalankan(b: Node, detik: float, sampai_selesai := true) -> Dictionary:
+	var lompat := {"letak": 0.0, "putar": 0.0, "besar": 0.0, "detik": 0.0}
+	var lalu := {}
+	for i in int(detik * 60.0):
+		b._process(1.0 / 60.0)
+		lompat["detik"] = (i + 1) / 60.0
+		for x in b._pentas.benda:
+			if not x.visible or x.jatuh != Vector3.ZERO:
+				continue
+			if lalu.has(x):
+				var d: float = (x.position - lalu[x][0]).length() * 100.0 / b.h      # bagian dari tinggi layar
+				if d > lompat["letak"]:
+					lompat["letak"] = d
+					lompat["kapan"] = "%s di %.2f" % [x.get_index(), lompat["detik"]]
+				lompat["putar"] = maxf(lompat["putar"], (x.rotation - lalu[x][1]).length())
+				lompat["besar"] = maxf(lompat["besar"], absf(x.scale.x - lalu[x][2]))
+			lalu[x] = [x.position, x.rotation, x.scale.x]
+		if sampai_selesai and b.terbuka:
+			break
+	return lompat
+
+func _mulus(l: Dictionary, n: String) -> void:
+	_cek(l["letak"] < 0.0625 and l["putar"] < 0.30 and l["besar"] < 0.08, "gerakan patah %s: %s" % [n, l])
+	print("MULUS ", n, " ", l)
 
 func _ready() -> void:
 	Settings.pilih_grafis(2)
@@ -127,40 +173,102 @@ func _ready() -> void:
 	await _foto("gacha-bungkus")
 	app._mundur()
 	_cek(_layar_buka(layar) != null, "kembali membuang pack yang sedang diundi")
-	# Satu kartu.
+	# Satu kartu: disobek jari. Lepas di tengah jalan, sobekannya tetap di situ.
 	layar._data["hasil_daftar"] = [{"item": _isi()[0], "duplikat": false, "kembaliKoin": 0}]
-	_layar_buka(layar).hasil(layar._siapkan_hasil(layar._data["hasil_daftar"]))
-	await get_tree().create_timer(0.78).timeout
+	var buka := _layar_buka(layar)
+	buka.hasil(layar._siapkan_hasil(layar._data["hasil_daftar"]))
+	_cek(await _sampai(func() -> bool: return buka._tahap == "siap"), "kartu tidak pernah siap dirobek")
+	_cek(_ada(layar, "Geser untuk merobek"), "tidak ada petunjuk merobek")
+	_sentuh(buka, Vector2(480, 200), true)
+	_seret(buka, Vector2(500, 205))
+	_seret(buka, Vector2(610, 210))
+	_sentuh(buka, Vector2(610, 210), false)
+	var separuh: float = buka._bungkus.tarik
+	_cek(separuh > 0.25 and separuh < 0.75, "sobekan tidak mengikuti jari: %.2f" % separuh)
+	await get_tree().create_timer(0.35).timeout
+	_cek(buka._tahap == "siap" and is_equal_approx(buka._bungkus.tarik, separuh), "sobekan separuh terbuka atau tertutup sendiri")
 	await _foto("gacha-robek")
-	await get_tree().create_timer(2.2).timeout
-	_cek(_layar_buka(layar).terbuka, "adegan satu kartu tidak selesai dalam 3 detik")
+	_sentuh(buka, Vector2(480, 200), true)
+	_seret(buka, Vector2(500, 205))
+	_seret(buka, Vector2(800, 210))
+	_sentuh(buka, Vector2(800, 210), false)
+	_cek(await _sampai(func() -> bool: return buka._tahap == "jalan"), "bungkus tidak terbuka sesudah dirobek")
+	buka.set_process(false)
+	var l := _jalankan(buka, 8.0)
+	_mulus(l, "satu kartu")
+	_cek(buka.terbuka and l["detik"] <= 3.2, "adegan satu kartu lebih dari 3,2 detik: %.2f" % l["detik"])
+	buka.set_process(true)
+	_cek(buka.kartu[0].terbuka, "kartunya masih tertutup")
 	_cek(_ada(layar, "Kartu baru untuk koleksimu"), "hasil satu kartu tidak tampil")
+	await get_tree().create_timer(0.6).timeout
 	await _foto("gacha-satu")
+	# Kartunya miring mengikuti jari lalu kembali tegak.
+	_sentuh(buka, Vector2(640, 300), true)
+	_seret(buka, Vector2(840, 300))
+	_cek(buka.kartu[0].putar.y > 0.4, "kartu tidak miring mengikuti jari")
+	await get_tree().create_timer(0.5).timeout
+	await _foto("gacha-satu-miring")
+	_sentuh(buka, Vector2(840, 300), false)
+	_cek(buka.kartu[0].putar == Vector3.ZERO, "kartu tidak kembali tegak")
 	_tombol(layar, "Selesai").pressed.emit()
 	await get_tree().create_timer(0.2).timeout
 	_cek(_layar_buka(layar) == null, "Selesai tidak menutup layar buka pack")
 	_cek(_tombol(layar, "Buka 1") != null, "sesudah ditutup tombol buka tidak kembali")
 
-	# Sepuluh kartu, dua dobel; ketukan langsung ke hasilnya.
+	# Sepuluh kartu, dua dobel, dan tidak disentuh: bungkusnya robek sendiri.
 	var daftar: Array = []
 	for i in 10:
 		daftar.append({"item": _isi()[i], "duplikat": i < 2, "kembaliKoin": 20 if i < 2 else 0})
 	layar._data["hasil_daftar"] = daftar
 	layar._data["pity"] = 3
 	layar._gambar()
-	await get_tree().create_timer(1.75).timeout
+	buka = _layar_buka(layar)
+	_cek(await _sampai(func() -> bool: return buka._tahap == "jalan"), "bungkus yang tidak disentuh tidak robek sendiri")
+	_cek(buka._slot.all(func(r: Rect2) -> bool: return Rect2(0, 0, buka.w, buka.h).encloses(r.grow(20.0))), "kartu keluar dari layar")
+	buka.set_process(false)
+	_mulus(_jalankan(buka, 1.4), "sepuluh kartu dibagi")
 	await _foto("gacha-sepuluh-jalan")
-	var buka := _layar_buka(layar)
+	# Dilewati di tengah jalan: kartunya meluncur ke tempatnya, tidak melompat.
 	buka.lewati()
-	await get_tree().create_timer(0.4).timeout
-	_cek(buka.terbuka, "ketukan tidak melompat ke hasil")
+	l = _jalankan(buka, 2.0)
+	_mulus(l, "dilewati")
+	_cek(buka.terbuka and l["detik"] <= 0.5, "ketukan tidak melompat ke hasil")
+	_jalankan(buka, 1.2, false)
+	buka.set_process(true)
 	_cek(_ada(layar, "8 kartu baru, 40 koin kembali"), "ringkasan sepuluh kartu salah")
-	var kartu := buka.get_children().filter(func(c) -> bool: return c.has_method("berkilau"))
-	_cek(kartu.size() == 10 and kartu.all(func(k) -> bool: return not k.terbalik and is_equal_approx(k.scale.x, 1.0)), "masih ada kartu tertutup")
+	_cek(buka.kartu.size() == 10 and buka.kartu.all(func(k) -> bool: return k.terbuka and k.sudut.length() < 0.03 and k.letak.distance_to(k.tuju) < 0.03), "masih ada kartu tertutup atau belum di tempatnya")
+	await get_tree().create_timer(0.5).timeout
 	await _foto("gacha-sepuluh")
+	# Ketuk satu kartu untuk mendekatkannya, ketuk lagi untuk mengembalikannya.
+	var titik: Vector2 = buka._slot[6].get_center()
+	_sentuh(buka, titik, true)
+	_sentuh(buka, titik, false)
+	_cek(buka._didekatkan == buka.kartu[6], "kartu yang diketuk tidak mendekat")
+	await get_tree().create_timer(0.8).timeout
+	await _foto("gacha-sepuluh-dekat")
+	_sentuh(buka, titik, true)
+	_sentuh(buka, titik, false)
+	_cek(buka._didekatkan == null, "kartu tidak kembali ke tempatnya")
 	app._mundur()
 	await get_tree().create_timer(0.2).timeout
 	_cek(_layar_buka(layar) == null, "tombol kembali tidak menutup hasil")
+	# Isi pack yang lazim (satu Epik) tidak boleh berlama lama, tombol A stik merobek lalu melewati.
+	layar._data["hasil_daftar"] = [4, 5, 6, 7, 8, 9, 7, 8, 9, 7].map(func(i: int) -> Dictionary: return {"item": _isi()[i], "duplikat": false, "kembaliKoin": 0})
+	layar._gambar()
+	buka = _layar_buka(layar)
+	_cek(await _sampai(func() -> bool: return buka._tahap == "siap"), "pack lazim tidak siap")
+	var a := InputEventJoypadButton.new()
+	a.button_index = JOY_BUTTON_A
+	a.pressed = true
+	buka._input(a)
+	_cek(buka._bungkus.tarik >= 1.0, "tombol A stik tidak merobek bungkus")
+	_cek(await _sampai(func() -> bool: return buka._tahap == "jalan"), "bungkus tidak terbuka dari stik")
+	buka.set_process(false)
+	l = _jalankan(buka, 12.0)
+	_mulus(l, "pack lazim")
+	_cek(buka.terbuka and l["detik"] <= 6.0, "sepuluh kartu lazim lebih dari 6 detik: %.2f" % l["detik"])
+	app._mundur()
+	await get_tree().create_timer(0.2).timeout
 
 	# Kurangi gerak: langsung ke hasil, tanpa adegan.
 	Settings.kurangi_gerak = true

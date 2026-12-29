@@ -123,6 +123,17 @@ Pemilik: "Gacha nya jelek banget tampilannya", "Tampilan ui menu online pun jele
 - [x] Diperbaiki: kartu Akun dan kelompok menu tertinggal 22 piksel dari tempatnya sesudah animasi masuk, sampai menimpa bilah chat
 - [x] Rilis 1.1.5 (kode 35) untuk Android dan Windows, izin pemilik 29 Des 2026
 
+## Gacha 3D (30 Des 2026, belum dirilis)
+Pemilik, sesudah 1.1.5: "gacha masih kaku". Penyebabnya desain geraknya: bungkus digetarkan cepat, kartu digepengkan, lalu diam.
+- [x] `scripts/pentas_kartu.gd`: panggung 3D kecil dengan kamera sungguhan. Semua benda digerakkan pegas, naskahnya hanya memindahkan tujuan, jadi dilewati pun tidak patah. Shader `kartu3d`, `bungkus3d`, `sinar_kartu`
+- [x] `scripts/buka_kartu.gd`: bungkus terbang dari toko, disobek dengan jari (ketuk, tombol A, atau diam 2,8 detik juga bisa), strip foilnya menggulung, kartu naik dari dalam lalu berbalik. Kartu Epik dan Legenda maju ke kamera dulu
+- [x] Sesudahnya kartu tetap hidup: miringkan dengan jari, dari sepuluh kartu ketuk satu untuk mendekatkan. Toko dan kartu dari dekat memakai panggung yang sama
+- [x] Foto dibuka di belakang, layar toko digambar ulang sesudah ditutup, supaya adegannya tidak tersendat
+- [x] Layar 4:3: sepuluh kartu tidak lagi terpotong di tepi
+- [x] Suara `sobek` dan `kartu` dari `tools/bikin_suara_kartu.py`
+- [x] `tests/gacha`: mengukur lompatan letak, putaran, dan ukuran tiap bingkai. Satu kartu paling lama 3,2 detik, sepuluh kartu lazim 6 detik
+- [ ] Rilis berikutnya (tunggu izin pemilik), lalu pemilik mencoba kelancarannya di tablet dan laptop
+
 ## Masuk di web (29 Des 2026)
 Pemilik: "harusnya bisa login di web".
 - [x] Jatah baca harian Cloudflare (5 juta baris) habis, jadi panel admin, komentar, dan papan donatur mati sampai 07.00 WIB. Tiap klik unduh membaca seluruh daftar perangkat; sekarang lewat indeks (308 jadi di bawah 20 baris untuk 300 perangkat), dijaga `web/uji/unduhan.test.js`

@@ -70,6 +70,21 @@ static func ambil(item: Dictionary) -> Texture2D:
 		_foto.erase(_foto.keys()[0])
 	return _foto.get(k)
 
+## Seperti ambil(), tapi berkasnya dibuka di belakang supaya adegan yang sedang jalan tidak tersendat.
+static func siap(item: Dictionary) -> Texture2D:
+	var k := kunci(item)
+	var berkas := FOLDER % k
+	if _foto.has(k) or not k.is_valid_filename() or not ResourceLoader.exists(berkas):
+		return ambil(item)
+	match ResourceLoader.load_threaded_get_status(berkas):
+		ResourceLoader.THREAD_LOAD_LOADED:
+			_foto[k] = ResourceLoader.load_threaded_get(berkas)
+			return _foto[k]
+		ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return null
+	ResourceLoader.load_threaded_request(berkas)
+	return null
+
 static func _potret_nanti(k: String, item: Dictionary) -> void:
 	var pohon := Engine.get_main_loop() as SceneTree
 	while _sibuk:

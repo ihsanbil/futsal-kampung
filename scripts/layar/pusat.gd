@@ -7,6 +7,7 @@ extends "res://scripts/layar/dasar.gd"
 const Bahasa = preload("res://scripts/bahasa.gd")
 const KartuPemain = preload("res://scripts/kartu_pemain.gd")
 const BukaKartu = preload("res://scripts/buka_kartu.gd")
+const Pentas = preload("res://scripts/pentas_kartu.gd")
 const Foto = preload("res://scripts/foto_kartu.gd")
 const TAB := ["Pengumuman", "Riwayat", "Kotak hadiah", "Misi online", "Turnamen online", "Profil", "Event", "Gacha", "Komunitas"]
 const BAGIAN := [[0, 6, 4], [2, 3, 7], [5, 1, 8]]      # kabar; hadiah; pemain
@@ -735,6 +736,9 @@ static func _data_kartu(item: Dictionary) -> Dictionary:
 	return d
 
 var _buka: BukaKartu
+var _pajangan: Pentas
+var _bungkus_toko := Rect2()      # letak bungkus di pajangan
+var _pernah_dipajang := false
 
 ## Layar kartu: bungkusnya dan kartu terbaik di kiri, tombol buka di kanan, koleksi di bawah.
 func _gacha() -> void:
@@ -819,7 +823,7 @@ func _gacha() -> void:
 			var k := KartuPemain.new()
 			k.atur(x, ada, true)
 			k.custom_minimum_size = Vector2(lk, lk * KartuPemain.RASIO)
-			k.bisa_dipilih(_lihat_kartu.bind(x, ada))
+			k.bisa_dipilih(_lihat_kartu.bind(x, ada, k))
 			gr.add_child(k)
 
 	var hasil: Array = _data.get("hasil_daftar", [])
@@ -837,62 +841,121 @@ func _pajang(induk: Control, semua: Array, koleksi: Array, luas: Vector2) -> voi
 	sorot.position = Vector2(luas.x * 0.02, -luas.y * 0.25)
 	sorot.modulate = Color(0.95, 0.72, 0.30, 0.30)
 	induk.add_child(sorot)
+	var p := Pentas.new()
+	induk.add_child(p)
+	p.siapkan(luas)
+	p.hidup = true
+	_pajangan = p
+	var tb := luas.y * 0.90
+	_bungkus_toko = Rect2(22.0, luas.y * 0.05, tb * BukaKartu.BUNGKUS.get_width() / BukaKartu.BUNGKUS.get_height(), tb)
 	# Kartu kanan menindih yang kiri, supaya nilai dan logo di sisi kiri tiap kartu tetap terbaca.
-	var t := luas.y * 0.76
+	var t := luas.y * 0.74
 	var uk := Vector2(t / KartuPemain.RASIO, t)
 	var pilih := semua.slice(0, 3 if luas.x > 780.0 else 2)
-	var awal := 262.0
-	var jarak := (luas.x - awal - uk.x - 14.0) / maxf(1.0, pilih.size() - 1)
+	var awal := 268.0
+	var jarak := (luas.x - awal - uk.x - 22.0) / maxf(1.0, pilih.size() - 1)
 	for i in pilih.size():
-		var k := KartuPemain.new()
-		k.atur(pilih[i], true, true)
-		k.size = uk
-		k.pivot_offset = uk * 0.5
-		k.rotation = deg_to_rad([1.5, 3.0, 4.5][i])
-		k.position = Vector2(awal + jarak * i, luas.y * 0.5 - t * 0.5 + [2.0, 0.0, 6.0][i])
-		k.bisa_dipilih(_lihat_kartu.bind(pilih[i], Foto.kunci(pilih[i]) in koleksi))
-		induk.add_child(k)
-		if i == 0:
-			k.berkilau()
-	var b := TextureRect.new()
-	b.texture = BukaKartu.BUNGKUS
-	b.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.size = Vector2(luas.y * 0.94 * 600.0 / 840.0, luas.y * 0.94)
-	b.pivot_offset = b.size * 0.5
-	b.rotation = deg_to_rad(-5.0)
-	b.position = Vector2(14, luas.y * 0.03)
-	induk.add_child(b)
+		var tempat := Rect2(Vector2(awal + jarak * i, luas.y * 0.5 - t * 0.5), uk)
+		var k := p.buat_kartu(pilih[i], t, true)
+		k.tuju = p.titik(tempat.get_center(), -0.35 + 0.16 * i)
+		k.putar = Vector3(0.0, -0.20, deg_to_rad([-1.5, -2.5, -4.0][i]))
+		k.ayun = 0.7
+		k.fase = 1.0 + i * 1.7
+		k.kenyal = 0.95 - 0.12 * i
+		k.redam = 0.72
+		k.lompat()
+		if not _pernah_dipajang:      # pertama dibuka: kartunya keluar dari balik bungkus
+			k.letak = p.titik(_bungkus_toko.get_center(), -0.5)
+			k.sudut.y = -1.1
+		var tombol := Button.new()
+		tombol.position = tempat.position
+		tombol.size = uk
+		tombol.focus_mode = Control.FOCUS_NONE
+		tombol.mouse_filter = Control.MOUSE_FILTER_PASS
+		for n in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+			tombol.add_theme_stylebox_override(n, StyleBoxEmpty.new())
+		tombol.add_to_group("pilihan")
+		tombol.pressed.connect(_lihat_kartu.bind(pilih[i], Foto.kunci(pilih[i]) in koleksi, tombol))
+		tombol.button_down.connect(func() -> void: k.laju.z -= 4.0)
+		induk.add_child(tombol)
+	var b := p.buat_bungkus(tb)
+	b.tuju = p.titik(_bungkus_toko.get_center(), 0.15)
+	b.putar.z = deg_to_rad(4.0)
+	b.ayun = 1.0
+	b.lompat()
+	_pernah_dipajang = true
 
 const POSISI := {"GK": "Kiper", "FIXO": "Bek", "ALA": "Sayap", "PIVO": "Penyerang"}
 
 ## Satu kartu dari dekat, dengan ceritanya.
-func _lihat_kartu(x: Dictionary, ada: bool) -> void:
+func _lihat_kartu(x: Dictionary, ada: bool, dari: Control = null) -> void:
 	Suara.main("klik", 0.6)
 	var lapis := Control.new()
 	lapis.add_to_group("lapis")
-	lapis.set_meta("mundur", lapis.queue_free)
+	var tutup_ := func() -> void:
+		if not lapis.is_in_group("lapis"):
+			return
+		lapis.remove_from_group("lapis")
+		for c in lapis.find_children("*", "Button", true, false):
+			c.remove_from_group("pilihan")
+		lapis.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var tw := lapis.create_tween()
+		tw.tween_property(lapis, "modulate:a", 0.0, 0.0 if Settings.kurangi_gerak else 0.11)
+		tw.tween_callback(lapis.queue_free)
+	lapis.set_meta("mundur", tutup_)
 	lapis.mouse_filter = Control.MOUSE_FILTER_STOP
 	taruh(lapis, Vector2.ZERO, Vector2(w, h))
 	var gelap := ColorRect.new()
-	gelap.color = Color(0.008, 0.022, 0.045, 0.93)
+	gelap.color = Color(0.008, 0.022, 0.045, 0.985)
 	gelap.size = Vector2(w, h)
-	gelap.gui_input.connect(func(e: InputEvent) -> void:
-		if e is InputEventMouseButton and e.pressed:
-			lapis.queue_free())
 	lapis.add_child(gelap)
-	var k := KartuPemain.new()
-	k.atur(x, ada)
 	var t := minf(h - 100.0, 600.0)
-	k.size = Vector2(t / KartuPemain.RASIO, t)
-	var kiri := (w - k.size.x - 56.0 - 440.0) * 0.5
-	k.position = Vector2(kiri, (h - t) * 0.5)
-	k.pivot_offset = k.size * 0.5
-	lapis.add_child(k)
-	if ada:
-		k.berkilau()
+	var uk := Vector2(t / KartuPemain.RASIO, t)
+	var kiri := (w - uk.x - 56.0 - 440.0) * 0.5
+	var tempat := Rect2(Vector2(kiri, (h - t) * 0.5), uk)
+	var p := Pentas.new()
+	lapis.add_child(p)
+	p.siapkan(Vector2(w, h))
+	p.hidup = true
+	var k := p.buat_kartu(x, t, false, ada)
+	k.tuju = p.titik(tempat.get_center())
+	k.ayun = 1.0
+	k.kenyal = 1.35
+	k.redam = 0.78
+	k.lompat()
+	if dari != null:      # terbang dari tempatnya di layar, sambil berputar
+		var r := dari.get_global_rect()
+		k.letak = p.titik(r.get_center() - global_position)
+		k._besar = r.size.y / t
+		k.sudut.y = -0.7
+	else:
+		k._besar = 0.8
+	# Geser untuk memiringkan, ketuk kartunya untuk memutarnya, ketuk di luar untuk menutup.
+	var pegang := {"awal": Vector2.ZERO, "jauh": 0.0, "ya": false}
+	gelap.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed:
+				pegang.merge({"awal": e.position, "jauh": 0.0, "ya": true}, true)
+				return
+			var geser: float = pegang["jauh"]
+			pegang["ya"] = false
+			k.kenyal_putar = 1.1
+			k.redam_putar = 0.55
+			k.putar = Vector3(0, roundf(k.putar.y / TAU) * TAU, 0)
+			if geser < 14.0:
+				if not tempat.has_point(e.position):
+					tutup_.call()
+				elif ada:
+					k.putar.y += TAU
+					Suara.main("kartu", 0.6)
+		elif e is InputEventMouseMotion and pegang["ya"]:
+			var d: Vector2 = e.position - pegang["awal"]
+			pegang["jauh"] = maxf(pegang["jauh"], d.length())
+			k.kenyal_putar = 2.4
+			k.redam_putar = 0.8
+			k.putar = Vector3(clampf(d.y / 420.0, -0.5, 0.5), roundf(k.putar.y / TAU) * TAU + clampf(d.x / 320.0, -0.8, 0.8), 0.0))
 	var v := kolom(10)
-	v.position = Vector2(kiri + k.size.x + 56.0, (h - t) * 0.5)
+	v.position = Vector2(kiri + uk.x + 56.0, (h - t) * 0.5)
 	v.size = Vector2(440, t)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -913,11 +976,17 @@ func _lihat_kartu(x: Dictionary, ada: bool) -> void:
 		v.add_child(tulisan("Belum kamu punya", 19, UI.EMAS, true))
 	var tutup := UI.button("Tutup", UI.KAIN, Vector2(220, 62), 22)
 	tutup.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	tutup.pressed.connect(lapis.queue_free)
+	tutup.pressed.connect(tutup_)
 	v.add_child(tutup)
 	if not Settings.kurangi_gerak:
-		k.scale = Vector2.ONE * 0.86
-		k.create_tween().tween_property(k, "scale", Vector2.ONE, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		gelap.modulate.a = 0.0
+		gelap.create_tween().tween_property(gelap, "modulate:a", 1.0, 0.16)
+		v.modulate.a = 0.0
+		var ke := v.position.x
+		v.position.x = ke + 44.0
+		var tw := v.create_tween().set_parallel(true)
+		tw.tween_property(v, "modulate:a", 1.0, 0.28).set_delay(0.08)
+		tw.tween_property(v, "position:x", ke, 0.45).set_delay(0.08).set_trans(Tween.TRANS_QUINT).set_ease(Tween.EASE_OUT)
 
 ## Komunitas tahap aman: klub universitas fiktif sebagai identitas,
 ## komunitas pemain maksimal 30, papan pengumuman pengurus tersaring
@@ -1137,6 +1206,10 @@ func _buka_layar(harga: int) -> void:
 	_buka.h = h
 	_buka.harga = harga
 	_buka.bisa_lagi = Online.gm or Data.koin >= harga
+	# Bungkus di pajangan yang sama itu juga yang terbang ke tengah layar.
+	if is_instance_valid(_pajangan) and _pajangan.is_visible_in_tree():
+		_buka.asal = Rect2(_pajangan.global_position - global_position + _bungkus_toko.position, _bungkus_toko.size)
+		_pajangan.visible = false
 	_buka.add_to_group("lapis")
 	_buka.set_meta("mundur", _tutup_buka)
 	_buka.tutup.connect(_tutup_buka)
@@ -1152,7 +1225,7 @@ func _tutup_buka(gambar := true) -> void:
 	if not _buka.terbuka:
 		_buka.lewati()
 		return
-	_buka.queue_free()
+	_buka.pergi()
 	_buka = null
 	_data.erase("hasil_daftar")
 	if gambar:
@@ -1193,7 +1266,7 @@ func _putar_gacha(jumlah := 1) -> void:
 		daftar.append(r["data"])
 	_aksi_sibuk = false
 	if daftar.is_empty():
-		_buka.queue_free()
+		_buka.pergi()
 		_buka = null
 		app.toast(Online.pesan_galat(galat))
 		_gambar()
@@ -1205,4 +1278,4 @@ func _putar_gacha(jumlah := 1) -> void:
 		app.toast("Putaran berhenti di tengah: " + Online.pesan_galat(galat))
 	_buka.bisa_lagi = Online.gm or Data.koin >= harga
 	_buka.hasil(_siapkan_hasil(daftar))
-	_gambar()      # koleksi dan sisa pack di belakangnya ikut baru
+	_segarkan_koin()      # koleksi dan sisa pack digambar ulang saat layar ini ditutup, bukan di tengah adegannya

@@ -207,6 +207,7 @@ Batasnya: progres PC dan HP terpisah (belum ada akun). Pemasang tanpa sertifikat
 
 ## Gacha dan menu Online (29 Des 2026)
 - [x] Kartu pemain berpotret, layar gacha, dan buka pack baru
+- [x] Buka pack 3D: disobek dengan jari, gerakan pegas, kartu bisa dimiringkan (belum dirilis)
 - [x] Menu Online, Tim, Toko dengan satu kartu utama; menu kembar dihapus
 - [x] Rilis 1.1.5
 

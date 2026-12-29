@@ -8,11 +8,11 @@ const DAFTAR := {
 	"tendang": 0.0, "geledek": 1.0, "oper": -2.0, "sentuh": -9.0, "kontrol": -6.0, "pantul": -4.0, "tiang": 0.0, "jaring": -1.0, "papan": -3.0,
 	"tepis": 0.0, "tangkap": -2.0, "sapu": -4.0, "jatuh": -3.0, "langkah": -15.0, "decit": -11.0,
 	"peluit": -5.0, "peluit_panjang": -5.0, "sorak": 0.0, "ooh": -2.0, "tepuk": -4.0, "cemooh": -4.0,
-	"kentongan": -6.0, "klik": -9.0, "koin": -6.0, "naik": -5.0,
+	"kentongan": -6.0, "klik": -9.0, "koin": -6.0, "naik": -5.0, "sobek": -5.0, "kartu": -9.0,
 }
 const ORANG := ["sorak", "ooh", "tepuk", "cemooh"]      # suara penonton: tidak punya arah, ikut volume penonton
-const LAYAR := ["klik", "koin", "naik", "kentongan"]
-const SENDIRI := ["klik", "koin", "naik", "langkah"]    # tidak dikirim ke HP teman
+const LAYAR := ["klik", "koin", "naik", "kentongan", "sobek", "kartu"]
+const SENDIRI := ["klik", "koin", "naik", "langkah", "sobek", "kartu"]    # tidak dikirim ke HP teman
 const LATAR := {"latar": "res://assets/suara/latar_1.ogg", "ramai": "res://assets/suara/ramai_1.ogg", "tabuh": "res://assets/musik/tabuh.ogg"}
 const LAGU := ["menu", "tim"]                           # diputar bergantian selama di menu
 const TINGKAT := [0.0, 0.3, 0.6, 1.0]                   # Mati, Kecil, Sedang, Penuh

@@ -124,7 +124,7 @@ var tunggu := false       # sudah di posisi, jangan bergeser untuk selisih kecil
 var arah_ai := Vector3.ZERO
 var pikir_t := 0.0        # giliran berpikir komputer, beda tiap pemain
 const LAJU := 5.3
-const PUTAR_ORANG := 10.0                  # radian per detik
+const PUTAR_ORANG := 8.0                   # radian per detik
 const PUTAR_NPC := 7.0
 const CENGKERAM := 17.0                    # m/s2, percepatan ke samping saat belok
 const HALUS_NIAT := 5.0                   # per detik
@@ -446,7 +446,7 @@ func kiri() -> Vector3:
 ## Putar badan dengan kecepatan putar yang naik turun halus, bukan langsung penuh.
 func _turn_toward(d: Vector3, dt: float, rate: float) -> float:
 	var diff := wrapf(atan2(-d.x, -d.z) - rotation.y, -PI, PI)
-	var want := clampf(diff * (11.0 if _dimainkan or role == 0 else 6.0), -rate, rate)
+	var want := clampf(diff * (9.0 if _dimainkan or role == 0 else 6.0), -rate, rate)
 	_yaw_rate = lerpf(_yaw_rate, want, 1.0 - exp(-dt * (30.0 if _dimainkan or role == 0 else 18.0)))
 	_putar_badan(dt)
 	return diff
@@ -454,6 +454,21 @@ func _turn_toward(d: Vector3, dt: float, rate: float) -> float:
 func _putar_badan(dt: float) -> void:
 	rotation.y = wrapf(rotation.y + _yaw_rate * dt, -PI, PI)
 	facing = Vector3(-sin(rotation.y), 0, -cos(rotation.y))
+
+## Menjaga sambil bergeser pelan boleh sepenuhnya menghadap bola. Makin kencang, pinggul makin terbuka ke arah
+## larinya: orang tidak bisa berlari 4 meter per detik dengan badan membelakangi jalannya.
+func _buka_pinggul(d: Vector3, target: Vector3) -> Vector3:
+	var s := maxf(target.length(), flat_speed())
+	if s < 2.2 or target.length() < 0.5:
+		return d
+	var jalan := target.normalized()
+	var beda := d.signed_angle_to(jalan, Vector3.UP)
+	var batas := lerpf(PI, 1.05, smoothstep(2.2, 3.4, s))
+	if absf(beda) <= batas:
+		return d
+	# lari lurus menjauhi bola: buka ke sisi yang sudah lebih dekat, jangan bolak-balik
+	var sisi := signf(beda) if absf(beda) < 2.7 else signf(facing.signed_angle_to(jalan, Vector3.UP))
+	return jalan.rotated(Vector3.UP, -(sisi if sisi != 0.0 else 1.0) * batas)
 
 ## Putaran yang tersisa diredam, bukan dihentikan seketika.
 func _redam_putar(dt: float) -> void:
@@ -796,13 +811,16 @@ func _physics_process(dt: float) -> void:
 			var d: Vector3 = hadap - global_position
 			d.y = 0
 			if d.length() > 0.15:
-				_turn_toward(d.normalized(), dt, 7.0 if role == 0 else 5.6)
-				_niat_arah = d.normalized()
+				d = d.normalized()
+				if role != 0:
+					d = _buka_pinggul(d, target)
+				_turn_toward(d, dt, 7.0 if role == 0 else 5.6)
+				_niat_arah = d
 			if target.length() > 0.1:
 				target *= lerpf(0.66, 1.0, clampf(target.normalized().dot(facing) * 0.5 + 0.5, 0.0, 1.0))
 		elif want.length() > 0.12 and stun <= 0.0 and not siap:
 			_niat_arah = want.normalized()
-			var lincah := lerpf(PUTAR_ORANG if bawa or _dimainkan else PUTAR_NPC, 6.2, clampf(cur / sprint_speed, 0.0, 1.0))
+			var lincah := lerpf(PUTAR_ORANG if _dimainkan else PUTAR_NPC, 6.2, clampf(cur / sprint_speed, 0.0, 1.0))
 			if not bawa and not _dimainkan:
 				lincah = minf(lincah, CENGKERAM / maxf(cur, 1.0))      # makin kencang, makin lebar beloknya
 			var diff := _turn_toward(want.normalized(), dt, 2.6 if lintas != "" else lincah)

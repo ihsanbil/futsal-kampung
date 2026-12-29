@@ -13,6 +13,7 @@ const KOTAK := 16                          # bingkai per kotak batas
 const BESAR := 4                           # kotak per kotak besar
 const BEDA_JENIS := 1.2                   # kuda-kuda dipilih saat bertahan, badan tegap saat menyerang
 const BEDA_FASE := 9.0                    # pindah ke langkah dengan kaki tumpu yang sama; beda jauh membuat kaki berpapasan di udara
+const BEDA_LEBAR := 14.0                   # kaki yang terbuka jauh melebihi langkah wajar hanya dipilih kalau memang tidak ada yang lain
 const LAJU_REKAM := 4.9                    # di atas ini gerak diputar lebih cepat
 
 static var _siap := false
@@ -26,6 +27,7 @@ static var _c3 := PackedVector4Array()
 static var _c4 := PackedVector4Array()
 static var _jenis := PackedByteArray()     # tiap potongan: 1 = kuda-kuda bertahan
 static var _klip_ke := PackedInt32Array()
+static var _lebar := PackedFloat32Array()    # tiap bingkai: kelebihan bukaan kaki terlebar sepertiga detik ke depan, meter
 static var _akhir := PackedInt32Array()    # tiap bingkai: bingkai terakhir yang masih boleh diputar dari sini
 static var _kb0 := PackedVector4Array()    # batas bawah dan atas ciri 0 dan 1 tiap kotak
 static var _ka0 := PackedVector4Array()
@@ -55,6 +57,14 @@ static func siapkan(a: Animation) -> void:
 	_fase = a.get_meta("fase")
 	_jenis = a.get_meta("jenis")
 	var c: Array = a.get_meta("ciri")
+	var letak: PackedVector4Array = c[3]
+	_lebar.resize(letak.size())
+	for i in letak.size():
+		var lebih := 0.0
+		for j in range(i, mini(i + 10, letak.size())):
+			var k3 := letak[j]
+			lebih = maxf(lebih, Vector2(k3.x - k3.z, k3.y - k3.w).length() - 0.70 - 0.09 * Vector2(_laju[j].x, _laju[j].y).length())
+		_lebar[i] = lebih
 	var isi := []
 	for k in 5:
 		var p: PackedVector4Array = c[k]
@@ -193,7 +203,7 @@ func _cari(v: Vector2, niat: Vector2, yaw: float, putar: float, paksa: bool, sia
 	var hasil := -1
 	if not segar and not paksa and _c0[ini].x < 800.0:
 		# tetap di potongan sekarang kecuali yang lain jelas lebih cocok
-		terbaik = ((_c0[ini] - q0).length_squared() + (_c1[ini] - q1).length_squared() + (_c2[ini] - q2).length_squared()) * 0.6 - 0.2 + (BEDA_JENIS if _jenis[_klip_ke[ini]] != siaga else 0.0)
+		terbaik = ((_c0[ini] - q0).length_squared() + (_c1[ini] - q1).length_squared() + (_c2[ini] - q2).length_squared()) * 0.6 - 0.2 + (BEDA_JENIS if _jenis[_klip_ke[ini]] != siaga else 0.0) + _lebar[ini] * BEDA_LEBAR
 	var fase_ini := _fase[ini]
 	var bobot_fase := 0.0 if segar else BEDA_FASE * smoothstep(0.8, 2.0, v.length())
 	if _fase_tuju >= 0.0:
@@ -229,6 +239,7 @@ func _cari(v: Vector2, niat: Vector2, yaw: float, putar: float, paksa: bool, sia
 				var kl := _klip_ke[i]
 				if _jenis[kl] != siaga:
 					c += BEDA_JENIS
+				c += _lebar[i] * BEDA_LEBAR
 				if diam:
 					c += _selera[kl]
 				if c < terbaik:

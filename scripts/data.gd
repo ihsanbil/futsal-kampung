@@ -773,9 +773,9 @@ static func _rapikan_pemain(p, i: int) -> Dictionary:
 		out["umur"] = _angka(out["umur"], 20, 10, 60)
 	if out.has("wajah"):
 		out["wajah"] = _angka(out["wajah"], i, 0, 1000000)
-	for k in ["marga", "asal", "selebrasi", "kunci"]:
+	for k in ["marga", "asal", "selebrasi", "kunci", "kartu", "tingkat"]:
 		if out.has(k):
-			out[k] = _teks(out[k], "", 32)
+			out[k] = _teks(out[k], "", 40 if k == "kartu" else 32)
 	for k in ["potensi", "harga", "naik", "ganti"]:
 		if out.has(k):
 			out[k] = _angka(out[k], 0, 0, 999999)
@@ -1009,6 +1009,18 @@ func _rapikan_klub(k) -> Dictionary:
 		out.erase("bursa")
 	if out.has("peti") and not out["peti"] is Array:
 		out.erase("peti")
+	# inventori pemain: yang tidak berbentuk pemain dibuang, sisanya dirapikan seperti pemain tim
+	if out.get("inventori") is Array:
+		var orang := (out["inventori"] as Array).filter(func(x) -> bool: return x is Dictionary and x.get("mampu") is Dictionary).slice(0, 120)
+		for i in orang.size():
+			orang[i] = _rapikan_pemain(orang[i], i)
+			if not orang[i].has("posisi"):
+				orang[i]["posisi"] = 4
+			if not orang[i].has("wajah"):
+				orang[i]["wajah"] = i
+		out["inventori"] = orang
+	else:
+		out.erase("inventori")
 	return out
 
 func _rapikan_legenda(x) -> Dictionary:

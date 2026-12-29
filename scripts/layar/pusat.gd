@@ -9,6 +9,7 @@ const KartuPemain = preload("res://scripts/kartu_pemain.gd")
 const BukaKartu = preload("res://scripts/buka_kartu.gd")
 const Pentas = preload("res://scripts/pentas_kartu.gd")
 const Foto = preload("res://scripts/foto_kartu.gd")
+const Inventori = preload("res://scripts/inventori.gd")
 const TAB := ["Pengumuman", "Riwayat", "Kotak hadiah", "Misi online", "Turnamen online", "Profil", "Event", "Gacha", "Komunitas"]
 const BAGIAN := [[0, 6, 4], [2, 3, 7], [5, 1, 8]]      # kabar; hadiah; pemain
 const TAB_IKON := ["lonceng", "riwayat", "hadiah", "bintang", "piala", "akun", "kalender", "gacha", "teman"]
@@ -98,6 +99,10 @@ func _muat() -> void:
 		_data = {"galat": Online.pesan_galat(String(r.get("error", "")))}
 	else:
 		_data = r.get("data", {})
+		if _kini == 7 and _data.get("gacha") is Dictionary:
+			var masuk := Inventori.selaras(_data.get("koleksi", []), _data["gacha"].get("isi", []))
+			if masuk > 0:
+				app.toast("%d pemain dari kartumu masuk Tim saya" % masuk)
 		if _kini == 7 and _data.has("saldoKoin"):
 			# Saldo server yang benar: koin lokal bisa tertinggal dari
 			# belanja perangkat lain, tombol gacha jangan menipu.
@@ -703,37 +708,8 @@ func _aksi_event(id_e: String, sudah_ikut: bool) -> void:
 		if bool(r.get("ok", false)):
 			_muat()
 
-## Lengkapi data card. Item server baru sudah lengkap; item lama tanpa
-## rating tetap tampil sebagai card fiktif yang sama tiap dibuka.
 static func _data_kartu(item: Dictionary) -> Dictionary:
-	var d := item.duplicate(true)
-	var tingkat := String(d.get("tingkat", "biasa"))
-	var benih := Foto.benih(String(d.get("id", d.get("nama", "kartu"))))
-	if int(d.get("rating", 0)) <= 0:
-		d["rating"] = {"legenda": 90, "epik": 83, "langka": 75}.get(tingkat, 66) + benih % 5
-	if String(d.get("posisi", "")) not in ["GK", "FIXO", "ALA", "PIVO"]:
-		d["posisi"] = ["ALA", "PIVO", "FIXO", "GK"][benih % 4]
-	if String(d.get("negara", "")) == "":
-		var negara: Array = [["Arunika", "ARU"], ["Samudra", "SAM"], ["Kirana", "KIR"],
-			["Teja", "TEJ"], ["Wira", "WIR"], ["Larik", "LAR"]][benih % 6]
-		d["negara"] = negara[0]
-		d["kodeNegara"] = negara[1]
-	if String(d.get("klub", "")) == "":
-		d["klub"] = ["Kampung United", "Gang Emas", "Bintang Pasar", "Elang Gang",
-			"Banteng Kota", "Samudra FC"][benih % 6]
-	if String(d.get("gaya", "")) == "":
-		d["gaya"] = ["Pekerja Keras", "Gocek Kampung", "Lari Sayap", "Pemburu Gol"][benih % 4]
-	var st: Dictionary = d.get("statistik", {})
-	if st.is_empty():
-		var r := int(d["rating"])
-		var geser: Array = {"GK": [-24, -44, -4, -18, 8, 2], "FIXO": [-8, -14, 2, -6, 8, 6],
-			"ALA": [6, -4, 4, 6, -18, -6], "PIVO": [2, 8, -4, 4, -26, 0]}[String(d["posisi"])]
-		var kunci := ["lari", "tembak", "oper", "gocek", "jaga", "fisik"]
-		st = {}
-		for i in kunci.size():
-			st[kunci[i]] = clampi(r + int(geser[i]) + (benih >> (i * 2)) % 5 - 2, 30, 99)
-		d["statistik"] = st
-	return d
+	return Inventori.lengkapi(item)
 
 var _buka: BukaKartu
 var _pajangan: Pentas
@@ -807,7 +783,7 @@ func _gacha() -> void:
 		satu.add_child(tulisan("%s %d%%" % [KartuPemain.NAMA[t], int(peluang.get(t, 0))], 16, UI.SAMAR))
 		p.add_child(satu)
 	v.add_child(p)
-	v.add_child(paragraf("Kartu dobel kembali %d koin. Kartu hanya koleksi, tidak menambah kekuatan timmu." % int(harga * 0.2), 15, UI.SAMAR))
+	v.add_child(paragraf("Pemain yang kamu dapat langsung masuk Tim saya dan bisa dimainkan. Kartu dobel kembali %d koin." % int(harga * 0.2), 15, UI.SAMAR))
 
 	if not semua.is_empty():
 		_judul_bagian("Koleksi", "gacha", UI.KAIN)
@@ -974,6 +950,14 @@ func _lihat_kartu(x: Dictionary, ada: bool, dari: Control = null) -> void:
 			v.add_child(b)
 	if not ada:
 		v.add_child(tulisan("Belum kamu punya", 19, UI.EMAS, true))
+	else:
+		var letak := Inventori.letak(Foto.kunci(x))
+		if letak != "":
+			v.add_child(tulisan("Ada di skuadmu" if letak == "tim" else "Ada di inventorimu", 19, UI.DAUN, true))
+			var atur := UI.button("Lihat di Tim saya", UI.KUNYIT, Vector2(260, 62), 22)
+			atur.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			atur.pressed.connect(_ke_tim.bind(Foto.kunci(x)))
+			v.add_child(atur)
 	var tutup := UI.button("Tutup", UI.KAIN, Vector2(220, 62), 22)
 	tutup.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	tutup.pressed.connect(tutup_)
@@ -1198,7 +1182,8 @@ func _aksi_komunitas(aksi: String, id_kom: String, isi := "") -> void:
 
 
 func _siapkan_hasil(daftar: Array) -> Array:
-	return daftar.map(func(x: Dictionary) -> Dictionary: return {"item": _data_kartu(x.get("item", {})), "duplikat": bool(x.get("duplikat", false)), "kembaliKoin": int(x.get("kembaliKoin", 0))})
+	return daftar.map(func(x: Dictionary) -> Dictionary: return {"item": _data_kartu(x.get("item", {})), "duplikat": bool(x.get("duplikat", false)), "kembaliKoin": int(x.get("kembaliKoin", 0)),
+		"letak": String(x.get("letak", "tim"))})
 
 func _buka_layar(harga: int) -> void:
 	_buka = BukaKartu.new()
@@ -1213,10 +1198,19 @@ func _buka_layar(harga: int) -> void:
 	_buka.add_to_group("lapis")
 	_buka.set_meta("mundur", _tutup_buka)
 	_buka.tutup.connect(_tutup_buka)
+	_buka.atur_tim.connect(func() -> void:      # yang terpilih: pemain baru dengan nilai tertinggi
+		var baru: Array = _buka.daftar.filter(func(x: Dictionary) -> bool: return Inventori.letak(Foto.kunci(x["item"])) != "" and not bool(x["duplikat"]))
+		baru.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["item"]["rating"]) > int(b["item"]["rating"]))
+		_ke_tim(Foto.kunci(baru[0]["item"]) if not baru.is_empty() else ""))
 	_buka.lagi.connect(func() -> void:
 		_tutup_buka(false)
 		_putar_gacha(1))
 	add_child(_buka)
+
+func _ke_tim(id: String) -> void:
+	_data.erase("hasil_daftar")
+	app.LAYAR["tim"].pilih_kartu(id)
+	app.show_screen("tim")
 
 ## Selagi server masih mengundi, tombol kembali tidak menutup: koinnya sudah terpakai dan kartunya sedang datang.
 func _tutup_buka(gambar := true) -> void:
@@ -1263,6 +1257,9 @@ func _putar_gacha(jumlah := 1) -> void:
 			Data.koin = Data.koin - harga + int(r["data"].get("kembaliKoin", 0))
 		_data["pity"] = int(r["data"].get("pity", 0))
 		_data["koleksi"] = r["data"].get("koleksi", [])
+		var item = r["data"].get("item", {})
+		if item is Dictionary and not bool(r["data"].get("duplikat", false)):
+			r["data"]["letak"] = Inventori.terima(item)
 		daftar.append(r["data"])
 	_aksi_sibuk = false
 	if daftar.is_empty():

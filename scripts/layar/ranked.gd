@@ -4,6 +4,7 @@ extends "res://scripts/layar/dasar.gd"
 ## poin, dan papan peringkat terpisah PC dan HP. Seru-seruan tetap
 ## santai di Main Bareng. Keadaannya di app._ranked.
 
+const Skuad = preload("res://scripts/skuad.gd")
 const ATAS := 104.0
 ## Batas poin tiap tingkat, sama dengan tingkatRanked di server.
 const TINGKAT := [["Gang", 0], ["Kampung", 1050], ["Kecamatan", 1200], ["Kota", 1400], ["Nusantara", 1600]]
@@ -352,63 +353,65 @@ func _baris(d: Dictionary, lebar: float, tinggi := 66.0) -> Control:
 
 # ------------------------------------------------------------------ lobi ranked
 ## Lobi sesudah berpasangan: saling lawan, Arena nasional, poin
-## +25/-20/+5. Tidak ada pilihan cara main atau lapangan seperti
+## +25/-20/+5. Dua pemain menekan SIAP, laga mulai sendiri begitu
+## dua duanya siap. Tidak ada pilihan cara main atau lapangan seperti
 ## Main Bareng, dan lawan selalu sesama platform dari server.
-func _lobi(tuan: bool) -> void:
+func _lobi(_tuan: bool) -> void:
 	var teman: bool = Mabar.ada_teman()
 	var lawan: Dictionary = app._mabar.get("lawan", {})
 	var lawan_nama := String(lawan.get("username", Mabar.lawan_username))
 	var lawan_plat := String(lawan.get("platform", Mabar.lawan_platform))
 	var lb := minf(520.0, (w - TEPI * 2.0 - 130.0) * 0.5)
 	var ta := maxf(180.0, h - 404.0)      # sisa untuk strip info dan chat ruang
-	var tim: Array = [Data.tim_laga(Data.tim), Mabar.teman_tim if tuan else {}]
+	var tim: Array = [Data.tim_laga(Data.tim), Mabar.teman_tim]
 	for s in 2:
-		var rect := Rect2(TEPI if s == 0 else w - TEPI - lb, 104, lb, ta)
-		var v := panel(rect, ["Kamu", "Lawanmu"][s],
-			{"tepi": UI.EMAS if s == 0 else UI.CABAI, "tebal": 2.0}, 8)
-		var ada: bool = s == 0 or (tuan and teman)
-		if ada:
-			var a := baris(14)
-			a.size_flags_vertical = Control.SIZE_EXPAND_FILL
-			var lg: Control = app._logo(tim[s], minf(110, ta * 0.42))
-			lg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			a.add_child(lg)
-			var k := kolom(4)
-			k.alignment = BoxContainer.ALIGNMENT_CENTER
-			var n := tulisan(String(tim[s].get("nama", "")).to_upper(), 27, UI.KAIN, true)
-			k.add_child(n)
-			pas(n, lb - 190.0)
-			if s == 1 and lawan_nama != "":
-				var pb := baris(6)
-				if Online.ikon_platform(lawan_plat) != "":
-					pb.add_child(UI.icon(Online.ikon_platform(lawan_plat), 24, UI.KAIN))
-				pb.add_child(tulisan("%s main di %s" % [lawan_nama,
-					Online.nama_platform(lawan_plat)], 17, UI.SAMAR))
-				k.add_child(pb)
-			k.add_child(tulisan("Siap", 19, UI.DAUN))
-			a.add_child(k)
-			v.add_child(a)
-		else:
+		var siap: bool = Mabar.siap_saya if s == 0 else Mabar.siap_lawan
+		var warna: Color = UI.DAUN if siap else [UI.EMAS, UI.CABAI][s]
+		var v := panel(Rect2(TEPI if s == 0 else w - TEPI - lb, 104, lb, ta), ["Kamu", "Lawanmu"][s],
+			{"tepi": warna, "tebal": 2.0}, 8)
+		if s == 1 and not teman:
 			v.add_child(sela())
 			var ling := _lingkaran(UI.CABAI, "wifi", 92.0)
 			ling.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			v.add_child(ling)
-			var l := tulisan(("Sudah masuk. Tunggu tuan rumah menekan MAIN." if teman
-				else "Menyambung ke lawanmu...") if not tuan
-				else "Menunggu lawanmu masuk...", 20, UI.DAUN if teman else UI.KAIN)
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			v.add_child(l)
-			if lawan_nama != "":
-				var l2 := tulisan("%s main di %s" % [lawan_nama,
-					Online.nama_platform(lawan_plat)], 17, UI.SAMAR)
-				l2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-				v.add_child(l2)
+			for t in [["Lawan ketemu, sedang masuk...", 20, UI.KAIN], [_main_di(lawan_nama, lawan_plat), 17, UI.SAMAR]]:
+				if t[0] != "":
+					var l := tulisan(t[0], t[1], t[2])
+					l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+					v.add_child(l)
 			v.add_child(sela())
+			continue
+		var a := baris(14)
+		a.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var lg: Control = app._logo(tim[s], minf(110, ta * 0.42)) if not tim[s].is_empty() \
+			else _lingkaran(UI.CABAI, "akun", 92.0)
+		lg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		a.add_child(lg)
+		var k := kolom(4)
+		k.alignment = BoxContainer.ALIGNMENT_CENTER
+		var n := tulisan(String(tim[s].get("nama", lawan_nama)).to_upper(), 27, UI.KAIN, true)
+		k.add_child(n)
+		pas(n, lb - 190.0)
+		var pb := baris(6)
+		var plat: String = Online.platform() if s == 0 else lawan_plat
+		if Online.ikon_platform(plat) != "":
+			pb.add_child(UI.icon(Online.ikon_platform(plat), 24, UI.KAIN))
+		pb.add_child(tulisan(_main_di(Online.username if s == 0 else lawan_nama, plat), 17, UI.SAMAR))
+		k.add_child(pb)
+		if tim[s].has("pemain") and (tim[s]["pemain"] as Array).slice(0, 5).all(func(p: Dictionary) -> bool: return p.has("mampu")):
+			k.add_child(tulisan("Nilai tim %d" % Skuad.rata(tim[s]), 17, UI.KUNYIT))
+		var st := baris(8)
+		if siap:
+			st.add_child(UI.icon("cek", 24, UI.DAUN))
+		st.add_child(tulisan("Siap" if siap else "Belum siap", 21, UI.DAUN if siap else UI.SAMAR, siap))
+		k.add_child(st)
+		a.add_child(k)
+		v.add_child(a)
 	var vs := tulisan("VS", 46, UI.KAIN, true)
 	vs.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	taruh(vs, Vector2(w * 0.5 - 60, 104 + ta * 0.5 - 34), Vector2(120, 60))
 	var y := 104.0 + ta + 14.0
-	var info := panel(Rect2(TEPI, y, w - TEPI * 2.0 - (316.0 if tuan else 0.0), 82.0), "", {}, 6)
+	var info := panel(Rect2(TEPI, y, w - TEPI * 2.0 - 316.0, 82.0), "", {}, 6)
 	info.alignment = BoxContainer.ALIGNMENT_CENTER
 	var ib := baris(12)
 	ib.add_child(_lingkaran(UI.EMAS, "tangga", 48.0))
@@ -419,13 +422,27 @@ func _lobi(tuan: bool) -> void:
 		16, UI.SAMAR))
 	ib.add_child(iv)
 	info.add_child(ib)
-	if tuan:
-		var go := utama("MAIN", "", app._mulai_mabar,
-			Rect2(w - TEPI - 300.0, y + (82.0 - 76.0) * 0.5, 300, 76))
-		go.disabled = not teman
-		if not teman:
-			go.modulate.a = 0.45
+	var go := utama("Siap" if not Mabar.siap_saya else ("Mulai" if Mabar.siap_lawan else "Kamu siap"),
+		"" if not teman else ("Laga mulai kalau dua duanya siap" if not Mabar.siap_saya
+			else ("Memuat lapangan..." if Mabar.siap_lawan else "Menunggu lawanmu")),
+		Mabar.nyatakan_siap, Rect2(w - TEPI - 300.0, y + 3.0, 300, 76))
+	go.disabled = not teman or Mabar.siap_saya
+	if not teman:
+		go.modulate.a = 0.45
+		app._mabar["fokus_siap"] = false
+	elif not go.disabled and not bool(app._mabar.get("fokus_siap", false)):
+		# Stik dan papan ketik: begitu lawan masuk, pilihan pindah ke SIAP
+		# sekali saja, supaya yang sedang mengetik chat tidak terganggu.
+		app._mabar["fokus_siap"] = true
+		if Pad.aktif or Pad.papan:
+			go.focus_mode = Control.FOCUS_ALL
+			go.grab_focus.call_deferred()
 	_chat_ruang(Rect2(TEPI, y + 96.0, w - TEPI * 2.0, h - y - 96.0 - 40.0))
+
+static func _main_di(nama: String, plat: String) -> String:
+	if nama == "" or Online.nama_platform(plat) == "":
+		return nama
+	return "%s main di %s" % [nama, Online.nama_platform(plat)]
 
 ## Chat ruang ranked: saringan server sama dengan chat global.
 func _chat_ruang(rect: Rect2) -> void:

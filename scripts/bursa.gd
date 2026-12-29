@@ -103,7 +103,7 @@ static func tumbuh(p: Dictionary, nilai: float) -> bool:
 # ------------------------------------------------------------------ beli dan tawar
 static func alasan_tidak_beli(h: int) -> String:
 	if Data.tim["pemain"].size() >= MAKS_SKUAD:
-		return "Skuad penuh, paling banyak %d pemain" % MAKS_SKUAD
+		return "Skuad penuh. Simpan satu pemain di inventori lewat Tim saya."
 	return "Koin kurang %d" % (h - Data.koin) if Data.koin < h else ""
 
 static func beli(o: Dictionary, h: int) -> bool:
@@ -173,6 +173,8 @@ static func tawar(o: Dictionary, asal: int, angka: int) -> String:
 # ------------------------------------------------------------------ jual dan incaran
 static func alasan_tidak_jual(i: int) -> String:
 	var d: Array = Data.tim["pemain"]
+	if String(d[i].get("kartu", "")) != "":
+		return "Pemain dari kartu tidak bisa dijual. Simpan di inventori lewat Tim saya."
 	if d.size() <= MIN_SKUAD:
 		return "Skuad tinggal %d, tidak bisa dijual lagi" % MIN_SKUAD
 	if peran(d[i]) == 0 and d.filter(func(p: Dictionary) -> bool: return peran(p) == 0).size() <= 1:

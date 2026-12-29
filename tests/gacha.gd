@@ -146,7 +146,7 @@ func _ready() -> void:
 		_cek(_ada(layar, t), "peluang tidak tampil: " + t)
 	_cek(_ada(layar, "3 dari 10 kartu"), "progres koleksi tidak tampil")
 	_cek(_ada(layar, "Kartu Pahlawan"), "judul seri pahlawan tidak tampil")
-	_cek(_ada(layar, "tidak menambah kekuatan"), "keterangan kartu hanya koleksi hilang")
+	_cek(_ada(layar, "langsung masuk Tim saya"), "keterangan pemain masuk tim hilang")
 	_cek(_tulisan(layar).filter(func(t) -> bool: return String(t) in ["1290", "1.290"]).size() == 1, "koin tampil lebih dari sekali")
 	await _foto("gacha")
 
@@ -199,7 +199,8 @@ func _ready() -> void:
 	_cek(buka.terbuka and l["detik"] <= 3.2, "adegan satu kartu lebih dari 3,2 detik: %.2f" % l["detik"])
 	buka.set_process(true)
 	_cek(buka.kartu[0].terbuka, "kartunya masih tertutup")
-	_cek(_ada(layar, "Kartu baru untuk koleksimu"), "hasil satu kartu tidak tampil")
+	_cek(_ada(layar, "Masuk skuadmu"), "hasil satu kartu tidak tampil")
+	_cek(_tombol(layar, "Atur tim") != null and _tombol(layar, "Atur tim").visible, "tombol Atur tim tidak tampil")
 	await get_tree().create_timer(0.6).timeout
 	await _foto("gacha-satu")
 	# Kartunya miring mengikuti jari lalu kembali tegak.
@@ -235,7 +236,7 @@ func _ready() -> void:
 	_cek(buka.terbuka and l["detik"] <= 0.5, "ketukan tidak melompat ke hasil")
 	_jalankan(buka, 1.2, false)
 	buka.set_process(true)
-	_cek(_ada(layar, "8 kartu baru, 40 koin kembali"), "ringkasan sepuluh kartu salah")
+	_cek(_ada(layar, "8 pemain baru, 40 koin kembali"), "ringkasan sepuluh kartu salah")
 	_cek(buka.kartu.size() == 10 and buka.kartu.all(func(k) -> bool: return k.terbuka and k.sudut.length() < 0.03 and k.letak.distance_to(k.tuju) < 0.03), "masih ada kartu tertutup atau belum di tempatnya")
 	await get_tree().create_timer(0.5).timeout
 	await _foto("gacha-sepuluh")

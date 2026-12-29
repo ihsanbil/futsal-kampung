@@ -2386,15 +2386,19 @@ export async function createApp(overrides = {}) {
           rankedReports.get(room.code)?.bisaPutus.add(side.accountId);
         clearTimeout(authTimer);
         batalKedaluwarsa = jadwalTutupKedaluwarsa(s.expiresAt);
+        // Tamu baru dikabari "paired" kalau tuan rumahnya benar benar
+        // tersambung. Dari antrean, tamu masuk ruang lebih dulu; game
+        // sampai 1.1.5 mengirim timnya sekali begitu mendengar paired,
+        // dan kiriman itu hilang kalau tuan rumah belum ada: lobi macet.
         const lawanHello = room.host === side ? room.guest : room.host;
+        const lawanAda = !!(lawanHello?.conn && !lawanHello.conn.closed);
+        const siapPasangan = side === room.host ? !!room.guest : lawanAda;
         conn.sendText(JSON.stringify({ type: "hello", mode: room.mode || "seru", role: room.host === side ? "host" : "guest",
-          paired: !!room.guest,
+          paired: siapPasangan,
           saya: { username: side.username, platform: side.platform },
           lawan: lawanHello ? { username: lawanHello.username || "", platform: platformSah(lawanHello.platform) } : null }));
-        if (room.guest) conn.sendText(JSON.stringify(pairedMsg(room, side)));
-        const pHello = peer();
-        if (room.guest && pHello?.conn && !pHello.conn.closed)
-          pHello.conn.sendText(JSON.stringify(pairedMsg(room, pHello)));
+        if (siapPasangan) conn.sendText(JSON.stringify(pairedMsg(room, side)));
+        if (lawanAda) lawanHello.conn.sendText(JSON.stringify(pairedMsg(room, lawanHello)));
         return;
       }
       if (msg.type === "ping") return conn.sendText(JSON.stringify({ type: "pong" }));

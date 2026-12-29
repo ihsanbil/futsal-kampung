@@ -4,6 +4,7 @@ extends Control
 
 signal lagi
 signal tutup
+signal atur_tim
 
 const UI = preload("res://scripts/ui.gd")
 const Dasar = preload("res://scripts/layar/dasar.gd")
@@ -34,6 +35,7 @@ var _kilat: ColorRect
 var _kata: Label
 var _label: Control
 var _kaki: Control
+var _tombol_tim: Button
 var _slot: Array[Rect2] = []
 var _naskah := []                 # [saat, yang dikerjakan], urut waktu
 var _t := 0.0
@@ -403,9 +405,11 @@ func _selesai() -> void:
 		if kartu.size() > 1:
 			_tanda(i, dobel, int(daftar[i].get("kembaliKoin", 0)))
 	if kartu.size() == 1:
-		_kata.text = "Kartu baru untuk koleksimu" if baru == 1 else "Sudah punya, %d koin kembali" % kembali
+		_kata.text = "Sudah punya, %d koin kembali" % kembali if baru == 0 \
+			else {"tim": "Masuk skuadmu", "inventori": "Masuk inventorimu"}.get(String(daftar[0].get("letak", "tim")), "Masuk koleksimu")
 	else:
-		_kata.text = "%d kartu baru" % baru + (", %d koin kembali dari yang dobel" % kembali if kembali > 0 else "")
+		_kata.text = "%d pemain baru" % baru + (", %d koin kembali dari yang dobel" % kembali if kembali > 0 else "")
+	_tombol_tim.visible = daftar.any(func(x: Dictionary) -> bool: return not bool(x["duplikat"]) and String(x.get("letak", "tim")) != "")
 	if _terbaik() >= 2:
 		Suara.main("sorak", 0.5)
 	_kaki.visible = true
@@ -458,15 +462,17 @@ func _buat_kaki() -> void:
 	_kaki.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_kaki)
 	var b := Dasar.baris(14)
-	b.size = Vector2(620, 66)
-	b.position = Vector2(w * 0.5 - 310.0, h - 100.0)
+	b.size = Vector2(minf(w - 40.0, 840.0), 66)
+	b.position = Vector2((w - b.size.x) * 0.5, h - 100.0)
 	_kaki.add_child(b)
-	var a := tombol_koin("Buka lagi", harga, UI.CABAI if bisa_lagi else UI.REDUP, Vector2(300, 66))
+	var a := tombol_koin("Buka lagi", harga, UI.CABAI if bisa_lagi else UI.REDUP, Vector2(240, 66))
 	a.disabled = not bisa_lagi
 	a.pressed.connect(func() -> void: lagi.emit())
-	var c := UI.button("Selesai", UI.KAIN, Vector2(300, 66), 23)
+	_tombol_tim = UI.button("Atur tim", UI.KUNYIT, Vector2(200, 66), 23)
+	_tombol_tim.pressed.connect(func() -> void: atur_tim.emit())
+	var c := UI.button("Selesai", UI.KAIN, Vector2(200, 66), 23)
 	c.pressed.connect(func() -> void: tutup.emit())
-	for x in [a, c]:
+	for x in [a, _tombol_tim, c]:
 		x.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_child(x)
 

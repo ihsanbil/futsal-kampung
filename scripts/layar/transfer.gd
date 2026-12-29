@@ -200,7 +200,11 @@ func _baris(o: Dictionary, r: Rect2) -> void:
 	n.position = Vector2(lb * 0.5, 10)
 	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(n)
-	var k: Control = UI.coin_row(_harga(o), 22, UI.EMAS if _harga(o) <= Data.koin or o.has("milik") else UI.SAMAR)
+	var k: Control
+	if o.has("milik") and String(p.get("kartu", "")) != "":
+		k = tulisan("Pemain kartu", 17, UI.SAMAR)      # tidak bisa dijual, jadi tanpa harga
+	else:
+		k = UI.coin_row(_harga(o), 22, UI.EMAS if _harga(o) <= Data.koin or o.has("milik") else UI.SAMAR)
 	k.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(k)
 	k.position = Vector2(lb - 122, 22)

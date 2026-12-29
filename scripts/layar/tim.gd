@@ -8,6 +8,8 @@ const Taktik = preload("res://scripts/taktik.gd")
 const PapanTaktik = preload("res://scripts/papan_taktik.gd")
 const Pemain = preload("res://scripts/player.gd")
 const Enam = preload("res://scripts/layar/enam.gd")
+const Inventori = preload("res://scripts/inventori.gd")
+const KartuPemain = preload("res://scripts/kartu_pemain.gd")
 const MOTIF := preload("res://shaders/motif.gdshader")
 const Cetak = preload("res://scripts/cetak.gd")
 const TAB := ["Logo & nama", "Seragam", "Pemain", "Latih", "Jurus", "Gocekan", "Taktik"]
@@ -18,6 +20,15 @@ static var _kit := 0            # 0 kandang, 1 tandang, 2 kiper
 static var _bagian := "utama"
 static var _dekat := false
 static var _isyarat := "depan"
+static var _inv := -1           # pemain inventori yang sedang dipilih, -1: pemain skuad
+static var _cari_kartu := ""    # id kartu yang diminta layar lain untuk dipilih
+static var _tanya_server := ""  # akun yang kartunya sudah diselaraskan
+
+## Dipanggil layar gacha: buka tab Pemain dengan kartu ini terpilih.
+static func pilih_kartu(id: String) -> void:
+	_kini = 2
+	_inv = -1
+	_cari_kartu = id
 
 func isi() -> void:
 	kepala("Tim saya", String(Data.tim["nama"]))
@@ -355,40 +366,153 @@ func _warna(tempat: Dictionary, kunci: String, kini := "") -> GridContainer:
 
 # ------------------------------------------------------------------ pemain
 func _tab_pemain() -> void:
+	_selaras_kartu()
 	var tl := Data.tim_laga(Data.tim)
 	var d: Array = Data.tim["pemain"]
+	var inv: Array = Inventori.daftar()
+	if _cari_kartu != "":
+		for a in [d, inv]:
+			for i in a.size():
+				if String(a[i].get("kartu", "")) == _cari_kartu:
+					_inv = i if a == inv else -1
+					app._orang = i if a == d else app._orang
+		_cari_kartu = ""
 	app._orang = clampi(app._orang, 0, d.size() - 1)
+	_inv = clampi(_inv, -1, inv.size() - 1)
 	var v := panel(Rect2(TEPI, 150, 420, h - 150 - 24), "", {}, 6)
-	var nama_tim := UI.button("Nama tim", Color.WHITE, Vector2(0, 50), 19)
-	nama_tim.pressed.connect(func() -> void:
-		_kini = 0
-		ulang())
-	v.add_child(nama_tim)
+	var atas := baris(8)
+	for it in [["Nama tim", func() -> void:
+			_kini = 0
+			ulang()], ["Pilihkan terbaik", _pilihkan]]:
+		var t := UI.button(it[0], Color.WHITE, Vector2(0, 50), 18)
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t.pressed.connect(it[1])
+		atas.add_child(t)
+	v.add_child(atas)
 	var gulir := ScrollContainer.new()
 	gulir.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	gulir.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	gulir.follow_focus = true
 	v.add_child(gulir)
 	var k := kolom(6)
 	k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gulir.add_child(k)
+	var terpilih: Control
 	for i in d.size():
 		if i == 0 or i == 5:
 			_anak(k, "Inti" if i == 0 else "Cadangan")
-		k.add_child(_baris_orang(tl, i, i == app._orang))
-	gulir.ready.connect(func() -> void: gulir.set_deferred("scroll_vertical", maxi(0, app._orang * 62 - 170)))
-	_rinci(Rect2(w - TEPI - 380, 150, 380, h - 150 - 118), d[app._orang], mini(app._orang, 99))
-	utama("Ubah penampilan", "", func() -> void: app.show_screen("orang"), Rect2(w - TEPI - 380, h - 98, 380, 74))
-	_model(app._orang, TEPI + 420, w - TEPI - 380, tl)
+		var b := _baris_orang(d[i], i if i < 5 else int(d[i]["posisi"]), _inv < 0 and i == app._orang, func() -> void:
+			_inv = -1
+			app._orang = i
+			ulang())
+		_muka(b, tl, i)
+		k.add_child(b)
+		if _inv < 0 and i == app._orang:
+			terpilih = b
+	_anak(k, "Inventori, %d pemain" % inv.size())
+	if inv.is_empty():
+		k.add_child(paragraf("Kosong. Pemain dari Kartu Pahlawan masuk ke sini kalau skuadmu penuh.", 15))
+	var tunggu := []      # wajah baris inventori baru dipotret saat terlihat
+	for i in inv.size():
+		var b := _baris_orang(inv[i], int(inv[i]["posisi"]), i == _inv, func() -> void:
+			_inv = i
+			ulang())
+		k.add_child(b)
+		tunggu.append([b, inv[i]])
+		if i == _inv:
+			terpilih = b
+	var isi_muka := func() -> void:
+		for t in tunggu.duplicate():
+			if gulir.get_global_rect().intersects(t[0].get_global_rect()):
+				tunggu.erase(t)
+				_muka(t[0], _tim_dengan(t[1]), _tempat_dengan(t[1]))
+	gulir.get_v_scroll_bar().value_changed.connect(func(_x: float) -> void: isi_muka.call())
+	_gulirkan(gulir, terpilih, isi_muka)
+	var orang: Dictionary = d[app._orang] if _inv < 0 else inv[_inv]
+	_rinci(Rect2(w - TEPI - 380, 150, 380, h - 150 - 118), orang, app._orang if _inv < 0 else 99)
+	if _inv < 0:
+		utama("Ubah penampilan", "", func() -> void: app.show_screen("orang"), Rect2(w - TEPI - 380, h - 98, 380, 74))
+		_model(app._orang, TEPI + 420, w - TEPI - 380, tl)
+	else:
+		utama("Jadikan inti", "", _masukkan.bind(true), Rect2(w - TEPI - 380, h - 98, 380, 74))
+		_model(_tempat_dengan(orang), TEPI + 420, w - TEPI - 380, _tim_dengan(orang))
 
-func _baris_orang(tl: Dictionary, i: int, kini: bool) -> Button:
-	var p: Dictionary = Data.tim["pemain"][i]
-	var peran: int = i if i < 5 else int(p["posisi"])
-	var b := _kotak_pilih(kini, Vector2(376, 58), func() -> void:
-		app._orang = i
-		ulang())
+## Daftar menggulir ke orang yang terpilih begitu tata letaknya jadi.
+func _gulirkan(gulir: ScrollContainer, ke: Control, sesudah: Callable) -> void:
+	if not is_inside_tree():
+		await tree_entered
+	for i in 4:
+		await get_tree().process_frame
+		if not is_instance_valid(gulir) or not is_instance_valid(ke) or not is_inside_tree():
+			return
+		gulir.scroll_vertical = maxi(0, int(ke.position.y) - 170)
+	sesudah.call()
+
+## Timmu dengan orang ini di dalamnya, untuk memotret dan memajang pemain inventori.
+func _tim_dengan(p: Dictionary) -> Dictionary:
+	var t: Dictionary = Data.tim.duplicate()
+	t["pemain"] = (Data.tim["pemain"] as Array).duplicate()
+	t["pemain"][_tempat_dengan(p)] = p
+	return Data.tim_laga(t)
+
+static func _tempat_dengan(p: Dictionary) -> int:
+	return 0 if int(p.get("posisi", 4)) == 0 else 4
+
+## Kartu yang sudah dimiliki sebelum pembaruan ini ikut masuk, sekali per akun.
+func _selaras_kartu() -> void:
+	if app.mode != "online" or not Online.sudah_masuk() or _tanya_server == Online.username:
+		return
+	_tanya_server = Online.username
+	var n := await Inventori.segarkan()
+	if n > 0 and is_instance_valid(self) and is_inside_tree() and _kini == 2:
+		ulang()
+		app.toast("%d pemain dari kartumu masuk Tim saya" % n)
+
+func _pilihkan() -> void:
+	var n := Inventori.terbaik()
+	_inv = -1
+	app._orang = 0
+	Suara.main("naik", 0.8)
+	ulang()
+	app.toast("Skuadmu sudah yang terbaik" if n == 0 else "%d pemain inti diganti yang lebih bagus" % n)
+
+func _masukkan(inti: bool) -> void:
+	var p: Dictionary = Inventori.daftar()[_inv]
+	var lama: Dictionary = Data.tim["pemain"][Inventori.tempat_inti(p)]
+	var keluar := Inventori.masukkan(_inv, inti)
+	_pilih_orang(p)
+	Suara.main("naik", 0.8)
+	ulang()
+	var kabar := "%s jadi inti, %s ke cadangan" % [p["nama"], lama["nama"]] if inti else "%s masuk cadangan" % p["nama"]
+	if not keluar.is_empty():
+		kabar = "%s %s, %s ke inventori" % [p["nama"], "jadi inti" if inti else "masuk cadangan", keluar["nama"]]
+	app.toast(kabar)
+
+func _pilih_orang(p: Dictionary) -> void:
+	_inv = -1
+	for a in [Data.tim["pemain"], Inventori.daftar()]:
+		for i in a.size():
+			if is_same(a[i], p):
+				if is_same(a, Data.tim["pemain"]):
+					app._orang = i
+				else:
+					_inv = i
+
+func _muka(b: Control, tl: Dictionary, i: int) -> void:
 	var f: Control = app._wajah(tl, i, 50)
 	f.position = Vector2(6, 4)
+	f.size = Vector2(50, 50)
 	b.add_child(f)
+
+func _baris_orang(p: Dictionary, peran: int, kini: bool, tekan: Callable) -> Button:
+	var b := _kotak_pilih(kini, Vector2(376, 58), tekan)
+	if String(p.get("kartu", "")) != "":      # pita warna tingkat kartunya
+		var pita := Panel.new()
+		pita.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pita.position = Vector2(366, 10)
+		pita.size = Vector2(5, 38)
+		pita.add_theme_stylebox_override("panel", UI.style(KartuPemain.RUPA.get(String(p.get("tingkat", "biasa")), KartuPemain.RUPA["biasa"])[4], 2, 0))
+		b.add_child(pita)
 	for it in [[str(int(p["nomor"])), 62, 22, UI.SAMAR, true, 15], [p["nama"], 98, 20, UI.KAIN, false, 8], [Skuad.PERAN[peran], 98, 14, UI.SAMAR, false, 32], [str(Skuad.nilai(p, peran)), 326, 25, UI.KUNYIT, true, 12]]:
 		var l := tulisan(it[0], it[2], it[3], it[4])
 		l.position = Vector2(it[1], it[5])
@@ -423,13 +547,40 @@ func _rinci(r: Rect2, p: Dictionary, i: int) -> void:
 	v.add_child(tulisan("%s, %d tahun, dari %s" % [Skuad.PERAN[peran], int(p.get("umur", 20)), p.get("asal", "")], 16, UI.SAMAR))
 	var e := Enam.new()
 	e.orang = p
-	e.custom_minimum_size = Vector2(0, 216)
+	e.custom_minimum_size = Vector2(0, 190)
 	e.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(e)
 	v.add_child(tulisan("Andalan: " + Skuad.khas(p).to_lower(), 17, UI.KUNYIT))
 	var rp: Dictionary = p.get("rapor", {})
 	var n := int(rp.get("laga", 0))
 	v.add_child(tulisan("Belum main" if n == 0 else "%d laga  %d gol  %d umpan  nilai %.1f" % [n, int(rp["gol"]), int(rp["umpan"]), float(rp["nilai"]) / n], 16, UI.SAMAR))
+	var aksi := baris(8)
+	if _inv >= 0:
+		_aksi_orang(aksi, "Masukkan ke cadangan", _masukkan.bind(false))
+	else:
+		var j: int = app._orang
+		if j >= 5:
+			_aksi_orang(aksi, "Jadikan inti", func() -> void:
+				var lama := Inventori.jadikan_inti(j)
+				_pilih_orang(p)
+				ulang()
+				app.toast("%s jadi inti, %s ke cadangan" % [p["nama"], lama["nama"]]))
+		_aksi_orang(aksi, "Ke inventori", func() -> void:
+			var alasan := Inventori.alasan_tidak_simpan(j)
+			if alasan != "":
+				app.toast(alasan)
+				return
+			Inventori.simpan(j)
+			_pilih_orang(p)
+			ulang()
+			app.toast("%s disimpan di inventori" % p["nama"]))
+	v.add_child(aksi)
+
+func _aksi_orang(b: Control, t: String, tekan: Callable) -> void:
+	var x := UI.button(t, Color.WHITE, Vector2(0, 50), 18)
+	x.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	x.pressed.connect(tekan)
+	b.add_child(x)
 
 # ------------------------------------------------------------------ latih
 func _tab_latih() -> void:

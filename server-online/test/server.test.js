@@ -272,6 +272,35 @@ test("buat ruang hanya sesudah masuk, gabung kode benar berpasangan, kode salah 
   await host.closed;
 });
 
+test("ranked: tamu yang masuk ruang duluan menunggu tuan rumah, lalu dikabari berpasangan", async () => {
+  const antre = (token) => api("/v1/ranked/queue", { method: "POST", token, body: {} });
+  assert.equal((await antre(tokenA)).json.status, "menunggu");
+  const tamu = await antre(tokenB);
+  assert.equal(tamu.json.status, "berpasangan");
+  assert.equal(tamu.json.role, "guest");
+  const guest = await wsAuth(tokenB, tamu.json.roomToken);
+  const halo = (await guest.next()).text;
+  assert.equal(halo.type, "hello");
+  assert.equal(halo.paired, false, "tuan rumah belum tersambung, kiriman tim tamu akan hilang");
+  const tuan = await api("/v1/ranked/queue", { token: tokenA });
+  assert.equal(tuan.json.role, "host");
+  const host = await wsAuth(tokenA, tuan.json.roomToken);
+  assert.equal((await host.next()).text.paired, true);
+  assert.equal((await host.next()).text.type, "paired");
+  assert.equal((await guest.next()).text.type, "paired");
+  guest.send(Buffer.from([1, 11]));
+  assert.deepEqual((await host.next()).binary, Buffer.from([1, 11]));
+  // Dua pemain menekan SIAP: kabarnya sampai ke lawan masing masing.
+  host.send(JSON.stringify({ type: "ready" }));
+  assert.equal((await guest.next()).text.type, "ready");
+  guest.send(JSON.stringify({ type: "ready" }));
+  assert.equal((await host.next()).text.type, "ready");
+  host.close();
+  await host.closed;
+  assert.equal((await guest.next()).text.type, "peer_left");
+  await guest.closed;
+});
+
 test("batas laju pesan WebSocket", async () => {
   const room = await api("/v1/rooms", { method: "POST", token: tokenA });
   const join = await api("/v1/rooms/join", { method: "POST", token: tokenB, body: { code: room.json.code } });

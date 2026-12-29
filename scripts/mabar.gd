@@ -14,6 +14,7 @@ signal tersambung               # tamu diterima tuan rumah
 signal putus(sebab: String)
 signal mulai(cfg: Dictionary)   # tamu: tuan rumah memulai laga
 signal tamu_siap                # tuan rumah: laga di tablet tamu sudah termuat
+signal dua_siap                 # tuan rumah: kedua pemain sudah menekan SIAP
 signal tombol(n: String, turun: bool, lama: float)
 signal potret(isi: PackedByteArray)
 signal kabar_masuk(t: float, jenis: String, isi: Array)
@@ -37,13 +38,16 @@ const B_STIK := 7
 const B_POTRET := 8
 const B_KABAR := 9
 const B_MAKS := 1024            # batas biner server ruang kode
+const TANDA_SIAP := 83          # bait ekor SALAM dan TERIMA: game ini punya tombol SIAP
+const JEDA_SALAM := 1.5         # detik; salam diulang selama tuan rumah belum menjawab
+const SABAR_LAWAN := 25.0       # detik; lawan dari antrean yang tidak kunjung masuk ruang
 const TOMBOL_SAH := ["tendang", "oper", "terobos", "gocek", "gocek_tahan", "gocek_atas", "gocek_bawah", "gocek_kiri", "gocek_kanan", "lari", "jurus", "jurus_tahan",
 	"p_oper", "p_umpan", "p_tembak", "p_terobos", "p_lambung", "p_ganti", "p_kuda", "p_arah", "p_cungkil", "p_terarah", "p_satu_dua", "p_tipu", "lewati_ulangan", "power"]
 const KABAR_SAH := ["suara", "pesan", "sorot", "aksi", "henti", "wasit", "kartu", "sudut", "susunan", "tirai", "gol", "komentar", "amati", "statistik", "selesai", "efek", "kilat"]
 
 var peran := ""                 # "", "tuan", "tamu"
 var jalur := ""                 # "", "wifi", "online"
-var teman_tim := {}             # tuan rumah: tim milik tamu
+var teman_tim := {}             # tim lawan; tamu WiFi tidak diberi tahu, jadi kosong
 var lawan_username := ""        # online: username lawan dari server
 var lawan_platform := ""        # online: platform lawan dari sesi server, pc atau mobile
 var ruang := {}                 # tamu: alamat -> {nama, t}
@@ -62,9 +66,14 @@ var _antre_cari := []
 var _ws: WebSocketPeer = null
 var _ws_auth := false           # pesan auth JSON pertama sudah terkirim
 var _ws_paired := false
-var _ws_salam := false
 var _mulai_diterima := false
 var _siap_diterima := false
+var siap_saya := false           # lobi ranked: aku sudah menekan SIAP
+var siap_lawan := false          # lobi ranked: lawan sudah menekan SIAP
+var dari_antrean := false        # lawan dipasangkan server, bukan teman lewat kode
+var _lawan_punya_siap := false   # game lawan mengenal tombol SIAP
+var _salam_t := 0.0
+var _tunggu_lawan_t := 0.0
 var _ws_sengaja := false        # kita sendiri yang menutup, bukan putus
 var _ws_token_ruang := ""
 var _ws_token_sesi := ""
@@ -137,9 +146,14 @@ func _lepas() -> void:
 	jalur = ""
 	_ws_auth = false
 	_ws_paired = false
-	_ws_salam = false
 	_mulai_diterima = false
 	_siap_diterima = false
+	siap_saya = false
+	siap_lawan = false
+	dari_antrean = false
+	_lawan_punya_siap = false
+	_salam_t = 0.0
+	_tunggu_lawan_t = 0.0
 	_ws_token_ruang = ""
 	_ws_token_sesi = ""
 	_potret_kirim_terakhir = 0
@@ -407,6 +421,23 @@ func sambung_online(peran_baru: String, token_ruang: String, server: String, tok
 	_ping_t = 0.0
 	return true
 
+## Lobi ranked: aku siap. Laga dimulai tuan rumah begitu dua duanya siap,
+## tidak ada lagi satu pemain yang menunggu tombol di layar orang lain.
+func nyatakan_siap() -> void:
+	if jalur != "online" or not ada_teman() or siap_saya or _ws == null \
+			or _ws.get_ready_state() != WebSocketPeer.STATE_OPEN:
+		return
+	siap_saya = true
+	_ws.send_text(JSON.stringify({"type": "ready"}))
+	_periksa_siap()
+	ruang_berubah.emit()
+
+## Lawan yang gamenya belum punya tombol SIAP dihitung siap: dulu tuan
+## rumahnya yang langsung memulai.
+func _periksa_siap() -> void:
+	if peran == "tuan" and siap_saya and (siap_lawan or not _lawan_punya_siap):
+		dua_siap.emit()
+
 func online_berpasangan() -> bool:
 	return jalur == "online" and _ws_paired
 
@@ -452,6 +483,8 @@ func _poll_ws(dt: float) -> void:
 			# karena diam 90 detik; ping kendali memang disediakan server.
 			_ping_t = 0.0
 			_ws.send_text(JSON.stringify({"type": "ping"}))
+		if _ws_paired and _teman == 0:
+			_menunggu_lawan(dt)
 	if keadaan != WebSocketPeer.STATE_CONNECTING:
 		# Kuras paket dulu sebelum membaca keadaan tertutup, supaya pesan
 		# peer_left atau room_expired yang datang bersama penutupan tidak
@@ -464,14 +497,41 @@ func _poll_ws(dt: float) -> void:
 				_terima_biner(paket)
 	if keadaan == WebSocketPeer.STATE_CLOSED and _ws != null:
 		var kode := _ws.get_close_code()
+		var alasan := _ws.get_close_reason()
 		_ws = null
 		if peran != "" and not _ws_sengaja:
-			var sebab := "Sambungan ke server putus. Periksa internet lalu buat ruang baru."
-			if kode == 1008:
+			# Paket terakhir hilang kalau tiba sekaligus dengan penutupannya,
+			# jadi alasan tutup dari server ikut dibaca.
+			var sebab := "Sambungan ke server putus. Periksa internet lalu %s." % ("cari lawan lagi" if dari_antrean else "buat ruang baru")
+			if alasan == "room_closed":
+				sebab = _kata_pergi()
+			elif alasan == "room_expired":
+				sebab = "Ruang kedaluwarsa. Laga berhenti."
+			elif kode == 1008:
 				sebab = "Sambungan diputus server karena terlalu cepat. Buat ruang baru."
 			elif kode == 1009:
 				sebab = "Sambungan diputus server karena pesan terlalu besar. Buat ruang baru."
 			_selesai(sebab)
+
+## Berpasangan di server belum berarti lawan sudah tersambung: dari antrean,
+## tamu masuk ruang lebih dulu dan salam pertamanya dibuang server. Jadi
+## salam diulang sampai dijawab, dan lawan yang tidak pernah masuk dilepas.
+func _menunggu_lawan(dt: float) -> void:
+	if peran == "tamu":
+		_salam_t += dt
+		if _salam_t >= JEDA_SALAM:
+			_kirim_salam()
+	if dari_antrean:
+		_tunggu_lawan_t += dt
+		if _tunggu_lawan_t >= SABAR_LAWAN:
+			_selesai("Lawanmu tidak jadi masuk. Cari lawan lagi.")
+
+func _kata_pergi() -> String:
+	return "Lawanmu keluar. Cari lawan lagi." if dari_antrean else "Temanmu keluar dari ruang. Laga berhenti."
+
+func _kirim_salam() -> void:
+	_salam_t = 0.0
+	_kirim_biner(bungkus_salam(VERSI, Data.tim_laga(Data.tim)))
 
 func _terima_kendali(teks: String) -> void:
 	var d = JSON.parse_string(teks)
@@ -487,13 +547,13 @@ func _terima_kendali(teks: String) -> void:
 				_berpasangan()
 			ruang_berubah.emit()
 		"peer_left", "bye":
-			_selesai("Temanmu keluar dari ruang. Laga berhenti.")
+			_selesai(_kata_pergi())
 		"room_expired":
 			_selesai("Kode ruang kedaluwarsa. Buat ruang baru lalu beri kode barunya ke temanmu."
 				if not _ws_paired else "Ruang kedaluwarsa. Laga berhenti.")
 		"room_closed":
 			if not _ws_sengaja:
-				_selesai("Ruang ditutup server. Laga berhenti.")
+				_selesai(_kata_pergi())
 		"chat":
 			chat_masuk.emit(String(d.get("id", "")), String(d.get("username", "")),
 				String(d.get("teks", "")).left(200), String(d.get("platform", "")))
@@ -504,16 +564,19 @@ func _terima_kendali(teks: String) -> void:
 		"chat_ditahan", "chat_terlalu_cepat", "chat_dibisukan", "chat_dibatasi", "chat_aturan_belum_disetujui":
 			_chat_menunggu = ""
 			chat_pemberitahuan.emit(Chat.teks_pemberitahuan(String(d.get("type", "")), d))
-		"pong", "ready":
-			pass
+		"ready":
+			siap_lawan = true
+			_periksa_siap()
+			ruang_berubah.emit()
 
 func _berpasangan() -> void:
+	# Server mengabari "paired" sekali lagi begitu lawan benar benar
+	# tersambung: salam dikirim lagi saat itu juga, tidak menunggu jeda.
+	if peran == "tamu" and _teman == 0:
+		_kirim_salam()
 	if _ws_paired:
 		return
 	_ws_paired = true
-	if peran == "tamu" and not _ws_salam:
-		_ws_salam = true
-		_kirim_biner(bungkus_salam(VERSI, Data.tim_laga(Data.tim)))
 	ruang_berubah.emit()
 
 func _kirim_biner(isi: PackedByteArray) -> void:
@@ -535,7 +598,10 @@ func _terima_biner(isi: PackedByteArray) -> void:
 	var jenis := b.get_u8()
 	match jenis:
 		B_SALAM:
-			if peran != "tuan" or _teman != 0:
+			if peran != "tuan":
+				return
+			if _teman != 0:      # salam ulangan: jawabannya mungkin belum sampai
+				_kirim_biner(bungkus_terima(VERSI, Data.tim_laga(Data.tim)))
 				return
 			var versi := b.get_u8() if b.get_available_bytes() >= 1 else -1
 			if versi != VERSI:
@@ -548,7 +614,8 @@ func _terima_biner(isi: PackedByteArray) -> void:
 				return
 			teman_tim = rapikan(tim)
 			_teman = 1
-			_kirim_biner(PackedByteArray([B_TERIMA, VERSI]))
+			_lawan_punya_siap = b.get_available_bytes() >= 1 and b.get_u8() == TANDA_SIAP
+			_kirim_biner(bungkus_terima(VERSI, Data.tim_laga(Data.tim)))
 			ruang_berubah.emit()
 		B_TERIMA:
 			if peran != "tamu" or _teman != 0:
@@ -558,6 +625,10 @@ func _terima_biner(isi: PackedByteArray) -> void:
 				_selesai("Versi permainan tuan rumah berbeda. Perbarui game, lalu gabung lagi.")
 				return
 			_teman = 1
+			_lawan_punya_siap = b.get_available_bytes() >= 1 and b.get_u8() == TANDA_SIAP
+			if _lawan_punya_siap:
+				var tim := buka_tim(b)
+				teman_tim = rapikan(tim) if not tim.is_empty() else {}
 			tersambung.emit()
 			ruang_berubah.emit()
 		B_TOLAK:
@@ -746,6 +817,17 @@ static func bungkus_salam(versi: int, tim: Dictionary) -> PackedByteArray:
 	var b := StreamPeerBuffer.new()
 	b.put_u8(B_SALAM)
 	b.put_u8(versi)
+	bungkus_tim(b, tim)
+	b.put_u8(TANDA_SIAP)
+	return b.data_array
+
+## Jawaban tuan rumah membawa timnya, supaya tamu melihat lawannya di lobi.
+## Game lama hanya membaca dua bait pertamanya.
+static func bungkus_terima(versi: int, tim: Dictionary) -> PackedByteArray:
+	var b := StreamPeerBuffer.new()
+	b.put_u8(B_TERIMA)
+	b.put_u8(versi)
+	b.put_u8(TANDA_SIAP)
 	bungkus_tim(b, tim)
 	return b.data_array
 

@@ -112,6 +112,10 @@ func _ready() -> void:
 	Mabar.putus.connect(_mabar_putus)
 	Mabar.mulai.connect(_mabar_tamu)
 	Mabar.tamu_siap.connect(_mabar_tuan)
+	Mabar.dua_siap.connect(func() -> void:
+		if _match == null and _mabar_cfg.is_empty() and String(_mabar.get("mode_online", "")) == "ranked" \
+				and String(_mabar.get("langkah", "")) == "tuan":
+			_mulai_mabar())
 	Mabar.chat_masuk.connect(func(id: String, username: String, teks: String, platform: String) -> void:
 		_mabar["chat"].append({"id": id,
 			"username": Online.username if username == "" else username, "platform": platform, "teks": teks})
@@ -449,6 +453,7 @@ func antre_online(mode_antre: String) -> void:
 				_mabar["chat"] = []
 				_mabar["langkah"] = peran
 				_mabar["pesan"] = ""
+				Mabar.dari_antrean = true
 				if mode_antre == "ranked":
 					# Ranked selalu saling lawan di Arena nasional, tuan
 					# rumah tidak bisa mengubahnya jadi satu tim santai.
@@ -511,6 +516,7 @@ func show_screen(n: String) -> void:
 		and String(_mabar.get("mode_online", "")) == "ranked" \
 		and String(_mabar.get("langkah", "")) in ["tuan", "tamu"]
 	if n != "mabar" and not lobi_ranked:
+		_mabar_cfg = {}      # laga yang batal dimulai tidak menahan lobi berikutnya
 		_mabar["langkah"] = ""
 		_mabar["mode_online"] = ""
 		_mabar["lawan"] = {}
@@ -995,6 +1001,7 @@ func _segar_mabar() -> void:
 		_segarkan()
 
 func _mabar_putus(sebab: String) -> void:
+	_mabar_cfg = {}
 	if _match != null and _match.jar != "":
 		if not _match._ended:
 			if String(_mabar.get("mode_online", "")) == "ranked" and String(_mabar.get("kode", "")) != "" and Online.sudah_masuk():

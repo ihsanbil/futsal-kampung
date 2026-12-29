@@ -93,6 +93,22 @@ Mencoba di komputer sendiri: `cd web && npm install && npm run lokal`, buka `htt
 Teks baru di halaman: beri `data-teks="nama"`, otomatis muncul di panel. Bagian baru: `data-bagian`, daftarkan di `BAGIAN` pada `server/atur.js` dan `admin/panel.js`. Berkas baru di akar `web/` harus didaftar di `.assetsignore`.
 Suara Gilang dibuat dengan akun ElevenLabs gratis (nonkomersial). Pemilik sudah diberi tahu risikonya dan memilih tetap memakainya (24 Des 2026).
 
+## Audit 29 Des 2026 (versi 1.1.3)
+
+Yang harus dibereskan, urut dari yang paling penting. Belum ada yang dikerjakan.
+
+- [ ] Save awan macet sesudah lama main offline: `validateSave` di `server-online/src/server.js` menolak kiriman yang naiknya lebih dari batas (5.000 koin, 3.000 XP, 9 bintang, 1 juara, 1 tingkat). Selisihnya hanya bertambah, jadi ditolak terus. Batas perlu mengikuti lama waktu sejak save terakhir.
+- [ ] Halaman kebijakan privasi di web belum ada, padahal akun online meminta email.
+- [ ] Kunci tanda tangan APK rilis: pakai kunci pribadi sebelum pemain makin banyak dan sebelum Play Store.
+- [ ] Ranked: laga yang selesai tapi hanya dilaporkan satu pemain tidak pernah diputuskan.
+- [ ] Getar HP tidak jalan di APK: izin `VIBRATE` belum dinyalakan di `export_presets.cfg`.
+- [ ] Tombol laga ada tujuh dan menutupi pemain di kanan bawah.
+- [ ] Layar Ranked: tulisan tab PAPAN HP dan PAPAN PC keluar dari kotaknya, tanggal musim masih format mentah.
+- [ ] Folder `undefined/` (foto uji web, 3,6 MB) dan `webmail/` tidak perlu ikut terbungkus di game.
+- [ ] Tes server `turnamen bagan` kadang gagal karena bagan acak bertemu laga dari tes sebelumnya.
+- [ ] Build Cloudflare untuk `main` terakhir gagal (isi web yang tayang masih sama persis dengan repo). Lognya di dasbor Cloudflare.
+- [ ] Cadangan database save pemain di luar Altare, dan uji memulihkannya.
+
 ## Urutan berikutnya
 **Versi PC (Windows)**: disetujui pemilik 25 Des 2026, urutannya di `docs/RENCANA.md`. Semua yang khusus komputer ada di `scripts/pc.gd` (autoload `PC`, hanya hidup di Windows; `UJI_PC=1` menyalakannya di Linux). Tes: `tests/pc.tscn`, `tests/stik.tscn`. Alur "Coba di Windows" membukanya di Windows sungguhan (tanpa kartu grafis) dan memotretnya.
 

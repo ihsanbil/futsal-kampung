@@ -10,6 +10,14 @@ const TENANG = matchMedia('(prefers-reduced-motion: reduce)').matches;
 {
   const $ = (s) => document.querySelector(s);
 
+  // --- tombol Masuk: kalau sudah masuk, yang tertulis namanya. Halaman masuk yang memastikan sesinya masih hidup.
+  const namaku = Simpan.baca('pemain', '');
+  if (typeof namaku === 'string' && namaku) {
+    $('.ke-akun span').textContent = namaku;
+    $('.ke-akun').setAttribute('aria-label', `Akun ${namaku}`);
+    $('.ke-akun').classList.add('sudah');
+  }
+
   // --- menu di HP
   const menu = $('#menu'), tombolMenu = $('.buka-menu');
   const buka = (ya) => { menu.classList.toggle('buka', ya); tombolMenu.setAttribute('aria-expanded', ya); tombolMenu.innerHTML = ya ? ikon('x') : ikon('list'); };

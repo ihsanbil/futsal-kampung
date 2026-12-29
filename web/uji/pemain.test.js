@@ -162,3 +162,14 @@ test('minta kode: sukses, terlalu cepat, surat mati, dan server lama', async () 
     assert.equal(rusak.status, 500);
   }
 });
+
+test('masuk: email diteruskan utuh, belum verifikasi ditandai, email salah diberi petunjuk username', async () => {
+  const j = '/api/pemain/masuk', panjang = 'nama.yang.panjang.sekali.untuk.sebuah.email.pemain.futsal@contoh.example.id';
+  const kirim = (username, jawaban) => pemain(req(j, { badan: { username, pin: '482913' } }), j, palsu({ '/v1/auth/login': jawaban }));
+  await kirim(` ${panjang} `, { d: { sessionToken: 'a'.repeat(43), username: 'Budi' }, periksa: (o) => assert.equal(JSON.parse(o.body).username, panjang) });
+  const belum = await (await kirim('Budi', { status: 403, d: { error: 'email_belum_terverifikasi' } })).json();
+  assert.equal(belum.sebab, 'verifikasi');
+  const salah = await (await kirim('budi@contoh.id', { status: 401, d: { error: 'username_atau_pin_salah' } })).json();
+  assert.match(salah.pesan, /Email atau PIN salah.*username/);
+  assert.equal(salah.sebab, undefined);
+});

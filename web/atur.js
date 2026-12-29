@@ -32,6 +32,6 @@
     const lama = Simpan.baca('halaman', null);
     if (lama) try { terapkan(lama, true); } catch { /* bentuk lama, tunggu yang baru */ }
     fetch('api/halaman').then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((h) => { terapkan(h); Simpan.tulis('halaman', h); })
-      .catch(() => { /* pakai isi bawaan */ });
+      .catch(() => { if (!lama) document.dispatchEvent(new CustomEvent('tanpa-setelan')); });
   }
 }

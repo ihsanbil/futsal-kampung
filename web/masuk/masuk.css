@@ -88,3 +88,7 @@ footer{color:#fff;text-align:center;padding:0 18px 34px;text-shadow:0 2px 8px #0
   .identitas .biasa{margin-left:0}
   main{padding-inline:12px}.kartu{padding:18px}
 }
+/* layar lebar: isian di samping judul, jadi tombol Masuk terlihat tanpa menggulir */
+@media (min-width:860px){
+  main:has(#kotak-auth:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;padding-top:28px}
+}

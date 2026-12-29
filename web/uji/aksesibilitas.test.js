@@ -245,6 +245,9 @@ test('menu tidak dobel: satu pintu donasi, masuk tanpa tautan kembar, alur tidak
   // tombol kedua di bagian donatur terlihat bersamaan dan tujuannya sama
   assert.equal((depan.match(/data-donasi/g) ?? []).length, 1);
   assert.match(depan, /class="ke-donasi" data-donasi[^>]*>.*data-teks="tombol-donasi"/s);
+  // pintu akun satu saja, selalu terlihat di kepala, bukan di dalam menu garis tiga
+  assert.equal((depan.match(/href="masuk\//g) ?? []).length, 1);
+  assert.match(depan, /<\/nav>\s*<a class="ke-akun" href="masuk\/"/);
   // logo sudah ke beranda, tautan Beranda kedua tidak perlu;
   // tab Masuk selalu terlihat, Kembali masuk di tiap form tidak perlu
   assert.ok(!masuk.includes('>Beranda</a>'));

@@ -136,3 +136,16 @@ test('tipe HP sama dari Chrome dan dari peramban di dalam aplikasi', () => {
   assert.equal(k(CHROME), 'ANDROID');
   assert.equal(k('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', '""'), 'WINDOWS');
 });
+
+test('klik unduh tidak membaca ulang seluruh daftar perangkat: jatah baca harian tidak habis', async () => {
+  const kini = Date.now();
+  for (let i = 0; i < 300; i++) await gudang.hitungUnduhan(`jatah${i}`, `10.${40 + (i >> 8)}.${i & 255}.1`, `HP-${i}`, kini - i * 60_000);
+  await gudang.terbaca();
+  assert.equal(await gudang.hitungUnduhan('jatah-baru', '10.50.0.1', 'HP', kini), true);
+  const baru = await gudang.terbaca();
+  assert.equal(await gudang.hitungUnduhan('jatah-baru', '10.50.0.1', 'HP', kini), false);
+  const lagi = await gudang.terbaca();
+  await gudang.tujuan();
+  const tujuan = await gudang.terbaca();
+  assert.ok(baru <= 20 && lagi <= 12 && tujuan <= 5, `baris terbaca: baru ${baru}, lagi ${lagi}, tujuan ${tujuan}`);
+});

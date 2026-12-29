@@ -35,17 +35,17 @@ export class Gudang extends DurableObject {
       CREATE INDEX IF NOT EXISTS perangkat_hp ON perangkat (hp) WHERE hp IS NOT NULL;
       CREATE INDEX IF NOT EXISTS perangkat_alamat ON perangkat (alamat, waktu) WHERE alamat IS NOT NULL;
       CREATE INDEX IF NOT EXISTS perangkat_umur ON perangkat (waktu);
-      DROP INDEX IF EXISTS perangkat_waktu;
+      CREATE INDEX IF NOT EXISTS perangkat_waktu ON perangkat (waktu) WHERE alamat IS NOT NULL;
       CREATE INDEX IF NOT EXISTS donasi_waktu ON donasi (waktu DESC);
       CREATE INDEX IF NOT EXISTS donasi_papan ON donasi (sembunyi, nama, jumlah, waktu);`);
     this.mulaiSeribu();
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));   // dijawab tanpa membangunkan gudang
   }
-  jalankan(perintah, ...isi) { return this.ctx.storage.sql.exec(perintah, ...isi).toArray(); }
+  jalankan(perintah, ...isi) { const k = this.ctx.storage.sql.exec(perintah, ...isi), hasil = k.toArray(); this.dibaca = (this.dibaca ?? 0) + k.rowsRead; return hasil; }
   baca(nama) { const [b] = this.jalankan('SELECT isi FROM simpanan WHERE nama = ?', nama); return b ? JSON.parse(b.isi) : null; }
   tulis(nama, isi) {
     this.jalankan('INSERT INTO simpanan (nama, isi) VALUES (?, ?) ON CONFLICT (nama) DO UPDATE SET isi = excluded.isi', nama, JSON.stringify(isi));
-    this.halamanKini = null;
+    if (nama === 'atur') this.halamanKini = null;
   }
 
   /** Pilihan donasi sekarang mulai Rp1.000. Sekali saja, dan hanya kalau pilihannya masih yang lama. */
@@ -59,8 +59,8 @@ export class Gudang extends DurableObject {
   // --- halaman dan setelan
   setelan() { const a = this.baca('atur'); return a ? saring(a).atur : BAWAAN; }
   halaman() {
-    if (!this.halamanKini) { const atur = this.setelan(); this.halamanKini = { atur, papan: this.papanDonasi(atur.donasi.baris), unduhan: this.unduhan() }; }
-    return this.halamanKini;
+    if (!this.halamanKini) { const atur = this.setelan(); this.halamanKini = { atur, papan: this.papanDonasi(atur.donasi.baris) }; }
+    return { ...this.halamanKini, unduhan: this.unduhan() };
   }
   panel() { return { atur: this.setelan(), ...this.donasiPanel(), papan: this.papanDonasi(), kunci: Boolean(this.kunci()), unduhan: this.unduhan(), dariWeb: this.dariWeb(), ...this.komentarPanel() }; }
   simpanAtur(atur) {
@@ -122,14 +122,19 @@ export class Gudang extends DurableObject {
   // --- unduhan
   dariWeb() { return this.baca('unduhan') ?? 0; }
   unduhan() { return DARI_GITHUB + this.dariWeb(); }
+  /** Baris yang lebih tua dari umur kuenya dibuang: kuenya sendiri sudah kedaluwarsa di peramban, jadi perangkat itu memang
+   * akan terhitung lagi kalau kembali. Berbatas per kali jalan; sisanya menyusul.
+   * Indeksnya disebut sendiri: tanpa itu SQLite membaca SELURUH tabel di tiap klik unduh. Jatah baca harian Cloudflare
+   * (5 juta baris) habis 29 Des 2026, dan panel, komentar, serta papan donatur ikut mati. */
+  rapikan(sekarang) {
+    this.jalankan('DELETE FROM perangkat WHERE kue IN (SELECT kue FROM perangkat INDEXED BY perangkat_umur WHERE waktu <= ? ORDER BY waktu LIMIT ?)', sekarang - UMUR_KUE, PANGKAS);
+    this.jalankan('UPDATE perangkat INDEXED BY perangkat_waktu SET hp = NULL, alamat = NULL WHERE alamat IS NOT NULL AND waktu <= ?', sekarang - INGAT);
+  }
+  /** Berapa baris yang dibaca satu pekerjaan, untuk uji jatah harian. */
+  terbaca() { const n = this.dibaca; this.dibaca = 0; return n; }
   /** true kalau perangkat ini baru, jadi hitungannya naik satu. `kue` sudah berupa sidik; alamat dan tipe HP disimpan sebagai sidik dan dilupakan setelah 30 hari. */
   hitungUnduhan(kue, ip, tipe, sekarang) {
-    // Baris yang lebih tua dari umur kuenya dibuang: kuenya sendiri sudah
-    // kedaluwarsa di peramban, jadi perangkat itu memang akan terhitung
-    // lagi kalau kembali, sama seperti menghapus kue sesudah 400 hari.
-    // Berbatas per permintaan; sisanya menyusul di unduhan berikutnya.
-    this.jalankan('DELETE FROM perangkat WHERE kue IN (SELECT kue FROM perangkat WHERE waktu <= ? ORDER BY waktu LIMIT ?)', sekarang - UMUR_KUE, PANGKAS);
-    this.jalankan('UPDATE perangkat SET hp = NULL, alamat = NULL WHERE alamat IS NOT NULL AND waktu <= ?', sekarang - INGAT);
+    this.rapikan(sekarang);
     const alamat = this.sidik(ip), hp = createHash('sha256').update(`${alamat} ${tipe}`).digest('base64url');
     if (this.jalankan('SELECT 1 FROM perangkat WHERE kue = ?', kue).length || this.jalankan('SELECT 1 FROM perangkat WHERE hp = ? LIMIT 1', hp).length) return false;
     if (this.jalankan('SELECT COUNT(*) AS n FROM perangkat WHERE alamat = ? AND waktu > ?', alamat, sekarang - SEHARI)[0].n >= SEALAMAT) return false;

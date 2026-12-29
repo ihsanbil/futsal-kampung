@@ -83,8 +83,9 @@ const TERBUKA = {
     if (status >= 400) return jawab(status, { pesan: pesanDari(d) });
     return jawabKode(d, 'Bila akunnya ada dan belum terverifikasi, kode baru sudah dikirim ke emailnya.');
   },
+  // isiannya boleh username atau email; server game yang mencarikan akunnya
   'POST /api/pemain/masuk': (req, fetchFn) => masukkan(req, '/v1/auth/login',
-    (b) => ({ username: teks(b.username, 60), pin: teks(b.pin, 64), platform: platformDari(req) }), fetchFn),
+    (b) => ({ username: teks(b.username).trim(), pin: teks(b.pin, 64), platform: platformDari(req) }), fetchFn),
   'POST /api/pemain/lupa': async (req, fetchFn) => {
     const b = await isi(req); if (!b) return jawab(400, { pesan: 'Kirimannya rusak' });
     const { status, d } = await panggil(req, '/v1/auth/forgot',
@@ -99,7 +100,11 @@ const TERBUKA = {
 async function masukkan(req, jalan, bentuk, fetchFn) {
   const b = await isi(req); if (!b) return jawab(400, { pesan: 'Kirimannya rusak' });
   const { status, d } = await panggil(req, jalan, { method: 'POST', badan: bentuk(b) }, fetchFn);
-  if (status >= 400 || !d.sessionToken) return jawab(status >= 400 ? status : 502, { pesan: pesanDari(d) });
+  if (status >= 400 || !d.sessionToken) {
+    const salahEmail = d?.error === 'username_atau_pin_salah' && String(b.username ?? '').includes('@');
+    return jawab(status >= 400 ? status : 502, { sebab: d?.error === 'email_belum_terverifikasi' ? 'verifikasi' : undefined,
+      pesan: salahEmail ? 'Email atau PIN salah. Coba juga pakai username kamu di game.' : pesanDari(d) });
+  }
   const umur = Math.max(3600, Math.floor(((d.expiresAt || Date.now() + 30 * 86400000) - Date.now()) / 1000));
   return jawab(200, { username: d.username, platform: platformSah(d.platform, req) },
     { 'Set-Cookie': kue(d.sessionToken, umur) });

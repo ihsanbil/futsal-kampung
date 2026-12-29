@@ -123,12 +123,33 @@ jobs:
           grep -E "SCRIPT ERROR|ERROR|FOTO|at: " foto.log | head -n 80
           ls -la build/foto
 
+      - name: Siapkan kunci rilis
+        env:
+          KUNCI_RILIS: ${{ secrets.KUNCI_RILIS }}
+          KUNCI_RILIS_SANDI: ${{ secrets.KUNCI_RILIS_SANDI }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KUNCI_RILIS:-}" ] || [ -z "${KUNCI_RILIS_SANDI:-}" ]; then
+            echo "::error::Secret KUNCI_RILIS dan KUNCI_RILIS_SANDI wajib diisi."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/kunci"
+          printf '%s' "$KUNCI_RILIS" | base64 --decode > "$RUNNER_TEMP/kunci/rilis.keystore"
+          chmod 600 "$RUNNER_TEMP/kunci/rilis.keystore"
+          alias="$(keytool -list -keystore "$RUNNER_TEMP/kunci/rilis.keystore" -storepass:env KUNCI_RILIS_SANDI | awk -F', ' '/PrivateKeyEntry/ { print $1; exit }')"
+          if [ -z "$alias" ]; then
+            echo "::error::Alias PrivateKeyEntry tidak ditemukan di kunci rilis."
+            exit 1
+          fi
+          echo "KUNCI_RILIS_PATH=$RUNNER_TEMP/kunci/rilis.keystore" >> "$GITHUB_ENV"
+          echo "KUNCI_RILIS_ALIAS=$alias" >> "$GITHUB_ENV"
+
       - name: Ekspor APK
         env:
-          # mesin versi release jauh lebih ringan; kuncinya tetap supaya bisa menimpa versi lama
-          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/android/debug.keystore
-          GODOT_ANDROID_KEYSTORE_RELEASE_USER: androiddebugkey
-          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
+          # kunci rilis dari secret; kuncinya tetap supaya bisa menimpa versi lama
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ env.KUNCI_RILIS_PATH }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ env.KUNCI_RILIS_ALIAS }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.KUNCI_RILIS_SANDI }}
         run: |
           mkdir -p build
           godot --headless --path . --export-release "Android" build/futsal-27.apk 2>&1 | tee export.log

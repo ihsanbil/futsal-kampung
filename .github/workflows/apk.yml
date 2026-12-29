@@ -74,6 +74,12 @@ jobs:
           done
           ls "${ANDROID_SDK_ROOT}/build-tools"
 
+      - name: Cek kunci rilis
+        env:
+          KUNCI_RILIS: ${{ secrets.KUNCI_RILIS }}
+          KUNCI_RILIS_SANDI: ${{ secrets.KUNCI_RILIS_SANDI }}
+        run: android/tandatangan.sh --cek
+
       - name: Impor aset
         run: |
           godot --headless --path . --import 2>&1 | tee import.log || true

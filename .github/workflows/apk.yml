@@ -125,7 +125,8 @@ jobs:
 
       - name: Ekspor APK
         env:
-          # mesin versi release jauh lebih ringan; kuncinya tetap supaya bisa menimpa versi lama
+          # diekspor dengan kunci lama dulu, lalu tandatangan.sh menambahkan kunci rilis dan bukti pindah kunci
+          # supaya bisa menimpa versi lama. Jangan langsung memakai kunci rilis di sini.
           GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/android/debug.keystore
           GODOT_ANDROID_KEYSTORE_RELEASE_USER: androiddebugkey
           GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android

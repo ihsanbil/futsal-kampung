@@ -62,7 +62,7 @@ Foto penonton dibuat oleh `tools/foto_warga.gd`. Ikon dibuat oleh `tools/bikin_i
 Setiap push ke `main` menjalankan GitHub Actions: Godot dipasang, tes pertandingan tanpa layar dijalankan,
 lalu APK dibuat. Kalau `config/version` di `project.godot` naik, rilis baru terbit dengan catatan dari `docs/RILIS.md`. APK di Releases ditandatangani dengan `android/debug.keystore`; versi Play Store memakai kunci terpisah.
 
-**Kunci rilis.** `android/debug.keystore` terbuka untuk umum, jadi `android/tandatangan.sh` menambahkan kunci pribadi lewat rotasi kunci Android: Android 9 ke atas mengenali kunci baru, Android 7 dan 8 tetap memakai yang lama, dan pemasangan lama bisa ditimpa. Alur APK membaca dua rahasia GitHub Actions: `KUNCI_RILIS` (isi berkas `.p12` dalam base64) dan `KUNCI_RILIS_SANDI`. Tanpa keduanya APK terbit seperti biasa dengan peringatan. Berkas kuncinya disimpan pemilik, jangan pernah dimasukkan ke repo; kalau hilang, pemain Android 9 ke atas harus pasang ulang.
+**Kunci rilis.** `android/debug.keystore` terbuka untuk umum, jadi `android/tandatangan.sh` menambahkan kunci pribadi lewat rotasi kunci Android: Android 9 ke atas mengenali kunci baru, Android 7 dan 8 tetap memakai yang lama, dan pemasangan lama bisa ditimpa. Alur APK membaca dua rahasia GitHub Actions: `KUNCI_RILIS` (isi berkas `.p12` dalam base64) dan `KUNCI_RILIS_SANDI`. Tanpa keduanya rakitan sengaja gagal. Jangan mengekspor langsung dengan kunci rilis tanpa skrip itu: tanpa bukti pindah kunci, pemain lama tidak bisa menimpa versinya. Berkas kuncinya disimpan pemilik, jangan pernah dimasukkan ke repo; kalau hilang, pemain Android 9 ke atas harus pasang ulang.
 
 ## Patokan ikon antarmuka
 

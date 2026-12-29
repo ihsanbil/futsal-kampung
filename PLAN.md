@@ -121,7 +121,7 @@ Pemilik: "Gacha nya jelek banget tampilannya", "Tampilan ui menu online pun jele
 - [x] Menu Online, Tim, dan Toko: satu kartu utama besar berfoto, pendamping, lalu petak kecil (`layar/kartu_foto.gd`, `layar/beranda.gd`). Kartu Ranked memuat piala, poin, dan sisa poin ke tingkat berikutnya
 - [x] Duplikat: kartu Chat global dihapus (sudah ada di bilah bawah), ikon Komunitas beda dari Teman, koin gacha tampil sekali
 - [x] Diperbaiki: kartu Akun dan kelompok menu tertinggal 22 piksel dari tempatnya sesudah animasi masuk, sampai menimpa bilah chat
-- [ ] Rilis 1.1.5: tunggu izin pemilik
+- [x] Rilis 1.1.5 (kode 35) untuk Android dan Windows, izin pemilik 29 Des 2026
 
 ## Lupa PIN tidak mengirim kode (29 Des 2026)
 Pemilik: "lupa kata sandi kok gk berfungsi". Di Gmail pemilik hanya ada satu surat dari game, 26 Des.

@@ -208,7 +208,7 @@ Batasnya: progres PC dan HP terpisah (belum ada akun). Pemasang tanpa sertifikat
 ## Gacha dan menu Online (29 Des 2026)
 - [x] Kartu pemain berpotret, layar gacha, dan buka pack baru
 - [x] Menu Online, Tim, Toko dengan satu kartu utama; menu kembar dihapus
-- [ ] Rilis 1.1.5, tunggu izin pemilik
+- [x] Rilis 1.1.5
 
 ## Trailer baru (versi ringkas sudah tayang 25 Des 2026)
 - [x] Versi ringkas 26 detik di web: garis jadi asli lewat cincin, gang, GOR, arena, laptop, HP, web, logo. Disusun `tools/film/susun_ringkas.py` dari potongan trailer lama ditambah rekaman baru mode PC

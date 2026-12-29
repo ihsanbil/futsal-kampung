@@ -135,14 +135,18 @@ func _pad_pes(m: Node) -> void:
 		_cek(m.isi[0] > 0.1, "O ditahan: bilah tenaga %.2f" % m.isi[0])
 		await _pencet(JOY_BUTTON_B, false)
 		var tinggi := 0.0
-		for i in 70:
+		# ditunggu sampai bola jatuh atau diterima kawan: umpan panjang masih di puncak lambungannya pada bingkai ke-70
+		var turun := false
+		for i in 180:
 			await get_tree().physics_frame
 			tinggi = maxf(tinggi, m.ball.global_position.y)
-			if m.ball.holder == null and i > 25 and m.ball.global_position.y < 0.3:
+			if i > 25 and (m.ball.holder != null or m.ball.global_position.y < 0.3):
+				turun = true
 				break
+		_cek(turun, "umpan jauh turun dalam 3 detik")
 		jauh.append(m.ball.global_position.x)
 		_cek(tinggi > 0.8, "umpan jauh melambung %.1f m" % tinggi)
-	_cek(jauh[1] > jauh[0] + 4.0, "umpan ditahan lebih lama jatuh lebih jauh: %.1f lalu %.1f m" % jauh)
+	_cek(jauh[1] > jauh[0] + 7.0, "umpan ditahan lebih lama jatuh lebih jauh: %.1f lalu %.1f m" % jauh)
 	# X ditahan: mendatangi bola sendiri. R1+X lebih cepat
 	var lama := []
 	for lari in [false, true]:

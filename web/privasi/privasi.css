@@ -1,0 +1,27 @@
+@font-face{font-family:Bowlby;src:url(../aset/bowlby.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Barlow;src:url(../aset/barlow-500.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:Barlow;src:url(../aset/barlow-700.woff2) format("woff2");font-weight:700;font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;background:#fbf7ee;color:#1d1814;font:500 18px/1.6 Barlow,"Segoe UI",sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;min-height:60px;padding-inline:max(18px,calc(50vw - 370px));background:#0c121e}
+header a{display:flex;align-items:center;min-height:44px;color:#fff;font-weight:700}
+main{max-width:776px;margin:0 auto;padding:34px 18px 70px}
+h1,h2{font-family:Bowlby,Impact,sans-serif;font-weight:400;line-height:1.12;text-wrap:balance}
+h1{font-size:clamp(34px,7vw,54px);margin:0 0 16px}
+h2{font-size:25px;margin:40px 0 8px;scroll-margin-top:20px}
+p,ol{margin:0 0 12px;max-width:66ch}
+.singkat{font-size:21px;line-height:1.5}
+.tanggal{color:#5c5347}
+a{color:#a80f18;font-weight:700;text-underline-offset:3px}
+:focus-visible{outline:4px solid #a80f18;outline-offset:3px}
+table{width:100%;border-collapse:collapse;margin:14px 0 18px}
+th,td{text-align:left;vertical-align:top;padding:11px 14px 11px 0;border-bottom:1px solid #cbbfab}
+td:first-child{font-weight:700;width:27%}
+li{margin-bottom:6px}
+@media(max-width:640px){
+  thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  tr{display:block;padding:12px 0;border-bottom:1px solid #cbbfab}
+  td{display:block;border:0;padding:2px 0}
+  td:first-child{width:auto}
+  td:last-child{color:#5c5347}
+}

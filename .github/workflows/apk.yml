@@ -129,11 +129,14 @@ jobs:
           GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/android/debug.keystore
           GODOT_ANDROID_KEYSTORE_RELEASE_USER: androiddebugkey
           GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
+          KUNCI_RILIS: ${{ secrets.KUNCI_RILIS }}
+          KUNCI_RILIS_SANDI: ${{ secrets.KUNCI_RILIS_SANDI }}
         run: |
           mkdir -p build
           godot --headless --path . --export-release "Android" build/futsal-27.apk 2>&1 | tee export.log
           ls -la build
           test -s build/futsal-27.apk
+          android/tandatangan.sh build/futsal-27.apk
 
       - uses: actions/upload-artifact@v4
         with:

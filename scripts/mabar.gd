@@ -443,7 +443,7 @@ func _poll_ws(dt: float) -> void:
 			_ws_auth = true
 			_ws.send_text(JSON.stringify({"type": "auth",
 				"sessionToken": _ws_token_sesi, "roomToken": _ws_token_ruang,
-				"aturanChat": true}))
+				"aturanChat": true, "laporPutus": true}))
 			_ws_token_ruang = ""
 			_ws_token_sesi = ""
 		_ping_t += dt

@@ -119,7 +119,7 @@ func _teks_status() -> String:
 		"memeriksa": "Tersimpan otomatis", "tersinkron": "Tersimpan otomatis",
 		"menunggu": "Tersimpan otomatis", "mengunggah": "Tersimpan otomatis",
 		"gagal": "Gagal terhubung",
-		"ditolak": "Save ditolak server"}
+		"ditolak": "Menunggu giliran simpan"}
 	var t: String = nama.get(Online.keadaan_save, Online.keadaan_save)
 	if Online.pesan_save != "":
 		t += "\n" + Online.pesan_save
@@ -452,6 +452,8 @@ func _daftar() -> void:
 	_isian(v, "pin", "PIN 6 sampai 12 digit", "", 64, true,
 		LineEdit.KEYBOARD_TYPE_DEFAULT, "jangan tanggal lahir, jangan urutan lurus")
 	_utama_form(v, "Daftar", _kirim_daftar)
+	_kecil(v, "Kebijakan privasi", func() -> void: OS.shell_open(Online.WEB + "/privasi/"),
+		UI.LANGIT, "Dengan mendaftar kamu setuju. Di bawah 13 tahun, minta izin orang tua dulu.", "perisai")
 	_kecil(v, "Sudah punya akun? Masuk", func() -> void: _ke("masuk"),
 		UI.KUNYIT, "Kembali ke layar masuk", "akun")
 

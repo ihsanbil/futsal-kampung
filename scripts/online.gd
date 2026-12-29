@@ -25,6 +25,7 @@ signal save_dimuat
 const SERVER := "https://futsal-kampung.go.altare.global"
 const BERKAS_SESI := "user://akun_sesi.bin"
 const JEDA_UNGGAH := 3.0        # detik tenang sesudah progres berubah sebelum unggah
+const JEDA_TOLAK := 300.0       # detik sebelum save yang ditolak dicoba lagi
 const JEDA_COBA_LAGI := 30.0    # detik sebelum mencoba lagi sesudah gagal jaringan
 const MAKS_409 := 4             # percobaan ulang bentrok sebelum dijadwalkan ulang
 
@@ -53,6 +54,7 @@ var _perlu_sinkron_awal := false
 var _kotor_sejak := -1.0
 var _hash_dilihat := ""
 var _coba_lagi_pada := 0.0
+var _tolak_lagi_pada := -1.0    # kapan save yang ditolak dicoba lagi, -1 tidak ada
 var _poll_t := 0.0
 var _revisi_hash := -1              # revisi Data saat _hash_terakhir dihitung
 var _hash_terakhir := ""
@@ -100,6 +102,10 @@ func _process(dt: float) -> void:
 		sinkron_awal()
 		return
 	if base_version < 0:
+		return
+	if keadaan_save == "ditolak" and _tolak_lagi_pada >= 0.0 and kini >= _tolak_lagi_pada:
+		_tolak_lagi_pada = -1.0
+		_unggah(base_version)
 		return
 	var hash_kini := _hash_lokal()
 	if hash_kini != _hash_sinkron and hash_kini != _hash_dilihat:
@@ -333,7 +339,7 @@ static func pesan_galat(kode: String) -> String:
 		"saldo_penuh":
 			return "Saldo koin sudah penuh, hadiah tetap aman di kotak hadiah."
 		"save_tidak_sah":
-			return "Save ditolak server, misalnya koin naik terlalu besar dalam satu kiriman. Save di HP ini tetap aman dan tidak hilang."
+			return "Progresmu naik banyak sekaligus, jadi server menerimanya bertahap. Save di HP ini aman dan dikirim lagi sendiri."
 	return "Ada yang gagal di server. Coba lagi sebentar lagi."
 
 # ------------------------------------------------------------------ HTTP
@@ -465,11 +471,26 @@ func papan_ranked(platform_papan: String) -> Dictionary:
 	return await _minta(HTTPClient.METHOD_GET,
 		"/v1/ranked/leaderboard?platform=" + platform_papan, {}, true)
 
-## Laporkan pemenang laga ranked. Poin hanya berubah bila lawan
-## melaporkan pemenang yang sama.
+## Laporkan hasil laga ranked. Poin berubah bila lawan melaporkan hasil
+## yang sama; lawan yang tidak melapor diputuskan server.
 func lapor_hasil_ranked(kode: String, pemenang: String, skor_saya := -1, skor_lawan := -1) -> Dictionary:
-	return await _minta(HTTPClient.METHOD_POST, "/v1/ranked/result",
-		{"code": kode, "pemenang": pemenang, "skorSaya": skor_saya, "skorLawan": skor_lawan}, true)
+	return await _lapor_ranked({"code": kode, "pemenang": pemenang, "skorSaya": skor_saya, "skorLawan": skor_lawan})
+
+## Lawan keluar sebelum laga selesai di HP ini.
+func lapor_lawan_putus(kode: String) -> Dictionary:
+	return await _lapor_ranked({"code": kode, "lawanPutus": true})
+
+## Laporan yang hilang di jalan bisa membuat laga dianggap tidak dilaporkan,
+## jadi gagal jaringan dan server sibuk dicoba lagi beberapa kali.
+func _lapor_ranked(isi: Dictionary) -> Dictionary:
+	var r := {}
+	for jeda in [0.0, 2.0, 5.0, 10.0, 15.0]:
+		if jeda > 0.0:
+			await get_tree().create_timer(jeda * skala_jeda_409).timeout
+		r = await _minta(HTTPClient.METHOD_POST, "/v1/ranked/result", isi, true)
+		if r["ok"] or (int(r["status"]) >= 400 and int(r["status"]) < 500 and int(r["status"]) != 429):
+			break
+	return r
 
 func gabung_ruang(kode: String) -> Dictionary:
 	return await _minta(HTTPClient.METHOD_POST, "/v1/rooms/join", {"code": kode.strip_edges()}, true)
@@ -907,6 +928,9 @@ func _unggah(base: int) -> void:
 		if r["status"] in [413, 422]:
 			keadaan_save = "ditolak"
 			pesan_save = pesan_galat(String(r["error"]))
+			# batas kenaikan di server longgar sendiri seiring waktu, jadi
+			# save yang ditolak dicoba lagi nanti walau isinya tidak berubah
+			_tolak_lagi_pada = Time.get_ticks_msec() / 1000.0 + JEDA_TOLAK
 			_hash_dilihat = hash_kirim
 			status_berubah.emit()
 			return

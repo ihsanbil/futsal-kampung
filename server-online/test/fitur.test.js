@@ -124,6 +124,9 @@ test("admin: gambaran, hadiah, misi, musim, turnamen", async () => {
 
 test("turnamen bagan, hasil dua laporan, juara dapat hadiah sekali, snapshot musim", async () => {
   const c = await daftar("fitur_c"), d = await daftar("fitur_d");
+  // Riwayat a lawan b 3-1 dari tes pertama tidak boleh ikut jadi bukti:
+  // turnamennya mulai sesudah laga itu, bukan sedetik sebelumnya.
+  await new Promise((r) => setTimeout(r, 20));
   const kini = Date.now();
   let r = await api("/v1/admin/game/tournament", { method: "POST", token: ADMIN,
     body: { id: "turnamen-bagan", nama: "Turnamen Bagan", mulai: kini + 86400e3, hadiahKoin: 321 } });
@@ -131,7 +134,7 @@ test("turnamen bagan, hasil dua laporan, juara dapat hadiah sekali, snapshot mus
     assert.equal((await api("/v1/tournaments/join", { method: "POST", token,
       body: { id: "turnamen-bagan" } })).status, 200);
   r = await api("/v1/admin/game/tournament", { method: "POST", token: ADMIN,
-    body: { id: "turnamen-bagan", nama: "Turnamen Bagan", mulai: kini - 1000, hadiahKoin: 321 } });
+    body: { id: "turnamen-bagan", nama: "Turnamen Bagan", mulai: kini, hadiahKoin: 321 } });
   assert.equal(r.json.turnamen.jumlahPeserta, 4, "edit jadwal tidak menghapus peserta");
   r = await api("/v1/tournaments", { token: a });
   let t = r.json.turnamen.find((x) => x.id === "turnamen-bagan");

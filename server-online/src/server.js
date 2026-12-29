@@ -46,6 +46,14 @@ export const DEFAULTS = {
   maxTrainGainPerSave: 8,
   maxJuaraGainPerSave: 1,
   maxTingkatGainPerSave: 1,
+  // Tambahan batas per jam sejak kiriman terakhir yang diterima, supaya
+  // progres hasil main offline lama tetap bisa masuk (lihat jatahSave).
+  xpGainPerHour: 3_000,
+  starGainPerHour: 30,
+  trainGainPerHour: 10,
+  juaraGainPerHour: 1,
+  tingkatGainPerHour: 1,
+  maxCoinJatah: 100_000,
   loginMaxFailures: 5, // per akun per jendela
   loginMaxFailuresIp: 20, // per alamat per jendela
   loginWindowMs: 15 * 60 * 1000,
@@ -112,6 +120,7 @@ export const DEFAULTS = {
   // tanding ulang wajar tidak tersentuh batas ini.
   rankedSameOpponentMaxMatches: 3,
   rankedSameOpponentWindowMs: 24 * 3600 * 1000,
+  rankedTungguLaporMs: 60 * 1000, // waktu lawan melapor sesudah ruang ranked berakhir
   // Riwayat laga dan kotak hadiah tidak tumbuh selamanya: riwayat
   // per akun dibatasi jumlah dan umur (statistik seumur akun tetap
   // utuh lewat agregat), hadiah yang sudah diambil dipangkas sesudah
@@ -338,6 +347,29 @@ export function validateSave(save, cfg, prevSave) {
       Math.max(0, totalLatih(prevSave.tim)) > cfg.maxTrainGainPerSave)
     return "kenaikan latihan terlalu besar dalam satu kiriman";
   return null;
+}
+
+/** Batas kenaikan satu kiriman save. Dulu batasnya angka tetap: pemain
+ * yang main offline lama selisihnya hanya bertambah, jadi save-nya
+ * ditolak selamanya dan progresnya tidak pernah sampai server. Sekarang
+ * batas tumbuh mengikuti lama waktu sejak kiriman terakhir diterima.
+ * Koin memakai tabungan jatah: terisi per jam, berkurang saat dipakai,
+ * jadi kiriman beruntun tetap tidak bisa melewati laju per jam. Baris
+ * jatah yang belum ada (akun lama) dianggap sudah lama tidak menyetor. */
+export function jatahSave(cfg, jatah, kini) {
+  const jam = jatah ? Math.max(0, kini - jatah.pada) / 3600e3 : Infinity;
+  const tumbuh = (dasar, perJam) => jam === Infinity
+    ? Number.MAX_SAFE_INTEGER : dasar + Math.floor(perJam * jam);
+  const koin = jam === Infinity ? cfg.maxCoinJatah
+    : Math.min(cfg.maxCoinJatah, Math.floor(jatah.koin + cfg.maxCoinGainPerHour * jam));
+  return {
+    maxCoinGainPerSave: koin,
+    maxXpGainPerSave: tumbuh(cfg.maxXpGainPerSave, cfg.xpGainPerHour),
+    maxStarGainPerSave: tumbuh(cfg.maxStarGainPerSave, cfg.starGainPerHour),
+    maxTrainGainPerSave: tumbuh(cfg.maxTrainGainPerSave, cfg.trainGainPerHour),
+    maxJuaraGainPerSave: tumbuh(cfg.maxJuaraGainPerSave, cfg.juaraGainPerHour),
+    maxTingkatGainPerSave: tumbuh(cfg.maxTingkatGainPerSave, cfg.tingkatGainPerHour),
+  };
 }
 
 export async function createApp(overrides = {}) {
@@ -663,7 +695,10 @@ export async function createApp(overrides = {}) {
   function armRoomTimer(room) {
     clearTimeout(room.timer);
     const deadline = room.guest ? room.pairedAt + cfg.roomMaxMs : room.createdAt + cfg.roomTtlMs;
-    room.timer = setTimeout(() => closeRoom(room, "room_expired"), Math.max(0, deadline - Date.now()));
+    room.timer = setTimeout(() => {
+      closeRoom(room, "room_expired");
+      if (room.mode === "ranked" && room.mulai) putusRanked(room.code, null).catch(() => {});
+    }, Math.max(0, deadline - Date.now()));
     room.timer.unref?.();
   }
   function accountInRoom(accountId) {
@@ -687,7 +722,7 @@ export async function createApp(overrides = {}) {
       const lawan = room.host.accountId === accountId ? room.guest : room.host;
       const kalah = room.mode === "ranked" && room.mulai && lawan;
       closeRoom(room, "room_closed");
-      if (kalah) await terapkanHasilRanked(room.code, lawan.accountId).catch(() => {});
+      if (kalah) await putusRanked(room.code, accountId).catch(() => {});
     }
   }
   function keluarkanDariAntrean(accountId) {
@@ -1043,6 +1078,46 @@ export async function createApp(overrides = {}) {
         throw e;
       }
     });
+  }
+  // Ruang ranked berakhir sesudah laga mulai. pergiId pemain yang
+  // keluar, null bila ruangnya habis waktu.
+  //
+  // Dulu yang keluar selalu kalah, dan laga yang hanya dilaporkan satu
+  // pemain tidak pernah diputuskan. Akibatnya pemenang yang sudah
+  // melapor lalu keluar duluan malah kalah bila laporan lawannya telat
+  // atau sengaja tidak dikirim. Sekarang:
+  // - belum ada laporan: yang keluar kalah (keluar di tengah laga)
+  // - dua laporan berbeda: tidak ada poin sampai keduanya sepakat
+  // - satu laporan: lawan diberi waktu melapor, lalu diputuskan
+  async function putusRanked(code, pergiId) {
+    const info = rankedReports.get(code);
+    if (!info || info.selesai || info.batal || info.sengketa) return;
+    if (pergiId && !info.pergi) info.pergi = pergiId;
+    if (!info.laporan.size) {
+      if (pergiId)
+        await terapkanHasilRanked(code, info.pemain.find((id) => id !== pergiId));
+      return;
+    }
+    if (info.tenggat) return;
+    info.tenggat = setTimeout(() => {
+      putusanSepihak(code).catch((e) => console.error("galat putusan ranked", e.message));
+    }, cfg.rankedTungguLaporMs);
+    info.tenggat.unref?.();
+  }
+  async function putusanSepihak(code) {
+    const info = rankedReports.get(code);
+    if (!info || info.selesai || info.batal || info.sengketa || info.laporan.size !== 1) return;
+    const [[pelapor, lapor]] = [...info.laporan];
+    const diam = info.pemain.find((id) => id !== pelapor);
+    // Mengaku kalah selalu dipercaya. Mengaku menang atau seri dipercaya
+    // bila yang diam sudah keluar, atau aplikasinya versi yang selalu
+    // melapor (hasil atau lawan putus) sehingga diam berarti menolak.
+    // Aplikasi lama yang diam bisa saja masih di tengah laga saat lawan
+    // keluar, jadi laganya dibatalkan tanpa mengubah poin siapa pun.
+    if (lapor.pemenangId === diam || info.pergi === diam || info.bisaPutus.has(diam)) {
+      info.skor = lapor.skor;
+      await terapkanHasilRanked(code, lapor.pemenangId);
+    } else info.batal = true;
   }
   // Hasil seru-seruan dan ruang kode untuk riwayat: dua pemain wajib
   // melaporkan skor yang sama dari sudut masing-masing.
@@ -1478,6 +1553,10 @@ export async function createApp(overrides = {}) {
         // aslinya level 15; batas kenaikan XP/bintang/latihan pemain
         // biasa menolak unggahan itu 422 dan koin GM tidak pernah
         // turun. Bentuk save tetap divalidasi penuh.
+        const kiniSave = Date.now();
+        const barisJatah = !gm && cur?.save && store.getFeature
+          ? await store.getFeature("save_jatah", account.id) : null;
+        const batasSave = jatahSave(cfg, barisJatah?.data, kiniSave);
         const err = validateSave(b.save, gm
           ? { ...cfg, gmBebasBentuk: true,
               maxCoinFirstSave: KOIN_GM, maxCoinGainPerSave: KOIN_GM,
@@ -1486,7 +1565,7 @@ export async function createApp(overrides = {}) {
               maxTrainGainPerSave: Number.MAX_SAFE_INTEGER,
               maxJuaraGainPerSave: Number.MAX_SAFE_INTEGER,
               maxTingkatGainPerSave: Number.MAX_SAFE_INTEGER }
-          : cfg, cur?.save || null);
+          : { ...cfg, ...batasSave }, cur?.save || null);
         if (err) return fail(res, 422, "save_tidak_sah", { detail: err });
         // Koleksi gacha dicatat server saat spin; save klien hanya
         // boleh menyebut isi yang benar sudah dimenangkan akun ini.
@@ -1498,19 +1577,8 @@ export async function createApp(overrides = {}) {
             return fail(res, 422, "save_tidak_sah",
               { detail: "koleksi bukan milik akun" });
         }
-        // Batas kenaikan per kiriman tidak boleh diulang cepat: total
-        // kenaikan koin dari klien dibatasi per jam per akun. Jatah
-        // hanya dicatat sesudah kiriman benar tersimpan, kiriman yang
-        // gagal bentrok versi tidak menghabiskan jatah pemain.
-        const naikKoin = gm ? 0 : cur?.save
-          ? Math.max(0, (b.save.koin || 0) - (cur.save.koin || 0)) : 0;
-        if (naikKoin > 0) {
-          const f = failures.get("koinnaik:" + account.id);
-          const sudah = f && f.resetAt >= Date.now() ? f.count : 0;
-          if (sudah + naikKoin > cfg.maxCoinGainPerHour)
-            return fail(res, 422, "save_tidak_sah",
-              { detail: "kenaikan koin terlalu besar dalam satu jam" });
-        }
+        const naikKoin = gm || !cur?.save ? 0
+          : Math.max(0, (b.save.koin || 0) - (cur.save.koin || 0));
         const row = await store.putSave(account.id, b.baseVersion, b.save, Date.now());
         if (!row) {
           const now = await store.getSave(account.id);
@@ -1534,12 +1602,14 @@ export async function createApp(overrides = {}) {
             serverVersion: row.version, serverUpdatedAt: row.updatedAt,
             gm: true, koin: KOIN_GM });
         }
-        if (naikKoin > 0) {
-          const kunciNaik = "koinnaik:" + account.id;
-          const f = failures.get(kunciNaik);
-          if (!f || f.resetAt < Date.now())
-            failures.set(kunciNaik, { count: naikKoin, resetAt: Date.now() + 3600 * 1000 });
-          else f.count += naikKoin;
+        // Jatah hanya dicatat sesudah kiriman benar tersimpan: kiriman
+        // yang ditolak atau bentrok versi tidak menghabiskan jatah dan
+        // tidak menggeser waktunya, jadi kiriman ulang pasti masuk.
+        if (!gm && store.putFeature) {
+          const sisa = cur?.save
+            ? Math.max(0, batasSave.maxCoinGainPerSave - naikKoin) : cfg.maxCoinGainPerSave;
+          await store.putFeature({ kind: "save_jatah", id: account.id,
+            accountId: account.id, data: { pada: kiniSave, koin: sisa }, updatedAt: kiniSave });
         }
         return send(res, 200, { version: row.version, updatedAt: row.updatedAt,
           ...(gm ? { gm: true, koin: KOIN_GM } : {}) });
@@ -1768,11 +1838,10 @@ export async function createApp(overrides = {}) {
             r.mode === modeAntre &&
             (r.host.accountId === account.id || r.guest.accountId === account.id));
           if (room) {
-            const lawan = room.host.accountId === account.id ? room.guest : room.host;
             const kalah = room.mode === "ranked" && room.mulai;
             closeRoom(room, "room_closed");
             if (kalah)
-              await terapkanHasilRanked(room.code, lawan.accountId).catch(() => {});
+              await putusRanked(room.code, account.id).catch(() => {});
           } else {
             const sudah = pasangan.get(account.id);
             if (sudah) hapusPasanganKode(sudah.code);
@@ -1837,7 +1906,8 @@ export async function createApp(overrides = {}) {
         armRoomTimer(room);
         if (modeAntre === "ranked")
           rankedReports.set(code, { platform: plat, dibuatPada: Date.now(),
-            pemain: [lawan.accountId, account.id], laporan: new Map(), selesai: false });
+            pemain: [lawan.accountId, account.id], laporan: new Map(), selesai: false,
+            mulaiPada: 0, bisaPutus: new Set(), sengketa: false, batal: false });
         const kedaluwarsa = Date.now() + cfg.roomTtlMs;
         pasangan.set(lawan.accountId, { code, roomToken: tokenTuan, role: "host",
           lawan: { username: account.username, platform: plat }, kedaluwarsa });
@@ -1887,9 +1957,24 @@ export async function createApp(overrides = {}) {
         if (info.selesai)
           return send(res, 200, { ok: true, status: "sudah_dicatat",
             ...(await profilRanked(account.id, auth.platform)) });
-        const ruangRanked = rooms.get(b.code);
-        if (cfg.hasilMinMs > 0 && (!ruangRanked || !ruangRanked.mulai ||
-            Date.now() - (ruangRanked.mulaiPada || 0) < cfg.hasilMinMs))
+        if (info.batal)
+          return send(res, 200, { ok: true, status: "dibatalkan",
+            ...(await profilRanked(account.id, auth.platform)) });
+        // Lawan keluar di tengah laga. Bila lawan itu mengirim laporan
+        // seolah laganya selesai, dua cerita ini bertentangan dan laganya
+        // batal tanpa poin; bila tidak, kekalahannya sudah diterapkan
+        // saat ia keluar.
+        if (b.lawanPutus === true) {
+          if (!info.pergi || info.pergi === account.id || info.laporan.has(account.id))
+            return fail(res, 409, "lawan_belum_keluar");
+          info.batal = true;
+          return send(res, 200, { ok: true, status: "dibatalkan",
+            ...(await profilRanked(account.id, auth.platform)) });
+        }
+        // Waktu mulai dibaca dari catatan laga, bukan ruangnya: laporan
+        // yang datang sesaat sesudah ruang ditutup tetap diterima.
+        if (cfg.hasilMinMs > 0 && (!info.mulaiPada ||
+            Date.now() - info.mulaiPada < cfg.hasilMinMs))
           return fail(res, 409, "laga_belum_selesai");
         const pemenangNama = bersihUsername(b.pemenang);
         let pemenangId = null;
@@ -1928,6 +2013,7 @@ export async function createApp(overrides = {}) {
         if (nilai[0].pemenangId !== nilai[1].pemenangId ||
             nilai[0].skor.join("-") !== nilai[1].skor.join("-")) {
           info.laporan.clear();
+          info.sengketa = true;
           return fail(res, 409, "hasil_beda");
         }
         info.skor = nilai[0].skor;
@@ -2277,6 +2363,8 @@ export async function createApp(overrides = {}) {
         side.username = akunRuang.username;
         side.platform = platformSah(s.platform);
         side.dukungAturan = msg.aturanChat === true;
+        if (msg.laporPutus === true)
+          rankedReports.get(room.code)?.bisaPutus.add(side.accountId);
         clearTimeout(authTimer);
         batalKedaluwarsa = jadwalTutupKedaluwarsa(s.expiresAt);
         const lawanHello = room.host === side ? room.guest : room.host;
@@ -2312,7 +2400,7 @@ export async function createApp(overrides = {}) {
           // Keluar sukarela sesudah ranked mulai sama dengan putus:
           // yang keluar kalah, tidak bisa menghindari kekalahan.
           if (room.mode === "ranked" && room.mulai && p)
-            terapkanHasilRanked(room.code, p.accountId).catch(() => {});
+            putusRanked(room.code, side.accountId).catch(() => {});
           closeRoom(room, "room_closed");
         }
         return;
@@ -2333,6 +2421,8 @@ export async function createApp(overrides = {}) {
         if (side === room.guest && buf[0] === 5) room.guestSiap = true;
         if (room.hostMulai && room.guestSiap && !room.mulai) {
           room.mulai = true; room.mulaiPada = Date.now();
+          const info = rankedReports.get(room.code);
+          if (info) info.mulaiPada = room.mulaiPada;
         }
       }
       const p = peer();
@@ -2353,7 +2443,7 @@ export async function createApp(overrides = {}) {
         // duanya tersambung tidak mengubah poin. Seru-seruan tidak ada
         // hukuman apa pun.
         if (room.mode === "ranked" && room.mulai && p)
-          terapkanHasilRanked(room.code, p.accountId).catch(() => {});
+          putusRanked(room.code, side.accountId).catch(() => {});
         if (room.guest) closeRoom(room, "room_closed");
       }
     });

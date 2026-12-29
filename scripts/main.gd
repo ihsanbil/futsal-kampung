@@ -991,6 +991,8 @@ func _segar_mabar() -> void:
 func _mabar_putus(sebab: String) -> void:
 	if _match != null and _match.jar != "":
 		if not _match._ended:
+			if String(_mabar.get("mode_online", "")) == "ranked" and String(_mabar.get("kode", "")) != "" and Online.sudah_masuk():
+				_lapor_lawan_putus(String(_mabar["kode"]))
 			show_screen("beranda")
 	elif _last_screen == "mabar" or (_last_screen == "ranked"
 			and String(_mabar.get("mode_online", "")) == "ranked"):
@@ -1010,6 +1012,9 @@ func _mabar_putus(sebab: String) -> void:
 		return
 	if _toast != null:
 		toast(sebab)
+
+func _lapor_lawan_putus(kode: String) -> void:
+	_kabar_ranked(await Online.lapor_lawan_putus(kode))
 
 func _gabung_mabar(a: String) -> void:
 	if Mabar.gabung(a):
@@ -1087,11 +1092,25 @@ func _lapor_hasil_online(skor_saya: int, skor_lawan: int) -> void:
 	if String(_mabar.get("mode_online", "seru")) == "ranked":
 		var pemenang := "seri" if skor_saya == skor_lawan else Online.username if skor_saya > skor_lawan else Mabar.lawan_username
 		_ranked["dimuat"] = false
-		Online.lapor_hasil_ranked(kode, pemenang, skor_saya, skor_lawan)
+		_kabar_ranked(await Online.lapor_hasil_ranked(kode, pemenang, skor_saya, skor_lawan))
 	else:
 		Online.lapor_hasil_online(kode, skor_saya, skor_lawan)
 
-# ------------------------------------------------------------------ latihan
+## Nasib poin ranked sesudah laporan dikirim, supaya pemain tidak menebak.
+func _kabar_ranked(r: Dictionary) -> void:
+	_ranked["dimuat"] = false
+	if not r.get("ok", false):
+		toast("Hasil kalian berbeda, poin tidak berubah." if String(r.get("error", "")) == "hasil_beda" else "Hasil ranked belum terkirim. Periksa internetmu.")
+		return
+	var d: Dictionary = r["data"]
+	match String(d.get("status", "")):
+		"dicatat", "sudah_dicatat":
+			toast("Poin ranked kamu sekarang %d" % int(d.get("poin", 1000)))
+		"menunggu_lawan":
+			toast("Hasil terkirim, menunggu laporan lawan")
+		"dibatalkan":
+			toast("Laga dibatalkan, poin tidak berubah")
+
 # ------------------------------------------------------------------ latihan
 func _main_latihan(jenis: String, extra := {}) -> void:
 	var me := Data.tim_laga(Data.tim)

@@ -181,7 +181,7 @@ panduan aset Google yang melarang kata harga dan promosi di aset pratinjau.
    kualitasnya.
 4. Video pratinjau YouTube: tidak wajib, disarankan untuk game. Belum
    disiapkan khusus Play, keputusan IHSAN memakai video yang mana.
-5. Kebijakan privasi publik: BELUM ADA halamannya. Draf isi di bawah.
+5. Kebijakan privasi publik: ada di haqstudio.my.id/privasi/.
 6. AAB rilis bertanda tangan upload key IHSAN: BELUM ADA dan memang belum
    boleh dibuat sebelum keputusan akun dan key. Presetnya sudah disiapkan,
    lihat bagian AAB.
@@ -222,18 +222,10 @@ dari dalam game.
 7. Akses aplikasi untuk peninjau: semua fitur terbuka tanpa login, tidak
    perlu kredensial peninjau.
 
-Draf isi kebijakan privasi (terbitkan sebagai halaman publik sebelum submit):
-
-Kebijakan Privasi FUTSAL 27. FUTSAL 27 tidak mengumpulkan, menyimpan, atau
-membagikan data pribadi pengguna. Game tidak memakai akun, iklan, analitik,
-atau layanan pelacakan pihak ketiga. Simpanan permainan seperti tim, karier,
-koin, dan setelan hanya tersimpan di perangkat pengguna dan terhapus bila
-data aplikasi dihapus atau aplikasi dicopot. Fitur mabar hanya menghubungkan
-dua perangkat di jaringan lokal yang sama (WiFi atau hotspot), data laga
-hanya bertukar antara kedua perangkat itu dan tidak dikirim ke server mana
-pun. Pertanyaan soal kebijakan ini bisa dikirim ke alamat kontak pengembang
-yang tercantum di halaman toko. Tambahkan nama pengembang dan alamat kontak
-sebenarnya sebelum diterbitkan, jangan memakai alamat contoh.
+Kebijakan privasi: https://haqstudio.my.id/privasi/ (isinya di
+`web/privasi/index.html`, ikut menjelaskan akun online, chat, pemain di
+bawah 13 tahun, dan cara hapus akun). Alamat hapus akun untuk formulir
+Data safety: https://haqstudio.my.id/privasi/#hapus
 
 ## AAB: preset dan langkahnya
 

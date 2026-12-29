@@ -10,6 +10,7 @@ const FOV := 24.0
 const TINGGI_ORANG := 1.80
 
 var cam: Camera3D
+var _sisa := 0             # bingkai kosong yang masih ditunggu sebelum panggung dimatikan
 var lingkungan: Environment
 var tokoh := []                # [{model, ap, jari, bola, bayang, klip}]
 var _layar := Vector2(1280, 720)
@@ -85,11 +86,17 @@ func kosongkan() -> void:
 	# Sekali lagi digambar kosong dulu: kalau langsung dimatikan, pemain
 	# layar sebelumnya tertinggal seperti bayangan di belakang panel.
 	render_target_update_mode = SubViewport.UPDATE_ONCE
+	_sisa = 2
 	if is_inside_tree() and not get_tree().process_frame.is_connected(_padam):
-		get_tree().process_frame.connect(_padam, CONNECT_ONE_SHOT)
+		get_tree().process_frame.connect(_padam)
 
 ## Bingkai kosong sudah tergambar: matikan, kecuali layar baru sudah memajang pemain lagi.
+## Ditunggu dua bingkai: ketukan jari diproses sebelum gambar, jadi satu bingkai saja bisa mendahului gambarnya.
 func _padam() -> void:
+	_sisa -= 1
+	if _sisa > 0:
+		return
+	get_tree().process_frame.disconnect(_padam)
 	if render_target_update_mode == SubViewport.UPDATE_ONCE:
 		render_target_update_mode = SubViewport.UPDATE_DISABLED
 

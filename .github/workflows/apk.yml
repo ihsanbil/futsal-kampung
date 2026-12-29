@@ -138,6 +138,17 @@ jobs:
           test -s build/futsal-27.apk
           android/tandatangan.sh build/futsal-27.apk
 
+      - name: Rakit Windows
+        run: |
+          set -e
+          versi=$(sed -n 's|^config/version="\(.*\)"|\1|p' project.godot)
+          mkdir -p build/windows
+          godot --headless --path . --export-release Windows "build/windows/FUTSAL 27.exe" 2>&1 | grep -E "^ERROR|SCRIPT ERROR" || true
+          test "$(stat -c %s 'build/windows/FUTSAL 27.exe')" -gt 200000000
+          sed 's/$/\r/' tools/pc/cara_main.txt > "build/windows/CARA MAIN.txt"
+          (cd build/windows && zip -q -6 "$GITHUB_WORKSPACE/futsal-27-$versi-windows.zip" "FUTSAL 27.exe" "CARA MAIN.txt")
+          ls -la "futsal-27-$versi-windows.zip"
+
       - uses: actions/upload-artifact@v4
         with:
           name: futsal-27-apk
@@ -149,7 +160,7 @@ jobs:
           name: log
           path: "*.log"
 
-      # satu rilis untuk tiap versi di project.godot, isinya hanya APK
+      # satu rilis untuk tiap versi di project.godot, isinya APK dan berkas Windows
       - name: Terbitkan rilis
         if: github.ref == 'refs/heads/main'
         env:
@@ -163,5 +174,5 @@ jobs:
             echo "Rilis v$versi sudah ada. Naikkan config/version untuk rilis baru."; exit 0
           fi
           cp build/futsal-27.apk "futsal-27-$versi.apk"
-          gh release create "v$versi" "futsal-27-$versi.apk" --latest --target "${GITHUB_SHA}" \
+          gh release create "v$versi" "futsal-27-$versi.apk" "futsal-27-$versi-windows.zip" --latest --target "${GITHUB_SHA}" \
             --title "FUTSAL 27 versi $versi" --notes-file docs/RILIS.md

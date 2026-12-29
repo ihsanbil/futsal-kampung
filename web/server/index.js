@@ -3,6 +3,7 @@ import { ambilKunci, saring } from './atur.js';
 import { catatan, rapikan, sah } from './donasi.js';
 import { balasan, periksa } from './komentar.js';
 import { asalSama, bacaTerbatas, dariSini, isi, jaga, jawab, keluar, masuk } from './pintu.js';
+import { golongan } from './galat.js';
 import { kendaliGame } from './game.js';
 import { pemain } from './pemain.js';
 import { alamatApk, BERKAS_TEST, kueBaru, kueDari, layak, sidikKue, TERBARU, tipe, tulisKue, versiDari } from './unduhan.js';
@@ -189,7 +190,8 @@ export default {
       return await (terbuka || dijaga)(req, env, gudang);
     } catch (e) {
       console.error(JSON.stringify({ kejadian: 'gagal', rute, sebab: e.message }));
-      return jawab(500, { pesan: 'Servernya sedang bermasalah. Coba lagi.' });
+      const sebab = golongan(e);
+      return jawab(500, { sebab, pesan: sebab.startsWith('jatah') ? 'Jatah harian server web sedang habis. Biasanya pulih jam 07.00 WIB.' : 'Servernya sedang bermasalah. Coba lagi.' });
     }
   },
 };

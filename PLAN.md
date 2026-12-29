@@ -130,7 +130,7 @@ Pemilik: "harusnya bisa login di web".
 - [x] Akun belum verifikasi langsung dibawa ke isian kode; donasi tetap bisa saat server web mati
 - [x] Kode server: masuk boleh pakai email (`server-online/src/server.js`)
 - [x] Kode server itu masuk `main`, pemilik memasang ulang Altare 29 Des
-- [ ] Pemilik mencoba masuk pakai email. Kalau berhasil, ganti label isian di `web/masuk` jadi "Username atau email"
+- [x] Pemilik berhasil masuk di web pakai email 29 Des; label isian jadi "Username atau email". Di game masuk masih memakai username
 - [ ] Sesudah 07.00 WIB: cek `/api/kabar` 200 dan panel admin terbuka
 
 ## Lupa PIN tidak mengirim kode (29 Des 2026)

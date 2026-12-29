@@ -129,7 +129,8 @@ Pemilik: "lupa kata sandi kok gk berfungsi". Di Gmail pemilik hanya ada satu sur
 - [x] Akun yang belum verifikasi email juga bisa memakai lupa PIN; dulu suratnya diam-diam tidak dikirim
 - [x] Game dan web memberi tahu bila surat sedang mati atau harus menunggu berapa detik, dan ada tombol Kirim ulang kode di layar PIN baru
 - [x] `GET /healthz` menyebut keadaan surat: `siap`, `gagal`, `belum_dipasang`
-- [ ] Pemilik: pasang ulang server di Altare, lalu coba Lupa PIN lagi. Belum terbukti di server asli
+- [x] Server Altare dipasang ulang pemilik 29 Des 2026; `/healthz` menjawab `"surat":"siap"`
+- [ ] Pemilik: coba Lupa PIN dan pastikan emailnya sampai. Sampai 29 Des 17:22 UTC belum ada email baru di Gmail pemilik
 - [ ] Belum bisa diukur di sini: kelancaran HP asli, dua HP beda jaringan.
 
 ## Urutan berikutnya

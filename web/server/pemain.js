@@ -103,7 +103,7 @@ async function masukkan(req, jalan, bentuk, fetchFn) {
   if (status >= 400 || !d.sessionToken) {
     const salahEmail = d?.error === 'username_atau_pin_salah' && String(b.username ?? '').includes('@');
     return jawab(status >= 400 ? status : 502, { sebab: d?.error === 'email_belum_terverifikasi' ? 'verifikasi' : undefined,
-      pesan: salahEmail ? 'Email atau PIN salah. Coba juga pakai username kamu di game.' : pesanDari(d) });
+      pesan: salahEmail ? 'Email atau PIN salah. Periksa lagi, atau pakai username kamu di game.' : pesanDari(d) });
   }
   const umur = Math.max(3600, Math.floor(((d.expiresAt || Date.now() + 30 * 86400000) - Date.now()) / 1000));
   return jawab(200, { username: d.username, platform: platformSah(d.platform, req) },

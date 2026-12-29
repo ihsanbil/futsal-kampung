@@ -29,6 +29,7 @@ form{display:grid;gap:15px}
 form h2,.kartu h3{font-family:Bowlby,Impact,sans-serif;font-weight:400;margin:0}
 form h2{font-size:26px}.kartu h3{font-size:21px;margin-bottom:14px}
 form p{margin:0}
+.setuju{font-size:16px;color:#5c5347}.setuju a{color:var(--merah);font-weight:700}
 label{display:grid;gap:6px;font-weight:700}
 label span{display:flex;gap:7px;align-items:center}
 label small{font-weight:500;color:#5c5347}

@@ -107,6 +107,53 @@ static func garis() -> Control:
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return c
 
+## Satu rupa untuk semua kartu menu: kaca gelap bertepi tipis. Warna hanya dipakai kalau berarti sesuatu:
+## biru sedang dipilih atau milikmu, jingga tombol utama dan lawan, emas koin dan hadiah, merah masalah.
+## Jangan memberi tiap kartu warna sendiri; dulu begitu dan layarnya jadi ramai tanpa arti.
+static func kartu_kaca(menyala := false, terang := 0.0) -> StyleBox:
+	var g = Kaca.buat({"sudut": [12.0, 12.0, 12.0, 12.0], "tepi": Color(UI.GARIS, 0.6), "tebal": 1.5,
+		"atas": Color(0.060, 0.112, 0.172, 0.94), "bawah": Color(0.030, 0.062, 0.104, 0.95)})
+	if menyala:
+		g.tepi = Color(UI.KUNYIT, 0.9)
+		g.tebal = 2.0
+		g.pijar = 4.0
+		g.atas = Color(0.045, 0.155, 0.230, 0.94)
+	g.atas = g.atas.lightened(terang)
+	g.bawah = g.bawah.lightened(terang)
+	return g
+
+static func warna_arti(c: Color) -> Color:
+	for a in [UI.EMAS, UI.KUNYIT, Color("ff8a70")]:
+		if c.is_equal_approx(a):
+			return a
+	return UI.KAIN
+
+## Ikon di atas bulatan gelap, dipakai di kiri kartu.
+static func lambang(ikon: String, ukuran: float, warna := UI.KAIN) -> Control:
+	var c := Panel.new()
+	var ls := StyleBoxFlat.new()
+	ls.bg_color = Color(warna, 0.12)
+	ls.set_corner_radius_all(int(ukuran * 0.5))
+	c.add_theme_stylebox_override("panel", ls)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.custom_minimum_size = Vector2(ukuran, ukuran)
+	c.size = c.custom_minimum_size
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if ikon != "":
+		var ic := UI.icon(ikon, int(ukuran * 0.6), warna)
+		ic.size = Vector2(ukuran, ukuran) * 0.6
+		ic.position = Vector2(ukuran, ukuran) * 0.2
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.add_child(ic)
+	return c
+
+const BULAN := ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+## Tanggal waktu setempat yang enak dibaca: 1 Jan 2027.
+static func tanggal(ms: int, tahun := true) -> String:
+	var geser := int(Time.get_time_zone_from_system().get("bias", 0)) * 60
+	var d := Time.get_datetime_dict_from_unix_time(int(ms / 1000.0) + geser)
+	return "%d %s" % [d["day"], BULAN[int(d["month"]) - 1]] + (" %d" % d["year"] if tahun else "")
+
 ## Panel di tempat tetap; isinya dimasukkan ke kolom yang dikembalikan.
 func panel(r: Rect2, judul := "", gaya := {}, jarak := 10) -> VBoxContainer:
 	var p := PanelContainer.new()

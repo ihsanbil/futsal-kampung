@@ -32,30 +32,15 @@ func isi() -> void:
 	petunjuk([["A", "Pilih"], ["LB", "Bagian lain"], ["B", "Kembali"]])
 
 ## Satu pengaturan satu kartu: ikon lingkaran, nama, keterangan, pilihan.
-func _kartu(induk: VBoxContainer, ikon: String, warna: Color, nama: String,
+func _kartu(induk: VBoxContainer, ikon: String, _warna: Color, nama: String,
 		ket: String, opsi: Array, kini: int, pilih: Callable) -> void:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Kaca.buat({"miring": 8.0,
-		"sudut": [14.0, 14.0, 14.0, 14.0], "tepi": Color(warna, 0.55), "tebal": 1.5,
-		"atas": Color(warna.darkened(0.72), 0.92),
-		"bawah": Color(0.02, 0.05, 0.09, 0.94)}).isian(16, 11))
+	p.add_theme_stylebox_override("panel", kartu_kaca().isian(16, 11))
 	p.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	induk.add_child(p)
 	var b := baris(14)
 	p.add_child(b)
-	var lingkaran := Panel.new()
-	var ls := StyleBoxFlat.new()
-	ls.bg_color = Color(warna, 0.95)
-	ls.set_corner_radius_all(26)
-	lingkaran.add_theme_stylebox_override("panel", ls)
-	lingkaran.custom_minimum_size = Vector2(52, 52)
-	lingkaran.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var ic := UI.icon(ikon, 34, Color("10222e"))
-	ic.size = Vector2(34, 34)
-	ic.position = Vector2(9, 9)
-	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lingkaran.add_child(ic)
-	b.add_child(lingkaran)
+	b.add_child(lambang(ikon, 48.0))
 	var teks := kolom(1)
 	teks.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	teks.size_flags_vertical = Control.SIZE_SHRINK_CENTER

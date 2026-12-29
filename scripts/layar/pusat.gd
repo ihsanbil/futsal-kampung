@@ -1,16 +1,13 @@
 extends "res://scripts/layar/dasar.gd"
 ## Pusat online: pengumuman dari panel web, riwayat laga, kotak hadiah,
 ## misi harian online, turnamen terjadwal, profil pemain, event, gacha.
-## Tampilan mengikuti kartu kelompok beranda: grid kartu berikon lingkaran
-## besar berwarna beda di atas latar stadion, tanpa panel balok raksasa.
-## Tab pil delapan muat selebar layar di 1280 maupun ukuran HP.
+## Tab hanya menampilkan bagian yang sejenis dengan yang sedang dibuka,
+## tiga paling banyak; sembilan sekaligus terlalu ramai di HP.
 
 const Bahasa = preload("res://scripts/bahasa.gd")
 const TAB := ["Pengumuman", "Riwayat", "Kotak hadiah", "Misi online", "Turnamen online", "Profil", "Event", "Gacha", "Komunitas"]
-const TAB_PENDEK := ["Pengumuman", "Riwayat", "Hadiah", "Misi", "Turnamen", "Profil", "Event", "Gacha", "Klub"]
+const BAGIAN := [[0, 6, 4], [2, 3, 7], [5, 1, 8]]      # kabar; hadiah; pemain
 const TAB_IKON := ["lonceng", "riwayat", "hadiah", "bintang", "piala", "akun", "kalender", "gacha", "teman"]
-const WARNA := [Color("35d98a"), Color("2fd6ff"), Color("ff6a2b"), Color("b478ff"),
-	Color("ff5f9e"), Color("2b8fe0"), Color("ffc545"), Color("2ee6c8"), Color("ff8a5c")]
 static var _kini := 0
 static var profil_nama := ""
 var _isi: VBoxContainer
@@ -30,7 +27,7 @@ func isi() -> void:
 	gelap.color = Color(0.01, 0.03, 0.06, 0.38)
 	gelap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	taruh(gelap, Vector2.ZERO, Vector2(w, h))
-	kepala(Bahasa.t(TAB[_kini]), "Dari HAQ Studio, untuk pemain online", null,
+	kepala(Bahasa.t(TAB[_kini]), "", null,
 		String(app._pusat.get("asal", "beranda")))
 	_tab_pusat()
 	var gl := ScrollContainer.new()
@@ -62,52 +59,11 @@ func isi() -> void:
 		_muncul()
 		_muat()
 
-## Delapan tab pil selebar layar: lebar dibagi rata, ikon dan label
-## pendek selalu muat, warna tiap bagian beda seperti kartu beranda.
 func _tab_pusat() -> void:
-	_tab = [TAB.size(), _kini, func(i: int) -> void:
-		_kini = i
-		ulang()]
-	var b := baris(8)
-	taruh(b, Vector2(TEPI, 94), Vector2(w - TEPI * 2.0, 54))
-	for i in TAB.size():
-		var c: Color = WARNA[i]
-		var aktif := i == _kini
-		var t := Button.new()
-		t.focus_mode = Control.FOCUS_NONE
-		t.add_to_group("pilihan")
-		t.tooltip_text = TAB[i]
-		t.custom_minimum_size = Vector2(0, 54)
-		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		for k in ["normal", "hover", "pressed", "hover_pressed"]:
-			var g = Kaca.buat({"miring": 8.0, "sudut": [10.0, 10.0, 10.0, 10.0],
-				"tepi": Color(c, 0.95) if aktif else Color(UI.GARIS, 0.4),
-				"tebal": 2.0 if aktif else 1.5, "pijar": 5.0 if aktif else 0.0,
-				"atas": Color(c.darkened(0.55), 0.95) if aktif else Color(0.03, 0.07, 0.12, 0.72),
-				"bawah": Color(0.02, 0.05, 0.09, 0.95) if aktif else Color(0.02, 0.05, 0.09, 0.72)})
-			if k == "hover" and not aktif:
-				g.atas = Color(c.darkened(0.72), 0.9)
-				g.tepi = Color(c, 0.7)
-			t.add_theme_stylebox_override(k, g)
-		var dalam := baris(7)
-		dalam.alignment = BoxContainer.ALIGNMENT_CENTER
-		dalam.set_anchors_preset(Control.PRESET_FULL_RECT)
-		dalam.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var ic := UI.icon(TAB_IKON[i], 27, c if aktif else Color(c, 0.75))
-		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		dalam.add_child(ic)
-		var lb := tulisan(TAB_PENDEK[i].to_upper(), 16 if w >= 1150.0 else 14,
-			UI.KAIN if aktif else UI.SAMAR, true)
-		lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		dalam.add_child(lb)
-		t.add_child(dalam)
-		t.pressed.connect(func() -> void:
-			Suara.main("klik", 0.5)
-			_kini = i
-			ulang())
-		b.add_child(t)
+	var kelompok: Array = BAGIAN.filter(func(k: Array) -> bool: return _kini in k)[0]
+	tab(kelompok.map(func(i: int) -> String: return TAB[i]), kelompok.find(_kini), func(i: int) -> void:
+		_kini = kelompok[i]
+		ulang(), 98.0)
 
 func _muat_pengumuman() -> void:
 	var r := await Online.muat_pengumuman()
@@ -227,16 +183,14 @@ func _chip(teks: String, warna: Color) -> PanelContainer:
 ## Kartu angka kecil untuk ringkasan: nilai besar di atas, arti di bawah.
 func _angka(nilai: String, arti: String, warna: Color) -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Kaca.buat({"miring": 8.0,
-		"sudut": [12.0, 12.0, 12.0, 12.0], "tepi": Color(warna, 0.7), "tebal": 1.5,
-		"atas": Color(warna.darkened(0.7), 0.9), "bawah": Color(0.02, 0.05, 0.09, 0.94)}).isian(10, 10))
+	p.add_theme_stylebox_override("panel", kartu_kaca().isian(10, 10))
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var v := kolom(0)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	var n := tulisan(nilai, 30, warna, true)
+	var n := tulisan(nilai, 30, warna_arti(warna), true)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(n)
-	var a := tulisan(arti.to_upper(), 14, UI.SAMAR, true)
+	var a := tulisan(arti, 17, UI.SAMAR)
 	a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(a)
 	p.add_child(v)
@@ -250,29 +204,13 @@ func _kartu(ikon: String, warna: Color, judul: String, isi_teks: String,
 		opsi := {}) -> PanelContainer:
 	var besar := bool(opsi.get("besar", false))
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Kaca.buat({"miring": 10.0,
-		"sudut": [16.0, 16.0, 16.0, 16.0], "tepi": Color(warna, 0.85), "tebal": 2.0,
-		"pijar": 4.0, "atas": Color(warna.darkened(0.62), 0.92),
-		"bawah": Color(0.02, 0.05, 0.09, 0.94)}).isian(18, 16))
+	p.add_theme_stylebox_override("panel", kartu_kaca().isian(18, 16))
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var v := kolom(10)
 	p.add_child(v)
 	var atas := baris(16)
 	v.add_child(atas)
-	var lingkaran := Panel.new()
-	var ls := StyleBoxFlat.new()
-	ls.bg_color = Color(warna, 0.92)
-	ls.set_corner_radius_all(42 if besar else 34)
-	lingkaran.add_theme_stylebox_override("panel", ls)
-	lingkaran.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lingkaran.custom_minimum_size = Vector2(84, 84) if besar else Vector2(68, 68)
-	lingkaran.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var ic := UI.icon(ikon, 54 if besar else 44, UI.TINTA)
-	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ic.position = Vector2(15, 15) if besar else Vector2(12, 12)
-	ic.size = Vector2(54, 54) if besar else Vector2(44, 44)
-	lingkaran.add_child(ic)
-	atas.add_child(lingkaran)
+	atas.add_child(lambang(ikon, 76.0 if besar else 60.0, warna_arti(warna)))
 	var teks := kolom(3)
 	teks.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	teks.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -290,7 +228,7 @@ func _kartu(ikon: String, warna: Color, judul: String, isi_teks: String,
 	if opsi.has("progres"):
 		var pr: Vector2 = opsi["progres"]
 		var bp := baris(12)
-		var batang_ := batang(clampf(pr.x / maxf(pr.y, 1.0), 0.0, 1.0), warna, 10)
+		var batang_ := batang(clampf(pr.x / maxf(pr.y, 1.0), 0.0, 1.0), UI.EMAS if pr.x >= pr.y else UI.KUNYIT, 10)
 		batang_.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bp.add_child(batang_)
 		bp.add_child(tulisan(String(opsi.get("progres_teks",
@@ -314,23 +252,18 @@ func _kartu(ikon: String, warna: Color, judul: String, isi_teks: String,
 	return p
 
 func _kosong(ikon: String, judul: String, isi_teks: String) -> void:
-	_isi.add_child(_kartu(ikon, WARNA[_kini], judul, isi_teks, {"besar": true}))
+	_isi.add_child(_kartu(ikon, UI.KUNYIT, judul, isi_teks, {"besar": true}))
 
 func _pengumuman() -> void:
 	var p: Dictionary = _data.get("pengumuman", {}) if _data.get("pengumuman", {}) is Dictionary else {}
 	if not bool(p.get("tampil", false)):
-		_kosong("lonceng", "Belum ada pengumuman", "Pengumuman dari panel admin haqstudio.my.id akan muncul di sini dan di web sekaligus.")
+		_kosong("lonceng", "Belum ada pengumuman", "Kabar dari Haq Studio akan muncul di sini.")
 		return
 	var penting := String(p.get("bentuk", "modal")) == "modal"
 	_isi.add_child(_kartu("lonceng", UI.EMAS if penting else UI.KUNYIT,
 		String(p.get("judul", "Pengumuman")) if String(p.get("judul", "")) != "" else "Pengumuman",
-		String(p.get("teks", "")) + ("\n\nPengumuman penting dari HAQ Studio." if penting else ""),
+		String(p.get("teks", "")) ,
 		{"besar": true, "lencana": "PENTING" if penting else "KABAR"}))
-	var g := _grid()
-	g.add_child(_kartu("dunia", UI.DAUN, "Juga ada di web",
-		"Kabar yang sama juga tampil di haqstudio.my.id."))
-	g.add_child(_kartu("teman", UI.LANGIT, "Untuk pemain online",
-		"Kabar turnamen, event, dan hadiah musim diumumkan di sini lebih dulu."))
 
 func _riwayat() -> void:
 	var daftar: Array = _data.get("riwayat", [])
@@ -374,7 +307,7 @@ func _hadiah() -> void:
 		var h: Dictionary = daftar[i]
 		var diambil := bool(h.get("diambil", false))
 		var id_h := String(h.get("id", ""))
-		g.add_child(_kartu("hadiah", UI.SAMAR if diambil else WARNA[i % WARNA.size()],
+		g.add_child(_kartu("hadiah", UI.SAMAR if diambil else UI.EMAS,
 			String(h.get("judul", "Hadiah")), String(h.get("isi", "")),
 			{"lencana": "%d koin" % int(h.get("koin", 0)),
 			"tombol": "Sudah diambil" if diambil else "Ambil hadiah",
@@ -404,7 +337,7 @@ func _ambil_hadiah(id_h: String) -> void:
 func _misi() -> void:
 	var daftar: Array = _data.get("misi", [])
 	if daftar.is_empty():
-		_kosong("bintang", "Misi hari ini belum ada", "Misi online diatur dari panel admin HAQ Studio.")
+		_kosong("bintang", "Misi hari ini belum ada", "Coba buka lagi nanti.")
 		return
 	_judul_bagian("Misi hari ini", "bintang", UI.EMAS)
 	var g := _grid()
@@ -414,7 +347,7 @@ func _misi() -> void:
 		var diambil := bool(m.get("diambil", false))
 		var id_m := String(m.get("id", ""))
 		g.add_child(_kartu("bintang",
-			UI.SAMAR if diambil else UI.EMAS if selesai else WARNA[i % WARNA.size()],
+			UI.SAMAR if diambil else UI.EMAS if selesai else UI.KUNYIT,
 			String(m.get("judul", "Misi")), "Hadiah masuk kotak hadiah sesudah diambil.",
 			{"lencana": "%d koin" % int(m.get("koin", 0)),
 			"progres": Vector2(int(m.get("progres", 0)), int(m.get("target", 1))),
@@ -442,7 +375,7 @@ func _turnamen() -> void:
 		ringkas.add_child(_angka(str(daftar.reduce(func(n, t): return n + int(t.get("hadiahKoin", 0)), 0)), "Koin hadiah", UI.EMAS))
 		_isi.add_child(ringkas)
 	if daftar.is_empty():
-		_kosong("piala", "Belum ada turnamen online", "Jadwal turnamen diatur dari panel admin HAQ Studio dan tampil di sini.")
+		_kosong("piala", "Belum ada turnamen online", "Jadwalnya akan tampil di sini.")
 		return
 	for i in daftar.size():
 		var t: Dictionary = daftar[i]
@@ -451,7 +384,7 @@ func _turnamen() -> void:
 			"berjalan": "Bagan sudah dibuat", "selesai": "Selesai, juara " + String(t.get("juara", ""))}.get(status, status)
 		var bagan: Array = t.get("bagan", [])
 		var id_t := String(t.get("id", ""))
-		var warna: Color = WARNA[(i + 6) % WARNA.size()]
+		var warna: Color = UI.EMAS
 		var laga_saya := _laga_saya(t, status)
 		var mulai := ""
 		if int(t.get("mulai", 0)) > 0:
@@ -731,7 +664,7 @@ func _event() -> void:
 		if String(e.get("hadiahPerlengkapan", "")) != "":
 			hadiah += " dan " + String(e["hadiahPerlengkapan"])
 		_isi.add_child(_kartu("kalender",
-			UI.SAMAR if status == "selesai" else WARNA[(i + 6) % WARNA.size()],
+			UI.SAMAR if status == "selesai" else UI.EMAS,
 			String(e.get("judul", "Event")),
 			"%s sampai %s\n%s\n%s" % [
 				_tanggal(int(e.get("mulai", 0))), _tanggal(int(e.get("selesai", 0))),
@@ -948,10 +881,9 @@ class KartuPemain extends Control:
 			o + Vector2(300, 391) * s, o + Vector2(273, 420) * s, o + Vector2(27, 420) * s,
 			o + Vector2(0, 391) * s]),
 			Color(0, 0, 0, 0.34))
-		for skala in [0.955, 0.90]:
-			var garis_dalam := _bentuk(r, skala)
-			garis_dalam.append(garis_dalam[0])
-			draw_polyline(garis_dalam, Color(aksen, 0.45 if skala > 0.93 else 0.18), 2.0 * s, true)
+		var garis_dalam := _bentuk(r, 0.965)
+		garis_dalam.append(garis_dalam[0])
+		draw_polyline(garis_dalam, Color(aksen, 0.45), 2.0 * s, true)
 		# Sinar arena di belakang figur, ujungnya tetap di dalam card.
 		var pusat_fig := o + Vector2(196, 168) * s
 		for i in 9:
@@ -995,12 +927,12 @@ class KartuPemain extends Control:
 		draw_line(o + Vector2(30, 288) * s, o + Vector2(270, 288) * s, Color(aksen, 0.85), 2.5 * s, true)
 		var nama := String(item.get("nama", "")).to_upper()
 		var ukuran_nama := 34.0 if nama.length() <= 15 else (29.0 if nama.length() <= 19 else 24.0)
-		_teks(UI.JUDUL, o + Vector2(15, 322) * s, nama, ukuran_nama * s, UI.KAIN,
+		_teks(UI.JUDUL, o + Vector2(15, 318) * s, nama, ukuran_nama * s, UI.KAIN,
 			HORIZONTAL_ALIGNMENT_CENTER, 270 * s)
 		var sub_kartu := String(item.get("nilai", ""))
 		if sub_kartu == "":
 			sub_kartu = String(item.get("gaya", ""))
-		_teks(UI.badan(700), o + Vector2(15, 344) * s,
+		_teks(UI.badan(700), o + Vector2(15, 336) * s,
 			sub_kartu, 15 * s, aksen, HORIZONTAL_ALIGNMENT_CENTER, 270 * s)
 		if ringkas:
 			_bintang(o, s, aksen, tingkat, 382.0)
@@ -1011,10 +943,10 @@ class KartuPemain extends Control:
 				["jaga", "JAGA"], ["oper", "OPER"], ["fisik", "FISIK"]]
 			for i in baris_stat.size():
 				var x := 52.0 if i % 2 == 0 else 168.0
-				var y := 368.0 + 25.0 * float(i / 2)
+				var y := 359.0 + 21.0 * float(i / 2)      # baris ketiga harus tetap di atas bingkai bawah
 				_teks(UI.JUDUL, o + Vector2(x, y) * s, str(int(st.get(baris_stat[i][0], 60))),
-					25 * s, UI.KAIN)
-				_teks(UI.badan(700), o + Vector2(x + 40, y) * s, baris_stat[i][1], 18 * s,
+					22 * s, UI.KAIN)
+				_teks(UI.badan(700), o + Vector2(x + 36, y) * s, baris_stat[i][1], 16 * s,
 					Color(UI.KAIN, 0.82))
 		# Bingkai luar paling akhir supaya tepi bersih.
 		var tepi := _bentuk(r)
@@ -1313,25 +1245,25 @@ func _komunitas() -> void:
 	var daftar: Array = _data.get("komunitas", [])
 	var saya: Dictionary = _data.get("saya", {}) if _data.get("saya", {}) is Dictionary else {}
 	var klub_daftar: Array = _data.get("klubUniversitas", [])
-	_judul_bagian("Komunitas dan klub kampus fiktif", "teman", UI.KUNYIT)
+	_judul_bagian("Komunitas", "teman", UI.KUNYIT)
 	if saya.is_empty():
 		_isi.add_child(_kartu("teman", UI.DAUN, "Belum punya komunitas",
-			"Gabung komunitas terbuka atau buat komunitasmu sendiri. Maksimal 30 anggota, nama dan pengumuman tersaring aman anak, tanpa chat pribadi orang asing.",
-			{"besar": true, "lencana": "AMAN ANAK"}))
+			"Gabung komunitas yang terbuka, atau buat sendiri. Maksimal 30 anggota.",
+			{"besar": true}))
 	else:
 		_isi.add_child(_kartu_komunitas(saya, true))
 	if not klub_daftar.is_empty():
-		_judul_bagian("Klub universitas fiktif", "piala", UI.EMAS)
+		_judul_bagian("Klub", "piala", UI.EMAS)
 		var gk := _grid()
 		for i in klub_daftar.size():
 			var k: Dictionary = klub_daftar[i]
-			gk.add_child(_kartu("piala", WARNA[i % WARNA.size()],
+			gk.add_child(_kartu("piala", UI.EMAS,
 				String(k.get("nama", "")), "%s, %s. Gaya: %s." % [
 					String(k.get("julukan", "")), String(k.get("kota", "")),
 					String(k.get("gaya", ""))],
 				{"lencana": String(k.get("singkat", ""))}))
 	if saya.is_empty():
-		_judul_bagian("Buat komunitas", "bintang", UI.DAUN)
+		_judul_bagian("Buat komunitas", "tambah", UI.KUNYIT)
 		_isi.add_child(_form_komunitas(klub_daftar))
 	_judul_bagian("Komunitas pemain", "dunia", UI.LANGIT)
 	var lain: Array = daftar.filter(func(k): return not bool(k.get("anggotaSaya", false)))
@@ -1420,10 +1352,7 @@ func _kartu_komunitas(k: Dictionary, milik_saya: bool, sudah_punya := false) -> 
 
 func _form_komunitas(klub_daftar: Array) -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Kaca.buat({"miring": 10.0,
-		"sudut": [16.0, 16.0, 16.0, 16.0], "tepi": Color(UI.DAUN, 0.85), "tebal": 2.0,
-		"pijar": 4.0, "atas": Color(UI.DAUN.darkened(0.62), 0.92),
-		"bawah": Color(0.02, 0.05, 0.09, 0.94)}).isian(18, 16))
+	p.add_theme_stylebox_override("panel", kartu_kaca().isian(18, 16))
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var v := kolom(10)
 	p.add_child(v)
@@ -1441,17 +1370,22 @@ func _form_komunitas(klub_daftar: Array) -> PanelContainer:
 	v.add_child(deskripsi)
 	var pilih := OptionButton.new()
 	pilih.custom_minimum_size = Vector2(0, 56)
+	pilih.visible = not klub_daftar.is_empty()      # daftar klub belum datang: jangan pajang kotak kosong
+	pilih.add_theme_font_override("font", UI.badan(600))
 	pilih.add_theme_font_size_override("font_size", 19)
+	for k in ["normal", "hover", "pressed", "hover_pressed"]:
+		pilih.add_theme_stylebox_override(k, kartu_kaca(false, 0.0 if k == "normal" else 0.12).isian(16, 10))
 	for k in klub_daftar:
 		pilih.add_item(String(k.get("nama", "Klub kampus fiktif")))
 	v.add_child(pilih)
 	var terbuka := CheckBox.new()
 	terbuka.text = "Terbuka, pemain lain boleh gabung"
 	terbuka.button_pressed = true
+	terbuka.add_theme_font_override("font", UI.badan(600))
 	terbuka.add_theme_font_size_override("font_size", 18)
 	terbuka.add_theme_color_override("font_color", UI.KAIN)
 	v.add_child(terbuka)
-	var b := UI.button("Buat komunitas", UI.DAUN, Vector2(240, 58), 20)
+	var b := UI.button("Buat komunitas", UI.CABAI, Vector2(240, 58), 20)
 	b.pressed.connect(func() -> void:
 		var klub_id := ""
 		if pilih.selected >= 0 and pilih.selected < klub_daftar.size():

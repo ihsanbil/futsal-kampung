@@ -19,46 +19,15 @@ func _kartu(r: Rect2, isi_: Dictionary, tekan: Callable) -> Button:
 	return k
 
 
-## Ikon besar dalam lingkaran warna di tengah bawah kartu utama, supaya
-## kartu Online dan Toko tidak jadi balok kosong berikon pojok.
-func _ikon_besar(k: Button, ikon: String, warna: Color, ukuran: Vector2) -> void:
-	var d := minf(128.0, ukuran.y - 92.0)
-	var lingkaran := Panel.new()
-	var ls := StyleBoxFlat.new()
-	ls.bg_color = Color(warna, 0.95)
-	ls.set_corner_radius_all(d * 0.5)
-	lingkaran.add_theme_stylebox_override("panel", ls)
-	lingkaran.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lingkaran.position = Vector2((ukuran.x - d) * 0.5, ukuran.y - d - 22.0)
-	lingkaran.size = Vector2(d, d)
-	k.add_child(lingkaran)
-	var ic := UI.icon(ikon, int(d * 0.66), Color("10222e"))
-	ic.size = Vector2(d * 0.66, d * 0.66)
-	ic.position = lingkaran.position + Vector2(d * 0.17, d * 0.17)
-	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	k.add_child(ic)
-
 func isi() -> void:
 	if app.mode == "online" and not bool(app._pusat.get("contoh", false)):
 		_tampil_pengumuman_penting()
 	app.pajang(0, Data.tim_laga(Data.tim), 4, Vector2(w - minf(330.0, w * 0.24), h - 56), minf(520.0, h - 300.0), -16.0)
 	var lg := LogoGame.new()
 	taruh(lg, Vector2(TEPI, 14), Vector2(392, 140))
-	var y := 166.0
-	# Beranda berkelompok: empat kartu besar saja, pilihan di dalamnya.
-	# Semua menu lama tetap tercapai dua ketuk, home tidak menumpuk.
-	var siap := 0
-	Data.segarkan_misi()
-	for m in Data.misi.get("daftar", []):
-		siap += int(not m["diambil"] and int(m["progres"]) >= int(m["target"]))
 	if kelompok == "":
-		_kartu(Rect2(TEPI, y, 330, 268), {"judul": [Bahasa.t("Main")], "sub": "Cepat, karier, latihan", "besar": true, "pita": "SATU LAYAR"}, func() -> void: _buka_kelompok("main"))
-		var k_online := _kartu(Rect2(TEPI + 340, y, 312, 268), {"judul": ["Online"], "sub": "Seru-seruan, Ranked, teman, chat" if app.mode == "online" else "WiFi, kode, masuk online", "gambar": null, "ikon": "", "miring": 10.0, "panas": app.mode == "online", "pita": "ONLINE" if app.mode == "online" else "OFFLINE", "pita_warna": UI.KUNYIT}, func() -> void: _buka_kelompok("online"))
-		_ikon_besar(k_online, "dunia", UI.KUNYIT, Vector2(312, 268))
-		_kartu(Rect2(TEPI, y + 280, 330, 196), {"judul": ["Tim"], "sub": "Tim saya, transfer, piala", "gambar": load(G % "seragam"), "miring": 0.0, "ukuran_gambar": 112.0, "huruf": 34}, func() -> void: _buka_kelompok("tim"))
-		var k_toko := _kartu(Rect2(TEPI + 340, y + 280, 312, 196), {"judul": ["Toko"], "sub": "Misi, kotak hadiah, perlengkapan", "ikon": "", "miring": 0.0, "huruf": 34, "pita": "%d HADIAH" % siap if siap > 0 else "", "pita_warna": UI.EMAS}, func() -> void: _buka_kelompok("toko"))
-		_ikon_besar(k_toko, "toko", UI.EMAS, Vector2(312, 196))
-	if kelompok != "":
+		_kartu_utama()
+	else:
 		_panel_kelompok(kelompok)
 	_profil()
 	var kaki := baris(12)
@@ -68,6 +37,61 @@ func isi() -> void:
 	kaki.reset_size()
 	kaki.position = Vector2(w - TEPI - kaki.get_combined_minimum_size().x, h - 36)
 	petunjuk([["A", "Pilih"], ["B", "Kembali"]])
+
+## Yang paling sering dibuka satu ketuk saja: main, perjalanan, karier, latihan, turnamen.
+## Online, Tim, dan Toko membuka pilihannya masing-masing.
+func _kartu_utama() -> void:
+	var siap := 0
+	Data.segarkan_misi()
+	for m in Data.misi.get("daftar", []):
+		siap += int(not m["diambil"] and int(m["progres"]) >= int(m["target"]))
+	# tinggi baris mengikuti layar, sisanya untuk bilah chat di kaki
+	var y := 166.0
+	var j := 12.0
+	var tb := clampf((h - y - 78.0 - j * 2.0) / 3.05, 120.0, 172.0)
+	var kanan := TEPI + 330.0 + j
+	var ber := Jalan.berikut()
+	var wil: int = ber[0] if not ber.is_empty() else 4
+	_kartu(Rect2(TEPI, y, 330, tb * 2.0 + j), {"judul": [Bahasa.t("Main cepat")], "sub": "Lawan komputer atau teman", "besar": true, "miring": 10.0}, app.buka_vs)
+	_kartu(Rect2(kanan, y, 312, tb), {"judul": [Bahasa.t("Perjalanan")], "sub": Jalan.nama_berikut(), "gambar": load(G % ("piala%d" % mini(wil, 4))), "miring": 10.0,
+		"isi_batang": Jalan.persen(), "ukuran_gambar": 86.0}, app.show_screen.bind("jalan"))
+	_karier(Rect2(kanan, y + tb + j, 312, tb))
+	var y2 := y + tb * 2.0 + j * 2.0
+	var ol: bool = app.mode == "online"
+	_kartu(Rect2(TEPI, y2, 330, tb), {"judul": ["Online"], "sub": "Ranked, seru-seruan, teman" if ol else "Mabar WiFi, atau masuk akun", "ikon": "dunia", "miring": 10.0,
+		"pita": "TERSAMBUNG" if ol else "", "pita_warna": UI.KUNYIT}, func() -> void: _buka_kelompok("online"))
+	for i in 4:
+		var it: Array = [["susun", "Tim", func() -> void: _buka_kelompok("tim")], ["latihan", Bahasa.t("Latihan"), app.buka_tab.bind("latihan", 0)],
+			["piala", Bahasa.t("Turnamen"), app.show_screen.bind("karier")], ["toko", "Toko", func() -> void: _buka_kelompok("toko")]][i]
+		_petak(Rect2(kanan + (i % 2) * 161.0, y2 + int(i / 2) * (tb + j) * 0.5, 151, (tb - j) * 0.5), it[0], it[1], it[2], siap if i == 3 else 0)
+
+## Petak kecil: ikon dan nama. Lencana emas menghitung hadiah yang siap diambil.
+func _petak(r: Rect2, ikon: String, nama: String, tekan: Callable, lencana := 0) -> void:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_to_group("pilihan")
+	for k in ["normal", "hover", "pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(k, kartu_kaca(false, 0.0 if k == "normal" else 0.12))
+	var ic := UI.icon(ikon, 28, UI.KAIN)
+	ic.position = Vector2(14, (r.size.y - 28.0) * 0.5)
+	b.add_child(ic)
+	var l := tulisan(nama, 21, UI.KAIN, true)
+	l.position = Vector2(52, (r.size.y - 32.0) * 0.5)
+	b.add_child(l)
+	pas(l, r.size.x - 60.0)
+	if lencana > 0:
+		var n := lambang("", 26.0)
+		(n.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = UI.EMAS
+		n.position = Vector2(r.size.x - 20.0, -8.0)
+		var t := tulisan(str(lencana), 16, UI.TINTA, true)
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		t.position = Vector2(0, 1)
+		t.size = Vector2(26, 24)
+		n.add_child(t)
+		b.add_child(n)
+	b.pressed.connect(func() -> void: Suara.main("klik", 0.6))
+	b.pressed.connect(tekan)
+	taruh(b, r.position, r.size)
 
 ## Karier satu pemain: wajah pemainmu, klubnya, dan lawan berikutnya.
 func _karier(r: Rect2) -> void:
@@ -82,13 +106,6 @@ func _karier(r: Rect2) -> void:
 		f.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		f.position = Vector2(r.size.x - 90, 58)
 		k.add_child(f)
-
-## Label di bawah ikon kanan atas: semua ikon berlabel, teks terang
-## supaya tetap terbaca di atas tribun yang terang.
-func _label_ikon(x: float, teks: String) -> void:
-	var cap := tulisan(teks, 15, UI.KAIN, true)
-	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	taruh(cap, Vector2(x - 6, 176), Vector2(64, 20))
 
 func _profil() -> void:
 	var p := PanelContainer.new()
@@ -111,52 +128,26 @@ func _profil() -> void:
 	add_child(p)
 	p.reset_size()
 	p.position = Vector2(w - TEPI - p.get_combined_minimum_size().x, 22)
-	var b := IconButton.new()
-	b.kind = "atur"
-	b.bg = UI.KAIN
-	b.pressed.connect(func() -> void: app.show_screen("atur"))
-	taruh(b, Vector2(w - TEPI - 52, 122), Vector2(52, 52))
-	_label_ikon(w - TEPI - 52, "Atur")
-	# Teman dan akun sejajar ikon keluar dan atur, tidak menimpa pemain.
-	# Panel teman melebar dari kiri, jadi daftarnya tidak menabrak
-	# tombol utama beranda di tengah.
-	# Ikon kanan atas hanya sistem: Mode dan Akun (Atur dan Keluar di
-	# sampingnya, Kabar berencana di baris kedua). Teman dan Hadiah
-	# punya satu pintu di kartu kelompok Online dan Toko.
-	var ikon_baris := [["ganti", "Mode", func() -> void:
+	# Satu baris ikon sistem, berjarak sama dan lurus dengan tepi kanan papan nama di atasnya.
+	var ikon := [["lonceng", "Kabar", func() -> void: app.buka_pusat(0), UI.EMAS if Online.pengumuman_belum_dibaca else UI.KAIN],
+		["akun", "Akun", func() -> void: app.buka_akun("beranda"), UI.KUNYIT if Online.sudah_masuk() else UI.KAIN],
+		["ganti", "Mode", func() -> void:
 			app.mode = ""
-			app.show_screen("awal")],
-		["akun", "Akun", func() -> void: app.buka_akun("beranda")]]
-	for i in ikon_baris.size():
-		var it: Array = ikon_baris[i]
-		var b2 := IconButton.new()
-		b2.kind = it[0]
-		b2.bg = UI.EMAS if it[0] == "lonceng" and Online.pengumuman_belum_dibaca else UI.KUNYIT if it[0] == "akun" and Online.sudah_masuk() else UI.KAIN
-		b2.pressed.connect(it[2])
-		var x := w - TEPI - 52 - 116 - (ikon_baris.size() - 1 - i) * 64
-		taruh(b2, Vector2(x, 122), Vector2(52, 52))
-		var cap := tulisan(it[1], 15, UI.KAIN, true)
+			app.show_screen("awal"), UI.KAIN],
+		["atur", "Atur", func() -> void: app.show_screen("atur"), UI.KAIN],
+		["keluar", "Keluar", func() -> void:
+			Data.simpan()
+			get_tree().quit(), UI.KAIN]]
+	for i in ikon.size():
+		var x := w - TEPI - 52.0 - (ikon.size() - 1 - i) * 68.0
+		var b := IconButton.new()
+		b.kind = ikon[i][0]
+		b.bg = ikon[i][3]
+		b.pressed.connect(ikon[i][2])
+		taruh(b, Vector2(x, 120), Vector2(52, 52))
+		var cap := tulisan(ikon[i][1], 15, UI.KAIN, true)
 		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		taruh(cap, Vector2(x - 6, 176), Vector2(64, 20))
-	var k := IconButton.new()
-	k.kind = "keluar"
-	k.bg = UI.KAIN
-	k.pressed.connect(func() -> void:
-		Data.simpan()
-		get_tree().quit())
-	taruh(k, Vector2(w - TEPI - 116, 122), Vector2(52, 52))
-	_label_ikon(w - TEPI - 116, "Keluar")
-	# Kabar baris kedua di kanan, sejajar Keluar: satu-satunya pintu
-	# Pengumuman, lencana emasnya memberi tahu ada kabar belum dibaca.
-	var b3 := IconButton.new()
-	b3.kind = "lonceng"
-	b3.bg = UI.EMAS if Online.pengumuman_belum_dibaca else UI.KAIN
-	b3.pressed.connect(func() -> void: app.buka_pusat(0))
-	taruh(b3, Vector2(w - TEPI - 116, 204), Vector2(52, 52))
-	var cap2 := tulisan("Kabar", 15, UI.KAIN, true)
-	cap2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	taruh(cap2, Vector2(w - TEPI - 122, 258), Vector2(64, 20))
-
+		taruh(cap, Vector2(x - 8, 172), Vector2(68, 20))
 
 ## Pengumuman tidak membajak beranda: cukup lencana emas di ikon Kabar,
 ## pemain membuka sendiri bila mau. Tanpa modal mengganggu.
@@ -175,22 +166,16 @@ func _buka_kelompok(nama: String) -> void:
 
 func _pilihan() -> Array:
 	match kelompok:
-		"main":
-			return [["bola", "Main cepat", "Lawan komputer atau teman", func() -> void: app.buka_vs()],
-				["gocek", Bahasa.t("Perjalanan"), Jalan.nama_berikut(), func() -> void: app.show_screen("jalan")],
-				["karier", Bahasa.t("Karier pemain"), "Jadi satu pemain, dari kampung", func() -> void: app.buka_legenda()],
-				["latihan", Bahasa.t("Latihan"), "Asah skill dan tantangan", func() -> void: app.buka_tab("latihan", 0)],
-				["piala", Bahasa.t("Turnamen"), "Liga lokal dan piala", func() -> void: app.show_screen("karier")]]
 		"online":
 			if app.mode == "online":
-				return [["mabar", "Seru-seruan", "Santai, lintas platform", func() -> void: app.buka_mabar(1)],
-					["tangga", "Ranked", "Sesama platform, poin dan papan", func() -> void: app.show_screen("ranked")],
-					["teman", "Teman", "Daftar teman dan undangan", func() -> void: Chat.buka_teman()],
-					["chat", "Chat global", "Ngobrol sopan bareng pemain", func() -> void: Chat.buka("global")],
+				return [["mabar", "Seru-seruan", "Santai, tanpa poin", func() -> void: app.buka_mabar(1)],
+					["tangga", "Ranked", "Rebut poin dan peringkat", func() -> void: app.show_screen("ranked")],
+					["teman", "Teman", "Daftar dan undangan", func() -> void: Chat.buka_teman()],
+					["chat", "Chat global", "Ngobrol dengan pemain", func() -> void: Chat.buka("global")],
 					["riwayat", "Riwayat laga", "Hasil online terakhir", func() -> void: app.buka_pusat(1)],
 					["piala", "Turnamen online", "Jadwal dan bagan", func() -> void: app.buka_pusat(4)],
-				["kalender", "Event", "Event berjalan dan hadiahnya", func() -> void: app.buka_pusat(6)],
-				["teman", "Komunitas", "Klub kampus fiktif dan kawan mabar", func() -> void: app.buka_pusat(8)]]
+				["kalender", "Event", "Ikut, ambil hadiahnya", func() -> void: app.buka_pusat(6)],
+				["teman", "Komunitas", "Klub dan kawan mabar", func() -> void: app.buka_pusat(8)]]
 			return [["mabar", Bahasa.t("Main bareng"), "WiFi atau kode online", func() -> void: app.buka_mabar(0)],
 				["wifi", "Masuk Online", "Chat, teman, Seru-seruan, Ranked", func() -> void: app.pilih_online()]]
 		"tim":
@@ -207,22 +192,18 @@ func _pilihan() -> Array:
 
 func _panel_kelompok(nama: String) -> void:
 	# Kelompok terbuka menggantikan empat kartu beranda di area yang sama:
-	# grid kartu berikon besar berwarna beda, latar dan pemain tetap
-	# terlihat, tidak ada panel balok dan tidak ada kartu bocor di tepi.
+	# grid kartu berikon, latar dan pemain tetap terlihat.
 	var gelap := ColorRect.new()
 	gelap.color = Color(0.01, 0.03, 0.06, 0.42)
 	gelap.size = Vector2(w, h)
 	gelap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(gelap)
-	var judul: String = {"main": "Main", "online": "Online", "tim": "Tim", "toko": "Toko"}.get(nama, nama)
-	var ikon_judul: String = {"main": "main", "online": "dunia", "tim": "susun", "toko": "toko"}.get(nama, "bola")
+	var judul: String = {"online": "Online", "tim": "Tim", "toko": "Toko"}.get(nama, nama)
+	var ikon_judul: String = {"online": "dunia", "tim": "susun", "toko": "toko"}.get(nama, "bola")
 	var kepala := baris(12)
 	kepala.add_child(UI.icon(ikon_judul, 42, UI.KUNYIT))
 	var jt := tulisan(judul.to_upper(), 36, UI.KAIN, true)
 	kepala.add_child(jt)
-	var js := tulisan("Pilih menu", 18, UI.SAMAR)
-	js.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	kepala.add_child(js)
 	taruh(kepala, Vector2(TEPI, 156), Vector2(560, 52))
 	var tutup_b := IconButton.new()
 	tutup_b.kind = "silang"
@@ -233,18 +214,15 @@ func _panel_kelompok(nama: String) -> void:
 		ulang())
 	taruh(tutup_b, Vector2(TEPI + 618, 156), Vector2(52, 52))
 	var pilihan := _pilihan()
-	var warna := [UI.DAUN, UI.KUNYIT, UI.CABAI, Color("b478ff"), Color("ff5f9e"), UI.LANGIT, UI.EMAS, Color("2ee6c8")]
 	var kolom_n := 2
 	var baris_n := int(ceil(float(pilihan.size()) / kolom_n))
 	var lebar := 322.0
 	var atas := 222.0
 	var bawah := h - 78.0
-	var tinggi := minf(188.0, (bawah - atas - 14.0 * (baris_n - 1)) / baris_n)
-	atas += maxf(0.0, (bawah - atas - (tinggi * baris_n + 14.0 * (baris_n - 1))) * 0.5)
+	var tinggi := minf(128.0, (bawah - atas - 14.0 * (baris_n - 1)) / baris_n)
 	var kartu := []
 	for i in pilihan.size():
 		var it: Array = pilihan[i]
-		var c: Color = warna[i % warna.size()]
 		# Kartu terakhir yang sendirian di baris bawah melebar penuh
 		# selebar dua kolom, supaya tidak ada lubang kosong kiri-kanan.
 		var sendiri := pilihan.size() % 2 == 1 and i == pilihan.size() - 1
@@ -255,46 +233,22 @@ func _panel_kelompok(nama: String) -> void:
 		b.add_to_group("pilihan")
 		b.tooltip_text = String(it[1])
 		for k in ["normal", "hover", "pressed", "hover_pressed"]:
-			var g = Kaca.buat({"miring": 10.0, "sudut": [16.0, 16.0, 16.0, 16.0],
-				"tepi": Color(c, 0.85), "tebal": 2.0, "pijar": 5.0,
-				"atas": Color(c.darkened(0.62), 0.92), "bawah": Color(0.02, 0.05, 0.09, 0.94)})
-			if "pressed" in k or k == "hover":
-				g.atas = g.atas.lightened(0.16)
-				g.bawah = g.bawah.lightened(0.16)
-			b.add_theme_stylebox_override(k, g)
-		var lingkaran := Panel.new()
-		var ls := StyleBoxFlat.new()
-		ls.bg_color = Color(c, 0.92)
-		ls.set_corner_radius_all(34)
-		lingkaran.add_theme_stylebox_override("panel", ls)
-		lingkaran.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var d_ikon := 84.0 if tinggi > 150.0 else 68.0
-		ls.set_corner_radius_all(int(d_ikon * 0.5))
-		lingkaran.position = Vector2(20, (tinggi - d_ikon) * 0.5)
-		lingkaran.size = Vector2(d_ikon, d_ikon)
-		b.add_child(lingkaran)
-		var ic_uk := 58.0 if tinggi > 150.0 else 46.0
-		var ic := UI.icon(String(it[0]), int(ic_uk), Color("10222e"))
-		ic.size = Vector2(ic_uk, ic_uk)
-		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		ic.position = Vector2(20 + (d_ikon - ic_uk) * 0.5, (tinggi - ic_uk) * 0.5)
-		b.add_child(ic)
-		var panah := UI.icon("terobos", 26, Color(c, 0.85))
-		panah.size = Vector2(26, 26)
-		panah.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		panah.position = Vector2(lebar_kartu - 44.0, (tinggi - 26.0) * 0.5)
-		b.add_child(panah)
+			b.add_theme_stylebox_override(k, kartu_kaca(false, 0.0 if k == "normal" else 0.12))
+		var d_ikon := 72.0 if tinggi > 150.0 else 58.0
+		var tanda := lambang(String(it[0]), d_ikon)
+		tanda.position = Vector2(20, (tinggi - d_ikon) * 0.5)
+		b.add_child(tanda)
 		var t := tulisan(String(it[1]), 23, UI.KAIN, true)
 		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var tx := 20.0 + d_ikon + 16.0
 		t.position = Vector2(tx, tinggi * 0.5 - 38.0)
-		t.size = Vector2(lebar_kartu - tx - 54.0, 34)
+		t.size = Vector2(lebar_kartu - tx - 20.0, 34)
 		t.clip_text = true
 		b.add_child(t)
 		var sub := paragraf(String(it[2]), 16, UI.SAMAR)
 		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		sub.position = Vector2(tx, tinggi * 0.5 - 2.0)
-		sub.size = Vector2(lebar_kartu - tx - 54.0, 44)
+		sub.size = Vector2(lebar_kartu - tx - 20.0, 44)
 		b.add_child(sub)
 		var tekan: Callable = it[3]
 		b.pressed.connect(func() -> void:

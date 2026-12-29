@@ -957,8 +957,8 @@ func _lingkaran_ikon(ikon: String, warna: Color, d: float) -> Panel:
 func _kotak(aksen: Color) -> Array:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", Kaca.buat({"miring": 6.0,
-		"sudut": [12.0, 12.0, 12.0, 12.0], "tepi": Color(aksen, 0.5), "tebal": 1.5,
-		"atas": Color(aksen.darkened(0.74), 0.96),
+		"sudut": [12.0, 12.0, 12.0, 12.0], "tepi": Color(aksen, 0.5) if aksen != UI.DAUN else Color(UI.GARIS, 0.8), "tebal": 1.0,
+		"atas": Color(0.05, 0.085, 0.13, 0.96),
 		"bawah": Color(0.025, 0.055, 0.09, 0.97)}).isian(13, 10))
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 5)
@@ -1195,7 +1195,7 @@ func _baris_pesan(m: Dictionary, lawan := "") -> Control:
 	kepala.add_theme_constant_override("separation", 9)
 	kepala.add_child(_avatar(username, true))
 	var nama_baris := _baris_nama(username, String(m.get("platform", "")),
-		UI.KUNYIT if sendiri else UI.DAUN, 17)
+		UI.KUNYIT if sendiri else UI.KAIN, 17)
 	nama_baris.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	kepala.add_child(nama_baris)
 	if sendiri:

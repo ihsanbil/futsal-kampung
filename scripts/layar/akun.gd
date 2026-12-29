@@ -14,7 +14,6 @@ var _pesan_panel: PanelContainer
 var _status_label: Label
 var _form_v: VBoxContainer
 var _panel_node: PanelContainer
-var _kiri_node: VBoxContainer
 var _form_lebar := 640.0
 var _banner_panel: PanelContainer
 var _banner_label: Label
@@ -28,6 +27,7 @@ func isi() -> void:
 	kepala("Akun online", _subjudul(), null, String(a.get("kembali", "awal")))
 	_formulir()
 	_rapikan()
+	get_tree().process_frame.connect(_rapikan, CONNECT_ONE_SHOT)      # tulisan yang melipat baru tahu tingginya sesudah satu bingkai
 	petunjuk([["A", "Pilih"], ["B", "Kembali"]])
 	if not Online.status_berubah.is_connected(_segar_status):
 		Online.status_berubah.connect(_segar_status)
@@ -126,33 +126,11 @@ func _teks_status() -> String:
 	return t
 
 # ------------------------------------------------------------------ bahan kartu
-## Lingkaran warna berisi ikon tinta, sama seperti kartu kelompok beranda.
 func _lingkaran(warna: Color, ikon: String, ukuran: float) -> Control:
-	var c := Control.new()
-	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.custom_minimum_size = Vector2(ukuran, ukuran)
-	c.size = Vector2(ukuran, ukuran)
-	var lingkaran := Panel.new()
-	var ls := StyleBoxFlat.new()
-	ls.bg_color = Color(warna, 0.94)
-	ls.set_corner_radius_all(int(ukuran * 0.5))
-	lingkaran.add_theme_stylebox_override("panel", ls)
-	lingkaran.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lingkaran.size = Vector2(ukuran, ukuran)
-	c.add_child(lingkaran)
-	if ikon != "":
-		var ic := UI.icon(ikon, int(ukuran * 0.62), UI.TINTA)
-		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		ic.position = Vector2(ukuran * 0.19, ukuran * 0.19)
-		c.add_child(ic)
-	return c
+	return lambang(ikon, ukuran, warna_arti(warna))
 
-func _gaya_kartu(warna: Color, kuat := false) -> StyleBox:
-	return Kaca.buat({"miring": 10.0, "sudut": [16.0, 16.0, 16.0, 16.0],
-		"tepi": Color(warna, 0.9 if kuat else 0.55), "tebal": 2.0 if kuat else 1.5,
-		"pijar": 5.0 if kuat else 0.0,
-		"atas": Color(warna.darkened(0.62), 0.92),
-		"bawah": Color(0.02, 0.05, 0.09, 0.94)})
+func _gaya_kartu(_warna: Color, kuat := false) -> StyleBox:
+	return kartu_kaca(kuat)
 
 func _gaya_strip(warna: Color) -> StyleBox:
 	return Kaca.buat({"sudut": [10.0, 10.0, 10.0, 10.0],
@@ -221,65 +199,30 @@ func _strip_pesan(v: VBoxContainer) -> void:
 	v.add_child(_pesan_panel)
 
 # ------------------------------------------------------------------ bahan formulir
-## Dua kolom: kartu keterangan langkah dan privasi di kiri,
-## panel isian di kanan. Tinggi panel mengikuti isi di _rapikan.
+## Satu panel di tengah: judul langkah, lalu isiannya. Tinggi panel mengikuti isi di _rapikan.
 func _panel_form(judul: String, ikon: String, warna: Color, keterangan: String) -> VBoxContainer:
-	var kiri_lebar := 336.0
-	_form_lebar = minf(648.0, w - TEPI * 2.0 - kiri_lebar - 16.0)
-	var x0 := (w - kiri_lebar - 16.0 - _form_lebar) * 0.5
-	_kiri_node = kolom(14)
-	_kiri_node.position = Vector2(x0, 104)
-	_kiri_node.size = Vector2(kiri_lebar, 400)
-	add_child(_kiri_node)
-	# Kartu langkah: ikon besar, judul, keterangan rata kiri.
-	var hero := PanelContainer.new()
-	hero.add_theme_stylebox_override("panel", _gaya_kartu(warna, true).isian(20, 18))
-	var hv := kolom(10)
-	hero.add_child(hv)
-	hv.add_child(_lingkaran(warna, ikon, 76.0))
-	hv.add_child(tulisan(judul.to_upper(), 32, UI.KAIN, true))
-	hv.add_child(paragraf(keterangan, 17, UI.SAMAR))
-	_kiri_node.add_child(hero)
-	# Kartu privasi mengisi sisa kolom kiri, bukan strip di panel isian.
-	var privasi := PanelContainer.new()
-	privasi.add_theme_stylebox_override("panel", _gaya_kartu(UI.DAUN).isian(18, 14))
-	var pv := kolom(8)
-	privasi.add_child(pv)
-	var pb := baris(10)
-	pb.add_child(_lingkaran(UI.DAUN, "mata_tutup", 42.0))
-	var pt := tulisan("AMAN UNTUK PEMAIN", 18, UI.KAIN, true)
-	pt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pb.add_child(pt)
-	pv.add_child(pb)
-	pv.add_child(paragraf("Username bebas, boleh nama sendiri. Email asli hanya untuk verifikasi dan lupa PIN, tidak tampil ke pemain lain. Save lokal Mode Offline diunggah sesudah kamu daftar dan verifikasi.", 15, UI.SAMAR))
-	_kiri_node.add_child(privasi)
-	# Kartu save berpindah perangkat mengisi sisa kolom kiri.
-	var pindah := PanelContainer.new()
-	pindah.add_theme_stylebox_override("panel", _gaya_kartu(UI.LANGIT).isian(18, 14))
-	var dv := kolom(8)
-	pindah.add_child(dv)
-	var db := baris(10)
-	db.add_child(_lingkaran(UI.LANGIT, "simpan", 42.0))
-	var dt := tulisan("SAVE IKUT BERPINDAH", 18, UI.KAIN, true)
-	dt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	db.add_child(dt)
-	dv.add_child(db)
-	dv.add_child(paragraf("Save di server bisa dibuka lagi di HP atau PC lain sesudah masuk akun yang sama.", 15, UI.SAMAR))
-	_kiri_node.add_child(pindah)
-	# Panel isian kanan.
+	_form_lebar = minf(700.0, w - TEPI * 2.0)
 	_panel_node = PanelContainer.new()
-	_panel_node.add_theme_stylebox_override("panel", Kaca.buat({
-		"sudut": [16.0, 16.0, 16.0, 16.0], "tepi": Color(warna, 0.5)}).isian(22, 18))
-	_panel_node.position = Vector2(x0 + kiri_lebar + 16.0, 104)
+	_panel_node.add_theme_stylebox_override("panel", Kaca.buat({"sudut": [16.0, 16.0, 16.0, 16.0]}).isian(22, 18))
+	_panel_node.position = Vector2((w - _form_lebar) * 0.5, 104)
 	_panel_node.size = Vector2(_form_lebar, 400)
 	add_child(_panel_node)
 	var v := kolom(11)
 	_panel_node.add_child(v)
 	_form_v = v
+	var atas := baris(16)
+	atas.add_child(lambang(ikon, 60.0, warna_arti(warna)))
+	var teks_atas := kolom(0)
+	teks_atas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	teks_atas.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	teks_atas.add_child(tulisan(judul.to_upper(), 28, UI.KAIN, true))
+	teks_atas.add_child(paragraf(keterangan, 17, UI.SAMAR))
+	atas.add_child(teks_atas)
+	v.add_child(atas)
 	_banner_panel = null
 	if Online.server_belum_aktif() or not Online.sudah_masuk():
 		_banner(v, "Server belum aktif. Mode Offline tetap bisa dimainkan." if Online.server_belum_aktif()
-			else "Mode Online butuh internet untuk masuk atau daftar. Periksa koneksimu, atau main Mode Offline dulu, save di HP ini tetap aman.", true)
+			else "Tidak ada internet. Periksa koneksimu, atau main offline dulu.", true)
 		_segar_banner()
 	_strip_pesan(v)
 	return v
@@ -302,15 +245,12 @@ func _banner(v: VBoxContainer, teks: String, ada_coba: bool) -> void:
 	_banner_panel = p
 	v.add_child(p)
 
-## Tinggi panel isian mengikuti isinya dan ditaruh di tengah area,
-## kolom kiri disamakan tingginya. Isi yang melebihi area digulung.
+## Tinggi panel isian mengikuti isinya dan ditaruh di tengah area. Isi yang melebihi area digulung.
 func _rapikan() -> void:
 	if _panel_node == null or not is_instance_valid(_panel_node):
 		return
 	var atas := 100.0
 	var area := h - 36.0 - atas
-	# Panel isian setinggi isinya saja, kolom kiri setinggi kartunya;
-	# keduanya ditaruh di tengah area supaya tidak ada panel kosong.
 	var perlu_form := _form_v.get_combined_minimum_size().y + 36.0
 	var tinggi := clampf(perlu_form, 300.0, area)
 	if perlu_form > area and _form_v.get_parent() == _panel_node:
@@ -324,10 +264,6 @@ func _rapikan() -> void:
 		else BoxContainer.ALIGNMENT_BEGIN
 	_panel_node.position.y = atas + (area - tinggi) * 0.5
 	_panel_node.size.y = tinggi
-	if _kiri_node != null and is_instance_valid(_kiri_node):
-		var tinggi_kiri := minf(_kiri_node.get_combined_minimum_size().y, area)
-		_kiri_node.position.y = atas + (area - tinggi_kiri) * 0.5
-		_kiri_node.size.y = tinggi_kiri
 
 func _isian(v: VBoxContainer, nama: String, label: String, nilai: String, maks: int,
 		rahasia := false, papan := LineEdit.KEYBOARD_TYPE_DEFAULT, petunjuk_teks := "") -> LineEdit:
@@ -383,7 +319,7 @@ func _kecil(v: VBoxContainer, teks: String, tekan: Callable, warna := UI.LANGIT,
 	return b
 
 func _dua(v: VBoxContainer, a_teks: String, a_tekan: Callable, b_teks: String, b_tekan: Callable,
-		a_warna := UI.DAUN, b_warna := UI.EMAS, a_sub := "", b_sub := "") -> void:
+		a_warna := UI.DAUN, b_warna := UI.LANGIT, a_sub := "", b_sub := "") -> void:
 	var baris_ := baris(10)
 	var lebar := (_lebar_isi() - 10.0) * 0.5
 	for it in [[a_teks, a_tekan, a_warna, a_sub], [b_teks, b_tekan, b_warna, b_sub]]:
@@ -444,18 +380,18 @@ func _kirim_masuk() -> void:
 
 func _daftar() -> void:
 	var v := _panel_form("Daftar akun", "tambah", UI.DAUN,
-		"Username bebas, yang penting email asli yang bisa kamu buka. Kode verifikasi dikirim ke email itu.")
-	_isian(v, "username", "Username, boleh nama sendiri", String(app._akun.get("username", "")), 24, false,
+		"Dengan mendaftar kamu setuju dengan kebijakan privasi. Di bawah 13 tahun, minta izin orang tua dulu.")
+	_isian(v, "username", "Username", String(app._akun.get("username", "")), 24, false,
 		LineEdit.KEYBOARD_TYPE_DEFAULT, "bebas, contoh: Ihsan Bilhaq")
-	_isian(v, "email", "Email yang bisa kamu buka", String(app._akun.get("email", "")), 254, false,
+	_isian(v, "email", "Email, kode verifikasi dikirim ke sini", String(app._akun.get("email", "")), 254, false,
 		LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS, "contoh: kamu@contoh.id")
 	_isian(v, "pin", "PIN 6 sampai 12 digit", "", 64, true,
 		LineEdit.KEYBOARD_TYPE_DEFAULT, "jangan tanggal lahir, jangan urutan lurus")
 	_utama_form(v, "Daftar", _kirim_daftar)
-	_kecil(v, "Kebijakan privasi", func() -> void: OS.shell_open(Online.WEB + "/privasi/"),
-		UI.LANGIT, "Dengan mendaftar kamu setuju. Di bawah 13 tahun, minta izin orang tua dulu.", "perisai")
-	_kecil(v, "Sudah punya akun? Masuk", func() -> void: _ke("masuk"),
-		UI.KUNYIT, "Kembali ke layar masuk", "akun")
+	_dua(v, "Sudah punya akun", func() -> void: _ke("masuk"), "Kebijakan privasi", _buka_privasi)
+
+func _buka_privasi() -> void:
+	OS.shell_open(Online.WEB + "/privasi/")
 
 func _kirim_daftar() -> void:
 	var u := _nilai("username").strip_edges()
@@ -621,7 +557,6 @@ func _sesudah_masuk(pesan: String, baru_daftar := false) -> void:
 # ------------------------------------------------------------------ profil
 func _profil() -> void:
 	_panel_node = null
-	_kiri_node = null
 	var r := Online.ringkasan(Data.isi_simpan())
 	var lebar := w - TEPI * 2.0
 	var y := 100.0
@@ -666,7 +601,7 @@ func _profil() -> void:
 		var angka := tulisan(String(s[1]), 32, UI.KAIN, true)
 		angka.position = Vector2(14, 12)
 		kartu.add_child(angka)
-		var lab := tulisan(String(s[0]).to_upper(), 15, s[2], true)
+		var lab := tulisan(String(s[0]), 16, UI.SAMAR)
 		lab.position = Vector2(15, 56)
 		kartu.add_child(lab)
 	# Status sinkron dan tombolnya di kanan kartu identitas.
@@ -695,18 +630,20 @@ func _profil() -> void:
 	var pilihan := [
 		["Statistik saya", "Laga, menang, gol online", "taktik", Color("b478ff"),
 			func() -> void: app.buka_pusat(5, Online.username, "akun")],
-		["Ganti PIN", "Perangkat lain dikeluarkan", "kunci", UI.EMAS,
+		["Ganti PIN", "Perangkat lain dikeluarkan", "kunci", UI.LANGIT,
 			func() -> void: _ke("ganti_pin")],
 		["Ganti username", "Sekali per 30 hari", "atur", Color("2ee6c8"),
 			func() -> void: _ke("ganti_username")],
 		["Unduh data akun", "Salinan dikirim ke email", "unduh", UI.LANGIT,
 			_unduh_data],
-		["Keluar", "Dari perangkat ini saja", "keluar", Color("ff8a70"),
+		["Keluar", "Dari perangkat ini saja", "keluar", UI.LANGIT,
 			_tanya_keluar],
 		["Keluar semua perangkat", "Semua HP dikeluarkan", "keluar", UI.CABAI,
 			_tanya_keluar_semua],
-		["Hapus akun", "Permanen, tidak bisa kembali", "sampah", Color("ff5f5f"),
-			func() -> void: _ke("hapus")]]
+		["Hapus akun", "Permanen, tidak bisa kembali", "sampah", Color("ff8a70"),
+			func() -> void: _ke("hapus")],
+		["Kebijakan privasi", "Data apa yang disimpan", "aturan", UI.LANGIT,
+			_buka_privasi]]
 	var kolom_n := 4
 	var baris_n := int(ceil(float(pilihan.size()) / kolom_n))
 	var kartu_w := (lebar - 12.0 * (kolom_n - 1)) / kolom_n
@@ -775,7 +712,7 @@ func _kirim_ganti_pin() -> void:
 		_galat(r)
 
 func _hapus() -> void:
-	var v := _panel_form("Hapus akun", "sampah", Color("ff5f5f"),
+	var v := _panel_form("Hapus akun", "sampah", Color("ff8a70"),
 		"Akun, email, sesi, dan save akun ini di server dan di HP ini dihapus permanen dan tidak bisa dikembalikan. Save Mode Offline di HP ini tetap ada.")
 	_isian(v, "pin", "PIN untuk konfirmasi", "", 64, true)
 	_utama_form(v, "Hapus akun saya", _tanya_hapus)

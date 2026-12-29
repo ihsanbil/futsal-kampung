@@ -8,14 +8,11 @@ func isi() -> void:
 	kepala("Atur", "Versi %s, buatan Bilhaqtech" % ProjectSettings.get_setting("application/config/version", ""))
 	tab(app.TAB_ATUR, 0, app.buka_atur)
 	var lebar := (w - TEPI * 2.0 - 20.0) * 0.5
-	var kiri := panel(Rect2(TEPI, 152, lebar, h - 152 - 40), "", {}, 10)
+	var kiri := panel(Rect2(TEPI, 152, lebar, h - 152 - 40), "", {}, 14)
 	_kepala_panel(kiri, "bola", UI.DAUN, "Permainan")
 	# Bahasa paling sering dicari: kartu aksen sendiri di atas kolom kiri.
 	var bahasa := PanelContainer.new()
-	bahasa.add_theme_stylebox_override("panel", Kaca.buat({"miring": 8.0,
-		"sudut": [12.0, 12.0, 12.0, 12.0], "tepi": Color(UI.KUNYIT, 0.8), "tebal": 2.0,
-		"atas": Color(UI.KUNYIT.darkened(0.68), 0.94),
-		"bawah": Color(0.02, 0.05, 0.09, 0.95)}).isian(14, 10))
+	bahasa.add_theme_stylebox_override("panel", kartu_kaca(false, 0.06).isian(14, 10))
 	kiri.add_child(bahasa)
 	var bb := baris(12)
 	bahasa.add_child(bb)
@@ -42,7 +39,7 @@ func isi() -> void:
 	pilihan(kiri, "Lama babak", ["2 menit", "3 menit", "5 menit"], [2, 3, 5].find(Settings.half_minutes), func(i: int) -> void:
 		Settings.half_minutes = [2, 3, 5][i]
 		_simpan(), 104.0, 196.0)
-	var kanan := panel(Rect2(TEPI + lebar + 20.0, 152, lebar, h - 152 - 40), "", {}, 10)
+	var kanan := panel(Rect2(TEPI + lebar + 20.0, 152, lebar, h - 152 - 40), "", {}, 14)
 	_kepala_panel(kanan, "taktik", UI.EMAS, "Laga")
 	_baris(kanan, "Ganti pemain saat bertahan", ["Manual", "Otomatis", "Cepat"], "ganti_otomatis")
 	_baris(kanan, "Ulangan gol", ["Mati", "Nyala"], "ulangan")
@@ -61,10 +58,6 @@ func isi() -> void:
 	simpan_b.add_child(UI.icon("simpan", 26, UI.DAUN))
 	simpan_b.add_child(paragraf("Semua pengaturan tersimpan otomatis di perangkat ini.", 16, UI.SAMAR))
 	kanan.add_child(simpan_b)
-	# Tanpa strip jalan pintas: Atur tombol adalah tab Tombol di atas,
-	# Nama tim ada di Tim saya. Dua kolom mengisi layar, isinya di tengah.
-	kiri.alignment = BoxContainer.ALIGNMENT_CENTER
-	kanan.alignment = BoxContainer.ALIGNMENT_CENTER
 	petunjuk([["A", "Pilih"], ["LB", "Bagian lain"], ["B", "Kembali"]])
 
 func _kepala_panel(v: VBoxContainer, ikon: String, warna: Color, teks: String) -> void:

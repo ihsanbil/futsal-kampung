@@ -82,7 +82,9 @@ func kosongkan() -> void:
 		t["model"].visible = false
 	# Layar tanpa pemain tidak perlu menggambar viewport transparan
 	# layar penuh tiap bingkai. Itu beban tetap menu di HP lemah.
-	render_target_update_mode = SubViewport.UPDATE_DISABLED
+	# Sekali lagi digambar kosong dulu: kalau langsung dimatikan, pemain
+	# layar sebelumnya tertinggal seperti bayangan di belakang panel.
+	render_target_update_mode = SubViewport.UPDATE_ONCE
 
 ## Pemain ke-i berdiri dengan kaki di titik layar `kaki`, setinggi `tinggi`. kit seperti untuk Pemain.dandani.
 func pajang(i: int, kit: Dictionary, benih: int, kaki: Vector2, tinggi: float, yaw := 0.0, klip := "g/injak", bola := true) -> Node3D:

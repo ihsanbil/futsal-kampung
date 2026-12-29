@@ -3,8 +3,6 @@ extends "res://scripts/layar/dasar.gd"
 ## 27 Des 2026. Poin, tingkat, cari lawan sesama platform, aturan
 ## poin, dan papan peringkat terpisah PC dan HP. Seru-seruan tetap
 ## santai di Main Bareng. Keadaannya di app._ranked.
-## Tampilan mengikuti kartu berikon beranda: kartu berwarna miring,
-## ikon besar dalam lingkaran, judul dan keterangan rata kiri.
 
 const ATAS := 104.0
 
@@ -45,37 +43,21 @@ func isi() -> void:
 		_muat()
 
 # ------------------------------------------------------------------ bahan kartu
-## Lingkaran warna berisi ikon tinta, sama seperti kartu kelompok beranda.
 func _lingkaran(warna: Color, ikon: String, ukuran: float) -> Control:
-	var c := Control.new()
-	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.custom_minimum_size = Vector2(ukuran, ukuran)
-	c.size = Vector2(ukuran, ukuran)
-	var lingkaran := Panel.new()
-	var ls := StyleBoxFlat.new()
-	ls.bg_color = Color(warna, 0.94)
-	ls.set_corner_radius_all(int(ukuran * 0.5))
-	lingkaran.add_theme_stylebox_override("panel", ls)
-	lingkaran.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lingkaran.size = Vector2(ukuran, ukuran)
-	c.add_child(lingkaran)
 	if ikon != "":
-		var ic := UI.icon(ikon, int(ukuran * 0.62), UI.TINTA)
-		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		ic.position = Vector2(ukuran * 0.19, ukuran * 0.19)
-		c.add_child(ic)
+		return lambang(ikon, ukuran, warna_arti(warna))
+	var c := lambang("", ukuran)      # lencana nomor peringkat: bulatan penuh
+	(c.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Color(warna, 0.94)
 	return c
 
 ## Panel kartu berwarna di rect tetap, isi ditaruh manual oleh pemanggil.
 func _kartu(r: Rect2, warna: Color, kuat := false) -> Panel:
 	# Panel biasa, bukan PanelContainer: isi ditaruh manual per posisi.
 	var p := Panel.new()
-	p.add_theme_stylebox_override("panel", Kaca.buat({
-		"miring": 10.0, "sudut": [16.0, 16.0, 16.0, 16.0],
-		"tepi": Color(warna, 0.9 if kuat else 0.55), "tebal": 2.0 if kuat else 1.5,
-		"pijar": 5.0 if kuat else 0.0,
-		"atas": Color(warna.darkened(0.62), 0.92),
-		"bawah": Color(0.02, 0.05, 0.09, 0.94)}))
+	var g = kartu_kaca()
+	if kuat or warna.is_equal_approx(Color("ff8a70")):
+		g.tepi = Color(warna, 0.8)
+	p.add_theme_stylebox_override("panel", g)
 	taruh(p, r.position, r.size)
 	return p
 
@@ -103,7 +85,7 @@ func _kiri(r: Dictionary) -> void:
 	# Tinggi dasar tiap kartu; sisa ruang layar dibagi ke kartu tingkat
 	# dan statistik supaya tidak ada panel kosong raksasa.
 	var sisa := (bawah - ATAS) - (120.0 + 84.0 + 72.0 + 36.0
-		+ (56.0 if ada_pesan else 0.0) + (76.0 if perlu_masuk else 0.0) + 308.0)
+		+ (56.0 if ada_pesan else 0.0) + (76.0 if perlu_masuk else 0.0) + 200.0)
 	var hero_h := 120.0 + maxf(0.0, sisa) * 0.35
 	var stat_h := 84.0 + maxf(0.0, sisa) * 0.2
 	var y := ATAS
@@ -119,22 +101,16 @@ func _kiri(r: Dictionary) -> void:
 	_teks(hero, "%d poin%s" % [poin, ", peringkat #%d" % int(peringkat) if peringkat != null else ""],
 		23, UI.EMAS, Vector2(tx, hero_h * 0.5 + 22), lb - tx - 18, true)
 	y += hero_h + 12.0
-	# Statistik menang, kalah, seri sebagai tiga kartu berwarna.
-	var stats := [["Menang", int(profil.get("menang", saya.get("menang", 0))), UI.DAUN, "cek"],
-		["Kalah", int(profil.get("kalah", saya.get("kalah", 0))), UI.CABAI, "silang"],
-		["Seri", int(profil.get("seri", saya.get("seri", 0))), UI.LANGIT, "jeda"]]
-	var sw := (lb - 20.0) / 3.0
-	for i in stats.size():
-		var s: Array = stats[i]
-		var kartu := _kartu(Rect2(TEPI + i * (sw + 10.0), y, sw, stat_h), s[2])
-		var ic := _lingkaran(s[2], String(s[3]), 40.0)
-		ic.position = Vector2(sw - 54, 12)
-		kartu.add_child(ic)
-		_teks(kartu, str(int(s[1])), 38, UI.KAIN, Vector2(16, stat_h - 78), sw - 70, true)
-		_teks(kartu, String(s[0]).to_upper(), 16, s[2], Vector2(17, stat_h - 34), sw - 30, true)
+	# Menang, seri, kalah dalam satu kartu.
+	var kartu := _kartu(Rect2(TEPI, y, lb, stat_h), UI.KAIN)
+	var sw := lb / 3.0
+	for i in 3:
+		var n: String = ["menang", "seri", "kalah"][i]
+		for x in [[str(int(profil.get(n, saya.get(n, 0)))), 36, UI.KAIN, stat_h * 0.5 - 36.0], [n.capitalize(), 17, UI.SAMAR, stat_h * 0.5 + 8.0]]:
+			_teks(kartu, x[0], x[1], x[2], Vector2(sw * i, x[3]), sw, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	y += stat_h + 12.0
 	# Aksi utama paling menonjol, sesudahnya masuk bila belum masuk.
-	var b := tombol_utama("Cari lawan sesama %s" % plat, "Ranked dipisah per platform, biar adil", _antre, 72.0)
+	var b := tombol_utama("Cari lawan", "Sesama pemain %s" % plat, _antre, 72.0)
 	b.tooltip_text = "Ranked dipisah per platform: PC lawan PC, HP lawan HP"
 	b.disabled = bool(r.get("sibuk", false)) or perlu_masuk
 	taruh(b, Vector2(TEPI, y), Vector2(lb, 72))
@@ -161,37 +137,24 @@ func _aturan(r: Dictionary, rect: Rect2) -> void:
 	v.size = Vector2(rect.size.x - 40, rect.size.y - 26)
 	kartu.add_child(v)
 	var kepala_baris := baris(10)
-	kepala_baris.add_child(_lingkaran(UI.KUNYIT, "aturan", 42.0))
-	var jt := tulisan("ATURAN POIN", 21, UI.KAIN, true)
-	jt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var jt := tulisan("POIN", 21, UI.KAIN, true)
 	kepala_baris.add_child(jt)
+	kepala_baris.add_child(sela())
+	for c in [["Menang", "+25", UI.DAUN], ["Seri", "+5", UI.KAIN], ["Kalah", "-20", Color("ff8a70")]]:
+		kepala_baris.add_child(tulisan(c[0], 17, UI.SAMAR))
+		kepala_baris.add_child(tulisan(c[1], 20, c[2], true))
 	v.add_child(kepala_baris)
-	# Chip poin menang, kalah, seri sejajar supaya cepat dibaca.
-	var chips := baris(8)
-	for c in [["+25 Menang", UI.DAUN], ["-20 Kalah", UI.CABAI], ["+5 Seri", UI.LANGIT]]:
-		var chip := PanelContainer.new()
-		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		chip.add_theme_stylebox_override("panel", Kaca.buat({
-			"sudut": [8.0, 8.0, 8.0, 8.0], "tepi": Color(c[1], 0.7), "tebal": 1.5,
-			"atas": Color(c[1].darkened(0.68), 0.9), "bawah": Color(0.02, 0.05, 0.09, 0.9)}).isian(6, 7))
-		var l := tulisan(String(c[0]), 17, UI.KAIN, true)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		chip.add_child(l)
-		chips.add_child(chip)
-	v.add_child(chips)
-	v.add_child(paragraf("Tingkat naik dari Gang, Kampung, Kecamatan, Kota, sampai Nusantara. Putus di tengah laga berarti kalah.", 16, UI.SAMAR))
+	v.add_child(paragraf("Keluar di tengah laga dihitung kalah.", 17, UI.SAMAR))
 	var musim: Dictionary = r.get("musim", {})
 	if not musim.is_empty():
 		v.add_child(garis())
 		var mb := baris(10)
-		mb.add_child(_lingkaran(UI.EMAS, "kalender", 42.0))
+		mb.add_child(_lingkaran(UI.EMAS, "hadiah", 48.0))
 		var mv := kolom(2)
 		mv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		mv.add_child(tulisan(String(musim.get("nama", "Musim ranked")), 19, UI.EMAS, true))
-		mv.add_child(paragraf("%s sampai %s. Hadiah tingkatmu %d koin masuk kotak hadiah sesudah musim selesai." % [
-			Time.get_date_string_from_unix_time(int(int(musim.get("mulai", 0)) / 1000)),
-			Time.get_date_string_from_unix_time(int(int(musim.get("selesai", 0)) / 1000)),
-			int(r.get("hadiah_musim", 0))], 15, UI.SAMAR))
+		mv.add_child(paragraf("Selesai %s. Hadiahmu sekarang %d koin." % [
+			tanggal(int(musim.get("selesai", 0)), false), int(r.get("hadiah_musim", 0))], 17, UI.SAMAR))
 		mb.add_child(mv)
 		v.add_child(mb)
 		if bool(r.get("bisa_klaim_musim", false)):
@@ -206,15 +169,12 @@ func _papan(r: Dictionary) -> void:
 	var x := TEPI + lb + 16.0
 	var lebar := w - TEPI - x
 	var bawah := h - 38.0
-	var v := panel(Rect2(x, ATAS, lebar, bawah - ATAS), "", {"tepi": Color(UI.KUNYIT, 0.45)}, 10)
+	var v := panel(Rect2(x, ATAS, lebar, bawah - ATAS), "", {}, 10)
 	# Kepala papan: judul rata kiri, pilihan papan HP dan PC di kanan.
 	var kepala_baris := baris(12)
-	kepala_baris.add_child(_lingkaran(UI.KUNYIT, "piala", 48.0))
-	var jv := kolom(0)
-	jv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	jv.add_child(tulisan("PAPAN PERINGKAT", 25, UI.KAIN, true))
-	jv.add_child(tulisan("Papan %s, terpisah dari platform lain" % Online.nama_platform(String(r["platform"])), 15, UI.SAMAR))
-	kepala_baris.add_child(jv)
+	var jp := tulisan("PAPAN PERINGKAT", 25, UI.KAIN, true)
+	jp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	kepala_baris.add_child(jp)
 	kepala_baris.add_child(sela())
 	for it in [["HP", "hp", "mobile"], ["PC", "pc", "pc"]]:
 		kepala_baris.add_child(_segmen(it[0], it[1], String(r["platform"]) == it[2], func() -> void:
@@ -233,7 +193,7 @@ func _papan(r: Dictionary) -> void:
 		var ic := _lingkaran(UI.EMAS, "piala", 84.0)
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		tengah.add_child(ic)
-		var kosong := paragraf("Belum ada pemain berperingkat di papan ini. Main ranked pertamamu, namamu tampil di sini." if bool(r.get("dimuat", false)) else "Memuat papan peringkat...", 18, UI.SAMAR)
+		var kosong := paragraf("Belum ada yang main ranked di papan ini. Menang sekali saja, namamu di puncak." if bool(r.get("dimuat", false)) else "Memuat papan peringkat...", 18, UI.SAMAR)
 		kosong.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tengah.add_child(kosong)
 		v.add_child(tengah)
@@ -283,7 +243,7 @@ func _segmen(teks: String, ikon: String, aktif: bool, tekan: Callable) -> Button
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_to_group("pilihan")
-	b.custom_minimum_size = Vector2(116, 50)
+	b.custom_minimum_size = Vector2(100, 48)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for k in ["normal", "hover", "pressed", "hover_pressed"]:
 		var g = Kaca.buat({"miring": 8.0, "sudut": [10.0, 10.0, 10.0, 10.0],
@@ -297,11 +257,11 @@ func _segmen(teks: String, ikon: String, aktif: bool, tekan: Callable) -> Button
 		b.add_theme_stylebox_override(k, g)
 	var ic := UI.icon(ikon, 30, UI.KAIN if aktif else UI.SAMAR)
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ic.position = Vector2(16, 10)
+	ic.position = Vector2(18, 9)
 	b.add_child(ic)
-	var l := tulisan("PAPAN " + teks, 18, UI.KAIN if aktif else UI.SAMAR, true)
+	var l := tulisan(teks, 20, UI.KAIN if aktif else UI.SAMAR, true)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.position = Vector2(52, 13)
+	l.position = Vector2(54, 10)
 	b.add_child(l)
 	b.pressed.connect(func() -> void:
 		Suara.main("klik", 0.5)

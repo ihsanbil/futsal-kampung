@@ -47,14 +47,16 @@ const BTN := {
 	"terobos": {"col": Color("1b9a45"), "icon": "terobos", "teks": "TEROBOS"},
 	"lari": {"col": Color("ffc21a"), "icon": "lari", "teks": "LARI"},
 	"gocek": {"col": Color("7a3fb8"), "icon": "gocek", "teks": "GOCEK"},
-	"jurus": {"col": Color("d6336c"), "icon": "terobos", "teks": "JURUS"},
+	"jurus": {"col": Color("d6336c"), "icon": "bintang", "teks": "JURUS"},
 	"power": {"col": Color("f07a1a"), "icon": "power", "teks": "POWER"},
 }
 ## Letak bawaan: [jarak dari pojok kanan bawah, jari-jari]. "umum" sama dengan kebanyakan game bola di HP:
 ## lari di pojok tempat jempol beristirahat, tembak di atasnya, oper di kiri, terobos di atas oper.
+## Tombolnya sengaja rapat ke pojok dan tidak besar supaya lapangan di kanan bawah tetap terlihat; daerah
+## sentuhnya seperempat lebih lebar dari gambarnya (tombol_di), jadi tetap mudah kena di HP kecil.
 const SUSUNAN := {
-	"umum": {"tendang": [Vector2(124, 262), 72.0], "oper": [Vector2(268, 92), 60.0], "terobos": [Vector2(268, 226), 56.0], "lari": [Vector2(112, 108), 62.0], "gocek": [Vector2(396, 160), 50.0], "jurus": [Vector2(396, 276), 46.0], "power": [Vector2(516, 160), 44.0]},
-	"lama": {"tendang": [Vector2(132, 128), 78.0], "oper": [Vector2(296, 88), 56.0], "terobos": [Vector2(272, 226), 56.0], "lari": [Vector2(118, 294), 52.0], "gocek": [Vector2(238, 352), 52.0], "jurus": [Vector2(392, 352), 46.0], "power": [Vector2(516, 352), 44.0]},
+	"umum": {"tendang": [Vector2(102, 212), 58.0], "oper": [Vector2(212, 74), 50.0], "terobos": [Vector2(218, 184), 46.0], "lari": [Vector2(88, 84), 50.0], "gocek": [Vector2(316, 122), 42.0], "jurus": [Vector2(318, 220), 38.0], "power": [Vector2(74, 322), 36.0]},
+	"lama": {"tendang": [Vector2(102, 98), 62.0], "oper": [Vector2(226, 70), 48.0], "terobos": [Vector2(212, 178), 46.0], "lari": [Vector2(88, 222), 44.0], "gocek": [Vector2(318, 128), 42.0], "jurus": [Vector2(306, 226), 38.0], "power": [Vector2(74, 322), 36.0]},
 }
 const BERTAHAN := {"tendang": ["sepatu", "REBUT"], "oper": ["ganti", "GANTI"], "terobos": ["sapu", "SAPU"], "lari": ["lari", "LARI"]}
 
@@ -856,6 +858,13 @@ func _kaca_bulat(o: Vector2, r: float, kk: float, col: Color, isi: float, mati :
 	_cincin(o, r - 1.5 * kk, Color(1, 1, 1, 0.62 if not mati else 0.25), 2.6 * kk)
 	_cincin(o, r - 6.0 * kk, Color(1, 1, 1, 0.16), 1.5 * kk)
 
+## Ikon besar dengan nama kecil di bawahnya; nama panjang dikecilkan supaya tidak keluar lingkaran.
+func _isi_tombol(ikon: String, teks: String, c: Vector2, r: float, fg: Color) -> void:
+	Ikon.draw(_ci, ikon, c + Vector2(0, -r * 0.18), r * 0.92, fg)
+	var sz := maxi(int(r * 0.29), 11)
+	var w := UI.badan(800).get_string_size(teks, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+	_tengah(teks, c + Vector2(0, r * 0.52), int(sz * minf(1.0, r * 1.62 / maxf(w, 1.0))), fg)
+
 func _petunjuk_pad(kk: float) -> void:
 	var bertahan := 0 if game.has_possession(game.timku) or (game.human != null and game.ball.holder == game.human) else 1
 	var sk := clampf(size.y / 720.0, 0.75, 1.6)
@@ -961,11 +970,7 @@ func _tombol(kk: float) -> void:
 			continue
 		var turun := Vector2(0, 5 * kk) if tekan else Vector2.ZERO
 		_kaca_bulat(c + turun * 0.4, r, kk, col, maxf(nyala, 0.75 if tekan and not mati else 0.14), mati)
-		if n == "power":      # ikon sarung tangan dan panah maju, teks kecil di bawahnya
-			Ikon.draw(_ci, "power", c + turun * 0.4 + Vector2(0, -r * 0.22), r * 0.95, fg)
-			_tengah(teks, c + turun * 0.4 + Vector2(0, r * 0.52), int(r * 0.30), fg)
-		else:
-			_tengah(teks, c + turun * 0.4, int(r * (0.31 if teks.length() > 6 else 0.36)), fg)
+		_isi_tombol(String(BERTAHAN[n][0]) if bertahan and BERTAHAN.has(n) else String(b["icon"]), teks, c + turun * 0.4, r, fg)
 		if game.wants_action_hint() and not mati and (n == "oper" or n == "tendang"):
 			var pulse := 0.5 + 0.5 * sin(_clock * 6.0)
 			_cincin(c, r + 8 * kk + pulse * 6 * kk, Color(UI.KAIN, 0.5 + 0.4 * pulse), 4.0)

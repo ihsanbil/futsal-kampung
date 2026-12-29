@@ -27,36 +27,19 @@ func isi() -> void:
 		3: _privasi(isi_v)
 	petunjuk([["A", "Pilih"], ["LB", "Bagian lain"], ["B", "Kembali"]])
 
-var _warna_n := 0
 var _kartu_kini: VBoxContainer
 
-## Satu topik satu kartu kaca: ikon lingkaran berwarna, judul, lalu teks.
+## Satu topik satu kartu: ikon, judul, lalu teks.
 ## Bukan dinding teks di satu panel balok.
 func _judul(v: VBoxContainer, ikon: String, teks: String) -> void:
-	var warna: Color = [UI.DAUN, UI.KUNYIT, UI.CABAI, Color("b478ff"),
-		Color("ff5f9e"), UI.EMAS, UI.LANGIT][_warna_n % 7]
-	_warna_n += 1
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Kaca.buat({"miring": 8.0,
-		"sudut": [14.0, 14.0, 14.0, 14.0], "tepi": Color(warna, 0.55), "tebal": 1.5,
-		"atas": Color(warna.darkened(0.72), 0.92),
-		"bawah": Color(0.02, 0.05, 0.09, 0.94)}).isian(18, 13))
+	p.add_theme_stylebox_override("panel", kartu_kaca().isian(18, 13))
 	v.add_child(p)
 	var b := baris(16)
 	p.add_child(b)
-	var lingkaran := Panel.new()
-	var ls := StyleBoxFlat.new()
-	ls.bg_color = Color(warna, 0.95)
-	ls.set_corner_radius_all(27)
-	lingkaran.add_theme_stylebox_override("panel", ls)
-	lingkaran.custom_minimum_size = Vector2(54, 54)
-	lingkaran.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var ic := UI.icon(ikon, 36, Color("10222e"))
-	ic.size = Vector2(36, 36)
-	ic.position = Vector2(9, 9)
-	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lingkaran.add_child(ic)
-	b.add_child(lingkaran)
+	var tanda := lambang(ikon, 50.0)
+	tanda.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	b.add_child(tanda)
 	_kartu_kini = kolom(5)
 	_kartu_kini.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_kartu_kini.add_child(tulisan(teks.to_upper(), 23, UI.KAIN, true))
@@ -69,13 +52,13 @@ func _cara_main(v: VBoxContainer) -> void:
 	_judul(v, "bola", "Tujuan laga")
 	_teks(v, "Masukkan bola ke gawang lawan lebih banyak sebelum babak selesai. Satu tim lima pemain: kiper, fixo, dua ala, dan pivot.")
 	_judul(v, "main", "Tombol dasar")
-	_teks(v, "Stik layar menggerakkan pemain. OPER mengumpan, TEMBAK menendang dan ditahan untuk tenaga, LARI membuat sprint tetapi menguras napas, JURUS mengeluarkan gocekan khusus. Posisi dan ukuran tombol bisa digeser lewat tombol Atur tombol di Atur, atau menu jeda saat laga. Nama tim diganti di Tim saya, tab Logo & nama.")
+	_teks(v, "Stik kiri untuk bergerak. Tahan TEMBAK supaya tendangan makin kencang. LARI menguras napas. Letak dan ukuran tombol bisa kamu geser di Atur, bagian Tombol.")
 	_judul(v, "taktik", "Penalti dan tendangan bebas")
-	_teks(v, "Penanda bidikan muncul di mulut gawang. Geser bidikan dengan stik, tahan TEMBAK untuk tenaga. Tenaga di atas 75 persen dan bidikan pojok membuat bola mudah melambung, jadi bidikan tengah lebih aman tetapi mudah ditangkap kiper.")
+	_teks(v, "Geser bidikan dengan stik, tahan TEMBAK untuk tenaga. Terlalu kencang ke pojok, bola melambung.")
 	_judul(v, "unduh", "Unduh dan update")
-	_teks(v, "Versi terbaru selalu di haqstudio.my.id. Android: ketuk Unduh Android di bagian atas halaman, berkasnya sekitar 250 MB, siapkan ruang kosong 600 MB, tunggu selesai, buka berkas APK dari notifikasi atau folder Unduhan, izinkan memasang dari browser bila Android bertanya, lalu ketuk Pasang. PC: ketuk Unduh PC, berkas zip 159 MB, klik kanan Extract All, lalu buka FUTSAL 27.exe. Progres dari versi lama tetap ada.")
+	_teks(v, "Versi terbaru ada di haqstudio.my.id. Pasang langsung di atas versi lama, progresmu tetap ada.")
 	_judul(v, "latihan", "Baru mulai dari mana")
-	_teks(v, "Perjalanan mengajarkan dasar sambil naik wilayah. Latihan bagian Belajar memperagakan gocekan. Karier pemain membawamu dari Liga Gang sampai Nusantara. Misi harian di Misi dan toko memberi koin dari bermain, tidak ada yang dijual dengan uang.")
+	_teks(v, "Mulai dari Perjalanan. Gocekan bisa dipelajari di Latihan, bagian Belajar. Semua koin didapat dari bermain, tidak ada yang dijual dengan uang.")
 
 func _online(v: VBoxContainer) -> void:
 	_judul(v, "bola", "Mode Offline")

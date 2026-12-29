@@ -12,71 +12,46 @@ func isi() -> void:
 	var judul := tulisan("PILIH CARA MAIN", 36, UI.KAIN, true)
 	judul.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	taruh(judul, Vector2(0, 146), Vector2(w, 46))
-	var sub := tulisan("Dua cara masuk, save dan menunya beda", 18, UI.SAMAR)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	taruh(sub, Vector2(0, 190), Vector2(w, 26))
 	var lb := (w - TEPI * 2.0 - 20.0) * 0.5
-	var y := 228.0
+	var y := 214.0
 	var tg := h - y - 40.0
-	_kartu(Rect2(TEPI, y, lb, tg), "bola", UI.DAUN, "MODE OFFLINE", "TANPA AKUN",
+	_kartu(Rect2(TEPI, y, lb, tg), "bola", UI.KUNYIT, "OFFLINE",
 		[["main", "Langsung main, tanpa akun"],
-			["piala", "Karier, liga, toko, dan laga jalan"],
-			["simpan", "Save tersimpan di HP ini"]],
-		"Main Offline", func() -> void: app.pilih_offline())
-	var sub_online := [["akun", "Masuk atau daftar akun dulu"],
-		["chat", "Chat, teman, Seru-seruan, Ranked"],
-		["dunia", "Save awan ikut akunmu"]]
+			["piala", "Karier, turnamen, latihan, dan lawan teman"],
+			["simpan", "Progres tersimpan di perangkat ini"]],
+		"Main offline", func() -> void: app.pilih_offline())
+	var sub_online := [["akun", "Pakai akun, daftarnya gratis"],
+		["tangga", "Ranked, seru-seruan, teman, dan chat"],
+		["dunia", "Progres ikut akunmu ke HP atau PC lain"]]
 	if Online.sudah_masuk():
 		sub_online[0] = ["akun", "Sudah masuk sebagai " + Online.username]
-	_kartu(Rect2(TEPI + lb + 20.0, y, lb, tg), "dunia", UI.KUNYIT, "MODE ONLINE", "AKUN + CHAT",
-		sub_online, "Masuk Online", func() -> void: app.pilih_online())
+	_kartu(Rect2(TEPI + lb + 20.0, y, lb, tg), "dunia", UI.KUNYIT, "ONLINE",
+		sub_online, "Main online", func() -> void: app.pilih_online())
 	petunjuk([["A", "Pilih"], ["B", "Keluar"]])
 
-## Kartu pilihan: ikon besar dalam lingkaran warna, judul rata kiri,
-## daftar isi berikon, tombol selebar kartu di kaki. Bukan balok kosong
-## berteks tengah.
-func _kartu(r: Rect2, ikon: String, warna: Color, judul: String, pita: String,
-		baris_teks: Array, tombol: String, tekan: Callable) -> void:
-	var v := panel(r, "", {"miring": 10.0, "tepi": Color(warna, 0.9), "tebal": 2.5,
-		"pijar": 6.0, "atas": Color(warna.darkened(0.66), 0.94),
-		"bawah": Color(0.02, 0.05, 0.09, 0.96)}, 14)
-	var kepala := baris(16)
-	var lingkaran := Panel.new()
-	var ls := StyleBoxFlat.new()
-	ls.bg_color = Color(warna, 0.95)
-	ls.set_corner_radius_all(44)
-	lingkaran.add_theme_stylebox_override("panel", ls)
-	lingkaran.custom_minimum_size = Vector2(88, 88)
-	var ic := UI.icon(ikon, 58, Color("10222e"))
-	ic.size = Vector2(58, 58)
-	ic.position = Vector2(15, 15)
-	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lingkaran.add_child(ic)
-	kepala.add_child(lingkaran)
-	var teks_kepala := kolom(2)
-	teks_kepala.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	teks_kepala.add_child(tulisan(pita, 16, warna, true))
-	teks_kepala.add_child(tulisan(judul, 40, UI.KAIN, true))
-	kepala.add_child(teks_kepala)
-	v.add_child(kepala)
+## Satu cara main: judul, tiga keterangan berikon, dan tombolnya.
+func _kartu(r: Rect2, ikon: String, warna: Color, judul: String, baris_teks: Array, tombol: String, tekan: Callable) -> void:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", kartu_kaca().isian(26, 22))
+	taruh(p, r.position, r.size)
+	var v := kolom(16)
+	p.add_child(v)
+	var atas := baris(16)
+	atas.add_child(lambang(ikon, 72.0, warna))
+	var jt := tulisan(judul, 38, UI.KAIN, true)
+	jt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	atas.add_child(jt)
+	v.add_child(atas)
 	v.add_child(garis())
+	v.add_child(sela())
 	for t in baris_teks:
-		var mini := PanelContainer.new()
-		mini.add_theme_stylebox_override("panel", Kaca.buat({"miring": 8.0,
-			"sudut": [12.0, 12.0, 12.0, 12.0], "tepi": Color(warna, 0.4), "tebal": 1.0,
-			"atas": Color(0.04, 0.08, 0.13, 0.82),
-			"bawah": Color(0.02, 0.05, 0.09, 0.88)}).isian(16, 14))
-		mini.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		v.add_child(mini)
 		var b := baris(14)
-		mini.add_child(b)
-		var ic2 := UI.icon(String(t[0]), 38, warna)
-		ic2.custom_minimum_size = Vector2(38, 38)
-		ic2.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		b.add_child(ic2)
-		var l := tulisan(String(t[1]), 21, UI.KAIN)
+		b.add_child(UI.icon(String(t[0]), 30, warna))
+		var l := tulisan(String(t[1]), 21)
 		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		b.add_child(l)
-	var b := tombol_utama(tombol, "", tekan, 76.0)
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_child(b)
+		v.add_child(b)
+	v.add_child(sela())
+	var tb := tombol_utama(tombol, "", tekan, 76.0)
+	tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(tb)

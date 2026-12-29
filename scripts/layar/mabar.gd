@@ -47,12 +47,12 @@ func isi() -> void:
 	petunjuk([["A", "Pilih"], ["B", "Kembali"]])
 
 func _awal() -> void:
-	var lb := (w - TEPI * 2.0 - 16.0) * 0.5
-	var tg := h - 152.0 - 40.0
+	var lb := minf(560.0, (w - TEPI * 2.0 - 16.0) * 0.5)
+	var tg := minf(430.0, h - 192.0)
 	for i in 2:
 		var warna: Color = [UI.CABAI, UI.KUNYIT][i]
-		var r := Rect2(TEPI + i * (lb + 16.0), 152, lb, tg)
-		var v := panel(r, "", {"tepi": warna, "tebal": 2.0, "atas": Color(warna.darkened(0.72), 0.86)}, 12)
+		var r := Rect2(w * 0.5 - lb - 8.0 + i * (lb + 16.0), 152.0 + (h - 192.0 - tg) * 0.4, lb, tg)
+		var v := panel(r, "", {"tepi": Color(warna, 0.6)}, 12)
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
 		var p := Pancar.new()
 		p.warna = warna
@@ -218,9 +218,9 @@ func _awal_online() -> void:
 	var lb := minf(760.0, w - TEPI * 2.0)
 	var tg := h - 152.0 - 84.0
 	var vs := panel(Rect2((w - lb) * 0.5, 152, lb, tg), "",
-		{"tepi": UI.DAUN, "tebal": 2.0, "atas": Color(UI.DAUN.darkened(0.72), 0.86)}, 12)
+		{}, 12)
 	vs.alignment = BoxContainer.ALIGNMENT_CENTER
-	var ikon_s := UI.icon("dunia", 64, UI.DAUN)
+	var ikon_s := UI.icon("dunia", 64, UI.KUNYIT)
 	ikon_s.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	vs.add_child(ikon_s)
 	for t in [["SERU-SERUAN", 34, UI.KAIN],
@@ -230,7 +230,7 @@ func _awal_online() -> void:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		vs.add_child(l)
 	vs.add_child(sela(0, 6))
-	var cari_b := UI.button("Cari lawan santai", UI.DAUN, Vector2(300, 56), 22)
+	var cari_b := UI.button("Cari lawan santai", UI.KUNYIT, Vector2(300, 56), 22)
 	cari_b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	cari_b.disabled = bool(m.get("sibuk", false))
 	cari_b.pressed.connect(func() -> void: _antre_mode("seru"))

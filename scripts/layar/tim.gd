@@ -150,9 +150,10 @@ func _tab_logo() -> void:
 	q.add_child(tengah)
 	_anak(q, "Warna tepi logo")
 	q.add_child(_warna(Data.tim, "logo_warna"))
-	pilihan(q, "Logo di dada", ["Pakai", "Tidak"], 1 - int(_hias().get("logo", 1)), func(i: int) -> void:
+	_anak(q, "Logo di dada")
+	pilihan(q, "", ["Pakai", "Tidak"], 1 - int(_hias().get("logo", 1)), func(i: int) -> void:
 		_hias()["logo"] = 1 - i
-		ulang(), 92)
+		ulang(), 126)
 	_model(4, TEPI + 400, w - TEPI - 380)
 
 func _kotak_pilih(kini: bool, ukuran: Vector2, tekan: Callable) -> Button:

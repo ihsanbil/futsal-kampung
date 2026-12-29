@@ -145,8 +145,7 @@ func _draw() -> void:
 	_stik(kk * besar("stik"))
 	for n in BTN:
 		_kaca_bulat(btn_center(n), btn_radius(n), kk, BTN[n]["col"], 0.75 if n == pilih else 0.14)
-		var t: String = BTN[n]["teks"]
-		_tengah(t, btn_center(n), int(btn_radius(n) * (0.31 if t.length() > 6 else 0.36)), Color.WHITE)
+		_isi_tombol(BTN[n]["icon"], BTN[n]["teks"], btn_center(n), btn_radius(n), Color.WHITE)
 	_kaca(pause_rect(), 10 * kk)
 	if pilih != "":
 		draw_arc(pusat(pilih), jari(pilih) + 6.0, 0, TAU, 64, UI.CABAI if _tabrak else UI.KUNYIT, 5.0, true)

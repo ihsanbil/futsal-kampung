@@ -99,7 +99,7 @@ Dikerjakan 29 Des 2026 atas izin pemilik. Yang di game baru sampai ke pemain lew
 
 - [x] Save awan macet sesudah lama main offline: batas kenaikan sekarang mengikuti lama waktu sejak save terakhir (`jatahSave` di `server-online/src/server.js`), dan game mengirim ulang sendiri.
 - [x] Halaman kebijakan privasi: https://haqstudio.my.id/privasi/ (tayang), ditautkan dari kaki web, halaman masuk, form daftar, dan profil di game.
-- [x] Kunci APK rilis: `android/tandatangan.sh` menandatangani dengan kunci lama dan kunci baru sekaligus, jadi pemain tidak perlu pasang ulang. Baru aktif sesudah pemilik memasang rahasia `KUNCI_RILIS` dan `KUNCI_RILIS_SANDI` di GitHub (lihat `docs/PENGEMBANGAN.md`).
+- [x] Kunci APK rilis: `android/tandatangan.sh` menandatangani dengan kunci lama dan kunci baru sekaligus, jadi pemain tidak perlu pasang ulang. Rahasia `KUNCI_RILIS` dan `KUNCI_RILIS_SANDI` sudah dipasang pemilik (29 Des 2026). APK wajib lewat skrip ini, jangan diekspor langsung dengan kunci rilis (lihat `docs/PENGEMBANGAN.md`).
 - [x] Ranked: laga yang hanya dilaporkan satu pemain, atau ditinggal lawan, sekarang ada keputusannya.
 - [x] Getar HP: izin `VIBRATE` dinyalakan.
 - [x] Tombol laga dikecilkan dan dirapatkan ke pojok, berikon, pemain terlihat.
@@ -110,7 +110,7 @@ Dikerjakan 29 Des 2026 atas izin pemilik. Yang di game baru sampai ke pemain lew
 - [x] Build Cloudflare: pasang terakhir (23bac98) berhasil. Yang gagal sebelumnya tidak mengubah isi web; sebabnya hanya terlihat di dasbor Cloudflare.
 - [ ] Pemilik: pasang ulang server di Altare, verifikasi akun Altare sebelum 8 Januari 2027.
 - [ ] Pemilik: cadangan database save pemain di luar Altare, dan uji memulihkannya.
-- [ ] Rilis berikutnya (APK dan Windows) menunggu izin pemilik.
+- [x] Rilis 1.1.4 (kode 34) untuk Android dan Windows, izin pemilik 29 Des 2026. `apk.yml` sekarang merakit dan menerbitkan keduanya.
 - [ ] Belum bisa diukur di sini: kelancaran HP asli, dua HP beda jaringan.
 
 ## Urutan berikutnya

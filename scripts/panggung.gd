@@ -85,6 +85,13 @@ func kosongkan() -> void:
 	# Sekali lagi digambar kosong dulu: kalau langsung dimatikan, pemain
 	# layar sebelumnya tertinggal seperti bayangan di belakang panel.
 	render_target_update_mode = SubViewport.UPDATE_ONCE
+	if is_inside_tree() and not get_tree().process_frame.is_connected(_padam):
+		get_tree().process_frame.connect(_padam, CONNECT_ONE_SHOT)
+
+## Bingkai kosong sudah tergambar: matikan, kecuali layar baru sudah memajang pemain lagi.
+func _padam() -> void:
+	if render_target_update_mode == SubViewport.UPDATE_ONCE:
+		render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 ## Pemain ke-i berdiri dengan kaki di titik layar `kaki`, setinggi `tinggi`. kit seperti untuk Pemain.dandani.
 func pajang(i: int, kit: Dictionary, benih: int, kaki: Vector2, tinggi: float, yaw := 0.0, klip := "g/injak", bola := true) -> Node3D:

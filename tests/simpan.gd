@@ -304,8 +304,8 @@ halus_tepi=1
 otomatis="ya"
 hemat_baterai=0
 tangga=999
-versi="3"
-""")
+versi="%s"
+""" % Settings.VERSI_TANGGA)
 	_cek(Settings.load_settings(SET_PATH), "pengaturan rusak sebagian tetap termuat tanpa error")
 	_cek(Settings.assist == 2 and Settings.button_scale == 1.0 and Settings.susunan == "umum"
 		and Settings.half_minutes == 3 and Settings.level == 0 and Settings.kecepatan == 0
@@ -316,6 +316,9 @@ versi="3"
 	_cek(Settings.grafis == 4 and Settings.quality == 1 and Settings.fps_batas == 60 and Settings.baris == 0
 		and Settings.bayangan == 2 and Settings.penonton == 2 and Settings.tangga == 7 and not Settings.pantulan,
 		"bagian grafis dijepit semua: grafis %d penonton %d tangga %d" % [Settings.grafis, Settings.penonton, Settings.tangga])
+	# tingkat hemat yang tersimpan versi lama dibuang, supaya gambar mulai dari yang terbaik
+	_tulis(SET_PATH, "[main]\nversi_format=1\n[grafis]\ngrafis=2\ntangga=5\nversi=\"lama\"\n")
+	_cek(Settings.load_settings(SET_PATH) and Settings.tangga == 0, "tingkat hemat dari versi lama dibuang: %d" % Settings.tangga)
 	# Susunan tombol stik rusak (dua fungsi satu tombol, nama asing)
 	# kembali ke bawaan; susunan tukar yang sah tetap dipakai.
 	_bersih()

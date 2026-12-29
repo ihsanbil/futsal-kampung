@@ -29,6 +29,9 @@ func _ready() -> void:
 		_cek(p.size.y <= 720, "panggung menu grafis %d tidak di atas 720 baris" % g)
 		_cek(p.msaa_3d == Viewport.MSAA_DISABLED, "panggung menu grafis %d tanpa MSAA" % g)
 		p.kosongkan()
+		# satu bingkai kosong digambar untuk menghapus pemain lama, sesudah itu wajib mati
+		await get_tree().process_frame
+		await get_tree().process_frame
 		_cek(p.render_target_update_mode == SubViewport.UPDATE_DISABLED, "panggung kosong tidak dirender")
 		p.pajang(0, {}, 4, Vector2(1400, 660), 520.0)
 		_cek(p.render_target_update_mode == SubViewport.UPDATE_WHEN_VISIBLE, "panggung berisi pemain dirender")

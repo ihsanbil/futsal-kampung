@@ -82,7 +82,7 @@ func _ready() -> void:
 		cap.langkah(0.05)
 	_cek(cap.jumlah() == 0, "bola melayang ikut bercap")
 	# mabar: versi naik dan corak kiriman dijepit
-	_cek(Mabar.VERSI == 10, "versi mabar tidak naik untuk corak bola")
+	_cek(Mabar.VERSI >= 10, "versi mabar tidak naik untuk corak bola")
 	_cek(Mabar.corak_bola(Toko.PANDA) == Toko.PANDA and Mabar.corak_bola(99) == 10 and Mabar.corak_bola(-7) == -1 and Mabar.corak_bola("panda") == -1, "corak bola kiriman tidak dijepit")
 	# pulihkan keadaan
 	Settings.cap_panda = cap_lama

@@ -30,7 +30,7 @@ const SIKAP := {
 
 # aksi badan -> [[mulai detik, tangan kiri, tangan kanan], ...]
 const AKSI := {
-	"sapu": [[0.0, "buka", "buka"]], "sandung": [[0.0, "buka", "buka"]], "jatuh": [[0.0, "buka", "buka"], [0.95, "genggam", "genggam"]],
+	"sapu": [[0.0, "buka", "buka"]], "sapu_l": [[0.0, "buka", "buka"]], "sandung": [[0.0, "buka", "buka"]], "jatuh": [[0.0, "buka", "buka"], [0.95, "genggam", "genggam"]],
 	"intersep": [[0.0, "buka", "buka"], [0.95, "genggam", "genggam"]], "blok": [[0.0, "rapat", "rapat"]],
 	"bahu_ki": [[0.0, "kepal", "kepal"]], "bahu_ka": [[0.0, "kepal", "kepal"]], "salto": [[0.0, "buka", "buka"]], "salto_gol": [[0.0, "kepal", "kepal"], [0.35, "buka", "buka"], [1.3, "kepal", "kepal"]],
 	"terbang_ki": [[0.0, "buka", "buka"], [0.75, "genggam", "genggam"]], "terbang_ka": [[0.0, "buka", "buka"], [0.75, "genggam", "genggam"]],

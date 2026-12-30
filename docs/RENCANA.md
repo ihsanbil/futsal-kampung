@@ -175,6 +175,8 @@ Hasil percobaan (Forward+, gang sore, 1080p, di salinan sementara): `_mutu_pc` y
 - [x] Kaki yang menendang benar-benar lewat di bola pada laju penuh, di semua gaya termasuk rabona dan tumit (`lembut.gd` `_sambut`; dulu rabona meleset setengah meter)
 - [x] Berjalan tidak lagi melayang, betis tidak saling menembus (`lembut.gd` `LAYANG`, `_pisahkan`)
 - [x] Telapak tidak tersentak saat kaki dijulurkan, dituntun ke bola, dikunci, atau dilepas (`lembut.gd`; perubahan laju di atas 6 m/s dalam satu gambar 44 jadi 27 kali dalam dua menit laga, untuk pemain yang dipegang stik separuhnya; diukur `tests/periksa` `sentak`)
+- [x] Tendangan, operan, kontrol, rebut, dan tekel ditulis ulang dengan 6 sampai 12 pose, beberapa ragam, dan kaki kiri atau kanan; kiper juga (30 Des, belum dirilis)
+- [x] Gerak yang ditulis sendiri dan tayangan ulang 60 gambar per detik; lengan tidak meloncat saat berhenti lari
 - [ ] Sisa sentakan telapak yang jarang: `tests/ulangan` masih sesekali gagal (sekitar 1 dari 30 kali jalan, meleset 3,7 cm dari batas 3 cm) karena telapak yang mendadak berhenti. Batasnya jangan dilonggarkan; cari sebabnya dengan `tests/periksa` `sentak`
 - [ ] Dicek pemilik di laptop dan tablet
 

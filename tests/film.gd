@@ -8,8 +8,8 @@ const RUTE := [[0.8, Vector3.ZERO, false, false], [2.4, Vector3(1, 0, 0), true, 
 const GIRING := [[1.2, Vector3.ZERO, false, false], [3.4, Vector3(0.42, 0, 0), false, false], [5.0, Vector3(1, 0, 0), false, false], [5.8, Vector3(0, 0, 1), false, false],
 	[7.2, Vector3(-0.6, 0, 0), false, false], [8.8, Vector3(-1, 0, 0), true, false], [9.6, Vector3(0, 0, -0.6), false, false], [99, Vector3.ZERO, false, false]]
 # kiper: [y awal, y tuju, z tuju, laju, jarak penendang, lemparan sesudah tertangkap (meter, 0: tidak)]
-const SARUNG := [[0.11, 0.11, 0.1, 12.0, 9.4, 7.0], [0.3, 1.1, 0.1, 15.0, 9.4, 15.0], [0.11, 2.0, 0.1, 11.0, 9.4, 0.0], [0.11, 0.2, 1.1, 14.0, 9.4, 0.0],
-	[0.3, 1.2, -1.2, 14.0, 9.4, 0.0], [0.3, 1.75, 1.1, 14.0, 9.4, 0.0], [0.11, 0.5, 0.25, 17.0, 4.6, 0.0], [0.11, 0.7, -0.75, 13.0, 9.4, 0.0]]
+const SARUNG := [[0.11, 0.11, 0.1, 12.0, 9.4, 7.0], [0.3, 1.45, 1.05, 12.5, 9.4, 0.0], [0.11, 0.5, 0.25, 17.0, 4.6, 0.0], [0.3, 1.1, 0.1, 15.0, 9.4, 15.0],
+	[0.11, 2.0, 0.1, 11.0, 9.4, 0.0], [0.11, 0.2, 1.1, 14.0, 9.4, 0.0], [0.3, 1.2, -1.2, 14.0, 9.4, 0.0], [0.11, 0.7, -0.75, 13.0, 9.4, 0.0]]
 var _bola_ke := -1
 var _tendang := false
 func _ready() -> void:

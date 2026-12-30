@@ -1839,8 +1839,8 @@ func _give(p) -> void:
 		_tambah_semangat(p.team, 0.012)
 	if state == "play" and ball.linear_velocity.length() > 3.0:
 		Suara.main("tangkap" if ball.in_hands or p.role == 0 and not umpan_balik(p) else "kontrol", clampf(ball.linear_velocity.length() / 12.0, 0.3, 1.0), 1.0, ball.global_position)
-	if ball.linear_velocity.length() > 5.0 and p.flat_speed() < 3.5 and state == "play":
-		p.aksi("kontrol")
+	if (ball.linear_velocity.length() > 5.0 or p.role != 0 and ball.global_position.y > 0.45) and p.flat_speed() < 3.5 and state == "play":
+		p.kontrol(ball.global_position)
 	_last_kicker = null
 	ball.holder = p
 	ball.in_hands = false
@@ -3260,7 +3260,7 @@ func _juggling() -> void:
 					p.face_dir(ke)
 					gocek(p, ke, "cungkil")
 				else:
-					p.aksi("kontrol")
+					p.kontrol(ball.global_position)
 		elif p.mau_juggling and ball.holder == p and state == "play" and p.lintas == "" and p.gocek_t <= 0.0 and not p.siap and p.stun <= 0.0 \
 				and p.flat_speed() < 5.0 and ball.global_position.y < 0.3 and charge < 0.0 and not ball.in_hands and p.role != 0:
 			p.mulai_juggling()
@@ -3315,7 +3315,7 @@ func try_tackle(p, ai: bool) -> void:
 	if p.tackle_cool > 0.0 or p.stun > 0.0:
 		return
 	p.tackle_cool = lerpf(2.6, 0.7, mutu(p, "tahan")) if ai else 0.7
-	p.aksi("rebut")
+	p.julur("rebut", ball.global_position)
 	Suara.main("sapu", 0.3, 1.3, p.global_position)
 	if ball.holder == null:
 		if flat_dist(p.global_position + p.facing * 0.4, ball.global_position) < 1.2 and ball.global_position.y < 0.8:
@@ -3506,7 +3506,7 @@ func _pickup() -> void:
 		var d := flat_dist(p.global_position + p.facing * 0.25, b)
 		var is_gk: bool = p.role == 0 and in_area(b, p.team) and not umpan_balik(p)
 		var reach := 1.05 if is_gk else 0.8
-		var hmax := 2.1 if is_gk else 0.75
+		var hmax := 2.1 if is_gk else (1.35 if p == pass_target and ball.linear_velocity.y < 0.5 else 0.75)      # yang dituju umpan lambung boleh menahan dengan dada
 		if p.slide_t > 0.0:
 			reach = 1.2
 		if d < reach and b.y < hmax and d < bd:

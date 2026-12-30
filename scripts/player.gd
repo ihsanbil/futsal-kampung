@@ -34,14 +34,18 @@ const LENGAN := ["clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "clavicle_r
 # aksi: [klip, skala waktu, kekakuan pegas saat masuk (lembut.gd), lebur keluar, berapa detik badan terkunci]
 const AKSI := {
 	"tembak": ["tembak", 1.0, 26.0, 0.22, 0.34], "oper": ["oper", 1.0, 26.0, 0.18, 0.2], "lambung": ["lambung", 1.0, 26.0, 0.2, 0.26],
-	"rebut": ["rebut", 1.0, 22.0, 0.2, 0.0], "sapu": ["sapu", 1.0, 20.0, 0.2, 0.0], "sandung": ["sandung", 1.0, 20.0, 0.2, 0.0],
+	"rebut": ["rebut", 1.0, 22.0, 0.2, 0.0], "rebut_l": ["rebut_l", 1.0, 22.0, 0.2, 0.0],
+	"sapu": ["sapu", 1.0, 20.0, 0.2, 0.0], "sapu_l": ["sapu_l", 1.0, 20.0, 0.2, 0.0], "sandung": ["sandung", 1.0, 20.0, 0.2, 0.0],
 	"gocek_ki": ["gocek_ki", 1.0, 24.0, 0.14, 0.0], "gocek_ka": ["gocek_ka", 1.0, 24.0, 0.14, 0.0],
 	"gunting_ki": ["gunting_ki", 1.0, 22.0, 0.14, 0.0], "gunting_ka": ["gunting_ka", 1.0, 22.0, 0.14, 0.0], "tarik": ["tarik", 1.0, 22.0, 0.16, 0.0],
 	"elastico_ki": ["elastico_ki", 1.0, 24.0, 0.14, 0.0], "elastico_ka": ["elastico_ka", 1.0, 24.0, 0.14, 0.0],
 	"putar_ki": ["putar_ki", 1.0, 22.0, 0.14, 0.0], "putar_ka": ["putar_ka", 1.0, 22.0, 0.14, 0.0], "pelangi": ["pelangi", 1.0, 24.0, 0.2, 0.0],
 	"angkat": ["angkat", 1.0, 20.0, 0.2, 0.85], "juggling": ["juggling", 1.0, 24.0, 0.22, 60.0], "cungkil": ["lambung", 1.0, 24.0, 0.2, 0.0],
 	"salto": ["salto", 1.0, 22.0, 0.25, 1.7], "salto_gol": ["salto_gol", 1.0, 12.0, 0.35, 1.9],
-	"kontrol": ["kontrol", 1.0, 20.0, 0.14, 0.0], "terbang_ki": ["terbang_ki", 1.0, 26.0, 0.25, 0.0], "terbang_ka": ["terbang_ka", 1.0, 26.0, 0.25, 0.0],
+	"kontrol": ["kontrol", 1.0, 20.0, 0.18, 0.0], "kontrol_l": ["kontrol_l", 1.0, 20.0, 0.18, 0.0],
+	"kontrol_sol": ["kontrol_sol", 1.0, 20.0, 0.18, 0.0], "kontrol_sol_l": ["kontrol_sol_l", 1.0, 20.0, 0.18, 0.0],
+	"kontrol_paha": ["kontrol_paha", 1.0, 20.0, 0.18, 0.0], "kontrol_paha_l": ["kontrol_paha_l", 1.0, 20.0, 0.18, 0.0], "kontrol_dada": ["kontrol_dada", 1.0, 18.0, 0.2, 0.0],
+	"terbang_ki": ["terbang_ki", 1.0, 26.0, 0.25, 0.0], "terbang_ka": ["terbang_ka", 1.0, 26.0, 0.25, 0.0],
 	"terbang_bawah_ki": ["terbang_bawah_ki", 1.0, 26.0, 0.25, 0.0], "terbang_bawah_ka": ["terbang_bawah_ka", 1.0, 26.0, 0.25, 0.0], "terbang_atas_ki": ["terbang_atas_ki", 1.0, 26.0, 0.25, 0.0], "terbang_atas_ka": ["terbang_atas_ka", 1.0, 26.0, 0.25, 0.0],
 	"terbang_dekat_ki": ["terbang_dekat_ki", 1.0, 26.0, 0.25, 0.0], "terbang_dekat_ka": ["terbang_dekat_ka", 1.0, 26.0, 0.25, 0.0],
 	"tangkap": ["tangkap", 1.0, 24.0, 0.25, 0.3], "tangkap_bawah": ["tangkap_bawah", 1.0, 24.0, 0.25, 0.55], "tangkap_atas": ["tangkap_atas", 1.0, 24.0, 0.25, 0.5],
@@ -70,6 +74,8 @@ const SAMBILAN := ["loncat_siap", "tepuk_sarung", "atur_kawan"]
 # kaki tumpunya bisa ditukar: lihat _pilih_kaki()
 const TUMPU := {"tembak": [0, 0.13, 0.22], "oper": [0, 0.1, 0.13], "lambung": [0, 0.12, 0.18], "buta_ki": [0, 0.1, 0.13], "buta_ka": [0, 0.1, 0.13],
 	"tumit_oper": [0, 0.14, 0.14], "rabona_ki": [0, 0.15, 0.16], "rabona_ka": [1, 0.15, 0.16]}
+# gerak yang paling sering dilihat punya dua ragam, dipakai bergantian
+const RAGAM := ["tembak", "oper"]
 const SESUDAH_KENA := 0.02     # bola lepas sesaat sesudah kaki sampai di bola menurut klipnya
 const SAAT_ULUR := 0.30      # detik di klip terbang saat tangan terulur penuh
 
@@ -100,6 +106,7 @@ var hold_t := 0.0
 var action_t := 0.0
 var aksi_nama := ""
 var kaki_tendang := 1       # 0 kiri, 1 kanan
+var _ragam := 0
 var _buta_t := 0.0         # umpan tanpa melihat: kepala jangan ikut bola
 var terkam_t := 0.0        # melompat memotong operan
 var terkam_v := Vector3.ZERO
@@ -357,6 +364,10 @@ func aksi(n: String, lama := -1.0, skala := 1.0) -> void:
 	os.fadein_time = 0.0      # peralihan masuk ditangani lembut.gd
 	os.fadeout_time = d[3]
 	var klip := String(d[0])
+	if n in RAGAM:
+		_ragam += 1
+		if (_ragam + number) % 2 == 1:
+			klip += "_b"
 	if TUMPU.has(n):
 		kaki_tendang = _pilih_kaki(n)
 		if kaki_tendang == 0 and GERAKAN.has_animation(klip + "_l"):
@@ -390,6 +401,24 @@ func aksi(n: String, lama := -1.0, skala := 1.0) -> void:
 		lembut.tendang_jejak = GERAKAN.get_animation(klip).get_meta("jejak", PackedVector3Array())
 		lembut.tendang_cara = "tumit" if n == "tumit_oper" else ("dalam" if n in ["oper", "buta_ki", "buta_ka"] else "punggung")
 		menumpu(n, (TUMPU[n][1] + SESUDAH_KENA) / lembut.tendang_laju)
+
+## Bola datang ditahan menurut tingginya: dada, paha, atau kaki di sisi datangnya bola; dari diam sesekali memakai sol.
+func kontrol(b: Vector3) -> void:
+	var kaki := "_l" if (b - global_position).dot(kiri()) > 0.0 else ""
+	var y := b.y / ukuran
+	_ragam += 1
+	if y > 0.95:
+		aksi("kontrol_dada")
+	elif y > 0.45:
+		aksi("kontrol_paha" + kaki)
+	elif flat_speed() < 1.4 and _ragam % 3 != 0:
+		aksi("kontrol_sol" + kaki)
+	else:
+		aksi("kontrol" + kaki)
+
+## Kaki yang menjulur adalah yang lebih dekat ke bola.
+func julur(n: String, b: Vector3) -> void:
+	aksi(n + ("_l" if (b - global_position).dot(kiri()) > 0.12 else ""))
 
 ## Sambil lari, yang menendang adalah kaki yang tidak sedang (atau tidak sebentar lagi) menapak, jadi langkahnya tidak pernah
 ## dipatahkan. Dari diam selalu kaki kanan.
@@ -533,7 +562,7 @@ func luncur_lutut() -> void:
 
 func luncur() -> void:
 	slide_t = 0.55
-	aksi("sapu")
+	julur("sapu", game.ball.global_position if game != null else global_position)
 
 ## Gocekan. geser: bola dipindah ke sisi itu; gunting: kaki melingkari bola, badan menipu ke sisi
 ## sebaliknya; tarik: bola diinjak lalu dibawa berbalik.

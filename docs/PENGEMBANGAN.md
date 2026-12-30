@@ -16,6 +16,8 @@ Melihat hasilnya: `KAMERA=ikut|rute|giring|sarung POLOS=1` dengan `tests/film.ts
 
 1. `tools/bake_gerakan.gd` membuat semua klip dari pose IK dan menyimpannya di `assets/gerakan.res`.
    Ubah pose di sana, lalu jalankan `godot --headless --path . -s tools/bake_gerakan.gd`.
+   Menghitung sebagian saja: `TAMBAH=nama,nama` hanya klip itu, `TAMBAH=kunci` semua klip yang ditulis sendiri (sekitar 3 detik), `TAMBAH=bebas` hanya rekaman gerak bebas, `TAMBAH=1` hanya klip Jelajah.
+   Saat kena bola pada klip menendang harus tetap: tembak 0,13, oper 0,10, lambung 0,12 detik (`TUMPU` di `player.gd`, `AYUN` di `match.gd`).
 2. `scripts/player.gd` mencampur klip langkah menurut kecepatan terhadap arah badan, jadi pemain bisa
    mundur dan bergeser sambil menghadap bola.
 3. `scripts/lembut.gd` meneruskan momentum badan saat klip berganti dan mengunci telapak di lantai.

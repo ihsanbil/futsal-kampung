@@ -232,3 +232,13 @@ Versi ringkas 26 detik sudah tayang. Versi penuh satu gerakan drone: lihat "Trai
 - [x] Jelajah: kaki tidak lagi menyambut bola yang tersimpan di tas (dulu membuat badan setengah jongkok dan kepala menunduk).
 - [x] Jelajah: laju, belok, dan berhenti berbobot (`_laju_luwes`), badan rebah saat menikung, kepala dan bahu memimpin belokan.
 - [x] Menggiring: mata bergantian ke bola dan ke depan.
+- [x] Semua pemain di laga berbobot saat menikung dan mengerem (`player.gd` `CENGKERAM_ORANG`, `_condong`).
+- [x] Kiper: klip geser, siap, loncat siap, terbang atas/bawah/dekat, blok lutut, tepis, tinju, tangkap, lempar, dan bangun ditulis ulang.
+- [x] Tendangan, operan, umpan lambung, kontrol, rebut, tekel, dan tersandung ditulis ulang: 6 sampai 12 pose, bukan 3 sampai 7. Tembakan dan operan punya dua ragam bergantian; kontrol bola ada kaki dalam, sol, paha, dan dada menurut tinggi bola (`player.gd` `kontrol`); rebut dan tekel memakai kaki yang lebih dekat ke bola (`julur`).
+- [x] Punggung, lengan, dan siku menyusul gerak panggul seperti pegas (`bake_gerakan.gd` `_lenturkan`).
+- [x] Semua gerak yang ditulis sendiri 60 gambar per detik. Rekaman orang (lari, jalan) aslinya 33 per detik, disambung lengkung jadi 60 di layar.
+- [x] Tayangan ulang direkam 60 kali per detik.
+- [x] Lengan tidak meloncat lagi saat berhenti lari (`siklus.gd`, laju dihaluskan sampai klipnya hilang).
+
+### Aset NVIDIA SimReady (usul pemilik, 30 Des)
+- [ ] https://huggingface.co/datasets/nvidia/simready-assets untuk Jelajah, dan untuk laga kalau cocok. Urutannya: baca lisensi, lihat daftar barang, pilih yang cocok dengan kampung dan gedung, ringankan (segitiga dan tekstur) untuk HP 4 GB, baru dipasang. Tidak semua 500 GB diunduh.

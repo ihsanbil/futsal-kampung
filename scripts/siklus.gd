@@ -22,7 +22,8 @@ var _w := 0.0
 ## Semua di ruang badan (x kiri, y maju). putar: laju belok badan. Hasil true sesaat ketika harus kembali ke rekaman bebas.
 func langkah(dt: float, v: Vector2, niat: Vector2, putar: float, boleh: bool, fase_bebas: float) -> bool:
 	var s := v.length()
-	_laju = lerpf(_laju, s, 1.0 - exp(-dt * 14.0)) if aktif else s
+	# selama klipnya masih terlihat lajunya tetap dihaluskan; kalau ikut meloncat, lengan berpindah dari ayunan lari ke ayunan jalan sekaligus
+	_laju = lerpf(_laju, s, 1.0 - exp(-dt * 14.0)) if aktif or _w > 0.0 else s
 	var lurus := s > 0.01 and v.y > s * (0.82 if aktif else 0.94)
 	var searah := niat.length() > 0.5 and niat.normalized().dot(v / maxf(s, 0.01)) > ((-0.2 if longgar else 0.35) if aktif else (0.4 if longgar else 0.7))
 	var ajek := boleh and lurus and searah and s > (0.75 if aktif else 1.0) and niat.length() > s * (0.35 if aktif else 0.6) and absf(putar) < (4.2 if aktif else 3.0)

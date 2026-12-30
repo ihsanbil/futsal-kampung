@@ -574,7 +574,7 @@ func _aku(dt: float) -> void:
 		ball.holder = me
 		ball.last_touch = me
 		if ball.linear_velocity.length() > 4.0:
-			me.aksi("kontrol")
+			me.kontrol(ball.global_position)
 			Suara.main("kontrol", 0.6, 1.0, me.global_position)
 	if _tendang_t >= 0.0:
 		_tendang_t -= dt

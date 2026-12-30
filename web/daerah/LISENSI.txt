@@ -1,0 +1,9 @@
+Peta kecamatan untuk Jelajah Kampung di FUTSAL 27.
+
+(c) kontributor OpenStreetMap, Microsoft, Google, dan Overture Maps Foundation.
+Diolah dari Overture Maps rilis 2026-12-16.0 (tema buildings, transportation, base, places).
+Tempat umum: Overture Places, CDLA Permissive 2.0 dan Apache 2.0 (https://docs.overturemaps.org/attribution).
+Data ini tersedia dengan lisensi Open Data Commons Open Database License (ODbL) 1.0:
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Cara membuat dan membaca berkasnya: https://github.com/ihsanbil/futsal-kampung/tree/main/tools/daerah

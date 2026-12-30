@@ -23,3 +23,7 @@
 
 /privasi/*
   Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; frame-ancestors 'none'
+
+/daerah/*
+  X-Robots-Tag: noindex
+  Cache-Control: public, max-age=300, must-revalidate

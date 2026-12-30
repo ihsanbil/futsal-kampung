@@ -254,7 +254,7 @@ func _kotak_padat(tf: Transform3D, uk: Vector3, di: Vector3) -> void:
 	_padat(uk if absf(tf.basis.z.z) > 0.5 else Vector3(uk.z, uk.y, uk.x), tf * di)
 
 ## Ruko satu lantai: rolling door terbuka, isinya kelihatan, papan nama di atasnya.
-func _toko(b: Tukang, _r2: Tukang, cat: Color, papan: Color) -> void:
+static func _toko(b: Tukang, _r2: Tukang, cat: Color, papan: Color) -> void:
 	var w := 7.6
 	var d := 5.4
 	var f := d * 0.5
@@ -271,7 +271,7 @@ func _toko(b: Tukang, _r2: Tukang, cat: Color, papan: Color) -> void:
 	b.kotak(Vector3(w * 0.96, 0.1, 1.5), Vector3(0, 0.0, f + 0.75), Color("a39c90"), Basis.IDENTITY, 0.9)
 	b.benda(SENG, Vector3(w, 0.05, 1.3), Vector3(0, 2.72, f + 0.62), cat.darkened(0.15), Basis(Vector3.RIGHT, 0.2))
 
-func _isi_toko(r: Tukang) -> void:
+static func _isi_toko(r: Tukang) -> void:
 	# rak sepatu di belakang, jersey digantung, etalase kaca, bola dalam jaring
 	for y in 4:
 		r.benda(KAYU, Vector3(6.2, 0.05, 0.4), Vector3(0, 0.6 + y * 0.48, -2.3), Color("d9cbb0"))
@@ -292,7 +292,7 @@ func _isi_toko(r: Tukang) -> void:
 	for i in 5:
 		r.bola(Vector3(1.6 + (i % 3) * 0.26, 0.19 + 0.2 * (i / 3), 2.0 + 0.1 * (i % 2)), Vector3.ONE * 0.12, Color("f4f2ea") if i % 2 == 0 else Color("e8a020"), 9, 7)
 
-func _isi_bengkel(r: Tukang) -> void:
+static func _isi_bengkel(r: Tukang) -> void:
 	for i in 7:      # ban dan pelek digantung di dinding
 		var c := Vector3(-2.7 + i * 0.9, 2.0, -2.5)
 		_cincin(r, c, 0.31, 0.03, Color("1d1d20"))
@@ -488,7 +488,7 @@ func _sekolah(b: Tukang, r: Tukang, tf: Transform3D) -> void:
 		var l: Label3D = Lapangan.tulis(akar, "SD NEGERI 27", Vector3(50.0, 3.2, 3.4 + (0.12 if s == 0.0 else -0.12)), 0.42, Color("20563e"), Color(0, 0, 0, 0), s)
 		l.visibility_range_end = 60.0
 
-func _balai(b: Tukang, r: Tukang) -> void:
+static func _balai(b: Tukang, r: Tukang) -> void:
 	var w := 11.6
 	var f := 3.3
 	b.kotak(Vector3(w, 0.14, 8.0), Vector3(0, 0.03, 0.6), Color("b98f6a"), Basis.IDENTITY, 0.9)
@@ -511,7 +511,7 @@ func _balai(b: Tukang, r: Tukang) -> void:
 		for k in 2:
 			Lapangan._bangku_plastik(r, Vector3(-3.4 + i * 1.36, 0.1, 1.2 + k * 1.3), [Color("2f62a8"), Color("b8322c")][k])
 
-func _musholla(b: Tukang, r: Tukang) -> void:
+static func _musholla(b: Tukang, r: Tukang) -> void:
 	var putih := Color("f2efe4")
 	var hijau := Color("2c7a58")
 	b.kotak(Vector3(8.4, 3.3, 5.6), Vector3(0, 1.65, -0.8), putih, Basis.IDENTITY, 0.92)

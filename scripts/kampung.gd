@@ -200,10 +200,10 @@ static func _isi_gang(akar: Node3D, petak: Array, d: Node3D) -> void:
 
 ## Rumah yang dilihat dari dekat: cat dua warna, daun pintu berpanel, jendela berteralis dan bertirai, meteran listrik, sandal di depan pintu.
 ## Yang di field.gd dibuat untuk dilihat dari lapangan; ini untuk yang lewat di depannya.
-static func _rumah(tk: Tukang, p: Vector3, w: float, h: float, dalam: float, hadap: float, cat: int, genteng: Color, kusen: Color, nyala: Tukang = null, rinci: Tukang = null) -> void:
+static func _rumah(tk: Tukang, p: Vector3, w: float, h: float, dalam: float, hadap: float, cat: int, genteng: Color, kusen: Color, nyala: Tukang = null, rinci: Tukang = null, cat_tembok := Color(0, 0, 0, 0), cat_bawah := Color(0, 0, 0, 0)) -> void:
 	var tr: Tukang = rinci if rinci != null else tk
-	var tembok: Color = TEMBOK[cat]
-	var bawah: Color = BAWAH[cat]
+	var tembok: Color = cat_tembok if cat_tembok.a > 0.0 else TEMBOK[cat]
+	var bawah: Color = cat_bawah if cat_bawah.a > 0.0 else BAWAH[cat]
 	var f := p.z + hadap * dalam * 0.5
 	# titik di muka rumah: ke samping, ke atas, ke luar
 	var di := func(u: float, y: float, luar: float) -> Vector3: return Vector3(p.x + u, y, f + hadap * luar)

@@ -30,12 +30,12 @@ void fragment() {
 	vec3 t = vec3(1.0, 0.0, 0.0);
 	vec3 s = vec3(0.0, -1.0, 0.0);
 	if (b == 2 || a.y > max(a.x, a.z)) {
-		// genteng selalu menghadap ke bawah lereng, ke arah mana pun rumahnya
-		if (b == 2 && a.x > a.z) {
-			float turun = n.x < 0.0 ? -1.0 : 1.0;
-			uv = vec2(wp.z, wp.x * turun);
-			t = vec3(0.0, 0.0, 1.0);
-			s = vec3(turun, 0.0, 0.0);
+		// genteng selalu menghadap ke bawah lereng, ke arah mana pun rumahnya diputar
+		if (b == 2) {
+			vec2 h = dot(n.xz, n.xz) > 0.0004 ? normalize(n.xz) : vec2(0.0, 1.0);
+			uv = vec2(dot(wp.xz, vec2(-h.y, h.x)), dot(wp.xz, h));
+			t = vec3(-h.y, 0.0, h.x);
+			s = vec3(h.x, 0.0, h.y);
 		} else {
 			float turun = n.z < 0.0 ? -1.0 : 1.0;
 			uv = vec2(wp.x, wp.z * turun);

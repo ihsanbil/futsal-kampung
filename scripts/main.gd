@@ -91,6 +91,7 @@ var _mabar := {"langkah": "", "jenis": 0, "lapangan": 0, "alamat": "", "tab": 0,
 var _pusat := {"contoh": false, "data": {}}
 var _ranked := {"platform": "", "papan": [], "saya": {}, "profil": {}, "pesan": "", "sibuk": false, "dimuat": false, "contoh": false, "antre": "", "antre_gen": 0}
 ## Layar akun online: langkah formulir dan isian yang bukan rahasia. PIN tidak pernah disimpan di sini.
+var _dari_kampung := false      # ruang Main Bareng ini berawal dari pertemuan di Jelajah Kampung
 var _akun := {"langkah": "masuk", "username": "", "email": "", "pesan": "", "galat": false, "sibuk": false, "kembali": "awal", "jaringan": ""}
 ## Pilihan cara main di awal: "" belum memilih, "offline" langsung
 ## beranda tanpa akun, "online" wajib masuk akun sebelum beranda online.
@@ -530,6 +531,8 @@ func show_screen(n: String) -> void:
 		_match.queue_free()
 		_match = null
 	var baru := n != _last_screen or _screen == null
+	if n != "mabar":
+		_dari_kampung = false
 	if n == "beranda":
 		_dari_jalan = false
 		var j: Script = LAYAR["jalan"]
@@ -1382,6 +1385,22 @@ func buka_jelajah() -> void:
 	add_child(j)
 	_match = j
 
+func _tanding_kampung(t: Dictionary) -> void:
+	show_screen("mabar")      # kampungnya dibongkar, dan sambungannya ditutup
+	_dari_kampung = true
+	if t["peran"] == "tamu":
+		gabung_ruang_kode(String(t["kode"]))
+		return
+	_mabar["tab"] = 1
+	_mabar["mode_online"] = "seru"
+	if Mabar.sambung_online("tuan", String(t["token"]), Online.server, Online.token_sesi()):
+		_mabar["kode"] = String(t["kode"])
+		_mabar["chat"] = []
+		_mabar["langkah"] = "kode_tuan"
+	else:
+		_mabar["pesan"] = "Tidak bisa menyambung ke server ruang. Periksa internet lalu coba lagi."
+	show_screen("mabar")
+
 func _on_keluar(tujuan: String) -> void:
 	if _last_cfg.has("kursi") and _match != null and (_match._ended or tujuan == "ulang"):
 		# sesudah 2 lawan 2 semua kembali ke ruang yang sama dan bisa main lagi
@@ -1392,6 +1411,14 @@ func _on_keluar(tujuan: String) -> void:
 		return
 	if tujuan == "laga_luar":      # dari Jelajah Kampung ke GOR atau arena
 		start_match(_match.laga_luar)
+		return
+	if tujuan == "tanding":      # diajak atau mengajak pemain online di kampung
+		_tanding_kampung(_match.tanding)
+		return
+	if _dari_kampung and _last_cfg.has("jaringan") and tujuan != "ulang":
+		_dari_kampung = false
+		show_screen("beranda")      # menutup ruangnya dulu
+		buka_jelajah()
 		return
 	if String(_last_cfg.get("kembali", "")) == "jelajah" and tujuan != "ulang":
 		buka_jelajah()

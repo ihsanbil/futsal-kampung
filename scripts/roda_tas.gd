@@ -53,7 +53,7 @@ func tutup() -> void:
 
 func _ganti_isi(c: String) -> void:
 	cabang = c
-	isi = {"": _isi_tas, "gaya": _isi_gaya, "baju": _isi_baju}[c].call()
+	isi = {"": _isi_tas, "gaya": _isi_gaya, "baju": _isi_baju, "ucap": _isi_ucap}[c].call()
 	pilih = -1
 	_kilat = -1
 	_jarum_ke = Vector2.ZERO
@@ -75,7 +75,11 @@ func _isi_tas() -> Array:
 		{"id": "jalan", "ikon": "piala", "label": "Perjalanan", "nama": Perjalanan.nama_bab(), "ket": Perjalanan.tujuan()},
 		{"id": "baju", "ikon": "baju", "label": "Baju", "nama": "Baju", "ket": Perjalanan.BAJU[Perjalanan.baju()], "buka": true, "warna": _warna_baju(Perjalanan.baju())},
 		{"id": "juggling", "ikon": "g_juggling", "label": "Juggling", "nama": "Berhenti juggling" if main else "Juggling", "ket": "Tahan bola di udara"},
-	]
+	] + ([{"id": "ucap", "ikon": "chat", "label": "Sapa", "nama": "Sapa pemain", "ket": "%d pemain online di sini" % game.online.banyak(), "buka": true}] if game.online.tersambung and game.online.banyak() > 0 else [])
+
+func _isi_ucap() -> Array:
+	var u: Array = game.online.UCAP
+	return range(u.size()).map(func(i: int) -> Dictionary: return {"id": "ucap:%d" % i, "ikon": "chat", "label": u[i], "nama": u[i], "ket": ""})
 
 func _isi_gaya() -> Array:
 	return GAYA.map(func(g: Array) -> Dictionary: return {"id": "gaya:" + g[2], "ikon": g[0], "label": g[1], "nama": g[1], "ket": ""})

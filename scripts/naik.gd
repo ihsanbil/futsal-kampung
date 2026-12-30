@@ -47,7 +47,7 @@ static func _jangkau(dari: Vector3, ke: Vector3, a: float, b: float, pole: Vecto
 
 func _process_modification_with_delta(dt: float) -> void:
 	var sk := get_skeleton()
-	if sk == null or sepeda == null:
+	if sk == null or sepeda == null or sepeda.orang == null:
 		return
 	if _r.is_empty():
 		_siapkan(sk)

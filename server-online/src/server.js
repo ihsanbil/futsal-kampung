@@ -12,6 +12,7 @@ import { PgStore } from "./store-pg.js";
 import { acceptUpgrade } from "./ws.js";
 import { createMailer } from "./mailer.js";
 import { saringChat, kunciUlang, bentukPadat } from "./filter.js";
+import { buatKampung } from "./kampung.js";
 import { buatRegu, KURSI } from "./regu.js";
 import { tanganiFitur, catatRiwayat, kunciMusim,
   snapshotMusimBilaSelesai, pastikanSnapshotMusim } from "./fitur.js";
@@ -28,6 +29,9 @@ export const DEFAULTS = {
   roomTtlMs: 5 * 60 * 1000, // kode belum berpasangan kedaluwarsa 5 menit
   roomMaxMs: 2 * 3600 * 1000, // laga berpasangan maksimal 2 jam
   roomIdleMs: 90 * 1000,
+  kampungMaks: 16, // orang yang saling terlihat di satu kampung
+  kampungDetakMs: 100, // letak orang disiarkan sepuluh kali per detik
+  kampungAjakMs: 5 * 1000, // jeda antar ajakan tanding
   reguTtlMs: 20 * 60 * 1000, // ruang 2 lawan 2 menunggu empat orang lebih lama
   maxRooms: 500,
   maxConnsPerIp: 10,
@@ -386,6 +390,13 @@ export async function createApp(overrides = {}) {
   const rooms = new Map(); // kode -> ruang
   const roomsByToken = new Map(); // hash token ruang -> ruang
   const regu = buatRegu({ cfg, sha256, kodeDipakai: (kode) => rooms.has(kode) }); // ruang 2 lawan 2
+  const kampung = buatKampung({ cfg, blokirDari: (id) => daftarBlokir(id),
+    temanDari: async (id) => new Set((await store.listFriendships(id))
+      .filter((f) => f.status === "accepted").map((f) => (f.aId === id ? f.bId : f.aId))),
+    ruangMilik: (id) => {
+      for (const r of rooms.values()) if (r.host.accountId === id && !r.guest && !r.closed && r.mode === "seru") return r.code;
+      return null;
+    } });
   const connsPerIp = new Map();
   let connsTotal = 0;
   const chatConns = new Set(); // {conn, accountId, username} chat global
@@ -821,6 +832,7 @@ export async function createApp(overrides = {}) {
     return (await daftarBlokir(a)).has(b) || (await daftarBlokir(b)).has(a);
   }
   function tutupChatAkun(accountId) {
+    kampung.keluarkan(accountId);
     for (const c of [...chatConns])
       if (c.accountId === accountId) c.conn.close(1008, "sesi berakhir");
   }
@@ -1269,7 +1281,7 @@ export async function createApp(overrides = {}) {
         // Keadaan surat hanya dibaca, tidak ditunggu: pemeriksaan kesehatan harus cepat.
         mailer.siap?.().catch(() => {});
         return send(res, 200, { ok: true, gmTerkonfigurasi: (cfg.gmUsernames || []).length,
-          surat: mailer.keadaan || "siap" });
+          surat: mailer.keadaan || "siap", kampung: kampung.jumlah() });
       }
 
       if (method === "POST" && path === "/v1/auth/register") {
@@ -1689,6 +1701,7 @@ export async function createApp(overrides = {}) {
             await store.removeBlock(account.id, target.id);
             (await daftarBlokir(account.id)).delete(target.id);
           }
+          kampung.blokirBerubah(account.id, target.id, await daftarBlokir(account.id));
         }
         return send(res, 200, { ok: true });
       }
@@ -2217,7 +2230,7 @@ export async function createApp(overrides = {}) {
   server.on("upgrade", (req, socket) => {
     let url;
     try { url = new URL(req.url, "http://x"); } catch { return socket.destroy(); }
-    if (url.pathname !== "/v1/ws" && url.pathname !== "/v1/ws/chat") return socket.destroy();
+    if (!["/v1/ws", "/v1/ws/chat", "/v1/ws/kampung"].includes(url.pathname)) return socket.destroy();
     const jalurChat = url.pathname === "/v1/ws/chat";
     const key = ipKey(req);
     if ((connsPerIp.get(key) || 0) >= cfg.maxConnsPerIp) return socket.destroy();
@@ -2368,6 +2381,63 @@ export async function createApp(overrides = {}) {
               if (akun) kabariStatusTeman(akun, false, saya.platform);
             }).catch(() => {});
         }
+      });
+      return;
+    }
+
+    if (url.pathname === "/v1/ws/kampung") {
+      // Kampung online: auth JSON pertama, sesudahnya diurus kampung.js.
+      let badan = null, authJalan = false, batalSesi = null;
+      let terakhir = Date.now(), ember = 40, emberPada = Date.now();
+      const authT = setTimeout(() => { if (!badan) conn.close(1008, "auth timeout"); }, 5000);
+      const idleT = setInterval(() => {
+        if (Date.now() - terakhir > cfg.roomIdleMs) conn.close(1000, "idle");
+      }, 5000);
+      idleT.unref?.();
+      const lajuOk = () => {      // letak 10 kali per detik ditambah pesan sesekali
+        const kini = Date.now();
+        ember = Math.min(40, ember + (kini - emberPada) / 50);
+        emberPada = terakhir = kini;
+        if (ember < 1) { conn.close(1008, "terlalu cepat"); return false; }
+        ember--;
+        return true;
+      };
+      conn.on("text", async (text) => {
+        if (!lajuOk()) return;
+        if (Buffer.byteLength(text) > cfg.maxTextBytes) return conn.close(1009, "terlalu besar");
+        let msg;
+        try { msg = JSON.parse(text); } catch { return conn.close(1003, "json tidak sah"); }
+        if (typeof msg?.type !== "string") return conn.close(1003, "pesan tidak dikenal");
+        if (badan) return msg.type === "ping" ? conn.sendText(JSON.stringify({ type: "pong" })) : badan.teks(msg);
+        if (authJalan) return;
+        if (msg.type !== "auth" || typeof msg.sessionToken !== "string" || !Number.isInteger(msg.versi) || msg.versi < 1 || msg.versi > 9999)
+          return conn.close(1008, "auth dulu");
+        authJalan = true;
+        try {
+          const s = await store.getSession(sha256(msg.sessionToken));
+          const akun = s && s.expiresAt >= Date.now() ? await store.getAccountById(s.accountId) : null;
+          if (!akun || !akun.emailVerified || akun.disabled) return conn.close(1008, "auth gagal");
+          badan = await kampung.masuk(conn, akun, platformSah(s.platform), msg.versi, msg.rupa);
+          if (!badan) return conn.close(1011, "coba lagi");
+          clearTimeout(authT);
+          batalSesi = jadwalTutupKedaluwarsa(s.expiresAt);
+          if (conn.closed) { badan.putus(); batalSesi(); }
+        } catch (e) {
+          console.error("kampung: gagal masuk", e?.message);
+          conn.close(1011, "coba lagi");
+        }
+      });
+      conn.on("binary", (buf) => {
+        if (!lajuOk()) return;
+        if (!badan) return conn.close(1008, "auth dulu");
+        badan.biner(buf);
+      });
+      conn.on("close", () => {
+        clearTimeout(authT);
+        clearInterval(idleT);
+        batalSesi?.();
+        connsPerIp.set(key, Math.max(0, (connsPerIp.get(key) || 1) - 1));
+        badan?.putus();
       });
       return;
     }
@@ -2544,6 +2614,7 @@ export async function createApp(overrides = {}) {
       if (timerSapu) clearInterval(timerSapu);
       for (const room of [...rooms.values()]) closeRoom(room, "room_closed");
       regu.tutupSemua();
+      kampung.tutupSemua();
       for (const c of [...chatConns]) c.conn.close(1000, "server tutup");
       await new Promise((r) => server.close(r));
       await store.close();

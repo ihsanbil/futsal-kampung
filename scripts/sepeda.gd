@@ -149,6 +149,7 @@ func turuni() -> void:
 	var maju: Vector3 = p.facing
 	if _luluh != null:
 		_luluh.kill()
+	_naik.active = false
 	_naik.queue_free()
 	_naik = null
 	p.naik = null
@@ -214,10 +215,25 @@ func kayuh(mau: Vector3, ngebut: bool, dt: float) -> bool:
 	var nyata: float = maxf(0.0, p.velocity.dot(p.facing))
 	if nyata < laju - 0.2:
 		laju = lerpf(laju, nyata, 1.0 - exp(-dt * 12.0))
-	# rebah ke dalam tikungan, setang ikut belok, roda dan pedal berputar
+	_tampilkan(kuat > 0.1 and ingin >= laju - 0.6 and laju > 0.15, ngebut, dt)
+	return tabrak
+
+## Sepeda pemain online: letak dan arahnya sudah jadi, tinggal roda, pedal, setang, dan rebahnya.
+func ikuti(di: Vector3, yaw: float, laju_: float, dt: float) -> void:
+	var p = orang
+	var lama: float = atan2(-p.facing.x, -p.facing.z)
+	_w = lerpf(_w, wrapf(yaw - lama, -PI, PI) / maxf(dt, 0.001), 1.0 - exp(-dt * 8.0))
+	p.face_dir(Vector3(-sin(yaw), 0, -cos(yaw)))
+	p.global_position = Vector3(di.x, 0, di.z)
+	p.velocity = p.facing * laju_
+	var mengayuh := laju_ > 0.4 and laju_ > laju - 1.5 * dt
+	laju = laju_
+	_tampilkan(mengayuh, laju > 6.0, dt)
+
+## Rebah ke dalam tikungan, setang ikut belok, roda dan pedal berputar.
+func _tampilkan(mengayuh: bool, ngebut: bool, dt: float) -> void:
 	miring = lerpf(miring, clampf(atan(laju * _w / 9.8), -0.5, 0.5), 1.0 - exp(-dt * 9.0))
 	stang = lerpf(stang, clampf(atan(_w * 1.06 / maxf(laju, 1.4)), -0.6, 0.6), 1.0 - exp(-dt * 12.0))
-	var mengayuh := kuat > 0.1 and ingin >= laju - 0.6 and laju > 0.15
 	tenaga_kayuh = move_toward(tenaga_kayuh, 1.0 if mengayuh else 0.0, dt * 4.0)
 	berdiri = 1.0 if ngebut and mengayuh and laju > 3.5 else 0.0
 	for r in _roda:
@@ -225,4 +241,3 @@ func kayuh(mau: Vector3, ngebut: bool, dt: float) -> bool:
 	engkol = wrapf(engkol + laju / JARI / 2.7 * tenaga_kayuh * dt, 0.0, TAU)
 	_gerak_bagian()
 	_letak()
-	return tabrak

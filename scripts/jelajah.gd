@@ -28,6 +28,7 @@ const Ramai = preload("res://scripts/ramai.gd")
 const Misi = preload("res://scripts/misi.gd")
 const Cerita = preload("res://scripts/cerita.gd")
 const KartuEmas = preload("res://scripts/kartu_emas.gd")
+const KampungOnline = preload("res://scripts/kampung_online.gd")
 
 const JAUH_KAMERA := 3.7
 const TINGGI_KAMERA := 1.55
@@ -48,7 +49,9 @@ var jar := ""
 var tim := {}                   # tim pemain, dan nomor badannya di tim itu
 var nomor := 4
 var me
-var orang := []                 # tetangga.gd
+var orang := []                 # tetangga.gd, dan orang_online.gd untuk pemain lain
+var online                      # kampung_online.gd
+var tanding := {}               # ajakan pemain online yang diterima, dibaca main.gd
 var pengejar = null             # anak yang sedang mengejar bola
 var hud
 var cam: Camera3D
@@ -151,11 +154,7 @@ func _ready() -> void:
 	kartu = KartuEmas.new()
 	add_child(kartu)
 	kartu.siap(self)
-	if Bayang.perlu():
-		_bayang = Bayang.new()
-		add_child(_bayang)
-		_bayang.siapkan([me.model] + orang.map(func(p) -> Node3D: return p.model), ball, "gang")
-		_bayang.custom_aabb = AABB(Vector3(-130, -1, -112), Vector3(250, 4, 180))
+	pasang_bayang()
 	_lancar = Lancar.new(get_viewport())
 	_lancar.pasang.call_deferred()
 	_lapis = CanvasLayer.new()
@@ -181,7 +180,22 @@ func _ready() -> void:
 		arahkan_kamera(Vector3(1, 0, 0.6))
 		_kamera(100.0)
 		_sambut(p)
+	online = KampungOnline.new()
+	add_child(online)
+	online.siap(self)
 	tree_exiting.connect(_bereskan)
+
+## Bayangan ringan untuk semua badan; dipasang ulang saat pemain online datang atau pergi.
+func pasang_bayang() -> void:
+	if not Bayang.perlu():
+		return
+	if _bayang != null:
+		_bayang.queue_free()
+	_bayang = Bayang.new()
+	add_child(_bayang)
+	_bayang.siapkan([me.model] + orang.map(func(p) -> Node3D: return p.model), ball, "gang")
+	_bayang.custom_aabb = AABB(Vector3(-130, -1, -112), Vector3(250, 4, 180))
+	_bayang.visible = laga == null
 
 func _baju() -> Dictionary:
 	return Pemain.Rupa.seragam(Perjalanan.berbaju(tim, Perjalanan.baju()), nomor)
@@ -192,6 +206,7 @@ func ganti_baju() -> void:
 	Pemain.dandani(me.model, me.kit, _benih())
 	me.set_nama(namaku(), int(tim["pemain"][nomor].get("nomor", 10)))
 	set_darah(darah_muka)
+	online.rupa_berubah()
 
 func set_darah(n: float) -> void:
 	darah_muka = n
@@ -281,6 +296,8 @@ func pakai(apa: String) -> void:
 				keluarkan_bola(true)
 		"gaya":
 			bergaya(b[1])
+		"ucap":
+			online.ucap(int(b[1]))
 		"baju":
 			var i := int(b[1])
 			if i <= Perjalanan.bab() and i != Perjalanan.baju():
@@ -299,6 +316,7 @@ func _sorot(lama: float) -> void:
 
 ## Joget, salto, dan lainnya; yang melihat ikut menanggapi.
 func bergaya(klip: String) -> void:
+	online.bergaya(klip)
 	_taruh_gelas()
 	if me.lintas != "":
 		me.selesai_juggling()
@@ -530,6 +548,8 @@ func _physics_process(dt: float) -> void:
 	_aku(dt)
 	_atur_pengejar()
 	for p in orang:
+		if p.jenis == "online":
+			p.ikuti_kabar(dt)
 		if p.visible:
 			p.langkah_warga(dt)
 	if ribut != null:
@@ -850,6 +870,16 @@ func tendang_bola(kuat: float) -> void:
 
 # ------------------------------------------------------------------ mengobrol dan tantangan
 func bicara_dengan(p) -> void:
+	if p.jenis == "online":
+		turun()
+		henti_gaya()
+		ngobrol = p
+		_ancang = -1.0
+		me.siap = false
+		me.face_dir((p.global_position - me.global_position) * Vector3(1, 0, 1))
+		pilihan = online.pilihan()
+		online.bicara(p)
+		return
 	if misi != null:
 		if misi.bicara(p):
 			return
@@ -934,6 +964,14 @@ func pilih(perintah: String) -> void:
 	if ngobrol == null:
 		return
 	Suara.main("klik", 0.6)
+	if ngobrol.jenis == "online":
+		if perintah == "tutup":
+			perintah = "ol_tolak" if online.menawar() else ""
+		if perintah == "":
+			selesai_bicara()
+		else:
+			online.pilih(perintah, ngobrol)
+		return
 	if perintah in ["lanjut", "tantang", "ujian", "es", "tutup"]:
 		me.aksi("angguk")
 	elif perintah == "mundur":
@@ -1004,6 +1042,11 @@ func selesai_bicara() -> void:
 	ngobrol = null
 	pilihan = []
 	hud.dialog("", "", [])
+
+## Tanding dengan pemain online yang ditemui: pindah ke ruang Main Bareng, sesudahnya kembali ke kampung.
+func ke_tanding(isi: Dictionary) -> void:
+	tanding = isi
+	keluar.emit("tanding")
 
 # ------------------------------------------------------------------ misi
 func mulai_misi(isi: Dictionary) -> void:

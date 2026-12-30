@@ -328,6 +328,8 @@ func tanda() -> Array:
 	for t in Denah.TEMPAT:
 		o.append({"di": t[3], "ikon": t[2], "warna": Color("5a6570"), "nama": t[1], "kunci": t[0], "besar": 0.92})
 	for p in game.orang:
+		if p.jenis == "online" and p.hadir:
+			o.append({"di": p2(p.global_position), "ikon": "", "huruf": p.nama.left(1).to_upper(), "warna": hud.ONLINE, "tinta": Color("16202b"), "nama": p.nama, "kunci": "ol_" + p.nama, "besar": 0.85})
 		if not hud._penting(p):
 			continue
 		if game.misi != null or Perjalanan.misi().get("dari", "") == p.nama:

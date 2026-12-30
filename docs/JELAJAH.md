@@ -47,10 +47,18 @@ Permintaan pemilik: mulai dari baju paling dasar supaya kemajuannya kelihatan, p
 - **Berantem** (`scripts/ribut.gd`). Dua preman menghadang jalan ke lapangan sekali tiap bab. Pukul, tendang, tangkis; tanda kuning ditangkis, merah dihindari. Asal pencet kalah mulai bab 3. Hanya preman yang bisa dilawan, dan yang kalah hanya terduduk pusing. Darah di muka bisa dimatikan dari menu jeda atau Pengaturan.
 
 ## Kendali
-- HP: stik kiri untuk jalan. Tombol kanan empat: lari, bola, tas, dan satu tombol yang berubah menurut keadaan (ngobrol, tantang, hadapi). Saat berantem jadi tiga: pukul, tendang, tangkis.
-- Stik: kiri jalan, R1 lari atau tangkis, silang ngobrol atau tendang, kotak bola atau pukul, L1 atau segitiga roda tas, kanan melihat sekitar. Sama dengan kebiasaan di laga.
+- HP: stik kiri untuk jalan. Tombol kanan empat: lari, bola, tas, dan satu tombol yang berubah menurut keadaan (ngobrol, tantang, hadapi). Saat berantem jadi tiga: pukul, tendang, tangkis. Letak dan ukurannya bisa diubah dari jeda, Letak tombol (`tata_jelajah.gd`), terpisah dari tombol laga.
+- Stik, seperti GTA V: kiri jalan, silang atau R1 lari, segitiga bicara dan naik sepeda, kotak, lingkaran, atau R2 bola dan pukul, L2 tangkis, L1 roda tas, R3 kamera ke belakang badan, Select peta.
+- Laptop: tetikus melihat sekitar tanpa ditekan, klik kiri bola dan pukul, klik kanan tangkis, WASD jalan, Shift lari, F bicara dan naik, Tab atau Q roda tas, M peta, Esc jeda.
+- Dengan stik dan papan ketik layarnya bersih; petunjuk tombol hanya muncul di awal dan saat ada yang bisa dilakukan.
 
-- Papan ketik: tahan T atau Tab untuk roda tas, arahkan dengan tetikus atau WASD.
+## Pemain online
+- `server-online/src/kampung.js`: satu kampung paling banyak 16 orang, yang ada temannya didahulukan, lalu yang paling ramai. Letak dikirim 10 kali per detik dan digabung satu paket; di game ditampilkan 0,16 detik terlambat lalu dihaluskan pegas (`orang_online.gd`), jadi langkahnya mulus.
+- Tidak ada teks bebas di kampung: hanya delapan kalimat siap pakai dan gaya. Penampilan disaring jadi warna dan angka. Yang saling blokir tidak saling dikirimi kabar.
+- Ajakan tanding memakai ruang Main Bareng yang sudah ada; server hanya meneruskan kode ruang yang benar milik pengajak. Sesudah laga kembali ke kampung.
+- Warga, misi, dan ayam tetap milik masing-masing pemain. Misi bareng belum ada.
+- Tanpa akun atau internet, kampungnya jalan sendiri. Bisa dimatikan dari jeda.
+
 - Papan obrolan, jeda, judul, gelembung ucapan, tombol, dan koin digerakkan pegas; "Kurangi gerak" di Pengaturan mematikannya. Selama roda terbuka `Engine.time_scale` 0,16, dan wajib kembali 1 saat dijeda, diajak bicara, atau pindah ke laga (dijaga `_uji_roda` di `tests/jelajah.gd`).
 
 ## Teknis

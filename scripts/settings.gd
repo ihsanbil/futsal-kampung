@@ -59,6 +59,7 @@ var bahasa := 0           # 0 Indonesia, 1 English untuk teks menu utama
 var huruf_besar := 0      # aksesibilitas: 0 biasa, 1 besar, 2 sangat besar
 var kontras_tinggi := false
 var getar_hp := true
+var kampung_online := true      # pemain lain terlihat di Jelajah Kampung
 var darah := true          # luka dan percikan saat berantem di Jelajah Kampung
 var kurangi_gerak := false
 
@@ -222,6 +223,7 @@ func load_settings(path := PATH) -> bool:
 	huruf_besar = _angka(c.get_value("main", "huruf_besar", 0), 0, 0, 2)
 	kontras_tinggi = _benar(c.get_value("main", "kontras_tinggi", false), false)
 	getar_hp = _benar(c.get_value("main", "getar_hp", true), true)
+	kampung_online = _benar(c.get_value("main", "kampung_online", true), true)
 	darah = _benar(c.get_value("main", "darah", true), true)
 	kurangi_gerak = _benar(c.get_value("main", "kurangi_gerak", false), false)
 	return true
@@ -272,6 +274,7 @@ func save_settings(path := PATH) -> bool:
 	c.set_value("main", "huruf_besar", huruf_besar)
 	c.set_value("main", "kontras_tinggi", kontras_tinggi)
 	c.set_value("main", "getar_hp", getar_hp)
+	c.set_value("main", "kampung_online", kampung_online)
 	c.set_value("main", "darah", darah)
 	c.set_value("main", "kurangi_gerak", kurangi_gerak)
 	if c.save(SimpanAman.sementara(path)) != OK:

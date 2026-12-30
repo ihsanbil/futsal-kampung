@@ -10,6 +10,7 @@ const LETAK := {"bola": [Vector2(102, 212), 58.0], "bicara": [Vector2(222, 112),
 const MERAH := Color("e3262e")
 const HIJAU := Color("1b9a45")
 const KUNING := Color("ffc21a")
+const ONLINE := Color("7fd6ff")       # nama dan titik pemain online
 const IKON_UJIAN := {"juggling": "bola", "oper": "oper", "tembok": "latihan", "giring": "gocek"}
 const IKON_PILIH := {"lanjut": "chat", "ujian": "main", "es": "es", "dadah": "keluar", "tutup": "kembali", "tantang": "bola", "ribut": "kepal", "mundur": "kembali", "naskah": "main", "naskah_lewat": "lewati", "misi_ulang": "ulang", "misi_batal": "keluar", "angkot": "angkot"}
 ## Susunannya seperti GTA V: A lari, Y naik dan bicara, B/X/R2 memukul dan menendang, L1 roda tas, R3 kamera ke belakang badan.
@@ -130,6 +131,8 @@ func rupa_tombol(n: String) -> Array:
 		return ["sepeda", "NAIK", HIJAU]
 	if p != null and game.menunggu(p):
 		return ["chat", "BICARA", KUNING]
+	if p != null and p.jenis == "online":
+		return ["teman", "SAPA", Color("1f7fb8")]
 	if p != null and p.jenis == "penantang":
 		return ["main", "TANTANG", HIJAU]
 	if p != null and p.jenis == "preman" and Perjalanan.dihadang():
@@ -495,6 +498,10 @@ func papan_jeda(buka: bool) -> void:
 		Settings.save_settings()
 		game.set_darah(game.darah_muka)
 		papan_jeda(true), "mata" if Settings.darah else "mata_tutup"))
+	if Online.sudah_masuk():
+		h.add_child(_tombol_papan("Online: %s" % (("%d pemain" % game.online.banyak() if game.online.tersambung else "menyambung") if Settings.kampung_online else "mati"), false, func() -> void:
+			game.online.set_nyala(not Settings.kampung_online)
+			papan_jeda(true), "teman"))
 	h.add_child(_tombol_papan("Kamera: %s" % _peka()[0], false, func() -> void:
 		var i := PEKA.find(_peka())
 		Settings.peka = PEKA[(i + 1) % PEKA.size()][1]
@@ -639,7 +646,7 @@ func _draw() -> void:
 		for p in game.orang:
 			if game.sikap() == "ribut":
 				break
-			if (_gelembung.get(p, Vector2.ZERO) as Vector2).x > 0.02 or p.visible and p == game.terdekat():
+			if (_gelembung.get(p, Vector2.ZERO) as Vector2).x > 0.02 or p.visible and (p == game.terdekat() or p.jenis == "online"):
 				_ucapan(p, kk)
 			elif p.visible and game.sikap() == "jalan" and _penting(p):
 				_tanda_seru(p, kk)
@@ -794,6 +801,8 @@ func _gambar_ujian(kk: float) -> void:
 
 ## Yang punya urusan denganmu: ujian yang belum lulus, lawan yang menunggu, atau preman yang menghadang.
 func _penting(p) -> bool:
+	if p.jenis == "online":
+		return false
 	if game.misi != null:
 		return game.misi.menunggu(p)
 	var m := Perjalanan.misi()
@@ -875,5 +884,5 @@ func _ucapan(p, kk: float) -> void:
 		draw_colored_polygon(PackedVector2Array([Vector2(-8 * sk, kt.end.y - 1), Vector2(8 * sk, kt.end.y - 1), Vector2(0, kt.end.y + 9 * sk)]), Color(1, 1, 1, 0.95 * a))
 		draw_string(f, kt.position + Vector2(15 * sk, 27 * sk), isi, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(UI.TINTA, a))
 		draw_set_transform(Vector2.ZERO)
-	elif p == game.terdekat() and game.sikap() == "jalan":
-		_tengah(p.nama, c + Vector2(0, -10 * sk), int(19 * sk), Color(1, 1, 1, 0.95))
+	elif p.jenis == "online" or p == game.terdekat() and game.sikap() == "jalan":
+		_tengah(p.nama, c + Vector2(0, -10 * sk), int(19 * sk), ONLINE if p.jenis == "online" else Color(1, 1, 1, 0.95))

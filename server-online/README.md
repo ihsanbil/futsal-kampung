@@ -404,3 +404,7 @@ wajar.
   pernah dipangkas berapa pun umurnya. Akun yang tidak main atau tidak
   mengklaim lagi tidak dipangkas sampai ia aktif lagi, jadi tumpukan
   lama akun pasif berhenti tumbuh tetapi baru menyusut saat aktif.
+
+## Kampung online
+
+`GET /v1/ws/kampung` (WebSocket): pemain yang sedang di Jelajah Kampung saling terlihat. Kodenya di `src/kampung.js`, ujinya `test/kampung.test.js`. Semua di memori; restart server berarti pemain tersambung ulang sendiri. Pesan pertama `{"type":"auth","sessionToken","versi","rupa"}`. Batasnya di `DEFAULTS`: `kampungMaks` 16 orang, `kampungDetakMs` 100. Jumlah orangnya terlihat di `/healthz` bagian `kampung`.

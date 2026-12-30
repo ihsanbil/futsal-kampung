@@ -252,5 +252,6 @@ Versi ringkas 26 detik sudah tayang. Versi penuh satu gerakan drone: lihat "Trai
 - [x] Kerja sampingan 6 macam yang tingkatnya naik terus, 27 kartu emas, dan tumpangan angkot sesudah misi Angkot Mogok.
 - [x] `tests/misi.gd`: robot menamatkan semua misi dan kerja sampingan lewat stik.
 - [x] Sepeda tidak tersangkut lagi di tembok: setangnya mengikuti arah tembok, dan mundur sedikit kalau terhenti.
-- [ ] Ketemu pemain online di kampung (server dan game).
-- [ ] Letak tombol yang bisa diatur, stik, dan papan ketik ala GTA V.
+- [x] Ketemu pemain online di kampung (`server-online/src/kampung.js`, `kampung_online.gd`, `orang_online.gd`): sampai 16 orang per kampung, terlihat berjalan, bersepeda, membawa bola, dan bergaya; menyapa dengan kalimat siap pakai, berteman, dan mengajak tanding 1 lawan 1. Yang saling blokir tidak saling terlihat. Diuji `tools/uji/kampung.sh`.
+- [ ] Server online diperbarui di Altare (kode server masuk main dulu, butuh izin pemilik, lalu pemilik menekan redeploy). Sebelum itu kampung online belum tersambung, sisanya tetap jalan.
+- [x] Tombol ala GTA V: stik (A lari, Y bicara dan naik, X/B/R2 bola dan pukul, L1 tas, L2 tangkis, R3 kamera), papan ketik dan tetikus (tetikus melihat sekitar, klik bola, F bicara, Shift lari, Tab tas, M peta), dan letak tombol layar bisa digeser dari menu jeda.

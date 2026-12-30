@@ -28,6 +28,11 @@ func isi() -> void:
 		func(i: int) -> void:
 			Settings.kurangi_gerak = i == 1
 			_simpan())
+	_kartu(v, "kepal", Color("e3262e"), "Darah", "Luka saat berantem di Jelajah Kampung",
+		["Mati", "Nyala"], int(Settings.darah),
+		func(i: int) -> void:
+			Settings.darah = i == 1
+			_simpan())
 	_contoh()
 	petunjuk([["A", "Pilih"], ["LB", "Bagian lain"], ["B", "Kembali"]])
 

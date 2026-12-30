@@ -164,3 +164,9 @@ static func kembang_api(parent: Node, pos: Vector3, warna: Color) -> void:
 		p.damping_min = 1.6
 		p.damping_max = 2.2
 	_emit(parent, pos, 1, 0.25, _ramp(Color(1, 1, 1, 0.9), Color(warna, 0.0)), 0.0, 0.01, Vector3.ZERO, 3.0, 0.0, Vector3(0, 1, 0))
+
+## Pukulan yang masuk: percikan kecil, atau hanya debu kalau darah dimatikan di Pengaturan.
+static func pukulan(parent: Node, pos: Vector3, arah: Vector3, keras: float, darah: bool) -> void:
+	_emit(parent, pos, 6, 0.22, _ramp(Color(1, 0.97, 0.86, 0.75), Color(1, 0.9, 0.7, 0.0)), 0.6, 1.8, Vector3.ZERO, 0.11 + 0.05 * keras, 180.0, arah)
+	if darah and keras > 0.3:
+		_emit(parent, pos, int(5 + 9 * keras), 0.5, _ramp(Color(0.45, 0.01, 0.02, 0.95), Color(0.3, 0.0, 0.01, 0.0)), 0.8, 2.4 + keras, Vector3(0, -8.5, 0), 0.032, 34.0, arah + Vector3(0, 0.35, 0))

@@ -4,8 +4,23 @@ extends "res://scripts/player.gd"
 
 const Warga = preload("res://scripts/warga.gd")
 
-var jenis := "tetangga"         # tetangga, jalan (mondar-mandir), anak, penantang
+var jenis := "tetangga"         # tetangga, jalan (mondar-mandir), anak, penantang, preman
 var rumah := Vector3.ZERO       # tempatnya kalau sedang tidak ada apa-apa
+var rumah_asal := Vector3.ZERO
+var ujian := ""                 # ujian yang diberikan orang ini: lihat perjalanan.gd
+var pencuri := false            # ujian menggiring: anak ini mengejar dan merebut
+var pos_jaga := Vector3.ZERO
+# berantem, diatur ribut.gd
+var ribut := false
+var kalah := false
+var hp := 0.0
+var hp_penuh := 1.0
+var serang := {}
+var serang_t := 0.0
+var limbung := 0.0
+var beruntun := 0
+var beruntun_t := 0.0
+var _kalah_t := 0.0
 var arah_rumah := Vector3.FORWARD
 var rute := []                  # titik yang didatangi bergantian (jenis jalan)
 var teman = null                # lawan bicaranya sehari-hari
@@ -53,7 +68,37 @@ func jawab() -> String:
 	_urut += 1
 	return obrolan[(_urut - 1) % obrolan.size()]
 
+func set_darah(n: float) -> void:
+	Warga.lumuri(model, clampf(n, 0.0, 1.0) if Settings.darah else 0.0)
+
+func roboh() -> void:
+	kalah = true
+	_kalah_t = 0.0
+	serang = {}
+	lapis_lengan = ""
+	raut = "kaget"
+	aksi("roboh")
+	Suara.main("jatuh", 0.8, 0.9, global_position)
+
 func langkah_warga(dt: float) -> void:
+	if kalah:
+		move_dir = Vector3.ZERO
+		_kalah_t += dt
+		if _kalah_t > 1.04 and aksi_nama != "pusing":
+			aksi("pusing")
+		if _kalah_t > 7.0 and not ribut:
+			kalah = false
+			hentikan_aksi()
+			raut = ""
+			set_darah(0.35)
+			kata("Ampun, Bang. Silakan lewat.", 3.0)
+			_sapa_t = 20.0
+		return
+	if ribut:
+		move_dir = Vector3.ZERO
+		sprinting = false
+		raut = "garang" if limbung <= 0.0 else "kaget"
+		return
 	_sapa_t = maxf(0.0, _sapa_t - dt)
 	_kaget_t = maxf(0.0, _kaget_t - dt)
 	bicara_t = maxf(0.0, bicara_t - dt)
@@ -84,6 +129,20 @@ func langkah_warga(dt: float) -> void:
 			aksi("lambai", 1.9, 1.15)
 	if _kena_bola():
 		return
+	if pencuri:
+		_mencuri(dt, d)
+		return
+	if game.ribut != null and d < 14.0:      # ada yang berantem: menepi, lalu menonton
+		hadap = aku
+		tatap = lihat
+		raut = "kaget"
+		if d < 3.6:
+			var a: Vector3 = global_position - aku
+			if absf(a.x) < 0.6:
+				a.x = 1.0 if benih % 2 == 0 else -1.0
+			move_dir = Vector3(signf(a.x), 0, a.z * 0.12).normalized()
+			hadap = null
+		return
 	match jenis:
 		"anak":
 			_main_bola(dt, d)
@@ -98,7 +157,7 @@ func _pandangan() -> Vector3:
 	if teman != null:
 		return teman.kepala()
 	var bl: Vector3 = game.ball.global_position
-	if game.ball.linear_velocity.length() > 2.0 and bl.distance_to(global_position) < 9.0:
+	if not game.di_tas and game.ball.linear_velocity.length() > 2.0 and bl.distance_to(global_position) < 9.0:
 		return bl
 	return global_position + facing.rotated(Vector3.UP, 0.5 * sin(game.waktu * 0.31 + benih)) * 6.0 + Vector3(0, 1.3 * ukuran, 0)
 
@@ -121,7 +180,7 @@ func _gerak_bicara(dt: float) -> void:
 	if bicara != "" and _ganti_t <= 0.0 and action_t <= 0.0:
 		_ganti_t = _r.randf_range(2.2, 4.0)
 		aksi(["tunjuk_ki", "tunjuk_ka", "bangga"][_r.randi_range(0, 2)] if jenis != "anak" else "sorak", 1.3, 1.1)
-	if jenis == "penantang" and action_t <= 0.0:
+	if jenis in ["penantang", "preman"] and action_t <= 0.0:
 		lapis_lengan = "pinggang"
 
 func _di_tempat(dt: float, d: float, aku: Vector3) -> void:
@@ -132,12 +191,12 @@ func _di_tempat(dt: float, d: float, aku: Vector3) -> void:
 		return
 	if d < 3.4:
 		hadap = aku
-	elif teman != null:
+	elif teman != null and teman != game.me:
 		hadap = teman.global_position
 	else:
 		hadap = global_position + arah_rumah * 3.0
 	_ganti_t -= dt
-	if jenis == "penantang" and action_t <= 0.0:
+	if jenis in ["penantang", "preman"] and action_t <= 0.0:
 		lapis_lengan = "pinggang"
 	if _ganti_t <= 0.0 and action_t <= 0.0:
 		_ganti_t = _r.randf_range(4.0, 10.0)
@@ -174,7 +233,7 @@ func _ke(p: Vector3, laju: float, lari := false) -> bool:
 ## Bola mengenai atau hampir mengenai: kaget, lalu bolanya dikembalikan.
 func _kena_bola() -> bool:
 	var b = game.ball
-	if b.holder != null or _kaget_t > 0.0:
+	if b.holder != null or _kaget_t > 0.0 or game.di_tas:
 		return false
 	var j: Vector3 = b.global_position - global_position
 	var v: Vector3 = b.linear_velocity
@@ -191,6 +250,23 @@ func _kena_bola() -> bool:
 		return true
 	return false
 
+## Ujian menggiring: menjaga petaknya, menyergap yang lewat, dan bolanya dicungkil kalau terjangkau.
+func _mencuri(_dt: float, d: float) -> void:
+	base_speed = 3.6
+	var b = game.ball
+	tatap = b.global_position
+	if d < 4.6 and b.holder == game.me:
+		_ke(game.me.global_position + game.me.velocity * 0.28, 1.0, d > 1.6)
+		if d < 0.82 and kick_cool <= 0.0:
+			kick_cool = 2.6
+			aksi("rebut")
+			b.kick((b.global_position - game.me.global_position).normalized().rotated(Vector3.UP, 0.9) * 6.0 + Vector3(0, 0.6, 0), self)
+			game._jeda_ambil = 0.7
+			kata(["Dapat!", "Kena, Bang!", "Hehehe!"][_r.randi_range(0, 2)], 1.4)
+			Suara.main("sapu", 0.7, 1.1, global_position)
+	else:
+		_ke(pos_jaga + Vector3(0, 0, 1.3 * sin(game.waktu * 1.7 + benih)), 0.8)
+
 # ------------------------------------------------------------------ anak-anak dan bola
 func _main_bola(dt: float, d: float) -> void:
 	var b = game.ball
@@ -205,6 +281,8 @@ func _main_bola(dt: float, d: float) -> void:
 			tendang(game.tujuan_oper(self))
 		return
 	base_speed = 2.9
+	if game.di_tas and d < 4.0 and bicara == "" and _sapa_t < 18.0 and _r.randf() < 0.004 and game.boleh_sapa(self):
+		kata(["Bang, keluarin bolanya!", "Bolanya di tas ya, Bang?", "Main bola yuk, Bang!"][_r.randi_range(0, 2)], 2.0)
 	if b.holder == game.me and d < 8.0:
 		# ikut lari di samping yang membawa bola, sesekali minta dioper
 		var s := 1.0 if benih % 2 == 0 else -1.0

@@ -17,6 +17,17 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 	match kind:
 		"main":
 			_poly(ci, c, s, [Vector2(-0.3, -0.42), Vector2(0.45, 0.0), Vector2(-0.3, 0.42)], col)
+		"tas":
+			ci.draw_arc(c + Vector2(0, -0.28) * s, 0.13 * s, PI, TAU, 12, col, 0.07 * s, true)
+			_poly(ci, c, s, [Vector2(-0.32, 0.42), Vector2(-0.34, -0.06), Vector2(-0.24, -0.26), Vector2(-0.1, -0.33), Vector2(0.1, -0.33), Vector2(0.24, -0.26), Vector2(0.34, -0.06), Vector2(0.32, 0.42)], col)
+			_line(ci, c, s, [Vector2(-0.2, 0.1), Vector2(0.2, 0.1), Vector2(0.2, 0.32), Vector2(-0.2, 0.32), Vector2(-0.2, 0.1)], Color(0, 0, 0, 0.55), 0.05)
+		"kepal":
+			_poly(ci, c, s, [Vector2(-0.34, -0.12), Vector2(-0.28, -0.3), Vector2(0.24, -0.34), Vector2(0.36, -0.2), Vector2(0.36, 0.1), Vector2(0.22, 0.26), Vector2(0.2, 0.42), Vector2(-0.18, 0.42), Vector2(-0.2, 0.24), Vector2(-0.34, 0.1)], col)
+			for i in 3:
+				_line(ci, c, s, [Vector2(-0.15 + i * 0.15, -0.3), Vector2(-0.15 + i * 0.15, -0.06)], Color(0, 0, 0, 0.5), 0.035)
+			_line(ci, c, s, [Vector2(-0.3, 0.02), Vector2(0.08, 0.02), Vector2(0.12, 0.12)], Color(0, 0, 0, 0.5), 0.045)
+		"perisai":
+			_poly(ci, c, s, [Vector2(0, -0.44), Vector2(0.36, -0.3), Vector2(0.34, 0.06), Vector2(0.2, 0.28), Vector2(0, 0.44), Vector2(-0.2, 0.28), Vector2(-0.34, 0.06), Vector2(-0.36, -0.3)], col)
 		"bintang":
 			var p := []
 			for k in 10:

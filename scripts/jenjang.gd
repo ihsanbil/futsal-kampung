@@ -88,6 +88,10 @@ static func xp_laga(menang: bool, skor: Array, st: Dictionary, kuat_lawan: float
 	return roundi(x * (0.85 + 0.6 * kuat_lawan) * (1.0 + 0.1 * mini(runtun, 5)))
 
 # ------------------------------------------------------------------ tantangan
+## Isi tantangan yang sedang dimainkan: dari daftar di atas, atau dibawa sendiri (Perjalanan di Jelajah Kampung).
+static func isi_babak(cfg: Dictionary) -> Dictionary:
+	return cfg["babak_isi"] if cfg.has("babak_isi") else BABAK[cfg["babak"]]
+
 static func lapangan(i: int) -> String:
 	return ["gang", "gor", "arena"][clampi(i / 10, 0, 2)]
 

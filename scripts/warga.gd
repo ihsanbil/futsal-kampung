@@ -53,6 +53,8 @@ static func dandani(m: Node3D, o: Dictionary) -> void:
 	tampil["bentuk"] = bentuk
 	if anak or wanita:      # resep muka yang rahangnya halus dan alisnya tipis
 		tampil["muka"] = [0, 5, 12, 2, 16, 19][benih % 6]
+	if o.has("muka"):
+		tampil["muka"] = o["muka"]
 	if o.has("rambut"):
 		tampil["rambut"] = o["rambut"]
 	if o.has("kulit"):
@@ -98,6 +100,21 @@ static func dandani(m: Node3D, o: Dictionary) -> void:
 	elif tudung:
 		m.scale *= 0.94
 
+## Darah di muka sesudah berantem: 0 bersih, 1 babak belur. Bahannya disalin dulu supaya hanya orang ini yang luka.
+static func lumuri(m: Node3D, n: float) -> void:
+	for mi: MeshInstance3D in m.find_children("Kepala", "MeshInstance3D", true, false):
+		for k in mi.mesh.get_surface_count():
+			var b := mi.get_surface_override_material(k) as ShaderMaterial
+			if b == null or b.shader != Rupa.KULIT:
+				continue
+			if not b.has_meta("luka"):
+				if n <= 0.0:
+					continue
+				b = b.duplicate()
+				b.set_meta("luka", true)
+				mi.set_surface_override_material(k, b)
+			b.set_shader_parameter("darah", n)
+
 static func kain_polos(w: Color) -> StandardMaterial3D:
 	var kunci := "polos" + w.to_html()
 	if not _jadi.has(kunci):
@@ -141,8 +158,8 @@ static func _bercelana(me: Mesh, kaus: Mesh, rok: bool) -> ArrayMesh:
 					kulit = me.surface_get_arrays(q)
 			var sumbu := _sumbu([kulit, kaus.surface_get_arrays(0)], kaki)
 			var st := []
-			# pinggangnya dari celana pemain (pas di balik baju), kakinya dari kulit kaki dan kaus kaki
-			for it in [[a, func(v: Vector3) -> bool: return v.y > 0.70, 0.0], [kulit, func(v: Vector3) -> bool: return kaki.call(v) and v.y < 0.84, 0.012], [kaus.surface_get_arrays(0), semua, 0.012]]:
+			# pinggangnya dari celana pemain (pas di balik baju), kakinya dari kulit kaki dan kaus kaki; tumpang tindihnya panjang supaya tidak bolong waktu duduk
+			for it in [[a, func(v: Vector3) -> bool: return v.y > 0.58, 0.0], [kulit, func(v: Vector3) -> bool: return kaki.call(v) and v.y < 0.84, 0.012], [kaus.surface_get_arrays(0), semua, 0.012]]:
 				st.append(_pipa(it[0], it[1], it[2], sumbu))
 			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _satukan(st))
 		else:

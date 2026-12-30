@@ -167,4 +167,6 @@ func _process(_dt: float) -> void:
 			_ruas(u[r[0]], u[r[1]], r[2])
 	var b: Vector3 = _bola.get_global_transform_interpolated().origin
 	_ruas(b, b, 0.10)
+	if not _bola.visible:      # tersimpan di tas (Jelajah Kampung)
+		_isi[(_n - 1) * 16 + (10 if _gedung else 14)] = 0.0
 	multimesh.buffer = _isi

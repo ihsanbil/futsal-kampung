@@ -52,6 +52,9 @@ const AKSI := {
 	"lutut": ["lutut", 1.0, 14.0, 0.35, 2.5], "ejek": ["ejek", 1.0, 12.0, 0.3, 2.6], "pukul": ["pukul", 1.0, 14.0, 0.35, 2.2], "samba": ["samba", 1.0, 11.0, 0.35, 3.0],
 	"kartu": ["kartu", 1.0, 14.0, 0.35, 3.4], "tunjuk_ki": ["tunjuk_ki", 1.0, 14.0, 0.35, 1.6], "tunjuk_ka": ["tunjuk_ka", 1.0, 14.0, 0.35, 1.6],
 	"joget": ["joget", 1.0, 9.0, 0.4, 3.0], "bangga": ["bangga", 1.0, 12.0, 0.35, 2.6], "lambai": ["lambai", 1.0, 12.0, 0.35, 2.8], "sorak": ["sorak", 1.0, 12.0, 0.3, 1.6],
+	# Jelajah Kampung
+	"jab": ["jab", 1.0, 30.0, 0.12, 0.26], "silang": ["silang", 1.0, 28.0, 0.14, 0.4], "dorong_kaki": ["dorong_kaki", 1.0, 26.0, 0.16, 0.62], "kena": ["kena", 1.0, 30.0, 0.16, 0.34],
+	"tahan": ["tahan", 1.0, 30.0, 0.12, 0.16], "roboh": ["roboh", 1.0, 20.0, 0.05, 1.08], "pusing": ["pusing", 1.0, 20.0, 0.4, 60.0], "ambil_tas": ["ambil_tas", 1.0, 18.0, 0.22, 0.8],
 }
 
 # menendang sambil berlari: [kaki tumpu, detik kena bola, detik sesudahnya sampai langkah lari meneruskan]. Kecuali rabona,

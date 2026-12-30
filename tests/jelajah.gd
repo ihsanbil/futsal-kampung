@@ -48,6 +48,15 @@ func _ciri(m: Node3D) -> String:
 			return t
 	return ""
 
+const Perjalanan = preload("res://scripts/perjalanan.gd")
+const Ujian = preload("res://scripts/ujian.gd")
+
+func _gelap() -> void:
+	await _tunggu(2)
+	j.hud._hitam = 1.0
+	j.hud._process(0.016)
+	await _tunggu(4)
+
 func _ready() -> void:
 	Data.awal_selesai = true
 	Data.jelajah = {}
@@ -56,25 +65,45 @@ func _ready() -> void:
 	add_child(j)
 	j.hud.set_process(false)      # stiknya diisi tes, bukan dibaca dari papan ketik
 	await _tunggu(30)
-	_cek(j.orang.size() == 8, "delapan warga")
+	match OS.get_environment("BAGIAN"):
+		"jalan":
+			await _uji_jalan()
+		"ujian":
+			await _uji_ujian()
+		"ribut":
+			await _uji_ribut()
+		"laga":
+			await _uji_laga(koin)
+		_:
+			await _uji_jalan()
+			await _uji_ujian()
+			await _uji_ribut()
+			await _uji_laga(koin)
+	print("SELESAI gagal=%d" % gagal)
+	get_tree().quit(int(gagal > 0))
+
+func _uji_jalan() -> void:
+	_cek(j.orang.size() == 10, "sepuluh warga")
 	_cek(j.orang.filter(func(p) -> bool: return p.jenis == "anak" and p.ukuran < 0.8).size() == 3, "tiga anak, badannya badan anak")
 	var muka := {}
 	for p in j.orang:
-		muka[_ciri(p.model)] = true
-	_cek(muka.size() == 8, "tidak ada dua muka yang sama")
+		var c := _ciri(p.model)
+		if muka.has(c):
+			print("sama mukanya: ", p.nama, " dan ", muka[c])
+		muka[c] = p.nama
+	_cek(muka.size() == 10, "tidak ada dua muka yang sama")
 	_cek(j.me.global_position.distance_to(Kampung.RUMAH) < 1.0, "mulai di depan rumah")
-
-	# tembok menahan badan, pintunya tidak
+	_cek(j.me.kit["Polos"] == 1 and int(j.me.kit["Tampil"]["kaki"]) == 3, "mulai dengan kaos polos dan sandal")
+	_cek(j.di_tas and not j.ball.visible and j.me.model.find_child("Tas", true, false) != null, "bola di dalam tas punggung")
 	await _jalan_ke(Vector3(-61.2, 0, 1.0), 240)
 	_cek(j.me.global_position.z > 2.6, "rumah tidak bisa ditembus (z %.1f)" % j.me.global_position.z)
 	await _jalan_ke(Vector3(-60.0, 0, 7.0), 240)
-	# bola dibawa sepanjang gang
-	j.ball.place(j.me.global_position + Vector3(0.6, 0, 0))
-	await _tunggu(20)
-	_cek(j.ball.holder == j.me, "bola yang di kaki langsung dibawa")
+	j._tekan("bola")
+	await _tunggu(50)
+	_cek(not j.di_tas and j.ball.visible and j.ball.holder == j.me, "bola keluar dari tas saat dipakai")
 	var sapa := {}
 	var minta := false
-	for x in range(-58, -27, 3):
+	for x in range(-58, -39, 3):
 		if not await _jalan_ke(Vector3(x, 0, 7.4), 400, 0.9):
 			_cek(false, "sampai di x %d, berhenti di %s" % [x, j.me.global_position])
 			break
@@ -85,16 +114,13 @@ func _ready() -> void:
 	print("yang menyapa: ", sapa.keys())
 	_cek(sapa.size() >= 3, "warga menyapa yang lewat")
 	_cek(minta, "anak-anak mengangkat tangan minta dioper")
-	_cek(j.ball.holder == j.me, "bola masih di kaki sampai ujung gang")
-
+	_cek(j.ball.holder == j.me, "bola masih di kaki")
 	# anak-anak mengembalikan bola
-	j.me.taruh(Vector3(-38.0, 0, 7.0), Vector3(-1, 0, 0))
-	var dodo = _orang("Dodo")
+	j.me.taruh(Vector3(-46.5, 0, 7.0), Vector3(1, 0, 0))
 	for n in ["Dodo", "Rian", "Sari"]:
-		_orang(n).taruh(_orang(n).rumah, Vector3(1, 0, 0))
+		_orang(n).taruh(_orang(n).rumah, Vector3(-1, 0, 0))
 	j.ball.holder = null
-	j.ball.place(Vector3(-41.0, 0, 7.0))
-	j._jeda_ambil = 0.0
+	j.ball.place(Vector3(-43.0, 0, 7.0))
 	var kembali := false
 	for i in 900:
 		await get_tree().physics_frame
@@ -102,8 +128,6 @@ func _ready() -> void:
 			kembali = true
 			break
 	_cek(kembali, "anak mengejar bola lalu menendangnya")
-
-	# menendang bola
 	j.ball.place(j.me.global_position + j.me.facing * 0.5)
 	j.me.kick_cool = 0.0
 	await _tunggu(20)
@@ -116,8 +140,199 @@ func _ready() -> void:
 		await get_tree().physics_frame
 		lepas = lepas or j.ball.holder == null and j.ball.linear_velocity.length() > 3.0
 	_cek(lepas, "tombol bola menendang")
+	j.simpan_bola()
+	_cek(j.di_tas and not j.ball.visible, "bola disimpan lagi")
+	Data.jelajah["es"] = 1
+	j.tenaga = 40.0
+	j.minum()
+	_cek(j.tenaga == 90.0 and Data.jelajah["es"] == 0, "es teh menambah tenaga")
+	j.hud.papan_tas()
+	await _tunggu(2)
+	_cek(j.hud._papan != null, "tas bisa dibuka")
+	j.hud._tutup_papan()
+	_cek(Perjalanan.rapikan({"bab": 9.0, "laga": "x", "ujian": ["oper", "ngawur"], "es": -3}) == {"bab": 4, "ujian": ["oper"], "es": 0}, "simpanan rusak dibersihkan")
+	j.toggle_pause()
+	_cek(get_tree().paused, "jeda")
+	j.toggle_pause()
+	_cek(not get_tree().paused, "lanjut")
 
-	# mengobrol dan tantangan
+## Menggiring seperti orang: kejar bola yang lepas, dan membelok menjauhi anak yang menghadang.
+func _lewat_mana() -> Vector3:
+	var aku: Vector3 = j.me.global_position
+	if j.ball.holder != j.me:
+		return j.ball.global_position
+	var ke: Vector3 = Ujian.TITIK[mini(j.ujian.maju, 5)]
+	var arah := (ke - aku).normalized()
+	for p in j.orang:
+		var a: Vector3 = p.global_position - aku
+		if p.pencuri and a.length() < 2.6 and a.dot(arah) > 0.0:
+			var sisi := 1.0 if a.cross(arah).y > 0.0 else -1.0
+			if aku.z < 5.2:
+				sisi = signf(arah.cross(Vector3(0, 0, 1)).y) * -1.0
+			elif aku.z > 8.8:
+				sisi = signf(arah.cross(Vector3(0, 0, -1)).y) * -1.0
+			return aku + arah.rotated(Vector3.UP, sisi * 1.1) * 2.0
+	return ke
+
+func _uji_ujian() -> void:
+	Data.jelajah = {}
+	# juggling: mengetuk pas irama lulus, tidak mengetuk gagal
+	for pintar in [true, false]:
+		j.mulai_ujian("juggling")
+		await _gelap()
+		for i in 1500:
+			if j.ujian == null:
+				break
+			if pintar and j.me.lintas == "juggling" and j.ujian.berikut() < 0.05 and not j.ujian._dini:
+				j._tekan("bola")
+			await get_tree().physics_frame
+		_cek(j.ujian == null and Perjalanan.ujian().has("juggling"), "juggling %s" % ("pas irama lulus" if pintar else "tanpa mengetuk berakhir"))
+		if pintar:
+			_cek(j.me.lintas == "", "bola turun lagi")
+		else:
+			_cek(j.hud._judul == "Gagal", "yang tidak mengetuk gagal")
+	# asal pencet harus gagal
+	j.mulai_ujian("juggling")
+	await _gelap()
+	for i in 400:
+		if j.ujian == null:
+			break
+		if i % 7 == 0:
+			j._tekan("bola")
+		await get_tree().physics_frame
+	_cek(j.ujian == null and j.hud._judul == "Gagal", "juggling asal pencet gagal")
+	# oper-operan
+	j.me.taruh(Vector3(-48.0, 0, 7.0), Vector3(1, 0, 0))
+	j.mulai_ujian("oper")
+	await _gelap()
+	for i in 4000:
+		if j.ujian == null:
+			break
+		if j.ball.holder == j.me and not j.me.siap and i % 20 == 0:
+			var t = _orang("Rian")
+			j.me.face_dir((t.global_position - j.me.global_position).normalized())
+			j.tendang_bola(0.1)
+		elif j.ball.holder == null and j.ball.last_touch != j.me and j.flat_dist(j.ball.global_position, j.me.global_position) > 0.8:
+			var a: Vector3 = j.ball.global_position - j.me.global_position
+			a.y = 0
+			var maju := Vector3(-sin(j._putar), 0, -cos(j._putar))
+			var kanan := Vector3(-maju.z, 0, maju.x)
+			j.hud.joy = Vector2(a.normalized().dot(kanan), -a.normalized().dot(maju))
+		else:
+			j.hud.joy = Vector2.ZERO
+		await get_tree().physics_frame
+	j.hud.joy = Vector2.ZERO
+	_cek(Perjalanan.ujian().has("oper"), "oper-operan bisa diluluskan (%s)" % j.hud._judul_kecil)
+	# menggiring lewat lingkaran sambil dikejar
+	var lulus := 0
+	for k in 3:
+		j.mulai_ujian("giring")
+		await _gelap()
+		j.hud._down["lari"] = true
+		while j.ujian != null:
+			await _jalan_ke(_lewat_mana(), 6, 0.5)
+			await get_tree().physics_frame
+		j.hud._down["lari"] = false
+		lulus += int(j.hud._judul == "Lulus!")
+		print("giring: ", j.hud._judul, " ", j.hud._judul_kecil)
+		await _tunggu(20)
+	_cek(lulus >= 1, "menggiring bisa diluluskan (%d dari 3)" % lulus)
+	await _uji_tembok()
+	_cek(j.orang.all(func(p) -> bool: return not p.pencuri) and j.ujian == null, "anak-anak kembali bermain sesudah ujian")
+
+func _uji_tembok() -> void:
+	j.mulai_ujian("tembok")
+	await _gelap()
+	for i in 3600:
+		if j.ujian == null:
+			break
+		if j.ball.holder == j.me and not j.me.siap and j._ancang < 0.0 and i % 20 == 0:
+			j._tekan("bola")
+		elif j.ujian.membidik():      # digeser sampai sejajar, dilepas waktu tingginya pas
+			var s: Vector3 = j.ujian._tanda[0].position
+			j.hud.joy = Vector2(clampf((s.x - j.ujian.bidik.x) * 4.0, -1.0, 1.0), 0)
+			if absf(s.x - j.ujian.bidik.x) < 0.06 and absf(s.y - j.ujian.bidik.y) < 0.06:
+				j._lepas("bola", 0.0)
+				j.hud.joy = Vector2.ZERO
+		elif j.ball.holder == null and j.ball.linear_velocity.z > -1.0:
+			await _jalan_ke(j.ball.global_position, 4, 0.4)
+		if i % 600 == 599:
+			print("tembok ", j.ujian.maju, " sisa ", snappedf(j.ujian.sisa, 0.1), " bola ", j.ball.global_position, " aku ", j.me.global_position, " pegang ", j.ball.holder == j.me, " siap ", j.me.siap, " ancang ", j._ancang)
+		await get_tree().physics_frame
+	_cek(Perjalanan.ujian().has("tembok"), "sasaran bisa dikenai (%s %s)" % [j.hud._judul, j.hud._judul_kecil])
+
+## Berantem dimainkan robot: pintar menangkis yang kuning dan menghindari yang merah; asal hanya memencet pukul.
+func _berantem(pintar: bool, bab: int) -> String:
+	Data.jelajah = {"bab": bab, "preman": bab}
+	j.tenaga = 100.0
+	j.set_darah(0.0)
+	for n in ["Gepeng", "Jabrik"]:
+		var q = _orang(n)
+		q.kalah = false
+		q.hentikan_aksi()
+		q.taruh(q.rumah_asal, q.arah_rumah)
+	j.me.taruh(_orang("Gepeng").global_position + Vector3(-1.4, 0, 0), Vector3(1, 0, 0))
+	j.mulai_ribut(_orang("Gepeng"))
+	var hasil := ""
+	for i in 7200:
+		if j.ribut == null:
+			break
+		var t = j.ribut.terdekat()
+		if t != null:
+			var a: Vector3 = t.global_position - j.me.global_position
+			a.y = 0
+			var maju := Vector3(-sin(j._putar), 0, -cos(j._putar))
+			var kanan := Vector3(-maju.z, 0, maju.x)
+			var bahaya: bool = t.serang.get("klip", "") == "dorong_kaki"
+			var ancam: bool = j.ribut.lawan.any(func(p) -> bool: return not p.serang.is_empty() and p.serang["klip"] != "dorong_kaki" and p.serang["t"] < 0.2)
+			var ke := Vector3.ZERO
+			if a.length() > 1.0:
+				ke = a.normalized()
+			if pintar and bahaya and t.serang["t"] < 0.5:
+				ke = -a.normalized()
+			j.hud.joy = Vector2(ke.dot(kanan), -ke.dot(maju))
+			if pintar and ancam:
+				if not j.ribut.tangkis:
+					j._tekan("lari")
+			elif j.ribut.tangkis:
+				j._lepas("lari", 0.1)
+			elif a.length() < 1.1 and (not pintar or t.serang.is_empty() and j.ribut.napas > 30.0) and i % 8 == 0:
+				j._tekan("bola")
+		await get_tree().physics_frame
+		hasil = j.hud._judul
+	j.hud.joy = Vector2.ZERO
+	if j.state == "pindah":
+		hasil = "Kamu kalah"
+		await _gelap()
+	return hasil if j.ribut == null else "tidak selesai"
+
+func _uji_ribut() -> void:
+	Data.jelajah = {}
+	j.me.taruh(Vector3(-40.0, 0, 7.0), Vector3(1, 0, 0))
+	await _jalan_ke(Vector3(-30.0, 0, 7.0), 200)
+	_cek(j.ngobrol != null and j.ngobrol.jenis == "preman", "preman menghadang jalan ke lapangan")
+	j.pilih("mundur")
+	await _tunggu(100)
+	_cek(j.me.global_position.x < Jelajah.HADANG_X, "mundur menjauh dari preman")
+	var catat := {}
+	for bab in [0, 1, 2, 3]:
+		for pintar in [true, false]:
+			var h := []
+			for k in 2:
+				h.append(await _berantem(pintar, bab))
+				if h[k] == "Menang!":
+					_cek(not Perjalanan.dihadang(), "jalan terbuka sesudah menang")
+				await _tunggu(10)
+			catat["%d %s" % [bab + 1, "pintar" if pintar else "asal"]] = h
+			print("bab %d %s: %s, sisa tenaga %d" % [bab + 1, "pintar" if pintar else "asal pencet", h, j.tenaga])
+	_cek(catat["1 pintar"].has("Menang!"), "bab 1 bisa dimenangkan yang menangkis")
+	_cek(catat["3 asal"] == ["Kamu kalah", "Kamu kalah"], "asal pencet tidak mempan di bab 3")
+	_cek(j.me.lapis_lengan == "" and Engine.time_scale == 1.0, "sesudah berantem kembali biasa")
+	_cek(j.orang.all(func(p) -> bool: return p.ribut == false), "hanya preman yang ikut")
+
+func _uji_laga(koin: int) -> void:
+	Data.jelajah = {"preman": 1}
+	koin = Data.koin
 	var ujang = _orang("Bang Ujang")
 	j.me.taruh(ujang.global_position + Vector3(-1.6, 0, 0), Vector3(1, 0, 0))
 	await _tunggu(20)
@@ -126,28 +341,37 @@ func _ready() -> void:
 	await _tunggu(40)
 	_cek(j.ngobrol == ujang and ujang.facing.dot((j.me.global_position - ujang.global_position).normalized()) > 0.8, "yang diajak bicara menghadap ke kita")
 	j.pilih("tantang")
-	await _tunggu(2)
-	j.hud._hitam = 1.0
-	j.hud._process(0.016)
+	await _gelap()
 	await _tunggu(30)
 	_cek(j.laga != null and j.laga.players.size() == 10, "laga mulai di lapangan yang sama")
-	if j.laga != null:
-		_cek(not j.me.visible and not j.hud.visible, "dunia jalan-jalan disembunyikan selama laga")
-		_cek(get_tree().get_nodes_in_group("sisi_dekat").size() == 1, "lapangannya tidak dibangun dua kali")
-		_cek(j.laga.teams[1]["nama"] == "Anak Gang 27", "lawannya anak gang")
-		j.laga.score = [3, 1]
-		j.laga.half = 2
-		j.laga._finish()
-		await _tunggu(200)
-		_cek(Data.koin == koin + Jelajah.HADIAH_PERTAMA, "hadiah menang pertama masuk (%d)" % (Data.koin - koin))
-		_cek(j.menang_dari("Bang Ujang") == 1, "kemenangan tercatat")
-		j.laga._lanjut()
-		await _tunggu(20)
-	_cek(j.laga == null and j.state == "play" and j.me.visible, "kembali jalan-jalan sesudah laga")
-	_cek(Data._rapikan_jelajah({"menang": {"Bang Ujang": 2.0, "x": "rusak"}, "kali": "z"}) == {"menang": {"Bang Ujang": 2}}, "simpanan rusak dibersihkan")
-	j.toggle_pause()
-	_cek(get_tree().paused, "jeda")
-	j.toggle_pause()
-	_cek(not get_tree().paused, "lanjut")
-	print("SELESAI gagal=%d" % gagal)
-	get_tree().quit(int(gagal > 0))
+	if j.laga == null:
+		return
+	_cek(not j.me.visible and not j.hud.visible, "dunia jalan-jalan disembunyikan selama laga")
+	_cek(get_tree().get_nodes_in_group("sisi_dekat").size() == 1, "lapangannya tidak dibangun dua kali")
+	_cek(j.laga.teams[1]["nama"] == "Anak Gang 27" and j.laga.teams[0].get("polos") == 1, "lawannya anak gang, timku berkaos polos")
+	j.laga.score = [3, 1]
+	j.laga._finish()
+	await _tunggu(200)
+	_cek(Data.koin > koin and Perjalanan.laga() == 1, "menang: koin masuk dan lawan berikutnya terbuka")
+	j.laga._lanjut()
+	await _tunggu(20)
+	_cek(j.laga == null and j.state == "play" and j.me.visible and j.di_tas, "kembali jalan-jalan sesudah laga")
+	Data.jelajah["bab"] = 1
+	j.bicara_dengan(ujang)
+	_cek(j.pilihan.size() == 1, "bab baru: premannya dulu, baru boleh menantang")
+	j.selesai_bicara()
+	# aturan perjalanan
+	Data.jelajah = {"laga": 2, "preman": 1}
+	Perjalanan.catat_laga(false)
+	_cek(Perjalanan.laga() == 2, "kalah sekali tidak mundur")
+	_cek(Perjalanan.catat_laga(false)["mundur"] and Perjalanan.laga() == 1, "kalah dua kali beruntun mundur satu lawan")
+	Data.jelajah = {"laga": 4, "preman": 1, "ujian": ["oper"]}
+	_cek(Perjalanan.terkunci(), "bos menunggu semua ujian lulus")
+	Data.jelajah["ujian"] = Perjalanan.UJIAN.duplicate()
+	_cek(not Perjalanan.terkunci() and Perjalanan.catat_laga(true)["bab"] and Perjalanan.bab() == 1 and Perjalanan.dihadang(), "bab tamat membuka bab berikutnya, lengkap dengan premannya")
+	_cek(not Perjalanan.lolos(Perjalanan.BAB[0]["lawan"][4], [2, 1], {}), "menang tipis belum cukup untuk bos")
+	for b in 5:
+		Data.jelajah = {"bab": b}
+		j.ganti_baju()
+		await _tunggu(2)
+	_cek(j.me.kit["Polos"] == 0, "baju terakhir lengkap bernama")

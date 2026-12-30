@@ -17,7 +17,17 @@ uniform float tebal = 0.0;              // lebatnya alis di atas alis yang ada d
 uniform vec3 bulu = vec3(0.0);          // tebal kumis, jenggot, cambang
 uniform vec3 warna_bulu : source_color = vec3(0.05, 0.04, 0.035);
 
+uniform float darah = 0.0;              // Jelajah Kampung: 0 bersih, 0.5 hidung, 1 hidung, bibir, dan pelipis
+
 varying float tipis;
+
+// Alur turun di muka; di gambar kulit, arah ke dagu adalah x yang membesar.
+float alur(vec2 q, vec2 p, float panjang, float lebar) {
+	float t = clamp((q.x - p.x) / panjang, 0.0, 1.0);
+	float l = lebar * (1.0 - 0.45 * t + 0.35 * smoothstep(0.8, 1.0, t));
+	float d = length(vec2(q.x - p.x - panjang * t, q.y - p.y - 0.0012 * sin(q.x * 320.0)));
+	return 1.0 - smoothstep(l * 0.7, l, d);
+}
 
 void vertex() {
 	tipis = COLOR.g;
@@ -32,12 +42,20 @@ void fragment() {
 	float jb = clamp(dot(texture(jambang, UV).rgb, bulu), 0.0, 1.0);
 	jb = max(jb, texture(alis, UV).r * tebal);
 	c = mix(c, lurus(warna_bulu) * 0.8, jb);
+	float luka = 0.0;
+	if (darah > 0.0) {
+		luka = alur(UV, vec2(0.884, 0.5085), 0.024 * min(darah * 1.6, 1.0), 0.0036) * step(0.1, darah);
+		luka = max(luka, alur(UV, vec2(0.914, 0.4905), 0.034 * clamp(darah * 2.0 - 0.8, 0.0, 1.0), 0.0034) * step(0.4, darah));
+		luka = max(luka, alur(UV, vec2(0.846, 0.5530), 0.030 * clamp(darah * 3.0 - 2.0, 0.0, 1.0), 0.0030) * step(0.7, darah));
+		c = mix(c, vec3(0.20, 0.006, 0.008), luka * 0.93);
+	}
 	ALBEDO = c;
 	NORMAL_MAP = texture(pori, UV).rgb;
 	NORMAL_MAP_DEPTH = 0.6;
 	float basah = clamp(COLOR.b * 0.8 + keringat * 0.5, 0.0, 1.0);
 	ROUGHNESS = mix(mix(0.66, 0.42, basah), 0.78, max(jb, cukur));
 	SPECULAR = 0.36 - 0.24 * cukur;
+	ROUGHNESS = mix(ROUGHNESS, 0.22, luka);
 	AO = COLOR.r;
 	AO_LIGHT_AFFECT = 0.25;
 	// tepi menangkap cahaya langit, memisahkan badan dari latar

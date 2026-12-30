@@ -185,7 +185,14 @@ Pemilik: "lupa kata sandi kok gk berfungsi". Di Gmail pemilik hanya ada satu sur
 
 Kode server ikut naik ke `main`. 2 lawan 2 online baru jalan sesudah pemilik memasang ulang server di Altare.
 
-Sesudah ini: **Jelajah Kampung** (`docs/JELAJAH.md`), disetujui pemilik 30 Des 2026, mulai dari tahap 1.
+## Jelajah Kampung tahap 1 (30 Des 2026, di cabang kerja, belum dirilis)
+Lengkapnya di `docs/JELAJAH.md`. Yang sudah jadi:
+- Satu gang yang bisa dijalani, 10 warga dengan muka dan baju berbeda, tiga di antaranya anak-anak berbadan anak. Laga mulai di lapangan yang sama tanpa layar muat.
+- Perjalanan 4 bab: 20 lawan dan 16 ujian (juggling pas irama, oper-operan, sasaran tembok, giring dikejar). Bos menunggu semua ujian lulus.
+- Baju mulai dari kaos polos dan sandal, naik tiap bab. Tas punggung berisi bola, baju, dan es teh.
+- Berantem dengan preman yang menghadang tiap bab, lengkap dengan darah yang bisa dimatikan.
+- Berkas: `scripts/jelajah.gd`, `hud_jelajah.gd`, `tetangga.gd`, `warga.gd`, `kampung.gd`, `perjalanan.gd`, `ujian.gd`, `ribut.gd`, `tas.gd`. Tesnya `tests/jelajah.tscn`, bisa per bagian dengan `BAGIAN=jalan|ujian|ribut|laga`.
+- Berikutnya: dicoba pemilik di tablet dan laptop, baru tahap 2.
 
 ## Urutan berikutnya
 **Versi PC (Windows)**: disetujui pemilik 25 Des 2026, urutannya di `docs/RENCANA.md`. Semua yang khusus komputer ada di `scripts/pc.gd` (autoload `PC`, hanya hidup di Windows; `UJI_PC=1` menyalakannya di Linux). Tes: `tests/pc.tscn`, `tests/stik.tscn`. Alur "Coba di Windows" membukanya di Windows sungguhan (tanpa kartu grafis) dan memotretnya.

@@ -37,9 +37,18 @@ Jalan > ketemu warga > ditantang > main bola 1 sampai 3 menit > dapat koin dan t
 - Kamera dari belakang badan dan mengikuti sendiri. Begitu laga mulai, kamera pindah ke kamera laga yang biasa.
 - Masuk lewat menu sendiri dulu. Kalau sudah bagus, baru dijadikan layar pembuka Karier.
 
+## Perjalanan (dibuat 30 Des 2026)
+Permintaan pemilik: mulai dari baju paling dasar supaya kemajuannya kelihatan, perjalanannya lama dan tidak mudah, bola disimpan di tas, dan bisa berantem. Aturannya di `scripts/perjalanan.gd`.
+
+- **4 bab, 20 lawan.** Gang 27, Antar-RT, Antar-Kampung, Piala Kampung. Lawan makin kuat dan banyak yang syaratnya khusus (menang selisih dua, tidak kebobolan, mulai tertinggal). Kalah dua kali beruntun mundur satu lawan.
+- **16 ujian.** Tiap bab ada empat, diberikan warga: juggling pas irama (Pak Haji Darmo), oper-operan (Dodo), tembak sasaran di tembok (Kang Asep), giring dikejar anak-anak (Bu Tini). Bos bab baru mau main kalau empat-empatnya lulus.
+- **Baju naik tiap bab.** Kaos polos dan sandal, kaos tim, jersey bernomor, jersey lengkap, jersey juara. Dipakai saat jalan dan saat laga.
+- **Tas.** Bola di dalam tas sampai dikeluarkan. Isinya juga baju yang sudah terbuka dan es teh.
+- **Berantem** (`scripts/ribut.gd`). Dua preman menghadang jalan ke lapangan sekali tiap bab. Pukul, tendang, tangkis; tanda kuning ditangkis, merah dihindari. Asal pencet kalah mulai bab 3. Hanya preman yang bisa dilawan, dan yang kalah hanya terduduk pusing. Darah di muka bisa dimatikan dari menu jeda atau Pengaturan.
+
 ## Kendali
-- HP: stik kiri untuk jalan. Tombol kanan hanya tiga: lari, bola, dan satu tombol yang berubah menurut keadaan (ngobrol, masuk, tantang).
-- Stik: kiri jalan, R1 lari, silang ngobrol, kotak bola, kanan melihat sekitar. Sama dengan kebiasaan di laga.
+- HP: stik kiri untuk jalan. Tombol kanan empat: lari, bola, tas, dan satu tombol yang berubah menurut keadaan (ngobrol, tantang, hadapi). Saat berantem jadi tiga: pukul, tendang, tangkis.
+- Stik: kiri jalan, R1 lari atau tangkis, silang ngobrol atau tendang, kotak bola atau pukul, segitiga tas, kanan melihat sekitar. Sama dengan kebiasaan di laga.
 
 ## Teknis
 - Sudah ada: gerakan jalan, joging, lari, sprint, melambai, dan bertolak pinggang (`gerakan.res`); model jauh yang ringan (`jauh.res`); rumah, warung, pos ronda, motor, dan pohon (`field.gd` `_kampung`); cahaya sore dan malam.

@@ -148,7 +148,7 @@ static func seragam(t: Dictionary, r: int, gk := false) -> Dictionary:
 		"Aksen": t.get("aksen", t.get("logo_warna", Color.WHITE)), "Motif": int(t.get("gk_motif" if gk else "motif", 0)), "Tampil": tampil[r] if r < tampil.size() else {},
 		"Hias celana": int(h.get("celana", 0)), "Hias kaus": int(h.get("kaus", 0)), "Kilap": int(h.get("kilap", 0)), "Huruf": int(h.get("huruf", 0)), "Teks": String(h.get("teks", "")),
 		"Logo": {"logo_bentuk": t.get("logo_bentuk", 0), "logo_isi": t.get("logo_isi", 0), "logo_warna": t.get("logo_warna", Color.WHITE), "jersey": t["jersey"], "kode": t.get("kode", "")} if int(h.get("logo", 1)) == 1 else {},
-		"Nomor": int(orang.get("nomor", 0)), "Nama": String(orang.get("nama", ""))}
+		"Nomor": int(orang.get("nomor", 0)), "Nama": String(orang.get("nama", "")), "Polos": int(t.get("polos", 0))}
 
 static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
 	benih = absi(benih)

@@ -19,9 +19,10 @@ static func isi(w: Dictionary) -> Dictionary:
 	var tepi := Color("1d1a2b") if gelap else Color.WHITE
 	if h == 1:
 		tepi = w.get("Aksen", tepi)
-	var no := int(w.get("Nomor", 0))
+	var polos := int(w.get("Polos", 0))      # Jelajah Kampung: 1 kaos polos, 2 nomor saja
+	var no := int(w.get("Nomor", 0)) if polos != 1 else 0
 	var nomor := str(no) if no > 0 else ""
-	var nama := String(w.get("Nama", "")).to_upper()
+	var nama := String(w.get("Nama", "")).to_upper() if polos == 0 else ""
 	var teks := String(w.get("Teks", "")).to_upper()
 	var logo: Dictionary = w.get("Logo", {})
 	return {"cetak": _tulis(nomor, nama, teks, h), "cetak_isi": tinta, "cetak_tepi": tepi, "cetak_ada": 1.0 if nomor + nama + teks != "" else 0.0,

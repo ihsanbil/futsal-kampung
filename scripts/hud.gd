@@ -777,9 +777,9 @@ func _lambang(c: Vector2, r: float) -> void:
 
 ## Tiga syarat bintang babak tantangan dengan kemajuannya.
 func _syarat(kk: float, pos: Vector2) -> void:
-	var b: Dictionary = Jenjang.BABAK[game.cfg["babak"]]
-	_ci.draw_style_box(UI.style(Color(UI.TINTA, 0.62), int(10 * kk), 0), Rect2(pos - Vector2(6, 5) * kk, Vector2(262, 84) * kk))
-	for i in 3:
+	var b: Dictionary = Jenjang.isi_babak(game.cfg)
+	_ci.draw_style_box(UI.style(Color(UI.TINTA, 0.62), int(10 * kk), 0), Rect2(pos - Vector2(6, 5) * kk, Vector2(262, 9 + 25 * b["syarat"].size()) * kk))
+	for i in b["syarat"].size():
 		var s: Array = b["syarat"][i]
 		var m := Jenjang.maju(s, game.score, game.stats, b["skor"])
 		var beres: bool = m[0] >= m[1]

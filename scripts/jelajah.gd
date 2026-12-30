@@ -16,11 +16,16 @@ const Legenda = preload("res://scripts/legenda.gd")
 const Skuad = preload("res://scripts/skuad.gd")
 const Hud = preload("res://scripts/hud_jelajah.gd")
 const Laga = preload("res://scripts/match.gd")
+const Jenjang = preload("res://scripts/jenjang.gd")
+const Perjalanan = preload("res://scripts/perjalanan.gd")
+const Ujian = preload("res://scripts/ujian.gd")
+const Ribut = preload("res://scripts/ribut.gd")
+const Tas = preload("res://scripts/tas.gd")
+const Warga = preload("res://scripts/warga.gd")
 
 const JAUH_KAMERA := 3.7
 const TINGGI_KAMERA := 1.55
-const HADIAH_PERTAMA := 60
-const HADIAH := 20
+const HADANG_X := -37.4         # lewat dari sini preman menghadang
 
 # ---- yang dibaca player.gd dan ball.gd
 var ball
@@ -43,6 +48,16 @@ var waktu := 0.0
 var laga = null
 var ngobrol = null              # yang sedang diajak bicara
 var pilihan := []               # [tulisan, perintah] di papan obrolan
+var ujian = null                # ujian.gd yang sedang berjalan
+var ribut = null                # ribut.gd yang sedang berjalan
+var di_tas := true              # bolanya di dalam tas
+var tenaga := 100.0             # untuk berantem; pulih sendiri pelan-pelan, atau minum es teh
+var darah_muka := 0.0
+var guncang := 0.0              # goyangan kamera saat pukulan masuk
+var beku := 0.0                 # gambar tertahan sekejap saat pukulan masuk
+var _ambil_t := -1.0
+var _paksa = null               # disuruh mundur: berjalan sendiri ke titik ini
+var _paksa_t := 0.0
 var _teks := ""
 var _kampung: Node3D
 var _lapis: CanvasLayer
@@ -59,6 +74,7 @@ var _tendang := {}
 var _jeda_ambil := 0.0
 var _r := RandomNumberGenerator.new()
 var _sapa_global := 0.0
+var _kabar := {}                # catatan perjalanan dari laga terakhir
 
 func _ready() -> void:
 	Settings.pasang_fps(true)
@@ -86,14 +102,15 @@ func _ready() -> void:
 	ball.setup()
 	me = Pemain.new()
 	add_child(me)
-	me.setup(self, 0, 4, Pemain.Rupa.seragam(tim, nomor), _benih())
+	me.setup(self, 0, 4, _baju(), _benih())
 	me.set_nama(namaku(), int(tim["pemain"][nomor].get("nomor", 10)))
+	Tas.pasang(me.model)
 	me.batas = Vector2(200, 200)
 	me.collision_mask = Kampung.LAPIS
 	semua = [me]
 	team_players = [[me], []]
 	me.taruh(Kampung.RUMAH, Vector3.RIGHT)
-	ball.place(Kampung.RUMAH + Vector3(2.2, 0, 0.5))
+	simpan_bola()
 	_isi_warga()
 	if Bayang.perlu():
 		_bayang = Bayang.new()
@@ -115,8 +132,55 @@ func _ready() -> void:
 	_titik = me.global_position + Vector3(0, TINGGI_KAMERA, 0)
 	_kamera(100.0)
 	Suara.musik("")
-	hud.pesan("Rumahmu", "Lapangan ada di ujung gang")
+	hud.pesan(Perjalanan.nama_bab(), Perjalanan.tujuan())
 	tree_exiting.connect(_bereskan)
+
+func _baju() -> Dictionary:
+	return Pemain.Rupa.seragam(Perjalanan.berbaju(tim, Perjalanan.baju()), nomor)
+
+## Ganti baju di tempat, dari tas atau sesudah satu bab tamat.
+func ganti_baju() -> void:
+	me.kit = _baju()
+	Pemain.dandani(me.model, me.kit, _benih())
+	me.set_nama(namaku(), int(tim["pemain"][nomor].get("nomor", 10)))
+	set_darah(darah_muka)
+
+func set_darah(n: float) -> void:
+	darah_muka = n
+	Warga.lumuri(me.model, clampf(n, 0.0, 1.0) if Settings.darah else 0.0)
+
+# ------------------------------------------------------------------ tas
+func simpan_bola() -> void:
+	di_tas = true
+	ball.holder = null
+	ball.visible = false
+	ball.freeze = true
+	ball.collision_layer = 0
+	ball.place(me.global_position + Vector3(0, 0.12, 0))
+
+func keluarkan_bola(langsung := false) -> void:
+	if langsung:
+		_ambil_t = -1.0
+		if di_tas:
+			di_tas = false
+			ball.visible = true
+			ball.freeze = false
+			ball.collision_layer = 4
+		ball.place(me.global_position + me.facing * 0.45)
+		ball.holder = me
+		ball.last_touch = me
+	elif di_tas and _ambil_t < 0.0:
+		_ambil_t = 0.6
+		me.aksi("ambil_tas")
+
+func minum() -> void:
+	var n := int(Data.jelajah.get("es", 0))
+	if n > 0 and tenaga < 100.0:
+		Data.jelajah["es"] = n - 1
+		tenaga = minf(100.0, tenaga + 50.0)
+		set_darah(minf(darah_muka, 1.0 - tenaga / 100.0))
+		Suara.main("koin", 0.5, 0.8)
+		Data.simpan()
 
 func _bereskan() -> void:
 	Engine.time_scale = 1.0
@@ -138,29 +202,35 @@ func _isi_warga() -> void:
 			"baju": {"baju": Color("1f7a4d"), "aksen": Color("f4f4f4"), "motif": 4, "pendek": true, "celana": Color("16181d"), "badan": 1, "rambut": 5},
 			"sapaan": ["Nah, ini dia orangnya!", "Eh, %s! Berani main?" % nm, "Lapangan kosong nih!"],
 			"obrolan": ["Anak gang sini belum pernah kalah sore-sore begini. Berani lawan kami?"]},
-		{"nama": "Bu Tini", "jenis": "tetangga", "di": Vector3(-48.0, 0, 5.3), "arah": Vector3(0.4, 0, 1), "benih": 6, "teman": 2,
-			"baju": {"tudung": true, "rok": true, "kerudung": Warga_SETELAN[1][0], "baju": Warga_SETELAN[1][1], "celana": Warga_SETELAN[1][2]},
+		{"nama": "Bu Tini", "jenis": "tetangga", "ujian": "giring", "di": Vector3(-48.0, 0, 5.3), "arah": Vector3(0.4, 0, 1), "benih": 6, "teman": 2,
+			"baju": {"tudung": true, "rok": true, "kerudung": Warga.SETELAN[1][0], "baju": Warga.SETELAN[1][1], "celana": Warga.SETELAN[1][2]},
 			"sapaan": ["Eh, %s! Mau ke lapangan?" % nm, "Hati-hati bolanya, ya."],
 			"obrolan": ["Jangan pulang magrib, ya. Nanti dicari ibumu.", "Si Ujang dari tadi di lapangan. Katanya cari lawan.", "Dulu bapakmu juga jago main bola di sini."]},
 		{"nama": "Bu Ratna", "jenis": "tetangga", "di": Vector3(-46.9, 0, 5.5), "arah": Vector3(-0.4, 0, 1), "benih": 15, "teman": 1,
-			"baju": {"tudung": true, "kerudung": Warga_SETELAN[4][0], "baju": Warga_SETELAN[4][1], "celana": Warga_SETELAN[4][2]},
+			"baju": {"tudung": true, "kerudung": Warga.SETELAN[4][0], "baju": Warga.SETELAN[4][1], "celana": Warga.SETELAN[4][2]},
 			"sapaan": ["Sore, %s!" % nm, "Wah, rajin latihan ya."],
 			"obrolan": ["Anakku yang pakai seragam SD itu minta diajari menendang, lho.", "Menang nanti, ibu traktir es teh.", "Suara bolanya sampai ke dapur, untung tidak kena kaca."]},
-		{"nama": "Pak Haji Darmo", "jenis": "tetangga", "di": Vector3(-59.6, 0, 9.3), "arah": Vector3(0.2, 0, -1), "benih": 22,
+		{"nama": "Pak Haji Darmo", "jenis": "tetangga", "ujian": "juggling", "di": Vector3(-59.6, 0, 9.3), "arah": Vector3(0.2, 0, -1), "benih": 22,
 			"baju": {"tua": true, "lengan": true, "baju": Color("e9e4d8"), "celana": Color("3f4a3c"), "motif": 0, "badan": 0, "rambut": 0},
 			"sapaan": ["Mau latihan lagi, Nak?", "Sore yang bagus buat main bola."],
 			"obrolan": ["Main bola itu pakai kepala, Nak. Kakinya tinggal ikut.", "Dulu lapangan itu tanah. Sekarang sudah disemen warga, patungan.", "Kalau capek, duduk dulu. Badan juga perlu istirahat."]},
-		{"nama": "Kang Asep", "jenis": "jalan", "di": Vector3(-36.0, 0, 7.8), "arah": Vector3(-1, 0, 0), "benih": 31,
+		{"nama": "Kang Asep", "jenis": "jalan", "ujian": "tembok", "di": Vector3(-36.0, 0, 7.8), "arah": Vector3(-1, 0, 0), "benih": 31,
 			"rute": [Vector3(-36.0, 0, 8.0), Vector3(-44.0, 0, 7.6), Vector3(-57.0, 0, 6.3), Vector3(-62.0, 0, 5.6), Vector3(-52.0, 0, 6.0), Vector3(-39.0, 0, 6.2)],
 			"baju": {"baju": Color("c9793a"), "aksen": Color("7a3f1c"), "motif": 7, "celana": Color("33456a"), "badan": 0, "rambut": 9},
 			"sapaan": ["Oi, %s!" % nm, "Mau ke mana?", "Bolanya bagus tuh!"],
 			"obrolan": ["Saya mah keliling saja, biar sehat.", "Kemarin Ujang menang lagi. Kamu dong yang lawan.", "Tendang ke tembok gambar itu, pantulannya enak."]},
-		{"nama": "Dodo", "jenis": "anak", "di": Vector3(-42.0, 0, 7.2), "arah": Vector3(1, 0, 0), "benih": 4,
+		{"nama": "Dodo", "jenis": "anak", "ujian": "oper", "di": Vector3(-42.0, 0, 7.2), "arah": Vector3(1, 0, 0), "benih": 4,
 			"baju": {"anak": true, "pendek": true, "baju": Color("e0a02c"), "aksen": Color("1f3f6e"), "motif": 4, "celana": Color("2b3a5c"), "rambut": 1, "tinggi": 0.71}},
 		{"nama": "Rian", "jenis": "anak", "di": Vector3(-43.4, 0, 6.6), "arah": Vector3(1, 0, 0), "benih": 9,
 			"baju": {"anak": true, "pendek": true, "baju": Color("e9e7e1"), "celana": Color("a81f26"), "rambut": 3, "tinggi": 0.76}},
 		{"nama": "Sari", "jenis": "anak", "di": Vector3(-41.2, 0, 6.2), "arah": Vector3(1, 0, 0), "benih": 12,
 			"baju": {"anak": true, "wanita": true, "pendek": true, "baju": Color("d9748c"), "aksen": Color("f4e3d3"), "motif": 1, "celana": Color("3a2a55"), "rambut": 8, "tinggi": 0.73}},
+		{"nama": "Gepeng", "jenis": "preman", "di": Vector3(-35.6, 0, 6.2), "arah": Vector3(-1, 0, 0), "benih": 38,
+			"baju": {"baju": Color("1b1c20"), "aksen": Color("3a3b40"), "motif": 0, "celana": Color("33456a"), "badan": 1, "rambut": 4, "muka": 8},
+			"sapaan": ["Heh, mau ke mana?"], "obrolan": ["Oke, oke. Aku kapok. Lewat saja.", "Kalau ada yang ganggu, bilang ke aku."]},
+		{"nama": "Jabrik", "jenis": "preman", "di": Vector3(-35.2, 0, 8.0), "arah": Vector3(-1, 0, 0), "benih": 11,
+			"baju": {"baju": Color("6d1f22"), "aksen": Color("1b1c20"), "motif": 4, "celana": Color("23262d"), "badan": 1, "rambut": 7, "muka": 13},
+			"sapaan": ["Bayar dulu kalau mau lewat!"], "obrolan": ["Pukulanmu boleh juga.", "Santai, Bos. Kita teman sekarang."]},
 	]
 	for o in daftar:
 		var p = Tetangga.new()
@@ -169,6 +239,8 @@ func _isi_warga() -> void:
 		p.nama = o["nama"]
 		p.jenis = o["jenis"]
 		p.rumah = o["di"]
+		p.rumah_asal = o["di"]
+		p.ujian = o.get("ujian", "")
 		p.arah_rumah = (o["arah"] as Vector3).normalized()
 		p.rute = o.get("rute", [])
 		p.sapaan = o.get("sapaan", ["Bang %s!" % nm, "Ayo main, Bang!", "Oper sini, Bang!"])
@@ -179,7 +251,6 @@ func _isi_warga() -> void:
 		if daftar[i].has("teman"):
 			orang[i].teman = orang[int(daftar[i]["teman"])]
 
-const Warga_SETELAN := preload("res://scripts/warga.gd").SETELAN
 
 # ---- pertanyaan dari tetangga.gd
 ## Supaya tidak semua orang menyapa bersamaan.
@@ -207,6 +278,8 @@ func hindar(p) -> Vector3:
 
 ## Anak yang mendapat bola mengoper ke pemain kalau ia dekat, kalau tidak ke temannya.
 func tujuan_oper(dari) -> Vector3:
+	if ujian != null and ujian.jenis == "oper":
+		return me.global_position + me.velocity * 0.3
 	if me.global_position.distance_to(dari.global_position) < 13.0 and _r.randf() < 0.7:
 		return me.global_position + me.velocity * 0.4
 	var anak := orang.filter(func(q) -> bool: return q.jenis == "anak" and q != dari)
@@ -224,6 +297,8 @@ func dikendali(p) -> bool:
 
 func sentuh_juggling(_p) -> void:
 	me.sentuhan += 1
+	if ujian != null:
+		ujian.sentuh()
 	Suara.main("sentuh", 0.7, _r.randf_range(0.95, 1.08), ball.global_position)
 	if me.sentuhan >= 5:
 		hud.angka = me.sentuhan
@@ -244,12 +319,27 @@ func _physics_process(dt: float) -> void:
 	for p in orang:
 		if p.visible:
 			p.langkah_warga(dt)
+	if ribut != null:
+		var h: String = ribut.langkah(dt)
+		if h != "":
+			_akhir_ribut(h)
+	elif ujian != null:
+		var h: String = ujian.langkah(dt)
+		if h != "":
+			_akhir_ujian(h)
+	else:
+		_hadang()
+	if ribut == null:
+		tenaga = minf(100.0, tenaga + 1.6 * dt)
+		if darah_muka > 0.0 and 1.0 - tenaga / 100.0 < darah_muka - 0.06:
+			set_darah(maxf(0.0, 1.0 - tenaga / 100.0))
 	_senggol()
 	if ball.global_position.y < -2.0 or absf(ball.global_position.x) > 90.0 or absf(ball.global_position.z) > 40.0:
 		_panggil_bola()
 
 func _aku(dt: float) -> void:
-	var v: Vector2 = hud.joy if ngobrol == null else Vector2.ZERO
+	var diam: bool = ngobrol != null or ujian != null and (ujian.jenis == "juggling" or ujian.membidik())
+	var v: Vector2 = Vector2.ZERO if diam else hud.joy
 	var maju := Vector3(-sin(_putar), 0, -cos(_putar))
 	var kanan := Vector3(-maju.z, 0, maju.x)
 	var arah := (kanan * v.x - maju * v.y).limit_length(1.0)
@@ -260,16 +350,42 @@ func _aku(dt: float) -> void:
 	if arah.length() > 0.05:
 		me.move_dir = arah.normalized() * clampf(arah.length() * 1.3, 0.6, 1.0)
 	me.stamina = 1.0
+	if _paksa != null:
+		var pj: Vector3 = _paksa - me.global_position
+		pj.y = 0
+		_paksa_t -= dt
+		me.sprinting = false
+		me.move_dir = pj.normalized()
+		if pj.length() < 0.4 or _paksa_t <= 0.0:
+			_paksa = null
+	if _ambil_t >= 0.0:
+		_ambil_t -= dt
+		if _ambil_t < 0.0:
+			keluarkan_bola(true)
+	if di_tas:
+		ball.global_position = me.global_position + Vector3(0, 0.12, 0)
+	if ribut != null:
+		me.base_speed = 2.8
+		me.sprinting = false
+		me.hadap = null
+		return
 	if ngobrol != null:
 		me.hadap = ngobrol.global_position
 		me.tatap = ngobrol.kepala()
+	elif ujian != null and ujian.membidik():
+		me.hadap = ujian.titik_bidik()
+		me.tatap = ujian.titik_bidik()
 	else:
 		me.tatap = null
+		if ujian != null:
+			me.hadap = null
 		if ball.holder != me and me.global_position.distance_to(ball.global_position) > 6.0:
 			var t = terdekat(6.0)
 			me.tatap = t.kepala() if t != null else me.global_position + me.facing * 8.0 + Vector3(0, 1.4, 0)
 	# mengambil bola yang lewat di kaki
 	var j := flat_dist(me.global_position, ball.global_position)
+	if di_tas:
+		return
 	if ball.holder == null and _jeda_ambil <= 0.0 and me.kick_cool <= 0.0 and j < 0.8 and ball.global_position.y < 0.9 and ball.linear_velocity.length() < 13.0 and ngobrol == null:
 		ball.holder = me
 		ball.last_touch = me
@@ -281,15 +397,15 @@ func _aku(dt: float) -> void:
 		if _tendang_t < 0.0:
 			me.siap = false
 			if ball.holder == me:
-				ball.kick(_tendang["v"], me)
+				ball.kick(_tendang["v"] if not _tendang.has("ke") else _lengkung(_tendang["ke"]), me)
 				_jeda_ambil = 0.45
 				Suara.main("tendang" if _tendang["keras"] else "oper", 0.8, 1.0, me.global_position)
-	if ball.holder == me and _ancang >= 0.0 and waktu - _ancang > 0.35 and hud.joy.length() < 0.15 and me.lintas == "" and not me.siap:
+	if ujian == null and ball.holder == me and _ancang >= 0.0 and waktu - _ancang > 0.35 and hud.joy.length() < 0.15 and me.lintas == "" and not me.siap:
 		me.mulai_juggling()
 
 func _atur_pengejar() -> void:
 	pengejar = null
-	if ball.holder != null:
+	if ball.holder != null or di_tas or ujian != null and ujian.jenis != "oper":
 		return
 	var dekat := 12.0
 	for p in orang:
@@ -332,11 +448,22 @@ func _tekan(n: String) -> void:
 		return
 	if ngobrol != null:
 		return
+	if ribut != null:
+		ribut.tekan(n)
+		return
+	if ujian != null and ujian.jenis == "juggling":
+		if n == "bola" and ujian.ketuk() == "gagal":
+			_akhir_ujian("gagal")
+		return
 	match n:
+		"tas":
+			hud.papan_tas()
 		"bola":
-			if ball.holder == me:
+			if di_tas:
+				keluarkan_bola()
+			elif ball.holder == me:
 				_ancang = waktu
-			elif flat_dist(me.global_position, ball.global_position) > 9.0:
+			elif flat_dist(me.global_position, ball.global_position) > (3.0 if ujian != null else 9.0):
 				_panggil_bola()
 		"bicara":
 			var p = terdekat()
@@ -346,13 +473,29 @@ func _tekan(n: String) -> void:
 func _lepas(n: String, _lama: float) -> void:
 	if laga != null:
 		return
+	if ribut != null:
+		ribut.lepas(n)
+		return
 	if n == "bola" and _ancang >= 0.0:
 		var lama := waktu - _ancang
 		_ancang = -1.0
 		if me.lintas != "":
 			me.selesai_juggling()
 		elif ball.holder == me and not me.siap:
-			tendang_bola(clampf(lama / 0.7, 0.0, 1.0))
+			if ujian != null and ujian.jenis == "tembok":
+				var t: Vector3 = ujian.titik_bidik()
+				me.face_dir((t - me.global_position) * Vector3(1, 0, 1))
+				tendang_bola(0.7)
+				_tendang["ke"] = t
+			else:
+				tendang_bola(clampf(lama / 0.7, 0.0, 1.0))
+
+## Kecepatan yang membuat bola melengkung tepat ke satu titik.
+func _lengkung(ke: Vector3) -> Vector3:
+	var j: Vector3 = ke - ball.global_position
+	var datar := Vector3(j.x, 0, j.z)
+	var t := maxf(0.15, datar.length() / 13.5)
+	return datar / t * (1.0 + 0.5 * ball.linear_damp * t) + Vector3(0, (j.y + 4.9 * ball.gravity_scale * t * t) / t, 0)
 
 func tendang_bola(kuat: float) -> void:
 	var arah: Vector3 = me.move_dir if me.move_dir.length() > 0.2 else me.facing
@@ -384,8 +527,39 @@ func bicara_dengan(p) -> void:
 	p.diajak = true
 	_ancang = -1.0
 	me.siap = false
-	_ucap(p.jawab(), [["Tantang main", "tantang"], ["Nanti dulu", "tutup"]] if p.jenis == "penantang" else [["Lanjut", "lanjut"], ["Dadah", "dadah"]])
 	Suara.main("klik", 0.5)
+	if p.jenis == "penantang":
+		_tawar_laga()
+	elif p.jenis == "preman" and Perjalanan.dihadang():
+		_ucap(["Bayar dulu kalau mau lewat!", "Ini gang kami. Putar balik!", "Berani juga kau ke sini.", "Kali ini kami tidak main-main."][mini(Perjalanan.bab(), 3)],
+			[["Lawan", "ribut"], ["Mundur", "mundur"]])
+	elif p.ujian != "" and not Perjalanan.tamat() and not Perjalanan.ujian().has(p.ujian):
+		_tawar_ujian(p)
+	else:
+		_ucap(p.jawab(), _pilihan_biasa(p))
+
+func _pilihan_biasa(p) -> Array:
+	var o := [["Lanjut", "lanjut"]]
+	if p.ujian != "":
+		o.append(["Ujian lagi", "ujian"])
+	if p.nama == "Bu Ratna" and int(Data.jelajah.get("es", 0)) < 9:
+		o.append(["Es teh, 10 koin", "es"])
+	return o + [["Dadah", "dadah"]]
+
+func _tawar_ujian(p) -> void:
+	var s: Dictionary = Perjalanan.soal(p.ujian)
+	var t: String = {"juggling": "Coba juggling %d kali. Ketuk pas bolanya kena kaki.", "oper": "Bang, oper-operan %d kali tanpa kelamaan. Berani?",
+		"tembok": "Lihat tembok gambar itu? Kenai sasarannya %d kali.", "giring": "Antar bolanya ke lapangan lewat %d lingkaran. Awas direbut anak-anak!"}[p.ujian] % int(s["n"])
+	_ucap(t, [["Mulai", "ujian"], ["Ngobrol", "lanjut"], ["Dadah", "dadah"]])
+
+func _tawar_laga() -> void:
+	var l: Dictionary = Perjalanan.lawan()
+	if Perjalanan.dihadang():
+		_ucap("Ada preman bikin rusuh di gang. Bereskan dulu, baru kita main.", [["Siap", "tutup"]])
+	elif Perjalanan.terkunci():
+		_ucap("Bosnya belum mau main sama kamu. Luluskan semua ujian warga dulu, masih %d lagi." % (4 - Perjalanan.ujian().size()), [["Siap", "tutup"]])
+	else:
+		_ucap("%s%s sudah datang. %s." % ["Ini bosnya! " if Perjalanan.bos() else "", l["nama"], Perjalanan.teks_syarat(l)], [["Lawan", "tantang"], ["Nanti dulu", "tutup"]])
 
 func _ucap(t: String, pil: Array) -> void:
 	_teks = t
@@ -399,12 +573,34 @@ func pilih(perintah: String) -> void:
 	Suara.main("klik", 0.6)
 	match perintah:
 		"lanjut":
-			_ucap(ngobrol.jawab(), pilihan)
+			_ucap(ngobrol.jawab(), _pilihan_biasa(ngobrol))
 		"tantang":
 			var p = ngobrol
 			selesai_bicara()
 			p.kata("Sip, ayo ke lapangan!", 2.0)
 			mulai_laga(p)
+		"ujian":
+			var p = ngobrol
+			selesai_bicara()
+			mulai_ujian(p.ujian)
+		"es":
+			if Data.koin >= 10:
+				Data.koin -= 10
+				Data.jelajah["es"] = int(Data.jelajah.get("es", 0)) + 1
+				Data.simpan()
+				_ucap("Ini es tehnya. Simpan di tas, ya.", _pilihan_biasa(ngobrol))
+			else:
+				_ucap("Koinmu belum cukup. Menang dulu sana!", _pilihan_biasa(ngobrol))
+		"ribut":
+			var p = ngobrol
+			selesai_bicara()
+			mulai_ribut(p)
+		"mundur":
+			var p = ngobrol
+			selesai_bicara()
+			p.kata("Nah, begitu. Pulang sana!", 2.0)
+			_paksa = Vector3(HADANG_X - 3.0, 0, 7.0)
+			_paksa_t = 2.4
 		_:
 			var p = ngobrol
 			selesai_bicara()
@@ -421,25 +617,127 @@ func selesai_bicara() -> void:
 	pilihan = []
 	hud.dialog("", "", [])
 
-func menang_dari(nama: String) -> int:
-	return int((Data.jelajah.get("menang", {}) as Dictionary).get(nama, 0))
+# ------------------------------------------------------------------ ujian
+func mulai_ujian(jenis: String) -> void:
+	hud.gelap(func() -> void:
+		ujian = Ujian.new()
+		ujian.mulai(self, jenis)
+		hud.terang()
+		hud.pesan(ujian.judul(), ujian.petunjuk()))
 
-## Anak gang sini: penantangnya jadi pivo, sisanya warga kampung.
-func tim_gang(p) -> Dictionary:
+func _akhir_ujian(h: String) -> void:
+	var u = ujian
+	ujian = null
+	u.bersihkan()
+	_jeda_ambil = 0.5
+	var guru = null
+	for p in orang:
+		if p.ujian == u.jenis:
+			guru = p
+	if h == "lulus":
+		var koin := Perjalanan.catat_ujian(u.jenis)
+		Data.koin += koin
+		Data.jelajah["es"] = mini(9, int(Data.jelajah.get("es", 0)) + 1)
+		Data.simpan()
+		Suara.main("naik", 0.9)
+		me.aksi("tinju")
+		hud.pesan("Lulus!", "%d koin dan segelas es teh" % koin)
+		if guru != null:
+			guru.kata("Bagus, Bang!" if guru.jenis == "anak" else "Nah, begitu dong!", 2.5)
+	else:
+		Suara.main("ooh", 0.5)
+		me.aksi("kecewa", 1.2, 1.4)
+		hud.pesan("Gagal", "%s. Coba lagi, %d dari %d" % [u.alasan, u.maju, int(u.soal["n"])])
+
+# ------------------------------------------------------------------ preman dan berantem
+func _hadang() -> void:
+	if ngobrol != null or _paksa != null or state != "play" or not Perjalanan.dihadang() or me.global_position.x < HADANG_X:
+		return
+	var p = null
+	for q in orang:
+		if q.jenis == "preman" and not q.kalah and (p == null or flat_dist(q.global_position, me.global_position) < flat_dist(p.global_position, me.global_position)):
+			p = q
+	if p != null and me.global_position.x < p.global_position.x + 4.0:
+		if not di_tas:
+			simpan_bola()
+		bicara_dengan(p)
+
+func mulai_ribut(p) -> void:
+	var daftar := [p]
+	if Perjalanan.bab() >= 2 and Perjalanan.dihadang():
+		daftar = orang.filter(func(q) -> bool: return q.jenis == "preman")
+	if not di_tas:
+		simpan_bola()
+	ribut = Ribut.new()
+	ribut.mulai(self, daftar, Perjalanan.bab())
+	hud.pesan("Berantem!", "Kuning: tangkis. Merah: menghindar")
+	Suara.main("peluit", 0.5)
+
+func _akhir_ribut(h: String) -> void:
+	var r = ribut
+	ribut = null
+	r.bubar()
+	Engine.time_scale = 1.0
+	beku = 0.0
+	match h:
+		"menang":
+			var baru := Perjalanan.dihadang()
+			var koin := 30 + 25 * Perjalanan.bab() if baru else 5
+			if baru:
+				Data.jelajah["preman"] = Perjalanan.bab() + 1
+			Data.koin += koin
+			Data.simpan()
+			me.aksi("tinju")
+			Suara.main("naik", 0.9)
+			hud.pesan("Menang!", "Jalan ke lapangan terbuka, %d koin" % koin)
+		"kalah":
+			state = "pindah"
+			hud.gelap(func() -> void:
+				for q in r.lawan:
+					q.kalah = false
+					q.set_darah(0.0)
+					q.taruh(q.rumah_asal, q.arah_rumah)
+				tenaga = 60.0
+				set_darah(0.4)
+				me.hentikan_aksi()
+				me.taruh(Kampung.RUMAH, Vector3.RIGHT)
+				arahkan_kamera(Vector3.RIGHT)
+				state = "play"
+				hud.terang()
+				hud.pesan("Kamu kalah", "Pulih dulu di rumah. Es teh menambah tenaga"))
+		_:
+			hud.pesan("Kabur", "Premannya masih menunggu")
+
+## Yang bisa dipegang tombolnya sekarang, untuk hud.
+func sikap() -> String:
+	return "ribut" if ribut != null else ("ujian" if ujian != null else "jalan")
+
+# ------------------------------------------------------------------ laga
+func tim_gang() -> Dictionary:
+	var l: Dictionary = Perjalanan.lawan()
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 27
-	var t: Dictionary = Skuad.lengkap(Data.lawan(1, 2, rng).duplicate(true))
-	t["id"] = "gang27"
-	t["nama"] = "Anak Gang 27"
-	t["kode"] = "G27"
-	t["jersey"] = "1f7a4d"
-	t["celana"] = "16181d"
-	t["kaos"] = "1f7a4d"
+	rng.seed = String(l["nama"]).hash()
+	var t: Dictionary = Skuad.lengkap(Data.lawan(1 + mini(Perjalanan.bab(), 4), Perjalanan.laga(), rng).duplicate(true))
+	t["id"] = "gang_" + String(l["nama"]).to_snake_case()
+	t["nama"] = l["nama"]
+	t["kode"] = String(l["nama"]).replace("RT ", "RT").replace(" ", "").left(3).to_upper()
+	var w := Color(l["jersey"])
+	var aku: Color = Perjalanan.berbaju(tim, Perjalanan.baju())["jersey"]
+	if absf(w.r - aku.r) + absf(w.g - aku.g) + absf(w.b - aku.b) < 0.55:      # jangan sampai dua tim sewarna
+		w = Color("f0ede4") if aku.get_luminance() < 0.5 else Color("16181d")
+	t["jersey"] = w.to_html(false)
+	t["celana"] = "16181d" if w.get_luminance() > 0.25 else "e9e6dc"
+	t["kaos"] = t["jersey"]
 	t["kiper"] = "e8590c"
-	t["pemain"][4]["nama"] = p.nama.trim_prefix("Bang ")
-	t["pemain"][4]["wajah"] = p.benih
-	t["kekuatan"] = 0.24 + 0.05 * mini(menang_dari(p.nama), 6)
-	return Data.tim_laga(t)
+	t["kekuatan"] = l["kuat"]
+	t["gaya"] = l["gaya"]
+	var o: Dictionary = Data.tim_laga(t)
+	o["sulit"] = Perjalanan.bos() or Perjalanan.bab() >= 2
+	return o
+
+func arahkan_kamera(a: Vector3) -> void:
+	_putar = atan2(-a.x, -a.z)
+	_titik = me.global_position + Vector3(0, TINGGI_KAMERA, 0)
 
 func mulai_laga(p) -> void:
 	state = "pindah"
@@ -447,44 +745,44 @@ func mulai_laga(p) -> void:
 
 func _buka_laga(p) -> void:
 	_tampilkan_dunia(false)
-	var cfg := {"mode": "laga", "lapangan": "gang", "dunia": true, "langsung": true, "babak_detik": 60.0, "judul": "Tantangan %s" % p.nama,
-		"tim": [Data.tim_laga(Data.tim) if not Legenda.ada() else tim, tim_gang(p)], "hasil_cb": _hasil.bind(p)}
+	var l: Dictionary = Perjalanan.lawan()
+	var cfg := {"mode": "laga", "lapangan": "gang", "dunia": true, "langsung": true, "babak": -1, "babak_isi": l, "babak_detik": float(l["detik"]),
+		"judul": "%s, lawan %s" % [Perjalanan.nama_bab(), l["nama"]], "tim": [Perjalanan.berbaju(tim, Perjalanan.baju()), tim_gang()], "hasil_cb": _hasil.bind(l)}
 	laga = Laga.new(cfg)
 	laga.keluar.connect(func(tujuan: String) -> void: _usai(tujuan, p))
 	add_child(laga)
 	state = "laga"
 
-func _hasil(res: Dictionary, p) -> Dictionary:
+func _hasil(res: Dictionary, l: Dictionary) -> Dictionary:
 	var s: Array = res["skor"]
-	var menang: bool = int(s[0]) > int(s[1])
-	var m: Dictionary = Data.jelajah.get("menang", {})
-	var koin := 5
-	if menang:
-		koin = HADIAH_PERTAMA if menang_dari(p.nama) == 0 else HADIAH
-		m[p.nama] = menang_dari(p.nama) + 1
-		Data.jelajah["menang"] = m
-		Data.catat("menang", 1)
 	var st: Dictionary = res["stats"]
+	var lulus := Perjalanan.lolos(l, s, st)
+	var isi: Array = l["syarat"].map(func(x: Array) -> Array:
+		var m := Jenjang.maju(x, s, st, l["skor"])
+		return [Jenjang.teks(x), m[0] >= m[1], m[0] >= m[1]])
+	_kabar = Perjalanan.catat_laga(lulus)
+	_kabar["lulus"] = lulus
+	if int(s[0]) > int(s[1]):
+		Data.catat("menang", 1)
 	for k in ["gol", "gol_jauh", "oper", "rebut", "juggling", "gaya", "salto"]:
 		Data.catat(k, int(st.get(k, 0)))
-	Data.koin += koin
-	var xp := Data.tambah_xp(40 if menang else 15)
+	Data.koin += int(_kabar["koin"])
+	var xp := Data.tambah_xp(Jenjang.xp_laga(lulus, s, st, float(l["kuat"]), 0))
 	Data.simpan()
-	return {"judul": "Menang!" if menang else ("Kalah" if int(s[0]) < int(s[1]) else "Seri"), "baris": ["%s traktir %d koin" % [p.nama, koin] if menang else "Main lagi kapan saja"], "koin": koin, "xp": xp}
+	return {"judul": "Lolos!" if lulus else "Belum lolos", "baris": ["%s   %d - %d" % [l["nama"], int(s[0]), int(s[1])]], "koin": int(_kabar["koin"]), "xp": xp, "bintang": isi}
 
 func _usai(tujuan: String, p) -> void:
-	var skor: Array = laga.score.duplicate()
 	var tuntas: bool = laga._ended
 	get_tree().paused = false
 	laga.queue_free()
 	laga = null
-	if tujuan == "ulang":
+	if tujuan == "ulang" and not Perjalanan.dihadang() and not Perjalanan.terkunci():
 		_buka_laga.call_deferred(p)
 		return
 	_tampilkan_dunia(true)
 	cam.current = true
 	me.taruh(p.global_position + Vector3(-2.2, 0, -1.4), Vector3(1, 0, 0.5))
-	ball.place(me.global_position + Vector3(0.7, 0, -0.3))
+	simpan_bola()
 	_putar = atan2(-(p.global_position.x - me.global_position.x), -(p.global_position.z - me.global_position.z))
 	_titik = me.global_position + Vector3(0, TINGGI_KAMERA, 0)
 	state = "play"
@@ -495,25 +793,37 @@ func _usai(tujuan: String, p) -> void:
 	_lancar.pasang()
 	if tuntas:
 		p._sapa_t = 30.0
-		if int(skor[0]) > int(skor[1]):
-			p.kata("Mantap! Kamu jago juga.", 3.5)
+		if _kabar.get("bab", false):
+			ganti_baju()
+			Suara.main("naik")
+			hud.pesan(Perjalanan.nama_bab(), "Baju baru: %s" % Perjalanan.BAJU[Perjalanan.bab()].to_lower())
+			p.kata("Gila, bosnya kalah! Ini baju barumu.", 4.0)
 			p.aksi("sorak", 1.6)
+		elif _kabar.get("lulus", false):
+			hud.pesan("Lolos!", Perjalanan.tujuan())
+			p.kata("Mantap! Lawan berikutnya lebih kuat, lho.", 3.5)
+			p.aksi("sorak", 1.6)
+		elif _kabar.get("mundur", false):
+			hud.pesan("Turun satu lawan", "Kalah dua kali beruntun")
+			p.kata("Ulang dari yang sebelumnya dulu, ya.", 3.5)
+		else:
+			p.kata("Belum lolos. Latihan lagi, terus balik ke sini!", 3.5)
+			p.aksi("bangga", 1.8)
+		if _kabar.get("lulus", false):
 			for q in orang:
 				if q.jenis == "anak":
 					q.kata("Horeee!", 2.0)
-		else:
-			p.kata("Latihan lagi, terus balik ke sini!", 3.5)
-			p.aksi("bangga", 1.8)
+	_kabar = {}
 
 ## Selama laga, warga dan gang disembunyikan; yang tampil penonton di pinggir lapangan.
 func _tampilkan_dunia(ya: bool) -> void:
 	for p in orang + [me]:
 		p.visible = ya
 		p.process_mode = Node.PROCESS_MODE_INHERIT if ya else Node.PROCESS_MODE_DISABLED
-	ball.visible = ya
+	ball.visible = ya and not di_tas
 	ball.process_mode = Node.PROCESS_MODE_INHERIT if ya else Node.PROCESS_MODE_DISABLED
-	ball.collision_layer = 4 if ya else 0
-	ball.freeze = not ya
+	ball.collision_layer = 4 if ya and not di_tas else 0
+	ball.freeze = not ya or di_tas
 	if _bayang != null:
 		_bayang.visible = ya
 		_bayang.process_mode = Node.PROCESS_MODE_INHERIT if ya else Node.PROCESS_MODE_DISABLED
@@ -528,7 +838,7 @@ func toggle_pause() -> void:
 		laga.toggle_pause()
 		return
 	if ngobrol != null:
-		pilih("tutup")
+		pilih("mundur" if ngobrol.jenis == "preman" and Perjalanan.dihadang() else "tutup")
 		return
 	if state != "play":
 		return
@@ -545,6 +855,11 @@ func pulang() -> void:
 func _process(dt: float) -> void:
 	if laga != null:
 		return
+	var nyata := dt / maxf(0.02, Engine.time_scale)
+	if beku > 0.0:
+		beku -= nyata
+		Engine.time_scale = 0.06 if beku > 0.0 else 1.0
+	guncang = maxf(0.0, guncang - nyata * 4.5)
 	_kamera(dt)
 	_cek_tampak()
 	_lancar.langkah(dt / maxf(0.05, Engine.time_scale))
@@ -569,6 +884,14 @@ func _kamera(dt: float) -> void:
 		jauh = 2.9
 		_putar = lerp_angle(_putar, putar, 1.0 - exp(-dt * 4.0))
 		_angguk = lerpf(_angguk, 0.06, 1.0 - exp(-dt * 4.0))
+	elif ribut != null and ribut.terdekat() != null:
+		# sedikit ke samping supaya pukulan kedua orang terlihat
+		var g: Vector3 = ribut.terdekat().global_position - p
+		putar = atan2(-g.x, -g.z) + ribut.sisi_kamera
+		ke = p + Vector3(g.x, 0, g.z) * 0.45 + Vector3(0, 1.25, 0)
+		jauh = 3.2 + 0.35 * g.length()
+		_putar = lerp_angle(_putar, putar, 1.0 - exp(-dt * 3.2))
+		_angguk = lerpf(_angguk, 0.12, 1.0 - exp(-dt * 3.0))
 	elif _bebas_t > 1.1 and laju > 0.8:
 		# kamera menyusul ke belakang badan; kalau berjalan ke arah kamera ia tidak memaksa berputar
 		var belakang := atan2(-me.facing.x, -me.facing.z)
@@ -589,6 +912,12 @@ func _kamera(dt: float) -> void:
 	cam.fov = lerpf(cam.fov, 58.0 + 5.0 * smoothstep(4.0, 6.6, laju), 1.0 - exp(-dt * 3.0))
 	cam.global_position = _titik + arah * _jauh
 	cam.look_at(_titik + Vector3(0, 0.05, 0))
+	if guncang > 0.0 and not Settings.kurangi_gerak:
+		cam.h_offset = 0.05 * guncang * sin(waktu * 91.0)
+		cam.v_offset = 0.04 * guncang * sin(waktu * 117.0)
+	else:
+		cam.h_offset = 0.0
+		cam.v_offset = 0.0
 
 func _cek_tampak() -> void:
 	var inv := cam.global_transform.affine_inverse()

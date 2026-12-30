@@ -220,7 +220,7 @@ func _ready() -> void:
 	half_time = float(cfg.get("babak_detik", Settings.half_minutes * 60.0))
 	clock = half_time
 	if cfg.has("babak"):
-		score = (Jenjang.BABAK[cfg["babak"]]["skor"] as Array).duplicate()
+		score = (Jenjang.isi_babak(cfg)["skor"] as Array).duplicate()
 	if mode == "oper":
 		clock = 60.0
 	Efek.enabled = true

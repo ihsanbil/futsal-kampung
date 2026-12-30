@@ -12,7 +12,8 @@ const NAMA_UJIAN := {"juggling": "Juggling", "oper": "Oper-operan", "tembok": "T
 const SOAL := {
 	"juggling": [{"n": 10, "pas": 0.20}, {"n": 18, "pas": 0.17}, {"n": 28, "pas": 0.145}, {"n": 40, "pas": 0.125}],
 	"oper": [{"n": 4, "detik": 9.0}, {"n": 7, "detik": 8.0}, {"n": 10, "detik": 7.0}, {"n": 14, "detik": 6.0}],
-	"tembok": [{"n": 3, "detik": 60.0, "besar": 0.62}, {"n": 4, "detik": 60.0, "besar": 0.54}, {"n": 5, "detik": 60.0, "besar": 0.47}, {"n": 6, "detik": 60.0, "besar": 0.40}],
+	"tembok": [{"n": 3, "detik": 60.0, "besar": 0.50, "naik": 1.5, "geser": 0.0}, {"n": 4, "detik": 60.0, "besar": 0.44, "naik": 1.9, "geser": 0.0},
+		{"n": 5, "detik": 60.0, "besar": 0.40, "naik": 2.2, "geser": 0.5}, {"n": 6, "detik": 60.0, "besar": 0.36, "naik": 2.6, "geser": 0.8}],
 	"giring": [{"n": 6, "detik": 24.0, "pencuri": 1}, {"n": 6, "detik": 20.0, "pencuri": 2}, {"n": 6, "detik": 17.0, "pencuri": 3}, {"n": 6, "detik": 15.0, "pencuri": 3}],
 }
 const BAB := [
@@ -56,7 +57,7 @@ static func tamat() -> bool:
 	return bab() >= BAB.size()
 
 static func nama_bab() -> String:
-	return "Tamat" if tamat() else "Bab %d: %s" % [bab() + 1, BAB[bab()]["nama"]]
+	return "Raja kampung" if tamat() else "Bab %d: %s" % [bab() + 1, BAB[bab()]["nama"]]
 
 ## Lawan yang sedang menunggu. Sesudah tamat, bos terakhir bisa dilawan lagi.
 static func lawan() -> Dictionary:
@@ -119,14 +120,31 @@ static func rapikan(d) -> Dictionary:
 	if not d is Dictionary:
 		return {}
 	var o := {}
-	for k in [["kali", 999999], ["bab", 4], ["laga", 4], ["kalah", 1]]:
+	for k in [["kali", 999999], ["bab", 4], ["laga", 4], ["kalah", 1], ["preman", 4], ["es", 9], ["pakai", 4]]:
 		if typeof(d.get(k[0])) in [TYPE_INT, TYPE_FLOAT]:
 			o[k[0]] = clampi(int(d[k[0]]), 0, k[1])
 	if d.get("ujian") is Array:
 		o["ujian"] = UJIAN.filter(func(u: String) -> bool: return d["ujian"].has(u))
 	return o
 
+## Preman bab ini belum dikalahkan: jalan ke lapangan masih dihadang.
+static func dihadang() -> bool:
+	return not tamat() and int(Data.jelajah.get("preman", 0)) <= bab()
+
+static func tujuan() -> String:
+	if tamat():
+		return "Semua bos sudah kalah. Main lagi kapan saja"
+	if dihadang():
+		return "Ada preman menghadang di dekat lapangan"
+	if terkunci():
+		return "Luluskan %d ujian lagi, baru bosnya mau main" % (UJIAN.size() - ujian().size())
+	return "Temui Bang Ujang: lawan %s" % lawan()["nama"]
+
 # ------------------------------------------------------------------ baju
+## Yang sedang dipakai: tertinggi yang sudah terbuka, kecuali dipilih lain dari tas.
+static func baju() -> int:
+	return clampi(int(Data.jelajah.get("pakai", bab())), 0, bab())
+
 ## Bajumu naik satu tingkat tiap bab tamat. t: tim dari Data.tim_laga.
 static func berbaju(t: Dictionary, tingkat: int) -> Dictionary:
 	if tingkat == 3:
@@ -136,7 +154,7 @@ static func berbaju(t: Dictionary, tingkat: int) -> Dictionary:
 		o["aksen"] = Color("e8b93a")
 		o["hias"] = (t.get("hias", {}) as Dictionary).merged({"kilap": 1}, true)
 		return o
-	o["hias"] = {}
+	o["hias"] = {"logo": 0} if tingkat == 0 else {}
 	o["motif"] = 0
 	o["gk_motif"] = 0
 	o["polos"] = 2 if tingkat == 2 else 1

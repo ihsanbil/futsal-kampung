@@ -1,8 +1,10 @@
 extends Control
 ## Radar di pojok layar dan peta besar Jelajah Kampung. Dua-duanya memakai satu gambar yang dilukis sekali dari denah.gd,
 ## jadi radar tidak menggambar ulang jalan dan rumah tiap saat: hanya memutar gambarnya.
+## Dengan peta daerah, yang dilukis sepotong di sekitar pemain, dan dilukis ulang waktu ia mendekati tepinya.
 
 const Denah = preload("res://scripts/denah.gd")
+const Daerah = preload("res://scripts/daerah.gd")
 const Ikon = preload("res://scripts/icons.gd")
 const Perjalanan = preload("res://scripts/perjalanan.gd")
 const TANAH := Color("3b453d")
@@ -14,16 +16,98 @@ const RUTE := Color("c65cff")
 const UTAMA := Color("ffc21a")
 const HIJAU := Color("2fbf62")
 const MERAH := Color("e3262e")
+const IKON_TEMPAT := {"sekolah": "buku", "musholla": "kubah", "balai": "bendera", "puskesmas": "tambah", "pasar": "belanja", "lapangan": "bola", "stasiun": "angkot"}
 
 class Lukisan extends Control:
+	const KELAS := [Color("f0c869"), Color("d8d2bd"), Color("a9afa8"), Color("a9afa8"), Color("8d7650"), Color("8d7650"), Color("8d7650")]
+	static var _lahan: ImageTexture = null
+	static var _lahan_dari = null
 	var sk := 5.0
+	var di := Denah.GAMBAR       # bagian dunia yang dilukis
 	func _ke(p: Vector2) -> Vector2:
-		return (p - Denah.GAMBAR.position) * sk
+		return (p - di.position) * sk
+
+	## Daerah sungguhan: sawah, air, rel, jalan, lalu rumahnya. Yang terlalu kecil untuk skala ini tidak dilukis.
+	func _daerah() -> void:
+		var d = Daerah.aktif
+		if _lahan_dari != d:
+			_lahan_dari = d
+			var im: Image = d.gambar_petak
+			var b := PackedByteArray()
+			for v in im.get_data():
+				b.append_array([0x4c, 0x5b, 0x37] if v == 0 else [0x3b, 0x45, 0x3d])
+			_lahan = ImageTexture.create_from_image(Image.create_from_data(im.get_width(), im.get_height(), false, Image.FORMAT_RGB8, b))
+		draw_rect(Rect2(Vector2.ZERO, di.size * sk), Color("2b332d"))
+		var g: Array = d.kepala["petak"]
+		var seluas := Rect2(g[1], g[2], float(g[0]) * float(g[3]), float(g[0]) * float(g[4]))
+		draw_texture_rect(_lahan, Rect2(_ke(seluas.position), seluas.size * sk), false)
+		for a in d.air:
+			if di.intersects(a["kotak"]):
+				_garis(a["titik"], maxf(float(a["lebar"]) * sk, 1.5), AIR)
+		for a in d.rel:
+			if di.intersects(a["kotak"]):
+				_garis(a["titik"], maxf(3.0 * sk, 1.6), Color("6b6f78"))
+		var tampil := []
+		for j in d.jalan:
+			var kl: int = j["kelas"]
+			if di.intersects(j["kotak"]) and (sk > 0.5 or kl <= 3 and sk > 0.16 or kl <= 2):
+				tampil.append(j)
+		tampil.sort_custom(func(a, b): return a["kelas"] > b["kelas"])
+		for lapis in 2:
+			if lapis == 0 and sk < 0.5:
+				continue
+			for j in tampil:
+				var l := maxf(maxf(float(j["lebar"]), 2.2) * sk, [2.6, 2.2, 1.7, 1.1, 0.9, 0.9, 0.9][j["kelas"]])
+				_garis(j["titik"], l + (sk * 1.0 if lapis == 0 else 0.0), Color("272e29") if lapis == 0 else KELAS[j["kelas"]])
+		if sk > 0.85:
+			_rumah_daerah(d)
+		draw_rect(Rect2(_ke(Daerah.GANG.position), Daerah.GANG.size * sk), TANAH)
+		# di luar kecamatan: gelap, supaya kali dan jalannya tidak tampak terputus sembarangan
+		var gelap := Color("202622")
+		var k := Rect2(_ke(seluas.position), seluas.size * sk)
+		var u := di.size * sk
+		for q in [Rect2(0, 0, u.x, k.position.y), Rect2(0, k.end.y, u.x, u.y - k.end.y), Rect2(0, 0, k.position.x, u.y), Rect2(k.end.x, 0, u.x - k.end.x, u.y)]:
+			if q.size.x > 0.0 and q.size.y > 0.0:
+				draw_rect(q, gelap)
+
+	func _garis(t: PackedVector2Array, l: float, w: Color) -> void:
+		var q := PackedVector2Array()
+		for p in t:
+			q.append(_ke(p))
+		draw_polyline(q, w, l)
+		if l > 4.0:      # ujungnya bulat supaya persimpangan menyatu
+			draw_circle(q[0], l * 0.5, w)
+			draw_circle(q[-1], l * 0.5, w)
+
+	func _rumah_daerah(d) -> void:
+		var titik := PackedVector2Array()
+		var warna := PackedColorArray()
+		var isi := PackedInt32Array()
+		var a: Vector2i = d.sel_di(di.position)
+		var b: Vector2i = d.sel_di(di.end)
+		for x in range(a.x, b.x + 1):
+			for y in range(a.y, b.y + 1):
+				for q in d.rumah(Vector2i(x, y)):
+					var u := Vector2(cos(q[3]), -sin(q[3])) * float(q[1]) * 0.5
+					var v := Vector2(sin(q[3]), cos(q[3])) * float(q[2]) * 0.5
+					var n := titik.size()
+					for p in [q[0] - u - v, q[0] + u - v, q[0] + u + v, q[0] - u + v]:
+						titik.append(_ke(p))
+					var w := RUMAH.lightened(0.05 * (int(q[4]) % 3))
+					warna.append_array([w, w, w, w])
+					isi.append_array([n, n + 1, n + 2, n, n + 2, n + 3])
+		if not titik.is_empty():
+			RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), isi, titik, warna)
 	func _kt(r: Rect2, w: Color) -> void:
 		draw_rect(Rect2(_ke(r.position), r.size * sk), w)
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), TANAH)
-		_kt(Denah.KALI, AIR)
+		if Daerah.aktif != null:
+			_daerah()
+			if not di.intersects(Daerah.GANG):
+				return
+		else:
+			draw_rect(Rect2(Vector2.ZERO, size), TANAH)
+		_kt(Denah.kali(), AIR)
 		for x in 4:
 			for y in 2:
 				var s: Rect2 = Denah.SAWAH
@@ -36,7 +120,7 @@ class Lukisan extends Control:
 		_kt(Rect2(-51.6, -18.6, 15.4, 15.2), Color("4f6040"))
 		# jalan: tepi gelap dulu, lalu badannya, supaya persimpangan menyatu
 		for lapis in 2:
-			for j in Denah.JALAN:
+			for j in Denah.jalan():
 				var raya: bool = j[4] == "aspal"
 				var l: float = maxf(float(j[3]), 2.2) * sk
 				var w := RAYA if raya else (Color("8d7650") if j[4] == "tanah" else (Color("b98d5c") if j[4] == "kayu" else JALAN))
@@ -84,10 +168,15 @@ var tuju_misi := false          # dipasang misi: tidak bisa dihapus dari peta
 var rute := PackedVector2Array()
 var jarak := 0.0
 var luas := 1.0                 # radar melebar kalau bergerak cepat
+var wilayah := Denah.GAMBAR      # bagian dunia di dalam gambar radar
 var _vp: SubViewport
+var _vp2: SubViewport
+var _melukis := false
+var _dasar: Lukisan = null      # peta besar daerah, dilukis langsung di layar
 var _hitung_t := 0.0
 var _nama := ""
 var _nama_t := 0.0
+var _nama_cek := 0.0
 var _clock := 0.0
 var _buka := 0.0                # 0 tertutup, 1 terbuka
 var _tengah := Vector2.ZERO     # titik dunia di tengah peta besar
@@ -105,26 +194,66 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	var px := 720 if Settings.quality == 0 else 1200
-	_vp = SubViewport.new()
-	_vp.size = Vector2i(px, px)
-	_vp.disable_3d = true
-	_vp.msaa_2d = Viewport.MSAA_4X if Settings.quality > 0 else Viewport.MSAA_DISABLED
-	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-	add_child(_vp)
-	var l := Lukisan.new()
-	l.sk = px / Denah.GAMBAR.size.x
-	l.size = Vector2(px, px)
-	_vp.add_child(l)
+	_vp = _kanvas()
+	var l := _vp.get_child(0) as Lukisan
+	l.size = _vp.size
+	l.sk = _vp.size.x / Denah.GAMBAR.size.x
 	gambar = _vp.get_texture()
-	if DisplayServer.get_name() != "headless":
-		await RenderingServer.frame_post_draw
-		await RenderingServer.frame_post_draw
-		var im := _vp.get_texture().get_image()
-		if im != null and is_inside_tree():
-			im.generate_mipmaps()      # peta besar yang dikecilkan tetap halus
-			gambar = ImageTexture.create_from_image(im)
-			_vp.queue_free()
+	if DisplayServer.get_name() == "headless":
+		return
+	if Denah.luas():
+		_vp2 = _kanvas()
+		_dasar = Lukisan.new()
+		_dasar.show_behind_parent = true
+		_dasar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_dasar.visible = false
+		add_child(_dasar)
+		return
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var im := _vp.get_texture().get_image()
+	if im != null and is_inside_tree():
+		im.generate_mipmaps()      # peta besar yang dikecilkan tetap halus
+		gambar = ImageTexture.create_from_image(im)
+		_vp.queue_free()
+
+func _kanvas() -> SubViewport:
+	var px := 720 if Settings.quality == 0 else 1200
+	var v := SubViewport.new()
+	v.size = Vector2i(px, px)
+	v.disable_3d = true
+	v.msaa_2d = Viewport.MSAA_4X if Settings.quality > 0 else Viewport.MSAA_DISABLED
+	v.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(v)
+	v.add_child(Lukisan.new())
+	return v
+
+const LEBAR_RADAR := 440.0
+## Potongan peta di sekitar pemain dilukis di kanvas cadangan, lalu ditukar sesudah jadi.
+func _ikuti(p: Vector2) -> void:
+	if _vp2 == null or _melukis or (wilayah.size.x == LEBAR_RADAR and p.distance_to(wilayah.get_center()) < 80.0):
+		return
+	_melukis = true
+	var r := Rect2(p - Vector2.ONE * LEBAR_RADAR * 0.5, Vector2.ONE * LEBAR_RADAR)
+	var l := _vp2.get_child(0) as Lukisan
+	l.di = r
+	l.size = _vp2.size
+	l.sk = _vp2.size.x / LEBAR_RADAR
+	l.queue_redraw()
+	_vp2.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	if not is_inside_tree():
+		return
+	var t := _vp
+	_vp = _vp2
+	_vp2 = t
+	gambar = _vp.get_texture()
+	wilayah = r
+	_melukis = false
+
+static func jarak_teks(m: float) -> String:
+	return "%d m" % roundi(m) if m < 1000.0 else ("%.1f km" % (m / 1000.0)).replace(".", ",")
 
 static func p2(v: Vector3) -> Vector2:
 	return Vector2(v.x, v.z)
@@ -145,6 +274,23 @@ func hapus() -> void:
 
 func _hitung() -> void:
 	var p := p2(game.me.global_position)
+	if Denah.luas() and rute.size() > 2 and rute[-1].distance_to(tuju) < 1.0:
+		# masih di jalurnya: cukup dipotong yang sudah dilewati, tidak dicari ulang
+		var dekat := 13.0
+		var di := -1
+		var ttk := Vector2.ZERO
+		for i in mini(24, rute.size() - 1):
+			var q := Geometry2D.get_closest_point_to_segment(p, rute[i], rute[i + 1])
+			if q.distance_to(p) < dekat:
+				dekat = q.distance_to(p)
+				di = i
+				ttk = q
+		if di >= 0:
+			var sisa := PackedVector2Array([p, ttk])
+			sisa.append_array(rute.slice(di + 1))
+			rute = sisa
+			jarak = Denah.panjang(rute)
+			return
 	rute = Denah.rute(p, tuju)
 	jarak = Denah.panjang(rute)
 
@@ -163,7 +309,12 @@ func _process(dt: float) -> void:
 			hud.sentil("Sampai")
 			Suara.main("koin", 0.5, 1.2)
 			hapus()
-	var n := Denah.nama_di(p2(game.me.global_position))
+	_ikuti(p2(game.me.global_position))
+	_nama_cek -= dt
+	var n := _nama
+	if _nama_cek <= 0.0:
+		_nama_cek = 0.25
+		n = Denah.nama_di(p2(game.me.global_position))
 	if n != "" and n != _nama:
 		_nama = n
 		_nama_t = 4.2
@@ -232,7 +383,7 @@ func _radar() -> void:
 		for i in KOLOM:
 			var q: Vector2 = r.position + Vector2(lerpf(masuk, r.size.x - masuk, i / float(KOLOM - 1)), y)
 			titik.append(q)
-			uv.append((_ke_dunia(q) - Denah.GAMBAR.position) / Denah.GAMBAR.size)
+			uv.append((_ke_dunia(q) - wilayah.position) / wilayah.size)
 			warna.append(Color(1, 1, 1, 0.93 * a))
 	for y in ys.size() - 1:
 		for i in KOLOM - 1:
@@ -325,6 +476,13 @@ func _tanda(p: Vector2, j: float, t: Dictionary, a: float) -> void:
 ## Semua tanda di peta: tempat, orang yang punya urusan, dan misi.
 func tanda() -> Array:
 	var o := []
+	if Denah.luas():
+		var p := _tengah if besar else p2(game.me.global_position)
+		var jauh := 1e9 if besar else 170.0
+		for i in Daerah.aktif.tempat.size():
+			var t: Array = Daerah.aktif.tempat[i]
+			if p.distance_to(t[2]) < jauh:
+				o.append({"di": t[2], "ikon": IKON_TEMPAT.get(t[0], "bendera"), "warna": Color("46708a"), "nama": t[1], "kunci": "d_%d" % i, "besar": 0.92})
 	for t in Denah.TEMPAT:
 		o.append({"di": t[3], "ikon": t[2], "warna": Color("5a6570"), "nama": t[1], "kunci": t[0], "besar": 0.92})
 	for p in game.orang:
@@ -350,6 +508,9 @@ func buka() -> void:
 	_tengah = p2(game.me.global_position)
 	_zum = 1.5
 	_zum_ke = 2.1
+	if not Denah.di_kampung(_tengah):
+		_zum = 0.35
+		_zum_ke = 0.5
 	_laju = Vector2.ZERO
 	_jari.clear()
 	_pilih = ""
@@ -392,7 +553,7 @@ func _gerak_besar(dt: float) -> void:
 		_tengah += _laju * dt
 		_laju *= exp(-dt * 5.0)
 	_zum = lerpf(_zum, _zum_ke, 1.0 - exp(-dt * 12.0))
-	var b: Rect2 = Denah.GAMBAR.grow(-34.0)
+	var b: Rect2 = Denah.batas() if Denah.luas() else Denah.GAMBAR.grow(-34.0)
 	_tengah = _tengah.lerp(_tengah.clamp(b.position, b.end), 1.0 - exp(-dt * 14.0))
 	if g != Vector2.ZERO:      # bidikan menempel pelan ke tanda yang dekat
 		return
@@ -402,7 +563,7 @@ func _gerak_besar(dt: float) -> void:
 			_tengah = _tengah.lerp(t["di"], 1.0 - exp(-dt * 6.0))
 
 func zum(x: float) -> void:
-	_zum_ke = clampf(_zum_ke * x, 0.85, 5.0)
+	_zum_ke = clampf(_zum_ke * x, 150.0 / Daerah.aktif.kotak.size.y if Denah.luas() else 0.85, 5.0)
 
 func _terdekat(p: Vector2, batas: float) -> Dictionary:
 	var o := {}
@@ -419,7 +580,7 @@ func tandai(p: Vector2) -> void:
 		hud.sentil("Selesaikan misinya dulu")
 		return
 	var t := _terdekat(p, 26.0 * hud.k() / _px())
-	var ke: Vector2 = t["di"] if not t.is_empty() else p.clamp(Denah.BATAS.position, Denah.BATAS.end)
+	var ke: Vector2 = t["di"] if not t.is_empty() else p.clamp(Denah.batas().position, Denah.batas().end)
 	if tuju != null and (tuju as Vector2).distance_to(ke) < 22.0 * hud.k() / _px():
 		hapus()
 		Suara.main("klik", 0.5, 0.8)
@@ -431,7 +592,7 @@ func _pilih_daftar(k: String) -> void:
 	for t in tanda():
 		if t.get("kunci", "") == k:
 			_laju = (t["di"] - _tengah) * 5.0
-			_zum_ke = maxf(_zum_ke, 2.4)
+			_zum_ke = maxf(_zum_ke, 2.4) if Denah.di_kampung(t["di"]) else clampf(_zum_ke, 0.3, 0.8)
 			_pilih = k
 			if not tuju_misi:
 				pasang(t["di"], t["nama"])
@@ -500,6 +661,8 @@ func _draw() -> void:
 		return
 	if _buka < 1.0 and hud._papan == null:
 		_radar()
+	if _dasar != null:
+		_dasar.visible = _buka > 0.01
 	if _buka > 0.01:
 		_gambar_besar()
 
@@ -507,10 +670,13 @@ func _gambar_besar() -> void:
 	var kk: float = hud.k()
 	var u := 1.0 - pow(1.0 - _buka, 3.0)
 	var bd := bidang()
-	draw_rect(Rect2(Vector2.ZERO, size), Color(TANAH.darkened(0.25), u))
-	var kt := Rect2(_di_layar(Denah.GAMBAR.position), Denah.GAMBAR.size * _px())
-	draw_set_transform(bd.get_center() * (1.0 - lerpf(1.12, 1.0, u)), 0.0, Vector2.ONE * lerpf(1.12, 1.0, u))
-	draw_texture_rect(gambar, kt, false, Color(1, 1, 1, u))
+	var besarnya := lerpf(1.12, 1.0, u)
+	draw_set_transform(bd.get_center() * (1.0 - besarnya), 0.0, Vector2.ONE * besarnya)
+	if _dasar != null:
+		_atur_dasar(bd, besarnya, u)
+	else:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(TANAH.darkened(0.25), u))
+		draw_texture_rect(gambar, Rect2(_di_layar(Denah.GAMBAR.position), Denah.GAMBAR.size * _px()), false, Color(1, 1, 1, u))
 	if rute.size() > 1:
 		var g := PackedVector2Array()
 		for p in rute:
@@ -520,7 +686,7 @@ func _gambar_besar() -> void:
 	# nama jalan mengikuti arah jalannya
 	if _zum > 1.5:
 		var sudah := {}
-		for j in Denah.JALAN:
+		for j in Denah.jalan():
 			if sudah.has(j[0]) or j[4] in ["kayu", "tanah"]:
 				continue
 			sudah[j[0]] = true
@@ -530,13 +696,18 @@ func _gambar_besar() -> void:
 			draw_set_transform(c, -PI * 0.5 if absf(b.y - a.y) > absf(b.x - a.x) else 0.0)
 			hud.teks_tengah(self, j[0], Vector2.ZERO, int(clampf(float(j[3]) * _px() * 0.62, 10.0 * kk, 19.0 * kk)), Color(0.1, 0.13, 0.12, 0.85 * u), false)
 		draw_set_transform(Vector2.ZERO)
+	if Denah.luas():
+		_nama_daerah(kk, u)
+	var rapat := Denah.luas() and _px() < 1.6      # sedang melihat jauh: isi kampung cukup satu tanda
 	var dekat := _terdekat(_tengah, 7.0) if Pad.aktif else {}
 	var sudah_label := []
 	for t in tanda():
 		var p := _di_layar(t["di"])
-		var j := 14.0 * kk * float(t.get("besar", 1.0)) * (1.18 if t.get("kunci", "") in [_pilih, dekat.get("kunci", "-")] else 1.0)
+		if not bd.grow(40.0 * kk).has_point(p) or rapat and not t.get("lekat", false) and t.get("kunci", "") != "rumah" and Denah.di_kampung(t["di"]):
+			continue
+		var j := 14.0 * kk * (0.72 if _px() < 0.35 else 1.0) * float(t.get("besar", 1.0)) * (1.18 if t.get("kunci", "") in [_pilih, dekat.get("kunci", "-")] else 1.0)
 		_tanda(p, j, t, u)
-		if _zum > 1.75 or t.get("lekat", false):
+		if _zum > 1.75 or t.get("lekat", false) or _px() > 0.55 and String(t.get("kunci", "")).begins_with("d_"):
 			var q := p + Vector2(0, j + 13 * kk)
 			var bebas := true
 			for s in sudah_label:
@@ -565,18 +736,65 @@ func _gambar_besar() -> void:
 			draw_line(c + v * 7 * kk, c + v * 17 * kk, Color(1, 1, 1, 0.9 * u), 2.5 * kk, true)
 	_daftar(kk, u)
 
+## Peta daerah digeser dan dibesarkan dari lukisan yang sudah jadi; dilukis ulang hanya kalau keluar dari tepinya atau skalanya jauh berubah.
+func _atur_dasar(bd: Rect2, besarnya: float, u: float) -> void:
+	var px := _px()
+	var lihat := Rect2(_di_dunia(bd.position), bd.size / px)
+	var perlu := _dasar.sk <= 0.0 or not _dasar.di.encloses(lihat.intersection(Daerah.aktif.kotak.grow(200.0))) or px / _dasar.sk > 1.5 or px / _dasar.sk < 0.66
+	if perlu:
+		_dasar.di = lihat.grow(maxf(lihat.size.x, lihat.size.y) * 0.3)
+		_dasar.sk = px
+		_dasar.size = _dasar.di.size * px
+		_dasar.queue_redraw()
+	var sk := px / _dasar.sk * besarnya
+	_dasar.scale = Vector2.ONE * sk
+	_dasar.position = bd.get_center() * (1.0 - besarnya) + _di_layar(_dasar.di.position) * besarnya
+	_dasar.modulate.a = u
+
+func _nama_daerah(kk: float, u: float) -> void:
+	var px := _px()
+	var bd := bidang()
+	if px < 1.3:
+		for t in Daerah.aktif.desa:
+			var p := _di_layar(t[1])
+			if bd.has_point(p):
+				hud.teks_tengah(self, String(t[0]).to_upper(), p, int((17.0 if px > 0.1 else 13.0) * kk), Color(1, 1, 1, 0.82 * u))
+	if px < 0.45:
+		return
+	var lihat := Rect2(_di_dunia(bd.position), bd.size / px).grow(-40.0 / px)
+	var sudah := {}
+	for j in Daerah.aktif.jalan:
+		var n: String = j["nama"]
+		if n == "" or not lihat.intersects(j["kotak"]) or (j["kotak"] as Rect2).size.length() * px < 70.0 * kk:
+			continue
+		var t: PackedVector2Array = j["titik"]
+		var k := t.size() / 2
+		var c := t[k - 1].lerp(t[k], 0.5)
+		if not lihat.has_point(c) or sudah.has(n) and (sudah[n] as Vector2).distance_to(c) * px < 420.0 * kk:
+			continue
+		sudah[n] = c
+		var a := (t[k] - t[k - 1]).angle()
+		draw_set_transform(_di_layar(c), a if absf(a) < PI * 0.5 else a + PI)
+		hud.teks_tengah(self, n, Vector2.ZERO, int(13.0 * kk), Color(0.96, 0.95, 0.88, 0.95 * u))
+	draw_set_transform(Vector2.ZERO)
+
 ## Daftar tempat di kanan; diketuk: petanya meluncur ke sana dan jalurnya dipasang.
 func _daftar(kk: float, u: float) -> void:
 	var bd := bidang()
 	var x := bd.end.x + (1.0 - u) * 120 * kk
 	draw_rect(Rect2(x, 0, size.x - x, size.y), Color(0.06, 0.08, 0.10, 0.94 * u))
-	hud.teks_di(self, "Kampung Futsal 27", Vector2(x + 18 * kk, 40 * kk), int(21 * kk), Color(1, 1, 1, u))
+	hud.teks_di(self, Daerah.aktif.nama if Denah.luas() else "Kampung Futsal 27", Vector2(x + 18 * kk, 40 * kk), int(21 * kk), Color(1, 1, 1, u))
 	var isi := tanda()
-	isi.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("lekat", false)) * 2 + int(String(a.get("kunci", "")).begins_with("o_")) > int(b.get("lekat", false)) * 2 + int(String(b.get("kunci", "")).begins_with("o_")))
+	var aku := p2(game.me.global_position)
+	var nilai := func(t: Dictionary) -> float:
+		var d := 0.0 if t.get("lekat", false) else (1.0 if String(t.get("kunci", "")).begins_with("o_") else 2.0)
+		return d + (aku.distance_to(t["di"]) * 1e-5 if Denah.luas() else 0.0)
+	isi.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return nilai.call(a) < nilai.call(b))
+	if Denah.luas():      # se-kecamatan terlalu banyak untuk satu daftar: yang terdekat saja, sisanya di peta
+		isi = isi.slice(0, 18)
 	_baris.clear()
 	var tg := minf(37.0 * kk, (size.y - 118 * kk) / maxf(1.0, isi.size()))
 	var y := 60.0 * kk
-	var aku := p2(game.me.global_position)
 	for t in isi:
 		var r := Rect2(x + 8 * kk, y, size.x - x - 16 * kk, tg)
 		_baris[t.get("kunci", t["nama"])] = r
@@ -588,7 +806,7 @@ func _daftar(kk: float, u: float) -> void:
 			draw_style_box(sb, r.grow(-1.5))
 		_tanda(r.position + Vector2(20 * kk, tg * 0.5), minf(11.0 * kk, tg * 0.36), t.merged({"besar": 1.0}, true), u)
 		hud.teks_di(self, t["nama"], r.position + Vector2(40 * kk, tg * 0.5 + 5.5 * kk), int(16 * kk), Color(1, 1, 1, u), r.size.x - 92 * kk)
-		hud.teks_di(self, "%d m" % roundi(aku.distance_to(t["di"])), r.position + Vector2(0, tg * 0.5 + 5 * kk), int(13 * kk), Color(1, 1, 1, 0.6 * u), r.size.x - 8 * kk, HORIZONTAL_ALIGNMENT_RIGHT)
+		hud.teks_di(self, jarak_teks(aku.distance_to(t["di"])), r.position + Vector2(0, tg * 0.5 + 5 * kk), int(13 * kk), Color(1, 1, 1, 0.6 * u), r.size.x - 8 * kk, HORIZONTAL_ALIGNMENT_RIGHT)
 		y += tg
 	var pr: Rect2 = hud.pause_rect()
 	draw_circle(pr.get_center(), pr.size.x * 0.42, Color(1, 1, 1, 0.14 * u), true, -1, true)
@@ -601,4 +819,4 @@ func _daftar(kk: float, u: float) -> void:
 		draw_style_box(sb, L)
 		_tanda(L.position + Vector2(27 * kk, 25 * kk), 11 * kk, {"warna": RUTE, "ikon": ""}, u)
 		hud.teks_di(self, tuju_nama, L.position + Vector2(48 * kk, 31 * kk), int(18 * kk), Color(1, 1, 1, u), L.size.x - 130 * kk)
-		hud.teks_di(self, "%d m" % roundi(jarak), L.position + Vector2(0, 31 * kk), int(17 * kk), Color(1, 1, 1, 0.75 * u), L.size.x - 14 * kk, HORIZONTAL_ALIGNMENT_RIGHT)
+		hud.teks_di(self, jarak_teks(jarak), L.position + Vector2(0, 31 * kk), int(17 * kk), Color(1, 1, 1, 0.75 * u), L.size.x - 14 * kk, HORIZONTAL_ALIGNMENT_RIGHT)

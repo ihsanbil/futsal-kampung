@@ -275,18 +275,18 @@ Pemilik: empat tombol kotak "Sapa, Ajak tanding, Berteman, Tutup" jelek dan tera
 - [x] `scripts/jeda_jelajah.gd`: layar jeda dengan bahasa gambar yang sama, enam bab sebagai jalan dari atas ke bawah.
 - Pilihan baru wajib diberi ikon di `obrolan.gd` `IKON`; `tests/jelajah.gd` memeriksanya.
 
-### 16 alat 3D usulan pemilik (30 Des, sudah dicoba satu per satu)
+### 16 alat 3D usulan pemilik (30 Des, sebagian sudah dicoba)
 
 - **Dipakai:** Asia 3D Assets (rumah, ruko, masjid, joglo, pos ronda, saung, pom, angkot, bus, bebek, becak, gerobak, helm) dan peta Overture sebagai ganti Blosm, karena datanya bisa dipaketkan per kecamatan.
-- **Dicoba, tidak dipakai:** Mesh2Motion. Lisensinya bagus (CC0) dan geraknya halus, tetapi anjing dan hewan lainnya bergaya kartun, tidak cocok dengan kampung yang realistis.
+- **Dicoba, tidak dipakai:** Mesh2Motion. Lisensinya bagus (CC0), tetapi anjingnya bergaya kartun, tidak cocok dengan kampung yang realistis (baru dilihat dari foto diam; kuda dan burungnya belum dicoba).
 - **Menunggu keputusan pemilik:** Humanoit (aturan Epic).
-- **Kalau nanti perlu tekstur baru:** Material Maker.
+- **Belum dicoba:** Material Maker, Infinigen, Kimodo.
 - **Sudah dipakai sumbernya:** MPFB2 satu keluarga dengan MakeHuman, asal badan semua pemain (CREDITS.md). Blender MCP tidak perlu, Blender sudah dijalankan langsung lewat Python.
 - **Mungkin:** Infinigen untuk tanaman dan batu, tetapi hasilnya sangat berat dan harus diringankan dulu.
 - **Tidak bisa di mesin kerja ini:** TRELLIS.2 (kartu NVIDIA 24 GB). TripoSG, PartCrafter, Dream Textures juga model AI yang butuh kartu grafis; syaratnya belum diperiksa.
 - **Bukan untuk Godot:** Filament, MoonRay, Three Geospatial. Itu mesin gambar lain; idenya (jalan basah, awan, senja) dibuat dengan shader sendiri.
 - **Tidak perlu:** ArmorPaint (dilukis tangan).
-- **Humanoit dan Kimodo (pemilik suka, mau untuk wajah):** Kimodo hanya membuat gerakan badan dari tulisan, 30 fps, bukan wajah. Modelnya kecil (282 juta parameter) dan NVIDIA menyebutnya siap pakai komersial; dibuat untuk kartu NVIDIA, tanpa kartu grafis belum diketahui bisa atau tidak. Humanoit memang membuat wajah, rambut, dan baju dengan geseran di browser, kodenya MIT, tetapi tokoh dan tekstur bawaannya tidak ikut MIT dan rambut dari fotonya hanya untuk riset non-komersial. Pemilik tetap memilih Humanoit untuk wajah. Kimodo butuh kartu NVIDIA, tidak bisa di mesin kerja ini.
+- **Humanoit dan Kimodo (pemilik suka, mau untuk wajah):** Kimodo hanya membuat gerakan badan dari tulisan, 30 fps, bukan wajah. Modelnya kecil (282 juta parameter) dan NVIDIA menyebutnya siap pakai komersial; dibuat untuk kartu NVIDIA, tanpa kartu grafis belum diketahui bisa atau tidak. Humanoit memang membuat wajah, rambut, dan baju dengan geseran di browser, kodenya MIT, tetapi tokoh dan tekstur bawaannya tidak ikut MIT dan rambut dari fotonya hanya untuk riset non-komersial. Pemilik tetap memilih Humanoit untuk wajah. Kimodo belum dicoba: petunjuknya meminta sekitar 17 GB memori kartu NVIDIA (sebagian bisa dipindah ke prosesor), sedangkan mesin kerja ini tanpa kartu grafis.
 - **Suasana dari video pemilik:** percobaan senja sudah difoto dan bagus. Matahari (-11, 72) `ff9d52` 3,0; isi `b48cc0` 0,34; kabut `e79a78` 14 sampai 150 m; ambien `a890b4` 0,62; saturasi 1,04; langit dari `tools/langit_senja.py`. Belum: bayangan sederhana (`Bayang`) harus ikut arah matahari, jalan basah, lampu malam, pergantian waktu.
 - Periksa lisensi tiap aset sebelum dipasang, dan catat di CREDITS.md.
 

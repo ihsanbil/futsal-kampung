@@ -1176,16 +1176,18 @@ static func _spanduk(parent: Node, tk: Tukang, t: Transform3D, teks: String, h: 
 	var l := tulis(parent, teks, t * Vector3(0, 0, 0.14), h * 0.52, huruf)
 	l.basis = t.basis
 
-## Spanduk kain TikTok, Instagram, YouTube: @haqstudioid.
+## Spanduk kain TikTok, Instagram, YouTube: @haqstudioid. Dicetak bolak-balik: dari belakang pun tulisannya tidak terbalik.
 static func _sosmed(parent: Node, t: Transform3D, w: float) -> void:
 	var mi := MeshInstance3D.new()
 	var q := QuadMesh.new()
 	q.size = Vector2(w, w * 200.0 / 1024.0)
-	mi.mesh = q
+	var st := SurfaceTool.new()
+	st.append_from(q, 0, Transform3D.IDENTITY)
+	st.append_from(q, 0, Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO))
+	mi.mesh = st.commit()
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = G_SOSMED
 	m.roughness = 0.9
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	# sedikit menyala sendiri supaya tetap terbaca saat sisi ini kena bayangan atau malam
 	m.emission_enabled = true

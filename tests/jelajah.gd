@@ -266,8 +266,23 @@ func _uji_ujian() -> void:
 	_cek(j.orang.all(func(p) -> bool: return not p.pencuri) and j.ujian == null, "anak-anak kembali bermain sesudah ujian")
 
 func _uji_tembok() -> void:
+	await _tembak_tembok(0)
+	_cek(Perjalanan.ujian().has("tembok"), "sasaran bisa dikenai (%s %s)" % [j.hud._judul, j.hud._judul_kecil])
+	# bab terakhir: sasarannya kecil dan bergeser terus, jadi diincar ke tempatnya sebentar lagi
+	var lulus := 0
+	for k in 3:
+		await _tunggu(20)
+		await _tembak_tembok(3)
+		lulus += int(j.hud._judul == "Lulus!")
+		print("tembok bab 4: ", j.hud._judul, " ", j.hud._judul_kecil)
+	_cek(lulus >= 1, "sasaran bab terakhir bisa dikenai (%d dari 3)" % lulus)
+
+func _tembak_tembok(bab: int) -> void:
 	j.mulai_ujian("tembok")
 	await _gelap()
+	j.ujian.soal = Perjalanan.SOAL["tembok"][bab]
+	j.ujian.sisa = float(j.ujian.soal["detik"])
+	j.ujian._pasang_sasaran()
 	for i in 3600:
 		if j.ujian == null:
 			break
@@ -275,6 +290,9 @@ func _uji_tembok() -> void:
 			j._tekan("bola")
 		elif j.ujian.membidik():      # digeser sampai sejajar, dilepas waktu tingginya pas
 			var s: Vector3 = j.ujian._tanda[0].position
+			var geser := float(j.ujian.soal["geser"])
+			if geser > 0.0:
+				s.x = -33.0 + 1.75 * sin((j.ujian._waktu + 0.75) * geser + 1.3 * j.ujian.maju)
 			j.hud.joy = Vector2(clampf((s.x - j.ujian.bidik.x) * 4.0, -1.0, 1.0), 0)
 			if absf(s.x - j.ujian.bidik.x) < 0.06 and absf(s.y - j.ujian.bidik.y) < 0.06:
 				j._lepas("bola", 0.0)
@@ -284,7 +302,6 @@ func _uji_tembok() -> void:
 		if i % 600 == 599:
 			print("tembok ", j.ujian.maju, " sisa ", snappedf(j.ujian.sisa, 0.1), " bola ", j.ball.global_position, " aku ", j.me.global_position, " pegang ", j.ball.holder == j.me, " siap ", j.me.siap, " ancang ", j._ancang)
 		await get_tree().physics_frame
-	_cek(Perjalanan.ujian().has("tembok"), "sasaran bisa dikenai (%s %s)" % [j.hud._judul, j.hud._judul_kecil])
 
 ## Berantem dimainkan robot: pintar menangkis yang kuning dan menghindari yang merah; asal hanya memencet pukul.
 func _berantem(pintar: bool, bab: int) -> String:

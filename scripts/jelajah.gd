@@ -353,6 +353,8 @@ func _aku(dt: float) -> void:
 	me.sprint_speed = 6.6
 	if arah.length() > 0.05:
 		me.move_dir = arah.normalized() * clampf(arah.length() * 1.3, 0.6, 1.0)
+	if ujian != null and ujian.jenis == "tembok" and me.global_position.z < Ujian.GARIS_Z + 0.15:
+		me.move_dir.z = maxf(0.0, me.move_dir.z)
 	me.stamina = 1.0
 	if _paksa != null:
 		var pj: Vector3 = _paksa - me.global_position
@@ -642,6 +644,9 @@ func mulai_ujian(jenis: String) -> void:
 	if ngobrol != null:
 		selesai_bicara()
 	hud.gelap(func() -> void:
+		if ngobrol != null:      # dicegat selagi layar menggelap
+			selesai_bicara()
+		_paksa = null
 		ujian = Ujian.new()
 		ujian.mulai(self, jenis)
 		hud.terang()

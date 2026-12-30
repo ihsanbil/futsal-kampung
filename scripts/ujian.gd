@@ -5,6 +5,7 @@ extends RefCounted
 const Perjalanan = preload("res://scripts/perjalanan.gd")
 const Pemain = preload("res://scripts/player.gd")
 const TEMBOK_Z := 3.06
+const GARIS_Z := 5.4          # garis kapur di depan tembok: menembaknya dari belakang garis ini
 const TITIK := [Vector3(-56.5, 0, 5.7), Vector3(-51.0, 0, 8.3), Vector3(-45.6, 0, 5.7), Vector3(-40.2, 0, 8.2), Vector3(-34.8, 0, 5.8), Vector3(-28.6, 0, 7.4)]
 
 var g
@@ -22,6 +23,7 @@ var _vz := 0.0
 var _lepas_t := 0.0
 var bidik := Vector2.ZERO     # tembok: titik yang diincar, x di dunia dan tingginya
 var _tuju: MeshInstance3D = null
+var _garis: MeshInstance3D = null
 var _bidik_t := 0.0
 var _r := RandomNumberGenerator.new()
 
@@ -43,6 +45,18 @@ func mulai(jelajah, j: String) -> void:
 			_tuju = _cincin(0.2, Color("ffc21a"))
 			_tuju.rotation.x = PI * 0.5
 			_tuju.visible = false
+			_garis = MeshInstance3D.new()
+			var kapur := PlaneMesh.new()
+			kapur.size = Vector2(5.6, 0.07)
+			_garis.mesh = kapur
+			var putih := StandardMaterial3D.new()
+			putih.albedo_color = Color(1, 1, 1, 0.85)
+			putih.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			putih.roughness = 1.0
+			_garis.material_override = putih
+			_garis.position = Vector3(-33.0, 0.03, GARIS_Z - 0.25)
+			_garis.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			g.add_child(_garis)
 		"giring":
 			g.me.taruh(Vector3(-61.5, 0, 7.0), Vector3(1, 0, 0))
 			g.arahkan_kamera(Vector3(1, 0, 0))
@@ -77,6 +91,8 @@ func bersihkan() -> void:
 	_tanda = []
 	if _tuju != null:
 		_tuju.queue_free()
+	if _garis != null:
+		_garis.queue_free()
 	for p in g.orang:
 		if p.jenis == "anak":
 			p.pencuri = false
@@ -112,11 +128,13 @@ func langkah(dt: float) -> String:
 				Suara.main("koin", 0.5, 1.0 + 0.03 * maju)
 		"tembok":
 			_membidik(dt)
+			if g.me.global_position.z < GARIS_Z:
+				g.me.sentak(Vector3(0, 0, GARIS_Z - g.me.global_position.z))
 			if not _tanda.is_empty() and float(soal["geser"]) > 0.0:
 				_tanda[0].position.x = -33.0 + 1.75 * sin(_waktu * float(soal["geser"]) + 1.3 * maju)
 			var b: Vector3 = g.ball.global_position
 			var vz: float = g.ball.linear_velocity.z
-			if _vz < -2.0 and vz > -0.5 and b.z < 3.9 and not _tanda.is_empty():
+			if g.ball.holder == null and _vz < -2.0 and vz > -0.5 and b.z < 3.9 and not _tanda.is_empty():
 				var s: Vector3 = _tanda[0].position
 				if Vector2(b.x - s.x, b.y - s.y).length() < float(soal["besar"]) + 0.08:
 					maju += 1
@@ -126,6 +144,12 @@ func langkah(dt: float) -> String:
 						_pasang_sasaran()
 				else:
 					g.hud.sentil("Meleset")
+				_pulangkan(6.5)
+				vz = 0.0
+			# melewati tembok atau lari sepanjang gang: anak-anak melemparnya balik, waktunya tidak habis buat mengejar
+			_lepas_t = 0.0 if g.ball.holder != null or g.me.siap else _lepas_t + dt
+			if _lepas_t > 1.5 and (b.z < GARIS_Z - 0.4 or g.flat_dist(b, g.me.global_position) > 1.8):
+				_pulangkan(9.0)
 			_vz = vz
 		"giring":
 			_lepas_t = 0.0 if g.ball.holder == g.me else _lepas_t + dt
@@ -140,6 +164,23 @@ func langkah(dt: float) -> String:
 	return ""
 
 # ------------------------------------------------------------------ membidik tembok
+## Bola melambung balik ke depan kaki, tidak terlalu rapat ke tembok supaya masih bisa membidik lagi.
+func _pulangkan(laju: float) -> void:
+	_lepas_t = 0.0
+	var ke: Vector3 = g.me.global_position + Vector3(0, 0.11, -0.45)
+	ke.z = clampf(ke.z, 6.0, 9.5)
+	ke.x = clampf(ke.x, -36.0, -30.0)
+	var b = g.ball
+	var j: Vector3 = ke - b.global_position
+	j.y = 0
+	if j.length() > 8.0:
+		b.global_position = ke - j.normalized() * 8.0 + Vector3(0, 0.9, 0)
+		b.reset_physics_interpolation()
+		j = j.normalized() * 8.0
+	var t := maxf(0.35, j.length() / laju)
+	b.angular_velocity = Vector3.ZERO
+	b.linear_velocity = j / t * (1.0 + 0.5 * b.linear_damp * t) + Vector3(0, (ke.y - b.global_position.y + 4.9 * b.gravity_scale * t * t) / t, 0)
+
 func membidik() -> bool:
 	return jenis == "tembok" and g._ancang >= 0.0 and g.ball.holder == g.me
 

@@ -1,0 +1,42 @@
+name: Coba pasang di Android
+
+# Memasang APK yang sudah terbit di Android tiruan resmi, dari versi lama sampai terbaru.
+# Dibuat karena ada laporan "paket tidak valid" (30 Des 2026). Tidak mengubah rilis apa pun.
+on:
+  push:
+    branches: ["claude/**"]
+    paths: [".github/workflows/pasang.yml", "tools/uji/pasang_android.sh"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pasang-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pasang:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # Di bawah 30 tiruannya tidak bisa menjalankan program ARM, jadi di sana yang diuji hanya tanda tangannya
+        api: [24, 28, 29, 30, 31, 33, 34, 35, 36]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/uji
+      - name: Izinkan percepatan mesin
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Pasang dan catat hasilnya
+        run: bash tools/uji/pasang_android.sh ${{ matrix.api }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pasang-${{ matrix.api }}
+          path: hasil
+          retention-days: 7

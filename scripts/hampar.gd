@@ -825,7 +825,7 @@ func _tiga_sayap(b, t: Transform3D, w: float, dl: float, bawah: Color, nama: Str
 		h["padat"].append([t * Transform3D(Basis.IDENTITY, Vector3(s * 3.4, 2.1, dl * 0.5 - 0.4)), Vector3(0.5, 4.2, 0.5)])
 	p.benda(Lapangan.BESI, Vector3(7.6, 1.0, 0.14), Vector3(0, 4.0, dl * 0.5 - 0.4), bawah.darkened(0.25))
 	_bagian(b, p.hasil(), t, Color.WHITE, Color.WHITE, Color.WHITE)
-	h["tulisan"].append([nama, Transform3D(t.basis, t * Vector3(0, 4.0, dl * 0.5 - 0.31)), minf(0.52, 9.0 / maxf(1.0, nama.length())), Color("fff6e0"), Color(0, 0, 0, 0)])
+	h["tulisan"].append([nama, Transform3D(t.basis, t * Vector3(0, 4.0, dl * 0.5 - 0.31)), minf(0.52, 8.0 / maxf(1.0, nama.length())), Color("fff6e0"), Color(0, 0, 0, 0)])
 	if jenis != "pasar":
 		_tiang_bendera(b, t, Vector3(0, 0, -dl * 0.5 + TEBAL + 6.0))
 	h["bebas"] = true      # tubuhnya sudah dipasang per sayap, halamannya bisa dimasuki

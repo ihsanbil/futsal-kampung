@@ -130,6 +130,7 @@ Pemilik: "ketika bola melambung kebelakang, tiba tiba bolanya menggelinding dan 
 - [x] Gol hanya dihitung saat bola melewati garis dari dalam lapangan, di antara tiang dan di bawah mistar (`_cek_gol`, `_bola_lalu`)
 - [x] Uji `tests/keluar` (60 lambungan ke belakang gawang, 12 gol sungguhan, 4 bola meleset), ikut dijalankan sebelum APK dirakit
 - [x] Rilis 1.1.7 (kode 37) untuk Android dan Windows, izin pemilik 30 Des 2026
+- [x] Versi di bawah 1.1.7 wajib update untuk main online (permintaan pemilik). Diatur `web/server/unduhan.js`: tiap rilis naikkan `TEST` dan `CATATAN`; naikkan `WAJIB` hanya kalau versi lama harus dikunci. Isian panel dipakai kalau "Versi terbaru"-nya sudah sama atau lebih baru dari `TEST`
 
 ## Ranked SIAP dan pemain gacha masuk tim (29 Des 2026, dirilis di 1.1.6)
 Pemilik: "Mode ranked GK bisa di play, harusnya pemain 1 ada tombol ready dan pemain juga sama ada ready, langsung otomatis main. Lalu ketika gacha percuma dapat pemain bagus kalo pemain dan lainnya GK masuk tim saya/inventori".

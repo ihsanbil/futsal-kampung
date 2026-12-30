@@ -6,7 +6,7 @@ Futsal 3D 5 lawan 5 untuk HP dan tablet Android, sekarang juga di PC Windows. Mu
 
 | Versi | Untuk | Unduh |
 | --- | --- | --- |
-| Resmi 1.1.9 | Android dan Windows 10/11 | **[APK dan Windows](https://github.com/ihsanbil/futsal-kampung/releases/latest)** |
+| Resmi 1.2.0 | Android dan Windows 10/11 | **[APK dan Windows](https://github.com/ihsanbil/futsal-kampung/releases/latest)** |
 
 Web resmi: **[haqstudio.my.id](https://haqstudio.my.id)**
 
@@ -15,7 +15,8 @@ Dibuat oleh **Bilhaqtech**. TikTok, Instagram, YouTube: **@haqstudioid**
 ## Isi game
 
 - Lawan komputer, lawan teman satu layar pakai stik, atau berdua satu tim
-- Jelajah Kampung: jalan kaki atau naik sepeda di kampung terbuka, 30 misi cerita, dan bertemu pemain lain secara online
+- Jelajah Kampung dengan peta asli: cari kecamatanmu, unduh, lalu pulang ke sana. Baru Karawang, daerah lain menyusul
+- Jalan kaki, naik sepeda, angkot, atau ojol di kampung terbuka, 30 misi cerita, dan bertemu pemain lain secara online
 - Karier pemain: buat satu pemain, main hanya sebagai dia, dari cadangan tim RT sampai timnas
 - Mabar dua HP lewat WiFi atau hotspot, tanpa internet
 - Turnamen 5 piala dengan bagan, klasemen, dan target klub

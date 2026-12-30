@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { createTestHarness } from 'wrangler';
 import { BAWAAN, saring } from '../server/atur.js';
-import { CATATAN, TEST, WAJIB } from '../server/unduhan.js';
+import { CATATAN, KABAR_RILIS, TEST, WAJIB } from '../server/unduhan.js';
 
 const RUMAH = 'https://web.uji';
 const server = createTestHarness({ root: fileURLToPath(new URL('..', import.meta.url)), workers: [{ configPath: 'wrangler.jsonc' }] });
@@ -48,4 +48,13 @@ test('game selalu diberi tahu versi rilis sekarang, walau panel masih berisi ril
   assert.deepEqual(await kabar(), { terbaru: TEST, minimum: WAJIB, android: '', pc: '', catatan: CATATAN });
   await gudang.simpanAtur(saring({ update: { terbaru: '99.0.0', minimum: '1.1.3', catatan: 'Dari panel' } }).atur);
   assert.deepEqual(await kabar(), { terbaru: '99.0.0', minimum: '1.1.3', android: '', pc: '', catatan: 'Dari panel' });
+});
+
+test('pengumuman rilis lama diganti kabar rilis sekarang, pengumuman lain dibiarkan', async () => {
+  const kabar = async (p) => { await gudang.simpanAtur(saring({ pengumuman: { tampil: true, bentuk: 'modal', aksi: 'unduh', tombol: 'Unduh gratis', teks: 'Isi', ...p } }).atur);
+    return (await (await server.fetch(RUMAH + '/api/kabar', { headers: { 'cf-connecting-ip': '10.0.0.8' } })).json()).pengumuman; };
+  assert.deepEqual(await kabar({ judul: 'Versi resmi 1.1.3 sudah rilis' }), { tampil: true, bentuk: 'modal', ...KABAR_RILIS, aksi: 'unduh', tautan: '', tombol: 'Unduh gratis' });
+  assert.equal((await kabar({ judul: 'Versi resmi 1.1.3 sudah rilis', tampil: false })).tampil, false);
+  for (const judul of ['Bantu donasi', '', `Versi ${TEST} punyaku`, 'Versi 99.0.0']) assert.equal((await kabar({ judul })).teks, 'Isi', judul);
+  assert.deepEqual(saring({ pengumuman: { tampil: true, aksi: 'unduh', ...KABAR_RILIS } }).atur.pengumuman.teks, KABAR_RILIS.teks);
 });

@@ -38,6 +38,9 @@ export const banding = (a, b) => { const x = angka(a), y = angka(b); for (let i 
  * diarahkan ke versi lama. Begitu panel diisi untuk rilis ini, isian panel yang dipakai. */
 export const updateRilis = (u, { terbaru, minimum, catatan }) => (banding(u?.terbaru, terbaru) >= 0 ? u
   : { terbaru, minimum: banding(u?.minimum, minimum) > 0 ? u.minimum : minimum, android: '', pc: '', catatan });
+/** Pengumuman rilis yang judulnya menyebut versi lama diganti kabar rilis ini. Pengumuman lain (donasi,
+ * event, dan sebagainya) serta pilihan tampil atau tidaknya tetap milik panel. */
+export const umumRilis = (p, terbaru, kabar) => { const v = /\d+\.\d+\.\d+/.exec(p?.judul ?? '')?.[0]; return v && banding(v, terbaru) < 0 ? { ...p, ...kabar, aksi: 'unduh', tautan: '' } : p; };
 const satuDari = (v, daftar, asal) => (daftar.includes(v) ? v : asal);
 const ya = (v, asal) => (typeof v === 'boolean' ? v : asal);
 /** Kiriman panel bisa berbentuk apa saja; bagian yang bukan objek polos

@@ -95,6 +95,7 @@ var jurus := []              # yang sedang dipasang
 var klub := {}               # riwayat, rekor, piala: lihat klub.gd
 var bintang := {}            # "0".."29" -> bitmask 0b001..0b111, bit k = bintang syarat ke-k
 var legenda := {}            # karier satu pemain: lihat legenda.gd
+var jelajah := {}            # Jelajah Kampung: {"kali", "menang": {nama penantang: berapa kali}}
 var awal_selesai := false    # onboarding buat tim dan pemain sudah selesai
 var jalur_aktif := PATH      # berkas simpanan yang sedang dipakai (offline atau akun)
 var revisi := 0              # naik tiap simpan/muat berhasil; polling save online memakainya
@@ -627,7 +628,7 @@ func hasil_latihan(jenis: String, skor: int, sulit: int) -> Dictionary:
 func isi_simpan() -> Dictionary:
 	return {"versi": VERSI_FORMAT, "tim": tim, "koin": koin, "karier": karier, "misi": misi, "rekor": rekor,
 		"warna_terbuka": warna_terbuka, "tingkat_terbuka": tingkat_terbuka, "juara": juara,
-		"level": level, "xp": xp, "runtun": runtun, "jurus": jurus, "bintang": bintang, "klub": klub, "legenda": legenda, "awal": awal_selesai}
+		"level": level, "xp": xp, "runtun": runtun, "jurus": jurus, "bintang": bintang, "klub": klub, "legenda": legenda, "jelajah": jelajah, "awal": awal_selesai}
 
 ## Jalur simpanan satu akun. Username di-hash supaya nama tidak terbaca
 ## dari nama berkas dan tidak ada karakter aneh yang masuk jalur.
@@ -693,6 +694,7 @@ func _kosongkan() -> void:
 	klub = {}
 	bintang = {}
 	legenda = {}
+	jelajah = {}
 	awal_selesai = false
 
 ## Simpan lewat berkas sementara dan cadangan, lihat simpan_aman.gd.
@@ -1023,6 +1025,21 @@ func _rapikan_klub(k) -> Dictionary:
 		out.erase("inventori")
 	return out
 
+## Simpanan Jelajah Kampung; isi yang rusak dibuang, bukan menghentikan pemuatan.
+func _rapikan_jelajah(d) -> Dictionary:
+	if not d is Dictionary:
+		return {}
+	var o := {}
+	if typeof(d.get("kali")) in [TYPE_INT, TYPE_FLOAT]:
+		o["kali"] = clampi(int(d["kali"]), 0, 999999)
+	if d.get("menang") is Dictionary:
+		var m := {}
+		for n in d["menang"]:
+			if m.size() < 64 and typeof(d["menang"][n]) in [TYPE_INT, TYPE_FLOAT] and int(d["menang"][n]) > 0:
+				m[String(n).left(40)] = clampi(int(d["menang"][n]), 0, 999999)
+		o["menang"] = m
+	return o
+
 func _rapikan_legenda(x) -> Dictionary:
 	if not x is Dictionary or (x as Dictionary).is_empty():
 		return {}
@@ -1178,6 +1195,7 @@ func muat(path := "") -> bool:
 				jurus.append(j)
 	klub = _rapikan_klub(d.get("klub", {}))
 	legenda = _rapikan_legenda(d.get("legenda", {}))
+	jelajah = _rapikan_jelajah(d.get("jelajah", {}))
 	if not legenda.is_empty():
 		preload("res://scripts/legenda.gd").perbaiki()
 	bintang = {}

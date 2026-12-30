@@ -116,6 +116,8 @@ func _potong(mesh: ArrayMesh, nama: String, wajah: Array) -> Array:
 			var v0 := v.duplicate()
 			var n0 := nm.duplicate()
 			for w in range(0, wajah.size(), 2):
+				if wajah[w] in Rupa.BUKAN_GESERAN:
+					continue
 				var k := -1
 				for j in mesh.get_blend_shape_count():
 					if mesh.get_blend_shape_name(j) == wajah[w]:

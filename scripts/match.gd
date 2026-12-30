@@ -224,9 +224,10 @@ func _ready() -> void:
 	if mode == "oper":
 		clock = 60.0
 	Efek.enabled = true
-	if teams.size() > 0:
-		Lapangan.warna_rumah = teams[0]["jersey"]
-	Lapangan.build(self, Settings.quality, String(cfg.get("lapangan", "arena")))
+	if not cfg.has("dunia"):      # tantangan di Jelajah Kampung: lapangannya sudah berdiri
+		if teams.size() > 0:
+			Lapangan.warna_rumah = teams[0]["jersey"]
+		Lapangan.build(self, Settings.quality, String(cfg.get("lapangan", "arena")))
 	Suara.gema(String(cfg.get("lapangan", "arena")) in ["gor", "arena"])
 	Pemain.Rupa.cermin = Settings.pantulan and (Settings.pc or Settings.grafis >= 2) and not Lapangan.Medan.aktif
 	tree_exiting.connect(func() -> void: Pemain.Rupa.cermin = false)      # menu memakai lantainya sendiri

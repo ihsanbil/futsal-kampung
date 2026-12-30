@@ -12,6 +12,8 @@ uniform float nada = 0.4;        // 0 terang, 1 gelap
 uniform vec3 rona : source_color = vec3(1.0);
 uniform float keringat = 0.35;
 uniform sampler2D jambang : filter_linear_mipmap;
+uniform sampler2D alis : filter_linear_mipmap;
+uniform float tebal = 0.0;              // lebatnya alis di atas alis yang ada di foto kulit
 uniform vec3 bulu = vec3(0.0);          // tebal kumis, jenggot, cambang
 uniform vec3 warna_bulu : source_color = vec3(0.05, 0.04, 0.035);
 
@@ -28,6 +30,7 @@ void fragment() {
 	float t = dot(c, vec3(0.3, 0.6, 0.1));
 	c = mix(vec3(t), c, 0.92);
 	float jb = clamp(dot(texture(jambang, UV).rgb, bulu), 0.0, 1.0);
+	jb = max(jb, texture(alis, UV).r * tebal);
 	c = mix(c, lurus(warna_bulu) * 0.8, jb);
 	ALBEDO = c;
 	NORMAL_MAP = texture(pori, UV).rgb;

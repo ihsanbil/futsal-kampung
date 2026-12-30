@@ -56,7 +56,9 @@ func _kartu_utama() -> void:
 	var kanan := TEPI + 330.0 + j
 	var ber := Jalan.berikut()
 	var wil: int = ber[0] if not ber.is_empty() else 4
-	_kartu(Rect2(TEPI, y, 330, tb * 2.0 + j), {"judul": [Bahasa.t("Main cepat")], "sub": "Lawan komputer atau teman", "besar": true, "miring": 10.0}, app.buka_vs)
+	_kartu(Rect2(TEPI, y, 330, tb), {"judul": [Bahasa.t("Main cepat")], "sub": "Lawan komputer atau teman", "ikon": "main", "miring": 10.0, "panas": true}, app.buka_vs)
+	_kartu(Rect2(TEPI, y + tb + j, 330, tb), {"judul": [Bahasa.t("Jelajah Kampung")], "sub": "Jalan sore, cari lawan", "ikon": "rumah", "miring": 10.0,
+		"pita": "BARU" if Data.jelajah.is_empty() else "", "pita_warna": UI.DAUN}, app.buka_jelajah)
 	_kartu(Rect2(kanan, y, 312, tb), {"judul": [Bahasa.t("Perjalanan")], "sub": Jalan.nama_berikut(), "gambar": load(G % ("piala%d" % mini(wil, 4))), "miring": 10.0,
 		"isi_batang": Jalan.persen(), "ukuran_gambar": 86.0}, app.show_screen.bind("jalan"))
 	_karier(Rect2(kanan, y + tb + j, 312, tb))

@@ -1356,6 +1356,32 @@ func start_match(cfg: Dictionary) -> void:
 			m._layer.visible = true
 			m.buka_suara())
 
+## Jelajah Kampung menempati tempat laga: menu dibongkar, dan tombol kembali HP membuka jedanya.
+func buka_jelajah() -> void:
+	if not Data.awal_selesai:
+		show_screen("mulai")
+		toast("Buat tim dan pemainmu dulu, sesudah itu langsung main.")
+		return
+	_last_cfg = {}
+	Chat.bilah_tampil(false)
+	if _layer != null:
+		_layer.queue_free()
+		_layer = null
+		_screen = null
+		_toast = null
+	_buka_lapangan(false)
+	if _panggung != null:
+		_panggung.queue_free()
+		_panggung = null
+		_bg_model = null
+		_bg_bola = null
+	if _match != null:
+		_match.queue_free()
+	var j = preload("res://scripts/jelajah.gd").new()
+	j.keluar.connect(_on_keluar)
+	add_child(j)
+	_match = j
+
 func _on_keluar(tujuan: String) -> void:
 	if _last_cfg.has("kursi") and _match != null and (_match._ended or tujuan == "ulang"):
 		# sesudah 2 lawan 2 semua kembali ke ruang yang sama dan bisa main lagi

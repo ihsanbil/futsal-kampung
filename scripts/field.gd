@@ -282,6 +282,12 @@ static func set_hemat_penonton(hemat: bool) -> void:
 	_hemat_penonton = hemat
 	atur_penonton()
 
+## Selama jalan-jalan lapangannya sepi; penonton datang saat laga dimulai.
+static func tampil_penonton(ya: bool) -> void:
+	for mi in _penonton_mm:
+		if is_instance_valid(mi):
+			mi.visible = ya
+
 static func atur_penonton() -> void:
 	var gerak := 0.0 if _hemat_penonton or Settings.quality == 0 else 1.0
 	for wm in _warga_mat:
@@ -310,7 +316,7 @@ static func jumlah_penonton() -> Array:
 	return [tampak, total]
 
 # ------------------------------------------------------------------ bangun
-static func build(root: Node3D, light_quality := 1, venue := "arena") -> void:
+static func build(root: Node3D, light_quality := 1, venue := "arena", jalan := false) -> void:
 	var malam := venue == "gang_malam"
 	if malam:
 		venue = "gang"
@@ -336,7 +342,7 @@ static func build(root: Node3D, light_quality := 1, venue := "arena") -> void:
 		_goal(arena, s, venue == "gang")
 	match venue:
 		"gang":
-			_kampung(arena, light_quality, malam)
+			_kampung(arena, light_quality, malam, jalan)
 		"gor":
 			_gor(arena, light_quality)
 		_:
@@ -563,8 +569,8 @@ static var warna_rumah := Color("c8102e")
 const BAJU := [Color("8f2b2c"), Color("c9a24a"), Color("35597f"), Color("3f6b4a"), Color("d9d3c6"), Color("9c5a34"), Color("6b4a72"), Color("4b8078"), Color("3b3f45"), Color("b98a8f"), Color("20242c"), Color("a9a59b")]
 
 ## tempat: daftar [posisi, arah hadap y]. Kursi yang kosong diacak supaya tidak seperti cetakan.
-## rompi: petugas lapangan, semua memakai warna itu.
-static func _warga(parent: Node, tempat: Array, q: int, benih := 5, duduk := false, rompi := []) -> void:
+## rompi: petugas lapangan, semua memakai warna itu. anak: berapa bagian yang anak-anak (gambar mereka tiga kolom terakhir, tools/foto_warga.gd).
+static func _warga(parent: Node, tempat: Array, q: int, benih := 5, duduk := false, rompi := [], anak := 0.07) -> void:
 	if _warga_mat.is_empty():
 		for i in 2:
 			var wm := ShaderMaterial.new()
@@ -602,7 +608,9 @@ static func _warga(parent: Node, tempat: Array, q: int, benih := 5, duduk := fal
 	mm.mesh = st.commit()
 	mm.instance_count = isi.size()
 	for i in isi.size():
-		var s := rng.randf_range(0.93, 1.05) * (0.74 if rompi.is_empty() and rng.randf() < 0.07 else 1.0)
+		var bocah := rompi.is_empty() and rng.randf() < anak
+		var s := rng.randf_range(0.93, 1.05)
+		var siapa := (float(rng.randi_range(13, 15) if bocah else rng.randi_range(0, 12)) + 0.5) / 16.0
 		var p: Vector3 = isi[i][0] + Vector3(rng.randf_range(-0.09, 0.09), 0, rng.randf_range(-0.05, 0.05))
 		mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3(s, s, s)), p))
 		var baju: Color = BAJU[rng.randi_range(0, BAJU.size() - 1)].lerp(Color("c9c9c9"), rng.randf_range(0.0, 0.25))
@@ -611,7 +619,7 @@ static func _warga(parent: Node, tempat: Array, q: int, benih := 5, duduk := fal
 		elif rng.randf() < (0.16 if Medan.aktif else 0.28):
 			baju = warna_rumah.lerp(Color("4a464a"), rng.randf_range(0.0, 0.3))
 		mm.set_instance_color(i, baju.srgb_to_linear())
-		mm.set_instance_custom_data(i, Color(rng.randf(), 0.0 if not rompi.is_empty() else rng.randf(), rng.randf_range(0.7, 1.0), rng.randf()))
+		mm.set_instance_custom_data(i, Color(siapa, 0.0 if not rompi.is_empty() else rng.randf(), rng.randf_range(0.7, 1.0), rng.randf()))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.material_override = _warga_mat[int(duduk)]
@@ -919,7 +927,8 @@ static func _warung(tk: Tukang, nyala: Tukang, x: float, z: float) -> void:
 	for s in [-1.2, 1.2]:
 		tk.benda(KAYU, Vector3(0.08, 0.46, 0.3), Vector3(x + s, 0.23, z + 2.1), Color("6b4226"))
 
-static func _kampung(parent: Node, q: int, malam := false) -> void:
+## jalan: Jelajah Kampung membuka gang di pojok kiri lapangan (kampung.gd), jadi rumah ketiga dan pagarnya bergeser.
+static func _kampung(parent: Node, q: int, malam := false, jalan := false) -> void:
 	var tk := Tukang.new()
 	var nyala := Tukang.new()
 	_daun = Tukang.new()
@@ -949,7 +958,7 @@ static func _kampung(parent: Node, q: int, malam := false) -> void:
 			x += w
 		# rumah di belakang gawang
 		for k in 3:
-			var z := -10.0 + k * 9.5
+			var z := 13.2 if jalan and s < 0.0 and k == 2 else -10.0 + k * 9.5
 			tk.kotak(Vector3(5.4, 3.1, 7.0), Vector3(s * (HX + 13.0), 1.55, z), tembok[(k * 2 + (1 if s > 0 else 0)) % 6])
 			tk.kotak(Vector3(5.5, 0.5, 7.1), Vector3(s * (HX + 13.0), 0.25, z), Color("6d6455"))
 			tk.atap(Vector3(s * (HX + 13.0), 3.05, z), 6.6, 8.6, 1.9, genteng[k % 4])
@@ -986,7 +995,11 @@ static func _kampung(parent: Node, q: int, malam := false) -> void:
 		_pagar_bambu(tk, Vector3(it[0], 0, -(HZ + 2.5)), Vector3(it[1], 0, -(HZ + 2.5)), int(it[0]))
 	for s in [-1.0, 1.0]:
 		_pagar_bambu(tk, Vector3(s * (HX + 4.4), 0, -11.4), Vector3(s * (HX + 4.4), 0, -3.4), 7)
-		_pagar_bambu(tk, Vector3(s * (HX + 4.4), 0, 3.4), Vector3(s * (HX + 4.4), 0, 11.4), 9)
+		if jalan and s < 0.0:
+			_pagar_bambu(tk, Vector3(-HX - 4.4, 0, -3.4), Vector3(-HX - 4.4, 0, 5.0), 11)
+			_pagar_bambu(tk, Vector3(-HX - 4.4, 0, 9.0), Vector3(-HX - 4.4, 0, 12.4), 9)
+		else:
+			_pagar_bambu(tk, Vector3(s * (HX + 4.4), 0, 3.4), Vector3(s * (HX + 4.4), 0, 11.4), 9)
 		# kawat harmonika berkarat penahan bola, diikat ke tiang bambu
 		for z in [-6.0, -3.0, 0.0, 3.0, 6.0]:
 			var kaki := Vector3(s * (HX + 3.8), 0, z)
@@ -1045,6 +1058,7 @@ static func _kampung(parent: Node, q: int, malam := false) -> void:
 	# warga: bergerombol di balik pagar, di pos ronda, di depan warung, dan anak-anak di bangku plastik
 	var berdiri := []
 	var duduk := []
+	var bangku := []
 	for it in [[-21.6, -13.4, 0.62], [-10.4, -4.8, 0.66], [12.6, 21.4, 0.6]]:
 		berdiri.append_array(_barisan(it[0], it[1], 0.0, -(HZ + 3.1), it[2]))
 		if q > 0:
@@ -1056,19 +1070,20 @@ static func _kampung(parent: Node, q: int, malam := false) -> void:
 	for i in 6:
 		var p := Vector3(-3.6 + i * 1.05, 0, -(HZ + 2.7))
 		_bangku_plastik(tk, p, [Color("b8322c"), Color("2c8a78"), Color("2f62a8")][i % 3])
-		duduk.append([p + Vector3(0, 0.0, 0.1), 0.0])
+		bangku.append([p + Vector3(0, 0.0, 0.1), 0.0])
 	for s in [-1.0, 1.0]:
 		berdiri.append_array(_barisan_sisi(-11.0, -3.8, 0.0, s * (HX + 5.0), 0.8))
-		berdiri.append_array(_barisan_sisi(3.8, 11.0, 0.0, s * (HX + 5.0), 0.8))
+		berdiri.append_array(_barisan_sisi(9.4 if jalan and s < 0.0 else 3.8, 11.0, 0.0, s * (HX + 5.0), 0.8))
 	_jadi_daun(parent, _daun, G_DAUN)
 	_jadi_daun(parent, _pelepah, G_PELEPAH)
 	if malam:
 		_tiang_sorot(parent, tk, nyala, q)
 	else:
 		_berkas_sore(parent, q)
-	_warga(parent, berdiri, q, 5, false)
+	_warga(parent, berdiri, q, 5, false, [], 0.16)
 	_warga(parent, duduk, 1, 8, true)
-	_warga(sisi, _barisan(-20.5, 20.5, 0.0, HZ + 3.3, 0.8), q, 6, false)
+	_warga(parent, bangku, 1, 9, true, [], 0.8)
+	_warga(sisi, _barisan(-20.5, 20.5, 0.0, HZ + 3.3, 0.8), q, 6, false, [], 0.16)
 	_membayang(tk.jadi(parent))
 	_membayang(tk2.jadi(sisi))
 	nyala.jadi(parent, true)

@@ -132,6 +132,20 @@ MORF["mancung"] = 1.15 * wajah(dua(("nose/nose-scale-depth", "incr", "decr"), ("
 MORF["bibir"] = 1.4 * wajah(dua(("mouth/mouth-upperlip-volume", "incr", "decr"), ("mouth/mouth-lowerlip-volume", "incr", "decr"), ("mouth/mouth-scale-horiz", "incr", "decr")))
 ta = hl(.012, .022, dm) * hl(eL[1] + .004, eL[1] + .014, B[:, 1]) * (1 - hl(eL[1] + .045, eL[1] + .07, B[:, 1])) * hl(eL[2] - .05, eL[2] - .02, B[:, 2])
 MORF["alis"] = .8 * dua(("eyebrows/eyebrows-trans", "forward", "backward"), ("eyebrows/eyebrows-trans", "down", "up"), ("eyebrows/eyebrows-angle", "down", "up")) * ta[:, None]
+# mata, telinga, dan panjang hidung: yang membuat orang langsung dikenali beda. Bola matanya tetap, hanya kelopaknya yang bergerak
+kelopak = 1 - hl(.024, .040, dm)
+MORF["mata"] = 1.25 * dua(*lr("eyes/*-eye-height1", "incr", "decr"), *lr("eyes/*-eye-height2", "incr", "decr"), *lr("eyes/*-eye-height3", "incr", "decr")) * kelopak[:, None]
+MORF["sudut"] = 1.3 * dua(*lr("eyes/*-eye-corner2", "up", "down"), *lr("eyes/*-eye-corner1", "down", "up"), *lr("eyes/*-eye-eyefold-angle", "up", "down")) * kelopak[:, None]
+MORF["lipat"] = 1.2 * dua(*lr("eyes/*-eye-eyefold", "concave", "convex"), *lr("eyes/*-eye-epicanthus", "out", "in"), *lr("eyes/*-eye-bag", "incr", "decr")) * kelopak[:, None]
+MORF["panjang"] = .6 * wajah(dua(("nose/nose-scale-vert", "incr", "decr"), ("nose/nose-point", "down", "up"), ("nose/nose-base", "down", "up")))
+MORF["telinga"] = 1.1 * dua(*lr("ears/*-ear-wing", "incr", "decr"), *lr("ears/*-ear-scale", "incr", "decr"))
+# umur dan jenis kelamin: muka utuh dari badan MakeHuman lain, disamakan dulu letak dan jarak matanya
+def orang(jenis, umur): return P0 + target(MD + "universal-%s-%s-averagemuscle-averageweight" % (jenis, umur)) + sum(a_ * target(MD + "%s-%s-%s" % (r, jenis, umur)) for r, a_ in (("asian", .6), ("caucasian", .25), ("african", .15)))
+def tengah_mata(X): a_, b_ = (X[meta["joints"]["eye.%s____head" % q]].mean(0) for q in "LR"); return (a_ + b_) / 2, np.linalg.norm(a_ - b_)
+muka_utuh = hl(.013, .028, dm) * (1 - hl(eL[1] + .035, eL[1] + .068, B[:, 1])) * hl(eL[2] - .085, eL[2] - .045, B[:, 2]) * hl(eL[1] - .165, eL[1] - .125, B[:, 1])
+def lain(jenis, umur):
+    A_, C_ = orang("male", "young"), orang(jenis, umur); (ca, ja_), (cc, jc) = tengah_mata(A_), tengah_mata(C_); return ((C_ - cc) * ja_ / jc + ca - A_) * muka_utuh[:, None]
+MORF["anak"] = lain("male", "child"); MORF["perempuan"] = lain("female", "young"); MORF["tua"] = lain("male", "old") + .8 * dua(("head/head-age", "incr", "decr")) * muka_utuh[:, None]
 MORF = {k: v * K for k, v in MORF.items()}
 IBM_DASAR = IBM.copy()
 
@@ -786,6 +800,8 @@ dagu_ = (1 - hl(bawah - .009, bawah - .002, y)) * (1 - hl(.020, .034, ax)) * bwh
 jb = np.dstack([kumis, dagu_, samping * hl(.022, .036, ax)]) * (muka_ * (1 - bib))[..., None]
 rg = np.random.default_rng(7).normal(size=(L_, L_)); helai_ = nd.gaussian_filter(rg, (2.6, .55)); helai_ = np.clip(.5 + .30 * helai_ / helai_.std(), 0, 1); jb = np.stack([nd.gaussian_filter(jb[..., i], 1.6) for i in range(3)], -1)
 jb = np.clip(jb * (.62 + .62 * helai_[..., None]), 0, 1); Image.fromarray((jb * 255).astype("u1")).resize((1024, 1024), Image.LANCZOS).save(T_ + "jambang.png")
+# alis.png: alis yang lebih lebat, ditebalkan di atas alis pada foto kulitnya
+al = nd.gaussian_filter(np.maximum(nd.grey_dilation(aa[..., 0], size=(9, 5)) * (.35 + .9 * helai_), aa[..., 0]), 1.2); Image.fromarray((np.clip(al, 0, 1) * 255).astype("u1")).resize((1024, 1024), Image.LANCZOS).save(T_ + "alis.png")
 # foto kulit aslinya bertungkai lebih gelap daripada lengan; disamakan supaya paha tidak tampak seperti memakai stoking
 def daerah(k): return raster(hasil[k], hasil[k]["P"][:, :1])[1]
 d_lengan = daerah("lengan"); d_kaki = daerah("paha") | daerah("betis") | daerah("telapak")

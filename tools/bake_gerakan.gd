@@ -63,8 +63,10 @@ func _init() -> void:
 	CALF = rest["calf_l"].origin.distance_to(rest["foot_l"].origin)
 	_rentangkan()
 	var rekaman: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/rekaman.json"))
-	var lib := AnimationLibrary.new()
-	for c in _klip() + _klip_gaya() + _klip_laga() + [{"nama": "joging", "ulang": true}, {"nama": "rem_ka"}, {"nama": "rem_ki"}]:
+	# TAMBAH=1: hanya klip Jelajah Kampung yang dihitung lalu dimasukkan ke berkas yang ada, klip laga tidak disentuh
+	var tambah := OS.get_environment("TAMBAH") != ""
+	var lib: AnimationLibrary = load(OUT) if tambah else AnimationLibrary.new()
+	for c in _klip_jelajah() if tambah else _klip() + _klip_gaya() + _klip_laga() + _klip_jelajah() + [{"nama": "joging", "ulang": true}, {"nama": "rem_ka"}, {"nama": "rem_ki"}]:
 		if REKAM.has(c["nama"]):
 			c = REKAM[c["nama"]].merged({"nama": c["nama"], "ulang": c.get("ulang", false)})
 			var isi: Array = rekaman[c["dari"]]["bingkai"]
@@ -89,8 +91,11 @@ func _init() -> void:
 			c["lantai"] = dasar - rest["ball_l"].origin.y
 			if c["ulang"] and c["durasi"] < 1.0:
 				_laju_tapak(c)
+		if lib.has_animation(c["nama"]):
+			lib.remove_animation(c["nama"])
 		lib.add_animation(c["nama"], _bake(c))
-	lib.add_animation("bebas", _bake_bebas())
+	if not tambah:
+		lib.add_animation("bebas", _bake_bebas())
 	# titik kena bola, untuk LINTAS di player.gd
 	for u in [["angkat", 0.36], ["juggling", 0.0], ["juggling", 0.6], ["juggling", 1.2], ["juggling", 1.95], ["salto", 0.625], ["pelangi", 0.27], ["pelangi", 0.4]]:
 		for c in _klip():
@@ -1807,6 +1812,70 @@ static func _samba(t: float) -> Dictionary:
 		"L_x": 0.13 - 0.05 * maxf(0.0, -a), "L_z": -0.2 * maxf(0.0, -a) + 0.06, "L_p": 34.0 * maxf(0.0, -a), "L_y": 0.03 * maxf(0.0, -cos(TAU * t)),
 		"R_x": -0.13 + 0.05 * maxf(0.0, a), "R_z": -0.2 * maxf(0.0, a) + 0.06, "R_p": 34.0 * maxf(0.0, a), "R_y": 0.03 * maxf(0.0, cos(TAU * t)),
 		"l_h": 30.0 + 34.0 * a, "r_h": 30.0 - 34.0 * a, "l_a": 54.0, "r_a": 54.0, "l_e": 74.0, "r_e": 74.0, "l_t": 0.0, "r_t": 0.0})
+
+## Jelajah Kampung: berkelahi dengan preman, dan mengambil bola dari tas. Kaki kiri di depan, kepalan melindungi muka.
+const KUDA := {"py": -0.13, "pp": 7.0, "sp": 9.0, "pw": -26.0, "sw": -4.0, "hw": 26.0, "hp": -2.0, "L_x": 0.12, "L_z": 0.2, "L_w": 2.0, "R_x": -0.16, "R_z": -0.2, "R_w": 34.0, "R_p": 12.0,
+	"l_h": 66.0, "l_a": 14.0, "l_e": 112.0, "l_t": 18.0, "r_h": 58.0, "r_a": 16.0, "r_e": 126.0, "r_t": 22.0}
+
+static func _siap_pukul(t: float) -> Dictionary:
+	var a := sin(TAU * t)
+	var d := 0.5 - 0.5 * cos(TAU * t * 2.0)
+	var k := KUDA.duplicate()
+	for it in [["py", 0.03 * d], ["pr", 2.0 * a], ["sw", 3.0 * a], ["l_h", 5.0 * a], ["r_h", -4.0 * a], ["l_e", -8.0 * d], ["r_e", -5.0 * d], ["R_p", 6.0 * d], ["L_p", 5.0 * d]]:
+		k[it[0]] = float(k.get(it[0], 0.0)) + it[1]
+	return _isi(k)
+
+static func _tangkis(t: float) -> Dictionary:
+	var a := sin(TAU * t)
+	return _isi(KUDA.merged({"py": -0.2 + 0.012 * a, "pp": 10.0, "sp": 20.0, "hp": 6.0, "pw": -12.0, "hw": 12.0, "l_h": 104.0 + 2.0 * a, "l_a": 4.0, "l_e": 138.0, "l_t": 30.0, "r_h": 104.0 - 2.0 * a, "r_a": 4.0, "r_e": 138.0, "r_t": 30.0}, true))
+
+## Terduduk di tanah, kepala berputar-putar.
+static func _pusing(t: float) -> Dictionary:
+	return _isi(DUDUK.merged({"hr": 12.0 * sin(TAU * t), "hp": 10.0 + 9.0 * cos(TAU * t), "hw": 8.0 * sin(TAU * t + 0.6), "sr": 3.0 * sin(TAU * t)}, true))
+
+const DUDUK := {"pp": -22.0, "sp": 22.0, "L_h": 84.0, "L_a": 16.0, "L_k": 62.0, "L_f": 6.0, "R_h": 72.0, "R_a": 20.0, "R_k": 34.0, "R_f": 10.0,
+	"l_h": -30.0, "l_a": 26.0, "l_e": 10.0, "r_h": -34.0, "r_a": 30.0, "r_e": 14.0, "hp": 14.0, "air": 0.0}
+
+static func _klip_jelajah() -> Array:
+	var kuda := KUDA
+	return [
+		{"nama": "siap_pukul", "durasi": 1.2, "ulang": true, "fungsi": _siap_pukul},
+		{"nama": "tangkis", "durasi": 0.8, "ulang": true, "fungsi": _tangkis},
+		# pukulan lurus tangan depan, lalu silang tangan belakang dengan pinggang ikut berputar
+		{"nama": "jab", "durasi": 0.42, "kunci": _kunci([
+			[0.0, {}], [0.07, {"pw": -34.0, "l_h": 58.0, "l_e": 124.0, "py": -0.15}],
+			[0.15, {"pw": -8.0, "sw": 10.0, "hw": 8.0, "pz": 0.08, "py": -0.13, "sp": 12.0, "l_h": 90.0, "l_a": 2.0, "l_e": 6.0, "l_t": 0.0, "L_z": 0.28}],
+			[0.24, {"l_e": 60.0, "l_h": 78.0}], [0.42, kuda]], kuda)},
+		{"nama": "silang", "durasi": 0.58, "kunci": _kunci([
+			[0.0, {}], [0.12, {"pw": -46.0, "sw": -14.0, "hw": 48.0, "py": -0.19, "r_h": 40.0, "r_a": 26.0, "r_e": 134.0, "R_p": 4.0}],
+			[0.24, {"pw": 26.0, "sw": 18.0, "hw": -30.0, "pz": 0.13, "py": -0.14, "sp": 16.0, "pp": 10.0, "r_h": 92.0, "r_a": 0.0, "r_e": 5.0, "r_t": 0.0, "l_h": 50.0, "l_e": 128.0, "R_p": 44.0, "R_w": 4.0, "L_z": 0.3}],
+			[0.36, {"pw": 18.0, "r_e": 56.0, "r_h": 74.0}], [0.58, kuda]], kuda)},
+		# tendangan lurus ke perut
+		{"nama": "dorong_kaki", "durasi": 0.8, "kunci": _kunci([
+			[0.0, {}], [0.14, {"py": -0.1, "pp": 2.0, "R_x": -0.1, "R_y": 0.52, "R_z": 0.16, "R_p": -8.0, "R_w": 8.0, "pw": -4.0, "hw": 4.0, "l_h": 40.0, "l_a": 34.0, "l_e": 96.0, "r_h": 10.0, "r_a": 34.0, "r_e": 80.0}],
+			[0.3, {"py": -0.07, "pz": 0.1, "pp": -20.0, "sp": 2.0, "hp": 12.0, "R_y": 0.74, "R_z": 0.86, "R_p": -14.0, "l_h": 24.0, "l_a": 48.0, "l_e": 60.0, "r_h": -26.0, "r_a": 40.0, "r_e": 40.0}],
+			[0.42, {"R_y": 0.56, "R_z": 0.42, "pp": -8.0}], [0.6, {"R_y": 0.06, "R_z": 0.02, "pp": 6.0, "sp": 10.0, "hp": 0.0}], [0.8, kuda]], kuda)},
+		# kena pukul: kepala tersentak, badan mundur setengah langkah
+		{"nama": "kena", "durasi": 0.5, "kunci": _kunci([
+			[0.0, {}], [0.07, {"pp": -8.0, "sp": -10.0, "hp": -26.0, "hw": 40.0, "hr": 14.0, "pz": -0.06, "l_h": 40.0, "r_h": 36.0, "l_a": 34.0, "r_a": 36.0, "l_e": 80.0, "r_e": 84.0}],
+			[0.2, {"pp": -4.0, "sp": 4.0, "hp": -6.0, "R_z": -0.34, "py": -0.17}], [0.5, kuda]], kuda)},
+		# tangkisan yang kena: badan terdorong tapi kepalan tetap di depan muka
+		{"nama": "tahan", "durasi": 0.36, "kunci": _kunci([
+			[0.0, {}], [0.06, {"pp": 0.0, "sp": 12.0, "pz": -0.07, "py": -0.24}], [0.36, {"pp": 10.0, "sp": 20.0, "pz": 0.0, "py": -0.2}]],
+			KUDA.merged({"py": -0.2, "pp": 10.0, "sp": 20.0, "hp": 6.0, "pw": -12.0, "hw": 12.0, "l_h": 104.0, "l_a": 4.0, "l_e": 138.0, "l_t": 30.0, "r_h": 104.0, "r_a": 4.0, "r_e": 138.0, "r_t": 30.0}, true))},
+		# kalah: terhuyung lalu terduduk
+		{"nama": "roboh", "durasi": 1.1, "fk": true, "kunci": _kunci([
+			[0.0, {"pp": -6.0, "sp": -8.0, "hp": -24.0, "L_h": 24.0, "L_k": 26.0, "R_h": -12.0, "R_k": 24.0, "l_h": 50.0, "l_a": 50.0, "l_e": 50.0, "r_h": 40.0, "r_a": 56.0, "r_e": 40.0}],
+			[0.24, {"pp": -16.0, "sp": -4.0, "L_h": 46.0, "L_k": 60.0, "R_h": 26.0, "R_k": 74.0, "l_h": 70.0, "l_a": 64.0, "r_h": 64.0, "r_a": 66.0}],
+			[0.52, DUDUK.merged({"pp": -34.0, "sp": 10.0, "hp": -10.0, "L_h": 96.0, "R_h": 88.0, "l_h": -10.0, "r_h": -14.0}, true)], [0.72, DUDUK.merged({"hp": 24.0, "sp": 28.0}, true)], [1.1, DUDUK]])},
+		{"nama": "pusing", "durasi": 1.8, "ulang": true, "fk": true, "fungsi": _pusing},
+		# tangan kanan meraih tas lewat bahu, bola dijatuhkan ke depan kaki
+		{"nama": "ambil_tas", "durasi": 0.95, "kunci": _kunci([
+			[0.0, {}], [0.24, {"sw": -14.0, "pw": -8.0, "hw": -24.0, "hp": 6.0, "sr": -4.0, "r_h": 158.0, "r_a": 34.0, "r_e": 138.0, "r_t": 20.0, "l_h": 30.0, "l_a": 10.0, "l_e": 78.0}],
+			[0.4, {"r_e": 142.0, "r_h": 150.0, "sp": 2.0}],
+			[0.62, {"sw": 8.0, "pw": 4.0, "hw": 0.0, "hp": 14.0, "sp": 16.0, "sr": 0.0, "py": -0.09, "r_h": 62.0, "r_a": 6.0, "r_e": 30.0, "l_h": 12.0, "l_e": 30.0}],
+			[0.95, {"sw": 0.0, "pw": 0.0, "hp": 0.0, "sp": 6.0, "py": -0.05, "r_h": 8.0, "r_a": 14.0, "r_e": 25.0, "r_t": 10.0, "l_h": 8.0, "l_a": 14.0, "l_e": 25.0}]])},
+	]
 
 func _klip() -> Array:
 	return [

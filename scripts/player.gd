@@ -67,6 +67,9 @@ var role := 0
 var wasit := false         # bukan pemain: lihat wasit.gd
 var keluar := false        # kena kartu merah, sedang tidak ikut main: lihat kartu.gd
 var tatap = null           # Vector3: menatap titik ini, bukan bola
+var raut := ""             # raut muka yang ditentukan dari luar (orang yang sedang bicara)
+var batas := Vector2(21.5, 11.2)      # sejauh apa boleh melangkah; di Jelajah Kampung yang menahan tembok, bukan garis ini
+var ukuran := 1.0          # anak-anak: badan lebih kecil, langkahnya lebih pendek
 var number := 10
 var nama := ""
 var selebrasi := ""        # pilihan di Tim saya; kosong berarti acak
@@ -187,9 +190,6 @@ static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
 			var b := sk.find_bone(a.track_get_path(t).get_concatenated_subnames())
 			if b >= 0:
 				sk.set_bone_pose_rotation(b, a.track_get_key_value(t, 0))
-	# kepala sedikit lebih besar supaya terbaca dari kamera jauh
-	for it in [["Head", 1.06]]:
-		sk.set_bone_pose_scale(sk.find_bone(it[0]), Vector3.ONE * float(it[1]))
 	(root as Node3D).scale = Vector3.ONE * (0.97 + 0.015 * float((benih * 7) % 5))
 
 ## Pasang gerakan pada model untuk dipakai di menu: putar satu klip berulang.
@@ -865,8 +865,8 @@ func _physics_process(dt: float) -> void:
 	move_and_slide()
 	var p := global_position
 	p.y = 0
-	p.x = clampf(p.x, -21.5, 21.5)
-	p.z = clampf(p.z, -11.2, 11.2)
+	p.x = clampf(p.x, -batas.x, batas.x)
+	p.z = clampf(p.z, -batas.y, batas.y)
 	global_position = p
 	hadap = null
 	_condong(dt, (v - v0) / maxf(dt, 0.001))
@@ -963,8 +963,8 @@ func maju_fase(dt: float) -> void:
 		Suara.main("decit", randf_range(0.55, 0.85) if Suara.dalam_gedung else randf_range(0.2, 0.35), randf_range(0.92, 1.1), global_position)
 		_decit_t = 0.45
 	_vel_lalu = velocity
-	var vb := Vector2(velocity.dot(kiri()), velocity.dot(facing))
-	var niat := Vector2(_niat.dot(kiri()), _niat.dot(facing))
+	var vb := Vector2(velocity.dot(kiri()), velocity.dot(facing)) / ukuran
+	var niat := Vector2(_niat.dot(kiri()), _niat.dot(facing)) / ukuran
 	var yaw := facing.signed_angle_to(_niat_arah, Vector3.UP) if _niat_arah.length() > 0.1 else 0.0
 	if padan.langkah(dt, vb, niat, yaw, _yaw_rate, _hadap_ada and tegang > 0.45, rotation.y) and lembut != null:
 		lembut.picu(11.0)
@@ -1148,6 +1148,8 @@ func titik_pegang() -> Vector3:
 
 ## Raut muka menurut apa yang sedang dialami.
 func _raut(s: float) -> String:
+	if raut != "":
+		return raut
 	if wasit:
 		return "fokus" if tatap != null else "biasa"
 	if game.celebrate_p == self:

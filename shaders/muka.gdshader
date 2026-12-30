@@ -37,7 +37,9 @@ void fragment() {
 	c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.92);
 	vec4 b = texture(bulu_muka, UV);
 	vec4 a = texture(alis, UV);
-	vec3 h = b.rgb * bulu;      // yang bertumpuk tidak dijumlah, supaya tidak ada garis gelap di dagu
+	// Cukuran tipis memudar di tepinya (diambil dari gambar yang sama, versi buram); kumis dan jenggot tebal tetap tegas.
+	vec3 pudar = mix(smoothstep(vec3(0.30), vec3(0.95), textureLod(bulu_muka, UV, 5.5).rgb), vec3(1.0), smoothstep(vec3(0.45), vec3(0.75), bulu));
+	vec3 h = b.rgb * bulu * pudar;      // yang bertumpuk tidak dijumlah, supaya tidak ada garis gelap di dagu
 	float rambut = clamp(max(max(h.r, max(h.g, h.b)), max(b.a, a.r + a.b * tebal * 0.8)), 0.0, 1.0);
 	c = mix(c, lurus(warna_bulu) * 0.8, rambut * 0.96);
 	float luka = 0.0;

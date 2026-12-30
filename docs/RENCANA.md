@@ -240,7 +240,8 @@ Lengkapnya di `docs/JELAJAH.md`, denahnya `docs/jelajah.jpg`. Disetujui pemilik 
 - [x] Tahap 3: cerita 6 bab 30 misi, sekolah, laga bab Kota di GOR dan bab Nasional di arena (menunggu dicoba pemilik)
 - [ ] Tahap 4: jalan-jalan bareng teman online
 - [x] Kampung sungguhan: peta Tirtamulya, transportasi, bangunan, warga (`docs/DAERAH.md`), belum dirilis
-- [ ] Paket kecamatan lain ditaruh untuk umum (butuh izin pemilik)
+- [x] Wajah semua orang dari Humanoit (1.2, menunggu cara memasukkannya ke build rilis; lihat `PLAN.md`)
+- [ ] Paket kecamatan Karawang ditaruh untuk umum: sudah diizinkan, tempatnya menunggu pilihan pemilik
 
 ## Trailer baru (versi ringkas sudah tayang 25 Des 2026)
 - [x] Versi ringkas 26 detik di web: garis jadi asli lewat cincin, gang, GOR, arena, laptop, HP, web, logo. Disusun `tools/film/susun_ringkas.py` dari potongan trailer lama ditambah rekaman baru mode PC

@@ -207,8 +207,19 @@ Lengkapnya `docs/DAERAH.md`. Ada di cabang kerja, ikut rilis berikutnya sesudah 
 - [x] Ojol, taksi, angkot, motor pinjaman; pindah kecamatan naik angkot, bus, kereta, atau pesawat.
 - [x] Sekolah, pendopo desa, puskesmas, stasiun, pom bensin, pos ronda, saung, gerobak bakso, becak, dan warganya.
 - [x] Gambar kampung 2 sampai 11 kali lebih ringan (tabelnya di `docs/DAERAH.md`).
-- [ ] Menaruh paket kecamatan untuk umum: butuh izin pemilik.
-- [ ] Humanoit untuk wajah dan badan: butuh persetujuan pemilik atas aturan Epic, lalu akses humanoit.dev.
+- [ ] Menaruh 30 paket kecamatan Karawang untuk umum: diizinkan pemilik; halaman rilis GitHub tidak bisa dibuat dari sesi ini, tempatnya menunggu pilihan pemilik.
+- [x] Humanoit untuk wajah: aturan Epic sudah disetujui pemilik, lihat bagian berikutnya.
+
+## Wajah baru dari Humanoit (30 Des 2026, isi utama 1.2, belum dirilis)
+Pemilik setuju aturan Epic dan meminta 1.2 menunggu wajah ini. Skrip dan urutannya di `tools/kepala/BACA.md`.
+- [x] 20 wajah, 27 geseran dan ekspresi (nama sama dengan kepala lama), anak, orang tua, kerudung, gigi dan lidah.
+- [x] 8 gaya rambut dari kartu helai, masing-masing dengan versi jauh. Sepuluh pemain: 1,80 juta segitiga, kepala lama 1,89 juta.
+- [x] Tab Kredit di Atur > Bantuan memuat kalimat wajib dari Epic.
+- [x] Lulus: `tes`, `jauh`, `aturan`, `legenda`, `kampung`, `mabar`, `ranked`, `regu`, juga dengan `KEPALA_LAMA=1`.
+- Isi `assets/kepala/` **dilarang masuk GitHub** (aturan Epic: hanya boleh di dalam game jadi). Tanpa folder itu game memakai kepala lama, jadi build GitHub sekarang masih berkepala lama.
+- [ ] Cara build rilis mendapat folder itu: menunggu pilihan pemilik (berkas terkunci yang hanya bisa dibuka build rilis).
+- Peta pori di shader kepala dihitung sendiri (`berpori()` di `warna.gdshaderinc`), jangan kembali ke `NORMAL_MAP`: di jaring berbentuk campuran ada titik yang kehilangan arah dan segitiganya jadi abu-abu.
+- Kalau game mulai berpenghasilan, isi formulir rilis di situs Unreal dulu. Donasi tanpa imbalan di dalam game tidak dihitung.
 
 ## Urutan berikutnya
 **Versi PC (Windows)**: disetujui pemilik 25 Des 2026, urutannya di `docs/RENCANA.md`. Semua yang khusus komputer ada di `scripts/pc.gd` (autoload `PC`, hanya hidup di Windows; `UJI_PC=1` menyalakannya di Linux). Tes: `tests/pc.tscn`, `tests/stik.tscn`. Alur "Coba di Windows" membukanya di Windows sungguhan (tanpa kartu grafis) dan memotretnya.
@@ -279,7 +290,7 @@ Pemilik: empat tombol kotak "Sapa, Ajak tanding, Berteman, Tutup" jelek dan tera
 
 - **Dipakai:** Asia 3D Assets (rumah, ruko, masjid, joglo, pos ronda, saung, pom, angkot, bus, bebek, becak, gerobak, helm) dan peta Overture sebagai ganti Blosm, karena datanya bisa dipaketkan per kecamatan.
 - **Dicoba, tidak dipakai:** Mesh2Motion. Lisensinya bagus (CC0), tetapi anjingnya bergaya kartun, tidak cocok dengan kampung yang realistis (baru dilihat dari foto diam; kuda dan burungnya belum dicoba).
-- **Menunggu keputusan pemilik:** Humanoit (aturan Epic).
+- **Dipakai juga:** Humanoit untuk kepala semua orang (lihat "Wajah baru").
 - **Belum dicoba:** Material Maker, Infinigen, Kimodo.
 - **Sudah dipakai sumbernya:** MPFB2 satu keluarga dengan MakeHuman, asal badan semua pemain (CREDITS.md). Blender MCP tidak perlu, Blender sudah dijalankan langsung lewat Python.
 - **Mungkin:** Infinigen untuk tanaman dan batu, tetapi hasilnya sangat berat dan harus diringankan dulu.

@@ -47,7 +47,7 @@ def tumbuh(u0,comb,Lp,Hf,sk,berat=0.,jatuh=.30):
     n=len(u0);p=C0+u0*(Rf(u0)+.0005)[:,None];jl=[p];ds=Lp/(K-1);d0=None
     for k in range(1,K):
         t=k/(K-1);u=satu(p-C0);d=comb(u,t);d=d-u*(d*u).sum(1,keepdims=True)*(1-.0);d=satu(d);d=d if d0 is None else satu(d*.62+d0*.38)
-        d=satu(d+np.array([0,-1,0])*berat*t);d0=d;p=p+d*ds[:,None];u=satu(p-C0);rr=np.linalg.norm(p-C0,axis=1);tg=Hf(u)*sk*np.sin(np.pi*.5*np.clip((t/.55),0,1))*(1-jatuh*h(.6,1.0,t));lt=Rf(u)+np.maximum(tg,.0012);p=C0+u*np.where((berat>0)&(rr>lt),rr*.25+lt*.75,lt)[:,None];jl.append(p)
+        d=satu(d+np.array([0,-1,0])*berat*t);d0=d;p=p+d*ds[:,None];u=satu(p-C0);rr=np.linalg.norm(p-C0,axis=1);tg=Hf(u)*sk*np.sin(np.pi*.5*np.clip((t/.55),0,1))*(1-jatuh*h(.6,1.0,t));lt=Rf(u)+np.maximum(tg,.0012+.0026*np.clip((.004-Sf(u))/.006,0,1));p=C0+u*np.where((berat>0)&(rr>lt),rr*.25+lt*.75,lt)[:,None];jl.append(p)
     return np.stack(jl,1)
 class Isi:
     def __init__(s): s.P,s.N,s.V,s.C,s.F,s.TG=[],[],[],[],[],[];s.n=0

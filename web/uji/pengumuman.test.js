@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { createTestHarness } from 'wrangler';
 import { BAWAAN, saring } from '../server/atur.js';
+import { CATATAN, TEST, WAJIB } from '../server/unduhan.js';
 
 const RUMAH = 'https://web.uji';
 const server = createTestHarness({ root: fileURLToPath(new URL('..', import.meta.url)), workers: [{ configPath: 'wrangler.jsonc' }] });
@@ -39,4 +40,12 @@ test('pengumuman baru langsung disiarkan, setelan lain tidak ikut mengabari', as
   await tunggu(2);
   assert.deepEqual(kabar.slice(1), [{ jenis: 'pengumuman', pengumuman: atur.pengumuman }]);
   r.webSocket.close();
+});
+
+test('game selalu diberi tahu versi rilis sekarang, walau panel masih berisi rilis lama', async () => {
+  const kabar = async () => (await (await server.fetch(RUMAH + '/api/kabar', { headers: { 'cf-connecting-ip': '10.0.0.9' } })).json()).update;
+  await gudang.simpanAtur(saring({ update: { terbaru: '1.1.3', minimum: '1.1.3', android: 'https://contoh.uji/lama.apk' } }).atur);
+  assert.deepEqual(await kabar(), { terbaru: TEST, minimum: WAJIB, android: '', pc: '', catatan: CATATAN });
+  await gudang.simpanAtur(saring({ update: { terbaru: '99.0.0', minimum: '1.1.3', catatan: 'Dari panel' } }).atur);
+  assert.deepEqual(await kabar(), { terbaru: '99.0.0', minimum: '1.1.3', android: '', pc: '', catatan: 'Dari panel' });
 });

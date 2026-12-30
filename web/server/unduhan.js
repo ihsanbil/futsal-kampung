@@ -15,6 +15,10 @@ const PUSAT_DATA = /amazon|aws|google (cloud|llc)|microsoft|digital ?ocean|ovh|h
 export const alamatApk = (versi) => (/^\d+\.\d+\.\d+$/.test(versi ?? '') ? `${REPO}/download/v${versi}/futsal-27-${versi}.apk` : TERBARU);
 /** Versi resmi PC dan Android. Tautan cadangannya di index.html harus sama. */
 export const TEST = '1.1.7';
+/** Versi terendah yang boleh main online. Naikkan hanya kalau versi lama memang harus dikunci:
+ * di bawah ini game menampilkan "Wajib update" (permintaan pemilik 30 Des 2026, versi lama banyak bug). */
+export const WAJIB = '1.1.7';
+export const CATATAN = 'Bug gol palsu diperbaiki, Ranked lancar, pemain gacha masuk tim.';
 export const BERKAS_TEST = { windows: `${REPO}/download/v${TEST}/futsal-27-${TEST}-windows.zip`, test: `${REPO}/download/v${TEST}/futsal-27-${TEST}.apk` };
 export const versiDari = (alamat) => /\/releases\/tag\/v(\d+\.\d+\.\d+)$/.exec(alamat ?? '')?.[1] ?? '';
 

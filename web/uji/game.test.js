@@ -45,13 +45,25 @@ test('jalur game di luar daftar ditolak', async () => {
   assert.equal(r.status, 404);
 });
 
-import { saring } from '../server/atur.js';
+import { banding, saring, updateRilis } from '../server/atur.js';
+import { TEST, WAJIB } from '../server/unduhan.js';
 test('setelan update panel tersaring aman', () => {
   const { atur } = saring({ update: { terbaru: '1.0.10-test', minimum: '1.0.9-test',
     android: 'https://haqstudio.my.id/unduh', pc: 'javascript:jahat', catatan: 'Menu baru' } });
   assert.equal(atur.update.terbaru, '1.0.10-test');
   assert.equal(atur.update.minimum, '1.0.9-test');
   assert.equal(atur.update.pc, '');
+});
+
+test('isian update milik rilis lama diganti rilis sekarang, isian baru dihormati', () => {
+  const rilis = { terbaru: '1.1.7', minimum: '1.1.7', catatan: 'Baru' };
+  const lama = { terbaru: '1.1.3', minimum: '1.1.3', android: 'https://contoh.uji/1.1.3.apk', pc: 'https://contoh.uji/1.1.3.zip', catatan: 'Lama' };
+  assert.deepEqual(updateRilis(lama, rilis), { terbaru: '1.1.7', minimum: '1.1.7', android: '', pc: '', catatan: 'Baru' });
+  assert.equal(updateRilis({ terbaru: '', minimum: '' }, rilis).minimum, '1.1.7');
+  const baru = { terbaru: '1.1.7', minimum: '1.1.5', android: '', pc: '', catatan: 'Tulisan pemilik' };
+  assert.equal(updateRilis(baru, rilis), baru);
+  assert.ok(banding('1.1.10', '1.1.9') > 0 && banding('1.2', '1.1.9') > 0 && banding('1.1.7-test', '1.1.7') === 0);
+  assert.ok(banding(WAJIB, TEST) <= 0, 'versi wajib lebih baru dari yang bisa diunduh: semua pemain terkunci');
 });
 
 test('hadiah ke username tidak terdaftar ditolak dengan pesan jelas', async () => {

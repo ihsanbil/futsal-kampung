@@ -133,4 +133,33 @@ const TENANG = matchMedia('(prefers-reduced-motion: reduce)').matches;
     c.className = bisa ? 'cocok' : 'kurang';
     c.hidden = false;
   }
+
+  // --- peramban di dalam TikTok, Threads, Instagram, dan sejenisnya sering memutus unduhan besar: arahkan ke Chrome
+  if (android && /; wv\)|musical_ly|Bytedance|Barcelona|Instagram|FBA[NV]|\bLine\//i.test(navigator.userAgent)) {
+    $('#dalam-aplikasi').hidden = false;
+    $('#dalam-aplikasi a').href = `intent://${location.host}/#Intent;scheme=https;package=com.android.chrome;end`;
+  }
+
+  // --- cek berkas APK yang ditolak HP: utuh atau rusak di jalan
+  const HASIL = {
+    utuh: ['check-circle', 'Berkasnya utuh. Kalau tetap ditolak, sisakan ruang 1 GB, nyalakan ulang HP, lalu pasang lagi.'],
+    terpotong: ['warning', 'Unduhannya berhenti di tengah. Hapus berkas ini, lalu unduh ulang lewat Chrome.'],
+    rusak: ['warning', 'Berkasnya rusak di jalan. Hapus berkas ini, lalu unduh ulang lewat Chrome.'],
+    bukan: ['warning', 'Ini bukan berkas APK. Pilih berkas yang namanya futsal-27.'],
+    gagal: ['warning', 'Berkasnya tidak bisa dibaca. Coba pilih lagi dari folder Unduhan.'],
+  };
+  $('.periksa input').onchange = async (e) => {
+    const berkas = e.target.files[0], h = $('#hasil-periksa');
+    if (!berkas) return;
+    e.target.disabled = true;
+    h.className = '';
+    h.textContent = 'Memeriksa';
+    let jawab;
+    try { jawab = await (await import('./periksa.js')).periksaApk(berkas, (n) => { h.textContent = `Memeriksa ${Math.round(n * 100)}%`; }); } catch { jawab = 'gagal'; }
+    h.innerHTML = ikon(HASIL[jawab][0]) + '<span></span>';
+    h.lastChild.textContent = HASIL[jawab][1];
+    h.className = jawab === 'utuh' ? 'cocok' : 'kurang';
+    e.target.disabled = false;
+    e.target.value = '';
+  };
 }

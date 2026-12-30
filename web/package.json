@@ -6,7 +6,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test uji/galat.test.js uji/donasi.test.js uji/panel.test.js uji/komentar.test.js uji/unduhan.test.js uji/pengumuman.test.js uji/game.test.js uji/pemain.test.js uji/aksesibilitas.test.js",
+    "test": "node --test uji/galat.test.js uji/donasi.test.js uji/panel.test.js uji/komentar.test.js uji/unduhan.test.js uji/pengumuman.test.js uji/game.test.js uji/pemain.test.js uji/aksesibilitas.test.js uji/periksa.test.js",
     "lokal": "wrangler dev --port 8127 --var ADMIN_SANDI:sandi-percobaan",
     "tayang": "wrangler deploy"
   },

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """bikin_paket.py : ubah data peta terbuka (Overture) jadi paket daerah untuk Jelajah Kampung.
 
-    python bikin_paket.py FOLDER_DATA "Nama Kecamatan" "Kabupaten" keluar.f27 [xmin ymin xmax ymax]
+    python bikin_paket.py FOLDER_DATA "Nama Kecamatan" "Kabupaten" keluar.f27 [xmin ymin xmax ymax [desa.json]]
 
-FOLDER_DATA berisi building, segment, water, land_use, place (.parquet) hasil ambil_data.py.
+FOLDER_DATA berisi building, segment, water, land_use, place (.parquet) hasil ambil_data.py. desa.json: [[nama, lintang, bujur], ...] untuk nama desa di peta.
 Satuan di dalam paket: meter, x ke timur dan z ke selatan, titik nolnya lapangan Gang 27.
 Letak dan putaran Gang 27 dicari sendiri: Jalan Raya di denah.gd harus jatuh tepat di jalan sungguhan yang lurus."""
 import json, math, struct, sys, zlib
@@ -151,9 +151,14 @@ for r in rumah: i, j = kol(r); banyak[j - sj0, i - si0] += 1
 brumah = b''.join(struct.pack('<hhHHB', bulat(x), bulat(z), bulat(w), bulat(h), int(s % (2 * math.pi) / (2 * math.pi) * 256) % 256) for x, z, w, h, s in rumah)
 bjalan = tulis_garis(isi_jalan, lambda r: struct.pack('<BBH', r[0], int(r[1] * 10), r[2])); bair = tulis_garis(isi_air, lambda r: struct.pack('<H', int(r[0] * 10)))
 brel = tulis_garis(isi_rel, lambda r: struct.pack('<H', r[0])); bkolam = tulis_garis([(g.exterior,) for g in kolam], lambda r: b'')
+desa = []
+if len(sys.argv) > 9:
+    for n, la, lo in json.load(open(sys.argv[9])):
+        t = pindah(affine_transform(Point(lo, la), KE_M))
+        if batas.contains(t): desa.append([n, round(t.x, 1), round(t.y, 1)])
 kepala = {'versi': 1, 'nama': NAMA, 'kabupaten': KAB, 'data': 'Overture Maps 2026-12-16.0', 'hak': 'Data peta (c) kontributor OpenStreetMap (ODbL), Microsoft, dan Google (CC BY 4.0), lewat Overture Maps Foundation',
           'batas': [round(v, 1) for v in batas.bounds], 'sudut': [[round(v, 1) for v in p] for p in batas.exterior.coords[:4]], 'utara': [round(BALIK[1] * -1, 5), round(BALIK[3] * -1, 5)],
-          'jalan': nama_jalan, 'tempat': titik, 'petak': [P, round(x0, 1), round(z0, 1), gx, gz], 'sel': [SEL, si0, sj0, si1 - si0 + 1, sj1 - sj0 + 1], 'jumlah': [len(rumah), len(isi_jalan), len(isi_air), len(isi_rel), len(kolam)],
+          'jalan': nama_jalan, 'tempat': titik, 'desa': desa, 'petak': [P, round(x0, 1), round(z0, 1), gx, gz], 'sel': [SEL, si0, sj0, si1 - si0 + 1, sj1 - sj0 + 1], 'jumlah': [len(rumah), len(isi_jalan), len(isi_air), len(isi_rel), len(kolam)],
           'bagian': [len(brumah), len(bjalan), len(bair), len(brel), len(bkolam), petak.size, banyak.size * 2]}
 j = json.dumps(kepala, ensure_ascii=False, separators=(',', ':')).encode(); mentah = struct.pack('<I', len(j)) + j + brumah + bjalan + bair + brel + bkolam + petak.tobytes() + banyak.tobytes()
 isi = zlib.compress(mentah, 9); open(KELUAR, 'wb').write(b'F27D' + struct.pack('<I', len(mentah)) + isi)

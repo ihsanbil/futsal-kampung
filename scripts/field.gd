@@ -3,6 +3,7 @@ extends RefCounted
 ## Ukuran lapangan futsal 40 x 20 m, gawang 3 x 2 m. Semua bentuk sederhana digabung ke satu mesh
 ## berwarna titik (kelas Tukang) supaya satu tempat hanya butuh beberapa panggilan gambar di tablet.
 
+const Daerah = preload("res://scripts/daerah.gd")
 const HX := 20.0
 const HZ := 10.0
 const GOAL_HW := 1.5
@@ -376,7 +377,13 @@ static func _lantai_semen(parent: Node, malam: bool, jalan := false) -> void:
 		m.set_shader_parameter("sorot", 1.0)
 		m.set_shader_parameter("lampu", PackedVector3Array(lampu_malam().map(func(l: Array) -> Vector3: return l[0])))
 	var petak := [[Vector2(48, 28), Vector3.ZERO, 48, 28], [Vector2(1000, 486), Vector3(0, 0, 257), 0, 0], [Vector2(476, 28), Vector3(-262, 0, 0), 0, 0], [Vector2(476, 28), Vector3(262, 0, 0), 0, 0]]
-	if jalan:
+	if jalan and Daerah.aktif != null:      # di luar kampung lantainya hampar.gd
+		var k: Rect2 = Daerah.GANG
+		petak = [petak[0]]
+		for r in [Rect2(k.position.x, 14, k.size.x, k.end.y - 14.0), Rect2(k.position.x, -14, -24.0 - k.position.x, 28), Rect2(24, -14, k.end.x - 24.0, 28),
+				Rect2(k.position.x, -56, k.size.x, 42), Rect2(k.position.x, k.position.y, k.size.x, -68.0 - k.position.y)]:
+			petak.append([r.size, Vector3(r.get_center().x, 0, r.get_center().y), 0, 0])
+	elif jalan:
 		petak += [[Vector2(1000, 42), Vector3(0, 0, -35), 0, 0], [Vector2(1000, 432), Vector3(0, 0, -284), 0, 0]]
 	else:
 		petak.append([Vector2(1000, 486), Vector3(0, 0, -257), 0, 0])

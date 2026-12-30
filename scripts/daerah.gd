@@ -18,6 +18,7 @@ var air := []                   # {lebar, titik, kotak}
 var rel := []                   # {cepat, titik, kotak}
 var kolam := []                 # PackedVector2Array
 var tempat := []                # [jenis, nama, Vector2]
+var desa := []                  # [nama, Vector2]
 var batas := PackedVector2Array()
 var kotak := Rect2()
 var gambar_petak: Image
@@ -93,6 +94,8 @@ func baca(b: PackedByteArray) -> bool:
 	_petak = potong[5]
 	for t in j["tempat"]:
 		tempat.append([t[0], t[1], Vector2(t[2], t[3])])
+	for t in j.get("desa", []):
+		desa.append([t[0], Vector2(t[1], t[2])])
 	for p in j["sudut"]:
 		batas.append(Vector2(p[0], p[1]))
 	kotak = Rect2(j["batas"][0], j["batas"][1], j["batas"][2] - j["batas"][0], j["batas"][3] - j["batas"][1])
@@ -213,13 +216,30 @@ func jalan_dekat(p: Vector2, jauh := 60.0, bernama := false) -> Dictionary:
 						pilih = {"i": i, "titik": q, "jarak": d, "arah": (t[k + 1] - t[k]).normalized()}
 	return pilih
 
+## Mulut kampung cerita di Jalan Raya: barat dan timur.
+static func gerbang() -> Array:
+	return [Vector2(GANG.position.x, 52), Vector2(GANG.end.x, 52)]
+
+func desa_di(p: Vector2) -> String:
+	var pilih := ""
+	var dekat := 1e12
+	for t in desa:
+		var j := p.distance_squared_to(t[1])
+		if j < dekat:
+			dekat = j
+			pilih = t[0]
+	return pilih
+
 ## Nama tempat umum atau jalan di titik itu, untuk tulisan di bawah radar.
 func nama_di(p: Vector2) -> String:
 	for t in tempat:
 		if p.distance_squared_to(t[2]) < 900.0:
 			return t[1]
 	var j := jalan_dekat(p, 14.0, true)
-	return String(jalan[j["i"]]["nama"]) if not j.is_empty() else ("Sawah " + nama if lahan(p) == 0 else nama)
+	if not j.is_empty():
+		return jalan[j["i"]]["nama"]
+	var n := desa_di(p) if not desa.is_empty() else nama
+	return "Sawah " + n if lahan(p) == 0 else ("Desa " + n if not desa.is_empty() else n)
 
 # ------------------------------------------------------------------ penunjuk jalan
 func _susun() -> void:
@@ -238,6 +258,14 @@ func _susun() -> void:
 			_bintang.connect_points(ujung[0], ujung[1])
 			_lewat[Vector2i(ujung[0], ujung[1])] = i
 			_lewat[Vector2i(ujung[1], ujung[0])] = i
+	# Jalan Raya di dalam kampung cerita menyambung dua ujungnya
+	var g := gerbang()
+	var a := _bintang.get_closest_point(g[0])
+	var b := _bintang.get_closest_point(g[1])
+	if a != b and _bintang.get_point_position(a).distance_to(g[0]) < 30.0 and _bintang.get_point_position(b).distance_to(g[1]) < 30.0:
+		_bintang.connect_points(a, b)
+		_lewat[Vector2i(a, b)] = -1
+		_lewat[Vector2i(b, a)] = -1
 
 static func panjang(r: PackedVector2Array) -> float:
 	var L := 0.0
@@ -287,7 +315,8 @@ func rute(a: Vector2, b: Vector2) -> PackedVector2Array:
 			var o := PackedVector2Array([a])
 			o.append_array(pa)
 			for k in id.size() - 1:
-				var t: PackedVector2Array = jalan[_lewat[Vector2i(id[k], id[k + 1])]]["titik"].duplicate()
+				var no: int = _lewat[Vector2i(id[k], id[k + 1])]
+				var t: PackedVector2Array = jalan[no]["titik"].duplicate() if no >= 0 else PackedVector2Array([_bintang.get_point_position(id[k]), _bintang.get_point_position(id[k + 1])])
 				if t[0].distance_squared_to(o[-1]) > t[-1].distance_squared_to(o[-1]):
 					t.reverse()
 				o.append_array(t)

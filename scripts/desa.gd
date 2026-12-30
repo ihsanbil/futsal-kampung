@@ -41,7 +41,7 @@ func _semua() -> void:
 	bahan.shader = Lapangan.BANGUNAN
 	bahan.set_shader_parameter("warna_bahan", Lapangan.WARNA_BAHAN)
 	bahan.set_shader_parameter("rupa_bahan", Lapangan.RUPA_BAHAN)
-	for j in Denah.JALAN:
+	for j in Denah.jalan():
 		if j[4] == "aspal":
 			_aspal(j)
 		elif j[4] != "ada":
@@ -56,14 +56,15 @@ func _semua() -> void:
 	_pagar_batas()
 	_brg.akar = akar
 	_brg.jadi()
+	var jauh := 430.0 if Denah.luas() else 190.0
 	for k in _badan:
-		_jadi(_badan[k], 190.0, true)
+		_jadi(_badan[k], jauh, true)
 	for k in _rinci:
 		_jadi(_rinci[k], JAUH_RINCI + 24.0, false)
 	for it in [[_daun, Lapangan.G_DAUN], [_pelepah, Lapangan.G_PELEPAH]]:
 		for k in it[0]:
 			Lapangan._jadi_daun(akar, it[0][k], it[1])
-			(akar.get_child(-1) as MeshInstance3D).visibility_range_end = 170.0
+			(akar.get_child(-1) as MeshInstance3D).visibility_range_end = jauh - 20.0
 
 # ------------------------------------------------------------------ alat
 static func _isi(d: Dictionary, x: float, z: float) -> Tukang:
@@ -111,7 +112,7 @@ func _label(t: String, tf: Transform3D, di: Vector3, tinggi: float, w: Color, te
 
 # ------------------------------------------------------------------ jalan
 static func _di_jalan_lain(p: Vector2, sendiri: Array) -> bool:
-	for j in Denah.JALAN:
+	for j in Denah.jalan():
 		if j != sendiri and p.distance_to(Geometry2D.get_closest_point_to_segment(p, j[1], j[2])) < float(j[3]) * 0.5 + 0.35:
 			return true
 	return false
@@ -153,14 +154,16 @@ func _aspal(j: Array) -> void:
 	var x: float = j[1].x
 	var z: float = j[1].y
 	while x < j[2].x:
-		var t := _b(x + 4.0, z)
-		t.benda(SEMEN, Vector3(8.0, 0.05, 9.0), Vector3(x + 4.0, -0.010, z), Color("4b4a49").lerp(Color("565452"), _r.randf()), Basis.IDENTITY, 1.0)
-		t.benda(SEMEN, Vector3(3.6, 0.01, 0.14), Vector3(x + 4.0, 0.014, z), Color("d9d4c6"), Basis.IDENTITY, 1.0)
+		var l := minf(8.0, j[2].x - x)
+		var c := x + l * 0.5
+		var t := _b(c, z)
+		t.benda(SEMEN, Vector3(l, 0.05, 9.0), Vector3(c, -0.010, z), Color("4b4a49").lerp(Color("565452"), _r.randf()), Basis.IDENTITY, 1.0)
+		t.benda(SEMEN, Vector3(minf(3.6, l), 0.01, 0.14), Vector3(c, 0.014, z), Color("d9d4c6"), Basis.IDENTITY, 1.0)
 		for s in [-1.0, 1.0]:
-			t.benda(SEMEN, Vector3(8.0, 0.01, 0.1), Vector3(x + 4.0, 0.014, z + s * 4.25), Color("c9c4b6"), Basis.IDENTITY, 1.0)
-			for i in 8:      # kanstin hitam putih, lalu trotoar
+			t.benda(SEMEN, Vector3(l, 0.01, 0.1), Vector3(c, 0.014, z + s * 4.25), Color("c9c4b6"), Basis.IDENTITY, 1.0)
+			for i in int(l):      # kanstin hitam putih, lalu trotoar
 				t.benda(SEMEN, Vector3(0.98, 0.14, 0.16), Vector3(x + 0.5 + i, 0.02, z + s * 4.6), Color("e2ddd0") if i % 2 == 0 else Color("33312f"))
-			for i in 4:
+			for i in int(l / 2.0):
 				t.benda(SEMEN, Vector3(1.97, 0.05, 1.9), Vector3(x + 1.0 + i * 2.0, 0.0, z + s * 5.65), Color("a08d7c").lerp(Color("8f7c6c"), _r.randf()), Basis.IDENTITY, 1.0)
 		x += 8.0
 
@@ -203,9 +206,17 @@ func _rumah_rumah() -> void:
 			tb.benda(SEMEN, Vector3(lb + 0.04, 0.08, 0.22), c * Vector3(0, 1.53, 2.5), Color("8d877b"), c.basis)
 		lalu = h
 	for d in Denah.DERET:
-		var L: float = float(d[2]) - float(d[1])
-		var m: float = (float(d[1]) + float(d[2])) * 0.5
 		var x: bool = d[0] == "x"
+		var dari: float = d[1]
+		var ke: float = d[2]
+		if Denah.luas():
+			var g := Denah.Daerah.GANG
+			dari = maxf(dari, g.position.x if x else g.position.y)
+			ke = minf(ke, g.end.x if x else g.end.y)
+			if ke - dari < 6.0:
+				continue
+		var L := ke - dari
+		var m := (dari + ke) * 0.5
 		_padat(Vector3(L, 3.2, 5.4) if x else Vector3(5.4, 3.2, L), Vector3(m, 1.6, d[3]) if x else Vector3(d[3], 1.6, m))
 
 # ------------------------------------------------------------------ tempat
@@ -586,9 +597,9 @@ static func _perdu(d: Tukang, p: Vector3, r: float, benih: int) -> void:
 
 # ------------------------------------------------------------------ kali dan sawah
 func _kali() -> void:
-	var k: Rect2 = Denah.KALI
+	var k: Rect2 = Denah.kali()
 	var x := k.position.x
-	while x < k.end.x:
+	while x < k.end.x - 0.1:
 		var t := _b(x + 5.0, k.position.y - 1.0)
 		var t2 := _b(x + 5.0, k.end.y + 1.0)
 		var w := Color("857f74").lerp(Color("9a9386"), _r.randf())
@@ -614,6 +625,16 @@ func _kali() -> void:
 	air.material_override = m
 	air.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	akar.add_child(air)
+	if Denah.luas():      # kalinya masuk gorong-gorong di dua ujung kampung
+		for s in [-1.0, 1.0]:
+			var ux := k.position.x if s < 0.0 else k.end.x
+			var g := _b(ux, -62.0)
+			g.kotak(Vector3(0.6, 2.5, 13.0), Vector3(ux - s * 0.3, -0.75, -62.0), Color("a39c90"))
+			g.benda(SEMEN, Vector3(0.8, 0.14, 13.4), Vector3(ux - s * 0.3, 0.55, -62.0), Color("8d877b"))
+			for z in [-65.0, -62.0, -59.0]:
+				g.tabung(Vector3(ux - s * 0.58, -0.75, z), Vector3(ux - s * 0.70, -0.75, z), 1.05, 1.05, Color("bdb6a8"), 18)
+				g.tabung(Vector3(ux - s * 0.60, -0.75, z), Vector3(ux - s * 0.71, -0.75, z), 0.86, 0.86, Color("14181a"), 18)
+			_padat(Vector3(0.8, 3.2, 13.4), Vector3(ux - s * 0.3, 0.0, -62.0))
 	# pagar besi di pinggir kali, terbuka di jembatan
 	for z in [k.end.y + 0.4, k.position.y - 0.4]:
 		var utara: bool = z < k.position.y
@@ -742,6 +763,8 @@ func _sawah() -> void:
 
 # ------------------------------------------------------------------ tanaman dan perabot jalan
 func _pohon(x: float, z: float, r: float) -> void:
+	if not Denah.di_kampung(Vector2(x, z), 1.0):
+		return
 	Lapangan._daun = _isi(_daun, x, z)
 	Lapangan._pohon(_b(x, z), Vector3(x, 0, z), r)
 
@@ -788,7 +811,7 @@ func _tiang(p: Vector2, ns: bool) -> Vector3:
 func _perabot() -> void:
 	var titik := []
 	# tiang listrik dan kabel di satu sisi tiap jalan
-	for j in Denah.JALAN:
+	for j in Denah.jalan():
 		if j[4] == "ada" or j[4] == "kayu" or j[4] == "tanah" or j[3] < 2.5:
 			continue
 		var a: Vector2 = j[1]
@@ -895,6 +918,8 @@ func _pagar_batas() -> void:
 	_padat(Vector3(6.4, 3.2, 8.8), Vector3(-61.6, 1.6, -21.8))
 	_padat(Vector3(4.6, 2.6, 2.4), Vector3(-9.6, 1.3, 34.3))
 	_padat(Vector3(2.0, 0.8, 1.7), Vector3(-13.4, 0.4, 33.5))
+	if Denah.luas():      # keluar kampung bebas: lewat Jalan Raya, pinggir kali, atau pematang sawah
+		return
 	# samping dan ujung kampung
 	for x in [-84.3, 70.3]:
 		_padat(Vector3(0.3, 2.4, 102.0), Vector3(x, 1.2, -4.4), 0.0, true)

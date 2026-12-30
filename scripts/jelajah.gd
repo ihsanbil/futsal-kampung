@@ -12,6 +12,8 @@ const Lapangan = preload("res://scripts/field.gd")
 const Kampung = preload("res://scripts/kampung.gd")
 const Desa = preload("res://scripts/desa.gd")
 const Denah = preload("res://scripts/denah.gd")
+const Daerah = preload("res://scripts/daerah.gd")
+const Hampar = preload("res://scripts/hampar.gd")
 const Bayang = preload("res://scripts/bayang.gd")
 const Lancar = preload("res://scripts/lancar.gd")
 const Legenda = preload("res://scripts/legenda.gd")
@@ -69,6 +71,7 @@ var _naskah_cb := Callable()
 var _cabang := {}
 var _nama := {}
 var _arah_t := 0.0
+var hampar = null               # hampar.gd: daerah sungguhan di luar kampung
 var ramai = null                # ramai.gd: sepeda, angkot, ayam
 var di_tas := true              # bolanya di dalam tas
 var tenaga := 100.0             # untuk berantem; pulih sendiri pelan-pelan, atau minum es teh
@@ -108,6 +111,7 @@ var _r := RandomNumberGenerator.new()
 var _cebur := false             # bolanya sedang jatuh ke kali
 var _topeng_bola := 1
 var _sapa_global := 0.0
+var _tepi_t := 0.0
 var _kabar := {}                # catatan perjalanan dari laga terakhir
 
 func _ready() -> void:
@@ -121,9 +125,21 @@ func _ready() -> void:
 		tim = Data.tim_laga(Data.tim)
 	Lapangan.warna_rumah = tim["jersey"]
 	Pemain.Rupa.cermin = false
+	Daerah.aktif = Daerah.buka(String(Data.jelajah.get("daerah", Daerah.BAWAAN)))
+	if Daerah.aktif == null:      # paketnya terhapus atau rusak: pulang ke yang ikut di dalam game
+		Data.jelajah.erase("daerah")
+		Daerah.aktif = Daerah.buka(Daerah.BAWAAN)
 	Lapangan.build(self, Settings.quality, "gang", true)
 	_kampung = Kampung.bangun(self)
 	Desa.bangun(_kampung, _kampung.get_node("Dinding"))
+	if Daerah.aktif != null:
+		hampar = Hampar.new()
+		add_child(hampar)
+		hampar.siap(Daerah.aktif)
+		hampar.siapkan(Vector2(Kampung.RUMAH.x, Kampung.RUMAH.z))
+		for w in find_children("*", "WorldEnvironment", true, false):
+			(w as WorldEnvironment).environment.fog_depth_begin = Hampar.KABUT[0]
+			(w as WorldEnvironment).environment.fog_depth_end = Hampar.KABUT[1]
 	Lapangan.tampil_penonton(false)
 	cam = Camera3D.new()
 	cam.fov = 58.0
@@ -141,7 +157,7 @@ func _ready() -> void:
 	me.setup(self, 0, 4, _baju(), _benih())
 	me.set_nama(namaku(), int(tim["pemain"][nomor].get("nomor", 10)))
 	Tas.pasang(me.model)
-	me.batas = Vector2(200, 200)
+	me.batas = Vector2(1e5, 1e5) if hampar != null else Vector2(200, 200)
 	me.pakai_luwes()
 	me.collision_mask = Kampung.LAPIS
 	semua = [me]
@@ -395,6 +411,7 @@ func minum() -> void:
 		Data.simpan()
 
 func _bereskan() -> void:
+	Daerah.aktif = null
 	Engine.time_scale = 1.0
 	preload("res://scripts/barang.gd").lupakan()
 	Lancar.menu(get_viewport())
@@ -569,6 +586,23 @@ func _physics_process(dt: float) -> void:
 			set_darah(maxf(0.0, 1.0 - tenaga / 100.0))
 	_senggol()
 	_bola_hilang()
+	if hampar != null:
+		_tepi_daerah()
+
+## Petak daerah ikut pemain. Di ujung peta pemain ditahan: di seberangnya kecamatan lain.
+func _tepi_daerah() -> void:
+	var b := badan()
+	var p := Vector2(b.global_position.x, b.global_position.z)
+	var v: Vector3 = b.velocity if "velocity" in b else Vector3.ZERO
+	hampar.pusat = p + Vector2(v.x, v.z).limit_length(9.0) * 1.2      # sedikit di depan arah jalannya
+	var r: Rect2 = Denah.batas()
+	if not r.has_point(p):
+		p = p.clamp(r.position, r.end)
+		b.global_position = Vector3(p.x, b.global_position.y, p.y)
+		if _tepi_t <= 0.0:
+			_tepi_t = 6.0
+			hud.pesan("Ujung %s" % Daerah.aktif.nama, "Di seberang sana kecamatan lain")
+	_tepi_t = maxf(0.0, _tepi_t - get_physics_process_delta_time())
 
 func _aku(dt: float) -> void:
 	var diam: bool = ngobrol != null or misi != null and misi.diam() or _simpan_t >= 0.0 and _simpan_t < 0.55 or _gaya_t > 0.0 or _baju_t >= 0.0 or _juggling_t > 0.0 or ujian != null and (ujian.jenis == "juggling" or ujian.membidik())
@@ -742,7 +776,7 @@ func sasaran():
 ## Bola yang masuk kali tercebur lalu dilempar balik; yang keluar kampung kembali ke kaki.
 func _bola_hilang() -> void:
 	var b: Vector3 = ball.global_position
-	if not di_tas and _simpan_t < 0.0 and b.y < 0.2 and Denah.KALI.grow(-0.9).has_point(Vector2(b.x, b.z)) and absf(b.x - 4.0) > 1.55:
+	if not di_tas and _simpan_t < 0.0 and b.y < 0.2 and Denah.kali().grow(-0.9).has_point(Vector2(b.x, b.z)) and absf(b.x - 4.0) > 1.55:
 		if not _cebur:
 			_cebur = true
 			ball.holder = null
@@ -757,8 +791,19 @@ func _bola_hilang() -> void:
 	if _cebur:
 		_cebur = false
 		ball.collision_mask = _topeng_bola
-	if b.y < -2.0 or not Denah.BATAS.grow(6.0).has_point(Vector2(b.x, b.z)):
+	if b.y < -2.0 or not Denah.batas().grow(6.0).has_point(Vector2(b.x, b.z)):
 		_panggil_bola()
+
+## Memindahkan pemain ke tempat lain sekaligus kameranya; petak di sana sudah jadi sebelum layar terbuka.
+func pindah(ke: Vector2, hadap: Vector2) -> void:
+	if hampar != null:
+		hampar.siapkan(ke)
+	me.taruh(Vector3(ke.x, 0, ke.y), Vector3(hadap.x, 0, hadap.y))
+	me.reset_physics_interpolation()
+	if not di_tas:
+		_panggil_bola()
+	arahkan_kamera(Vector3(hadap.x, 0, hadap.y))
+	_titik = me.global_position + Vector3(0, TINGGI_KAMERA, 0)
 
 func _panggil_bola() -> void:
 	ball.place(me.global_position + me.facing * 1.0)
@@ -1013,8 +1058,7 @@ func pilih(perintah: String) -> void:
 			Suara.main("klakson", 0.7)
 			var t: Array = Denah.tempat(perintah.substr(3))
 			hud.gelap(func() -> void:
-				me.taruh(Vector3(t[3].x, 0, t[3].y), Vector3(1, 0, 0))
-				arahkan_kamera(Vector3(1, 0, 0))
+				pindah(t[3], Vector2.RIGHT)
 				hud.pesan(t[1])
 				hud.terang())
 		"mundur":

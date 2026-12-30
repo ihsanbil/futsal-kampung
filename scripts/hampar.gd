@@ -37,7 +37,7 @@ var _kunci := Mutex.new()
 var _jeda := 0.0
 var _rumpun: ArrayMesh
 var _lembar: ArrayMesh
-var _bibit: ArrayMesh
+var _ilalang: ArrayMesh
 var _khusus := {}               # nomor rumah -> [jenis, nama]
 var _tutup := false
 
@@ -140,6 +140,23 @@ func _bibit_padi() -> void:
 		b.segi(u * -0.12, u * 0.12, u * 0.36 + Vector3(0, 0.46, 0), u * -0.36 + Vector3(0, 0.46, 0), Color("33561f"), Color("7d9a40"))
 	_rumpun = Desa._indeks(a)
 	_lembar = Desa._indeks(b)
+	# rumput liar: pendek, rebah ke samping, helainya tidak sama panjang
+	var c := Tukang.new()
+	c.bahan = Lapangan.KAIN
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12
+	for i in 15:
+		var s := TAU * i / 15.0 + rng.randf_range(-0.25, 0.25)
+		var u := Vector3(cos(s), 0, sin(s))
+		var sm := Vector3(-u.z, 0, u.x) * rng.randf_range(0.005, 0.009)
+		var kaki := u * rng.randf_range(0.0, 0.10) + Vector3(-u.z, 0, u.x) * rng.randf_range(-0.05, 0.05)
+		var t := rng.randf_range(0.04, 0.12)
+		var luar := rng.randf_range(0.04, 0.13)
+		var p1 := kaki + u * luar * 0.45 + Vector3(0, t * 0.8, 0)
+		var w := Color("4a5a2a").lerp(Color("6b6a35"), rng.randf())
+		c.segi(kaki - sm, kaki + sm, p1 + sm * 0.8, p1 - sm * 0.8, w.darkened(0.35), w)
+		c.tiga(p1 - sm * 0.8, p1 + sm * 0.8, kaki + u * luar + Vector3(0, t, 0), w.lightened(0.12))
+	_ilalang = Desa._indeks(c)
 
 # ------------------------------------------------------------------ memuat dan melepas
 func _process(dt: float) -> void:
@@ -152,17 +169,12 @@ func _process(dt: float) -> void:
 ## Pindah jauh (naik angkot, mulai main): petak dekatnya ditunggu sampai jadi, supaya tidak jatuh di tanah kosong.
 func siapkan(p: Vector2, semua := false) -> void:
 	pusat = p
-	_atur(99)
-	while not _kerja.is_empty():
-		var tunggu := false
-		for k in _kerja.keys():
-			if semua or (k is Vector2i and _jarak_petak(k, 64.0) < JARAK[DEKAT]):
-				tunggu = true
-				WorkerThreadPool.wait_for_task_completion(_kerja[k])
-				_kerja[k] = -1
-		_terima(99)
-		if not tunggu:
-			break
+	_atur(999)
+	for k in _kerja.keys():
+		if _kerja[k] >= 0 and (semua or (k is Vector2i and _jarak_petak(k, 64.0) < JARAK[DEKAT] + 20.0)):
+			WorkerThreadPool.wait_for_task_completion(_kerja[k])
+			_kerja[k] = -1
+	_terima(9999)
 
 func _jarak_petak(k: Vector2i, sisi: float) -> float:
 	var r := Rect2(Vector2(k) * sisi, Vector2(sisi, sisi))
@@ -772,7 +784,7 @@ func sawah_di(p: Vector2) -> Vector2:
 func _rakit_padi(kk: Vector3i) -> Dictionary:
 	var a := Vector2(kk.x, kk.y) * PADI
 	var tengah := a + Vector2(PADI, PADI) * 0.5
-	var h := {"dekat": null, "jauh": null}
+	var h := {"dekat": null, "jauh": null, "liar": null}
 	if Daerah.GANG.has_point(tengah) or not d.di_dalam(tengah):
 		return h
 	var r := Rect2(a, Vector2(PADI, PADI)).grow(6.0)
@@ -799,18 +811,19 @@ func _rakit_padi(kk: Vector3i) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(kk)
 	var buf := PackedFloat32Array()
+	var liar := PackedFloat32Array()
 	var n := int(PADI / 0.68)
 	for i in n * n:
 		var p := a + Vector2(i % n + 0.5 + rng.randf_range(-0.2, 0.2), i / n + 0.5 + rng.randf_range(-0.2, 0.2)) * (PADI / n)
 		var lahan: int = d.lahan(p)
 		if lahan != 0:      # pekarangan: rumput liar bergerombol, tidak di mana-mana
-			if rng.randf() < 0.16 and sin(p.x * 0.33 + 1.3) * sin(p.y * 0.41) > -0.1 and not _dekat_ruas(p, ruas, -0.6) and not _di_rumah(p, rumah):
-				_rumput(buf, p - tengah, rng)
+			if rng.randf() < 0.55 and sin(p.x * 0.33 + 1.3) * sin(p.y * 0.41) + 0.35 * sin(p.x * 1.1 - p.y * 0.9) > 0.22 and not _dekat_ruas(p, ruas, -0.6) and not _di_rumah(p, rumah):
+				_rumput(liar, p - tengah, rng)
 			continue
 		var s := sawah_di(p)
 		if s.x < 0.6 or _dekat_ruas(p, ruas, 0.0):
 			if rng.randf() < 0.5 and not _dekat_ruas(p, ruas, -0.95):
-				_rumput(buf, p - tengah, rng)
+				_rumput(liar, p - tengah, rng)
 			continue
 		if _di_rumah(p, rumah):
 			continue
@@ -836,25 +849,26 @@ func _rakit_padi(kk: Vector3i) -> Dictionary:
 					continue
 				var p: Vector2 = q[0] + u * rng.randf() * L + Vector2(-u.y, u.x) * sisi * (float(q[2]) - 1.0 + rng.randf_range(0.12, 1.1))
 				if Rect2(a, Vector2(PADI, PADI)).has_point(p) and not _dekat_ruas(p, ruas, -0.92) and not _di_rumah(p, rumah):
-					_rumput(buf, p - tengah, rng)
-	if buf.is_empty():
-		return h
-	for it in [["dekat", _rumpun], ["jauh", _lembar]]:
+					_rumput(liar, p - tengah, rng)
+	for it in [["dekat", _rumpun, buf], ["jauh", _lembar, buf], ["liar", _ilalang, liar]]:
+		var isi: PackedFloat32Array = it[2]
+		if isi.is_empty():
+			continue
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
 		mm.mesh = it[1]
-		mm.instance_count = buf.size() / 16
-		mm.buffer = buf
+		mm.instance_count = isi.size() / 16
+		mm.buffer = isi
 		h[it[0]] = mm
 	return h
 
 static func _rumput(buf: PackedFloat32Array, p: Vector2, rng: RandomNumberGenerator) -> void:
-	var t := rng.randf_range(0.28, 0.62)
+	var t := rng.randf_range(0.8, 1.7)
 	var g := rng.randf() * TAU
-	var c := cos(g) * t * 1.25
-	var q := sin(g) * t * 1.25
-	var w := Color(1.15, 0.92, 0.72).lerp(Color(1.7, 1.15, 0.85), rng.randf())
+	var c := cos(g) * t * 1.15
+	var q := sin(g) * t * 1.15
+	var w := Color(0.95, 1.0, 0.85).lerp(Color(1.35, 1.15, 0.8), rng.randf())
 	buf.append_array(PackedFloat32Array([c, 0, q, p.x, 0, t, 0, 0.0, -q, 0, c, p.y, w.r, w.g, w.b, 1.0]))
 
 static func _di_rumah(p: Vector2, rumah: Array) -> bool:
@@ -866,10 +880,10 @@ static func _di_rumah(p: Vector2, rumah: Array) -> bool:
 
 func _pasang_padi(k: Vector2i, h: Dictionary) -> void:
 	_padi[k] = []
-	if h["dekat"] == null:
-		return
 	var dekat: float = [16.0, 22.0, 30.0][Settings.quality]
-	for it in [["dekat", 0.0, dekat], ["jauh", dekat, JAUH_PADI]]:
+	for it in [["dekat", 0.0, dekat], ["jauh", dekat, JAUH_PADI], ["liar", 0.0, dekat + 4.0]]:
+		if h[it[0]] == null:
+			continue
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = h[it[0]]
 		mi.material_override = bahan

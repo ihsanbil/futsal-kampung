@@ -2,7 +2,8 @@ extends RefCounted
 ## Denah Jelajah Kampung. Satu sumber untuk bangunannya (desa.gd), radar dan peta besar (peta.gd), dan penunjuk jalan.
 ## Satuan meter. Vector2.x = x dunia (timur), Vector2.y = z dunia (selatan). Lapangan gang di titik nol.
 
-const BATAS := Rect2(-84, -108, 154, 167)      # yang bisa didatangi
+const Daerah = preload("res://scripts/daerah.gd")
+const BATAS := Rect2(-84, -108, 154, 167)      # yang bisa didatangi kalau peta daerahnya tidak ada
 const GAMBAR := Rect2(-128, -128, 240, 240)    # yang digambar di peta
 
 ## [nama, dari, ke, lebar, bahan]. "ada": sudah dibangun kampung.gd dan field.gd.
@@ -62,11 +63,40 @@ const TEMPAT := [
 ]
 
 static var _rumah := []
+static var _rumah_luas := false
+
+## Dengan peta daerah, kampung ini berhenti di tepi Daerah.GANG; selebihnya jalan, kali, dan rumah yang sungguhan.
+static func luas() -> bool:
+	return Daerah.aktif != null
+
+static func batas() -> Rect2:
+	return Daerah.aktif.kotak.grow(-12.0) if luas() else BATAS
+
+static func kali() -> Rect2:
+	return Rect2(Daerah.GANG.position.x, KALI.position.y, Daerah.GANG.size.x, KALI.size.y) if luas() else KALI
+
+static func di_kampung(p: Vector2, sela := 0.0) -> bool:
+	return not luas() or Daerah.GANG.grow(-sela).has_point(p)
+
+## JALAN, dengan Jalan Raya dipotong di tepi kampung kalau di luarnya sudah ada jalan sungguhan.
+static func jalan() -> Array:
+	if not luas():
+		return JALAN
+	var o := []
+	for j in JALAN:
+		if j[4] == "aspal":
+			j = j.duplicate()
+			j[1] = Vector2(Daerah.GANG.position.x, j[1].y)
+			j[2] = Vector2(Daerah.GANG.end.x, j[2].y)
+		o.append(j)
+	return o
 
 ## Semua rumah: [tengah, hadap, nomor bentuk]. Urutannya selalu sama.
 static func rumah() -> Array:
-	if not _rumah.is_empty():
+	if not _rumah.is_empty() and _rumah_luas == luas():
 		return _rumah
+	_rumah = []
+	_rumah_luas = luas()
 	var no := 0
 	for d in DERET:
 		var n := maxi(1, roundi((float(d[2]) - float(d[1])) / 8.4))
@@ -75,7 +105,7 @@ static func rumah() -> Array:
 			var s: float = float(d[1]) + (i + 0.5) * jarak
 			var p := Vector2(s, d[3]) if d[0] == "x" else Vector2(d[3], s)
 			no += 1
-			if not _tertindih(p, d[4]):
+			if not _tertindih(p, d[4]) and di_kampung(p, 3.4):
 				_rumah.append([p, d[4], (no * 5 + no / 3) % 8])
 	return _rumah
 
@@ -98,6 +128,8 @@ static func tempat(k: String) -> Array:
 
 ## Nama jalan atau tempat di titik itu, untuk tulisan di bawah radar.
 static func nama_di(p: Vector2) -> String:
+	if not di_kampung(p):
+		return Daerah.aktif.nama_di(p)
 	if absf(p.x) < 24.4 and absf(p.y) < 13.0:
 		return "Lapangan Gang"
 	if Rect2(36.5, -16.6, 27.0, 20.0).has_point(p):
@@ -172,8 +204,23 @@ static func _ruas_dekat(p: Vector2) -> Array:
 			pilih = [q, r]
 	return pilih
 
-## Jalan terpendek dari a ke b lewat jalan kampung.
+## Jalan terpendek dari a ke b. Keluar-masuk kampung selalu lewat Jalan Raya, barat atau timur.
 static func rute(a: Vector2, b: Vector2) -> PackedVector2Array:
+	var da := di_kampung(a)
+	var db := di_kampung(b)
+	if da and db:
+		return _rute_kampung(a, b)
+	if not da and not db:
+		return Daerah.aktif.rute(a, b)
+	var baik := PackedVector2Array()
+	for g in Daerah.gerbang():
+		var o: PackedVector2Array = _rute_kampung(a, g) if da else Daerah.aktif.rute(a, g)
+		o.append_array(Daerah.aktif.rute(g, b) if da else _rute_kampung(g, b))
+		if baik.is_empty() or panjang(o) < panjang(baik):
+			baik = o
+	return baik
+
+static func _rute_kampung(a: Vector2, b: Vector2) -> PackedVector2Array:
 	if _bintang == null:
 		_susun()
 	var ra := _ruas_dekat(a)

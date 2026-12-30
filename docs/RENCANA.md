@@ -215,7 +215,7 @@ Batasnya: progres PC dan HP terpisah (belum ada akun). Pemasang tanpa sertifikat
 - [x] Rilis 1.1.6
 - [x] Rilis 1.1.7: bola yang sudah keluar tidak lagi jadi gol
 
-## 1.1.8 (30 Des 2026, belum dirilis)
+## 1.1.8 (30 Des 2026)
 - [x] Saat pertama buka game: pilih jarak kamera, lalu ditawari "Belajar main dulu"
 - [x] Video gol yang bisa dibagikan: tegak 9:16, berlogo, skor, nama pencetak, komentator, kartu skor di akhir; satu gol atau semua gol
 - [x] Gambar gol dan skor tetap ada sebagai pilihan kedua
@@ -223,12 +223,19 @@ Batasnya: progres PC dan HP terpisah (belum ada akun). Pemasang tanpa sertifikat
 - [x] Tirai tayangan ulang diganti, kiper tidak membelakangi bola, tembakan dari jauh tidak gampang masuk
 - [x] Bola yang masuk gawang tertahan jaring, tidak terpental balik ke lapangan
 - [x] Main 2 lawan 2 online: empat orang satu ruang, kursi kosong diisi komputer
-- [ ] Rilis 1.1.8 (tunggu izin pemilik)
-- [ ] Server: `server-online/` harus naik ke `main` lalu dipasang ulang pemilik di Altare, baru 2 lawan 2 online bisa dipakai
+- [x] Rilis 1.1.8 (kode 38), izin pemilik 30 Des 2026
+- [ ] Server: `server-online/` sudah di `main`, tinggal dipasang ulang pemilik di Altare, baru 2 lawan 2 online bisa dipakai
 - [ ] Dicoba di HP asli: menu bagikan Android dan lama membuat video. Di sini hanya bisa diuji prosesor tiruan
 - [ ] Nanti: undang teman dan cari lawan otomatis untuk 2 lawan 2
 
 H.264 bebas biaya sampai 100.000 pemasangan setahun; kalau unduhannya mendekati itu, baca aturan Via LA (AVC) dulu.
+
+## Jelajah Kampung, open world kecil
+Lengkapnya di `docs/JELAJAH.md`, denahnya `docs/jelajah.jpg`. Disetujui pemilik 30 Des 2026, dikerjakan sesudah rilis 1.1.8.
+- [ ] Tahap 1, percobaan: satu gang, satu penantang, satu lapangan
+- [ ] Tahap 2: kampung ramai, 12 penantang, warung, toko, tantangan
+- [ ] Tahap 3: cerita, sekolah, angkot ke GOR dan arena
+- [ ] Tahap 4: jalan-jalan bareng teman online
 
 ## Trailer baru (versi ringkas sudah tayang 25 Des 2026)
 - [x] Versi ringkas 26 detik di web: garis jadi asli lewat cincin, gang, GOR, arena, laptop, HP, web, logo. Disusun `tools/film/susun_ringkas.py` dari potongan trailer lama ditambah rekaman baru mode PC

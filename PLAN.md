@@ -174,7 +174,7 @@ Pemilik: "lupa kata sandi kok gk berfungsi". Di Gmail pemilik hanya ada satu sur
 - [x] Terbukti di server asli: email dari game sampai ke Gmail pemilik 29 Des 17:43 UTC, pertama sejak 26 Des
 - [ ] Belum bisa diukur di sini: kelancaran HP asli, dua HP beda jaringan.
 
-## 1.1.8 (30 Des 2026): sudah jadi di cabang kerja, belum dirilis
+## 1.1.8 (kode 38, 30 Des 2026): dirilis dengan izin pemilik
 | Bagian | Berkas |
 | --- | --- |
 | Video gol yang dibagikan | `scripts/cuplikan.gd` menggambar rekaman ulangan satu per satu, `native/video.cpp` merakit MP4 (OpenH264 + vo-aacenc), hasil rakitan di `assets/video/`. Membangun ulang: `native/bangun.sh linux`, `windows`, `android`. Nama berkas Android wajib berawalan `lib`; di zip Windows DLL-nya harus satu folder dengan game (`apk.yml` memeriksa keduanya). Kalau pembuat videonya tidak ada, layar hanya menawarkan gambar |
@@ -183,7 +183,9 @@ Pemilik: "lupa kata sandi kok gk berfungsi". Di Gmail pemilik hanya ada satu sur
 | Tawaran belajar main | `layar/mulai.gd` langkah 3 |
 | Jaring menahan bola | `field.gd` (`static_box`) |
 
-Belum dilakukan: rilis (tunggu izin), server naik ke `main` dan dipasang ulang pemilik di Altare.
+Kode server ikut naik ke `main`. 2 lawan 2 online baru jalan sesudah pemilik memasang ulang server di Altare.
+
+Sesudah ini: **Jelajah Kampung** (`docs/JELAJAH.md`), disetujui pemilik 30 Des 2026, mulai dari tahap 1.
 
 ## Urutan berikutnya
 **Versi PC (Windows)**: disetujui pemilik 25 Des 2026, urutannya di `docs/RENCANA.md`. Semua yang khusus komputer ada di `scripts/pc.gd` (autoload `PC`, hanya hidup di Windows; `UJI_PC=1` menyalakannya di Linux). Tes: `tests/pc.tscn`, `tests/stik.tscn`. Alur "Coba di Windows" membukanya di Windows sungguhan (tanpa kartu grafis) dan memotretnya.

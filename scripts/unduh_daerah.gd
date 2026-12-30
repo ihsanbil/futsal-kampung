@@ -1,8 +1,8 @@
 extends Node
 ## Mencari kecamatan, dan mengunduh peta kecamatan yang dipilih.
 ##
-## Nama semua kecamatan ikut di dalam game (assets/daerah/daftar.bin). Paketnya diunduh satu per satu dari halaman rilis:
-## satu berkas per kabupaten, dan yang diminta hanya potongan kecamatannya. Potongan yang sidiknya tidak cocok dibuang.
+## Nama semua kecamatan ikut di dalam game (assets/daerah/daftar.bin). Paketnya diunduh dari situs sendiri (web/daerah/),
+## satu berkas per kecamatan. Yang sidiknya tidak cocok dengan daftar dibuang.
 
 signal berubah                  # kemajuan unduhan atau daftar paket berganti
 
@@ -12,10 +12,10 @@ const SIMPAN := "user://daerah/"
 const BASI := 86400.0           # detik: daftar paket disegarkan sekali sehari
 const PALING_BESAR := 4 * 1024 * 1024
 
-static var sumber := "https://github.com/ihsanbil/futsal-kampung/releases/download/peta-daerah/"
+static var sumber := "https://haqstudio.my.id/daerah/"
 static var _nama := {}          # kode -> nama
 static var _kec := []           # [kode, nama kecil semua, nama]
-static var _paket := {}         # kabupaten -> {kode: [mulai, panjang, sidik, jumlah rumah]}
+static var _paket := {}         # kabupaten -> {kode: [panjang, sidik, jumlah rumah]}
 
 var sedang := ""                # kode yang sedang diunduh
 var maju := 0.0                 # 0..1
@@ -92,7 +92,7 @@ static func punya() -> Array:
 			o.append(f.get_basename())
 	return o
 
-## [mulai, panjang, sidik, jumlah rumah], atau kosong kalau petanya belum dibuat.
+## [panjang, sidik, jumlah rumah], atau kosong kalau petanya belum dibuat.
 static func paket(kode: String) -> Array:
 	return (_paket.get(kode.left(5), {}) as Dictionary).get(kode, [])
 
@@ -115,7 +115,7 @@ func segarkan() -> void:
 	if umur < BASI and not _paket.is_empty():
 		berubah.emit()
 		return
-	var b := await _ambil(sumber + "paket.bin", [])
+	var b := await _ambil(sumber + "paket.bin")
 	if _pakai_paket(b):
 		DirAccess.make_dir_recursive_absolute(SIMPAN)
 		var f := FileAccess.open(p, FileAccess.WRITE)
@@ -123,21 +123,21 @@ func segarkan() -> void:
 			f.store_buffer(b)
 	berubah.emit()
 
-func _ambil(alamat: String, kepala: Array) -> PackedByteArray:
+func _ambil(alamat: String) -> PackedByteArray:
 	var r := HTTPRequest.new()
 	r.timeout = 60.0
 	r.body_size_limit = PALING_BESAR
 	r.use_threads = false      # dengan benang sendiri, membatalkan saat internet macet membekukan game sampai sambungannya menyerah
 	add_child(r)
 	_minta = r
-	if r.request(alamat, PackedStringArray(kepala)) != OK:
+	if r.request(alamat) != OK:
 		r.queue_free()
 		return PackedByteArray()
 	var j: Array = await r.request_completed
 	r.queue_free()
 	if _minta == r:
 		_minta = null
-	return j[3] if int(j[0]) == HTTPRequest.RESULT_SUCCESS and int(j[1]) in [200, 206] else PackedByteArray()
+	return j[3] if int(j[0]) == HTTPRequest.RESULT_SUCCESS and int(j[1]) == 200 else PackedByteArray()
 
 ## Benar kalau petanya sudah tersimpan dan terbaca.
 func unduh(kode: String) -> bool:
@@ -145,23 +145,26 @@ func unduh(kode: String) -> bool:
 	if Daerah.ada(kode):
 		return true
 	var k := paket(kode)
-	if k.is_empty() or int(k[1]) <= 0 or int(k[1]) > PALING_BESAR:
+	if k.is_empty() or int(k[0]) <= 0 or int(k[0]) > PALING_BESAR:
 		galat = "Peta %s belum dibuat" % nama(kode)
 		berubah.emit()
 		return false
 	sedang = kode
 	_dibatalkan = false
 	maju = 0.0
-	_panjang = int(k[1])
+	_panjang = int(k[0])
 	berubah.emit()
-	var b := await _ambil(sumber + kode.left(5) + ".peta", ["Range: bytes=%d-%d" % [int(k[0]), int(k[0]) + _panjang - 1]])
+	var b := await _ambil(sumber + kode + ".f27")
 	sedang = ""
 	if _dibatalkan:
 		berubah.emit()
 		return false
 	if b.is_empty():
 		galat = "Unduhan putus. Periksa internet lalu coba lagi."
-	elif not _simpan(kode, b, str(k[2])):
+	elif not _simpan(kode, b, str(k[1])):
+		DirAccess.remove_absolute(SIMPAN + "paket.bin")      # bisa juga petanya baru diperbarui dan daftar di sini yang lama
+		_paket = {}
+		segarkan()
 		galat = "Berkasnya rusak di jalan. Coba unduh lagi."
 	berubah.emit()
 	return galat == ""

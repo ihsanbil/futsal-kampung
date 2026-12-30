@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""kabupaten.py : buat paket semua kecamatan satu kabupaten lalu satukan jadi satu berkas.
+"""kabupaten.py : buat paket semua kecamatan satu kabupaten.
 
     python kabupaten.py 32.15 KERJA KELUAR [kecamatan,...]
 
-KELUAR/32.15.peta berisi paket-paketnya berurutan; KELUAR/32.15.json letak tiap paket: {kode: [mulai, panjang, sidik sha256 16 huruf, jumlah rumah]}.
-Game mengambil satu kecamatan dengan meminta potongan itu saja."""
+KELUAR/32.15.16.f27 dan seterusnya, satu berkas per kecamatan; KELUAR/32.15.json daftarnya: {kode: [panjang, sidik sha256 16 huruf, jumlah rumah]}.
+Sesudah itu jalankan satukan.py, lalu salin berkas .f27 dan paket.bin ke web/daerah/ ."""
 import concurrent.futures as cf, hashlib, json, os, subprocess, sys, time, zlib
 import pyarrow.parquet as pq
 import ambil_data as ad
@@ -28,10 +28,10 @@ def satu(k):
     print(k, r['district'], (p.stdout.strip().split('\n') or [''])[-1] if p.returncode == 0 else 'GAGAL: ' + p.stderr.strip().split('\n')[-1], flush=True)
     return k, p.returncode == 0
 with cf.ThreadPoolExecutor(os.cpu_count() or 2) as t: hasil = dict(t.map(satu, letak))
-isi, daftar = b'', {}
+daftar = {}
 for k in sorted(k for k, ok in hasil.items() if ok):
     b = open(f'{data}/{k}/{k}.f27', 'rb').read(); n = json.loads(zlib.decompress(b[8:])[4:4 + int.from_bytes(zlib.decompress(b[8:])[:4], 'little')])['jumlah'][0]
-    daftar[k] = [len(isi), len(b), hashlib.sha256(b).hexdigest()[:16], n]; isi += b
-open(f'{KELUAR}/{KAB}.peta', 'wb').write(isi); json.dump(daftar, open(f'{KELUAR}/{KAB}.json', 'w'), separators=(',', ':'))
+    daftar[k] = [len(b), hashlib.sha256(b).hexdigest()[:16], n]; open(f'{KELUAR}/{k}.f27', 'wb').write(b)
+json.dump(daftar, open(f'{KELUAR}/{KAB}.json', 'w'), separators=(',', ':'))
 gagal = kosong + [k for k, ok in hasil.items() if not ok]
-print(f'{KAB}: {len(daftar)} paket, {len(isi) / 2**20:.1f} MB, {time.time() - t0:.0f} detik' + (f', gagal {gagal}' if gagal else ''))
+print(f'{KAB}: {len(daftar)} paket, {sum(v[0] for v in daftar.values()) / 2**20:.1f} MB, {time.time() - t0:.0f} detik' + (f', gagal {gagal}' if gagal else ''))

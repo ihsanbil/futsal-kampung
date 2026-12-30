@@ -31,10 +31,10 @@ func _siapkan_berkas() -> void:
 	h.start(HashingContext.HASH_SHA256)
 	h.update(isi)
 	var sidik := h.finish().hex_encode().left(16)
-	var semua := PackedByteArray()
-	semua.resize(777)           # potongan kecamatan lain di depannya
-	semua.append_array(isi)
-	_berkas = {"/32.15.peta": semua, "/paket.bin": _kempis(JSON.stringify({"versi": 1, "paket": {"32.15": {TUJUAN: [777, isi.size(), sidik, 1000], RUSAK: [774, isi.size(), sidik, 1000]}}}))}
+	var cacat := isi.duplicate()
+	cacat[cacat.size() / 2] ^= 255
+	_berkas = {"/%s.f27" % TUJUAN: isi, "/%s.f27" % RUSAK: cacat,
+		"/paket.bin": _kempis(JSON.stringify({"versi": 1, "paket": {"32.15": {TUJUAN: [isi.size(), sidik, 1000], RUSAK: [isi.size(), sidik, 1000]}}}))}
 
 func _process(_dt: float) -> void:
 	while _pelayan.is_connection_available():
@@ -50,10 +50,7 @@ func _process(_dt: float) -> void:
 				t[1] += s.get_string(s.get_available_bytes())
 			if (t[1] as String).contains("\r\n\r\n"):
 				var b: PackedByteArray = _berkas.get((t[1] as String).get_slice(" ", 1), PackedByteArray())
-				var r := RegEx.create_from_string("(?i)range: bytes=(\\d+)-(\\d+)").search(t[1])
-				if r != null:
-					b = b.slice(int(r.get_string(1)), int(r.get_string(2)) + 1)
-				t[2] = ("HTTP/1.1 %s\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % ["404 Tidak ada" if b.is_empty() else ("206 Sebagian" if r != null else "200 OK"), b.size()]).to_utf8_buffer() + b
+				t[2] = ("HTTP/1.1 %s\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % ["404 Tidak ada" if b.is_empty() else "200 OK", b.size()]).to_utf8_buffer() + b
 				t[1] = ""
 		else:
 			var n: int = s.put_partial_data(t[2].slice(0, 2000 if _pelan else 200000))[1]
@@ -104,7 +101,7 @@ func _ready() -> void:
 	_pelan = false
 	l._jalankan()
 	await _sampai(func() -> bool: return l.unduh.sedang == "")
-	_cek(Daerah.ada(TUJUAN) and l.unduh.galat == "", "terunduh potongannya saja %s" % l.unduh.galat)
+	_cek(Daerah.ada(TUJUAN) and l.unduh.galat == "", "terunduh %s" % l.unduh.galat)
 	await l.unduh.unduh(RUSAK)
 	_cek(not Daerah.ada(RUSAK) and l.unduh.galat != "", "berkas yang rusak ditolak: %s" % l.unduh.galat)
 	await l.unduh.unduh("11.01.01")

@@ -71,5 +71,6 @@ Foto kayu dan genteng di dalamnya dari Poly Haven (CC0).
 ## Peta daerah (`assets/daerah/`)
 
 Letak jalan, rumah, sawah, kali, rel, dan tempat umum: Data peta (c) kontributor OpenStreetMap (ODbL, https://www.openstreetmap.org/copyright),
-Microsoft, dan Google (CC BY 4.0), lewat Overture Maps Foundation (https://overturemaps.org). Diolah `tools/daerah/`; isi berkasnya tetap di bawah ODbL.
+Microsoft, dan Google (CC BY 4.0), lewat Overture Maps Foundation (https://overturemaps.org). Tempat umum dari Overture Places (CDLA Permissive 2.0 dan Apache 2.0, https://docs.overturemaps.org/attribution).
+Diolah `tools/daerah/`; isi berkasnya tetap di bawah ODbL.
 Nama desa dan kecamatan: paket npm `geografis` 1.3.2 (MIT).

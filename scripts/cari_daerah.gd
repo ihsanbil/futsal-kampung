@@ -64,7 +64,7 @@ func ukuran(k: String) -> String:
 	var p := Unduh.paket(k)
 	if p.is_empty():
 		return "Belum ada" if Unduh.daftar_siap() else ""
-	var kb := int(p[1]) / 1024.0
+	var kb := int(p[0]) / 1024.0
 	return ("%d KB" % roundi(kb)) if kb < 1000.0 else ("%.1f MB" % (kb / 1024.0)).replace(".", ",")
 
 func siap(hud_) -> void:
@@ -296,7 +296,7 @@ func _draw() -> void:
 		a.bg_color = EMAS
 		draw_style_box(a, Rect2(r.position, Vector2(maxf(r.size.y, r.size.x * unduh.maju), r.size.y)))
 		return
-	var rumah := int(_peta.jumlah_rumah()) if _peta != null else int((Unduh.paket(kode) + [0, 0, 0, 0])[3])
+	var rumah := int(_peta.jumlah_rumah()) if _peta != null else int((Unduh.paket(kode) + [0, 0, 0])[2])
 	if rumah == 0:
 		return
 	var isi := [["rumah", UI.ribuan(rumah) + " rumah"]]

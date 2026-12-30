@@ -5,13 +5,13 @@ Ide pemilik 30 Des 2026: kampungnya memakai peta daerah asli, pemain bebas menca
 
 ## Peta
 - Sumber: Overture Maps (OpenStreetMap, Microsoft, Google). Nama wilayah dari paket `geografis`. Kredit di `CREDITS.md`.
-- Alatnya `tools/daerah/`. Hasilnya satu berkas `.peta` per kabupaten; game mengambil potongan kecamatannya saja (Range).
+- Alatnya `tools/daerah/`. Hasilnya satu berkas `.f27` per kecamatan di `web/daerah/`, diunduh game dari haqstudio.my.id/daerah/. `web/uji/daerah.test.js` memeriksa daftar dan sidiknya.
 - `daerah.gd` membaca, `hampar.gd` membangun petak 64 m di sekitar pemain (tiga tingkat rincian, dirakit di benang lain).
 - Gang 27 tempat cerita sama di semua kecamatan; peta dikosongkan di `Daerah.GANG`.
 - "Rumahku": ketuk rumah di peta besar, lalu "Jadikan rumahku". Hanya tersimpan di perangkat pemain, tidak pernah dikirim.
 - [x] Layar cari dan unduh kecamatan (`cari_daerah.gd`, `unduh_daerah.gd`)
 - [x] 30 kecamatan Karawang sudah jadi (14,6 MB)
-- [ ] Tempat menaruh paketnya untuk umum: menunggu izin pemilik
+- [x] Tempat umum: situs sendiri (dipilih pemilik 30 Des 2026). Batas Cloudflare 25 MB per berkas dan 20.000 berkas; se-Indonesia perlu tempat lain karena ukurannya
 - [ ] Kecamatan lain se-Indonesia (perkiraan 3 sampai 3,5 GB, dibuat bertahap)
 - [x] Kredit peta tampil di pojok peta besar
 - [x] `tests/kecamatan.gd`: cari, unduh, batal, berkas rusak, pindah, dan Rumahku, dengan pelayan kecil di dalam tesnya

@@ -207,7 +207,7 @@ Lengkapnya `docs/DAERAH.md`. Ada di cabang kerja, ikut rilis berikutnya sesudah 
 - [x] Ojol, taksi, angkot, motor pinjaman; pindah kecamatan naik angkot, bus, kereta, atau pesawat.
 - [x] Sekolah, pendopo desa, puskesmas, stasiun, pom bensin, pos ronda, saung, gerobak bakso, becak, dan warganya.
 - [x] Gambar kampung 2 sampai 11 kali lebih ringan (tabelnya di `docs/DAERAH.md`).
-- [ ] Menaruh 30 paket kecamatan Karawang untuk umum: diizinkan pemilik, tempatnya di situs sendiri.
+- [x] 30 paket kecamatan Karawang untuk umum di situs sendiri (`web/daerah/`, dipilih pemilik).
 - [x] Humanoit untuk wajah: aturan Epic sudah disetujui pemilik, lihat bagian berikutnya.
 
 ## Wajah baru dari Humanoit (30 Des 2026, isi utama 1.2, belum dirilis)

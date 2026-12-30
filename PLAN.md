@@ -153,7 +153,7 @@ Pemilik: "harusnya bisa login di web".
 - [x] Kode server: masuk boleh pakai email (`server-online/src/server.js`)
 - [x] Kode server itu masuk `main`, pemilik memasang ulang Altare 29 Des
 - [x] Pemilik berhasil masuk di web pakai email 29 Des; label isian jadi "Username atau email". Di game masuk masih memakai username
-- [ ] Sesudah 07.00 WIB: cek `/api/kabar` 200 dan panel admin terbuka
+- [x] Sesudah 07.00 WIB: cek `/api/kabar` 200 dan panel admin terbuka. Pulih, dicek 30 Des 2026 00.06 UTC: kabar, halaman, komentar 200, papan donatur dan sambungan langsung jalan
 
 ## Lupa PIN tidak mengirim kode (29 Des 2026)
 Pemilik: "lupa kata sandi kok gk berfungsi". Di Gmail pemilik hanya ada satu surat dari game, 26 Des.

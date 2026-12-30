@@ -158,15 +158,58 @@ static func _bercelana(me: Mesh, kaus: Mesh, rok: bool) -> ArrayMesh:
 					kulit = me.surface_get_arrays(q)
 			var sumbu := _sumbu([kulit, kaus.surface_get_arrays(0)], kaki)
 			var st := []
-			# pinggangnya dari celana pemain (pas di balik baju), kakinya dari kulit kaki dan kaus kaki; tumpang tindihnya panjang supaya tidak bolong waktu duduk
-			for it in [[a, func(v: Vector3) -> bool: return v.y > 0.58, 0.0], [kulit, func(v: Vector3) -> bool: return kaki.call(v) and v.y < 0.84, 0.012], [kaus.surface_get_arrays(0), semua, 0.012]]:
+			# pinggangnya dari celana pemain (pas di balik baju), kakinya dari kulit kaki dan kaus kaki; tumpang tindihnya cukup sejengkal dan ditekuk tulang yang sama, jadi tidak bolong dan tidak belang waktu duduk
+			for it in [[a, func(v: Vector3) -> bool: return v.y > 0.62, 0.0], [kulit, func(v: Vector3) -> bool: return kaki.call(v) and v.y < 0.84, 0.012], [kaus.surface_get_arrays(0), semua, 0.012]]:
 				st.append(_pipa(it[0], it[1], it[2], sumbu))
+			_samakan_bobot(st[0], st[1])
 			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _satukan(st))
 		else:
 			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, _format(me, k))
 		out.surface_set_material(out.get_surface_count() - 1, asal)
 	_jadi[kunci] = out
 	return out
+
+## Pinggang celana yang menumpuk di paha digerakkan tulang yang sama dengan kulit paha di bawahnya, supaya keduanya menekuk serentak.
+static func _samakan_bobot(celana: Array, kaki: Array) -> void:
+	var petak := {}
+	var k: PackedVector3Array = kaki[Mesh.ARRAY_VERTEX]
+	for i: int in kaki[Mesh.ARRAY_INDEX]:
+		if k[i].y > 0.52:
+			var q := Vector3i((k[i] * 40.0).floor())
+			if not petak.has(q):
+				petak[q] = {}
+			petak[q][i] = true
+	var v: PackedVector3Array = celana[Mesh.ARRAY_VERTEX]
+	var tulang: Variant = celana[Mesh.ARRAY_BONES]
+	var bobot: Variant = celana[Mesh.ARRAY_WEIGHTS]
+	var n_celana: PackedVector3Array = celana[Mesh.ARRAY_NORMAL]
+	var n_kaki: PackedVector3Array = kaki[Mesh.ARRAY_NORMAL]
+	var per: int = tulang.size() / v.size()
+	var sudah := {}
+	for i: int in celana[Mesh.ARRAY_INDEX]:
+		if v[i].y > 0.77 or sudah.has(i):
+			continue
+		sudah[i] = true
+		var q := Vector3i((v[i] * 40.0).floor())
+		var pilih := -1
+		var d := 1.0
+		for x in range(-1, 2):
+			for y in range(-1, 2):
+				for z in range(-1, 2):
+					for n: int in petak.get(q + Vector3i(x, y, z), {}):
+						if n_celana[i].dot(n_kaki[n]) > 0.0 and v[i].distance_squared_to(k[n]) < d:
+							d = v[i].distance_squared_to(k[n])
+							pilih = n
+		if pilih >= 0:
+			n_celana[i] = n_kaki[pilih]
+			v[i] -= n_kaki[pilih] * 0.007 * smoothstep(0.77, 0.73, v[i].y)      # sedikit di dalam, tidak berebut tempat dengan kain luar
+			for j in per:
+				tulang[i * per + j] = kaki[Mesh.ARRAY_BONES][pilih * per + j]
+				bobot[i * per + j] = kaki[Mesh.ARRAY_WEIGHTS][pilih * per + j]
+	celana[Mesh.ARRAY_VERTEX] = v
+	celana[Mesh.ARRAY_NORMAL] = n_celana
+	celana[Mesh.ARRAY_BONES] = tulang
+	celana[Mesh.ARRAY_WEIGHTS] = bobot
 
 ## Letak kain saat diam (CUSTOM0) dibaca shader kain waktu paha mendorong kaus; bentuk datanya harus ikut disalin.
 static func _format(me: Mesh, k: int) -> int:
@@ -214,18 +257,26 @@ static func _sumbu(sumber: Array, pilih: Callable) -> Dictionary:
 				out[kk] = out.get(kk, Vector3.ZERO) + Vector3(p.x, p.z, 1.0)
 	return out
 
+## Kaki kiri (1) atau kanan (-1). Paha badan gempal saling menempel dan melewati garis tengah, jadi di sana dilihat dari arah hadapnya: paha dalam menghadap ke kaki sebelah.
+static func _sisi(p: Vector3, hadap: Vector3) -> int:
+	if absf(p.x) < 0.03 and absf(hadap.x) > 0.2:
+		return 1 if hadap.x < 0.0 else -1
+	return 1 if p.x > 0.0 else -1
+
 ## Pipa celana dari kulit kaki. Bagian pinggang masuk ke balik baju, jadi tidak menembusnya.
 static func _pipa(a: Array, pilih: Callable, tebal: float, sumbu: Dictionary) -> Array:
 	var v: PackedVector3Array = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
 	var n: PackedVector3Array = (a[Mesh.ARRAY_NORMAL] as PackedVector3Array).duplicate()
 	var baru := _pilah(a, pilih)
+	var asal: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var hadap: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 	for i in v.size():
 		var y := v[i].y
 		v[i] += n[i] * lerpf(tebal, minf(tebal, -0.012) if tebal > 0.0 else 0.0, smoothstep(0.70, 0.80, y))
-		var t := smoothstep(0.82, 0.68, y)
+		var t := smoothstep(0.76, 0.60, y)      # selangkangan dibiarkan seperti aslinya: bobot tulangnya dibuat untuk bentuk itu
 		if t <= 0.0:
 			continue
-		var sisi := 1 if v[i].x > 0.0 else -1
+		var sisi := _sisi(asal[i], hadap[i])
 		var a0: Vector3 = sumbu.get(Vector2i(sisi, floori(y * 12.0)), Vector3.ZERO)
 		var a1: Vector3 = sumbu.get(Vector2i(sisi, floori(y * 12.0) + 1), Vector3.ZERO)
 		if a0.z == 0.0:
@@ -240,6 +291,20 @@ static func _pipa(a: Array, pilih: Callable, tebal: float, sumbu: Dictionary) ->
 		var lebar := lerpf(0.078, 0.096, smoothstep(0.1, 0.75, y)) + kerut
 		v[i] = v[i].lerp(Vector3(s.x + arah.x * lebar, y, s.y + arah.y * lebar), t)
 		n[i] = n[i].lerp(Vector3(arah.x, 0.12 * cos(y * 38.0 + arah.x * 4.0 + arah.y * 2.0), arah.y), t).normalized()
+	# lipatan dalam kelim celana ikut terdorong ke pipa yang sama dan menghadap ke dalam: dibuang, supaya tidak belang waktu duduk
+	var luar := PackedInt32Array()
+	for i in range(0, baru.size(), 3):
+		var kiri := 0
+		for j in 3:
+			kiri += int(_sisi(asal[baru[i + j]], hadap[baru[i + j]]) > 0)
+		if kiri % 3 != 0 and asal[baru[i]].y < 0.79:      # segitiga yang merentang di antara dua kaki
+			continue
+		var p := v[baru[i]]
+		var q := v[baru[i + 1]]
+		var r := v[baru[i + 2]]
+		if p.y + q.y + r.y > 2.4 or (r - p).cross(q - p).dot(n[baru[i]] + n[baru[i + 1]] + n[baru[i + 2]]) >= 0.0:
+			luar.append_array([baru[i], baru[i + 1], baru[i + 2]])
+	baru = luar
 	var b := []
 	b.resize(Mesh.ARRAY_MAX)
 	b[Mesh.ARRAY_VERTEX] = v

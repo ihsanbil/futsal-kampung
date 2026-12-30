@@ -51,6 +51,24 @@ func _ciri(m: Node3D) -> String:
 const Perjalanan = preload("res://scripts/perjalanan.gd")
 const Ujian = preload("res://scripts/ujian.gd")
 
+## Kain paha yang terbuang waktu kulit kaki dijadikan pipa celana. Paha badan gempal saling menempel dan melewati garis tengah;
+## dulu kainnya di sana dikira milik kaki sebelah lalu dibuang, dan kelihatan bolong waktu duduk.
+func _celana_bolong(badan: int) -> int:
+	const Warga = preload("res://scripts/warga.gd")
+	var m: Node3D = preload("res://scripts/player.gd").MODEL.instantiate()
+	add_child(m)
+	preload("res://scripts/player.gd").dandani(m, {"Tampil": {"badan": badan}}, 3)
+	var b: MeshInstance3D = m.find_child("Badan", true, false)
+	var kaki := func(v: Vector3) -> bool: return v.y > 0.45 and v.y < 0.74 and absf(v.x) < 0.24
+	var hilang := 0
+	for s in b.mesh.get_surface_count():
+		if b.mesh.surface_get_material(s).resource_name == "Kulit":
+			var a := b.mesh.surface_get_arrays(s)
+			var pipa := Warga._pipa(a, kaki, 0.012, Warga._sumbu([a], kaki))
+			hilang += (Warga._pilah(a, kaki).size() - (pipa[Mesh.ARRAY_INDEX] as PackedInt32Array).size()) / 3
+	m.queue_free()
+	return hilang
+
 func _gelap() -> void:
 	await _tunggu(2)
 	j.hud._hitam = 1.0
@@ -83,6 +101,9 @@ func _ready() -> void:
 	get_tree().quit(int(gagal > 0))
 
 func _uji_jalan() -> void:
+	for badan in 3:
+		var bolong := _celana_bolong(badan)
+		_cek(bolong == 0, "celana panjang badan %d utuh (%d kain terbuang)" % [badan, bolong])
 	_cek(j.orang.size() == 10, "sepuluh warga")
 	_cek(j.orang.filter(func(p) -> bool: return p.jenis == "anak" and p.ukuran < 0.8).size() == 3, "tiga anak, badannya badan anak")
 	var muka := {}
@@ -99,7 +120,11 @@ func _uji_jalan() -> void:
 	_cek(j.me.global_position.z > 2.6, "rumah tidak bisa ditembus (z %.1f)" % j.me.global_position.z)
 	await _jalan_ke(Vector3(-60.0, 0, 7.0), 240)
 	j._tekan("bola")
-	await _tunggu(50)
+	var tinggi := 0.0
+	for i in 100:
+		await get_tree().physics_frame
+		tinggi = maxf(tinggi, j.ball.global_position.y if j.ball.visible else 0.0)
+	_cek(tinggi > 0.8, "bolanya keluar lewat tangan dulu (%.2f m)" % tinggi)
 	_cek(not j.di_tas and j.ball.visible and j.ball.holder == j.me, "bola keluar dari tas saat dipakai")
 	var sapa := {}
 	var minta := false
@@ -359,6 +384,13 @@ func _uji_laga(koin: int) -> void:
 	Data.jelajah["bab"] = 1
 	j.bicara_dengan(ujang)
 	_cek(j.pilihan.size() == 1, "bab baru: premannya dulu, baru boleh menantang")
+	j.selesai_bicara()
+	j.bicara_dengan(_orang("Bu Tini"))
+	_cek(not j.pilihan.any(func(x: Array) -> bool: return x[1] == "ujian"), "ujian di dekat preman menunggu premannya kalah")
+	j.selesai_bicara()
+	Data.jelajah["preman"] = 2
+	j.bicara_dengan(_orang("Bu Tini"))
+	_cek(j.pilihan[0][1] == "ujian", "Bu Tini menawarkan ujian menggiring")
 	j.selesai_bicara()
 	# aturan perjalanan
 	Data.jelajah = {"laga": 2, "preman": 1}

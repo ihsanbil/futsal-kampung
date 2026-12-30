@@ -17,6 +17,7 @@ var in_hands := false
 var shot_id := 0
 var _t := 0.0
 var _pantul_t := 0.0
+var _laju_lalu := 0.0       # laju sebelum benturan terakhir; jaring meredam bola sampai diam, jadi laju sesudahnya nol
 var _arah_sentuh := Vector3.ZERO      # arah dorongan sentuhan terakhir
 var kaki := 1                         # kaki yang akan menyentuh berikutnya: 0 kiri, 1 kanan
 var jenis := "punggung"               # bagian kaki yang dipakai: punggung, dalam, luar, sol
@@ -112,9 +113,9 @@ func _pantul(b: Node) -> void:
 		if absf(v.y) > 0.7:
 			_pantul_t = _t
 			Suara.main("pantul", clampf(absf(v.y) / 5.0, 0.12, 1.0), randf_range(0.94, 1.08), global_position)
-	elif v.length() > 1.5:
+	elif maxf(v.length(), _laju_lalu if bunyi == "jaring" else 0.0) > 1.5:
 		_pantul_t = _t
-		Suara.main(bunyi, clampf(v.length() / 12.0, 0.25, 1.0), randf_range(0.96, 1.05), global_position)
+		Suara.main(bunyi, clampf(maxf(v.length(), _laju_lalu if bunyi == "jaring" else 0.0) / 12.0, 0.25, 1.0), randf_range(0.96, 1.05), global_position)
 
 func place(pos: Vector3) -> void:
 	lengkung_t = 0.0
@@ -152,6 +153,7 @@ func _physics_process(dt: float) -> void:
 	if boneka:
 		return
 	_t += dt
+	_laju_lalu = linear_velocity.length()
 	if not in_hands:
 		_dipegang = false
 	if holder == null:

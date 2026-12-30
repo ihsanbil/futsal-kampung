@@ -158,6 +158,10 @@ func simpan_bola() -> void:
 	ball.collision_layer = 0
 	ball.place(me.global_position + Vector3(0, 0.12, 0))
 
+func _tangan() -> Vector3:
+	var sk: Skeleton3D = me.model.find_children("*", "Skeleton3D", true, false)[0]
+	return sk.global_transform * sk.get_bone_global_pose(sk.find_bone("hand_r")).origin + me.facing * 0.12
+
 func keluarkan_bola(langsung := false) -> void:
 	if langsung:
 		_ambil_t = -1.0
@@ -300,7 +304,7 @@ func sentuh_juggling(_p) -> void:
 	if ujian != null:
 		ujian.sentuh()
 	Suara.main("sentuh", 0.7, _r.randf_range(0.95, 1.08), ball.global_position)
-	if me.sentuhan >= 5:
+	if me.sentuhan >= 5 and ujian == null:
 		hud.angka = me.sentuhan
 		hud.angka_t = 1.4
 
@@ -360,9 +364,22 @@ func _aku(dt: float) -> void:
 			_paksa = null
 	if _ambil_t >= 0.0:
 		_ambil_t -= dt
+		if _ambil_t < 0.16:      # sudah di tangan, lalu dijatuhkan ke kaki
+			ball.visible = true
+			ball.global_position = _tangan()
 		if _ambil_t < 0.0:
-			keluarkan_bola(true)
-	if di_tas:
+			di_tas = false
+			ball.freeze = false
+			ball.collision_layer = 4
+			var t := _tangan()
+			ball.place(t)
+			ball.global_position = t
+			ball.reset_physics_interpolation()
+			var jatuh := sqrt(maxf(t.y - 0.11, 0.05) / 4.9)
+			ball.linear_velocity = (me.global_position + me.facing * 0.4 - t) * Vector3(1, 0, 1) / jatuh + me.velocity
+			ball.last_touch = me
+			_jeda_ambil = 0.12
+	elif di_tas:
 		ball.global_position = me.global_position + Vector3(0, 0.12, 0)
 	if ribut != null:
 		me.base_speed = 2.8
@@ -547,6 +564,9 @@ func _pilihan_biasa(p) -> Array:
 	return o + [["Dadah", "dadah"]]
 
 func _tawar_ujian(p) -> void:
+	if p.ujian in ["tembok", "giring"] and Perjalanan.dihadang():      # tempatnya di dekat preman
+		_ucap("Jalan ke sana dijaga preman. Usir dulu, baru aku kasih ujian.", [["Ngobrol", "lanjut"], ["Dadah", "dadah"]])
+		return
 	var s: Dictionary = Perjalanan.soal(p.ujian)
 	var t: String = {"juggling": "Coba juggling %d kali. Ketuk pas bolanya kena kaki.", "oper": "Bang, oper-operan %d kali tanpa kelamaan. Berani?",
 		"tembok": "Lihat tembok gambar itu? Kenai sasarannya %d kali.", "giring": "Antar bolanya ke lapangan lewat %d lingkaran. Awas direbut anak-anak!"}[p.ujian] % int(s["n"])
@@ -619,6 +639,8 @@ func selesai_bicara() -> void:
 
 # ------------------------------------------------------------------ ujian
 func mulai_ujian(jenis: String) -> void:
+	if ngobrol != null:
+		selesai_bicara()
 	hud.gelap(func() -> void:
 		ujian = Ujian.new()
 		ujian.mulai(self, jenis)
@@ -884,6 +906,21 @@ func _kamera(dt: float) -> void:
 		jauh = 2.9
 		_putar = lerp_angle(_putar, putar, 1.0 - exp(-dt * 4.0))
 		_angguk = lerpf(_angguk, 0.06, 1.0 - exp(-dt * 4.0))
+	elif ujian != null and ujian.jenis == "juggling":
+		# dari depan agak ke samping: bola dan kakinya harus kelihatan
+		putar = atan2(me.facing.x, me.facing.z) + 0.55
+		ke = p + Vector3(0, 1.02, 0)
+		jauh = 3.1
+		_putar = lerp_angle(_putar, putar, 1.0 - exp(-dt * 5.0))
+		_angguk = lerpf(_angguk, 0.05, 1.0 - exp(-dt * 4.0))
+	elif ujian != null and ujian.jenis == "tembok" and p.z < 9.0:
+		# dari samping bahu: badan tidak menutupi sasaran
+		var x := clampf(p.x + (1.15 if p.x < -33.0 else -1.15), -34.6, -31.4)
+		ke = Vector3(x, 1.72, p.z)
+		putar = 0.12 * signf(x + 33.0)
+		jauh = 3.0
+		_putar = lerp_angle(_putar, putar, 1.0 - exp(-dt * 5.0))
+		_angguk = lerpf(_angguk, 0.08, 1.0 - exp(-dt * 4.0))
 	elif ribut != null and ribut.terdekat() != null:
 		# sedikit ke samping supaya pukulan kedua orang terlihat
 		var g: Vector3 = ribut.terdekat().global_position - p

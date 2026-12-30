@@ -36,7 +36,7 @@ func mulai(jelajah, j: String) -> void:
 		"juggling":
 			g.me.mulai_juggling()
 		"tembok":
-			g.me.taruh(Vector3(-33.0, 0, 8.4), Vector3(0, 0, -1))
+			g.me.taruh(Vector3(-33.6, 0, 7.6), Vector3(0, 0, -1))
 			g.arahkan_kamera(Vector3(0, 0, -1))
 			g.ball.holder = g.me
 			_pasang_sasaran()

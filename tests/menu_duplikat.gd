@@ -109,7 +109,9 @@ func _ready() -> void:
 	_cek(app._last_screen == "mabar" and int(app._mabar["tab"]) == 1,
 		"Seru-seruan mendarat di tab %s" % app._mabar["tab"])
 	teks = _semua(app)
-	_cek(teks.has("SERU-SERUAN"), "layar Seru-seruan tidak tampil")
+	# sejak 1.1.8 isinya dua kartu, satu lawan satu dan dua lawan dua
+	for ada in ["1 LAWAN 1", "2 LAWAN 2", "Cari lawan", "Buat ruang"]:
+		_cek(teks.has(ada), "layar Seru-seruan tidak menampilkan " + ada)
 	_cek(not teks.has("Chat dan teman"), "tombol Chat dan teman duplikat masih ada")
 
 	# Kelompok Toko: pintu kanonis Kotak hadiah dan Misi online.

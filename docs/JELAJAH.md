@@ -40,7 +40,7 @@ Jalan > ketemu warga > ditantang > main bola 1 sampai 3 menit > dapat koin dan t
 ## Perjalanan (dibuat 30 Des 2026)
 Permintaan pemilik: mulai dari baju paling dasar supaya kemajuannya kelihatan, perjalanannya lama dan tidak mudah, bola disimpan di tas, dan bisa berantem. Aturannya di `scripts/perjalanan.gd`.
 
-- **4 bab, 20 lawan.** Gang 27, Antar-RT, Antar-Kampung, Piala Kampung. Lawan makin kuat dan banyak yang syaratnya khusus (menang selisih dua, tidak kebobolan, mulai tertinggal). Kalah dua kali beruntun mundur satu lawan.
+- **4 bab, 20 lawan.** Gang 27, Antar-RT, Kelurahan, Kecamatan. Lawan makin kuat dan banyak yang syaratnya khusus (menang selisih dua, tidak kebobolan, mulai tertinggal). Kalah dua kali beruntun mundur satu lawan.
 - **16 ujian.** Tiap bab ada empat, diberikan warga: juggling pas irama (Pak Haji Darmo), oper-operan (Dodo), tembak sasaran di tembok (Kang Asep), giring dikejar anak-anak (Bu Tini). Bos bab baru mau main kalau empat-empatnya lulus.
 - **Baju naik tiap bab.** Kaos polos dan sandal, kaos tim, jersey bernomor, jersey lengkap, jersey juara. Dipakai saat jalan dan saat laga.
 - **Tas.** Bola di dalam tas sampai dikeluarkan. Isinya juga baju yang sudah terbuka dan es teh.

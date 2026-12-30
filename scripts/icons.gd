@@ -21,6 +21,11 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 			ci.draw_arc(c + Vector2(0, -0.28) * s, 0.13 * s, PI, TAU, 12, col, 0.07 * s, true)
 			_poly(ci, c, s, [Vector2(-0.32, 0.42), Vector2(-0.34, -0.06), Vector2(-0.24, -0.26), Vector2(-0.1, -0.33), Vector2(0.1, -0.33), Vector2(0.24, -0.26), Vector2(0.34, -0.06), Vector2(0.32, 0.42)], col)
 			_line(ci, c, s, [Vector2(-0.2, 0.1), Vector2(0.2, 0.1), Vector2(0.2, 0.32), Vector2(-0.2, 0.32), Vector2(-0.2, 0.1)], Color(0, 0, 0, 0.55), 0.05)
+		"es":
+			_line(ci, c, s, [Vector2(0.04, -0.12), Vector2(0.16, -0.46), Vector2(0.3, -0.46)], col, 0.06)
+			_poly(ci, c, s, [Vector2(-0.28, -0.22), Vector2(0.28, -0.22), Vector2(0.2, 0.44), Vector2(-0.2, 0.44)], col)
+			for q in [Vector2(-0.09, 0.02), Vector2(0.08, 0.14)]:
+				ci.draw_rect(Rect2(c + (q - Vector2(0.07, 0.07)) * s, Vector2(0.14, 0.14) * s), Color(0, 0, 0, 0.35))
 		"kepal":
 			_poly(ci, c, s, [Vector2(-0.34, -0.12), Vector2(-0.28, -0.3), Vector2(0.24, -0.34), Vector2(0.36, -0.2), Vector2(0.36, 0.1), Vector2(0.22, 0.26), Vector2(0.2, 0.42), Vector2(-0.18, 0.42), Vector2(-0.2, 0.24), Vector2(-0.34, 0.1)], col)
 			for i in 3:

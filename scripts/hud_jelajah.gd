@@ -25,6 +25,7 @@ var _papan: Control = null      # obrolan atau jeda
 var _sentil := ""
 var _sentil_t := 0.0
 var _ketuk_t := 0.0
+var _ucap_akhir := {}           # warga -> ucapannya, tetap tertulis selagi gelembungnya menutup
 var _gelembung := {}            # warga -> seberapa terbuka gelembung ucapannya
 
 func _ready() -> void:
@@ -128,6 +129,8 @@ func _process(dt: float) -> void:
 			float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
 		joy = a.normalized() if a != Vector2.ZERO else Vector2.ZERO
 	for p in game.orang:
+		if p.bicara != "":
+			_ucap_akhir[p] = p.bicara
 		_gelembung[p] = move_toward(float(_gelembung.get(p, 0.0)), 1.0 if p.bicara != "" and p.visible and game.ngobrol == null else 0.0, dt * 5.0)
 	queue_redraw()
 
@@ -322,7 +325,7 @@ func papan_tas() -> void:
 		game.ganti_baju()
 		papan_tas()))
 	var es := int(Data.jelajah.get("es", 0))
-	h.add_child(_petak_tas("hadiah", "Es teh", "%d gelas, tenaga %d%%" % [es, roundi(game.tenaga)], "Minum" if es > 0 and game.tenaga < 100.0 else "", func() -> void:
+	h.add_child(_petak_tas("es", "Es teh", "%d gelas, tenaga %d%%" % [es, roundi(game.tenaga)], "Minum" if es > 0 and game.tenaga < 100.0 else "", func() -> void:
 		game.minum()
 		papan_tas()))
 	v.add_child(_tombol_papan("Tutup", false, _tutup_papan))
@@ -358,6 +361,7 @@ func _pasang_papan(p: Control, bawah: float) -> void:
 	p.set_meta("mundur", func() -> void: game.toggle_pause())
 	add_child(p)
 	_papan = p
+	_judul_t = minf(_judul_t, 0.25)      # judul besar tidak menumpuk di balik papan
 	p.reset_size()
 	var s := p.get_combined_minimum_size()
 	p.position = Vector2((size.x - s.x) * 0.5, (size.y - s.y) * bawah)
@@ -420,7 +424,7 @@ func _draw() -> void:
 	for s in [-1.0, 1.0]:
 		draw_rect(Rect2(pr.get_center() + Vector2(s * 7.5 * kk - 3.5 * kk, -11 * kk), Vector2(7, 22) * kk), Color.WHITE)
 	_koin(kk)
-	if game.sikap() == "jalan":
+	if game.sikap() == "jalan" and _papan == null:
 		_perjalanan(kk)
 	elif game.sikap() == "ujian":
 		_gambar_ujian(kk)
@@ -512,7 +516,7 @@ func _penting(p) -> bool:
 		return Perjalanan.dihadang()
 	if p.jenis == "penantang":
 		return not Perjalanan.dihadang() and not Perjalanan.terkunci()
-	return p.ujian != "" and not Perjalanan.tamat() and not Perjalanan.ujian().has(p.ujian)
+	return p.ujian != "" and not Perjalanan.tamat() and not Perjalanan.ujian().has(p.ujian) and not (p.ujian in ["tembok", "giring"] and Perjalanan.dihadang())
 
 func _tanda_seru(p, kk: float) -> void:
 	var di: Vector3 = p.get_global_transform_interpolated().origin + Vector3(0, 2.12 * p.ukuran, 0)
@@ -566,9 +570,10 @@ func _ucapan(p, kk: float) -> void:
 	var sk := kk * clampf(7.0 / maxf(j, 1.0), 0.62, 1.12)
 	var a := smoothstep(0.0, 1.0, float(_gelembung.get(p, 0.0)))
 	if a > 0.02:
+		var isi: String = _ucap_akhir.get(p, "")
 		var f := UI.badan(700)
 		var sz := int(20 * sk)
-		var lb := f.get_string_size(p.bicara, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+		var lb := f.get_string_size(isi, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
 		var kt := Rect2(c.x - lb * 0.5 - 15 * sk, c.y - 44 * sk - 8.0 * a * sk, lb + 30 * sk, 40 * sk)
 		kt.position.x = clampf(kt.position.x, 10.0, size.x - kt.size.x - 10.0)
 		var sb := StyleBoxFlat.new()
@@ -578,6 +583,6 @@ func _ucapan(p, kk: float) -> void:
 		sb.shadow_size = int(5 * sk)
 		draw_style_box(sb, kt)
 		draw_colored_polygon(PackedVector2Array([Vector2(c.x - 8 * sk, kt.end.y - 1), Vector2(c.x + 8 * sk, kt.end.y - 1), Vector2(c.x, kt.end.y + 9 * sk)]), Color(1, 1, 1, 0.95 * a))
-		draw_string(f, kt.position + Vector2(15 * sk, 27 * sk), p.bicara, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(UI.TINTA, a))
+		draw_string(f, kt.position + Vector2(15 * sk, 27 * sk), isi, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(UI.TINTA, a))
 	elif p == game.terdekat() and game.sikap() == "jalan":
 		_tengah(p.nama, c + Vector2(0, -10 * sk), int(19 * sk), Color(1, 1, 1, 0.95))

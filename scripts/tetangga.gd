@@ -23,6 +23,9 @@ var beruntun_t := 0.0
 var _kalah_t := 0.0
 var arah_rumah := Vector3.FORWARD
 var rute := []                  # titik yang didatangi bergantian (jenis jalan)
+var jalur := []                 # pengendara sepeda: titik yang dilewati berputar
+var _bel_t := 0.0
+var _minggir_t := 0.0
 var teman = null                # lawan bicaranya sehari-hari
 var sapaan := ["Halo!"]
 var obrolan := []               # yang dikatakan kalau diajak bicara, bergantian
@@ -148,6 +151,9 @@ func langkah_warga(dt: float) -> void:
 	var aku: Vector3 = game.me.global_position
 	var d := Vector2(aku.x - global_position.x, aku.z - global_position.z).length()
 	var lihat: Vector3 = game.me.global_position + Vector3(0, 1.62, 0)
+	if naik != null:
+		_bersepeda(dt, d)
+		return
 	if diajak:
 		tatap = lihat
 		hadap = aku
@@ -185,6 +191,14 @@ func langkah_warga(dt: float) -> void:
 			move_dir = Vector3(signf(a.x), 0, a.z * 0.12).normalized()
 			hadap = null
 		return
+	if _minggir_t > 0.0:      # kena bel sepeda: menyingkir dari jalurnya
+		_minggir_t -= dt
+		var a: Vector3 = global_position - aku
+		var ke: Vector3 = game.me.facing.cross(Vector3.UP)
+		move_dir = ke * (1.0 if ke.dot(a) >= 0.0 else -1.0)
+		hadap = aku
+		tatap = lihat
+		return
 	match jenis:
 		"anak":
 			_main_bola(dt, d)
@@ -194,6 +208,30 @@ func langkah_warga(dt: float) -> void:
 			_di_tempat(dt, d, aku)
 	if tatap == null:
 		tatap = _pandangan()
+
+func minggir() -> void:
+	if naik == null and not diajak and not kalah and not ribut and not pencuri and _tendang_t < 0.0:
+		_minggir_t = 0.8
+		if _r.randf() < 0.4:
+			kata(["Eh, iya, iya!", "Hati-hati, Nak!", "Silakan lewat."][_r.randi_range(0, 2)], 1.6)
+
+## Berkeliling naik sepeda: membunyikan bel dan menghindar kalau ada orang di depannya.
+func _bersepeda(dt: float, d: float) -> void:
+	_bel_t = maxf(0.0, _bel_t - dt)
+	var j: Vector3 = jalur[_titik] - global_position if not jalur.is_empty() else Vector3.ZERO
+	j.y = 0
+	if j.length() < 3.0 and not jalur.is_empty():
+		_titik = (_titik + 1) % jalur.size()
+	var mau := j.normalized() * 0.9
+	var aku: Vector3 = game.me.global_position - global_position
+	aku.y = 0
+	if d < 7.0 and facing.dot(aku.normalized()) > 0.6:
+		if _bel_t <= 0.0:
+			_bel_t = 3.0
+			Suara.main("bel", 0.8, 1.08, global_position)
+		var s: Vector3 = facing.cross(Vector3.UP)
+		mau = (mau - s * (0.8 if s.dot(aku) >= 0.0 else -0.8)).normalized() * (0.3 if d < 2.4 else 0.7)
+	naik.kayuh(Vector3.ZERO if diajak else mau, false, dt)
 
 func _pandangan() -> Vector3:
 	if teman != null:

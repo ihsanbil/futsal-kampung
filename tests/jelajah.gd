@@ -86,6 +86,8 @@ func _ready() -> void:
 	match OS.get_environment("BAGIAN"):
 		"jalan":
 			await _uji_jalan()
+		"sepeda":
+			await _uji_sepeda()
 		"ujian":
 			await _uji_ujian()
 		"ribut":
@@ -94,25 +96,93 @@ func _ready() -> void:
 			await _uji_laga(koin)
 		_:
 			await _uji_jalan()
+			await _uji_sepeda()
 			await _uji_ujian()
 			await _uji_ribut()
 			await _uji_laga(koin)
 	print("SELESAI gagal=%d" % gagal)
 	get_tree().quit(int(gagal > 0))
 
+## Sepeda di dekat rumah: naik, mengayuh lewat Gang 27, membunyikan bel, menabrak tembok tidak tembus, lalu turun.
+func _uji_sepeda() -> void:
+	var b = j.ramai.sepeda[0]
+	j.me.taruh(b.global_position + Vector3(0.9, 0, 0.2), Vector3(-1, 0, 0))
+	await _tunggu(10)
+	_cek(j.sasaran() == b and j.hud.rupa_tombol("bicara")[1] == "NAIK", "tombolnya jadi NAIK di dekat sepeda")
+	j._tekan("bicara")
+	await _tunggu(40)
+	_cek(j.me.naik == b and j.sikap() == "naik", "naik sepeda")
+	_cek(j.hud.rupa_tombol("bicara")[1] == "TURUN" and not j.hud.ada("tas"), "tombolnya jadi TURUN, tas ditutup")
+	var awal: float = j.me.global_position.x
+	var cepat := 0.0
+	var lompat := 0.0
+	var lalu: Vector3 = j.me.global_position
+	for i in 420:
+		await _setir(Vector3(-46.0, 0, 7.0))
+		cepat = maxf(cepat, j.laju_pemain())
+		lompat = maxf(lompat, j.me.global_position.distance_to(lalu))
+		lalu = j.me.global_position
+		if j.me.global_position.x > -47.0:
+			break
+	_cek(j.me.global_position.x > awal + 14.0 and cepat > 4.0, "mengayuh menyusuri gang (%.1f m, %.1f m/detik)" % [j.me.global_position.x - awal, cepat])
+	_cek(lompat < 0.2, "jalannya tidak melompat (paling jauh %.2f m selangkah)" % lompat)
+	var sk: Skeleton3D = j.me.model.find_children("*", "Skeleton3D", true, false)[0]
+	# pose akhirnya hanya terbaca saat kerangka selesai dihitung, sesudah naik.gd
+	var jarak := [9.0]
+	var ukur := func() -> void:
+		var K: Transform3D = b.ke_kerangka()
+		jarak[0] = sk.get_bone_global_pose(sk.find_bone("ball_r")).origin.distance_to(K * b.pedal(1.0))
+	sk.skeleton_updated.connect(ukur)
+	await _tunggu(3)
+	sk.skeleton_updated.disconnect(ukur)
+	_cek(jarak[0] < 0.12, "kaki kanan di pedal (%.2f m)" % jarak[0])
+	j._tekan("bola")      # bel
+	for i in 200:      # ke tembok rumah di sisi utara
+		await _setir(Vector3(j.me.global_position.x, 0, -4.0))
+	_cek(j.me.global_position.z > 2.6, "sepeda tidak menembus rumah (z %.1f)" % j.me.global_position.z)
+	j.hud.joy = Vector2.ZERO
+	j._tekan("bicara")
+	await _tunggu(30)
+	_cek(j.me.naik == null and b.orang == null and j.me.global_position.distance_to(b.global_position) < 1.4, "turun, sepedanya berdiri di samping")
+	var andre = _orang("Andre")
+	_cek(andre.naik != null, "Andre bersepeda")
+	j.me.taruh(andre.global_position + Vector3(9.0, 0, 2.2), Vector3(-1, 0, 0))
+	await _tunggu(5)
+	var dari: Vector3 = andre.global_position
+	await _tunggu(240)
+	_cek(andre.global_position.distance_to(dari) > 8.0, "Andre berkeliling (%.1f m)" % andre.global_position.distance_to(dari))
+	# angkot mengerem kalau ada orang di depannya
+	var angkot = j.ramai.akar.get_children().filter(func(n) -> bool: return n.has_method("_acak") and n.get("arah") == 1.0)[0]
+	angkot.position.x = -20.0
+	angkot.laju = 9.0
+	j.me.taruh(Vector3(-6.0, 0, angkot.position.z), Vector3(0, 0, -1))
+	await _tunggu(240)
+	_cek(angkot.position.x < j.me.global_position.x - 1.5, "angkot berhenti di depan orang (%.1f m)" % (j.me.global_position.x - angkot.position.x))
+	j.me.taruh(Kampung.RUMAH, Vector3.RIGHT)
+	await _tunggu(10)
+
+func _setir(t: Vector3) -> void:
+	var a: Vector3 = t - j.me.global_position
+	a.y = 0
+	a = a.normalized()
+	var maju := Vector3(-sin(j._putar), 0, -cos(j._putar))
+	var kanan := Vector3(-maju.z, 0, maju.x)
+	j.hud.joy = Vector2(a.dot(kanan), -a.dot(maju))
+	await get_tree().physics_frame
+
 func _uji_jalan() -> void:
 	for badan in 3:
 		var bolong := _celana_bolong(badan)
 		_cek(bolong == 0, "celana panjang badan %d utuh (%d kain terbuang)" % [badan, bolong])
-	_cek(j.orang.size() == 10, "sepuluh warga")
-	_cek(j.orang.filter(func(p) -> bool: return p.jenis == "anak" and p.ukuran < 0.8).size() == 3, "tiga anak, badannya badan anak")
+	_cek(j.orang.size() == 31, "tiga puluh satu warga (%d)" % j.orang.size())
+	_cek(j.orang.filter(func(p) -> bool: return p.jenis == "anak" and p.ukuran < 0.8).size() == 5, "lima anak, badannya badan anak")
 	var muka := {}
 	for p in j.orang:
 		var c := _ciri(p.model)
 		if muka.has(c):
 			print("sama mukanya: ", p.nama, " dan ", muka[c])
 		muka[c] = p.nama
-	_cek(muka.size() == 10, "tidak ada dua muka yang sama")
+	_cek(muka.size() == j.orang.size(), "tidak ada dua muka yang sama")
 	_cek(j.me.global_position.distance_to(Kampung.RUMAH) < 1.0, "mulai di depan rumah")
 	_cek(j.me.kit["Polos"] == 1 and int(j.me.kit["Tampil"]["kaki"]) == 3, "mulai dengan kaos polos dan sandal")
 	_cek(j.di_tas and not j.ball.visible and j.me.model.find_child("Tas", true, false) != null, "bola di dalam tas punggung")

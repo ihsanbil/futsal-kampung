@@ -5,6 +5,7 @@ extends "res://scripts/hud.gd"
 const Perjalanan = preload("res://scripts/perjalanan.gd")
 const Roda = preload("res://scripts/roda_tas.gd")
 const Peta = preload("res://scripts/peta.gd")
+const Sepeda = preload("res://scripts/sepeda.gd")
 const LETAK := {"bola": [Vector2(102, 212), 58.0], "bicara": [Vector2(222, 112), 54.0], "lari": [Vector2(88, 84), 50.0], "tas": [Vector2(232, 232), 42.0]}
 const MERAH := Color("e3262e")
 const HIJAU := Color("1b9a45")
@@ -85,12 +86,14 @@ func ada(n: String) -> bool:
 	match game.sikap():
 		"ribut":
 			return n != "tas"
+		"naik":
+			return n != "tas"
 		"ujian":
 			return n == "bola" and (game.ujian.jenis == "juggling" or game.ball.holder == game.me or game.flat_dist(game.me.global_position, game.ball.global_position) > 3.0) \
 				or n == "lari" and game.ujian.jenis != "juggling"
 	match n:
 		"bicara":
-			return game.ngobrol == null and game.terdekat() != null
+			return game.ngobrol == null and game.sasaran() != null
 		"bola":
 			return game.di_tas or game.ball.holder == game.me or game.flat_dist(game.me.global_position, game.ball.global_position) > 9.0
 	return true
@@ -99,6 +102,8 @@ func ada(n: String) -> bool:
 func rupa_tombol(n: String) -> Array:
 	if game.sikap() == "ribut":
 		return {"bola": ["kepal", "PUKUL", MERAH], "bicara": ["sepatu", "TENDANG", Color("d9730d")], "lari": ["perisai", "TANGKIS", Color("2f74c0")]}[n]
+	if game.sikap() == "naik":
+		return {"bola": ["lonceng", "BEL", KUNING], "bicara": ["kembali", "TURUN", HIJAU], "lari": ["lari", "NGEBUT", Color("2f74c0")]}[n]
 	match n:
 		"tas":
 			return ["tas", "TAS", Color("5b4a8c")]
@@ -108,7 +113,9 @@ func rupa_tombol(n: String) -> Array:
 			if game.sikap() == "ujian" and game.ujian.jenis == "juggling":
 				return ["bola", "KETUK", HIJAU]
 			return ["bola", "KELUARKAN" if game.di_tas else ("TENDANG" if game.ball.holder == game.me else "AMBIL"), MERAH]
-	var p = game.terdekat()
+	var p = game.sasaran()
+	if p is Sepeda:
+		return ["sepeda", "NAIK", HIJAU]
 	if p != null and p.jenis == "penantang":
 		return ["main", "TANTANG", HIJAU]
 	if p != null and p.jenis == "preman" and Perjalanan.dihadang():

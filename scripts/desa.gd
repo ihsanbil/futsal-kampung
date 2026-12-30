@@ -8,8 +8,10 @@ const Lapangan = preload("res://scripts/field.gd")
 const Tukang = Lapangan.Tukang
 const Kampung = preload("res://scripts/kampung.gd")
 const Denah = preload("res://scripts/denah.gd")
+const Barang = preload("res://scripts/barang.gd")
 const AIR := preload("res://shaders/air.gdshader")
 const PETAK := 32.0
+const LEBAR := [7.0, 6.6, 7.2, 6.8, 7.1, 6.5, 7.2, 6.9]      # lebar delapan bentuk rumah
 const JAUH_RINCI := 40.0
 enum { PLESTER, SEMEN, GENTENG, KAYU, SENG, KAIN, TANAH, BESI }
 
@@ -22,6 +24,7 @@ var _daun := {}
 var _pelepah := {}
 var _purwa := []                 # [badan, rinci] tiap bentuk rumah
 var _r := RandomNumberGenerator.new()
+var _brg = Barang.new()
 
 static func bangun(parent: Node3D, dinding_: Node3D) -> Node3D:
 	var d = new()
@@ -51,6 +54,8 @@ func _semua() -> void:
 	_tanaman()
 	_perabot()
 	_pagar_batas()
+	_brg.akar = akar
+	_brg.jadi()
 	for k in _badan:
 		_jadi(_badan[k], 190.0, true)
 	for k in _rinci:
@@ -164,7 +169,7 @@ func _bentuk_rumah() -> void:
 	for i in 8:
 		var b := Tukang.new()
 		var r := Tukang.new()
-		var w: float = [7.0, 6.6, 7.2, 6.8, 7.1, 6.5, 7.2, 6.9][i]
+		var w: float = LEBAR[i]
 		var h: float = [3.0, 3.25, 3.1, 3.4, 3.0, 3.2, 3.35, 3.1][i]
 		Kampung._rumah(b, Vector3.ZERO, w, h, Denah.DALAM_RUMAH, 1.0, [1, 4, 0, 3, 5, 2, 4, 0][i], Kampung.GENTENG[(i * 3) % 4], Kampung.KUSEN[(i + 1) % 4], null, r)
 		b.benda(SEMEN, Vector3(w * 0.94, 0.1, 1.35), Vector3(0, 0, Denah.DALAM_RUMAH * 0.5 + 0.65), Color("a39c90"))
@@ -207,6 +212,7 @@ func _rumah_rumah() -> void:
 func _tempat() -> void:
 	for t in Denah.TEMPAT:
 		var tf := _t(t[4], t[6])
+		_brg.tempat(t[0], tf)
 		var b := Tukang.new()
 		var r := Tukang.new()
 		match t[0]:
@@ -287,8 +293,6 @@ func _isi_toko(r: Tukang) -> void:
 		r.bola(Vector3(1.6 + (i % 3) * 0.26, 0.19 + 0.2 * (i / 3), 2.0 + 0.1 * (i % 2)), Vector3.ONE * 0.12, Color("f4f2ea") if i % 2 == 0 else Color("e8a020"), 9, 7)
 
 func _isi_bengkel(r: Tukang) -> void:
-	for i in 3:
-		_sepeda_diam(r, Transform3D(Basis(Vector3.UP, 0.25 + 0.05 * i), Vector3(-2.2 + i * 1.25, 0.03, 3.35)), [Color("c22a2e"), Color("2f6fb8"), Color("e2b22c")][i])
 	for i in 7:      # ban dan pelek digantung di dinding
 		var c := Vector3(-2.7 + i * 0.9, 2.0, -2.5)
 		_cincin(r, c, 0.31, 0.03, Color("1d1d20"))
@@ -412,7 +416,6 @@ func _pasar(b: Tukang, r: Tukang) -> void:
 	b.benda(SENG, Vector3(24.4, 0.06, 4.4), Vector3(0, 3.76, 2.9), Color("8f6049"), Basis(Vector3.RIGHT, 0.2))
 	b.kotak(Vector3(8.4, 0.86, 0.1), Vector3(0, 4.02, 4.42), Color("1f7a4d"), Basis.IDENTITY, 0.95)
 	b.kotak(Vector3(24.0, 2.4, 0.16), Vector3(0, 1.2, -3.6), Color("d9c9a4"), Basis.IDENTITY, 0.85)
-	var buah := [Color("d8412f"), Color("5f9a3a"), Color("e59a2c"), Color("8a4a7c"), Color("e8d04a"), Color("c0562e")]
 	for i in 8:
 		var x := -10.4 + i * 2.97
 		var z := 1.9 if i % 2 == 0 else -1.6
@@ -422,13 +425,6 @@ func _pasar(b: Tukang, r: Tukang) -> void:
 		b.bahan = KAIN      # payung terpal berwarna
 		b.segi(Vector3(x - 1.4, 2.0, z + 1.1), Vector3(x + 1.4, 2.0, z + 1.1), Vector3(x + 1.4, 2.6, z - 0.9), Vector3(x - 1.4, 2.6, z - 0.9), [Color("2f62a8"), Color("e0a02c"), Color("c23a34"), Color("2c8a78")][i % 4])
 		b.bahan = PLESTER
-		for k in 4:      # tampah berisi sayur dan buah
-			var c := Vector3(x - 0.78 + k * 0.52, 0.84, z + 0.05)
-			r.tabung(c - Vector3(0, 0.05, 0), c, 0.21, 0.25, Color("b98f4e"), 10)
-			for n in 7:
-				var a := TAU * n / 6.0
-				var o := Vector3(cos(a) * 0.13, 0.05, sin(a) * 0.13) if n < 6 else Vector3(0, 0.12, 0)
-				r.bola(c + o, Vector3.ONE * 0.068, (buah[(i + k * 2) % 6] as Color).lightened(0.08 * (n % 3)), 7, 5)
 	for i in 5:      # karung
 		r.bola(Vector3(-11.0 + i * 5.3, 0.3, -2.9), Vector3(0.34, 0.36, 0.3), Color("cdb98d"), 10, 7)
 
@@ -544,9 +540,6 @@ func _musholla(b: Tukang, r: Tukang) -> void:
 	for s in [-1.0, 1.0]:
 		b.tabung(Vector3(-3.4 + s * 0.3, 6.9, -3.0), Vector3(-3.4 + s * 0.75, 6.9, -3.0), 0.06, 0.24, Color("c9ccd0"), 12)
 	b.tabung(Vector3(-3.4, 6.5, -3.0), Vector3(-3.4, 7.6, -3.0), 0.04, 0.03, Color("8f9498"), 7)
-	for i in 5:      # sandal jamaah di undakan
-		for s in [-0.05, 0.05]:
-			r.kotak(Vector3(0.085, 0.022, 0.24), Vector3(-1.4 + i * 0.52 + s, 0.16, 4.7), [Color("2f6fb8"), Color("3b3b3f"), Color("7a4a28")][i % 3], Basis(Vector3.UP, 0.15 * (i % 3)))
 
 func _halte(b: Tukang, tf: Transform3D) -> void:
 	for x in [-1.6, 1.6]:
@@ -759,6 +752,7 @@ func _tiang(p: Vector2, ns: bool) -> Vector3:
 	return q
 
 func _perabot() -> void:
+	var titik := []
 	# tiang listrik dan kabel di satu sisi tiap jalan
 	for j in Denah.JALAN:
 		if j[4] == "ada" or j[4] == "kayu" or j[4] == "tanah" or j[3] < 2.5:
@@ -776,6 +770,8 @@ func _perabot() -> void:
 			if _di_jalan_lain(p, j):
 				p += u * 4.0
 			var q := _tiang(p, ns)
+			if i % 2 == 1 or n == 1:
+				titik.append(q + Vector3(u.x, 0, u.y) * 1.2)
 			var t := _b(p.x, p.y)
 			var gs := Vector3(1, 0, 0) if ns else Vector3(0, 0, 1)
 			if lalu != null:
@@ -786,6 +782,7 @@ func _perabot() -> void:
 				t.tabung(q + Vector3(0, 5.2, 0), q + Vector3(0, 5.7, 0) + arah * 1.3, 0.03, 0.025, Color("8d9294"), 6)
 				t.benda(BESI, Vector3(0.24, 0.1, 0.5) if ns == false else Vector3(0.5, 0.1, 0.24), q + Vector3(0, 5.68, 0) + arah * 1.5, Color("d9dcd8"))
 			lalu = q
+	_brg.jalan(titik)
 	# papan nama jalan di persimpangan
 	for it in [["GANG MANGGA", Vector2(-52.6, -30.4), 0], ["GANG KENANGA", Vector2(-52.8, 2.2), 1], ["GANG MELATI", Vector2(-76.9, 30.5), 0], ["GANG MELATI", Vector2(62.9, 30.5), 0], ["GANG PASAR", Vector2(-1.6, 30.5), 1], ["GANG PASAR", Vector2(-6.4, 45.6), 1],
 			["JALAN CEMPAKA", Vector2(-76.8, 45.8), 1], ["JALAN CEMPAKA", Vector2(-77.0, -46.9), 1], ["JALAN BALAI WARGA", Vector2(62.8, 9.9), 1], ["JALAN BALAI WARGA", Vector2(62.8, -46.9), 1], ["JALAN PINGGIR KALI", Vector2(6.6, -47.1), 0], ["GANG MANGGA", Vector2(6.6, -30.5), 0], ["GANG 27", Vector2(62.8, 3.4), 0], ["JALAN RAYA", Vector2(-8.4, 46.6), 0]]:
@@ -830,18 +827,16 @@ func _perabot() -> void:
 		var tf := _t(p, h[1])
 		var f := Denah.DALAM_RUMAH * 0.5
 		var rc := _rc(p.x, p.y)
-		for k in 1 + i % 3:
-			var q := tf * Vector3(-2.9 + k * (5.6 if k < 2 else 2.6), 0.05, f + 1.05)
-			rc.tabung(q, q + Vector3(0, 0.32, 0), 0.14, 0.2, [Color("a4552f"), Color("d9d3c6"), Color("3a5f4a")][(i + k) % 3], 10)
-			_perdu(_isi(_daun, p.x, p.y), q + Vector3(0, 0.33, 0), 0.32 + 0.06 * ((i + k) % 3), i * 3 + k)
-		match i % 5:
-			0:
-				rc.st.append_from(motor[(i / 5) % 4], 0, tf * Transform3D(Basis(Vector3.UP, 0.1 * (i % 7 - 3)), Vector3(2.0, 0.02, f + 0.95)))
-			1:
-				Lapangan._bangku_plastik(rc, tf * Vector3(1.4, 0.05, f + 0.8), [Color("b8322c"), Color("2c8a78"), Color("2f62a8")][i % 3])
-				Lapangan._bangku_plastik(rc, tf * Vector3(2.1, 0.05, f + 0.7), [Color("b8322c"), Color("2c8a78"), Color("2f62a8")][(i + 1) % 3])
-			2:
-				_sepeda_diam(rc, tf * Transform3D(Basis(Vector3.UP, 0.08), Vector3(1.9, 0.05, f + 0.72)), [Color("7a3f8c"), Color("1f7a4d"), Color("d9730d")][i % 3])
+		var q := tf * Vector3(-2.9, 0.05, f + 1.05)
+		rc.tabung(q, q + Vector3(0, 0.32, 0), 0.14, 0.2, [Color("a4552f"), Color("d9d3c6"), Color("3a5f4a")][i % 3], 10)
+		_perdu(_isi(_daun, p.x, p.y), q + Vector3(0, 0.33, 0), 0.32 + 0.06 * (i % 3), i * 3)
+		_brg.teras(tf, LEBAR[h[2]], f, i)
+		if i % 11 in [1, 6]:
+			pass
+		elif i % 7 == 0:
+			rc.st.append_from(motor[(i / 7) % 4], 0, tf * Transform3D(Basis(Vector3.UP, PI * 0.5 + 0.1 * (i % 5 - 2)), Vector3(3.1, 0.0, f + 2.0)))
+		elif i % 5 == 1:
+			Lapangan._bangku_plastik(rc, tf * Vector3(-1.9, 0.05, f + 0.8), [Color("b8322c"), Color("2c8a78"), Color("2f62a8")][i % 3])
 	for it in [[-24.0, -38.8, 4.2], [8.6, -38.6, 4.4], [36.0, -38.8, 3.8], [-69.6, -26.6, 4.4], [-74.0, 38.4, 4.0], [18.0, 38.5, 4.2], [-58.0, 17.7, 3.4], [44.0, 17.8, 4.2]]:
 		Lapangan._jemuran(_rc(it[0], it[1]), Vector3(it[0], 0, it[1]), it[2], int(it[0]))
 	# umbul-umbul melintang di jalan kampung

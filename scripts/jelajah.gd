@@ -24,6 +24,7 @@ const Ujian = preload("res://scripts/ujian.gd")
 const Ribut = preload("res://scripts/ribut.gd")
 const Tas = preload("res://scripts/tas.gd")
 const Warga = preload("res://scripts/warga.gd")
+const Ramai = preload("res://scripts/ramai.gd")
 
 const JAUH_KAMERA := 3.7
 const TINGGI_KAMERA := 1.55
@@ -54,6 +55,7 @@ var ngobrol = null              # yang sedang diajak bicara
 var pilihan := []               # [tulisan, perintah] di papan obrolan
 var ujian = null                # ujian.gd yang sedang berjalan
 var ribut = null                # ribut.gd yang sedang berjalan
+var ramai = null                # ramai.gd: sepeda, angkot, ayam
 var di_tas := true              # bolanya di dalam tas
 var tenaga := 100.0             # untuk berantem; pulih sendiri pelan-pelan, atau minum es teh
 var darah_muka := 0.0
@@ -133,6 +135,8 @@ func _ready() -> void:
 	me.taruh(Kampung.RUMAH, Vector3.RIGHT)
 	simpan_bola()
 	_isi_warga()
+	ramai = Ramai.new()
+	ramai.siap(self)
 	if Bayang.perlu():
 		_bayang = Bayang.new()
 		add_child(_bayang)
@@ -400,6 +404,7 @@ func _isi_warga() -> void:
 			"baju": {"baju": Color("6d1f22"), "aksen": Color("1b1c20"), "motif": 4, "celana": Color("23262d"), "badan": 1, "rambut": 7, "muka": 13},
 			"sapaan": ["Bayar dulu kalau mau lewat!"], "obrolan": ["Pukulanmu boleh juga.", "Santai, Bos. Kita teman sekarang."]},
 	]
+	daftar.append_array(Ramai.orang(nm, daftar.size()))
 	for o in daftar:
 		var p = Tetangga.new()
 		add_child(p)
@@ -413,6 +418,8 @@ func _isi_warga() -> void:
 		p.rute = o.get("rute", [])
 		p.sapaan = o.get("sapaan", ["Bang %s!" % nm, "Ayo main, Bang!", "Oper sini, Bang!"])
 		p.obrolan = o.get("obrolan", ["Bang, ajari aku menendang kencang!", "Kalau sudah besar aku mau jadi kiper.", "Ayo, Bang, oper-operan!"])
+		if o.has("cat"):
+			p.set_meta("cat", o["cat"])
 		p.taruh(p.rumah, p.arah_rumah)
 		orang.append(p)
 	for i in daftar.size():
@@ -510,6 +517,9 @@ func _aku(dt: float) -> void:
 	var maju := Vector3(-sin(_putar), 0, -cos(_putar))
 	var kanan := Vector3(-maju.z, 0, maju.x)
 	var arah := (kanan * v.x - maju * v.y).limit_length(1.0)
+	if me.naik != null:
+		_bersepeda(arah, dt)
+		return
 	me.move_dir = arah
 	me.sprinting = hud.is_down("lari")
 	me.base_speed = lerpf(2.0, 4.3, clampf(arah.length() * 1.15, 0.0, 1.0))      # stik didorong sedikit: jalan santai
@@ -587,6 +597,34 @@ func _aku(dt: float) -> void:
 	if ujian == null and ball.holder == me and _ancang >= 0.0 and waktu - _ancang > 0.35 and hud.joy.length() < 0.15 and me.lintas == "" and not me.siap:
 		me.mulai_juggling()
 
+## Di atas sepeda: stik mengarahkan, LARI mengayuh kencang.
+func _bersepeda(arah: Vector3, dt: float) -> void:
+	me.move_dir = Vector3.ZERO
+	me.hadap = null
+	me.tatap = null
+	ball.global_position = me.global_position + Vector3(0, 0.12, 0)
+	if me.naik.kayuh(arah, hud.is_down("lari"), dt):
+		guncang = 0.8
+		Suara.main("tekel", 0.8, 0.8, me.global_position)
+		hud.sentil("Aduh!")
+
+func naiki(b) -> void:
+	henti_gaya()
+	if me.lintas != "":
+		me.selesai_juggling()
+	if not di_tas or _simpan_t >= 0.0:
+		simpan_bola()
+	_ambil_t = -1.0
+	_ancang = -1.0
+	me.siap = false
+	Suara.main("klik", 0.5, 0.8)
+	b.naiki(me)
+
+func turun() -> void:
+	if me.naik != null:
+		me.naik.turuni()
+		Suara.main("klik", 0.4, 0.7)
+
 func _atur_pengejar() -> void:
 	pengejar = null
 	if ball.holder != null or di_tas or _simpan_t >= 0.0 or ujian != null and ujian.jenis != "oper":
@@ -621,6 +659,14 @@ func terdekat(jarak := 2.4):
 			jarak = j
 			pilih = p
 	return pilih
+
+## Yang akan dikenai tombol NGOBROL: orang, atau sepeda kosong kalau lebih dekat.
+func sasaran():
+	var p = terdekat()
+	var b = ramai.dekat() if ribut == null and ujian == null else null
+	if b != null and (p == null or flat_dist(b.global_position, me.global_position) < flat_dist(p.global_position, me.global_position)):
+		return b
+	return p
 
 ## Bola yang masuk kali tercebur lalu dilempar balik; yang keluar kampung kembali ke kaki.
 func _bola_hilang() -> void:
@@ -663,6 +709,15 @@ func _tekan(n: String) -> void:
 		if n == "bola" and ujian.ketuk() == "gagal":
 			_akhir_ujian("gagal")
 		return
+	if me.naik != null:
+		if n == "bicara":
+			turun()
+		elif n == "bola":
+			Suara.main("bel", 0.9, 1.0, me.global_position)
+			for p in orang:
+				if p.visible and flat_dist(p.global_position, me.global_position) < 9.0:
+					p.minggir()
+		return
 	match n:
 		"tas":
 			if boleh_tas():
@@ -676,8 +731,10 @@ func _tekan(n: String) -> void:
 			elif flat_dist(me.global_position, ball.global_position) > (3.0 if ujian != null else 9.0):
 				_panggil_bola()
 		"bicara":
-			var p = terdekat()
-			if p != null:
+			var p = sasaran()
+			if p is Ramai.Sepeda:
+				naiki(p)
+			elif p != null:
 				bicara_dengan(p)
 
 func _lepas(n: String, _lama: float) -> void:
@@ -733,6 +790,7 @@ func tendang_bola(kuat: float) -> void:
 
 # ------------------------------------------------------------------ mengobrol dan tantangan
 func bicara_dengan(p) -> void:
+	turun()
 	henti_gaya()
 	ngobrol = p
 	p.diajak = true
@@ -934,7 +992,7 @@ func _akhir_ribut(h: String) -> void:
 
 ## Yang bisa dipegang tombolnya sekarang, untuk hud.
 func sikap() -> String:
-	return "ribut" if ribut != null else ("ujian" if ujian != null else "jalan")
+	return "ribut" if ribut != null else ("ujian" if ujian != null else ("naik" if me.naik != null else "jalan"))
 
 # ------------------------------------------------------------------ laga
 func tim_gang() -> Dictionary:
@@ -1053,6 +1111,7 @@ func _tampilkan_dunia(ya: bool) -> void:
 		_bayang.process_mode = Node.PROCESS_MODE_INHERIT if ya else Node.PROCESS_MODE_DISABLED
 	hud.visible = ya
 	hud.process_mode = Node.PROCESS_MODE_ALWAYS if ya else Node.PROCESS_MODE_DISABLED
+	ramai.tampil(ya)
 	Kampung.tabrakan(_kampung, ya)
 	Lapangan.tampil_penonton(not ya)
 
@@ -1087,7 +1146,7 @@ func laju_pemain() -> float:
 	return me.flat_speed()
 
 func buka_peta() -> void:
-	if laga != null or ngobrol != null or state != "play" or sikap() != "jalan" or hud._hitam_ke > 0.0:
+	if laga != null or ngobrol != null or state != "play" or sikap() not in ["jalan", "naik"] or hud._hitam_ke > 0.0:
 		return
 	hud._tutup_papan(true)
 	hud._lepas_semua()
@@ -1147,6 +1206,9 @@ func _kamera(dt: float) -> void:
 	var laju: float = me.flat_speed()
 	var jauh := JAUH_KAMERA + 0.5 * smoothstep(3.0, 6.5, laju)
 	var ke := p + Vector3(0, TINGGI_KAMERA, 0)
+	if me.naik != null:
+		jauh = 4.6 + 1.1 * smoothstep(2.0, 8.0, laju)
+		ke.y += 0.15
 	var putar := _putar
 	if ngobrol != null:
 		# dari balik bahu: keduanya terlihat

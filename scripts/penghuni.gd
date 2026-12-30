@@ -19,7 +19,7 @@ static func daftar(nm: String) -> Array:
 			"sapaan": ["Sepatu baru, Dik?", "Lihat-lihat dulu boleh."], "obrolan": ["Pemain bagus itu kakinya, bukan sepatunya. Tapi sepatu bagus membantu.", "Ada 27 kartu emas tersebar di kampung ini. Percaya, tidak?"]},
 		{"nama": "Bu Lastri", "jenis": "tetangga", "urusan": "pasar", "di": Vector3(15.0, 0, 46.6), "arah": Vector3(-0.2, 0, 1), "benih": 18, "teman": 1, "baju": _bu(0),
 			"sapaan": ["Tomatnya segar, Nak!", "Ramai ya, sore ini."], "obrolan": ["Kalau kamu juggling di sini, pasti banyak yang nonton.", "Cabai naik lagi, pusing saya."]},
-		{"nama": "Bu Yuni", "jenis": "tetangga", "di": Vector3(16.2, 0, 46.8), "arah": Vector3(0.6, 0, -1), "benih": 24, "teman": -1, "baju": _bu(4, {"rok": true}),
+		{"nama": "Bu Yuni", "jenis": "tetangga", "di": Vector3(16.2, 0, 46.8), "arah": Vector3(0.6, 0, -1), "benih": 22, "teman": -1, "baju": _bu(4, {"rok": true}),
 			"sapaan": ["Belanja apa, Nak?"], "obrolan": ["Saya cuma mampir, eh malah ngobrol dua jam."]},
 		{"nama": "Bang Togar", "jenis": "tetangga", "urusan": "angkot", "di": Vector3(-17.4, 0, 47.1), "arah": Vector3(-0.3, 0, 1), "benih": 46,
 			"baju": {"baju": Color("2f62a8"), "aksen": Color("f2c230"), "motif": 1, "celana": Color("33456a"), "badan": 1, "rambut": 4, "muka": 11},
@@ -73,6 +73,6 @@ static func pesepeda() -> Array:
 			"baju": {"baju": Color("e8e4da"), "aksen": Color("2f6fb8"), "motif": 5, "celana": Color("23262d"), "pendek": true, "badan": 0, "rambut": 2},
 			"sapaan": ["Kring kring!", "Awas, minggir!"], "obrolan": ["Sepedaku baru diservis Mas Bejo."]},
 		{"nama": "Jono", "jenis": "tetangga", "di": Vector3(-12.6, 0, 46.9), "arah": Vector3(1, 0, 0), "benih": 47, "cat": Color("e2b22c"),
-			"baju": {"baju": Color("e0a02c"), "aksen": Color("23262d"), "motif": 2, "celana": Color("33456a"), "pendek": true, "badan": 0, "rambut": 9},
+			"baju": {"baju": Color("e0a02c"), "aksen": Color("23262d"), "motif": 2, "celana": Color("33456a"), "pendek": true, "badan": 0, "rambut": 9, "muka": 6},
 			"sapaan": ["Tunggu lampu hijau!"], "obrolan": ["Aku belum pernah kalah balapan. Kecuali tiga kali."]},
 	]

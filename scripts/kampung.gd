@@ -4,6 +4,7 @@ extends RefCounted
 
 const Lapangan = preload("res://scripts/field.gd")
 const Tukang = Lapangan.Tukang
+const Barang = preload("res://scripts/barang.gd")
 const TENGAH := 7.0                 # garis tengah gang (z)
 const LEBAR := 4.4
 const PINTU := -24.4                # pintu lapangan (x)
@@ -30,6 +31,9 @@ static func bangun(parent: Node3D, malam := false) -> Node3D:
 	var nyala := Tukang.new()
 	var petak := [Tukang.new(), Tukang.new(), Tukang.new()]
 	var lampu: Tukang = nyala if malam else null
+	var brg = Barang.new()
+	brg.akar = akar
+	var no := 0
 	_jalan(petak)
 	_pinggir_lapangan(dinding)
 	_gapura(akar, petak[0], dinding, PINTU)
@@ -43,8 +47,12 @@ static func bangun(parent: Node3D, malam := false) -> Node3D:
 		_rumah(t, Vector3(it[0], 0, z), it[1], h, 5.4, s, int(it[3]), GENTENG[it[4]], KUSEN[it[5] % 4], lampu)
 		t.benda(Lapangan.SEMEN, Vector3(it[1] * 0.94, 0.1, 1.35), Vector3(it[0], 0.0, z + s * 3.35), Color("a39c90"))      # lantai teras
 		_padat(dinding, Vector3(it[1], 3.0, 5.4), Vector3(it[0], 1.5, z))
+		no += 1
+		brg.teras(Transform3D(Basis.IDENTITY if s > 0.0 else Basis(Vector3.UP, PI), Vector3(it[0], 0, z)), it[1], 2.7, [2, 7, 3, 4, 9, 5][no - 1])
 	_isi_gang(akar, petak, dinding)
 	_rumahmu(akar, dinding, lampu)
+	brg.rumahmu(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-72.4, 0, TENGAH)))
+	brg.jadi()
 	Lapangan._jadi_daun(akar, Lapangan._daun, Lapangan.G_DAUN)
 	Lapangan._jadi_daun(akar, Lapangan._pelepah, Lapangan.G_PELEPAH)
 	for t in petak:
@@ -107,7 +115,8 @@ static func _pinggir_lapangan(d: Node3D) -> void:
 		# rumah di belakang gawang, dan sela antara lapangan dan gang
 		_padat(d, Vector3(5.4, 3.0, 7.0), Vector3(s * 33.0, 1.5, -0.5))
 		_padat(d, Vector3(5.4, 3.0, 7.0), Vector3(s * 33.0, 1.5, 13.2))
-		_padat(d, Vector3(8.0, 1.2, 0.3), Vector3(s * 28.0, 0.6, 4.0))
+		# sejajar muka rumah, tidak menjorok ke depan tembok sasaran (dulu bola tembakan tersangkut di belakangnya)
+		_padat(d, Vector3(6.2, 1.2, 0.3), Vector3(s * 27.3, 0.6, 3.0))
 		_padat(d, Vector3(8.0, 1.2, 0.3), Vector3(s * 28.0, 0.6, 10.1))
 
 static func _gapura(akar: Node3D, tk: Tukang, d: Node3D, x: float) -> void:
@@ -257,14 +266,8 @@ static func _rumah(tk: Tukang, p: Vector3, w: float, h: float, dalam: float, had
 	tr.tabung(di.call(pu - 0.8, 1.95, 0.04), di.call(pu - 0.8, h - 0.1, 0.04), 0.014, 0.014, Color("c9c9c4"), 6)
 	tr.benda(Lapangan.BESI, Vector3(0.24, 0.15, 0.012), di.call(pu + 0.76, 1.95, 0.012), Color("1f4f8f"))
 	tr.benda(Lapangan.BESI, Vector3(0.12, 0.07, 0.012), di.call(pu + 0.76, 1.95, 0.02), Color("f0f0ea"))
-	# keset, sandal, sapu
-	tr.kotak(Vector3(0.72, 0.02, 0.42), di.call(pu, 0.115, 0.36), Color("7d2f2c"), Basis.IDENTITY, 0.9)
-	for i in 2 + cat % 2:
-		var wn: Color = [Color("2f6fb8"), Color("c23a34"), Color("3b3b3f")][(cat + i) % 3]
-		for s in [-1.0, 1.0]:
-			var a: Vector3 = di.call(pu + 0.55 + i * 0.27 + s * 0.055, 0.115, 0.42 + 0.05 * (i % 2))
-			tr.kotak(Vector3(0.085, 0.022, 0.24), a, wn, Basis(Vector3.UP, 0.12 * s + 0.2 * i), 0.9)
-			tr.kotak(Vector3(0.07, 0.02, 0.03), a + Vector3(0, 0.03, hadap * 0.04), wn.darkened(0.4), Basis.IDENTITY, 1.0)
+	# keset dan sapu (sandalnya barang sungguhan, barang.gd)
+	tr.kotak(Vector3(0.72, 0.02, 0.42), di.call(pu, 0.06, 0.36), Color("7d2f2c"), Basis.IDENTITY, 0.9)
 	if cat % 2 == 0:
 		tr.tabung(di.call(pu - 0.72, 0.4, 0.22), di.call(pu - 0.78, 1.42, 0.06), 0.012, 0.012, Color("c8a35c"), 6)
 		tr.tabung(di.call(pu - 0.70, 0.12, 0.26), di.call(pu - 0.72, 0.42, 0.21), 0.11, 0.03, Color("a9793a"), 9)

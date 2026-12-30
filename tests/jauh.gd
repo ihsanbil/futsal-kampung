@@ -93,6 +93,27 @@ func _ready() -> void:
 		for i in 200:
 			await get_tree().process_frame
 		_cek(rp._dari_jauh and rp._mutu_ini == ("rapi" if hm else "penuh") and rp._jauh.visible, "hemat %s: mutu %s" % [hm, rp._mutu_ini])
+	# warga kampung: semua dandanannya punya versi jauh, tidak ada bagian badan yang hilang
+	const Warga = preload("res://scripts/warga.gd")
+	var berat := 0
+	for g in 4:
+		Settings.grafis = g
+		for o in [{}, {"badan": 1}, {"tudung": true}, {"tudung": true, "rok": true}, {"anak": true, "pendek": true}, {"anak": true}, {"lengan": true, "badan": 2}]:
+			var m := MODEL.instantiate()
+			add_child(m)
+			Warga.dandani(m, o.merged({"benih": n}))
+			var rw = m.get_node("Rupa")
+			_cek(not rw.dekat_terus, "warga %s tidak punya versi jauh" % o)
+			rw._ganti(true)
+			_cek(rw._dari_jauh and rw._jauh != null and rw._jauh.visible, "warga %s tidak berganti" % o)
+			for i in rw._bagian.size():
+				_cek(rw._bagian[i].layers == 0 and (not rw._bagian[i].visible or rw._nama_bagian[i] == "Rinci" or not rw._potongan(rw._nama_bagian[i]).is_empty()), "warga %s: %s hilang dari jauh" % [o, rw._nama_bagian[i]])
+			var tk: int = rw._jauh.mesh.surface_get_array_len(0)
+			berat = maxi(berat, tk)
+			_cek(tk < (10000 if g >= 2 else 6500), "warga %s terlalu berat, %d titik" % [o, tk])
+			m.free()
+			n += 1
+	print("JAUH: warga paling banyak %d titik" % berat)
 	Settings.grafis = asal
 	_cek(root.find_children("Jauh*", "MeshInstance3D", true, false).size() == 1, "versi jauh menumpuk")
 	print("JAUH: %d dandanan, paling banyak %d bahan, %d sampai %d titik" % [n, paling, titik.min(), titik.max()])

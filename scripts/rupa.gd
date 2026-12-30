@@ -81,8 +81,16 @@ const EKSPRESI := {
 
 static var _mat := {}
 static var _alat := {}           # nama bentuk -> Mesh dari perlengkapan.glb
-static func _potong() -> Dictionary:
-	return POTONG.get_meta(_mutu())
+## Potongan versi jauh; badan bercelana panjang, rok, kerudung, dan kepala anak ada di berkasnya sendiri (tools/bake_warga_jauh.gd).
+func _potongan(n: String) -> Array:
+	var p: Dictionary = POTONG.get_meta(_mutu_ini)
+	if p.has(n):
+		return p[n]
+	if not warga or _warga == null:
+		return []
+	return _warga.get_meta(_mutu_ini).get(n, [])
+func _mutu_ku() -> String:
+	return MUTU[1 if Settings.grafis >= 2 and not hemat else 0] if warga else _mutu()
 static func _mutu() -> String:
 	return MUTU[mini(clampi(Settings.grafis, 0, 3), 1 if hemat else 3)]
 static var hemat := false         # disetel lancar.gd: HP kewalahan, bentuk penuh ditukar yang sedang
@@ -111,7 +119,10 @@ var _bagian: Array[MeshInstance3D] = []      # potongan versi dekat
 var _nama_bagian: Array[String] = []         # padanannya di POTONG
 var _jauh: MeshInstance3D = null             # versi kamera laga, dibuat saat pertama kali diperlukan
 var _dari_jauh := false
-var dekat_terus := false       # warga (warga.gd): tidak punya versi jauh
+var dekat_terus := false       # tidak punya versi jauh
+var warga := false             # penghuni kampung (warga.gd): versi jauhnya tidak pernah bentuk penuh
+const JAUH_WARGA := "res://assets/warga_jauh.res"
+static var _warga: Resource = null
 static var cermin := false                  # lantainya memantulkan pemain
 var _pantul: MeshInstance3D = null
 var _goyang: Array[ShaderMaterial] = []      # bahan jersey milik pemain ini sendiri, untuk ayunan kain
@@ -388,6 +399,25 @@ func _siapkan(root: Node, benih: int, tampil := {}) -> void:
 		_setel(String(_muka.mesh.get_blend_shape_name(i)), 0.0)
 	bentuk_muka(benih, tampil)
 
+## Dipanggil warga.gd sesudah mendandani: badannya sudah berganti (celana panjang, rok) dan bertambah lengan atau kerudung.
+func jadi_warga(potongan: String, anak: bool) -> void:
+	warga = true
+	if _warga == null and ResourceLoader.exists(JAUH_WARGA):
+		_warga = load(JAUH_WARGA)
+	var i := _bagian.find(_kain)
+	var u := _nama_bagian[i].trim_prefix("Badan")
+	if potongan != "":
+		_nama_bagian[i] = u + potongan
+	for c in _kain.get_parent().get_children():
+		if c is MeshInstance3D and c.has_meta("warga") and not _bagian.has(c):
+			_bagian.append(c)
+			_nama_bagian.append("kerudung" if c.get_meta("warga") == "tudung" else "Lengan" + u)
+	if anak:
+		_nama_bagian[_bagian.find(_muka)] = "KepalaAnak"
+	for k in _bagian.size():      # ada potongan tanpa padanan: pakai versi dekat terus, jangan sampai bolong
+		if _bagian[k].visible and _nama_bagian[k] != "Rinci" and not (POTONG.get_meta("rapi").has(_nama_bagian[k]) or _warga != null and _warga.get_meta("rapi").has(_nama_bagian[k])):
+			dekat_terus = true
+
 static func _resep(benih: int, tampil: Dictionary) -> Array:
 	var w := int(tampil.get("muka", -1))
 	if w < 0 and int(tampil.get("badan", 0)) == 1:
@@ -438,10 +468,10 @@ func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	var d := cam.global_position.distance_to(_model.global_position) * cam.fov / 40.0 if cam != null else 0.0
 	# versi jauh di Tinggi dan Ultra bentuknya penuh dan kulit di balik kainnya sudah dibuang, jadi dipakai sampai kamera benar-benar dekat
-	var batas := 8.0 if Settings.grafis >= 2 else 10.0
+	var batas := (22.0 if Settings.grafis >= 2 else 16.0) if warga else (8.0 if Settings.grafis >= 2 else 10.0)
 	if not dekat_terus and (d > batas + (0.0 if _dari_jauh else 1.0)) != _dari_jauh:
 		_ganti(not _dari_jauh)
-	elif _dari_jauh and _mutu_ini != _mutu():      # bergantian, satu pemain tiap beberapa bingkai
+	elif _dari_jauh and _mutu_ini != _mutu_ku():      # bergantian, satu pemain tiap beberapa bingkai
 		_tukar_t -= dt
 		if _tukar_t <= 0.0:
 			_tukar_t = randf_range(0.2, 1.2)
@@ -551,30 +581,34 @@ func _isi_cetak(m: ShaderMaterial) -> void:
 		m.set_shader_parameter(k, _cetak[k])
 
 func _gabung() -> MeshInstance3D:
-	_mutu_ini = _mutu()
+	_mutu_ini = _mutu_ku()
 	var kunci := _mutu_ini + " "
 	var potong := []
 	var bahan := []
 	for i in _bagian.size():
-		if not _bagian[i].visible or not _potong().has(_nama_bagian[i]):
+		var isi := _potongan(_nama_bagian[i]) if _bagian[i].visible else []
+		if isi.is_empty():
 			continue
 		kunci += _nama_bagian[i] + " "
-		var isi: Array = _potong()[_nama_bagian[i]]
 		for s in isi.size():
 			potong.append(isi[s].slice(1))
-			bahan.append(_bagian[i].get_surface_override_material(s))
+			bahan.append(_bagian[i].material_override if _bagian[i].material_override != null else _bagian[i].get_surface_override_material(s))
 	if not _jaring_jauh.has(kunci):
-		if _jaring_jauh.size() > 30:
+		if _jaring_jauh.size() > 60:
 			_jaring_jauh.clear()
 		_jaring_jauh[kunci] = _jahit(potong)
 	var warna := PackedColorArray()
 	var aksen := PackedColorArray()
 	var ciri := PackedVector4Array()
-	for b: ShaderMaterial in bahan:
+	for q: Material in bahan:
+		var b := q as ShaderMaterial
 		var w := Color.WHITE
 		var a := Color.WHITE
 		var c := Vector4.ZERO
-		if b.shader == KAIN:
+		if b == null or b.shader not in [KAIN, KULIT, POLOS]:      # kain polos warga: celana, rok, kerudung
+			w = q.albedo_color if b == null else b.get_shader_parameter("warna")
+			c = Vector4(4, 0, 0, 0)
+		elif b.shader == KAIN:
 			w = b.get_shader_parameter("warna")
 			a = b.get_shader_parameter("aksen")
 			c = Vector4(1, b.get_shader_parameter("bagian"), b.get_shader_parameter("motif"), b.get_shader_parameter("kilap"))

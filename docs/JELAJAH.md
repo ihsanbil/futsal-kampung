@@ -11,6 +11,8 @@ Jalan > ketemu warga > ditantang > main bola 1 sampai 3 menit > dapat koin dan t
 - **Bola selalu bisa dibawa**: giring di gang, juggling, tendang ke tembok, oper ke anak kampung.
 - **Hadiahnya memakai yang sudah ada**: koin, XP, jersey, sepatu, pemain. Tidak ada mata uang baru dan tidak ada uang asli.
 
+Di luar kampung ini terbentang kecamatan sungguhan dari peta: `docs/DAERAH.md`.
+
 ## Tempat
 | Tempat | Gunanya | Memakai yang sudah ada |
 | --- | --- | --- |

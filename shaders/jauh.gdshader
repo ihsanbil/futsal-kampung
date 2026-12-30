@@ -15,7 +15,7 @@ uniform sampler2D sepatu : source_color, filter_linear_mipmap;
 uniform sampler2D mata : source_color, filter_linear_mipmap;
 uniform vec4 warna[16] : source_color;      // kulit: rona
 uniform vec4 aksen[16] : source_color;
-uniform vec4 bahan[16];                     // jenis (0 kulit, 1 kain, 2 sepatu, 3 mata), bagian (kulit: jambang), motif (kulit: tebal alis), nada kulit atau kilap kain; sepatu: jenis, pola
+uniform vec4 bahan[16];                     // jenis (0 kulit, 1 kain, 2 sepatu, 3 mata, 4 kain polos warga), bagian (kulit: jambang), motif (kulit: tebal alis), nada kulit atau kilap kain; sepatu: jenis, pola
 uniform vec4 ayun = vec4(0.0);
 
 varying vec3 diam;
@@ -91,6 +91,9 @@ void fragment() {
 		AO = COLOR.r;
 		ROUGHNESS = 0.42;
 		SPECULAR = 0.45;
+	} else if (jenis == 4) {
+		c = w * (FRONT_FACING ? 1.0 : 0.4);
+		ROUGHNESS = 0.92;
 	} else {
 		c = lurus4(texture(mata, UV)).rgb * 0.62;
 		ROUGHNESS = 0.2;

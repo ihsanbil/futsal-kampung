@@ -122,6 +122,8 @@ func _pijak(i: int) -> void:
 ## Dipanggil sekali sesudah lapangan jadi, dan tiap kali tingkat hemat berganti.
 func pasang() -> void:
 	_vp.msaa_3d = msaa(hemat)
+	# ketajaman tekstur yang dilihat menyerong (jalan, tembok gang): mahal di chip grafis bawaan dan HP
+	_vp.anisotropic_filtering_level = Viewport.ANISOTROPY_2X if hemat >= 2 or Settings.grafis == 0 else (Viewport.ANISOTROPY_16X if Settings.pc and hemat == 0 and Settings.grafis >= 2 else Viewport.ANISOTROPY_4X)
 	Rupa.hemat = hemat >= 2
 	# Di mutu Rendah hemat prosesor mulai di hemat 2, bukan menunggu
 	# tangga terakhir: kain, wajah, tapak, dan penonton diringankan

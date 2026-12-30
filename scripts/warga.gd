@@ -56,6 +56,10 @@ static func dandani(m: Node3D, o: Dictionary) -> void:
 		tampil["muka"] = [0, 5, 12, 2, 16, 19][benih % 6]
 	if o.has("muka"):
 		tampil["muka"] = o["muka"]
+	# resep mukanya hanya dua puluh; hidung, rahang, dan lainnya digeser sedikit menurut benih supaya tidak ada yang kembar
+	var lembut := 0.5 if anak or wanita else 1.0
+	for k: String in Rupa.GESER:
+		tampil[k] = 50.0 + (float(absi(hash("%s%d" % [k, benih])) % 1000) / 999.0 - 0.5) * 44.0 * lembut
 	if o.has("rambut"):
 		tampil["rambut"] = o["rambut"]
 	if o.has("kulit"):
@@ -65,7 +69,6 @@ static func dandani(m: Node3D, o: Dictionary) -> void:
 	elif tudung:
 		tampil["badan"] = 2
 	Pemain.dandani(m, {"Jersey": baju, "Aksen": o.get("aksen", baju.darkened(0.06)), "Celana": cl, "Kaos kaki": cl, "Motif": int(o.get("motif", 0)), "Tampil": tampil}, benih)
-	m.get_node("Rupa").dekat_terus = true      # versi jauhnya bercelana pendek pemain
 	var badan := m.find_child("Badan", true, false) as MeshInstance3D
 	var kaus := m.find_child("Kaus", true, false) as MeshInstance3D
 	var bahan := []
@@ -100,6 +103,7 @@ static func dandani(m: Node3D, o: Dictionary) -> void:
 			sk.set_bone_pose_position(b, sk.get_bone_rest(b).origin * 0.86)
 	elif tudung:
 		m.scale *= 0.94
+	m.get_node("Rupa").jadi_warga(("_rok" if rok else "_celana") if rok or not pendek else "", anak)
 
 ## Darah di muka sesudah berantem: 0 bersih, 1 babak belur. Bahannya disalin dulu supaya hanya orang ini yang luka.
 static func lumuri(m: Node3D, n: float) -> void:

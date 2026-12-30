@@ -98,6 +98,13 @@ func _ready() -> void:
 			await _uji_tombol()
 		_:
 			await _uji_tombol()
+			# bagian jalan menguji keadaan awal: mulai lagi dari depan rumah, bola di dalam tas
+			j.free()
+			Data.jelajah = {}
+			j = Jelajah.new()
+			add_child(j)
+			j.hud.set_process(false)
+			await _tunggu(30)
 			await _uji_jalan()
 			await _uji_sepeda()
 			await _uji_ujian()

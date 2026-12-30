@@ -805,6 +805,8 @@ func _gambar_besar() -> void:
 		var c := bd.get_center()
 		for v in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 			draw_line(c + v * 7 * kk, c + v * 17 * kk, Color(1, 1, 1, 0.9 * u), 2.5 * kk, true)
+	if Denah.luas():      # syarat lisensi datanya: sumbernya terlihat di peta
+		hud.teks_di(self, "Peta © kontributor OpenStreetMap, Microsoft, Google, lewat Overture Maps", Vector2(0, bd.end.y - 9 * kk), int(12 * kk), Color(1, 1, 1, 0.62 * u), bd.end.x - 12 * kk, HORIZONTAL_ALIGNMENT_RIGHT)
 	_daftar(kk, u)
 
 ## Peta daerah digeser dan dibesarkan dari lukisan yang sudah jadi; dilukis ulang hanya kalau keluar dari tepinya atau skalanya jauh berubah.

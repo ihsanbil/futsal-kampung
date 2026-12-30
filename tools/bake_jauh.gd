@@ -12,6 +12,7 @@ const OUT := "res://assets/jauh.res"
 const PALING := {"Kepala": 1000, "Mata": 60}
 const RAPI := {"Kepala": 2400, "Mata": 60}      # setelan Sedang ke atas
 var _rapi := false
+var _sasaran := {}       # nama bahan -> paling sedikit segitiga (bake_warga_jauh.gd)
 var _penuh := false      # Tinggi dan Ultra: bentuk asli, tidak dipangkas
 
 func _ready() -> void:
@@ -95,8 +96,11 @@ func _potong(mesh: ArrayMesh, nama: String, wajah: Array) -> Array:
 		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 		var besar := nama.begins_with("Badan") or nama.begins_with("Sepatu")
 		var tuju: int = (RAPI if _rapi else PALING).get(nama, idx.size() / ((24 if _rapi else 54) if besar else (7 if _rapi and nama.get_slice("_", 0) not in ["Telapak", "Sarung", "Kaus", "Handuk"] else 9)))      # lapisan tipis tetap rapat supaya kulit tidak menembus
-		if mesh.surface_get_material(i).resource_name == "Celana":
+		var bahan := mesh.surface_get_material(i).resource_name if mesh.surface_get_material(i) != null else nama
+		if bahan == "Celana":
 			tuju = idx.size() / (9 if _rapi else 12)      # paha di bawahnya mudah menembus
+		if _sasaran.has(bahan):
+			tuju = _sasaran[bahan]
 		if _penuh:      # lekuk kaus dan kulit yang sangat rapat hanya perlu di menu
 			tuju = idx.size() * (0.13 if nama.begins_with("Badan") else 0.2)
 		var im := ImporterMesh.new()
@@ -106,7 +110,7 @@ func _potong(mesh: ArrayMesh, nama: String, wajah: Array) -> Array:
 			var li := im.get_surface_lod_indices(0, l)
 			if li.size() / 3 >= tuju:
 				idx = li
-		if nama.begins_with("Badan") and mesh.surface_get_material(i).resource_name == "Kulit":
+		if nama.begins_with("Badan") and bahan == "Kulit":
 			idx = _buang_tertutup(mesh, a, idx)
 		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		var nm: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
@@ -151,10 +155,10 @@ func _potong(mesh: ArrayMesh, nama: String, wajah: Array) -> Array:
 			ov.append(v[t])
 			on.append(nm[t].normalized())
 			for q in 4:
-				ot.append(a[Mesh.ARRAY_TANGENT][t * 4 + q])
+				ot.append(a[Mesh.ARRAY_TANGENT][t * 4 + q] if a[Mesh.ARRAY_TANGENT] != null else [1.0, 0.0, 0.0, 1.0][q])
 				bn.append(a[Mesh.ARRAY_BONES][t * 4 + q])
 				bw.append(a[Mesh.ARRAY_WEIGHTS][t * 4 + q])
-			u.append(a[Mesh.ARRAY_TEX_UV][t])
+			u.append(a[Mesh.ARRAY_TEX_UV][t] if a[Mesh.ARRAY_TEX_UV] != null else Vector2.ZERO)
 			u2.append(a[Mesh.ARRAY_TEX_UV2][t] if a[Mesh.ARRAY_TEX_UV2] != null else Vector2.ZERO)
 			lt.append(Vector3(letak[t * 4], letak[t * 4 + 1], letak[t * 4 + 2]) if letak != null else Vector3.ZERO)
 			c.append(a[Mesh.ARRAY_COLOR][t] if a[Mesh.ARRAY_COLOR] != null else Color.WHITE)
@@ -167,5 +171,5 @@ func _potong(mesh: ArrayMesh, nama: String, wajah: Array) -> Array:
 		o[Mesh.ARRAY_BONES] = bn
 		o[Mesh.ARRAY_WEIGHTS] = bw
 		o[Mesh.ARRAY_INDEX] = ix
-		out.append([mesh.surface_get_material(i).resource_name, o] + ([lt] if letak != null else []))
+		out.append([bahan, o] + ([lt] if letak != null else []))
 	return out

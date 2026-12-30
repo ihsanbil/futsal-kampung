@@ -201,6 +201,15 @@ Lengkapnya di `docs/JELAJAH.md`. Yang sudah jadi:
 - Berkas: `scripts/jelajah.gd`, `roda_tas.gd`, `hud_jelajah.gd`, `tetangga.gd`, `warga.gd`, `kampung.gd`, `perjalanan.gd`, `ujian.gd`, `ribut.gd`, `tas.gd`. Tesnya `tests/jelajah.tscn`, bisa per bagian dengan `BAGIAN=jalan|ujian|ribut|laga`.
 - Berikutnya: dicoba pemilik di tablet dan laptop, baru tahap 2.
 
+## Kampung sungguhan: peta kecamatan dan transportasi (30 Des 2026, belum dirilis)
+Lengkapnya `docs/DAERAH.md`. Ada di cabang kerja, ikut rilis berikutnya sesudah izin pemilik.
+- [x] Tirtamulya (Karawang) dari peta asli, mengelilingi Gang 27; kecamatan lain dicari dan diunduh dari dalam game.
+- [x] Ojol, taksi, angkot, motor pinjaman; pindah kecamatan naik angkot, bus, kereta, atau pesawat.
+- [x] Sekolah, pendopo desa, puskesmas, stasiun, pom bensin, pos ronda, saung, gerobak bakso, becak, dan warganya.
+- [x] Gambar kampung 2 sampai 11 kali lebih ringan (tabelnya di `docs/DAERAH.md`).
+- [ ] Menaruh paket kecamatan untuk umum: butuh izin pemilik.
+- [ ] Humanoit untuk wajah dan badan: butuh persetujuan pemilik atas aturan Epic, lalu akses humanoit.dev.
+
 ## Urutan berikutnya
 **Versi PC (Windows)**: disetujui pemilik 25 Des 2026, urutannya di `docs/RENCANA.md`. Semua yang khusus komputer ada di `scripts/pc.gd` (autoload `PC`, hanya hidup di Windows; `UJI_PC=1` menyalakannya di Linux). Tes: `tests/pc.tscn`, `tests/stik.tscn`. Alur "Coba di Windows" membukanya di Windows sungguhan (tanpa kartu grafis) dan memotretnya.
 

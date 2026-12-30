@@ -94,7 +94,10 @@ func _ready() -> void:
 			await _uji_ribut()
 		"laga":
 			await _uji_laga(koin)
+		"tombol":
+			await _uji_tombol()
 		_:
+			await _uji_tombol()
 			await _uji_jalan()
 			await _uji_sepeda()
 			await _uji_ujian()
@@ -102,6 +105,120 @@ func _ready() -> void:
 			await _uji_laga(koin)
 	print("SELESAI gagal=%d" % gagal)
 	get_tree().quit(int(gagal > 0))
+
+func _kirim_pad(b: int, tekan: bool) -> void:
+	var e := InputEventJoypadButton.new()
+	e.button_index = b
+	e.pressed = tekan
+	j.hud._input(e)
+
+func _kirim_sumbu(b: int, v: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.axis = b
+	e.axis_value = v
+	j.hud._input(e)
+
+func _kirim_tuts(b: int, tekan: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = b
+	e.pressed = tekan
+	j.hud._input(e)
+
+func _kirim_klik(b: int, tekan: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = b
+	e.pressed = tekan
+	e.position = j.hud.size * 0.5
+	j.hud._input(e)
+
+## Tombol stik, papan ketik, dan tetikus susunan GTA V, letak tombol layar, dan kepekaan kamera.
+func _uji_tombol() -> void:
+	j.me.taruh(Vector3(-40.0, 0, 7.0), Vector3(1, 0, 0))
+	await _tunggu(5)
+	_kirim_pad(JOY_BUTTON_A, true)
+	_cek(j.hud.is_down("lari"), "stik A: lari")
+	_kirim_pad(JOY_BUTTON_A, false)
+	_cek(not j.hud.is_down("lari"), "stik A dilepas: berhenti lari")
+	_kirim_pad(JOY_BUTTON_LEFT_SHOULDER, true)
+	await _tunggu(3)
+	_cek(j.hud.roda.terbuka, "stik L1 ditahan: roda tas")
+	_kirim_pad(JOY_BUTTON_LEFT_SHOULDER, false)
+	await _tunggu(3)
+	if j.hud.roda.terbuka:
+		j.hud.roda.tutup()
+	await _tunggu(20)
+	_cek(Engine.time_scale == 1.0, "waktu kembali biasa")
+	_kirim_sumbu(JOY_AXIS_TRIGGER_RIGHT, 0.9)
+	_cek(j.hud.is_down("bola"), "stik R2: bola")
+	_kirim_sumbu(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	_cek(not j.hud.is_down("bola"), "stik R2 dilepas")
+	await _tunggu(90)
+	_cek(not j.di_tas, "bolanya keluar dari tas")
+	_kirim_sumbu(JOY_AXIS_TRIGGER_LEFT, 0.9)
+	_cek(not j.hud.is_down("lari"), "stik L2 diam saat jalan biasa")
+	_kirim_sumbu(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	j.putar_kamera(Vector2(1.7, 0))
+	_kirim_pad(JOY_BUTTON_RIGHT_STICK, true)
+	_cek(absf(wrapf(j._putar - atan2(-j.me.facing.x, -j.me.facing.z), -PI, PI)) < 0.05, "stik R3: kamera ke belakang badan")
+	_kirim_pad(JOY_BUTTON_BACK, true)
+	await _tunggu(3)
+	_cek(j.hud.peta.besar, "stik Back: peta")
+	_kirim_tuts(KEY_ESCAPE, true)
+	await _tunggu(20)
+	_cek(not j.hud.peta.besar and not get_tree().paused, "Esc menutup peta, bukan menjeda")
+	# papan ketik dan tetikus
+	for t in [[KEY_SHIFT, "lari"], [KEY_J, "bola"]]:
+		_kirim_tuts(t[0], true)
+		_cek(j.hud.is_down(t[1]), "tuts %s: %s" % [OS.get_keycode_string(t[0]), t[1]])
+		_kirim_tuts(t[0], false)
+	PC.pegang = true
+	var putar: float = j._putar
+	var e := InputEventMouseMotion.new()
+	e.relative = Vector2(100, 0)
+	j.hud._input(e)
+	_cek(absf(wrapf(j._putar - putar, -PI, PI)) > 0.2, "tetikus memutar kamera tanpa menekan apa pun")
+	_kirim_klik(MOUSE_BUTTON_LEFT, true)
+	_cek(j.hud.is_down("bola"), "klik kiri: bola")
+	_kirim_klik(MOUSE_BUTTON_LEFT, false)
+	PC.pegang = false
+	var w = j.cari("Bu Tini")
+	j.me.taruh(w.global_position + Vector3(0, 0, 1.3), Vector3(0, 0, -1))
+	await _tunggu(6)
+	_kirim_tuts(KEY_F, true)
+	_kirim_tuts(KEY_F, false)
+	_cek(j.ngobrol != null, "tuts F: ngobrol")
+	j.selesai_bicara()
+	await _tunggu(10)
+	# letak tombol layar
+	var laga_dulu: Dictionary = Settings.letak.duplicate()
+	j.toggle_pause()
+	j.hud.menata_tombol()
+	await get_tree().process_frame
+	var t = j.hud._lapis_tata.get_child(0)
+	_cek(j.hud.menata and not j.hud._papan.visible, "penata tombol terbuka di atas permainan")
+	for n in t.nama:
+		_cek(t.pusat(n).distance_to(j.hud.joy_home() if n == "stik" else j.hud.btn_center(n)) < 1.0, "letak %s sama dengan di permainan" % n)
+	var dari: Vector2 = t.pusat("bola")
+	for k in 3:
+		var g: InputEventMouse = InputEventMouseMotion.new() if k == 1 else InputEventMouseButton.new()
+		if g is InputEventMouseButton:
+			g.button_index = MOUSE_BUTTON_LEFT
+			g.pressed = k == 0
+		g.position = dari if k == 0 else dari - Vector2(40, 140)
+		t._gui_input(g)
+	_cek(j.hud.btn_center("bola").distance_to(dari - Vector2(40, 140)) < 2.0, "tombol bola pindah, dan permainannya ikut")
+	_cek(not Settings.letak.has("bola") and Settings.letak.has("j_bola"), "letak tombol laga tidak tersentuh")
+	t.ubah(1)
+	_cek(is_equal_approx(Settings.besar.get("j_bola", 1.0), 1.1), "tombol bola membesar")
+	Settings.load_settings()
+	_cek(Settings.letak.has("j_bola"), "letaknya tersimpan")
+	t.bawaan()
+	_cek(j.hud.btn_center("bola").distance_to(dari) < 2.0 and Settings.letak == laga_dulu, "kembalikan awal")
+	j.toggle_pause()
+	_cek(not j.hud.menata and j.hud._papan.visible and get_tree().paused, "kembali ke papan jeda")
+	j.toggle_pause()
+	_cek(not get_tree().paused, "lanjut bermain")
+	await _tunggu(5)
 
 ## Sepeda di dekat rumah: naik, mengayuh lewat Gang 27, membunyikan bel, menabrak tembok tidak tembus, lalu turun.
 func _uji_sepeda() -> void:

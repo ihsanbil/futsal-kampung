@@ -1379,6 +1379,9 @@ func toggle_pause() -> void:
 	if laga != null:
 		laga.toggle_pause()
 		return
+	if hud.menata:
+		hud.selesai_menata()
+		return
 	if hud.peta.besar:
 		tutup_peta()
 		return

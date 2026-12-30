@@ -30,6 +30,7 @@ var petunjuk_tombol := false      # gambar tombol stik atau huruf papan ketik di
 var getar_pad := true     # hanya di komputer
 var gambar_pad := 0       # 0 menurut nama stiknya, 1 Xbox, 2 PlayStation
 var stik_kenal := {}      # guid stik -> pemetaan dari layar Kenalkan stik
+var peka := 1.0          # kepekaan kamera Jelajah: jari, tetikus, dan stik kanan
 var tembus := 1.0        # terangnya tombol layar
 var stik_diam := false   # stik layar diam di tempatnya, tidak mengikuti jempol
 var vs := {}              # pilihan terakhir di layar VS
@@ -157,6 +158,7 @@ func load_settings(path := PATH) -> bool:
 	if sk is Dictionary and sk.values().all(func(x) -> bool: return x is String):
 		stik_kenal = sk
 	stik_diam = _benar(c.get_value("main", "stik_diam", false), false)
+	peka = _pecahan(c.get_value("main", "peka", 1.0), 1.0, 0.3, 3.0)
 	tembus = _pecahan(c.get_value("main", "tembus", 1.0), 1.0, 0.3, 1.0)
 	var pt = c.get_value("main", "pad_tombol", {})
 	if pt is Dictionary and pt.keys().all(func(x) -> bool: return PAD_AWAL.has(x)) and pt.values().all(func(x) -> bool: return x is String):
@@ -246,7 +248,7 @@ func save_settings(path := PATH) -> bool:
 		var p: Vector2 = letak.get(n, Vector2(-1, -1))
 		c.set_value("tombol", n, Vector3(p.x, p.y, besar.get(n, 1.0)))
 	c.set_value("main", "ganti_otomatis", ganti_otomatis)
-	for k in ["vs", "petunjuk_tombol", "getar_pad", "gambar_pad", "stik_kenal", "stik_diam", "tembus", "pad_tombol", "keras_musik", "keras_efek", "keras_penonton"]:
+	for k in ["vs", "petunjuk_tombol", "getar_pad", "gambar_pad", "stik_kenal", "stik_diam", "tembus", "peka", "pad_tombol", "keras_musik", "keras_efek", "keras_penonton"]:
 		c.set_value("main", k, get(k))
 	for k in KUNCI_GRAFIS:
 		c.set_value("grafis", k, get(k))

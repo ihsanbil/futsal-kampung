@@ -34,10 +34,20 @@ func pasang_layar() -> void:
 		return
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if Settings.layar_penuh else DisplayServer.WINDOW_MODE_WINDOWED)
 
+## Jelajah: tetikus dipegang untuk melihat sekeliling, jadi panahnya hilang.
+var pegang := false:
+	set(v):
+		if v == pegang:
+			return
+		pegang = v
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if v else Input.MOUSE_MODE_VISIBLE
+
 func _input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		if not pegang:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif e is InputEventJoypadButton and e.pressed:
+		pegang = false
 		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	elif e is InputEventScreenTouch and e.pressed and e.device != InputEvent.DEVICE_ID_EMULATION:
 		ketik = false      # layar laptopnya benar-benar disentuh
@@ -51,7 +61,7 @@ func _input(e: InputEvent) -> void:
 		ketik = true
 		if Pad.aktif:
 			Pad.lepas()
-		if Pad.menu().is_empty():
+		if not pegang and Pad.menu().is_empty():
 			Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 
 func _notification(apa: int) -> void:

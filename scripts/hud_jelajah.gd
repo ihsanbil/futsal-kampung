@@ -12,8 +12,12 @@ const HIJAU := Color("1b9a45")
 const KUNING := Color("ffc21a")
 const IKON_UJIAN := {"juggling": "bola", "oper": "oper", "tembok": "latihan", "giring": "gocek"}
 const IKON_PILIH := {"lanjut": "chat", "ujian": "main", "es": "es", "dadah": "keluar", "tutup": "kembali", "tantang": "bola", "ribut": "kepal", "mundur": "kembali", "naskah": "main", "naskah_lewat": "lewati", "misi_ulang": "ulang", "misi_batal": "keluar", "angkot": "angkot"}
-const STIK_JALAN := {JOY_BUTTON_A: "bicara", JOY_BUTTON_X: "bola", JOY_BUTTON_RIGHT_SHOULDER: "lari", JOY_BUTTON_Y: "tas", JOY_BUTTON_LEFT_SHOULDER: "tas"}
-const TUTS_JALAN := {KEY_E: "bicara", KEY_J: "bola", KEY_SHIFT: "lari", KEY_T: "tas", KEY_TAB: "tas", KEY_K: "bicara"}
+## Susunannya seperti GTA V: A lari, Y naik dan bicara, B/X/R2 memukul dan menendang, L1 roda tas, R3 kamera ke belakang badan.
+const STIK_JALAN := {JOY_BUTTON_A: "lari", JOY_BUTTON_RIGHT_SHOULDER: "lari", JOY_BUTTON_X: "bola", JOY_BUTTON_B: "bola", JOY_BUTTON_Y: "bicara", JOY_BUTTON_LEFT_SHOULDER: "tas"}
+const TUTS_JALAN := {KEY_F: "bicara", KEY_E: "bicara", KEY_K: "bicara", KEY_J: "bola", KEY_SPACE: "bola", KEY_SHIFT: "lari", KEY_Q: "tas", KEY_TAB: "tas", KEY_T: "tas"}
+const LAMBANG_PAD := {"bola": "X", "bicara": "Y", "lari": "A", "tas": "LB"}
+const LAMBANG_TUTS := {"bola": "Klik", "bicara": "F", "lari": "Shift", "tas": "Tab"}
+const PEKA := [["pelan", 0.6], ["sedang", 1.0], ["cepat", 1.6]]
 
 var roda                        # roda_tas.gd
 var peta                        # peta.gd: radar dan peta besar
@@ -21,6 +25,9 @@ var angka := 0                  # sentuhan juggling
 var angka_t := 0.0
 var _geser := -1                # jari yang memutar kamera
 var _tetikus := false
+var _kiri_tahan := false
+var _lapis_tata: CanvasLayer = null
+var _kenal_t := 40.0            # selama ini semua petunjuk tombol ditampilkan (stik dan papan ketik)
 var _judul := ""
 var _judul_kecil := ""
 var _judul_t := 0.0
@@ -53,7 +60,7 @@ func _ready() -> void:
 	add_child(roda)
 
 func _exit_tree() -> void:
-	pass
+	PC.pegang = false
 
 ## Dengan sentuhan pojok kiri bawah dipakai jempol, jadi radarnya di atas; dengan stik dan komputer di bawah.
 func radar_bawah() -> bool:
@@ -70,10 +77,13 @@ func teks_tengah(ci: CanvasItem, t: String, c: Vector2, sz: int, col: Color, tep
 	teks_di(ci, t, c + Vector2(-w * 0.5, sz * 0.36), sz, col, -1.0, HORIZONTAL_ALIGNMENT_LEFT, tepi)
 
 func btn_center(n: String) -> Vector2:
-	return size - (LETAK[n][0] as Vector2) * k()
+	return Settings.letak["j_" + n] * size if Settings.letak.has("j_" + n) else size - (LETAK[n][0] as Vector2) * k()
 
 func btn_radius(n: String) -> float:
-	return float(LETAK[n][1]) * k()
+	return float(LETAK[n][1]) * k() * besar("j_" + n)
+
+func joy_home() -> Vector2:
+	return Settings.letak["j_stik"] * size if Settings.letak.has("j_stik") else super()
 
 func pause_rect() -> Rect2:
 	var s := 58.0 * k()
@@ -176,6 +186,10 @@ func _process(dt: float) -> void:
 	angka_t = maxf(0.0, angka_t - dt)
 	_sentil_t = maxf(0.0, _sentil_t - dt)
 	_ketuk_t = maxf(0.0, _ketuk_t - dt)
+	if _papan == null and game.sikap() == "jalan":
+		_kenal_t = maxf(0.0, _kenal_t - dt)
+	PC.pegang = Settings.pc and not Pad.aktif and _papan == null and not roda.terbuka and not peta.besar and not get_tree().paused \
+		and game.laga == null and is_visible_in_tree() and get_window().has_focus()
 	_hitam = move_toward(_hitam, _hitam_ke, dt * 3.2)
 	if _hitam >= 1.0 and _hitam_cb.is_valid():
 		var cb := _hitam_cb
@@ -192,7 +206,7 @@ func _process(dt: float) -> void:
 				roda.arah(v)
 			joy = Vector2.ZERO
 		elif b.length() > 0.2 and not get_tree().paused:
-			game.putar_kamera(Vector2(b.x * 2.6, b.y * 1.4) * dt)
+			game.putar_kamera(Vector2(b.x * 2.6, b.y * 1.4) * dt * Settings.peka)
 	elif _joy_touch == -1:
 		var a := Vector2(float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)),
 			float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
@@ -234,7 +248,7 @@ func _process(dt: float) -> void:
 
 # ------------------------------------------------------------------ masukan
 func _input(e: InputEvent) -> void:
-	if not visible:
+	if not visible or menata:
 		return
 	if peta.masukan(e):
 		get_viewport().set_input_as_handled()
@@ -245,8 +259,10 @@ func _input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif e.pressed and e.button_index == JOY_BUTTON_BACK:
 			game.buka_peta()
+		elif e.pressed and e.button_index == JOY_BUTTON_RIGHT_STICK and _papan == null:
+			game.arahkan_kamera(game.me.facing)
 		elif roda.terbuka and not roda.tahan:
-			if e.pressed and e.button_index in [JOY_BUTTON_A, JOY_BUTTON_Y, JOY_BUTTON_LEFT_SHOULDER]:
+			if e.pressed and e.button_index in [JOY_BUTTON_A, JOY_BUTTON_LEFT_SHOULDER]:
 				if roda.pilih >= 0:
 					roda.ambil()
 				elif e.button_index != JOY_BUTTON_A:
@@ -255,6 +271,14 @@ func _input(e: InputEvent) -> void:
 				roda.mundur()
 		elif _papan == null and STIK_JALAN.has(e.button_index) and (not roda.terbuka or not e.pressed):
 			_ubah(STIK_JALAN[e.button_index], e.pressed)
+		return
+	if e is InputEventJoypadMotion:
+		if e.axis == JOY_AXIS_TRIGGER_RIGHT and _papan == null and not roda.terbuka and absf(e.axis_value - 0.45) > 0.1:
+			_ubah("bola", e.axis_value > 0.45)
+		elif e.axis == JOY_AXIS_TRIGGER_LEFT and _papan == null and absf(e.axis_value - 0.45) > 0.1:      # L2 menangkis
+			if _kiri_tahan != (e.axis_value > 0.45) and (_kiri_tahan or game.sikap() == "ribut"):
+				_kiri_tahan = not _kiri_tahan
+				_ubah("lari", _kiri_tahan)
 		return
 	if e is InputEventKey and not e.echo:
 		if e.pressed and e.physical_keycode == KEY_M:
@@ -268,7 +292,7 @@ func _input(e: InputEvent) -> void:
 			else:
 				jeda_ditekan.emit()
 		elif roda.terbuka and not roda.tahan:
-			if e.pressed and e.physical_keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_E, KEY_J, KEY_T, KEY_TAB]:
+			if e.pressed and e.physical_keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_E, KEY_F, KEY_J, KEY_T, KEY_Q, KEY_TAB]:
 				if roda.pilih >= 0:
 					roda.ambil()
 				else:
@@ -276,6 +300,18 @@ func _input(e: InputEvent) -> void:
 		elif _papan == null and TUTS_JALAN.has(e.physical_keycode) and (not roda.terbuka or not e.pressed):
 			_ubah(TUTS_JALAN[e.physical_keycode], e.pressed)
 		return
+	if PC.pegang:
+		if e is InputEventMouseMotion:
+			game.putar_kamera(e.relative * 0.0028 * Settings.peka)
+			return
+		if e is InputEventMouseButton:
+			if e.button_index == MOUSE_BUTTON_LEFT:
+				_ubah("bola", e.pressed)
+			elif e.button_index == MOUSE_BUTTON_RIGHT and (game.sikap() == "ribut" or not e.pressed):
+				_ubah("lari", e.pressed)
+			return
+		if (e is InputEventScreenTouch or e is InputEventScreenDrag) and e.device == InputEvent.DEVICE_ID_EMULATION:
+			return      # klik yang sama, sudah diterima di atas
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT:
 		_tetikus = e.pressed
 		return
@@ -335,7 +371,7 @@ func _input(e: InputEvent) -> void:
 		elif roda.terbuka and _btn_touch.get(e.index, "") == "roda":
 			roda.geser(e.position)
 		elif e.index == _geser and _papan == null:
-			game.putar_kamera(e.relative * 0.0052 * 720.0 / maxf(size.y, 1.0))
+			game.putar_kamera(e.relative * 0.0052 * Settings.peka * 720.0 / maxf(size.y, 1.0))
 		elif e.index == _joy_touch:
 			var r := 100.0 * k()
 			var off: Vector2 = e.position - _joy_center
@@ -449,12 +485,50 @@ func papan_jeda(buka: bool) -> void:
 			game.misi.batal(), "keluar"))
 	h.add_child(_tombol_papan("Peta", false, func() -> void: game.buka_peta(), "peta"))
 	h.add_child(_tombol_papan("Ke menu", false, func() -> void: game.pulang(), "rumah"))
+	h = HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	v.add_child(h)
+	if not pakai_pad():
+		h.add_child(_tombol_papan("Letak tombol", false, menata_tombol, "atur"))
 	h.add_child(_tombol_papan("Darah: %s" % ("nyala" if Settings.darah else "mati"), false, func() -> void:
 		Settings.darah = not Settings.darah
 		Settings.save_settings()
 		game.set_darah(game.darah_muka)
 		papan_jeda(true), "mata" if Settings.darah else "mata_tutup"))
+	h.add_child(_tombol_papan("Kamera: %s" % _peka()[0], false, func() -> void:
+		var i := PEKA.find(_peka())
+		Settings.peka = PEKA[(i + 1) % PEKA.size()][1]
+		Settings.save_settings()
+		papan_jeda(true), "kamera"))
 	_pasang_papan(p, 0.5, ulang)
+
+func _peka() -> Array:
+	for p in PEKA:
+		if absf(p[1] - Settings.peka) < 0.05:
+			return p
+	return PEKA[1]
+
+## Menggeser dan mengubah ukuran tombol di atas permainannya.
+func menata_tombol() -> void:
+	if menata or _papan == null:
+		return
+	menata = true
+	_papan.visible = false
+	_lapis_tata = CanvasLayer.new()
+	_lapis_tata.layer = 20
+	_lapis_tata.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_lapis_tata)
+	var t = load("res://scripts/tata_jelajah.gd").new()
+	_lapis_tata.add_child(t)
+	t.selesai.connect(selesai_menata)
+
+func selesai_menata() -> void:
+	if not menata:
+		return
+	menata = false
+	_lapis_tata.queue_free()
+	if _papan != null:
+		_papan.visible = true
 
 ## Enam bab: yang lewat, yang sedang dijalani, dan yang masih terkunci, dengan bajunya.
 func _daftar_bab() -> Control:
@@ -572,8 +646,9 @@ func _draw() -> void:
 		if game.sikap() == "ribut":
 			_gambar_ribut(kk)
 	var pr := pause_rect()
-	_kaca(pr, 10 * kk)
-	for s in [-1.0, 1.0]:
+	if not pakai_pad() and not menata:
+		_kaca(pr, 10 * kk)
+	for s in [-1.0, 1.0] if not pakai_pad() and not menata else []:
 		draw_rect(Rect2(pr.get_center() + Vector2(s * 7.5 * kk - 3.5 * kk, -11 * kk), Vector2(7, 22) * kk), Color.WHITE)
 	_koin(kk)
 	if game.sikap() == "ujian":
@@ -582,7 +657,10 @@ func _draw() -> void:
 		_gambar_misi(kk)
 	if _papan == null and not Pad.aktif and not Settings.pc:
 		_stik(kk)
-	_tombol3(kk)
+	if pakai_pad() and _papan == null:
+		_petunjuk(kk)
+	if not menata:
+		_tombol3(kk)
 	if angka_t > 0.0:
 		var m := _nilai("angka", 1.0)
 		var c := Vector2(size.x * 0.5, size.y * 0.24)
@@ -615,8 +693,37 @@ func _koin(kk: float) -> void:
 	_cincin(o + Vector2(22, 21) * kk, 8 * kk * m, Color("a86d00"), 2 * kk)
 	_text(t, o + Vector2(41, 28) * kk, int(20 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1.0, false)
 
+## Dengan stik dan papan ketik layarnya bersih: hanya tulisan kecil di kanan bawah untuk yang bisa dilakukan sekarang.
+## Yang selalu ada (bola, tas, lari) hanya ditunjukkan di awal.
+func _petunjuk(kk: float) -> void:
+	var y := size.y - 34.0 * kk
+	var f := UI.badan(700)
+	var sz := int(20 * kk)
+	for n in ["lari", "tas", "bola", "bicara"]:
+		if roda.visible or not ada(n) or _ketuk_juggling() or game.sikap() == "jalan" and n != "bicara" and _kenal_t <= 0.0 and not Settings.petunjuk_tombol:
+			continue
+		var t: String = String(rupa_tombol(n)[1]).capitalize()
+		var h: String = LAMBANG_TUTS[n]
+		var lh := 34.0 * kk if Pad.aktif else maxf(34.0 * kk, f.get_string_size(h, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x + 18 * kk)
+		var lt := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+		var x := size.x - 26.0 * kk - lh
+		_kaca(Rect2(x - lt - 26 * kk, y - 21 * kk, lt + lh + 34 * kk, 42 * kk), 12 * kk)
+		_text(t, Vector2(x - lt - 10 * kk, y + 7 * kk), sz, Color.WHITE if n != "bicara" else Color(1, 0.9, 0.55), HORIZONTAL_ALIGNMENT_LEFT, -1.0, false)
+		if Pad.aktif:
+			Pad.lambang(self, LAMBANG_PAD[n], Vector2(x + 17 * kk, y), 15.0 * kk)
+		else:
+			var r := Rect2(x, y - 15 * kk, lh, 30 * kk)
+			draw_style_box(_sb(Color(1, 1, 1, 0.93), int(7 * kk), 0), r)
+			draw_string(f, Vector2(x, y + 7 * kk), h, HORIZONTAL_ALIGNMENT_CENTER, lh, sz, Color("16202b"))
+		y -= 48.0 * kk
+
+func _ketuk_juggling() -> bool:
+	return game.sikap() == "ujian" and game.ujian.jenis == "juggling"
+
 func _tombol3(kk: float) -> void:
 	for n in LETAK:
+		if pakai_pad() and not (n == "bola" and _ketuk_juggling()):
+			continue
 		var muncul := _nilai("ada_" + n)
 		if muncul < 0.2 or roda.visible and n != "tas" or not _rupa_t.has(n) or not ada(n) and _papan == null and muncul < 0.3:
 			continue
@@ -633,7 +740,7 @@ func _tombol3(kk: float) -> void:
 			if _ketuk_t > 0.0:
 				_cincin(c, r * (1.0 + (0.25 - _ketuk_t) * 2.4), Color(0.4, 1.0, 0.6, _ketuk_t * 4.0), 8.0 * kk)
 		if Pad.aktif:
-			Pad.lambang(self, {"bola": "X", "bicara": "A", "lari": "RB", "tas": "LB"}[n], c + Vector2(-r * 0.78, -r * 0.78), 17.0 * kk)
+			Pad.lambang(self, LAMBANG_PAD[n], c + Vector2(-r * 0.78, -r * 0.78), 17.0 * kk)
 
 ## Tujuan misi di bawah tengah, seperti teks tujuan di GTA: satu kalimat, hitungannya, dan sisa waktu.
 func _gambar_misi(kk: float) -> void:

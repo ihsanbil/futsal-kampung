@@ -39,6 +39,8 @@ func _siap(sisi: float) -> void:
 		p.stun = 0.0
 		if p.role != 0:
 			p.taruh(Vector3(-sisi * (4.0 + p.role * 1.5), 0, 6.0 if p.team == 0 else -6.0), Vector3(1, 0, 0))
+		else:      # kiper maju dari garisnya: bola ini harus keluar, bukan ditangkapnya lebih dulu
+			p.taruh(Vector3(signf(p.global_position.x) * (m.HX - 4.5), 0, 0), Vector3(-signf(p.global_position.x), 0, 0))
 
 ## Melepas bola dari dekat gawang, seolah ditendang tim itu.
 func _lepas(dari: Vector3, laju: Vector3, tim: int) -> void:

@@ -265,9 +265,11 @@ Pemilik: empat tombol kotak "Sapa, Ajak tanding, Berteman, Tutup" jelek dan tera
 - **Cocok, dikerjakan sesudah 1.1.9:** Mesh2Motion (gerakan hewan dan orang, aset CC0, keluar sebagai GLB) untuk kucing, anjing, dan burung di kampung; Blosm (bentuk jalan dan gedung dari peta) sebagai acuan denah satu kota kecil; Material Maker untuk karat, aspal, dan cat motor.
 - **Sudah dipakai sumbernya:** MPFB2 satu keluarga dengan MakeHuman, asal badan semua pemain (CREDITS.md). Blender MCP tidak perlu, Blender sudah dijalankan langsung lewat Python.
 - **Mungkin:** Infinigen untuk tanaman dan batu, tetapi hasilnya sangat berat dan harus diringankan dulu.
-- **Tidak bisa di mesin kerja ini:** TRELLIS.2 (kartu NVIDIA 24 GB) dan Kimodo (sekitar 17 GB). TripoSG, PartCrafter, Dream Textures juga model AI yang butuh kartu grafis; syaratnya belum diperiksa.
+- **Tidak bisa di mesin kerja ini:** TRELLIS.2 (kartu NVIDIA 24 GB). TripoSG, PartCrafter, Dream Textures juga model AI yang butuh kartu grafis; syaratnya belum diperiksa.
 - **Bukan untuk Godot:** Filament, MoonRay, Three Geospatial. Itu mesin gambar lain; idenya (jalan basah, awan, senja) dibuat dengan shader sendiri.
-- **Tidak perlu:** ArmorPaint (dilukis tangan), Humanoit (sudah punya pembuat wajah dan baju).
+- **Tidak perlu:** ArmorPaint (dilukis tangan).
+- **Humanoit dan Kimodo (pemilik suka, mau untuk wajah):** Kimodo hanya membuat gerakan badan dari tulisan, 30 fps, bukan wajah. Modelnya kecil (282 juta parameter) dan NVIDIA menyebutnya siap pakai komersial; dibuat untuk kartu NVIDIA, tanpa kartu grafis belum diketahui bisa atau tidak. Humanoit memang membuat wajah, rambut, dan baju dengan geseran di browser, kodenya MIT, tetapi tokoh dan tekstur bawaannya tidak ikut MIT dan rambut dari fotonya hanya untuk riset non-komersial. Jadi wajah tetap dari MakeHuman CC0 kita dan ditambah rinciannya; Kimodo dicoba untuk gerakan baru.
+- **Suasana dari video pemilik:** percobaan senja sudah difoto dan bagus. Matahari (-11, 72) `ff9d52` 3,0; isi `b48cc0` 0,34; kabut `e79a78` 14 sampai 150 m; ambien `a890b4` 0,62; saturasi 1,04; langit dari `tools/langit_senja.py`. Belum: bayangan sederhana (`Bayang`) harus ikut arah matahari, jalan basah, lampu malam, pergantian waktu.
 - Periksa lisensi tiap aset sebelum dipasang, dan catat di CREDITS.md.
 
 ### Cerita Jelajah Kampung (30 Des, di cabang kerja)

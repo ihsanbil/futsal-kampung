@@ -665,6 +665,20 @@ func _sawah() -> void:
 		rumpun.segi(-sm, sm, p1 + sm, p1 - sm, Color("4f7a2c"), Color("7da03c"))
 		rumpun.tiga(p1 - sm, p1 + sm, p2, Color("b7b04c"))
 	var bentuk := rumpun.st.commit()
+	var lembar := Tukang.new()
+	lembar.bahan = KAIN
+	for i in 2:
+		var d := Vector3(cos(PI * 0.5 * i + 0.4), 0, sin(PI * 0.5 * i + 0.4))
+		for m in [d]:
+			lembar.segi(m * -0.07, m * 0.07, m * 0.21 + Vector3(0, 0.5, 0), m * -0.21 + Vector3(0, 0.5, 0), Color("4f7a2c"), Color("99a849"))
+	var jauh := lembar.st.commit()
+	var dekat: float = [20.0, 28.0, 36.0][Settings.quality]
+	var air := ShaderMaterial.new()
+	air.shader = AIR
+	air.set_shader_parameter("langit", Lapangan.LANGIT_SORE)
+	air.set_shader_parameter("riak", Lapangan.T_SEMEN["halus_n"])
+	air.set_shader_parameter("warna_dalam", Color("4d4630"))
+	air.set_shader_parameter("arus", 0.15)
 	var lebar := s.size.x / 4.0
 	for i in 4:
 		for k in 2:
@@ -675,24 +689,44 @@ func _sawah() -> void:
 				a.x = a.x if 4.0 - a.x > b.x - 4.0 else 5.2
 			var c := (a + b) * 0.5
 			var t := _b(c.x, c.y)
-			t.benda(TANAH, Vector3(b.x - a.x, 0.04, b.y - a.y), Vector3(c.x, 0.0, c.y), Color("4a4a34"), Basis.IDENTITY, 1.0)
+			var genang := MeshInstance3D.new()      # sawah yang baru ditanami selalu berair
+			var gm := PlaneMesh.new()
+			gm.size = Vector2(b.x - a.x, b.y - a.y)
+			genang.mesh = gm
+			genang.position = Vector3(c.x, 0.03, c.y)
+			genang.material_override = air
+			genang.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			akar.add_child(genang)
 			for q in [[Vector3(b.x - a.x + 0.7, 0.2, 0.35), Vector3(c.x, 0.04, a.y - 0.1)], [Vector3(b.x - a.x + 0.7, 0.2, 0.35), Vector3(c.x, 0.04, b.y + 0.1)], [Vector3(0.35, 0.2, b.y - a.y), Vector3(a.x - 0.1, 0.04, c.y)], [Vector3(0.35, 0.2, b.y - a.y), Vector3(b.x + 0.1, 0.04, c.y)]]:
-				t.benda(TANAH, q[0], q[1], Color("77603f"))
-			var nx := int((b.x - a.x) / 0.62)
-			var nz := int((b.y - a.y) / 0.62)
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = bentuk
-			mm.instance_count = nx * nz
-			for n in nx * nz:
-				var p := a + Vector2((n % nx + 0.5) * (b.x - a.x) / nx, (n / nx + 0.5) * (b.y - a.y) / nz) + Vector2(_r.randf_range(-0.12, 0.12), _r.randf_range(-0.12, 0.12))
-				mm.set_instance_transform(n, Transform3D(Basis(Vector3.UP, _r.randf() * TAU).scaled(Vector3.ONE * _r.randf_range(0.95, 1.35)), Vector3(p.x, 0.02, p.y)))
-			var mi := MultiMeshInstance3D.new()
-			mi.multimesh = mm
-			mi.material_override = bahan
-			mi.visibility_range_end = 75.0
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			akar.add_child(mi)
+				t.benda(TANAH, q[0], q[1], Color("8a7a4c"))
+			# tiap petak dibagi enam supaya yang di belakang rumah dan di belakang kamera tidak ikut digambar;
+			# rumpun yang jauh cukup dua lembar bersilang
+			for bg in 6:
+				var u := Vector2((b.x - a.x) / 3.0, (b.y - a.y) / 2.0)
+				var a2 := a + Vector2(bg % 3, bg / 3) * u
+				var nx := maxi(1, roundi(u.x / 0.62))
+				var nz := maxi(1, roundi(u.y / 0.62))
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.mesh = bentuk
+				mm.instance_count = nx * nz
+				var mm2 := MultiMesh.new()
+				mm2.transform_format = MultiMesh.TRANSFORM_3D
+				mm2.mesh = jauh
+				mm2.instance_count = nx * nz
+				for n in nx * nz:
+					var p := a2 + Vector2((n % nx + 0.5) * u.x / nx, (n / nx + 0.5) * u.y / nz) + Vector2(_r.randf_range(-0.12, 0.12), _r.randf_range(-0.12, 0.12))
+					var tf := Transform3D(Basis(Vector3.UP, _r.randf() * TAU).scaled(Vector3.ONE * _r.randf_range(0.95, 1.35)), Vector3(p.x, 0.02, p.y))
+					mm.set_instance_transform(n, tf)
+					mm2.set_instance_transform(n, tf)
+				for it in [[mm, 0.0, dekat], [mm2, dekat, 75.0]]:
+					var mi := MultiMeshInstance3D.new()
+					mi.multimesh = it[0]
+					mi.material_override = bahan
+					mi.visibility_range_begin = it[1]
+					mi.visibility_range_end = it[2]
+					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					akar.add_child(mi)
 	# orang-orangan sawah
 	for p in [Vector3(-18, 0, -78), Vector3(33, 0, -95)]:
 		var t := _b(p.x, p.z)
@@ -791,9 +825,9 @@ func _perabot() -> void:
 		t.tabung(p, p + Vector3(0, 2.6, 0), 0.035, 0.035, Color("9aa0a3"), 7)
 		var lb: float = String(it[0]).length() * 0.115 + 0.2
 		var bs := hadapan(it[2])
-		t.benda(BESI, Vector3(lb, 0.3, 0.03), p + Vector3(0, 2.45, 0), Color("1f6b45"), bs, 1.0)
+		t.benda(BESI, Vector3(lb, 0.3, 0.09), p + Vector3(0, 2.45, 0), Color("1f6b45"), bs, 1.0)      # kotak, tiangnya masuk di tengah
 		for s in [0.0, PI]:
-			var l: Label3D = Lapangan.tulis(akar, it[0], p + Vector3(0, 2.45, 0) + bs * Basis(Vector3.UP, s) * Vector3(0, 0, 0.02), 0.17, Color.WHITE)
+			var l: Label3D = Lapangan.tulis(akar, it[0], p + Vector3(0, 2.45, 0) + bs * Basis(Vector3.UP, s) * Vector3(0, 0, 0.05), 0.17, Color.WHITE)
 			l.basis = bs * Basis(Vector3.UP, s)
 			l.visibility_range_end = 34.0
 	# gapura di mulut jalan dari Jalan Raya

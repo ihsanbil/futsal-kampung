@@ -78,7 +78,7 @@ langsung 1.0 dan berisi layar-layar itu. Kalau gambarnya tidak ada di percakapan
 | Ikon di web dan panel (suara, unduh, menu, media sosial, syarat HP, medali) menggantikan teks | disisipkan `tools/web/ikon.py` ke dua berkas HTML; jalankan lagi kalau menambah ikon | selesai |
 
 Kalau klip `terbang_*` berubah, ukur lagi letak bahunya untuk `BAHU` dan `PANGGUL` di `kiper.gd`.
-Sesudah `pemain.glb` berubah: impor, jalankan `tools/bake_gerakan.tscn` (kalau kerangkanya berubah), lalu `tools/bake_jauh.tscn`.
+Sesudah `pemain.glb` berubah: impor, jalankan `tools/bake_gerakan.tscn` (kalau kerangkanya berubah), lalu `tools/bake_jauh.tscn` dan `tools/bake_warga.tscn`.
 
 ## Web di Cloudflare
 Kenapa di sini: paket gratis Vercel hanya untuk nonkomersial dan meminta donasi bisa dihitung komersial. Domain, web, dan data jadi satu tempat.
@@ -246,6 +246,7 @@ Pemain, asisten pelatih, pelatih, atau pemilik klub, dengan satu dompet dan angk
 ### Aset NVIDIA SimReady (usul pemilik, 30 Des, di cabang kerja)
 - [x] Lisensi CC BY 4.0, boleh dipakai asal disebut (`CREDITS.md`, `assets/LISENSI-SimReady.txt`). Ukuran aslinya sekitar 107 GB, 3.285 barang; 95 yang cocok dipilih.
 - [x] Diringankan `tools/aset_simready.py`. Anyaman dan radio yang tetap berat (70 sampai 250 ribu segitiga) diganti bentuk sederhana dengan rincian dipanggang ke tekstur oleh `tools/aset_panggang.py` (300 sampai 1.900 segitiga). Semuanya 94 barang, 30 MB. Barang bermerek dibuat polos (`barang.gd` `POLOS`).
+- [x] Beban gambar kampung dipotong lebih dari separuh (613 ribu jadi 280 ribu segitiga di gang utama, mutu Ringan). Badan warga dijahit sekali di `tools/bake_warga.gd` lengkap dengan versi jauhnya (316 ribu jadi 65 ribu), barang berkeping banyak diberi versi jauh saat diimpor oleh `tools/impor_barang.gd` (102 ribu jadi 21 ribu), padi jauh cukup dua lembar.
 - [x] Dipasang di teras rumah, warung, pasar, toko, bengkel, pos ronda, sekolah, balai, musholla, kebun, dan pinggir jalan (`barang.gd`), juga di pinggir lapangan GOR dan arena.
 - [ ] Dicoba di HP RAM 4 GB dan tablet pemilik: lancar dan memorinya cukup.
 

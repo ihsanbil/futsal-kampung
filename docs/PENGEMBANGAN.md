@@ -63,6 +63,8 @@ Memeriksa laganya:
 | `MODE=penalti godot --headless --fixed-fps 60 --path . res://tests/ukur_tembak.tscn` | Berapa tembakan masuk per arah dan tenaga |
 | `MOMEN=bebas,penalti,gocek FOTO_DIR=/folder godot --path . res://tests/momen.tscn` | Foto momen tertentu |
 
+Badan warga (celana panjang, rok, kerudung) dijahit oleh `tools/bake_warga.tscn` ke `assets/warga.res`; jalankan lagi kalau `pemain.glb`, `perlengkapan.glb`, atau jahitan di `warga.gd` berubah. Barang baru di `assets/barang/` harus memakai `tools/impor_barang.gd` sebagai skrip impornya supaya punya versi jauh.
+
 Foto penonton dibuat oleh `tools/foto_warga.gd`. Potret kartu gacha dibuat oleh `tools/foto_kartu.tscn` (`DAFTAR=kartu.json KE=/folder`, isinya `isi` dari `gachaBawaan()` di `server-online`), bungkusnya oleh `tools/bungkus_kartu.py`; kartu baru dari admin yang belum punya potret difoto sendiri di perangkat. Ikon dibuat oleh `tools/bikin_ikon.py`, corak bola oleh `tools/bikin_bola.py`. Suara dirakit oleh `tools/bikin_suara.py` dan `tools/bikin_musik.py`, kalimat komentator kedua oleh `tools/komentar/rekam.py` dari `naskah.py`. Model pemain dibangun `tools/bikin_pemain.py`; lipatan kainnya dari `tools/kain_sim.py` (perlu `numba`), dijalankan lagi kalau bentuk kaus atau celana berubah; helai rambutnya dari `tools/rambut.py`, lalu `tools/bake_jauh.tscn`.
 
 ## Membangun APK

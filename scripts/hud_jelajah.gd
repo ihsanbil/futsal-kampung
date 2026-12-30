@@ -41,6 +41,7 @@ var _sentil_t := 0.0
 var _ketuk_t := 0.0
 var _ucap_akhir := {}           # warga -> ucapannya, tetap tertulis selagi gelembungnya menutup
 var _gelembung := {}            # warga -> pegas gelembung ucapannya
+var _angkat := {}               # warga -> naiknya gelembung supaya tidak menutupi gelembung orang yang lebih dekat
 var _pg := {}                   # pegas tombol dan angka: nama -> [nilai, laju]
 var _rupa_t := {}               # ikon tombol yang terakhir digambar, supaya pergantiannya terasa
 var _awal := Vector2.ZERO       # tempat jari mulai menahan tombol TAS
@@ -643,6 +644,7 @@ func _draw() -> void:
 	_ci = self
 	var kk := k()
 	if _papan == null:
+		_susun_gelembung(kk)
 		for p in game.orang:
 			if game.sikap() == "ribut":
 				break
@@ -856,23 +858,59 @@ func _gambar_ribut(kk: float) -> void:
 			_cincin(q, (17 + 20 * t) * kk, Color(wr, 0.9), 4 * kk)
 			Ikon.draw(self, "lari" if bahaya else "perisai", q, 21 * kk, Color.WHITE if bahaya else UI.TINTA)
 
+func _atas_kepala(p) -> Vector3:
+	return p.get_global_transform_interpolated().origin + Vector3(0, 1.98 * p.ukuran, 0)
+
+func _skala_ucapan(di: Vector3, kk: float) -> float:
+	return kk * clampf(7.0 / maxf(di.distance_to(game.cam.global_position), 1.0), 0.62, 1.12)
+
+func _kotak_ucapan(isi: String, c: Vector2, sk: float, a: float) -> Rect2:
+	var lb := UI.badan(700).get_string_size(isi, HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * sk)).x
+	var kt := Rect2(c.x - lb * 0.5 - 15 * sk, c.y - 44 * sk - 8.0 * a * sk, lb + 30 * sk, 40 * sk)
+	kt.position.x = clampf(kt.position.x, 10.0, size.x - kt.size.x - 10.0)
+	return kt
+
+## Yang paling dekat tetap di tempatnya; gelembung di belakangnya naik ke atas yang sudah ada, pelan-pelan supaya tidak melompat.
+func _susun_gelembung(kk: float) -> void:
+	var isi := []
+	for p in _gelembung:
+		if is_instance_valid(p) and (_gelembung[p] as Vector2).x > 0.02:
+			var di: Vector3 = _atas_kepala(p)
+			if not game.cam.is_position_behind(di):
+				isi.append([di.distance_squared_to(game.cam.global_position), p, _kotak_ucapan(_ucap_akhir.get(p, ""), game.cam.unproject_position(di), _skala_ucapan(di, kk), 1.0)])
+	isi.sort_custom(func(a, b) -> bool: return a[0] < b[0])
+	var dt := minf(get_process_delta_time(), 0.05)
+	var baru := {}
+	var ada: Array[Rect2] = []
+	for it in isi:
+		var kt: Rect2 = it[2]
+		for lagi in ada.size():
+			for r in ada:
+				if kt.grow(4.0 * kk).intersects(r):
+					kt.position.y = r.position.y - kt.size.y - 6.0 * kk
+		if kt.position.y < 8.0:      # sudah mentok di atas layar
+			kt.position.y = 8.0
+		ada.append(kt)
+		var tuju: float = (it[2] as Rect2).position.y - kt.position.y
+		baru[it[1]] = lerpf(_angkat.get(it[1], tuju), maxf(tuju, 0.0), 1.0 - exp(-12.0 * dt))
+	_angkat = baru
+
 ## Nama kecil di atas kepala yang terdekat, dan gelembung kalau ia sedang bicara.
 func _ucapan(p, kk: float) -> void:
-	var di: Vector3 = p.get_global_transform_interpolated().origin + Vector3(0, 1.98 * p.ukuran, 0)
+	var di: Vector3 = _atas_kepala(p)
 	if game.cam.is_position_behind(di):
 		return
 	var c: Vector2 = game.cam.unproject_position(di)
-	var j: float = di.distance_to(game.cam.global_position)
-	var sk := kk * clampf(7.0 / maxf(j, 1.0), 0.62, 1.12)
+	var sk := _skala_ucapan(di, kk)
 	var pg: float = (_gelembung.get(p, Vector2.ZERO) as Vector2).x
 	var a := clampf(pg * 1.3, 0.0, 1.0)
 	if a > 0.02:
 		var isi: String = _ucap_akhir.get(p, "")
 		var f := UI.badan(700)
 		var sz := int(20 * sk)
-		var lb := f.get_string_size(isi, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
-		var kt := Rect2(c.x - lb * 0.5 - 15 * sk, c.y - 44 * sk - 8.0 * a * sk, lb + 30 * sk, 40 * sk)
-		kt.position.x = clampf(kt.position.x, 10.0, size.x - kt.size.x - 10.0)
+		var kt := _kotak_ucapan(isi, c, sk, a)
+		var naik: float = _angkat.get(p, 0.0)
+		kt.position.y -= naik
 		draw_set_transform(c, 0.0, Vector2.ONE * lerpf(0.35, 1.0, pg))      # membal dari ekornya
 		kt.position -= c
 		var sb := StyleBoxFlat.new()
@@ -881,7 +919,7 @@ func _ucapan(p, kk: float) -> void:
 		sb.shadow_color = Color(0, 0, 0, 0.22 * a)
 		sb.shadow_size = int(5 * sk)
 		draw_style_box(sb, kt)
-		draw_colored_polygon(PackedVector2Array([Vector2(-8 * sk, kt.end.y - 1), Vector2(8 * sk, kt.end.y - 1), Vector2(0, kt.end.y + 9 * sk)]), Color(1, 1, 1, 0.95 * a))
+		draw_colored_polygon(PackedVector2Array([Vector2(-8 * sk, kt.end.y - 1), Vector2(8 * sk, kt.end.y - 1), Vector2(0, kt.end.y + 9 * sk + naik)]), Color(1, 1, 1, 0.95 * a))
 		draw_string(f, kt.position + Vector2(15 * sk, 27 * sk), isi, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(UI.TINTA, a))
 		draw_set_transform(Vector2.ZERO)
 	elif p.jenis == "online" or p == game.terdekat() and game.sikap() == "jalan":

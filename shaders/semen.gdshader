@@ -9,7 +9,7 @@ render_mode specular_schlick_ggx, diffuse_burley;
 group_uniforms permukaan;
 uniform vec3 warna_semen : source_color = vec3(0.735, 0.715, 0.675);
 uniform vec3 warna_tambalan : source_color = vec3(0.50, 0.49, 0.47);
-uniform vec3 warna_tanah : source_color = vec3(0.50, 0.375, 0.25);
+uniform vec3 warna_tanah : source_color = vec3(0.53, 0.445, 0.335);
 uniform vec3 warna_cat : source_color = vec3(0.86, 0.62, 0.13);
 uniform float geser_kasar : hint_range(-0.5, 0.5) = 0.0;       // roughness bias: kurang = lebih mengilap
 uniform float kuat_normal : hint_range(0.0, 2.0) = 1.0;
@@ -117,8 +117,9 @@ void fragment() {
 	kasar = mix(kasar, 0.97, lm);
 	// tanah dan rumput tipis di luar semen, debunya terbawa masuk
 	if (max(tanah, debu) > 0.001) {
-		vec3 tn = lurus(warna_tanah) * h1 * h2 * 5.2 * (0.72 + 0.55 * noda);
+		vec3 tn = lurus(warna_tanah) * semen * (0.72 + 0.55 * noda);
 		float rumput = smoothstep(0.50, 0.66, rt.b * 0.5 + rt.a * 0.5) * smoothstep(0.3, 2.4, tepi);
+		rumput = max(rumput, smoothstep(0.34, 0.50, rt.b * 0.5 + rt.a * 0.5) * smoothstep(-66.0, -72.0, p.y));      // sekitar sawah lebih hijau
 		tn = mix(tn, vec3(0.115, 0.13, 0.035) * (0.4 + 3.0 * h1.g), rumput * 0.8);
 		c = mix(c, tn, max(tanah, debu * 0.35));
 		kasar = mix(kasar, 0.96, max(tanah, debu * 0.5));

@@ -50,6 +50,9 @@ void fragment() {
 	uv /= ukuran[b];
 	vec3 r = texture(rupa_bahan, vec3(uv, float(b))).rgb;
 	vec3 c = lurus4(texture(warna_bahan, vec3(uv, float(b)))).rgb;
+	if (b == 6) {      // serat tanah ditumpuk dari dua arah: satu arah saja tampak seperti kulit kayu
+		c = mix(c, lurus4(texture(warna_bahan, vec3(uv.yx * 0.73 + 0.37, 6.0))).rgb, 0.5);
+	}
 	vec2 m = (r.rg - 0.5) * 2.0 * kuat[b];
 	n = normalize(n + t * m.x + s * m.y);
 	// cat pudar kena matahari dan hujan

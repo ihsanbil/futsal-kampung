@@ -3,6 +3,7 @@ extends RefCounted
 ## Dipakai penonton (tools/foto_warga.gd memotretnya jadi gambar) dan warga yang diajak bicara di Jelajah Kampung.
 
 const Pemain = preload("res://scripts/player.gd")
+const BAKE := "res://assets/warga.res"
 const Rupa = preload("res://scripts/rupa.gd")
 const CELANA := [Color("23262d"), Color("33456a"), Color("5a5142"), Color("1c1c20"), Color("5d6168"), Color("3a4a5e")]
 ## Setelan warga berkerudung: kerudung, baju, dan bawahannya satu keluarga warna.
@@ -71,7 +72,7 @@ static func dandani(m: Node3D, o: Dictionary) -> void:
 	for k in badan.mesh.get_surface_count():
 		bahan.append(badan.get_surface_override_material(k))
 	if rok or not pendek:
-		badan.mesh = _bercelana(badan.mesh, kaus.mesh, rok)
+		badan.mesh = _jadi_bake(Rupa.UKURAN[int(tampil["badan"])] + ("_rok" if rok else "_celana"), func() -> Mesh: return _bercelana(badan.mesh, kaus.mesh, rok))
 		for k in badan.mesh.get_surface_count():
 			badan.set_surface_override_material(k, kain_polos(cl) if badan.mesh.surface_get_material(k).resource_name == "Celana" else bahan[k])
 		kaus.visible = false
@@ -91,7 +92,7 @@ static func dandani(m: Node3D, o: Dictionary) -> void:
 		mat.set_shader_parameter("warna", o.get("kerudung", SETELAN[benih % SETELAN.size()][0]))
 		for c in m.find_children("Rambut", "BoneAttachment3D", true, false)[0].get_children():
 			c.free()
-		_pakai(badan, _kerudung(), mat, "tudung")
+		_pakai(badan, _jadi_bake("kerudung", _kerudung), mat, "tudung")
 	if anak:
 		m.scale = Vector3.ONE * float(o.get("tinggi", 0.72))
 		for s in ["_l", "_r"]:
@@ -134,6 +135,14 @@ static func _pakai(badan: MeshInstance3D, me: Mesh, mat: Material, jenis: String
 	t.extra_cull_margin = 2.0
 	t.set_meta("warga", jenis)
 	badan.get_parent().add_child(t)
+
+## Badan yang sudah dijahit beserta versi jauhnya (tools/bake_warga.gd). Yang belum ada di sana dijahit di tempat, tanpa versi jauh.
+static func _jadi_bake(nama: String, jahit: Callable) -> Mesh:
+	if ResourceLoader.exists(BAKE):
+		var isi: Dictionary = load(BAKE).get_meta("badan")
+		if isi.has(nama):
+			return isi[nama]
+	return jahit.call()
 
 ## Badan tanpa kulit kaki, bercelana panjang (atau rok). Permukaannya tetap berurutan seperti badan asalnya.
 static func _bercelana(me: Mesh, kaus: Mesh, rok: bool) -> ArrayMesh:

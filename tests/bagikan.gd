@@ -1,8 +1,10 @@
 extends Node
-## Gambar yang dibagikan: gol sungguhan direkam, kartunya dibuat, lalu berkasnya diperiksa. FOTO_DIR=folder menyimpan gambarnya.
+## Gambar dan video yang dibagikan: gol sungguhan direkam, kartu dan videonya dibuat, lalu berkasnya diperiksa.
+## FOTO_DIR=folder menyimpan gambarnya. VIDEO=1080x1920 membuat videonya sebesar itu (lambat), bawaannya kecil.
 
 const Match = preload("res://scripts/match.gd")
 const Bagikan = preload("res://scripts/bagikan.gd")
+const Cuplikan = preload("res://scripts/cuplikan.gd")
 var salah := 0
 
 func _cek(ya: bool, apa: String) -> void:
@@ -82,8 +84,70 @@ func _ready() -> void:
 	var ada := FileAccess.file_exists(OS.get_system_dir(OS.SYSTEM_DIR_PICTURES).path_join("FUTSAL 27/FUTSAL27_uji.jpg")) or FileAccess.file_exists(OS.get_user_data_dir().path_join("FUTSAL 27/FUTSAL27_uji.jpg"))
 	_cek(hasil.begins_with("Tersimpan") and ada, "berkas tersimpan: " + hasil)
 	_cek(Bagikan.pencetak([[0, "Asep", 4], [1, "Yudi", 9], [0, "Asep", 18]]) == [["Asep 4' 18'"], ["Yudi 9'"]], "nama pencetak digabung")
+	if Cuplikan.bisa():
+		await _video(m, b, map)
+	else:
+		_cek(DisplayServer.get_name() == "headless", "pembuat video ada")
+		_rakit()
 	b.tutup.emit()
 	await _tunggu(3)
 	_cek(m.papan._bagikan == null and m.papan._tengah_.visible, "ditutup, papan hasil tampak lagi")
 	print("BAGIKAN ", "OK" if salah == 0 else "GAGAL %d" % salah)
 	get_tree().quit(salah)
+
+## Video dua gol: dibuat, dibaca lagi kotak MP4-nya, dibatalkan di tengah jalan, dan keadaan game kembali seperti semula.
+func _video(m, b, map: String) -> void:
+	var minta := OS.get_environment("VIDEO").split("x")
+	Cuplikan.ukuran_uji = Vector2i(int(minta[0]), int(minta[1])) if minta.size() == 2 else Vector2i(180, 320)
+	var laga_3d := get_viewport().disable_3d
+	b._kirim_video()
+	await _tunggu(3)
+	_cek(b._maju.visible and not b._tombol.visible, "kemajuan tampil selama video dibuat")
+	b._video.batal = true
+	await _tunggu(6)
+	_cek(b._video == null and b._tombol.visible and b._berkas.is_empty() and b._kabar.text == "", "dibatalkan tanpa sisa")
+	_cek(not m.ulangan.dipinjam and not m.ulangan.aktif and Engine.time_scale == 1.0 and get_viewport().disable_3d == laga_3d, "laga kembali seperti semula")
+	b._ke = 0
+	await b._buat()
+	b._semua = map == ""
+	var t := Time.get_ticks_msec()
+	b._kirim_video()
+	var n := 0
+	while b._sibuk and Time.get_ticks_msec() - t < 1800000:
+		await get_tree().process_frame
+		n += 1
+		if map != "" and n == 60:
+			get_viewport().get_texture().get_image().save_png(map + "/layar_video.png")
+	print("video ", n, " gambar, ", (Time.get_ticks_msec() - t) / 1000.0, " detik, kabar ", b._kabar.text)
+	_cek(b._berkas.size() == 1, "video jadi")
+	_cek(not m.ulangan.dipinjam and Engine.time_scale == 1.0, "rekaman dikembalikan")
+	if b._berkas.is_empty():
+		return
+	var jalur: String = b._berkas.values()[0]
+	var isi := FileAccess.get_file_as_bytes(jalur)
+	_cek(isi.size() > 20000 and isi.slice(4, 8).get_string_from_ascii() == "ftyp", "berkas MP4 %d bait" % isi.size())
+	print("BERKAS ", jalur)
+	# ditekan sekali lagi: berkas yang sama dipakai, tidak dibuat ulang
+	b._kirim_video()
+	_cek(not b._sibuk and b._berkas.size() == 1, "video yang sudah jadi langsung dipakai")
+
+## Tanpa layar tidak ada yang bisa digambar, jadi pembuat videonya diuji dengan gambar dan suara buatan.
+func _rakit() -> void:
+	var v = ClassDB.instantiate("PerekamVideo")
+	_cek(v != null and v.mulai(160, 288, 30, 800) and not v.mulai(160, 288, 30, 800), "pembuat video menyala")
+	if v == null:
+		return
+	var ok := true
+	for i in 20:
+		var g := Image.create(160, 288, false, Image.FORMAT_RGBA8)
+		g.fill(Color(i / 20.0, 0.4, 0.2))
+		g.fill_rect(Rect2i(i * 5, 100, 40, 40), Color.WHITE)
+		ok = v.bingkai(g.get_data()) and ok
+	var s := PackedVector2Array()
+	s.resize(44100)
+	s.fill(Vector2(0.1, 0.1))
+	_cek(ok and v.suara(s, 0.0, 1.0) and not v.bingkai(PackedByteArray([1, 2, 3])), "bingkai dan suara diterima")
+	var b: PackedByteArray = v.selesai()
+	var isi := b.hex_encode()
+	_cek(["ftyp", "moov", "avc1", "mp4a", "mdat"].all(func(k: String) -> bool: return isi.contains(k.to_ascii_buffer().hex_encode())), "MP4 %d bait berisi gambar dan suara" % b.size())
+	_cek((v.selesai() as PackedByteArray).is_empty(), "sesudah selesai tidak bisa dipakai lagi")

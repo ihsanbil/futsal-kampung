@@ -1,6 +1,7 @@
 FUTSAL 27 untuk Windows (versi test)
 
 1. Klik kanan berkas zip, pilih "Extract All", lalu buka "FUTSAL 27.exe".
+   Biarkan perekam.windows.x86_64.dll di folder yang sama: itu pembuat video golnya.
 2. Kalau muncul layar biru "Windows protected your PC": klik "More info", lalu "Run anyway".
    Itu muncul karena gamenya belum punya tanda tangan berbayar.
 3. Colok stik sebelum atau sesudah game terbuka, dua-duanya bisa.

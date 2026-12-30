@@ -35,6 +35,8 @@ var _kam_pos := Vector3.ZERO
 var _kam_liat := Vector3.ZERO
 var _tahap := -1
 var _bunyi := 0
+var dipinjam := false          # sedang dipakai membuat gambar atau video: laga tidak ikut memutar atau menghentikannya
+var tegak := false             # kamera untuk layar tegak
 
 func _init(laga) -> void:
 	m = laga
@@ -106,8 +108,8 @@ var simpanan := []
 var _putar := -1
 var _bisu := false
 func simpan() -> void:
-	if siap() and (simpanan.is_empty() or simpanan[-1]["gol"] != _gol) and simpanan.size() < SIMPAN_GOL:
-		simpanan.append({"foto": _foto.duplicate(), "gol": _gol, "tembak": _tembak, "gol_x": _gol_x, "pencetak": _pencetak, "jaring": _jaring, "nama": "%d  %s" % [m.semua[_pencetak].number, m.semua[_pencetak].nama],
+	if siap() and _jam > _gol + SESUDAH and (simpanan.is_empty() or simpanan[-1]["gol"] != _gol) and simpanan.size() < SIMPAN_GOL:
+		simpanan.append({"foto": _foto.duplicate(), "gol": _gol, "tembak": _tembak, "gol_x": _gol_x, "pencetak": _pencetak, "jaring": _jaring, "skor": m.score.duplicate(), "nama": "%d  %s" % [m.semua[_pencetak].number, m.semua[_pencetak].nama],
 			"tim": m.daftar_gol[-1][0] if not m.daftar_gol.is_empty() else m.semua[_pencetak].team, "menit": m.daftar_gol[-1][2] if not m.daftar_gol.is_empty() else 1, "orang": m.daftar_gol[-1][1] if not m.daftar_gol.is_empty() else m.semua[_pencetak].nama})
 
 func mulai_simpanan(i: int) -> void:
@@ -135,6 +137,27 @@ func berhenti_di(i: int):
 	langkah(0.0)
 	_bisu = false
 	return m.semua[_pencetak]
+
+## Gol yang disimpan diputar untuk video, tanpa suara: pemanggilnya yang menjalankan langkah(). sudut: 0 dari belakang
+## penembak, 1 dari balik gawang.
+func pinjam(i: int, sudut: int) -> void:
+	dipinjam = true
+	tegak = true
+	_bisu = true
+	mulai_simpanan(i)
+	_kamera = sudut
+	_tahap = -1
+	langkah(0.0)
+
+func kembalikan() -> void:
+	selesai()
+	dipinjam = false
+	tegak = false
+	_bisu = false
+
+## 0 sebelum bola ditembak, 1 sesudah ditembak, 2 sesudah bola masuk.
+func babak() -> int:
+	return _bunyi
 
 func arah_gawang() -> float:
 	return _gol_x
@@ -289,6 +312,19 @@ func _atur_kamera(dt: float) -> void:
 			pos.z = _kam_pos.z
 		liat = b + Vector3(0, 0.25, 0)
 		fov = 44.0
+	if tegak:      # layar sempit: lebih dekat, dan orangnya di atas tulisan skor
+		if tahap == 0:
+			pos = b + (pos - b) * Vector3(1.0, 1.0, 0.86)
+			liat.y = 0.45
+			fov = 47.0
+		else:      # mendekat ke gawang bersama bolanya, atau dari penembak ke bola yang datang
+			var u := smoothstep(_tembak + 0.05, _gol + 0.25, waktu)
+			if _kamera == 0:
+				liat = liat.lerp(b, 0.75 * u)
+				fov = lerpf(56.0, 36.0, u)
+			else:
+				fov = lerpf(30.0, 58.0, u)
+			liat.y -= 0.5
 	var k := 1.0 if tahap != _tahap else 1.0 - exp(-dt * 5.0)
 	_tahap = tahap
 	if tahap == 1 and k < 1.0:

@@ -423,6 +423,7 @@ func _kursi_regu(k: int, warna: Color, boleh_pindah: bool) -> Control:
 		b.add_child(sela())
 		if boleh_pindah:
 			var t := UI.button("Pindah ke sini", Color.WHITE, Vector2(170, 48), 17)
+			t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			t.pressed.connect(func() -> void: Mabar.pindah_kursi(k))
 			b.add_child(t)
 		return p

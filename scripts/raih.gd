@@ -126,6 +126,8 @@ func _process_modification_with_delta(dt: float) -> void:
 	# terbang itu memang mendadak: tangan harus sampai ke bola. Mendekap dan mengayun lemparan boleh lebih luwes
 	_kaku = 60.0 if terbang_t > 0.0 else 26.0
 	_loncat = 0.5 if terbang_t > 0.0 else LONCAT
+	# tangkapan di udara: pergelangan baru boleh menekuk sepenuhnya sesudah mendarat
+	var batas := (lerpf(TEKUK_TERBANG, TEKUK, rk) if dekap else TEKUK_TERBANG) if terbang_t > 0.0 else (TEKUK_PELUK if dekap else TEKUK)
 	for i in 2:
 		var sisi := kiri * (1.0 if i == 0 else -1.0)
 		var a := sk.get_bone_global_pose(_l[i][0])
@@ -154,7 +156,7 @@ func _process_modification_with_delta(dt: float) -> void:
 			var silang := smoothstep(0.0, 0.5, -(b - a.origin).normalized().dot(sisi))
 			siku = siku.normalized().lerp((depan + sisi * 0.35 - atas * 0.2).normalized(), silang)
 			pergelangan += depan * 0.07 * silang
-		_lengan(sk, _l[i], pergelangan, _bingkai(jari, -asal) * (_l[i][3] as Basis), siku.normalized(), w, _pegas[i], dt, TEKUK_PELUK if dekap else (TEKUK_TERBANG if terbang_t > 0.0 else TEKUK), lurus)
+		_lengan(sk, _l[i], pergelangan, _bingkai(jari, -asal) * (_l[i][3] as Basis), siku.normalized(), w, _pegas[i], dt, batas, lurus)
 	_kaku = 60.0
 	_loncat = 0.4
 	var rebah: bool = pemain.stun > 0.0 or terbang_t > 0.0
@@ -262,7 +264,7 @@ func _di_atas_lantai(sk: Skeleton3D, l: Array, dasar: float, pegas: Array, dt: f
 	var c := p.dot(naik)
 	c = clampf(maxf(c, (dasar - a.y - u.y * ca * la) / maxf(0.01, r * naik.y)), -1.0, 1.0)
 	p = naik * c + samping * sqrt(1.0 - c * c) * (1.0 if p.dot(samping) >= 0.0 else -1.0)
-	_lengan(sk, l, t, tapak, p, 1.0, pegas, dt)
+	_lengan(sk, l, t, tapak, p, 1.0, pegas, dt, TEKUK_TERBANG if terbang_t > 0.0 else TEKUK)      # telapak rata ke lantai pun tidak menekuk patah
 
 func _lengan(sk: Skeleton3D, l: Array, tuju: Vector3, telapak: Basis, siku: Vector3, w: float, pegas := [], dt := 0.0, tekuk_maks := TEKUK, lurus := 0.0) -> void:
 	var a := sk.get_bone_global_pose(l[0])

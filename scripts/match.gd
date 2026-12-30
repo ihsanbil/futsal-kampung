@@ -3804,6 +3804,8 @@ func _process(dt: float) -> void:
 
 ## Merekam laga, atau memutar rekamannya selama keadaan "ulang". Tamu mabar mengikuti keadaan kiriman tuan rumah.
 func _langkah_ulangan(dt: float) -> void:
+	if ulangan.dipinjam:
+		return
 	if state == "ulang":
 		if not ulangan.aktif and ulangan.siap():
 			ulangan.mulai()
@@ -3816,7 +3818,7 @@ func _langkah_ulangan(dt: float) -> void:
 		ulangan.kosongkan()
 	if Settings.ulangan or jar == "tamu":
 		ulangan.rekam(dt)
-		if state == "goal" and jar != "tamu":
+		if state == "goal":
 			ulangan.simpan()
 
 ## Mabar: tamu meminta, tuan rumah yang melewati, supaya kedua HP tetap serempak.

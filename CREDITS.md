@@ -18,6 +18,9 @@
 - Huruf isi: Plus Jakarta Sans, Tokotype, SIL Open Font License 1.1 (assets/font/OFL-PlusJakartaSans.txt).
 - Gerak jari tangan: Handcraft, Copyright (c) 2026 Kevin Ngo, lisensi MIT (assets/LISENSI-Handcraft.txt, https://github.com/kevintngo/handcraft).
   Dipindahkan ke kerangka pemain dengan tools/bake_tangan.gd.
+- Pembuat video gol (`native/`, `assets/video/`): OpenH264 2.4.1, Copyright (c) 2013 Cisco Systems, lisensi BSD dua pasal (assets/LISENSI-OpenH264.txt),
+  dan vo-aacenc 0.1.3, Copyright 2003-2010 VisualOn, lisensi Apache 2.0 (assets/LISENSI-vo-aacenc.txt). Sumbernya tidak diubah, dirakit dengan native/bangun.sh.
+  Suara komentator di video itu hanya dari komentator kedua; rekaman ElevenLabs tidak dipakai karena videonya bisa saja menghasilkan uang.
 - Engine: Godot Engine (MIT).
 
 ## Suara dan musik (`assets/suara/`, `assets/musik/`)

@@ -368,7 +368,7 @@ func _menu(r: Rect2) -> Control:
 		v.add_child(kb)
 	if m.mode == "laga" and m.jar == "" and m.satu == null:
 		isi_.append(["Taktik", m._atur_taktik])
-	if jenis == "turun" and m.ulangan != null and m.ulangan.simpanan.size() > 0:
+	if jenis == "turun" and m.jar != "tamu" and m.ulangan != null and m.ulangan.simpanan.size() > 0:
 		isi_.append(["Tayangan ulang gol", m.putar_semua])
 	isi_.append_array([["Kamera", m._atur_kamera], ["Letak tombol", m._atur_tombol]])
 	if m.jar == "" and jenis == "jeda" and m.satu == null:
@@ -609,12 +609,13 @@ func _hadiah(r: Rect2) -> Control:
 		b.add_child(tulisan("Menang %d kali beruntun" % info["runtun"], 18, UI.EMAS))
 		v.add_child(b)
 	v.add_child(sela())
-	if m.ulangan != null and m.ulangan.simpanan.size() > 0:
+	var ada_gol: bool = m.ulangan != null and m.ulangan.simpanan.size() > 0
+	if ada_gol and m.jar != "tamu":
 		var u := UI.button("Tayangan ulang gol", Color.WHITE, Vector2(0, 46), 18)
 		u.pressed.connect(m.putar_semua)
 		v.add_child(u)
 	if m.mode == "laga":
-		var u := UI.button("Bagikan gambar", Color.WHITE, Vector2(0, 46), 18)
+		var u := UI.button("Bagikan video gol" if ada_gol and Bagikan.Cuplikan.bisa() else "Bagikan gambar", Color.WHITE, Vector2(0, 46), 18)
 		u.pressed.connect(bagikan)
 		v.add_child(u)
 	var karier := bool(m.cfg.get("karier", false))

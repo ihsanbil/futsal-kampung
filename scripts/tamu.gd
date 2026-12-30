@@ -132,7 +132,7 @@ func langkah(dt: float) -> void:
 	while not _kabar.is_empty() and _kabar[0][0] <= waktu + 0.001:
 		var k: Array = _kabar.pop_front()
 		m.kabar_tamu(k[1], k[2])
-	if m.state == "ulang" and m.ulangan != null:      # layar sedang memutar rekamannya sendiri
+	if m.ulangan != null and (m.state == "ulang" or m.ulangan.dipinjam):      # layar sedang memutar rekamannya sendiri
 		return
 	for i in m.semua.size():
 		_pemain(m.semua[i], a["orang"][i], c["orang"][i], u, dt)

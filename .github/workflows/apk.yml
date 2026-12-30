@@ -149,6 +149,7 @@ jobs:
           godot --headless --path . --export-release "Android" build/futsal-27.apk 2>&1 | tee export.log
           ls -la build
           test -s build/futsal-27.apk
+          test "$(unzip -l build/futsal-27.apk | grep -c 'lib/.*/libperekam')" = 2      # pembuat video gol, arm64 dan arm32
           android/tandatangan.sh build/futsal-27.apk
 
       - name: Rakit Windows
@@ -159,7 +160,8 @@ jobs:
           godot --headless --path . --export-release Windows "build/windows/FUTSAL 27.exe" 2>&1 | grep -E "^ERROR|SCRIPT ERROR" || true
           test "$(stat -c %s 'build/windows/FUTSAL 27.exe')" -gt 200000000
           sed 's/$/\r/' tools/pc/cara_main.txt > "build/windows/CARA MAIN.txt"
-          (cd build/windows && zip -q -6 "$GITHUB_WORKSPACE/futsal-27-$versi-windows.zip" "FUTSAL 27.exe" "CARA MAIN.txt")
+          test -s build/windows/perekam.windows.x86_64.dll      # pembuat video gol, harus satu folder dengan game
+          (cd build/windows && zip -q -6 "$GITHUB_WORKSPACE/futsal-27-$versi-windows.zip" "FUTSAL 27.exe" "CARA MAIN.txt" perekam.windows.x86_64.dll)
           ls -la "futsal-27-$versi-windows.zip"
 
       - uses: actions/upload-artifact@v4

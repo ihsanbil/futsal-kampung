@@ -1,0 +1,12 @@
+[configuration]
+
+entry_symbol = "perekam_video_mulai"
+compatibility_minimum = "4.3"
+reloadable = false
+
+[libraries]
+
+linux.x86_64 = "res://assets/video/perekam.linux.x86_64.so"
+windows.x86_64 = "res://assets/video/perekam.windows.x86_64.dll"
+android.arm64 = "res://assets/video/libperekam.android.arm64.so"
+android.arm32 = "res://assets/video/libperekam.android.arm32.so"

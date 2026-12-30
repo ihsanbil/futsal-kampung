@@ -218,6 +218,12 @@ static func static_box(parent: Node, size: Vector3, pos: Vector3, bunyi: String)
 	sb.position = pos
 	sb.collision_layer = 1
 	sb.set_meta("bunyi", bunyi)
+	if bunyi == "jaring":      # jaring menelan laju bola: yang masuk jatuh di dalam gawang, tidak terpental kembali ke lapangan
+		var pm := PhysicsMaterial.new()
+		pm.bounce = 0.35
+		pm.absorbent = true
+		pm.friction = 1.0
+		sb.physics_material_override = pm
 	parent.add_child(sb)
 
 static func tulis(parent: Node, t: String, pos: Vector3, tinggi: float, w: Color, tepi := Color(0, 0, 0, 0), putar_y := 0.0, putar_x := 0.0) -> Label3D:

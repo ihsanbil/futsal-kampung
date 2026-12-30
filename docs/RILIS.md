@@ -1,6 +1,6 @@
 FUTSAL 27 versi resmi 1.1.9 untuk Android dan PC Windows.
 
-Unduh APK untuk Android atau berkas Windows di bawah. Bisa langsung menimpa versi lama, progres tetap ada. Siapkan ruang kosong 600 MB.
+Unduh APK untuk Android atau berkas Windows di bawah. Bisa langsung menimpa versi lama, progres tetap ada. Siapkan ruang kosong 1 GB.
 
 Yang baru di 1.1.9:
 - Jelajah Kampung. Jalan kaki atau naik sepeda di kampung yang terbuka, mengobrol dengan warga, dan bebas mau mengerjakan apa saja.

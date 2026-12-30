@@ -127,7 +127,7 @@ Pemilik: "Gacha nya jelek banget tampilannya", "Tampilan ui menu online pun jele
 Pemilik: "Mode ranked GK bisa di play, harusnya pemain 1 ada tombol ready dan pemain juga sama ada ready, langsung otomatis main. Lalu ketika gacha percuma dapat pemain bagus kalo pemain dan lainnya GK masuk tim saya/inventori".
 - [x] Sebab ranked macet di "Menyambung ke lawanmu": tamu masuk ruang duluan dan salamnya hilang karena tuan rumah belum tersambung. Tamu sekarang mengulang salam sampai dijawab (`mabar.gd` `_menunggu_lawan`); lawan dari antrean yang tidak jadi masuk dilepas sesudah 25 detik
 - [x] Tombol SIAP di dua pemain, keadaan siap keduanya tampil, laga mulai sendiri (`layar/ranked.gd` `_lobi`, `mabar.gd` `nyatakan_siap`). Lawan yang masih memakai game 1.1.5 tidak ditunggu tombolnya
-- [x] Server: tamu baru dikabari berpasangan sesudah tuan rumah tersambung, jadi game 1.1.5 pun ikut beres (`server-online/src/server.js`). Sudah di main, menunggu redeploy pemilik di Altare
+- [x] Server: tamu baru dikabari berpasangan sesudah tuan rumah tersambung, jadi game 1.1.5 pun ikut beres (`server-online/src/server.js`). Sudah di main; dipasang ulang pemilik di Altare 30 Des 2026 (server sehat, WebSocket tersambung; perilaku barunya butuh dua akun untuk dilihat)
 - [x] Pemain kartu masuk Tim saya; skuad penuh (12) masuk inventori (`scripts/inventori.gd`, `layar/tim.gd` tab Pemain). Kartu lama ikut masuk. Tombol: Pilihkan terbaik, Jadikan inti, Masukkan ke cadangan, Ke inventori
 - [x] Pemain kartu tidak bisa dijual (kartunya tetap milik akun, jadi koinnya akan tidak habis habis)
 - [x] Uji: `tests/inventori`, `tests/ranked_lobi`, dan `tools/uji/ranked.sh [satu]` (dua game sungguhan lewat server di komputer sendiri, dari antrean sampai poin berubah)

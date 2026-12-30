@@ -240,5 +240,17 @@ Versi ringkas 26 detik sudah tayang. Versi penuh satu gerakan drone: lihat "Trai
 - [x] Tayangan ulang direkam 60 kali per detik.
 - [x] Lengan tidak meloncat lagi saat berhenti lari (`siklus.gd`, laju dihaluskan sampai klipnya hilang).
 
-### Aset NVIDIA SimReady (usul pemilik, 30 Des)
-- [ ] https://huggingface.co/datasets/nvidia/simready-assets untuk Jelajah, dan untuk laga kalau cocok. Urutannya: baca lisensi, lihat daftar barang, pilih yang cocok dengan kampung dan gedung, ringankan (segitiga dan tekstur) untuk HP 4 GB, baru dipasang. Tidak semua 500 GB diunduh.
+### Aset NVIDIA SimReady (usul pemilik, 30 Des, di cabang kerja)
+- [x] Lisensi CC BY 4.0, boleh dipakai asal disebut (`CREDITS.md`, `assets/LISENSI-SimReady.txt`). Ukuran aslinya sekitar 107 GB, 3.285 barang; 95 yang cocok dipilih.
+- [x] Diringankan `tools/aset_simready.py`: 334 sampai sekitar 4.600 segitiga per barang, 62 MB semuanya. Barang bermerek dibuat polos (`barang.gd` `POLOS`).
+- [x] Dipasang di teras rumah, warung, pasar, toko, bengkel, pos ronda, sekolah, balai, musholla, kebun, dan pinggir jalan (`barang.gd`), juga di pinggir lapangan GOR dan arena.
+- [ ] Dicoba di HP RAM 4 GB dan tablet pemilik: lancar dan memorinya cukup.
+
+### Cerita Jelajah Kampung (30 Des, di cabang kerja)
+- [x] 6 bab, 30 misi cerita, 30 lawan (`cerita.gd`, `perjalanan.gd`). Laga ke-n terbuka sesudah cerita ke-n. Bab Kota main di GOR, bab Nasional di arena.
+- [x] Mesin misi (`misi.gd`): temui, tanya, antar berwaktu, pungut, tangkap ayam, balap sepeda, ikuti diam-diam, kejar, kawal, tembak sasaran, juggling, oper, berantem, keliling, adegan dengan pilihan. Gagal mengulang dari langkah itu, bukan dari awal.
+- [x] Kerja sampingan 6 macam yang tingkatnya naik terus, 27 kartu emas, dan tumpangan angkot sesudah misi Angkot Mogok.
+- [x] `tests/misi.gd`: robot menamatkan semua misi dan kerja sampingan lewat stik.
+- [x] Sepeda tidak tersangkut lagi di tembok: setangnya mengikuti arah tembok, dan mundur sedikit kalau terhenti.
+- [ ] Ketemu pemain online di kampung (server dan game).
+- [ ] Letak tombol yang bisa diatur, stik, dan papan ketik ala GTA V.

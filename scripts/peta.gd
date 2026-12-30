@@ -315,7 +315,9 @@ func _tanda(p: Vector2, j: float, t: Dictionary, a: float) -> void:
 		return
 	draw_circle(p, j + 1.8, Color(0, 0, 0, 0.55 * a), true, -1, true)
 	draw_circle(p, j, Color(w, a), true, -1, true)
-	if t["ikon"] == "":
+	if t.has("huruf"):
+		hud.teks_tengah(self, t["huruf"], p, int(j * 1.5), Color(t["tinta"], a), false)
+	elif t["ikon"] == "":
 		draw_circle(p, j * 0.42, Color(1, 1, 1, a), true, -1, true)
 	else:
 		Ikon.draw(self, t["ikon"], p, j * 1.42, Color(t.get("tinta", Color.WHITE), a))
@@ -328,7 +330,9 @@ func tanda() -> Array:
 	for p in game.orang:
 		if not hud._penting(p):
 			continue
-		if p.jenis == "preman":
+		if game.misi != null or Perjalanan.misi().get("dari", "") == p.nama:
+			o.append({"di": p2(p.global_position), "ikon": "", "huruf": "C", "warna": UTAMA, "tinta": Color("16202b"), "nama": game.misi.teks() if game.misi != null else "Cerita: " + String(Perjalanan.misi()["judul"]), "kunci": "o_" + p.nama, "lekat": true, "denyut": true, "besar": 1.12})
+		elif p.jenis == "preman":
 			o.append({"di": p2(p.global_position), "ikon": "kepal", "warna": MERAH, "nama": p.nama, "kunci": "o_" + p.nama, "lekat": game.me.global_position.distance_to(p.global_position) < 60.0})
 		elif p.jenis == "penantang":
 			o.append({"di": p2(p.global_position), "ikon": "main", "warna": UTAMA, "tinta": Color("16202b"), "nama": "Laga: " + String(Perjalanan.lawan()["nama"]), "kunci": "o_" + p.nama, "lekat": true, "denyut": true, "besar": 1.12})

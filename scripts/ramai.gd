@@ -19,6 +19,8 @@ const KELILING := [Vector3(64.6, 0, -50.9), Vector3(67.0, 0, -48.0), Vector3(67.
 var g
 var akar: Node3D
 var sepeda := []
+var ayam := []
+var _milik := {}                # nama orang -> sepedanya sendiri
 
 ## Data orang untuk jelajah.gd; mulai = nomor orang pertamanya, supaya "teman" menunjuk orang yang benar.
 static func orang(nm: String, mulai: int) -> Array:
@@ -38,11 +40,11 @@ func siap(jelajah) -> void:
 	for p in g.orang:
 		if p.has_meta("cat"):
 			var b = _sepeda(p.rumah + Vector3(0.75, 0, 0), 0.2, p.get_meta("cat"))
+			_milik[p.nama] = b
+			sepeda.erase(b)      # punyanya sendiri, tidak dipinjamkan
 			if p.nama == "Andre":
 				p.jalur = KELILING
 				b.naiki(p)
-			else:
-				sepeda.erase(b)      # punyanya sendiri, tidak dipinjamkan
 	for it in [["angkot", Color("2f74c0"), -40.0, 1.0], ["angkot", Color("2f74c0"), 60.0, -1.0], ["pikap", Color("e6e2d8"), 120.0, -1.0]]:
 		var k = Kendaraan.new()
 		akar.add_child(k)
@@ -51,6 +53,7 @@ func siap(jelajah) -> void:
 		var a = Ayam.new()
 		akar.add_child(a)
 		a.siap(g, i, i == 0)
+		ayam.append(a)
 
 func _sepeda(di: Vector3, putar: float, w: Color):
 	var b = Sepeda.new()
@@ -59,6 +62,18 @@ func _sepeda(di: Vector3, putar: float, w: Color):
 	b.transform = Transform3D(Basis(Vector3.UP, putar) * Basis(Vector3.RIGHT, -0.12), di)
 	sepeda.append(b)
 	return b
+
+func sepeda_milik(p):
+	return _milik.get(p.nama, null)
+
+## Sepeda untuk balapan: yang kosong dan paling jauh dipindahkan ke garis mulai.
+func pinjam(di: Vector3, hadap: Vector3):
+	var pilih = null
+	for b in sepeda:
+		if b.orang == null and (pilih == null or b.global_position.distance_to(g.me.global_position) > pilih.global_position.distance_to(g.me.global_position)):
+			pilih = b
+	pilih.global_transform = Transform3D(Basis(Vector3.UP, atan2(-hadap.z, hadap.x)), di)
+	return pilih
 
 ## Sepeda kosong yang terjangkau tangan.
 func dekat():

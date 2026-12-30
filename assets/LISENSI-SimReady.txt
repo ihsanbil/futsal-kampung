@@ -1,0 +1,10 @@
+Barang di folder assets/barang (sepeda, skuter, kursi, ember, sayur, dan lain-lain)
+
+"NVIDIA PhysicalAI SimReady Assets" oleh NVIDIA Corporation
+https://huggingface.co/datasets/nvidia/simready-assets
+Lisensi: Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Diubah oleh Haq Studio: jumlah segitiga dan ukuran gambarnya dikurangi untuk HP, bahannya disusun ulang
+untuk Godot, dan merek pada beberapa barang dihilangkan. Caranya ada di tools/aset_simready.py.
+NVIDIA tidak terlibat dalam pembuatan game ini dan tidak mendukungnya secara resmi.

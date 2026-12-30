@@ -1332,6 +1332,10 @@ static func _mangkuk(parent: Node, q: int, besar: bool) -> void:
 			tk.kotak(Vector3(2.7, 0.16, 0.95), Vector3(i * 8.0 + 4.0, ya - 1.62, k * 7.0 + 3.5), Color("20252d"), Basis.IDENTITY, 1.0)
 	_warga(parent, orang, q, 13, true)
 	_warga(sisi, orang2, q, 14, true)
+	var brg = preload("res://scripts/barang.gd").new()
+	brg.akar = parent
+	brg.pinggir_gedung(HX, HZ)
+	brg.jadi()
 	# petugas berompi di antara papan iklan dan tribun
 	var petugas := []
 	for x in [-19.0, -11.5, -3.0, 4.5, 12.0, 20.0]:

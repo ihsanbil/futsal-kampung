@@ -25,6 +25,9 @@ const Ribut = preload("res://scripts/ribut.gd")
 const Tas = preload("res://scripts/tas.gd")
 const Warga = preload("res://scripts/warga.gd")
 const Ramai = preload("res://scripts/ramai.gd")
+const Misi = preload("res://scripts/misi.gd")
+const Cerita = preload("res://scripts/cerita.gd")
+const KartuEmas = preload("res://scripts/kartu_emas.gd")
 
 const JAUH_KAMERA := 3.7
 const TINGGI_KAMERA := 1.55
@@ -55,6 +58,14 @@ var ngobrol = null              # yang sedang diajak bicara
 var pilihan := []               # [tulisan, perintah] di papan obrolan
 var ujian = null                # ujian.gd yang sedang berjalan
 var ribut = null                # ribut.gd yang sedang berjalan
+var misi = null                 # misi.gd yang sedang berjalan
+var kartu = null                # kartu_emas.gd
+var laga_luar := {}             # laga di GOR atau arena, dijalankan main.gd
+var _naskah := []               # kata-kata adegan yang belum diucapkan
+var _naskah_cb := Callable()
+var _cabang := {}
+var _nama := {}
+var _arah_t := 0.0
 var ramai = null                # ramai.gd: sepeda, angkot, ayam
 var di_tas := true              # bolanya di dalam tas
 var tenaga := 100.0             # untuk berantem; pulih sendiri pelan-pelan, atau minum es teh
@@ -137,6 +148,9 @@ func _ready() -> void:
 	_isi_warga()
 	ramai = Ramai.new()
 	ramai.siap(self)
+	kartu = KartuEmas.new()
+	add_child(kartu)
+	kartu.siap(self)
 	if Bayang.perlu():
 		_bayang = Bayang.new()
 		add_child(_bayang)
@@ -159,6 +173,14 @@ func _ready() -> void:
 	_kamera(100.0)
 	Suara.musik("")
 	hud.pesan(Perjalanan.nama_bab(), Perjalanan.tujuan())
+	if not Perjalanan.kabar.is_empty():      # baru pulang dari GOR atau arena
+		_kabar = Perjalanan.kabar
+		Perjalanan.kabar = {}
+		var p = cari("Bang Ujang")
+		me.taruh(p.global_position + Vector3(-2.2, 0, -1.4), Vector3(1, 0, 0.5))
+		arahkan_kamera(Vector3(1, 0, 0.6))
+		_kamera(100.0)
+		_sambut(p)
 	tree_exiting.connect(_bereskan)
 
 func _baju() -> Dictionary:
@@ -233,7 +255,7 @@ func masukkan_bola() -> void:
 	me.aksi("simpan_tas")
 
 func boleh_tas() -> bool:
-	return laga == null and ngobrol == null and sikap() == "jalan" and not get_tree().paused and hud._hitam_ke <= 0.0
+	return laga == null and ngobrol == null and not (misi != null and misi.diam()) and sikap() == "jalan" and not get_tree().paused and hud._hitam_ke <= 0.0
 
 ## Pilihan dari roda tas.
 func pakai(apa: String) -> void:
@@ -415,9 +437,13 @@ func _isi_warga() -> void:
 		p.rumah_asal = o["di"]
 		p.ujian = o.get("ujian", "")
 		p.arah_rumah = (o["arah"] as Vector3).normalized()
+		p.arah_asal = p.arah_rumah
 		p.rute = o.get("rute", [])
 		p.sapaan = o.get("sapaan", ["Bang %s!" % nm, "Ayo main, Bang!", "Oper sini, Bang!"])
 		p.obrolan = o.get("obrolan", ["Bang, ajari aku menendang kencang!", "Kalau sudah besar aku mau jadi kiper.", "Ayo, Bang, oper-operan!"])
+		p.set_meta("sejak", int(o.get("sejak", 0)))
+		p.hadir = Perjalanan.bab() >= int(o.get("sejak", 0))
+		_nama[p.nama] = p
 		if o.has("cat"):
 			p.set_meta("cat", o["cat"])
 		p.taruh(p.rumah, p.arah_rumah)
@@ -427,7 +453,14 @@ func _isi_warga() -> void:
 			orang[i].teman = orang[int(daftar[i]["teman"])]
 
 
+func cari(n: String):
+	return _nama.get(n)
+
 # ---- pertanyaan dari tetangga.gd
+## Orang ini sedang dicari cerita: ia berhenti kalau didekati, dan tombol bicara mendahulukannya.
+func menunggu(p) -> bool:
+	return misi.menunggu(p) if misi != null else Perjalanan.misi().get("dari", "") == p.nama
+
 ## Supaya tidak semua orang menyapa bersamaan.
 func boleh_sapa(_p) -> bool:
 	if _sapa_global > 0.0 or ngobrol != null:
@@ -489,6 +522,11 @@ func _physics_process(dt: float) -> void:
 	_sapa_global = maxf(0.0, _sapa_global - dt)
 	_jeda_ambil = maxf(0.0, _jeda_ambil - dt)
 	_gerak_tas(dt)
+	if misi != null:
+		misi.langkah(dt)
+		if misi.hasil != "":
+			_akhir_misi()
+	_arahkan(dt)
 	_aku(dt)
 	_atur_pengejar()
 	for p in orang:
@@ -512,7 +550,7 @@ func _physics_process(dt: float) -> void:
 	_bola_hilang()
 
 func _aku(dt: float) -> void:
-	var diam: bool = ngobrol != null or _simpan_t >= 0.0 and _simpan_t < 0.55 or _gaya_t > 0.0 or _baju_t >= 0.0 or _juggling_t > 0.0 or ujian != null and (ujian.jenis == "juggling" or ujian.membidik())
+	var diam: bool = ngobrol != null or misi != null and misi.diam() or _simpan_t >= 0.0 and _simpan_t < 0.55 or _gaya_t > 0.0 or _baju_t >= 0.0 or _juggling_t > 0.0 or ujian != null and (ujian.jenis == "juggling" or ujian.membidik())
 	var v: Vector2 = Vector2.ZERO if diam else hud.joy
 	var maju := Vector3(-sin(_putar), 0, -cos(_putar))
 	var kanan := Vector3(-maju.z, 0, maju.x)
@@ -594,7 +632,7 @@ func _aku(dt: float) -> void:
 				ball.kick(_tendang["v"] if not _tendang.has("ke") else _lengkung(_tendang["ke"]), me)
 				_jeda_ambil = 0.45
 				Suara.main("tendang" if _tendang["keras"] else "oper", 0.8, 1.0, me.global_position)
-	if ujian == null and ball.holder == me and _ancang >= 0.0 and waktu - _ancang > 0.35 and hud.joy.length() < 0.15 and me.lintas == "" and not me.siap:
+	if ujian == null and not (misi != null and misi.L.get("j") == "sasaran") and ball.holder == me and _ancang >= 0.0 and waktu - _ancang > 0.35 and hud.joy.length() < 0.15 and me.lintas == "" and not me.siap:
 		me.mulai_juggling()
 
 ## Di atas sepeda: stik mengarahkan, LARI mengayuh kencang.
@@ -660,9 +698,21 @@ func terdekat(jarak := 2.4):
 			pilih = p
 	return pilih
 
+## Orang yang dicari cerita, kalau sudah sampai di dekatnya. Dari atas sepeda jangkauannya sedikit lebih jauh.
+func ditunggu():
+	if ribut != null or ujian != null:
+		return null
+	for q in orang:
+		if q.visible and flat_dist(q.global_position, me.global_position) < (3.2 if me.naik != null else 2.4) and menunggu(q):
+			return q
+	return null
+
 ## Yang akan dikenai tombol NGOBROL: orang, atau sepeda kosong kalau lebih dekat.
 func sasaran():
-	var p = terdekat()
+	var p = ditunggu()
+	if p != null:
+		return p
+	p = terdekat()
 	var b = ramai.dekat() if ribut == null and ujian == null else null
 	if b != null and (p == null or flat_dist(b.global_position, me.global_position) < flat_dist(p.global_position, me.global_position)):
 		return b
@@ -697,7 +747,7 @@ func _panggil_bola() -> void:
 func _tekan(n: String) -> void:
 	if laga != null or get_tree().paused:
 		return
-	if ngobrol != null:
+	if ngobrol != null or misi != null and misi.diam():
 		return
 	if ribut != null:
 		ribut.tekan(n)
@@ -711,7 +761,11 @@ func _tekan(n: String) -> void:
 		return
 	if me.naik != null:
 		if n == "bicara":
-			turun()
+			var t = ditunggu()
+			if t != null:
+				bicara_dengan(t)
+			else:
+				turun()
 		elif n == "bola":
 			Suara.main("bel", 0.9, 1.0, me.global_position)
 			for p in orang:
@@ -769,7 +823,11 @@ func tendang_bola(kuat: float) -> void:
 	arah = arah.normalized()
 	var keras := kuat > 0.45
 	var laju := lerpf(8.5, 19.0, kuat)
-	if not keras:      # umpan pelan dibantu ke anak yang ada di depan
+	var incar = misi.incaran(arah) if misi != null else null
+	if incar != null:
+		arah = ((incar - me.global_position) * Vector3(1, 0, 1)).normalized()
+		keras = true
+	elif not keras:      # umpan pelan dibantu ke anak yang ada di depan
 		for p in orang:
 			var j: Vector3 = p.global_position - me.global_position
 			j.y = 0
@@ -787,9 +845,17 @@ func tendang_bola(kuat: float) -> void:
 	me.menumpu(klip, t)
 	_tendang_t = t
 	_tendang = {"v": arah * laju + Vector3(0, 0.6 + kuat * 3.2, 0), "keras": keras}
+	if incar != null:
+		_tendang["ke"] = incar
 
 # ------------------------------------------------------------------ mengobrol dan tantangan
 func bicara_dengan(p) -> void:
+	if misi != null:
+		if misi.bicara(p):
+			return
+	elif Perjalanan.misi().get("dari", "") == p.nama:
+		mulai_misi(Perjalanan.misi())
+		return
 	turun()
 	henti_gaya()
 	ngobrol = p
@@ -813,6 +879,12 @@ func _pilihan_biasa(p) -> Array:
 		o.append(["Ujian lagi", "ujian"])
 	if p.nama == "Bu Ratna" and int(Data.jelajah.get("es", 0)) < 9:
 		o.append(["Es teh, 10 koin", "es"])
+	if misi == null:
+		for k in Cerita.KERJA:
+			if Cerita.KERJA[k][1] == p.nama:
+				o.append(["Kerja: %s" % String(Cerita.KERJA[k][0]).to_lower(), "kerja_" + k])
+	if p.nama == "Bang Togar" and int(Data.jelajah.get("angkot", 0)) > 0 and not (misi != null and misi.genting()):
+		o.append(["Naik, 5 koin", "angkot"])
 	return o + [["Dadah", "dadah"]]
 
 func _tawar_ujian(p) -> void:
@@ -826,10 +898,16 @@ func _tawar_ujian(p) -> void:
 
 func _tawar_laga() -> void:
 	var l: Dictionary = Perjalanan.lawan()
-	if Perjalanan.dihadang():
+	if misi != null:
+		_ucap("Bereskan dulu urusanmu. Lapangannya tidak ke mana-mana.", [["Siap", "tutup"]])
+	elif not Perjalanan.misi().is_empty():
+		_ucap("Sebentar, %s dari tadi cari kamu. Temui dulu, baru kita main." % Perjalanan.misi()["dari"], [["Siap", "tutup"]])
+	elif Perjalanan.dihadang():
 		_ucap("Ada preman bikin rusuh di gang. Bereskan dulu, baru kita main.", [["Siap", "tutup"]])
 	elif Perjalanan.terkunci():
 		_ucap("Bosnya belum mau main sama kamu. Luluskan semua ujian warga dulu, masih %d lagi." % (4 - Perjalanan.ujian().size()), [["Siap", "tutup"]])
+	elif Perjalanan.lapangan() != "gang":
+		_ucap("%s%s menunggu di %s. %s. Berangkat sekarang?" % ["Ini bosnya! " if Perjalanan.bos() else "", l["nama"], {"gor": "GOR", "arena": "arena"}[Perjalanan.lapangan()], Perjalanan.teks_syarat(l)], [["Berangkat", "tantang"], ["Nanti dulu", "tutup"]])
 	else:
 		_ucap("%s%s sudah datang. %s." % ["Ini bosnya! " if Perjalanan.bos() else "", l["nama"], Perjalanan.teks_syarat(l)], [["Lawan", "tantang"], ["Nanti dulu", "tutup"]])
 
@@ -841,6 +919,18 @@ func _ucap(t: String, pil: Array) -> void:
 	hud.dialog(ngobrol.nama, t, pil)
 
 func pilih(perintah: String) -> void:
+	if perintah.begins_with("misi_"):
+		Suara.main("klik", 0.6)
+		if misi != null:
+			misi.pilih(perintah)
+		return
+	if _naskah_cb.is_valid():
+		Suara.main("klik", 0.6)
+		_pilih_naskah(perintah)
+		return
+	if misi != null and misi.gagal != "":
+		misi.pilih("misi_batal")
+		return
 	if ngobrol == null:
 		return
 	Suara.main("klik", 0.6)
@@ -872,6 +962,22 @@ func pilih(perintah: String) -> void:
 			var p = ngobrol
 			selesai_bicara()
 			mulai_ribut(p)
+		"angkot":
+			_ucap("Mau ke mana?", [["Lapangan", "ke_lapangan"], ["Sekolah", "ke_sekolah"], ["Sawah", "ke_saung"], ["Rumah", "ke_rumah"], ["Batal", "tutup"]])
+		"ke_lapangan", "ke_sekolah", "ke_saung", "ke_rumah":
+			selesai_bicara()
+			if Data.koin < 5:
+				hud.pesan("Koinmu kurang", "Ongkosnya 5 koin")
+				return
+			Data.koin -= 5
+			Data.simpan()
+			Suara.main("klakson", 0.7)
+			var t: Array = Denah.tempat(perintah.substr(3))
+			hud.gelap(func() -> void:
+				me.taruh(Vector3(t[3].x, 0, t[3].y), Vector3(1, 0, 0))
+				arahkan_kamera(Vector3(1, 0, 0))
+				hud.pesan(t[1])
+				hud.terang())
 		"mundur":
 			var p = ngobrol
 			selesai_bicara()
@@ -879,6 +985,11 @@ func pilih(perintah: String) -> void:
 			_paksa = Vector3(HADANG_X - 3.0, 0, 7.0)
 			_paksa_t = 2.4
 		_:
+			if perintah.begins_with("kerja_"):
+				var k := perintah.substr(6)
+				selesai_bicara()
+				mulai_misi(Cerita.kerja(k, int((Data.jelajah.get("kerja", {}) as Dictionary).get(k, 0)), _r))
+				return
 			var p = ngobrol
 			selesai_bicara()
 			p._sapa_t = 20.0
@@ -893,6 +1004,126 @@ func selesai_bicara() -> void:
 	ngobrol = null
 	pilihan = []
 	hud.dialog("", "", [])
+
+# ------------------------------------------------------------------ misi
+func mulai_misi(isi: Dictionary) -> void:
+	if ngobrol != null:
+		selesai_bicara()
+	misi = Misi.new()
+	hud.pesan(isi["judul"], "Tingkat %d" % (int(isi["tingkat"]) + 1) if isi.has("kerja") else "Cerita %d dari 5" % (Perjalanan.cerita() + 1))
+	Suara.main("naik", 0.5, 1.2)
+	misi.mulai(self, isi)
+
+func _akhir_misi() -> void:
+	var m = misi
+	misi = null
+	m.bersihkan()
+	hud.peta.hapus()
+	if m.hasil != "selesai":
+		hud.pesan("Misi ditinggal", "Bisa dimulai lagi kapan saja")
+		return
+	var koin := 25 + 15 * Perjalanan.bab()
+	if m.misi.has("kerja"):
+		var kr: Dictionary = Data.jelajah.get("kerja", {})
+		koin = 12 + 6 * mini(int(m.misi["tingkat"]), 9)
+		kr[m.misi["kerja"]] = int(m.misi["tingkat"]) + 1
+		Data.jelajah["kerja"] = kr
+	else:
+		Perjalanan.catat_cerita()
+		if m.misi.has("buka"):
+			Data.jelajah[m.misi["buka"]] = 1
+	Data.koin += koin
+	Data.simpan()
+	Suara.main("naik", 0.9)
+	if me.naik == null and ngobrol == null:
+		me.aksi("tinju")
+	hud.pesan("Misi selesai", "%d koin. %s" % [koin, Perjalanan.tujuan()])
+
+## Radar mengikuti tujuan misi, juga yang bergerak.
+func _arahkan(dt: float) -> void:
+	_arah_t -= dt
+	if _arah_t > 0.0:
+		return
+	_arah_t = 0.25
+	var t: Array = misi.tujuan() if misi != null else []
+	if t.is_empty():
+		if hud.peta.tuju_misi:
+			hud.peta.hapus()
+	elif not hud.peta.tuju_misi or (hud.peta.tuju as Vector2).distance_to(t[0]) > 5.0:
+		hud.peta.pasang(t[0], t[1], true)
+	else:
+		hud.peta.tuju = t[0]
+		hud.peta.tuju_nama = t[1]
+	if misi == null:
+		pulangkan_warga(false)
+
+## Yang tadinya dipindah misi kembali ke tempat biasanya, hanya selagi tidak kelihatan.
+func pulangkan_warga(semua_: bool) -> void:
+	for p in orang:
+		if p.rumah != p.rumah_asal and p.tugas.is_empty() and not p.diajak and (semua_ or not p.visible or not p.tampak and flat_dist(p.global_position, me.global_position) > 24.0):
+			p.rumah = p.rumah_asal
+			p.arah_rumah = p.arah_asal
+			p.kalah = false
+			p.taruh(p.rumah, p.arah_rumah)
+			p.hadir = Perjalanan.bab() >= int(p.get_meta("sejak"))
+
+func tanda_misi() -> Array:
+	return misi.tanda() if misi != null else []
+
+## Adegan: kata-kata bergantian antara pemain dan orang di dekatnya. k ditulis seperti di cerita.gd.
+func obrolkan(k: Array, p, cb: Callable) -> void:
+	if ngobrol != null:
+		selesai_bicara()
+	turun()
+	henti_gaya()
+	if me.lintas != "":
+		me.selesai_juggling()
+	_ancang = -1.0
+	me.siap = false
+	_naskah = k.duplicate()
+	_naskah_cb = cb
+	ngobrol = p
+	p.diajak = true
+	_lanjut_naskah()
+
+func _lanjut_naskah() -> void:
+	if _naskah.is_empty():
+		var cb := _naskah_cb
+		_naskah_cb = Callable()
+		selesai_bicara()
+		cb.call()
+		return
+	var b: Array = _naskah.pop_front()
+	pilihan = [["Lanjut", "naskah"]] + ([["Lewati", "naskah_lewat"]] if _naskah.size() > 1 else [])
+	_cabang = {}
+	if not _naskah.is_empty() and _naskah[0][0] == "?":
+		var q: Array = _naskah.pop_front()
+		_cabang = q[2]
+		pilihan = q[1].map(func(x: Array) -> Array: return [x[0], "naskah_" + x[1]])
+	_teks = b[1]
+	var siapa: String = b[0]
+	if siapa == Cerita.AKU:
+		me.aksi(["obrol_a", "obrol_b", "obrol_c"][_r.randi() % 3])
+		hud.dialog(namaku(), _teks, pilihan)
+		return
+	var q2 = cari(siapa)
+	if q2 != null and q2 != ngobrol and q2.visible and flat_dist(q2.global_position, me.global_position) < 8.0:
+		ngobrol.diajak = false
+		ngobrol = q2
+		q2.diajak = true
+	if q2 == ngobrol:
+		ngobrol.kata(_teks, 3.2)
+		ngobrol.mulai_bicara()
+	hud.dialog(siapa, _teks, pilihan)
+
+func _pilih_naskah(perintah: String) -> void:
+	if perintah == "naskah_lewat":
+		while not _naskah.is_empty() and _naskah[0][0] != "?" and not (_naskah.size() > 1 and _naskah[1][0] == "?"):      # berhenti di pilihan berikutnya
+			_naskah.pop_front()
+	elif not _cabang.is_empty():
+		var k: String = perintah.trim_prefix("naskah_")
+		_naskah = (_cabang.get(k, _cabang.values()[0]) as Array) + _naskah
+	_lanjut_naskah()
 
 # ------------------------------------------------------------------ ujian
 func mulai_ujian(jenis: String) -> void:
@@ -912,6 +1143,9 @@ func _akhir_ujian(h: String) -> void:
 	ujian = null
 	u.bersihkan()
 	_jeda_ambil = 0.5
+	if misi != null:
+		misi.usai(h == "lulus", u.alasan)
+		return
 	var guru = null
 	for p in orang:
 		if p.ujian == u.jenis:
@@ -933,7 +1167,7 @@ func _akhir_ujian(h: String) -> void:
 
 # ------------------------------------------------------------------ preman dan berantem
 func _hadang() -> void:
-	if ngobrol != null or _paksa != null or state != "play" or not Perjalanan.dihadang() or me.global_position.x < HADANG_X or absf(me.global_position.z - 7.0) > 3.4:
+	if misi != null or ngobrol != null or _paksa != null or state != "play" or not Perjalanan.dihadang() or me.global_position.x < HADANG_X or absf(me.global_position.z - 7.0) > 3.4:
 		return
 	var p = null
 	for q in orang:
@@ -961,6 +1195,16 @@ func _akhir_ribut(h: String) -> void:
 	r.bubar()
 	Engine.time_scale = 1.0
 	beku = 0.0
+	if misi != null:
+		if h != "menang":
+			tenaga = maxf(tenaga, 60.0)
+			set_darah(0.4)
+			for q in r.lawan:
+				q.kalah = false
+				q.set_darah(0.0)
+				q.hentikan_aksi()
+		misi.usai(h == "menang", "Kamu kalah" if h == "kalah" else "Kamu kabur")
+		return
 	match h:
 		"menang":
 			var baru := Perjalanan.dihadang()
@@ -1026,32 +1270,38 @@ func mulai_laga(p) -> void:
 	hud.gelap(func() -> void: _buka_laga(p))
 
 func _buka_laga(p) -> void:
-	_tampilkan_dunia(false)
 	var l: Dictionary = Perjalanan.lawan()
+	if Perjalanan.lapangan() != "gang":      # GOR dan arena terlalu besar untuk dimuat bersama kampungnya
+		laga_luar = {"mode": "laga", "lapangan": Perjalanan.lapangan(), "babak": -1, "babak_isi": l, "babak_detik": float(l["detik"]), "kembali": "jelajah",
+			"judul": "%s, lawan %s" % [Perjalanan.nama_bab(), l["nama"]], "tim": [Perjalanan.berbaju(tim, Perjalanan.baju()), tim_gang()], "hasil_cb": hasil_laga.bind(l)}
+		keluar.emit("laga_luar")
+		return
+	_tampilkan_dunia(false)
 	var cfg := {"mode": "laga", "lapangan": "gang", "dunia": true, "langsung": true, "babak": -1, "babak_isi": l, "babak_detik": float(l["detik"]),
-		"judul": "%s, lawan %s" % [Perjalanan.nama_bab(), l["nama"]], "tim": [Perjalanan.berbaju(tim, Perjalanan.baju()), tim_gang()], "hasil_cb": _hasil.bind(l)}
+		"judul": "%s, lawan %s" % [Perjalanan.nama_bab(), l["nama"]], "tim": [Perjalanan.berbaju(tim, Perjalanan.baju()), tim_gang()], "hasil_cb": hasil_laga.bind(l)}
 	laga = Laga.new(cfg)
 	laga.keluar.connect(func(tujuan: String) -> void: _usai(tujuan, p))
 	add_child(laga)
 	state = "laga"
 
-func _hasil(res: Dictionary, l: Dictionary) -> Dictionary:
+static func hasil_laga(res: Dictionary, l: Dictionary) -> Dictionary:
 	var s: Array = res["skor"]
 	var st: Dictionary = res["stats"]
 	var lulus := Perjalanan.lolos(l, s, st)
 	var isi: Array = l["syarat"].map(func(x: Array) -> Array:
 		var m := Jenjang.maju(x, s, st, l["skor"])
 		return [Jenjang.teks(x), m[0] >= m[1], m[0] >= m[1]])
-	_kabar = Perjalanan.catat_laga(lulus)
-	_kabar["lulus"] = lulus
+	var kabar := Perjalanan.catat_laga(lulus)
+	kabar["lulus"] = lulus
+	Perjalanan.kabar = kabar
 	if int(s[0]) > int(s[1]):
 		Data.catat("menang", 1)
 	for k in ["gol", "gol_jauh", "oper", "rebut", "juggling", "gaya", "salto"]:
 		Data.catat(k, int(st.get(k, 0)))
-	Data.koin += int(_kabar["koin"])
+	Data.koin += int(kabar["koin"])
 	var xp := Data.tambah_xp(Jenjang.xp_laga(lulus, s, st, float(l["kuat"]), 0))
 	Data.simpan()
-	return {"judul": "Lolos!" if lulus else "Belum lolos", "baris": ["%s   %d - %d" % [l["nama"], int(s[0]), int(s[1])]], "koin": int(_kabar["koin"]), "xp": xp, "bintang": isi}
+	return {"judul": "Lolos!" if lulus else "Belum lolos", "baris": ["%s   %d - %d" % [l["nama"], int(s[0]), int(s[1])]], "koin": int(kabar["koin"]), "xp": xp, "bintang": isi}
 
 func _usai(tujuan: String, p) -> void:
 	var tuntas: bool = laga._ended
@@ -1073,14 +1323,23 @@ func _usai(tujuan: String, p) -> void:
 	Suara.musik("")
 	Settings.pasang_fps(true)
 	_lancar.pasang()
+	_kabar = Perjalanan.kabar
+	Perjalanan.kabar = {}
 	if tuntas:
+		_sambut(p)
+	_kabar = {}
+
+## Kata Bang Ujang sesudah laga; bab yang tamat ditutup dengan adegan.
+func _sambut(p) -> void:
 		p._sapa_t = 30.0
 		if _kabar.get("bab", false):
 			ganti_baju()
 			Suara.main("naik")
-			hud.pesan(Perjalanan.nama_bab(), "Baju baru: %s" % Perjalanan.BAJU[Perjalanan.bab()].to_lower())
-			p.kata("Gila, bosnya kalah! Ini baju barumu.", 4.0)
+			for q in orang:
+				q.hadir = q.hadir or Perjalanan.bab() >= int(q.get_meta("sejak"))
 			p.aksi("sorak", 1.6)
+			obrolkan(Cerita.TUTUP[Perjalanan.bab() - 1], p, func() -> void:
+				hud.pesan(Perjalanan.nama_bab(), "Baju baru: %s" % Perjalanan.BAJU[Perjalanan.bab()].to_lower()))
 		elif _kabar.get("lulus", false):
 			hud.pesan("Lolos!", Perjalanan.tujuan())
 			p.kata("Mantap! Lawan berikutnya lebih kuat, lho.", 3.5)
@@ -1095,7 +1354,6 @@ func _usai(tujuan: String, p) -> void:
 			for q in orang:
 				if q.jenis == "anak":
 					q.kata("Horeee!", 2.0)
-	_kabar = {}
 
 ## Selama laga, warga dan gang disembunyikan; yang tampil penonton di pinggir lapangan.
 func _tampilkan_dunia(ya: bool) -> void:
@@ -1112,6 +1370,7 @@ func _tampilkan_dunia(ya: bool) -> void:
 	hud.visible = ya
 	hud.process_mode = Node.PROCESS_MODE_ALWAYS if ya else Node.PROCESS_MODE_DISABLED
 	ramai.tampil(ya)
+	kartu.visible = ya
 	Kampung.tabrakan(_kampung, ya)
 	Lapangan.tampil_penonton(not ya)
 
@@ -1125,6 +1384,9 @@ func toggle_pause() -> void:
 		return
 	if ngobrol != null:
 		pilih("mundur" if ngobrol.jenis == "preman" and Perjalanan.dihadang() else "tutup")
+		return
+	if misi != null and misi.gagal != "":
+		misi.pilih("misi_batal")
 		return
 	if state != "play":
 		return
@@ -1292,7 +1554,7 @@ func _cek_tampak() -> void:
 		p.jauh = -q.z * cam.fov / 40.0
 		p.tampak = q.z < 1.5 and absf(q.x) < -q.z * tx + 2.4 and absf(q.y) < -q.z * ty + 2.4
 		if p != me:      # di ujung gang yang lain: tidak digambar dan tidak dihitung sampai didatangi
-			var ada: bool = p.global_position.distance_squared_to(me.global_position) < JAUH_WARGA[Settings.quality] * JAUH_WARGA[Settings.quality]
+			var ada: bool = p.hadir and p.global_position.distance_squared_to(me.global_position) < JAUH_WARGA[Settings.quality] * JAUH_WARGA[Settings.quality]
 			if ada != p.visible:
 				p.visible = ada
 				p.process_mode = Node.PROCESS_MODE_INHERIT if ada else Node.PROCESS_MODE_DISABLED

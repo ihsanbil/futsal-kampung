@@ -172,32 +172,43 @@ func _letak() -> void:
 func kayuh(mau: Vector3, ngebut: bool, dt: float) -> bool:
 	var p = orang
 	var kuat := clampf(mau.length(), 0.0, 1.0)
+	var dunia: World3D = p.get_world_3d()
+	var dari: Vector3 = p.global_position + Vector3(0, 0.5, 0)
+	var q := PhysicsRayQueryParameters3D.create(dari, dari + p.facing * (1.25 + laju * 0.35), 8)
+	var h := dunia.direct_space_state.intersect_ray(q)
+	var jauh: float = 9.0 if h.is_empty() else dari.distance_to(h["position"]) - 0.92
+	if kuat > 0.1 and jauh < 9.0:      # stiknya mendorong ke tembok: setangnya mengikuti arah tembok
+		var n: Vector3 = (h["normal"] * Vector3(1, 0, 1)).normalized()
+		var sisi := mau - n * mau.dot(n)
+		if mau.dot(n) < 0.0 and sisi.length() > 0.12:
+			mau = (sisi.normalized() + n * clampf(0.35 - jauh, 0.0, 0.35)).normalized() * kuat
 	var beda: float = p.facing.signed_angle_to(mau.normalized(), Vector3.UP) if kuat > 0.1 else 0.0
 	var ingin := kuat * (NGEBUT if ngebut else SANTAI)
 	if absf(beda) > 2.1:
 		ingin = minf(ingin, 1.3)      # berbalik arah: rem dulu
 	elif absf(beda) > 1.0:
 		ingin = minf(ingin, 4.2)
-	var gas := 3.4 if ingin > laju else (7.0 if absf(beda) > 1.6 and kuat > 0.1 else (1.0 if kuat < 0.1 else 2.4))
+	elif absf(beda) > 0.6:
+		ingin = minf(ingin, 6.2)
+	var gas := 3.4 if ingin > laju else (7.0 if absf(beda) > 0.6 and kuat > 0.1 else (1.0 if kuat < 0.1 else 2.4))
 	laju = move_toward(laju, ingin, gas * dt)
 	var w_batas := minf(2.7, 8.5 / maxf(laju, 1.0))
 	var w := clampf(beda * 3.6, -w_batas, w_batas) * smoothstep(-0.4, 1.2, laju)
+	var mentok := jauh < 0.3 and laju < 0.8 and kuat > 0.1 and absf(beda) > 0.2
+	if mentok:      # terhenti di tembok: mundur sedikit sambil memutar setang, satu kaki di tanah
+		w = signf(beda) * 1.7
 	_w = lerpf(_w, w, 1.0 - exp(-dt * 8.0))
 	p.face_dir(p.facing.rotated(Vector3.UP, _w * dt))
 	# roda depan tidak menembus tembok
 	var tabrak := false
-	var dunia: World3D = p.get_world_3d()
-	var dari: Vector3 = p.global_position + Vector3(0, 0.5, 0)
-	var q := PhysicsRayQueryParameters3D.create(dari, dari + p.facing * 1.25, 8)
-	var h := dunia.direct_space_state.intersect_ray(q)
-	if not h.is_empty():
-		var sisa: float = dari.distance_to(h["position"]) - 0.92
+	if jauh < 0.33:
+		var sisa := jauh
 		if laju > maxf(0.3, sisa * 9.0):
 			tabrak = laju > 4.5
 			laju = maxf(0.0, sisa * 6.0)
 		if sisa < -0.02:
 			p.global_position += p.facing * maxf(sisa, -1.2 * dt)
-	p.velocity = p.facing * laju
+	p.velocity = p.facing * (-0.8 if mentok else laju)
 	p.move_and_slide()
 	p.global_position.y = 0.0
 	var nyata: float = maxf(0.0, p.velocity.dot(p.facing))

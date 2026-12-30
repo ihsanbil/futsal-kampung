@@ -4,6 +4,7 @@ extends RefCounted
 
 const Perjalanan = preload("res://scripts/perjalanan.gd")
 const Pemain = preload("res://scripts/player.gd")
+const ANAK := ["Dodo", "Rian", "Sari"]
 const TEMBOK_Z := 3.06
 const GARIS_Z := 5.4          # garis kapur di depan tembok: menembaknya dari belakang garis ini
 const TITIK := [Vector3(-56.5, 0, 5.7), Vector3(-51.0, 0, 8.3), Vector3(-45.6, 0, 5.7), Vector3(-40.2, 0, 8.2), Vector3(-34.8, 0, 5.8), Vector3(-28.6, 0, 7.4)]
@@ -27,10 +28,11 @@ var _garis: MeshInstance3D = null
 var _bidik_t := 0.0
 var _r := RandomNumberGenerator.new()
 
-func mulai(jelajah, j: String) -> void:
+## soal_ dari misi menggantikan soal ujian bab ini.
+func mulai(jelajah, j: String, soal_ := {}) -> void:
 	g = jelajah
 	jenis = j
-	soal = Perjalanan.soal(j)
+	soal = Perjalanan.soal(j) if soal_.is_empty() else soal_
 	sisa = float(soal.get("detik", 0.0))
 	_r.randomize()
 	g.keluarkan_bola(true)
@@ -63,7 +65,7 @@ func mulai(jelajah, j: String) -> void:
 			g.ball.holder = g.me
 			_tanda = [_cincin(0.85, Color("ffc21a")), _cincin(0.6, Color(1, 1, 1))]
 			_pasang_titik()
-			var anak: Array = g.orang.filter(func(p) -> bool: return p.jenis == "anak")
+			var anak: Array = ANAK.map(g.cari)
 			for i in anak.size():
 				if i < int(soal["pencuri"]):
 					var t: Vector3 = (TITIK[1 + i] + TITIK[2 + i]) * 0.5
@@ -71,7 +73,7 @@ func mulai(jelajah, j: String) -> void:
 					anak[i].pos_jaga = anak[i].global_position
 					anak[i].pencuri = true
 		"oper":
-			var anak: Array = g.orang.filter(func(p) -> bool: return p.jenis == "anak")
+			var anak: Array = ANAK.map(g.cari)
 			for i in anak.size():
 				anak[i].taruh(g.me.global_position + Vector3(5.0 + 0.4 * i, 0, 0).rotated(Vector3.UP, 0.0) * Vector3(1, 0, 1) + Vector3(0, 0, -1.4 + 1.4 * i), Vector3(-1, 0, 0))
 				anak[i].rumah = anak[i].global_position
@@ -96,7 +98,8 @@ func bersihkan() -> void:
 	for p in g.orang:
 		if p.jenis == "anak":
 			p.pencuri = false
-			p.rumah = p.rumah_asal
+			if g.misi == null:
+				p.rumah = p.rumah_asal
 	if g.me.lintas != "":
 		g.me.selesai_juggling()
 

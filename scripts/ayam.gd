@@ -86,6 +86,21 @@ func _bagian(m: ArrayMesh, induk: Node3D) -> MeshInstance3D:
 	induk.add_child(mi)
 	return mi
 
+func tangkap() -> void:
+	tertangkap = true
+	Suara.main("ayam", 1.0, 1.2, global_position)
+	var tw := create_tween()
+	tw.tween_property(self, "position", position.lerp(g.badan().global_position, 0.7) + Vector3(0, 0.75, 0), 0.35).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(func() -> void: visible = false)
+
+func lepas_semua() -> void:
+	if tertangkap:
+		position = Vector3(TITIK[titik].x, 0, TITIK[titik].y)
+		reset_physics_interpolation()
+	tertangkap = false
+	lari = false
+	visible = true
+
 func _physics_process(dt: float) -> void:
 	if tertangkap or g.laga != null:
 		return

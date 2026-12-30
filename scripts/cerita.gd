@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## Satu langkah: {"j": jenis, ...}. Kunci yang dipakai bersama:
 ##   o orang, k kata-kata [[siapa, kalimat], ...], t tulisan tujuan, laju batas waktu dihitung dari jarak / laju (m/detik),
-##   detik batas waktu langsung, bawa barang di tangan, taruh {nama: [tempat, arah]} memindahkan orang.
+##   sepeda pinjaman ditaruh di dekat pemain, detik batas waktu langsung, bawa barang di tangan, taruh {nama: [tempat, arah]} memindahkan orang.
 ## Di dalam k: ["?", [[tulisan tombol, kunci], ...], {kunci: k lain}] berarti pemain memilih.
 
 const Denah = preload("res://scripts/denah.gd")
@@ -156,7 +156,7 @@ const MISI := [
 		]},
 		{"judul": "Tanda Tangan", "dari": "Pak RT Broto", "langkah": [
 			{"j": "temui", "o": "Pak RT Broto", "k": [["Pak RT Broto", "Suratnya kuat, tapi perlu saksi. Tujuh tanda tangan."], ["Pak RT Broto", "Kantor kelurahan tutup sebentar lagi. Pakai sepeda!"]]},
-			{"j": "tanya", "t": "Minta tanda tangan", "bawa": "kertas", "laju": 5.8, "gagal": "Kantornya keburu tutup", "o": ["Teh Rina", "Bu Lastri", "Ko Hendra", "Mas Bejo", "Mak Yati", "Kang Dadang", "Bu Tini"], "k": {
+			{"j": "tanya", "t": "Minta tanda tangan", "bawa": "kertas", "laju": 5.4, "sepeda": true, "gagal": "Kantornya keburu tutup", "o": ["Teh Rina", "Bu Lastri", "Ko Hendra", "Mas Bejo", "Mak Yati", "Kang Dadang", "Bu Tini"], "k": {
 				"Teh Rina": [["Teh Rina", "Lapangan itu tempat anakku belajar jalan. Mana pulpennya?"]], "Bu Lastri": [["Bu Lastri", "Tanganku bau ikan, tidak apa-apa, ya?"]], "Ko Hendra": [["Ko Hendra", "Capnya sekalian? Biar meyakinkan."]], "Mas Bejo": [["Mas Bejo", "Sudah. Eh, tadi aku tanda tangan apa?"]],
 				"Mak Yati": [["Mak Yati", "Namaku ditulis lengkap, ya. Suhartiyati."]], "Kang Dadang": [["Kang Dadang", "Istriku juga boleh? Dia tulisannya lebih bagus."]], "Bu Tini": [["Bu Tini", "Dari tadi Ibu tunggu. Sini."]]}},
 			{"j": "temui", "o": "Pak RT Broto", "bawa": "kertas", "k": [["Pak RT Broto", "Tujuh! Bapak yang kedelapan."], ["Pak RT Broto", "Besok musyawarah. Juragan pasti datang."]]},
@@ -203,7 +203,7 @@ const MISI := [
 			{"j": "temui", "o": "Mak Yati", "k": [["Mak Yati", "Besok Dodo ulang tahun. Sepatunya sudah menganga, tapi dia tidak pernah minta."], ["Mak Yati", "Mak punya uang segini. Belikan, ya. Jangan sampai dia tahu."]]},
 			{"j": "temui", "o": "Ko Hendra", "k": [["Ko Hendra", "Ukurannya berapa? Kalau salah tidak bisa tukar."]]},
 			{"j": "tanya", "t": "Tanya ukuran sepatu Dodo", "o": ["Rian", "Sari"], "k": {"Rian": [["Rian", "Sama kayak aku. Tiga puluh dua."]], "Sari": [["Sari", "Bohong! Rian saja tiga puluh dua. Dodo tiga puluh satu."]]}},
-			{"j": "temui", "o": "Ko Hendra", "k": [["?", [["Tiga puluh satu", "a"], ["Tiga puluh dua", "b"]], {"a": [["Ko Hendra", "Warna kuning tinggal satu. Talinya kubonusi."]], "b": [["Ko Hendra", "Yakin? Kata Sari tadi tiga puluh satu. Kuberi yang itu saja."]]}]]},
+			{"j": "temui", "o": "Ko Hendra", "k": [["Ko Hendra", "Nah, jadi berapa ukurannya?"], ["?", [["Tiga puluh satu", "a"], ["Tiga puluh dua", "b"]], {"a": [["Ko Hendra", "Warna kuning tinggal satu. Talinya kubonusi."]], "b": [["Ko Hendra", "Yakin? Kata Sari tadi tiga puluh satu. Kuberi yang itu saja."]]}]]},
 			{"j": "tanya", "t": "Ajak yang lain ke lapangan", "bawa": "kresek", "o": ["Bu Ratna", "Kang Asep", "Pak Haji Darmo"], "k": {"Bu Ratna": [["Bu Ratna", "Kue? Beres. Lilinnya sembilan, kan?"]], "Kang Asep": [["Kang Asep", "Balon bagianku. Paru-paruku kuat."]], "Pak Haji Darmo": [["Pak Haji Darmo", "Aku bawa doa. Itu paling awet."]]}},
 			{"j": "temui", "o": "Dodo", "bawa": "kresek", "k": [["Dodo", "Ini... buat aku?"], ["Dodo", "Kok ukurannya pas?"], [AKU, "Selamat ulang tahun, Do."], ["Dodo", "Aku mau coba sekarang! Oper, Bang!"]]},
 			{"j": "oper", "n": 8, "detik": 8.0},
@@ -240,7 +240,7 @@ const MISI := [
 			{"j": "temui", "o": "Pelatih Rahmat", "k": [["Pelatih Rahmat", "Besok jam lima pagi. Kalau telat, tidak usah datang."]]},
 			{"j": "gelap", "t": "Jam lima pagi", "aku": [Vector2(-22.6, 7.0), Vector2(1, 0)]},
 			{"j": "keliling", "t": "Lari keliling kampung", "titik": [Vector2(-46, 7), Vector2(-54.9, 3), Vector2(-54.9, -28), Vector2(4, -28), Vector2(46, -28), Vector2(66, -28), Vector2(66, 7), Vector2(22, 7)], "laju": 5.7, "bunyi": "peluit", "gagal": "Kurang kencang"},
-			{"j": "sasaran", "t": "Tendang ke sasaran", "benda": "sasaran", "detik": 60, "gagal": "Kelamaan", "di": [Vector3(19.6, 0.4, -1.2), Vector3(19.6, 1.7, 1.2), Vector3(19.6, 1.7, -1.2), Vector3(19.6, 0.4, 1.2), Vector3(19.6, 1.0, 0.0)]},
+			{"j": "sasaran", "t": "Tendang ke sasaran", "benda": "sasaran", "dari": Vector3(0, 0, 0), "detik": 70, "gagal": "Kelamaan", "di": [Vector3(19.6, 0.4, -1.2), Vector3(19.6, 1.7, 1.2), Vector3(19.6, 1.7, -1.2), Vector3(19.6, 0.4, 1.2), Vector3(19.6, 1.0, 0.0)]},
 			{"j": "juggling", "n": 40, "pas": 0.125, "o": "Pelatih Rahmat"},
 			{"j": "adegan", "o": "Pelatih Rahmat", "k": [["Pelatih Rahmat", "Dua tahun saya keliling mencari orang yang masih senyum sesudah latihan begini."], ["Pelatih Rahmat", "Ternyata di gang yang bahkan tidak ada di peta."]]},
 		]},

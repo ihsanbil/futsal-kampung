@@ -64,6 +64,18 @@ static func daftar(nm: String) -> Array:
 			"baju": {"baju": Color("b8b2a4"), "aksen": Color("4a4d55"), "motif": 3, "celana": Color("23262d"), "badan": 0, "rambut": 3},
 			"rute": [Vector3(-62.0, 0, 29.4), Vector3(-16.0, 0, 29.4), Vector3(-2.8, 0, 32.0), Vector3(-2.8, 0, 45.0), Vector3(-5.4, 0, 31.0), Vector3(30.0, 0, 26.7), Vector3(-7.0, 0, 26.7)],
 			"sapaan": ["Oi, Bro!"], "obrolan": ["Baru dari pasar, titipan istri.", "Warung Mak Yati paling enak gorengannya."]},
+		{"nama": "Juragan Tohir", "jenis": "jagoan", "sejak": 1, "di": Vector3(65.0, 0, 24.8), "arah": Vector3(-1, 0, 0.2), "benih": 60,
+			"baju": {"lengan": true, "baju": Color("f0ede4"), "aksen": Color("b98a2c"), "motif": 0, "celana": Color("3a2a1c"), "badan": 1, "rambut": 0, "muka": 12, "tua": true},
+			"sapaan": ["Hm. Anak lapangan itu, ya?"], "obrolan": ["Tanah itu uang, Nak. Bola cuma angin."]},
+		{"nama": "Barok", "jenis": "jagoan", "sejak": 2, "di": Vector3(63.6, 0, 23.4), "arah": Vector3(-1, 0, 0), "benih": 61,
+			"baju": {"baju": Color("1b1c20"), "aksen": Color("6b6f78"), "motif": 0, "celana": Color("1c1c20"), "badan": 1, "rambut": 4, "muka": 3},
+			"sapaan": ["Jangan dekat-dekat Juragan."], "obrolan": ["Aku cuma kerja di sini."]},
+		{"nama": "Tegar", "jenis": "jagoan", "sejak": 2, "di": Vector3(63.6, 0, 26.2), "arah": Vector3(-1, 0, 0), "benih": 65,
+			"baju": {"baju": Color("4a1c20"), "aksen": Color("1b1c20"), "motif": 5, "celana": Color("23262d"), "badan": 1, "rambut": 1, "muka": 17},
+			"sapaan": ["Apa?"], "obrolan": ["Barok yang banyak omong. Aku tidak."]},
+		{"nama": "Pelatih Rahmat", "jenis": "jagoan", "sejak": 3, "di": Vector3(-22.4, 0, 4.2), "arah": Vector3(-1, 0, 0.6), "benih": 69,
+			"baju": {"baju": Color("1f3f6e"), "aksen": Color("f4f1ea"), "motif": 4, "celana": Color("16181d"), "badan": 0, "rambut": 2, "muka": 7},
+			"sapaan": ["Sudah pemanasan?"], "obrolan": ["Aku tidak cari yang paling jago. Aku cari yang paling mau.", "Kontrol dulu, baru lihat, baru oper."]},
 	]
 
 ## Pengendara sepeda: Andre keliling sendiri, dan ikut balapan.

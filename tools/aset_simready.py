@@ -1,10 +1,14 @@
 """Aset NVIDIA SimReady (CC BY 4.0) -> model ringan untuk HP.
 
 Pakai: python tools/aset_simready.py MENTAH KELUAR nama:segitiga[:tekstur[:tinggi]] ...
-Perlu bpy dan pillow. MENTAH berisi folder aset apa adanya dari huggingface.co/datasets/nvidia/simready-assets.
-Hasilnya .gltf + .bin + tekstur .jpg yang terpisah supaya Godot bisa memampatkan teksturnya. Mesh digabung jadi satu, segitiganya dikurangi, arah permukaan disalin dari model aslinya, dan tekstur 4K dikecilkan.
+Perlu bpy, numpy, meshoptimizer, dan pillow. MENTAH berisi folder aset apa adanya dari huggingface.co/datasets/nvidia/simready-assets.
+Hasilnya .gltf + .bin + tekstur .jpg yang terpisah supaya Godot bisa memampatkan teksturnya. Mesh digabung jadi satu, segitiganya dikurangi tanpa menggeser titiknya, dan tekstur 4K dikecilkan.
 """
 import bpy, glob, os, re, sys, tempfile
+import numpy as np
+import meshoptimizer as mo
+import ctypes as ct
+from meshoptimizer._loader import lib
 from PIL import Image
 Image.MAX_IMAGE_PIXELS = None
 
@@ -29,11 +33,62 @@ def tekstur_bahan(m):
         for n in m.node_tree.nodes:
             if n.type == "TEX_IMAGE" and n.image:
                 f = os.path.basename(bpy.path.abspath(n.image.filepath)).lower()
+                f = re.sub(r"(_\d+)?\.\w+$", "", f)      # T_Cardbox_A1_Albedo_1.png -> t_cardbox_a1_albedo
                 p = bpy.path.abspath(n.image.filepath)
-                for k, c in {"alb": "alb|basecolor|diff|_col|_bc", "nor": "nor|_nrm|_n\\.", "orm": "orm", "rou": "rou"}.items():
+                for k, c in {"alb": "alb|basecolor|diff|_col|_bc", "nor": "nor|nrm|n$", "orm": "(?<!n)orm", "rou": "rou"}.items():
                     if re.search("_?(%s)" % c, f.rsplit("_", 1)[-1] if "_" in f else f):
                         ada[k] = p
     return ada
+
+# pembungkusnya lupa memberi jenis argumen untuk fungsi ini
+_f = lib.meshopt_simplifyWithAttributes
+_f.restype = ct.c_size_t
+_f.argtypes = [ct.POINTER(ct.c_uint), ct.POINTER(ct.c_uint), ct.c_size_t, ct.POINTER(ct.c_float), ct.c_size_t, ct.c_size_t, ct.POINTER(ct.c_float), ct.c_size_t,
+               ct.POINTER(ct.c_float), ct.c_size_t, ct.POINTER(ct.c_ubyte), ct.c_size_t, ct.c_float, ct.c_uint, ct.POINTER(ct.c_float)]
+
+def ringankan(d, milik, bahan, segitiga):
+    """Segitiga dikurangi dengan meshoptimizer per bahan. Titiknya tidak digeser, jadi UV dan arah permukaannya tetap yang asli."""
+    d.calc_loop_triangles()
+    n = len(d.loop_triangles)
+    sudut = np.empty(n * 3, np.int32); d.loop_triangles.foreach_get("loops", sudut)
+    asal = np.empty(n, np.int32); d.loop_triangles.foreach_get("polygon_index", asal)
+    ttk = np.empty(len(d.vertices) * 3, np.float32); d.vertices.foreach_get("co", ttk); ttk = ttk.reshape(-1, 3)
+    lv = np.empty(len(d.loops), np.int32); d.loops.foreach_get("vertex_index", lv)
+    nr = np.empty(len(d.loops) * 3, np.float32); d.corner_normals.foreach_get("vector", nr); nr = nr.reshape(-1, 3)
+    uv = np.zeros(len(d.loops) * 2, np.float32)
+    if d.uv_layers: d.uv_layers[0].data.foreach_get("uv", uv)
+    uv = uv.reshape(-1, 2)
+    P, N, U, I, B = [], [], [], [], []
+    mulai = 0
+    for k in range(bahan):
+        c = sudut.reshape(-1, 3)[milik[asal] == k].ravel()
+        if not len(c): continue
+        isi = np.hstack([np.round(ttk[lv[c]], 5), np.round(nr[c], 2), np.round(uv[c], 5)]).astype(np.float32)
+        satu, idx = np.unique(isi, axis=0, return_inverse=True)
+        idx = idx.ravel().astype(np.uint32)
+        satu = np.ascontiguousarray(satu)
+        pos, sifat = np.ascontiguousarray(satu[:, :3]), np.ascontiguousarray(satu[:, 3:])
+        jatah = max(12, int(segitiga * len(c) / 3 / n))
+        for galat in (0.01, 0.025, 0.05):
+            if len(idx) <= jatah * 3: break
+            hasil = np.zeros(len(idx), np.uint32)
+            m = mo.simplify_with_attributes(hasil, idx, pos, sifat, np.array([0.25, 0.25, 0.25, 0.6, 0.6], np.float32), target_index_count=jatah * 3, target_error=galat, options=mo.SIMPLIFY_PRUNE)
+            if m >= 12: idx = hasil[:m].copy()
+            if m <= jatah * 6: break
+        pakai, idx = np.unique(idx, return_inverse=True)
+        satu = satu[pakai]; idx = idx.ravel().reshape(-1, 3)
+        P.append(satu[:, :3]); N.append(satu[:, 3:6]); U.append(satu[:, 6:]); I.append(idx + mulai); B += [k] * len(idx)
+        mulai += len(satu)
+    P, N, U, I = map(np.vstack, (P, N, U, I))
+    b = bpy.data.meshes.new("ringan")
+    b.from_pydata(P.tolist(), [], I.tolist())
+    b.polygons.foreach_set("material_index", np.array(B, np.int32))
+    b.polygons.foreach_set("use_smooth", np.ones(len(I), bool))
+    b.uv_layers.new(name="UVMap").data.foreach_set("uv", U[I.ravel()].ravel())
+    N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-6)
+    b.normals_split_custom_set(N[I.ravel()].tolist())
+    b.update()
+    return b
 
 def ubah(nama, segitiga, sisi, tinggi):
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -66,16 +121,6 @@ def ubah(nama, segitiga, sisi, tinggi):
     sk = tinggi / (hi[2] - lo[2]) if tinggi else 1.0
     for v in d.vertices:      # kaki di lantai, tengah di titik asal
         v.co = ((v.co[0] - (lo[0] + hi[0]) / 2) * sk, (v.co[1] - (lo[1] + hi[1]) / 2) * sk, (v.co[2] - lo[2]) * sk)
-    acuan = o.copy(); acuan.data = d.copy(); bpy.context.collection.objects.link(acuan)
-    if asal > segitiga:
-        las = o.modifiers.new("las", "WELD"); las.merge_threshold = 0.0002
-        r = o.modifiers.new("ringan", "DECIMATE"); r.ratio = segitiga / asal; r.use_collapse_triangulate = True
-        n = o.modifiers.new("arah", "DATA_TRANSFER"); n.object = acuan; n.use_loop_data = True
-        n.data_types_loops = {"CUSTOM_NORMAL"}; n.loop_mapping = "POLYINTERP_NEAREST"
-        for md in list(o.modifiers):
-            bpy.ops.object.modifier_apply(modifier=md.name)
-    bpy.data.objects.remove(acuan)
-    d = o.data
     semua = glob.glob("%s/%s/simready_usd/Textures/*" % (MENTAH, nama))
     # bahan yang memakai tekstur yang sama dijadikan satu supaya sekali gambar
     baru, urut, ke = [], {}, []
@@ -117,10 +162,10 @@ def ubah(nama, segitiga, sisi, tinggi):
             sp = nt.nodes.new("ShaderNodeSeparateColor"); nt.links.new(gambar("orm", False).outputs["Color"], sp.inputs["Color"])
             nt.links.new(sp.outputs["Green"], b.inputs["Roughness"]); nt.links.new(sp.outputs["Blue"], b.inputs["Metallic"])
         jadi.append(m)
-    milik = [ke[p.material_index] if ke else 0 for p in d.polygons]
-    d.materials.clear()
+    milik = np.array([ke[p.material_index] if ke else 0 for p in d.polygons])
+    d = ringankan(d, milik, len(jadi), segitiga)
+    o.data = d
     for m in jadi: d.materials.append(m)
-    for p, k in zip(d.polygons, milik): p.material_index = k
     o.name = nama; d.name = nama
     f = os.path.join(KELUAR, nama + ".gltf")
     bpy.ops.export_scene.gltf(filepath=f, export_format="GLTF_SEPARATE", export_image_format="AUTO", export_animations=False, export_yup=True, export_tangents=False)

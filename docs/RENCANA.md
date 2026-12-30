@@ -234,9 +234,9 @@ H.264 bebas biaya sampai 100.000 pemasangan setahun; kalau unduhannya mendekati 
 
 ## Jelajah Kampung, open world kecil
 Lengkapnya di `docs/JELAJAH.md`, denahnya `docs/jelajah.jpg`. Disetujui pemilik 30 Des 2026, dikerjakan sesudah rilis 1.1.8. Tahap 1 jadi di cabang kerja: gang dan warganya, perjalanan 4 bab, ujian, tas, baju bertahap, dan berantem. Menunggu dicoba pemilik.
-- [ ] Tahap 1, percobaan: satu gang, satu penantang, satu lapangan
-- [ ] Tahap 2: kampung ramai, 12 penantang, warung, toko, tantangan
-- [ ] Tahap 3: cerita, sekolah, angkot ke GOR dan arena
+- [x] Tahap 1, percobaan: satu gang, satu penantang, satu lapangan (menunggu dicoba pemilik)
+- [x] Tahap 2: kampung ramai (35 warga, sepeda, angkot, ayam), pasar, warung, toko, bengkel, kerja sampingan, barang sungguhan (menunggu dicoba pemilik)
+- [x] Tahap 3: cerita 6 bab 30 misi, sekolah, laga bab Kota di GOR dan bab Nasional di arena (menunggu dicoba pemilik)
 - [ ] Tahap 4: jalan-jalan bareng teman online
 
 ## Trailer baru (versi ringkas sudah tayang 25 Des 2026)

@@ -22,9 +22,13 @@ var beruntun := 0
 var beruntun_t := 0.0
 var _kalah_t := 0.0
 var arah_rumah := Vector3.FORWARD
+var arah_asal := Vector3.FORWARD
 var rute := []                  # titik yang didatangi bergantian (jenis jalan)
 var jalur := []                 # pengendara sepeda: titik yang dilewati berputar
+var tugas := {}                 # dari misi.gd: {"j": "jalur"|"ikut"|"balap", ...}
+var hadir := true               # orang cerita baru muncul di babnya
 var _bel_t := 0.0
+var _lirik_t := 6.0
 var _minggir_t := 0.0
 var teman = null                # lawan bicaranya sehari-hari
 var sapaan := ["Halo!"]
@@ -154,6 +158,9 @@ func langkah_warga(dt: float) -> void:
 	if naik != null:
 		_bersepeda(dt, d)
 		return
+	if not tugas.is_empty() and not diajak:
+		_bertugas(dt, d)
+		return
 	if diajak:
 		tatap = lihat
 		hadap = aku
@@ -179,6 +186,10 @@ func langkah_warga(dt: float) -> void:
 		return
 	if pencuri:
 		_mencuri(dt, d)
+		return
+	if d < 9.0 and game.menunggu(self):      # sedang dicari pemain: berhenti dan menghadap
+		hadap = aku
+		tatap = lihat
 		return
 	if game.ribut != null and d < 14.0:      # ada yang berantem: menepi, lalu menonton
 		hadap = aku
@@ -217,6 +228,9 @@ func minggir() -> void:
 
 ## Berkeliling naik sepeda: membunyikan bel dan menghindar kalau ada orang di depannya.
 func _bersepeda(dt: float, d: float) -> void:
+	if tugas.get("j") == "balap":
+		_balap(dt)
+		return
 	_bel_t = maxf(0.0, _bel_t - dt)
 	var j: Vector3 = jalur[_titik] - global_position if not jalur.is_empty() else Vector3.ZERO
 	j.y = 0
@@ -231,7 +245,69 @@ func _bersepeda(dt: float, d: float) -> void:
 			Suara.main("bel", 0.8, 1.08, global_position)
 		var s: Vector3 = facing.cross(Vector3.UP)
 		mau = (mau - s * (0.8 if s.dot(aku) >= 0.0 else -0.8)).normalized() * (0.3 if d < 2.4 else 0.7)
+	if d < 26.0 and game.menunggu(self):
+		mau = Vector3.ZERO
 	naik.kayuh(Vector3.ZERO if diajak else mau, false, dt)
+
+## Lawan balapan: makin kuat makin kencang, dan tidak pernah tertinggal atau meninggalkan terlalu jauh.
+func _balap(dt: float) -> void:
+	var j: Array = tugas["jalur"]
+	var n: int = tugas["n"]
+	if not tugas["jalan"] or n >= j.size():
+		naik.kayuh(Vector3.ZERO, false, dt)
+		tugas["usai"] = n >= j.size()
+		return
+	var v: Vector3 = j[n] - global_position
+	v.y = 0
+	if v.length() < 1.9:
+		tugas["n"] = n + 1
+	var kuat: float = tugas["kuat"]
+	var laju := lerpf(6.0, 8.0, kuat)
+	if game.misi != null:
+		var d: float = game.flat_dist(global_position, game.me.global_position)
+		laju += minf(d * 0.05, 1.1) if game.misi.urutan() == 1 else -minf(d * 0.06, 1.3 * (1.0 - 0.6 * kuat))
+	naik.kayuh(v.normalized() * clampf(laju / 8.4, 0.3, 1.0), true, dt)
+
+## Tugas dari misi: menyusuri jalur sambil sesekali menengok ke belakang, atau ikut berjalan bersama pemain.
+func _bertugas(dt: float, d: float) -> void:
+	var laju: float = tugas["laju"]
+	base_speed = laju
+	if tugas["j"] == "jalur":
+		var j: Array = tugas["jalur"]
+		var n: int = tugas["n"]
+		if n >= j.size():
+			tugas["usai"] = true
+			return
+		if tugas.get("lirik", false):
+			_lirik_t -= dt
+			if _lirik_t < 0.0:
+				if _lirik_t > -2.4:      # berhenti, lalu menoleh ke belakang
+					if _lirik_t + dt >= 0.0:
+						kata("Hmm?", 1.4)
+					if _lirik_t < -0.7:
+						hadap = global_position - (j[n] - global_position) * Vector3(1, 0, 1)
+					return
+				_lirik_t = _r.randf_range(7.0, 12.0)
+		var v: Vector3 = j[n] - global_position
+		v.y = 0
+		if v.length() < clampf(laju * 0.33, 0.8, 2.2):      # yang lari sudah membelok sebelum sampai
+			tugas["n"] = n + 1
+		move_dir = (v.normalized() + game.hindar(self) * 0.5).limit_length(1.0)
+		tatap = global_position + facing * 6.0 + Vector3(0, 1.4 * ukuran, 0)
+		return
+	# ikut: sedikit di belakang samping pemain, lari kalau tertinggal
+	var ke: Vector3 = game.me.global_position - game.me.facing * 1.1 + game.me.kiri() * 0.8
+	var v2 := ke - global_position
+	v2.y = 0
+	if d > 13.0 and not tampak:
+		taruh(game.me.global_position - game.me.facing * 5.0, game.me.facing)
+	if v2.length() > 0.7:
+		base_speed = clampf(1.0 + v2.length() * 1.2, 1.2, laju)
+		move_dir = (v2.normalized() + game.hindar(self) * 0.6).limit_length(1.0)
+	elif game.me.flat_speed() < 0.5:
+		hadap = game.me.global_position
+	if bicara == "" and _sapa_t <= 0.0:
+		_sapa_t = 14.0
 
 func _pandangan() -> Vector3:
 	if teman != null:

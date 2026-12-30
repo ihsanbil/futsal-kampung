@@ -44,3 +44,8 @@ Dibaca lewat versi olahan paket dm_control (Google DeepMind). Klip lain dibuat s
 ## Bahan permukaan dan langit (`assets/bahan/`)
 
 Dibuat sendiri oleh `tools/bikin_bahan.py`, tanpa foto atau aset pihak lain.
+
+## Barang kampung dan pinggir lapangan (`assets/barang/`)
+
+Sepeda, skuter, kursi, ember, sayur, dan barang lain dari "NVIDIA PhysicalAI SimReady Assets", NVIDIA Corporation, lisensi CC BY 4.0
+(https://huggingface.co/datasets/nvidia/simready-assets). Diringankan dan diubah bahannya dengan `tools/aset_simready.py`; rinciannya di `assets/LISENSI-SimReady.txt`.

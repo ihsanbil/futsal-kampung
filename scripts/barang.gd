@@ -17,8 +17,8 @@ const NAMA := {
 	"sapu": "cleaning_broom_b01", "sapu_kayu": "cleaning_broom_c01", "ember_seng": "cleaning_bucket_iron_a01", "ember_cat": "cleaning_bucket_painted_a01",
 	"tong_biru": "cleaning_bucket_utilityBlueAged_a01", "ember_hijau": "cleaning_bucket_utilityMintAged_a01", "ember_putih": "cleaning_bucket_utilityWhiteAged_a01",
 	"handuk": "cleaning_towel_hanged_f01", "tong_sampah": "cleaning_trashCan_rainCover_a01", "kerucut": "construction_trafficCone_doubleBand_b01",
-	"tas_belanja": "misc_bag_shoppingPlastic_a01", "keranjang": "misc_basket_plastic_a01", "kardus": "misc_box_delivered_e02", "kardus_buah": "misc_box_delivered_e01",
-	"peti_jeruk": "misc_box_oranges_a02", "peti_jeruk2": "misc_box_oranges_a03", "bambu": "misc_pole_bamboo_a01",
+	"tas_belanja": "misc_bag_shoppingPlastic_a01", "keranjang": "misc_basket_plastic_a01", "kardus": "box_cardboard_a01", "kardus_buah": "box_cardboard_b01",
+	"peti_jeruk": "box_cardboard_open_a01", "peti_jeruk2": "box_cardboard_open_a01", "bambu": "misc_pole_bamboo_a01",
 	"selop_biru_ki": "misc_slipper_blueLeft_a01", "selop_biru_ka": "misc_slipper_blueRight_a01", "selop_merah": "misc_slipper_red_a01", "selop_kuning": "misc_slipper_yellow_a01",
 	"jepit_hitam": "misc_slipper_leatherBlack_a01", "jepit_coklat": "misc_slipper_leatherBrown_a01", "krat_merah": "storage_crate_plasticRed_a01", "krat_biru": "storage_crate_plasticBlue_a01",
 	"pintu_tua": "env_door_woodenOld_b01", "tas": "personal_duffelBag_a01", "besek": "storage_basket_willow_c01", "bakul": "storage_basket_willow_c02", "besek_bundar": "storage_basket_willow_c03",
@@ -30,13 +30,16 @@ const NAMA := {
 	"galon": "drum_plastic_blue_a01", "drum": "drum_steel_a01", "jerigen": "tools_jerryCan_c01",
 	"pisang": "food_produce_banana_bunch_a01", "jagung": "food_produce_corn_a01", "timun": "food_produce_cucumber_a01", "terong": "food_produce_eggplant_a01",
 	"tomat": "food_produce_tomato_a01", "mangga": "food_produce_mango_a01", "wortel": "food_produce_carrot_f01", "ubi": "food_produce_sweetPotato_a01", "pare": "food_produce_bitterMelon_a01",
-	"cabai": "grocery_chiliPepper_bowl_a01", "ikan": "grocery_fish_inBowlLarge_a01", "kresek": "grocery_pepper_greenInBag_a01", "keripik": "grocery_snack_chips_packaged_b02",
+	"cabai": "grocery_chiliPepper_bowl_a01", "ikan": "grocery_fish_inBowlLarge_a01", "kresek": "grocery_pepper_greenInBag_a01",
 	"tong_air": "warehouse_barrel_plastic_a01", "krat_botol": "warehouse_bottleCrate_a01", "peti_sekat": "warehouse_crate_divided_a01",
 	"tong_roda": "wasteManagement_trashBin_wheeled_a01", "tong_hijau": "waste_recycling_container_a01", "sampah": "trash_a01",
 	"botol": "food_beverage_bottledWater_b01", "apar": "tools_fireExtinguisher_powder_a01", "awas_licin": "sign_warning_a04", "meja_baja": "table_metal_stainless_a03",
 }
 ## Yang harus diputar dulu supaya bagian depannya menghadap +z, atau dibaringkan.
-const HADAP := {}
+const HADAP := {"radio": -PI * 0.5, "kipas": -PI * 0.5, "jam": -PI * 0.5, "gitar": -PI * 0.5, "kursi": -PI * 0.5, "pintu_tua": -PI * 0.5}
+## Yang gambarnya bermerek dibuat polos, dan tabung pemadam dicat merah.
+const POLOS := {"botol": Color("cfe6ee")}
+const WARNA := {"apar": Color(0.95, 0.10, 0.08)}
 
 static var _mesh := {}
 
@@ -57,6 +60,11 @@ static func mesh(n: String) -> Mesh:
 			var b := m.surface_get_material(i) as BaseMaterial3D
 			if b == null:
 				continue
+			if POLOS.has(n):
+				b.albedo_texture = null
+				b.albedo_color = POLOS[n]
+			elif WARNA.has(n):
+				b.albedo_color = WARNA[n]
 			if Settings.quality == 0:      # HP ringan cukup peta warnanya
 				b.normal_enabled = false
 				b.normal_texture = null
@@ -185,7 +193,7 @@ func teras(tf: Transform3D, w: float, f: float, benih: int) -> void:
 func tempat(kunci: String, tf: Transform3D) -> void:
 	match kunci:
 		"warung":      # meja makan di bawah terpal, dapur di sampingnya
-			for it in [["cabai", Vector3(2.0, 0.77, 0.75), 0.0], ["panci", Vector3(2.55, 0.77, 0.95), 0.4], ["rantang", Vector3(3.15, 0.77, 0.8), 0.0], ["keripik", Vector3(3.4, 0.77, 1.05), 0.5],
+			for it in [["cabai", Vector3(2.0, 0.77, 0.75), 0.0], ["panci", Vector3(2.55, 0.77, 0.95), 0.4], ["rantang", Vector3(3.15, 0.77, 0.8), 0.0], ["kendi", Vector3(3.45, 0.77, 1.05), 0.5],
 					["bangku_merah", Vector3(1.75, 0.04, 2.3), 0.2], ["bangku_coklat", Vector3(3.3, 0.04, 2.4), 1.0], ["anglo", Vector3(2.0, 0.04, -0.75), 0.0], ["wajan", Vector3(2.0, 0.36, -0.75), 0.5],
 					["ceret", Vector3(2.55, 0.04, -0.85), 0.8], ["guci", Vector3(3.55, 0.04, -0.85), 0.0], ["krat_botol", Vector3(-3.55, 0.04, 1.1), 0.1], ["krat_botol", Vector3(-3.55, 0.36, 1.1), -0.08],
 					["krat_merah", Vector3(-3.6, 0.04, 1.75), 0.0], ["peti_jeruk", Vector3(-2.7, 0.04, 2.75), 0.15], ["galon", Vector3(-3.6, 0.04, 0.3), 0.0], ["tong_sampah", Vector3(3.9, 0.0, 3.5), 0.0],
@@ -311,3 +319,13 @@ func bangku_cadangan(tf: Transform3D, benih: int) -> void:
 	di(tf, "tas", Vector3(0.1, 0.0, 0.0), 0.2 + 0.2 * (benih % 2))
 	di(tf, "tas", Vector3(1.0, 0.0, 0.12), -0.3)
 	di(tf, "krat_botol", Vector3(-1.5, 0.0, 0.0), 0.1)
+
+## GOR dan arena: perlengkapan kedua tim di kaki papan iklan, di luar garis. Hanya gambar, bola tidak memantul di sini.
+func pinggir_gedung(hx: float, hz: float) -> void:
+	for s in [-1.0, 1.0]:
+		bangku_cadangan(Transform3D(Basis.IDENTITY, Vector3(s * 7.0, 0, -hz - 1.75)), int(s) + 1)
+		di(Transform3D.IDENTITY, "handuk", Vector3(s * 7.0 + 1.5, 0.98, -hz - 2.2), 0.0)
+		di(Transform3D.IDENTITY, "apar", Vector3(s * (hx + 2.7), 0, -hz - 0.9), 0.0)
+		di(Transform3D.IDENTITY, "awas_licin", Vector3(s * (hx + 2.5), 0, -hz + 0.6), s * -1.1)
+		for i in 3:
+			di(Transform3D.IDENTITY, "kerucut", Vector3(s * (11.5 + 0.42 * i), 0, -hz - 1.75), i * 0.7)

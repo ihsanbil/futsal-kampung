@@ -42,6 +42,10 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 	match kind:
 		"main":
 			_poly(ci, c, s, [Vector2(-0.3, -0.42), Vector2(0.45, 0.0), Vector2(-0.3, 0.42)], col)
+		"lewati":
+			for x in [-0.42, -0.04]:
+				_poly(ci, c, s, [Vector2(x, -0.32), Vector2(x + 0.38, 0.0), Vector2(x, 0.32)], col)
+			_poly(ci, c, s, [Vector2(0.34, -0.32), Vector2(0.44, -0.32), Vector2(0.44, 0.32), Vector2(0.34, 0.32)], col)
 		"tas":
 			ci.draw_arc(c + Vector2(0, -0.28) * s, 0.13 * s, PI, TAU, 12, col, 0.07 * s, true)
 			_poly(ci, c, s, [Vector2(-0.32, 0.42), Vector2(-0.34, -0.06), Vector2(-0.24, -0.26), Vector2(-0.1, -0.33), Vector2(0.1, -0.33), Vector2(0.24, -0.26), Vector2(0.34, -0.06), Vector2(0.32, 0.42)], col)

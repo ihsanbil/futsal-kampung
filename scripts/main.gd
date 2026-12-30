@@ -1390,6 +1390,12 @@ func _on_keluar(tujuan: String) -> void:
 		Mabar.regu_usai()
 		show_screen("mabar")
 		return
+	if tujuan == "laga_luar":      # dari Jelajah Kampung ke GOR atau arena
+		start_match(_match.laga_luar)
+		return
+	if String(_last_cfg.get("kembali", "")) == "jelajah" and tujuan != "ulang":
+		buka_jelajah()
+		return
 	match tujuan:
 		"ulang":
 			var c := _last_cfg

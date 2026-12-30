@@ -2151,6 +2151,13 @@ static func _klip_jelajah() -> Array:
 			[0.68, {"py": -0.04, "pp": 0.0, "sp": 4.0, "sw": -15.0, "pw": -8.0, "hw": -26.0, "r_h": 158.0, "r_a": 34.0, "r_e": 138.0, "r_t": 20.0, "l_h": 26.0, "l_e": 70.0}],
 			[0.78, {"r_e": 143.0, "r_h": 152.0}],
 			[1.05, {"sw": 0.0, "pw": 0.0, "hw": 0.0, "hp": 0.0, "sp": 4.0, "R_z": -0.04, "R_p": 0.0, "L_z": 0.04, "r_h": 8.0, "r_a": 14.0, "r_e": 25.0, "r_t": 10.0, "l_h": 8.0, "l_a": 14.0, "l_e": 25.0}]])},
+		# setengah jongkok, tangan kanan sampai ke tanah, lalu berdiri sambil melihat barangnya
+		{"nama": "pungut", "durasi": 0.95, "kunci": _kunci([
+			[0.0, {}], [0.14, {"py": -0.12, "pp": 10.0, "sp": 14.0, "hp": 14.0, "r_h": 26.0, "r_a": 10.0, "r_e": 22.0}],
+			[0.36, {"py": -0.40, "pp": 34.0, "sp": 32.0, "hp": 4.0, "sw": 10.0, "R_z": -0.16, "R_p": 34.0, "L_z": 0.16, "r_h": 66.0, "r_a": 2.0, "r_e": 6.0, "l_h": 34.0, "l_a": 18.0, "l_e": 52.0}],
+			[0.46, {"py": -0.39, "r_h": 64.0, "r_e": 10.0}],
+			[0.68, {"py": -0.10, "pp": 8.0, "sp": 10.0, "hp": 20.0, "sw": 2.0, "R_z": -0.06, "R_p": 6.0, "L_z": 0.06, "r_h": 34.0, "r_a": 8.0, "r_e": 84.0, "r_t": 10.0, "l_h": 14.0, "l_e": 32.0}],
+			[0.95, {"py": -0.04, "pp": 0.0, "sp": 4.0, "sw": 0.0, "hp": 4.0, "R_z": -0.04, "R_p": 0.0, "L_z": 0.04, "r_h": 8.0, "r_a": 14.0, "r_e": 26.0, "r_t": 10.0, "l_h": 8.0, "l_a": 14.0, "l_e": 25.0}]])},
 		# lapisan lengan: gelas di mulut, boleh sambil berjalan
 		{"nama": "minum", "durasi": 0.9, "ulang": true, "fungsi": _minum},
 		# menarik ujung kaus ke atas, lalu merapikannya

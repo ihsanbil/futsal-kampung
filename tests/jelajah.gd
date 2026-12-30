@@ -174,7 +174,7 @@ func _uji_jalan() -> void:
 	for badan in 3:
 		var bolong := _celana_bolong(badan)
 		_cek(bolong == 0, "celana panjang badan %d utuh (%d kain terbuang)" % [badan, bolong])
-	_cek(j.orang.size() == 31, "tiga puluh satu warga (%d)" % j.orang.size())
+	_cek(j.orang.size() == 35, "tiga puluh lima warga (%d)" % j.orang.size())
 	_cek(j.orang.filter(func(p) -> bool: return p.jenis == "anak" and p.ukuran < 0.8).size() == 5, "lima anak, badannya badan anak")
 	var muka := {}
 	for p in j.orang:
@@ -242,7 +242,7 @@ func _uji_jalan() -> void:
 	j.minum()
 	_cek(j.tenaga == 90.0 and Data.jelajah["es"] == 0, "es teh menambah tenaga")
 	await _uji_roda()
-	_cek(Perjalanan.rapikan({"bab": 9.0, "laga": "x", "ujian": ["oper", "ngawur"], "es": -3}) == {"bab": 4, "ujian": ["oper"], "es": 0}, "simpanan rusak dibersihkan")
+	_cek(Perjalanan.rapikan({"bab": 9.0, "laga": "x", "ujian": ["oper", "ngawur"], "es": -3}) == {"bab": 6, "ujian": ["oper"], "es": 0}, "simpanan rusak dibersihkan")
 	j.toggle_pause()
 	_cek(get_tree().paused, "jeda")
 	j.toggle_pause()
@@ -391,7 +391,7 @@ func _lewat_mana() -> Vector3:
 	return ke
 
 func _uji_ujian() -> void:
-	Data.jelajah = {}
+	Data.jelajah = {"cerita": 5}
 	# juggling: mengetuk pas irama lulus, tidak mengetuk gagal
 	for pintar in [true, false]:
 		j.mulai_ujian("juggling")
@@ -496,7 +496,7 @@ func _tembak_tembok(bab: int) -> void:
 
 ## Berantem dimainkan robot: pintar menangkis yang kuning dan menghindari yang merah; asal hanya memencet pukul.
 func _berantem(pintar: bool, bab: int) -> String:
-	Data.jelajah = {"bab": bab, "preman": bab}
+	Data.jelajah = {"bab": bab, "preman": bab, "cerita": 5}
 	j.tenaga = 100.0
 	j.set_darah(0.0)
 	for n in ["Gepeng", "Jabrik"]:
@@ -540,7 +540,7 @@ func _berantem(pintar: bool, bab: int) -> String:
 	return hasil if j.ribut == null else "tidak selesai"
 
 func _uji_ribut() -> void:
-	Data.jelajah = {}
+	Data.jelajah = {"cerita": 5}
 	j.me.taruh(Vector3(-40.0, 0, 7.0), Vector3(1, 0, 0))
 	await _jalan_ke(Vector3(-30.0, 0, 7.0), 200)
 	_cek(j.ngobrol != null and j.ngobrol.jenis == "preman", "preman menghadang jalan ke lapangan")
@@ -564,7 +564,7 @@ func _uji_ribut() -> void:
 	_cek(j.orang.all(func(p) -> bool: return p.ribut == false), "hanya preman yang ikut")
 
 func _uji_laga(koin: int) -> void:
-	Data.jelajah = {"preman": 1}
+	Data.jelajah = {"preman": 1, "cerita": 5}
 	koin = Data.koin
 	var ujang = _orang("Bang Ujang")
 	j.me.taruh(ujang.global_position + Vector3(-1.6, 0, 0), Vector3(1, 0, 0))
@@ -605,12 +605,14 @@ func _uji_laga(koin: int) -> void:
 	Perjalanan.catat_laga(false)
 	_cek(Perjalanan.laga() == 2, "kalah sekali tidak mundur")
 	_cek(Perjalanan.catat_laga(false)["mundur"] and Perjalanan.laga() == 1, "kalah dua kali beruntun mundur satu lawan")
-	Data.jelajah = {"laga": 4, "preman": 1, "ujian": ["oper"]}
+	Data.jelajah = {"laga": 4, "preman": 1, "cerita": 5, "ujian": ["oper"]}
 	_cek(Perjalanan.terkunci(), "bos menunggu semua ujian lulus")
 	Data.jelajah["ujian"] = Perjalanan.UJIAN.duplicate()
-	_cek(not Perjalanan.terkunci() and Perjalanan.catat_laga(true)["bab"] and Perjalanan.bab() == 1 and Perjalanan.dihadang(), "bab tamat membuka bab berikutnya, lengkap dengan premannya")
+	_cek(not Perjalanan.terkunci() and Perjalanan.catat_laga(true)["bab"] and Perjalanan.bab() == 1 and Perjalanan.cerita() == 0 and Perjalanan.misi()["judul"] == "Papan Merah", "bab tamat membuka bab dan cerita berikutnya")
+	Perjalanan.catat_cerita()
+	_cek(Perjalanan.dihadang(), "sesudah cerita pertama, preman bab itu menghadang")
 	_cek(not Perjalanan.lolos(Perjalanan.BAB[0]["lawan"][4], [2, 1], {}), "menang tipis belum cukup untuk bos")
-	for b in 5:
+	for b in 7:
 		Data.jelajah = {"bab": b}
 		j.ganti_baju()
 		await _tunggu(2)

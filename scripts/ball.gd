@@ -174,7 +174,7 @@ func _physics_process(dt: float) -> void:
 			_turun = 0.0 if p.siap else maxf(_geser.y, 0.0)
 		_dipegang = true
 		_diayun = p.siap
-		_geser *= exp(-dt * (30.0 if p.siap else 9.0))
+		_geser *= exp(-dt * (30.0 if p.siap else (5.5 if p.aksi_nama == "tangkap_atas" else 9.0)))
 		global_position = di + _geser
 		if _turun > 0.1 and _geser.y > 0.0:      # turun ke dada lewat depan muka, bukan menggesek muka
 			global_position += p.facing * _geser.y * (1.0 - minf(_geser.y / _turun, 1.0))

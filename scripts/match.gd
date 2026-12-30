@@ -53,7 +53,7 @@ const JEDA_JURUS := 2.2        # jeda bersama dua jurus tombol JURUS, anti spam
 const BATAS_LANGGAR := 5      # pelanggaran ke-6 dan seterusnya di satu babak: tendangan 10 meter
 
 # lama ayunan sebelum kaki menyentuh bola, detik
-const AYUN := {"tumit_oper": 0.14, "rabona_ki": 0.2, "rabona_ka": 0.2, "buta_ki": 0.09, "buta_ka": 0.09, "salto": 0.66, "tembak": 0.12, "oper": 0.09, "lambung": 0.11, "lempar": 0.26}
+const AYUN := {"tumit_oper": 0.14, "rabona_ki": 0.2, "rabona_ka": 0.2, "buta_ki": 0.09, "buta_ka": 0.09, "salto": 0.66, "tembak": 0.12, "oper": 0.09, "lambung": 0.11, "lempar": 0.22, "lempar_atas": 0.26}
 const OPER_POS := [Vector2(-19.0, 0.0), Vector2(-9.0, 0.0), Vector2(-2.0, -6.0), Vector2(-2.0, 6.0), Vector2(5.0, 0.0)]
 
 var cfg := {}
@@ -1654,7 +1654,7 @@ func _ayunkan(p, klip: String, arah: Vector3, cb: Callable) -> void:
 	elif klip == "tumit_oper":
 		arah = -arah
 		t += 0.1 * p.facing.angle_to(arah) / PI
-	elif klip != "lempar":
+	elif not klip.begins_with("lempar"):
 		t += 0.1 * p.facing.angle_to(arah) / PI
 	t += p.tunda_kena(klip, t)
 	p.siap = true
@@ -1869,7 +1869,7 @@ func _keeper_hold(gk) -> void:
 	ball.last_team = gk.team
 	gk.hold_t = 0.0
 	if gk.dive_t <= 0.0 and gk.stun <= 0.0:
-		gk.aksi("tangkap")
+		gk.tangkap(ball.global_position.y)
 	gk.move_dir = Vector3.ZERO
 	pass_target = null
 	_last_kicker = null
@@ -2738,7 +2738,9 @@ func do_pass(p, dir: Vector3, kind: String, mate = null, titik := Vector3.INF) -
 		if kind == "oper" and _oper_pantul(p, dir, mate):
 			return
 	var ke: Vector3 = dir if mate == null or titik != Vector3.INF else mate.global_position - p.global_position
-	var klip := "lempar" if ball.in_hands else ("lambung" if kind == "lambung" else "oper")
+	var klip := "lambung" if kind == "lambung" else "oper"
+	if ball.in_hands:      # kawan dekat diberi gelindingan, yang jauh dilempar lewat atas bahu
+		klip = "lempar_atas" if kind == "lambung" or Vector2(ke.x, ke.z).length() > 11.0 and mate != null else "lempar"
 	_last_kick_jenis = kind
 	if klip == "oper" and state == "play" and mate != null and mode == "laga":
 		var g := _gaya_oper(p, ke)
@@ -2961,7 +2963,7 @@ func _lepas_oper(p, dir: Vector3, kind: String, mate, titik := Vector3.INF) -> v
 	if ball.in_hands:
 		ball.in_hands = false
 		p.lapis_lengan = ""
-		from.y = clampf(from.y, 0.12, 0.7)      # dilepas dari telapak yang mengayun rendah
+		from.y = clampf(from.y, 0.12, 2.0 if p.aksi_nama == "lempar_atas" else 0.7)      # gelindingan dilepas dari telapak yang mengayun rendah
 		ball.global_position = from
 	_start_play()
 	catat_laga("oper", p.team)
@@ -3001,7 +3003,7 @@ func _lepas_oper(p, dir: Vector3, kind: String, mate, titik := Vector3.INF) -> v
 		vel = target - from
 		vel.y = 0
 		vel = vel.normalized() * spd * (1.15 if jurus(p.team, "laser") else 1.0)
-		vel.y = 0.35
+		vel.y = 0.35 if from.y < 0.9 else -1.2      # lemparan atas menukik, memantul pendek, lalu menggelinding ke kaki kawan
 	if not dikendali(p):
 		vel = vel.rotated(Vector3.UP, rng.randfn(0.0, 0.012 + 0.05 * (1.0 - mutu(p, "oper"))))
 	else:

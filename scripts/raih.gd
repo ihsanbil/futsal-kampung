@@ -23,6 +23,7 @@ var lepas := false              # bola sudah lewat atau tertepis dalam terbang i
 var _ingat := Vector3.ZERO
 var _ingat_t := 0.0
 var kurang := 0.0               # bola akan lolos sejauh ini (meter): ujung tangan tidak sampai
+var sigap := false              # klip menangkap sedang jalan: lengannya bergerak cepat, jadi tangan tidak boleh tertinggal
 var dekap := false              # bola sudah di tangan
 var dada := Vector3(0, 1.1, 0.33)       # tempat bola saat didekap, dalam ruang pemain
 var tangan := Vector3(-0.2, 0.8, 0.4)   # tempat bola di telapak kanan, dalam ruang pemain
@@ -92,7 +93,8 @@ func _process_modification_with_delta(dt: float) -> void:
 	var kiri := atas.cross(depan)
 	var b := G.affine_inverse() * titik
 	var pusat := bd.origin + atas * 0.1
-	_rengkuh = move_toward(_rengkuh, 1.0 if dekap else 0.0, dt * 6.0)
+	# bola yang masih di atas dada dijepit dua telapak dulu, baru dipeluk sesudah ditarik turun
+	_rengkuh = move_toward(_rengkuh, 1.0 - smoothstep(0.15, 0.5, (b - pusat).dot(atas)) if dekap else 0.0, dt * 6.0)
 	var rk := smoothstep(0.0, 1.0, _rengkuh)
 	terbang_t = maxf(0.0, terbang_t - dt)
 	var melayang := terbang_t > 0.0 and not dekap
@@ -124,8 +126,8 @@ func _process_modification_with_delta(dt: float) -> void:
 	b += bd.basis * _b_sisa
 	var terdekat := minf(sk.get_bone_global_pose(_l[0][0]).origin.distance_to(b), sk.get_bone_global_pose(_l[1][0]).origin.distance_to(b))
 	# terbang itu memang mendadak: tangan harus sampai ke bola. Mendekap dan mengayun lemparan boleh lebih luwes
-	_kaku = 60.0 if terbang_t > 0.0 else 26.0
-	_loncat = 0.5 if terbang_t > 0.0 else LONCAT
+	_kaku = 60.0 if terbang_t > 0.0 else (52.0 if sigap else 26.0)
+	_loncat = 0.5 if terbang_t > 0.0 or sigap else LONCAT
 	# tangkapan di udara: pergelangan baru boleh menekuk sepenuhnya sesudah mendarat
 	var batas := (lerpf(TEKUK_TERBANG, TEKUK, rk) if dekap else TEKUK_TERBANG) if terbang_t > 0.0 else (TEKUK_PELUK if dekap else TEKUK)
 	for i in 2:

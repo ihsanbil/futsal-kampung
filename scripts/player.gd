@@ -44,7 +44,10 @@ const AKSI := {
 	"kontrol": ["kontrol", 1.0, 20.0, 0.14, 0.0], "terbang_ki": ["terbang_ki", 1.0, 26.0, 0.25, 0.0], "terbang_ka": ["terbang_ka", 1.0, 26.0, 0.25, 0.0],
 	"terbang_bawah_ki": ["terbang_bawah_ki", 1.0, 26.0, 0.25, 0.0], "terbang_bawah_ka": ["terbang_bawah_ka", 1.0, 26.0, 0.25, 0.0], "terbang_atas_ki": ["terbang_atas_ki", 1.0, 26.0, 0.25, 0.0], "terbang_atas_ka": ["terbang_atas_ka", 1.0, 26.0, 0.25, 0.0],
 	"terbang_dekat_ki": ["terbang_dekat_ki", 1.0, 26.0, 0.25, 0.0], "terbang_dekat_ka": ["terbang_dekat_ka", 1.0, 26.0, 0.25, 0.0],
-	"tangkap": ["tangkap", 1.0, 24.0, 0.2, 0.3], "lempar": ["lempar", 1.0, 16.0, 0.25, 0.5],
+	"tangkap": ["tangkap", 1.0, 24.0, 0.25, 0.3], "tangkap_bawah": ["tangkap_bawah", 1.0, 24.0, 0.25, 0.55], "tangkap_atas": ["tangkap_atas", 1.0, 24.0, 0.25, 0.5],
+	"blok_kiper_ki": ["blok_kiper_ki", 1.0, 26.0, 0.25, 0.4], "blok_kiper_ka": ["blok_kiper_ka", 1.0, 26.0, 0.25, 0.4], "loncat_siap": ["loncat_siap", 1.0, 20.0, 0.25, 0.0],
+	"tepuk_sarung": ["tepuk_sarung", 1.0, 12.0, 0.35, 0.0], "atur_kawan": ["atur_kawan", 1.0, 12.0, 0.35, 0.0],
+	"lempar": ["lempar", 1.0, 18.0, 0.25, 0.5], "lempar_atas": ["lempar_atas", 1.0, 18.0, 0.25, 0.55],
 	"tinju": ["tinju", 1.0, 12.0, 0.35, 2.0], "kecewa": ["kecewa", 1.0, 7.0, 0.5, 2.6],
 	"tumit_oper": ["tumit_oper", 1.0, 26.0, 0.18, 0.2], "rabona_ki": ["rabona_ki", 1.0, 24.0, 0.2, 0.36], "rabona_ka": ["rabona_ka", 1.0, 24.0, 0.2, 0.36],
 	"buta_ki": ["buta_ki", 1.0, 26.0, 0.18, 0.2], "buta_ka": ["buta_ka", 1.0, 26.0, 0.18, 0.2],
@@ -59,6 +62,9 @@ const AKSI := {
 	"simpan_tas": ["simpan_tas", 1.0, 18.0, 0.22, 0.85], "ganti_baju": ["ganti_baju", 1.0, 18.0, 0.22, 0.8], "angguk": ["angguk", 1.0, 14.0, 0.25, 0.4], "geleng": ["geleng", 1.0, 14.0, 0.25, 0.4],
 	"obrol_a": ["obrol_a", 1.0, 12.0, 0.35, 0.0], "obrol_b": ["obrol_b", 1.0, 12.0, 0.35, 0.0], "obrol_c": ["obrol_c", 1.0, 12.0, 0.35, 0.0],
 }
+
+# gerak kiper selagi menunggu bola: putus begitu ia bergeser
+const SAMBILAN := ["loncat_siap", "tepuk_sarung", "atur_kawan"]
 
 # menendang sambil berlari: [kaki tumpu, detik kena bola, detik sesudahnya sampai langkah lari meneruskan]. Kecuali rabona,
 # kaki tumpunya bisa ditukar: lihat _pilih_kaki()
@@ -137,6 +143,7 @@ const LAJU := 5.3
 const PUTAR_ORANG := 8.0                   # radian per detik
 const PUTAR_NPC := 7.0
 const CENGKERAM := 17.0                    # m/s2, percepatan ke samping saat belok
+const CENGKERAM_ORANG := 25.0              # pemain yang dipegang orang atau membawa bola: tetap gesit
 const HALUS_NIAT := 5.0                   # per detik
 const HALUS_KEJAR := 9.0
 const LAJU_LARI := 7.3
@@ -179,6 +186,8 @@ var _slot := 0
 var _slot_t := [0.0, 0.0]
 var _lapis_w := 0.0
 var _tegang_w := 0.0
+var _aksi_umur := 9.0           # detik sejak aksi terakhir dimulai
+var _kuda_w := 0.0              # kiper berdiri siap: seberapa penuh kuda-kudanya
 var _dust_t := 0.0
 var _vel_lalu := Vector3.ZERO
 var _decit_t := 0.0
@@ -308,7 +317,12 @@ func _build_tree() -> void:
 		_bt.add_node("tangan_kiper", tk)
 		_bt.connect_node("tangan_kiper", 0, badan)
 		_bt.connect_node("tangan_kiper", 1, "siaga")
-		badan = "tangan_kiper"
+		# bola dekat dan kiper berdiri: kuda-kuda lebar di ujung kaki, seluruh badan
+		_bt.add_node("kuda", _klip("kiper_siaga"))
+		_bt.add_node("kuda_kiper", AnimationNodeBlend2.new())
+		_bt.connect_node("kuda_kiper", 0, "tangan_kiper")
+		_bt.connect_node("kuda_kiper", 1, "kuda")
+		badan = "kuda_kiper"
 	var lapis := AnimationNodeBlend2.new()
 	lapis.filter_enabled = true
 	for b in LENGAN:
@@ -364,6 +378,7 @@ func aksi(n: String, lama := -1.0, skala := 1.0) -> void:
 	var kunci: float = lama if lama > 0.0 else float(d[4]) / skala
 	action_t = kunci
 	aksi_nama = n
+	_aksi_umur = 0.0
 	action_salto = {"salto": 1.5, "salto_gol": 1.5, "intersep": 1.25, "jatuh": 1.25, "lutut": 2.4}.get(n, 0.0)
 	_buta_t = 0.45 if n.begins_with("buta") else 0.0
 	# klip berulang (joget, sorak) harus dihentikan sendiri
@@ -689,6 +704,12 @@ func _maju_lintas(dt: float) -> void:
 				game.sentuh_juggling(self)
 		lintas_t = fposmod(lintas_t, 2.7)
 
+## Kiper menangkap bola setinggi y: berlutut menciduk, memeluk di dada, atau melompat menjemputnya di atas kepala.
+func tangkap(y: float) -> void:
+	if aksi_nama.begins_with("tangkap") and action_t > 0.0:
+		return      # sudah menyambut bola ini
+	aksi("tangkap_bawah" if y < 0.42 else ("tangkap_atas" if y > 1.4 else "tangkap"))
+
 ## Jarak yang ditempuh badan sesudah t detik terbang, untuk dive_laju 1: lajunya turun dari 1,4 ke 0,6 selama 0,42 detik.
 static func tempuh(t: float) -> float:
 	return 1.4 * t - 0.952 * t * t
@@ -740,6 +761,10 @@ func _physics_process(dt: float) -> void:
 	if not aksi_nanti.is_empty() and stun <= 0.05:
 		aksi(aksi_nanti[0], aksi_nanti[1], aksi_nanti[2])
 	action_t = maxf(0.0, action_t - dt)
+	_aksi_umur += dt
+	if role == 0 and aksi_nama in SAMBILAN and flat_speed() > 1.1:      # sudah harus melangkah: kakinya kembali ke langkah, tidak meluncur
+		hentikan_aksi()
+		aksi_nama = ""
 	gocek_cool = maxf(0.0, gocek_cool - dt)
 	jurus_cool = maxf(0.0, jurus_cool - dt)
 	rantai_t = maxf(0.0, rantai_t - dt)
@@ -855,8 +880,7 @@ func _physics_process(dt: float) -> void:
 			elif want.length() > 0.12 and stun <= 0.0 and not siap:
 				_niat_arah = want.normalized()
 				var lincah := lerpf(PUTAR_ORANG if _dimainkan else PUTAR_NPC, 6.2, clampf(cur / sprint_speed, 0.0, 1.0))
-				if not bawa and not _dimainkan:
-					lincah = minf(lincah, CENGKERAM / maxf(cur, 1.0))      # makin kencang, makin lebar beloknya
+				lincah = minf(lincah, (CENGKERAM_ORANG if bawa or _dimainkan else CENGKERAM) / maxf(cur, 1.0))      # makin kencang, makin lebar beloknya
 				var diff := _turn_toward(want.normalized(), dt, 2.6 if lintas != "" else lincah)
 				# belok tajam saat kencang: tancap rem dulu, baru meledak ke arah baru
 				if absf(diff) > 1.5 and cur > 3.0:
@@ -869,21 +893,23 @@ func _physics_process(dt: float) -> void:
 			# percepatan mengikuti selisih kecepatan: awal meledak, akhir melandai
 			var maju := target.length() > cur
 			var gas := (15.0 if ledak_t <= 0.0 else 24.0) if maju else 16.0
-			var luwes := 26.0
-			if not _dimainkan and role != 0 and not bawa and stun <= 0.0:
+			var tenaga := 26.0
+			var lepas := not _dimainkan and role != 0 and not bawa and stun <= 0.0
+			if lepas:
 				# berpindah posisi tanpa bola: tenaga secukupnya, badan sempat memindahkan berat. Mengejar bola tetap meledak
 				gas = 11.5 if sprint_now else 8.5
-				luwes = 13.0
+				tenaga = 13.0
 			var a := (target - v) * (6.5 if maju else 7.5)
-			if luwes < 20.0 and hadap == null and cur > 1.5:
+			if hadap == null and cur > 1.5 and stun <= 0.0 and not siap and lintas == "" and role != 0:
 				# lari menikung: laju ke samping badan dibuang kuat-kuat supaya kaki tidak meluncur menyamping,
 				# sedangkan laju ke depan berubah pelan
 				var kr := kiri()
-				a = facing * clampf(a.dot(facing), -gas, gas) + kr * clampf(-v.dot(kr) * 9.0 + (target - v).dot(kr) * 2.0, -CENGKERAM, CENGKERAM)
-				luwes = 20.0
+				var cengkeram := CENGKERAM if lepas else CENGKERAM_ORANG
+				a = facing * clampf(a.dot(facing), -gas, gas) + kr * clampf(-v.dot(kr) * 9.0 + (target - v).dot(kr) * 2.0, -cengkeram, cengkeram)
+				tenaga = maxf(tenaga, 20.0)
 			else:
 				a = a.limit_length(gas)
-			_accel = _accel.lerp(a, 1.0 - exp(-dt * luwes))
+			_accel = _accel.lerp(a, 1.0 - exp(-dt * tenaga))
 			v += _accel * dt
 		_niat = want * spd * kunci
 	if slide_t > 0.0 or terkam_t > 0.0 or lutut_t > 0.0 or dive_t > 0.0 or gocek_t > 0.0:
@@ -1004,9 +1030,10 @@ func _condong(dt: float, a: Vector3) -> void:
 		if luwes:      # menikung sambil lari: badan rebah ke dalam tikungan
 			tx = clampf(a.dot(facing) * 0.012, -0.13, 0.11)
 			tz = clampf(-a.dot(kiri()) * 0.0115, -0.19, 0.19)
-		else:
-			tx = clampf(a.dot(facing) * 0.008, -0.10, 0.09)
-			tz = clampf(-a.dot(kiri()) * 0.007, -0.09, 0.09)
+		else:          # laga: rebah saat menikung dan mengerem dari lari, tetap tegak saat bergeser kecil
+			var lari := smoothstep(2.2, 4.8, Vector2(velocity.x, velocity.z).length()) if role != 0 else 0.0
+			tx = clampf(a.dot(facing) * lerpf(0.008, 0.0105, lari), -0.12, 0.10)
+			tz = clampf(-a.dot(kiri()) * lerpf(0.007, 0.0095, lari), -lerpf(0.09, 0.16, lari), lerpf(0.09, 0.16, lari))
 	var tujuan := Vector2(tx, tz)
 	var sisa := dt
 	while sisa > 0.0:
@@ -1098,6 +1125,8 @@ func _update_anim(dt: float) -> void:
 	_setel(&"parameters/langkah/blend_amount", siklus.w)
 	if role == 0:
 		_setel(&"parameters/tangan_kiper/blend_amount", 0.0 if game.ball.holder == self else snappedf(_tegang_w, 0.02))
+		_kuda_w = move_toward(_kuda_w, 0.0 if game.ball.holder == self else smoothstep(0.7, 0.95, tegang) * (1.0 - smoothstep(0.25, 0.7, s)), dt * 4.0)
+		_setel(&"parameters/kuda_kiper/blend_amount", smoothstep(0.0, 1.0, _kuda_w))
 	_setel(&"parameters/lapis/blend_amount", _lapis_w)
 	if _ulur_t > 0.0:
 		_ulur_t -= dt
@@ -1220,6 +1249,7 @@ func _atur_raih(dt: float) -> void:
 	var pos: Vector3 = b.get_global_transform_interpolated().origin
 	var jongkok := 0.0
 	raih.dekap = b.holder == self and b.in_hands
+	raih.sigap = aksi_nama.begins_with("tangkap") and _aksi_umur < 0.55
 	if raih.dekap:
 		raih.titik = pos
 		raih.kuat = 0.0 if siap else 1.0      # melempar punya klip sendiri
@@ -1242,8 +1272,10 @@ func _atur_raih(dt: float) -> void:
 				raih.kuat = 1.0
 				if Vector2(p.x - global_position.x, p.z - global_position.z).length() < 0.9:
 					jongkok = 1.0 - smoothstep(0.25, 0.95, p.y) - 0.5 * tinggi
-	if dive_t > 0.0 or stun > 0.2:
-		jongkok = 0.0
+	if dive_t > 0.0 or stun > 0.2 or siap or _aksi_umur < 0.7 and (aksi_nama.begins_with("tangkap_") or aksi_nama.begins_with("blok_kiper") or aksi_nama.begins_with("lempar")):
+		jongkok = 0.0      # klipnya sendiri sudah merendah
+	else:
+		jongkok *= 1.0 - 0.45 * _kuda_w
 	lembut.jongkok = lerpf(lembut.jongkok, jongkok, 1.0 - exp(-dt * 16.0))
 
 ## Tempat bola selama dipegang kiper: di dada, atau di telapak kanan selagi mengayun lemparan.

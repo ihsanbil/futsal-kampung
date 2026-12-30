@@ -6,7 +6,7 @@ extends RefCounted
 const Lembut = preload("res://scripts/lembut.gd")
 const Efek = preload("res://scripts/fx.gd")
 const Lapangan = preload("res://scripts/field.gd")
-const JEDA := 1.0 / 30.0
+const JEDA := 1.0 / 60.0         # 60 foto per detik; grafis ringan 30
 const SIMPAN := 6.5
 const SESUDAH := 0.75          # sepanjang ini sesudah bola masuk masih direkam
 
@@ -77,7 +77,7 @@ func _ambil_pose(i: int) -> void:
 
 func rekam(dt: float) -> void:
 	_jam += dt
-	if _gol >= 0.0 and _jam > _gol + SESUDAH or not _foto.is_empty() and _jam < _foto[-1]["t"] + JEDA - 0.002:
+	if _gol >= 0.0 and _jam > _gol + SESUDAH or not _foto.is_empty() and _jam < _foto[-1]["t"] + (JEDA if Settings.quality > 0 else JEDA * 2.0) - 0.002:
 		return
 	var pos := PackedVector3Array()
 	var arah := PackedFloat32Array()

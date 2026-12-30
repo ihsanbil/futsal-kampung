@@ -172,7 +172,7 @@ func _ready() -> void:
 		for q in m.players.size():
 			m.ulangan._ambil_pose(q)
 	var us := (Time.get_ticks_usec() - t0) / 100.0
-	_cek(us < 1500.0, "merekam satu foto %.0f mikrodetik, 30 kali sedetik" % us)
+	_cek(us < 1500.0, "merekam satu foto %.0f mikrodetik, 60 kali sedetik" % us)
 	m._finish()
 	var n: Array = m.nilai_akhir
 	_cek(n.size() == 2 and m.players[n[1]] == aku and n[0][n[1]][1] == 2, "pemain terbaik: " + String(m.players[n[1]].nama))

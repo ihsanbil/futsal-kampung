@@ -7,8 +7,11 @@ const RUTE := [[0.8, Vector3.ZERO, false, false], [2.4, Vector3(1, 0, 0), true, 
 	[9.0, Vector3(1, 0, 0), false, true], [10.2, Vector3(-1, 0, 0), false, true], [11.4, Vector3(0, 0, -1), false, true], [99, Vector3.ZERO, false, false]]
 const GIRING := [[1.2, Vector3.ZERO, false, false], [3.4, Vector3(0.42, 0, 0), false, false], [5.0, Vector3(1, 0, 0), false, false], [5.8, Vector3(0, 0, 1), false, false],
 	[7.2, Vector3(-0.6, 0, 0), false, false], [8.8, Vector3(-1, 0, 0), true, false], [9.6, Vector3(0, 0, -0.6), false, false], [99, Vector3.ZERO, false, false]]
-const SARUNG := [[0.11, 0.11, 0.1, 7.0], [0.3, 1.1, 0.1, 15.0], [0.3, 1.7, 0.2, 15.0], [0.11, 0.2, 1.1, 14.0], [0.3, 1.2, -1.2, 14.0], [0.3, 0.5, 0.0, 18.0]]
+# kiper: [y awal, y tuju, z tuju, laju, jarak penendang, lemparan sesudah tertangkap (meter, 0: tidak)]
+const SARUNG := [[0.11, 0.11, 0.1, 12.0, 9.4, 7.0], [0.3, 1.1, 0.1, 15.0, 9.4, 15.0], [0.11, 2.0, 0.1, 11.0, 9.4, 0.0], [0.11, 0.2, 1.1, 14.0, 9.4, 0.0],
+	[0.3, 1.2, -1.2, 14.0, 9.4, 0.0], [0.3, 1.75, 1.1, 14.0, 9.4, 0.0], [0.11, 0.5, 0.25, 17.0, 4.6, 0.0], [0.11, 0.7, -0.75, 13.0, 9.4, 0.0]]
 var _bola_ke := -1
+var _tendang := false
 func _ready() -> void:
 	var kam := OS.get_environment("KAMERA")
 	var lama := float(OS.get_environment("DETIK"))
@@ -56,15 +59,34 @@ func _ready() -> void:
 					q.visible = false
 					q.global_position = Vector3(5.0 - q.role * 0.5, 0, -9 if q.team == 0 else 9)
 			m.state = "play"
-			var ke := int(t / 2.4)
+			var ke := int(t / 2.6) + int(OS.get_environment("DARI"))
+			var kini := fposmod(t, 2.6)
+			var u: Array = SARUNG[mini(ke, SARUNG.size() - 1)]
+			var pen = m.team_players[1][4]
+			var asal := Vector3(-18.4 + float(u[4]), 0, 0)
 			if ke != _bola_ke and ke < SARUNG.size():
 				_bola_ke = ke
-				var u: Array = SARUNG[ke]
 				gk.taruh(Vector3(-18.4, 0, 0), Vector3(1, 0, 0))
-				m.ball.place(Vector3(-9, 0, 0))
-				m.ball.global_position.y = u[0]
-				var lama_ := 9.4 / float(u[3])
-				m.ball.kick(Vector3(-float(u[3]), (float(u[1]) - float(u[0])) / lama_ + 4.9 * lama_, float(u[2]) / lama_) * 1.08, m.team_players[1][4])
+				m.ball.in_hands = false
+				m.ball.holder = pen
+				_tendang = false
+			if kini < 0.5:      # penendang mengambil ancang: kiper bersiap
+				pen.stun = 0.0
+				pen.global_position = asal + Vector3(0.4, 0, 0)
+				m.ball.global_position = asal + Vector3(0, u[0], 0)
+				m._antre.clear()
+				gk.global_position = Vector3(-18.4, 0, 0)
+				pen.siap = kini > 0.32
+			elif not _tendang:
+				_tendang = true
+				pen.siap = false
+				m.ball.place(asal + Vector3(0, u[0], 0))
+				var lama_ := float(u[4]) / float(u[3])
+				m.ball.kick(Vector3(-float(u[3]), (float(u[1]) - float(u[0])) / lama_ + 4.9 * lama_, float(u[2]) / lama_) * 1.08, pen)
+			elif kini > 1.7 and float(u[5]) > 0.0 and m.ball.holder == gk and not gk.siap:
+				var kawan = m.team_players[0][2]
+				kawan.global_position = Vector3(-18.4 + float(u[5]), 0, -1.5)
+				m.do_pass(gk, Vector3(1, 0, 0), "biasa", kawan)
 			m.cam.global_position = Vector3(-14.6, 1.3, 3.4)
 			m.cam.fov = 38
 			m.cam.look_at(Vector3(-18.0, 0.8, 0))

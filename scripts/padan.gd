@@ -30,6 +30,7 @@ static var _jenis := PackedByteArray()     # tiap potongan: 1 = kuda-kuda bertah
 static var _klip_ke := PackedInt32Array()
 static var _lebar := PackedFloat32Array()    # tiap bingkai: kelebihan bukaan kaki dan tinggi melayangnya sepertiga detik ke depan, meter
 static var _akhir := PackedInt32Array()    # tiap bingkai: bingkai terakhir yang masih boleh diputar dari sini
+static var _santai := PackedInt32Array()   # pasangan awal dan akhir rekaman orang berdiri tenang
 static var _kb0 := PackedVector4Array()    # batas bawah dan atas ciri 0 dan 1 tiap kotak
 static var _ka0 := PackedVector4Array()
 static var _kb1 := PackedVector4Array()
@@ -48,6 +49,8 @@ var _sejak := 0.0
 var _niat := Vector2.ZERO
 var _yaw := 0.0
 var _siaga := false
+var _santai_akhir := -1                   # sedang memutar rekaman berdiri tenang sampai bingkai ini
+var _santai_lalu := -1
 var _selera := PackedFloat32Array()         # beda tiap pemain dan tiap kali berdiri, supaya tidak seragam
 
 static func siapkan(a: Animation) -> void:
@@ -106,6 +109,7 @@ static func siapkan(a: Animation) -> void:
 			_c0[i] = Vector4(900, 900, 900, 900)
 		for i in range(_batas[_klip_ke[buang_[q]]], buang_[q]):
 			_akhir[i] = mini(_akhir[i], buang_[q] - 1)
+	_cari_santai(n)
 	var tinggi := Vector4(INF, INF, INF, INF)
 	for q in range(0, n, KOTAK):
 		var b0 := tinggi
@@ -136,6 +140,40 @@ static func siapkan(a: Animation) -> void:
 			a0 = a0.max(_ka0[i] if _ka0[i].x < 800.0 else _kb0[i])
 		_bb0.append(b0)
 		_ba0.append(a0)
+
+static func _cari_santai(n: int) -> void:
+	var mulai := -1
+	for i in n + 1:
+		var l := _laju[i] if i < n else Vector3(9, 9, 9)
+		var tenang: bool = i < n and Vector2(l.x, l.y).length() < 0.24 and absf(l.z) < 0.55 and _jenis[_klip_ke[i]] == 0 and i < _akhir[i]
+		if tenang and mulai >= 0 and _klip_ke[i] != _klip_ke[mulai]:
+			tenang = false
+		if tenang and mulai < 0:
+			mulai = i
+		elif not tenang and mulai >= 0:
+			if i - mulai >= 75:
+				_santai.append(mulai)
+				_santai.append(i - 1)
+			mulai = -1
+
+## Berdiri: rekaman tenang yang letak kakinya paling dekat dengan yang sekarang, bergantian supaya tidak itu-itu saja.
+func _pilih_santai() -> int:
+	var ini := int(f)
+	var terbaik := INF
+	var hasil := -1
+	var milik := -1
+	for q in range(0, _santai.size(), 2):
+		var malas := randf() * 1.2 + (4.0 if q == _santai_lalu else 0.0)
+		for i in range(_santai[q], _santai[q + 1] - 60, 5):
+			var c := (_c3[i] - _c3[ini]).length_squared() + (_c4[i] - _c4[ini]).length_squared() * 0.3 + malas
+			if c < terbaik:
+				terbaik = c
+				hasil = i
+				milik = q
+	if hasil >= 0:
+		_santai_lalu = milik
+		_santai_akhir = _santai[milik + 1]
+	return hasil
 
 ## Sesudah klip lain (menendang) selesai: langkah lari disambung mulai dari fase ini, bukan dari fase yang diam-diam berjalan di baliknya.
 func sambung(fase_: float) -> void:
@@ -170,15 +208,33 @@ func langkah(dt: float, v: Vector2, niat: Vector2, yaw: float, putar: float, sia
 	f = minf(f, ujung)
 	_tunggu -= dt
 	_sejak += dt
+	# berdiri tenang diputar sampai habis: orang yang menunggu tidak mengganti pose dua kali sedetik
+	var berdiri := s < 0.2 and niat.length() < 0.2 and not siaga and absf(putar) < 0.5 and absf(yaw) < 0.5
+	if berdiri and not segar:
+		if f < _santai_akhir:
+			return false
+		if (habis or laju() < 0.35) and _sejak > SELA:
+			var j := _pilih_santai()
+			if j >= 0:
+				var jauh := absf(j - f) >= 5.0
+				if jauh:
+					f = j
+					_sejak = 0.0
+				_niat = niat.rotated(-hadap)
+				_yaw = yaw + hadap
+				_siaga = false
+				return jauh
+	else:
+		_santai_akhir = -1
 	# dibandingkan di ruang lapangan: badan yang sedang berputar ke arah yang sama bukan niat baru
 	var niat_l := niat.rotated(-hadap)
 	var berubah := niat_l.distance_to(_niat) > 1.4 or absf(angle_difference(yaw + hadap, _yaw)) > 0.6
 	# kaki dan badan berselisih laju, misalnya badan sudah berhenti tetapi kaki masih berlari: segera cari yang cocok
 	var lk := laju()
-	var meleset := (s < 0.4 and lk > 0.8) or (s > 1.0 and absf(s / maxf(0.1, lk * rasio) - 1.0) > 0.45)
+	var meleset := (s < 0.4 and lk > 0.8) or (s < 0.2 and niat.length() < 0.2 and lk > 0.32) or (s > 1.0 and absf(s / maxf(0.1, lk * rasio) - 1.0) > 0.45)
 	if not (habis or segar or _tunggu <= 0.0 or ((berubah or meleset) and _sejak > SELA) or siaga != _siaga):
 		return false
-	_tunggu = (0.28 if s > 0.5 or niat.length() > 0.5 else 0.4) * (1.8 if hemat else 1.0)
+	_tunggu = (0.28 if s > 0.5 or niat.length() > 0.5 else (0.4 if absf(putar) > 0.4 else 1.3)) * (1.8 if hemat else 1.0)
 	_niat = niat_l
 	_yaw = yaw + hadap
 	_siaga = siaga

@@ -18,6 +18,7 @@ var power := [false, false] # powerplay: kiper ikut menyerang jadi pemain kelima
 var _power_cd := [0.0, 0.0] # jeda sesudah powerplay mati, supaya tidak nyala mati berulang
 var _power_cek := 0.0       # AI menilai keadaan powerplay berkala, bukan tiap tick
 var _t := [{}, {}]          # keadaan tiap kiper: tembakan mana yang sedang dibaca
+var _iseng := [6.0, 9.0]    # bola jauh: sekian detik lagi menepuk sarung tangan atau mengatur kawan
 
 func _init(laga) -> void:
 	m = laga
@@ -162,6 +163,10 @@ func _satu(gk, t: int, dt: float) -> void:
 	# lawan sudah mengayun kaki: berhenti dan pasang badan
 	if ball.holder != null and ball.holder.team != t and ball.holder.siap and m.flat_dist(b, Vector3(gx, 0, 0)) < 15.0:
 		gk.move_dir = gk.move_dir * 0.5
+		if not k.get("loncat", false):      # loncatan kecil membuka kaki, tepat saat bola akan ditendang
+			k["loncat"] = true
+			if gk.action_t <= 0.0:
+				gk.aksi("loncat_siap", -1.0, 1.25)
 		gk.face_toward(b)
 		return
 	# bola liar di daerahnya: ambil kalau sampai lebih dulu daripada lawan
@@ -193,6 +198,11 @@ func _satu(gk, t: int, dt: float) -> void:
 	# pulang dengan berlari hanya kalau jauh sekali dari gawangnya dan tidak sedang diincar
 	geser(gk, sasaran, 1.0, m.flat_dist(sasaran, gk.global_position) > (3.5 if (sasaran.x - gk.global_position.x) * s < 0.0 else 1.6))
 	gk.face_toward(b)
+	_iseng[t] -= dt
+	if _iseng[t] <= 0.0:
+		_iseng[t] = randf_range(9.0, 18.0)
+		if m.state == "play" and m.flat_dist(gk.global_position, b) > 17.0 and gk.flat_speed() < 0.5 and gk.action_t <= 0.0:
+			gk.aksi("tepuk_sarung" if randf() < 0.5 else "atur_kawan")
 
 ## Umpan silang lambung ke tiang jauh: lintasannya tidak masuk mulut gawang,
 ## jadi bukan tembakan dan kiper tidak boleh mundur ke garis atau terbang
@@ -311,6 +321,8 @@ func _hadang(gk, t: int, s: float, k: Dictionary, b: Vector3, bv: Vector3, penal
 		_tebak_penalti(gk, t, k, perlu, r.x, r.y)
 		return
 	if k["t"] < k["reaksi"]:
+		if k["t"] > 0.05 and absf(perlu) < 0.9:
+			_pasang_badan(gk, k, b, bv, perlu, r)
 		gk.move_dir = gk.move_dir * 0.8
 		gk.face_toward(b)
 		return
@@ -324,9 +336,10 @@ func _hadang(gk, t: int, s: float, k: Dictionary, b: Vector3, bv: Vector3, penal
 	if absf(perlu) < 0.42:
 		gk.move_dir = Vector3.ZERO
 		gk.face_toward(b)
-		if r.x < 0.16 and not k["terbang"]:
+		if r.x < (0.24 if r.y > 1.4 else 0.17) and not k["terbang"]:      # lompatan menjemput bola tinggi dimulai lebih dini
 			k["terbang"] = true
-			gk.aksi("tangkap")
+			if not _pasang_badan(gk, k, b, bv, perlu, r):
+				gk.tangkap(r.y)
 		return
 	# masih ada waktu untuk melangkah; kalau tidak, terbang
 	if r.x > LAMA_TERBANG:
@@ -337,6 +350,16 @@ func _hadang(gk, t: int, s: float, k: Dictionary, b: Vector3, bv: Vector3, penal
 		var lama: float = k["t"] + r.x
 		var ragu: float = lerpf(0.42, 0.24, _mutu(t)) * smoothstep(12.0, 23.0, bv.length()) * (1.0 - smoothstep(0.75, 1.1, lama)) * smoothstep(0.4, 1.0, absf(r.z))
 		_terbang(gk, k, perlu - signf(perlu) * absf(m.rng.randfn(0.0, ragu)), r.x, r.y)
+
+## Ditembak keras dari dekat: tidak ada waktu menangkap, badan dilebarkan sambil menjatuhkan satu lutut.
+func _pasang_badan(gk, k: Dictionary, b: Vector3, bv: Vector3, perlu: float, r: Vector3) -> bool:
+	if k.get("blok", false):
+		return true
+	if m.flat_dist(gk.global_position, b) + bv.length() * k["t"] > 6.0 or bv.length() < 11.0 or r.y > 1.3:
+		return false
+	k["blok"] = true
+	gk.aksi("blok_kiper_ki" if gk.kiri().z * (perlu if absf(perlu) > 0.05 else randf() - 0.5) > 0.0 else "blok_kiper_ka")
+	return true
 
 func _terbang(gk, k: Dictionary, perlu: float, waktu: float, tinggi: float) -> void:
 	k["terbang"] = true
@@ -384,7 +407,7 @@ func _tebak_penalti(gk, t: int, k: Dictionary, perlu: float, waktu: float, tingg
 	k["tebak"] = sisi
 	if sisi == 0.0:
 		gk.move_dir = Vector3.ZERO
-		gk.aksi("tangkap")
+		gk.tangkap(tinggi)
 		return
 	_terbang(gk, k, sisi * (absf(perlu) if signf(perlu) == sisi else 1.1), waktu, tinggi)
 

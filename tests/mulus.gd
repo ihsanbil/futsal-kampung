@@ -23,7 +23,7 @@ func _ready() -> void:
 	rng.seed = 3
 	m = Match.new({"mode": "laga", "auto": true, "lapangan": "gang", "tim": [Data.tim_laga(Data.tim), Data.tim_laga(Data.lawan(2, 1, rng))]})
 	add_child(m)
-	m.rng.seed = 11
+	m.rng.seed = int(OS.get_environment("BENIH")) if OS.get_environment("BENIH") != "" else 11
 	for p in m.players:
 		var r := Perekam.new()
 		r.tulang = TULANG + ["ball_l", "ball_r"]

@@ -6,7 +6,7 @@ for n in ('muka_a','muka_b','muka_n'): O(n).convert('RGB').save(K+n+'.png',compr
 for n in ('bulu_muka','alis_muka','mata'): O(n).save(K+n+'.png',compress_level=3)
 O('bulu_mata').resize((512,512),Image.LANCZOS).save(K+'bulu_mata.png')
 L=1024;s=lambda x:np.where(x<=.0031308,12.92*x,1.055*np.clip(x,0,1)**(1/2.4)-.055)
-kec=lambda n,m:np.asarray(O(n).convert(m).resize((L,L),Image.LANCZOS)).astype(np.float32)/255
+kec=lambda n,m:np.dstack([np.asarray(x.resize((L,L),Image.LANCZOS)) for x in O(n).convert(m).split()]).astype(np.float32)/255      # per saluran: RGBA sekaligus menghapus warna di bagian yang alfanya nol
 b=kec('bulu_muka','RGBA');a=kec('alis_muka','RGB');o=np.zeros((2*L,2*L,3),np.float32)
 o[:L,:L]=kec('muka_a','RGB');o[:L,L:]=kec('muka_b','RGB');o[L:,:L]=s(b[...,:3]);o[L:,L:]=s(np.dstack([a[...,0],b[...,3],a[...,2]]))
 Image.fromarray((np.clip(o,0,1)*255+.5).astype(np.uint8)).save(K+'jauh.png',compress_level=3)

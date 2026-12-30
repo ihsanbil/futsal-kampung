@@ -15,3 +15,11 @@ vec3 balik(vec3 c) {
 #define lurus4(c) (c)
 #define balik(c) (c)
 #endif
+
+// Peta pori untuk jaring yang punya bentuk campuran (kepala). NORMAL_MAP bawaan mengambil arah samping dari tanda yang ikut dicampur;
+// di titik yang tandanya persis nol arah itu hilang dan segitiganya jadi abu-abu. Di sini arah sampingnya dihitung sendiri.
+vec3 berpori(vec3 n, vec3 t, vec2 g, float dalam) {
+	g = g * 2.0 - 1.0;
+	vec3 b = cross(n, t);
+	return normalize(n + (t * g.x + b * g.y + n * (sqrt(max(0.0, 1.0 - dot(g, g))) - 1.0)) * dalam);
+}

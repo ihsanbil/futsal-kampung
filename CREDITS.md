@@ -41,6 +41,17 @@ Berjalan, berlari, menggiring, mundur, bergeser, berdiri, dan mengerem dipindahk
 The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 Dibaca lewat versi olahan paket dm_control (Google DeepMind). Klip lain dibuat sendiri di `tools/bake_gerakan.gd`.
 
+## Wajah pemain dan warga (`assets/kepala/`, tidak ada di GitHub)
+
+FUTSAL 27 uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere.
+
+Unreal® Engine, Copyright 1998 - 2026, Epic Games, Inc. All rights reserved.
+
+Bentuk, mata, gigi, dan warna kulit wajah berasal dari data karakter MetaHuman (Epic Games), disusun dengan Humanoit (kode MIT, https://github.com/azakhary/humanoit) dan diolah `tools/kepala/`.
+Rambut, alis, kumis, dan bulu mata dibuat sendiri. Berkasnya hanya ikut di dalam game yang sudah jadi, tidak dibagikan terpisah, dan tidak boleh dikeluarkan dari game.
+Komponen Epic Games diberikan apa adanya, tanpa pernyataan, jaminan, syarat, atau tanggung jawab apa pun sejauh dibolehkan hukum.
+Orang yang merakit dari kode di sini tanpa berkas itu mendapat wajah MakeHuman (CC0).
+
 ## Bahan permukaan dan langit (`assets/bahan/`)
 
 Dibuat sendiri oleh `tools/bikin_bahan.py`, tanpa foto atau aset pihak lain.

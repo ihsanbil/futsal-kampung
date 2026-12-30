@@ -95,7 +95,8 @@ void fragment() {
 		c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.92);
 		vec3 b = vec3(floor(ciri.y / 100.0), floor(mod(ciri.y, 100.0) / 10.0), mod(ciri.y, 10.0)) / 9.0;
 		vec3 a = petak(UV, vec2(1.0));
-		float rambut = clamp(max(dot(petak(UV, vec2(0.0, 1.0)), b), max(a.g, a.r + a.b * ciri.z * 0.8)), 0.0, 1.0);
+		vec3 h = petak(UV, vec2(0.0, 1.0)) * b;
+		float rambut = clamp(max(max(h.r, max(h.g, h.b)), max(a.g, a.r + a.b * ciri.z * 0.8)), 0.0, 1.0);
 		c = mix(c, lurus4(aksen[i]).rgb * 0.8, rambut * 0.96);
 		AO = COLOR.r;
 		ROUGHNESS = mix(mix(0.62, 0.40, clamp(COLOR.b * 0.8 + 0.175, 0.0, 1.0)), 0.78, rambut);

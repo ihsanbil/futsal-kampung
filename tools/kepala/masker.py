@@ -58,5 +58,6 @@ CP=np.clip(lapis(cep,60000,13,atas,.86)*np.clip(.45+cep,0,1),0,1)
 TB=np.clip(gores(np.clip(tebal*2.2,0,1)*(1-alis*.4),3000,15,lambda a,b:(np.sign(a-.5)*1.,-.55),2,.3)*1.2+tebal*.5,0,1)
 print('goresan',time.time()-t0)
 def simpan(a,n,mode): Image.fromarray((np.clip(a,0,1)*255).round().astype(np.uint8),mode).save('gambar/'+n+'.png')
+for g in (K,J,C): g[1700:]=0      # daun telinga tidak berbulu
 simpan(np.stack([K,J,C,CP],-1),'bulu_muka','RGBA');np.save('alis.npy',alis.astype(np.float32))
 simpan(np.stack([alis,np.clip(lip,0,1),TB],-1),'alis_muka','RGB')

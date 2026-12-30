@@ -4,7 +4,7 @@ extends "res://scripts/layar/dasar.gd"
 ## Daftar blokir di bagian Keamanan memakai API server yang sama dengan
 ## chat, jadi blokir bisa dibuka lagi dari sini.
 
-const TAB := ["Cara main", "Online", "Keamanan", "Privasi"]
+const TAB := ["Cara main", "Online", "Keamanan", "Privasi", "Kredit"]
 static var _kini := 0
 var _daftar_blokir: VBoxContainer
 
@@ -25,6 +25,7 @@ func isi() -> void:
 		1: _online(isi_v)
 		2: _keamanan(isi_v)
 		3: _privasi(isi_v)
+		4: _kredit(isi_v)
 	petunjuk([["A", "Pilih"], ["LB", "Bagian lain"], ["B", "Kembali"]])
 
 var _kartu_kini: VBoxContainer
@@ -132,3 +133,18 @@ func _privasi(v: VBoxContainer) -> void:
 	_teks(v, "Hapus akun ada di menu Akun. Akun, email, sesi, dan save di server dihapus permanen. Save di perangkat ini tetap ada untuk Mode Offline.")
 	_judul(v, "aturan", "Tentang")
 	_teks(v, "FUTSAL 27 versi %s, buatan HAQ Studio. Dari gang ke arena nasional. Akun sosmed resmi @haqstudioid." % ProjectSettings.get_setting("application/config/version", ""))
+
+## Penyumbang aset dan ketentuan pemakaian. Dua kalimat Unreal Engine ditulis persis seperti yang diminta lisensinya.
+func _kredit(v: VBoxContainer) -> void:
+	_judul(v, "bola", "Pembuat")
+	_teks(v, "FUTSAL 27 dibuat Bilhaqtech, HAQ Studio. Dibangun dengan Godot Engine (MIT).")
+	if not preload("res://scripts/rupa.gd").kepala_baru().is_empty():
+		_judul(v, "teman", "Wajah")
+		_teks(v, "FUTSAL 27 uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere.")
+		_teks(v, "Unreal® Engine, Copyright 1998 - 2026, Epic Games, Inc. All rights reserved.")
+		_teks(v, "Bentuk wajah dari MetaHuman, disusun dengan Humanoit.")
+	_judul(v, "dunia", "Aset dan peta")
+	_teks(v, "Tubuh: MakeHuman (CC0). Barang: NVIDIA SimReady (CC BY 4.0). Kendaraan dan rumah: Asia 3D Assets, Pandhu Wibowo (CC BY 4.0). Gerak: CMU Motion Capture. Peta: kontributor OpenStreetMap (ODbL), Microsoft, Google, lewat Overture Maps. Daftar lengkapnya ada di halaman GitHub game ini.")
+	_judul(v, "aturan", "Ketentuan pemakaian")
+	_teks(v, "Game ini boleh dimainkan gratis. Isinya, termasuk wajah pemain, tidak boleh dikeluarkan atau dipakai di luar game ini.")
+	_teks(v, "Game dan semua komponen pihak lain di dalamnya, termasuk teknologi Epic Games, diberikan apa adanya, tanpa pernyataan, jaminan, atau syarat apa pun, dan tanpa tanggung jawab dari pembuat maupun pemilik komponennya sejauh dibolehkan hukum.")

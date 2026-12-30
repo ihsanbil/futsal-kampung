@@ -50,8 +50,6 @@ void fragment() {
 		c = mix(c, vec3(0.20, 0.006, 0.008), luka * 0.93);
 	}
 	ALBEDO = c;
-	NORMAL_MAP = texture(pori, UV).rgb;
-	NORMAL_MAP_DEPTH = 0.6;
 	float basah = clamp(COLOR.b * 0.8 + keringat * 0.5, 0.0, 1.0);
 	ROUGHNESS = mix(mix(0.66, 0.42, basah), 0.78, max(jb, cukur));
 	SPECULAR = 0.36 - 0.24 * cukur;
@@ -61,6 +59,7 @@ void fragment() {
 	// tepi menangkap cahaya langit, memisahkan badan dari latar
 	float tepi = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	EMISSION = c * tepi * COLOR.r * vec3(0.30, 0.34, 0.40);
+	NORMAL = berpori(NORMAL, TANGENT, texture(pori, UV).rg, 0.6);
 	ALBEDO = balik(ALBEDO);
 	EMISSION = balik(EMISSION);
 }

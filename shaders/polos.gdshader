@@ -8,7 +8,7 @@ uniform sampler2D gambar : source_color, filter_linear_mipmap;
 uniform vec3 warna : source_color = vec3(1.0);
 uniform vec3 aksen : source_color = vec3(1.0);
 uniform int pola = 0;           // sepatu: 0 polos, 1 dua warna, 2 gradasi, 3 belang
-uniform int jenis = 0;          // 0 mata, 1 gigi, 2 sepatu, 3 gigi berwarna titik, 4 mata berdampingan (kiri di separuh kiri gambar)
+uniform int jenis = 0;          // 0 mata, 1 gigi, 2 sepatu, 3 gigi, gusi, dan lidah kepala baru, 4 mata berdampingan (kiri di separuh kiri gambar)
 
 void fragment() {
 	vec3 c = lurus4(texture(gambar, UV)).rgb;
@@ -24,8 +24,12 @@ void fragment() {
 		vec3 r = reflect(-VIEW, NORMAL);
 		EMISSION = vec3(0.85, 0.90, 1.0) * (0.75 * smoothstep(0.955, 0.985, dot(r, normalize(vec3(0.34, 0.34, 0.87)))) + 0.02 * smoothstep(0.0, 0.8, r.y));
 	} else if (jenis == 3) {
-		ALBEDO = lurus(COLOR.rgb) * 0.8;
-		ROUGHNESS = 0.25;
+		// UV.x gelapnya: jauh di dalam mulut cahaya dan pantulan langit tidak sampai
+		ALBEDO = lurus(COLOR.rgb) * 0.95 * UV.x;
+		ROUGHNESS = 0.30;
+		SPECULAR = 0.45 * UV.x;
+		AO = UV.x;
+		AO_LIGHT_AFFECT = 0.7;
 	} else if (jenis == 0) {
 		ALBEDO = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.85) * 0.62;
 		ROUGHNESS = 0.06;

@@ -37,7 +37,8 @@ void fragment() {
 	c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.92);
 	vec4 b = texture(bulu_muka, UV);
 	vec4 a = texture(alis, UV);
-	float rambut = clamp(max(dot(b.rgb, bulu), max(b.a, a.r + a.b * tebal * 0.8)), 0.0, 1.0);
+	vec3 h = b.rgb * bulu;      // yang bertumpuk tidak dijumlah, supaya tidak ada garis gelap di dagu
+	float rambut = clamp(max(max(h.r, max(h.g, h.b)), max(b.a, a.r + a.b * tebal * 0.8)), 0.0, 1.0);
 	c = mix(c, lurus(warna_bulu) * 0.8, rambut * 0.96);
 	float luka = 0.0;
 	if (darah > 0.0) {
@@ -47,8 +48,6 @@ void fragment() {
 		c = mix(c, vec3(0.20, 0.006, 0.008), luka * 0.93);
 	}
 	ALBEDO = c;
-	NORMAL_MAP = texture(pori, UV).rgb;
-	NORMAL_MAP_DEPTH = 0.8;
 	float basah = clamp(COLOR.b * 0.8 + keringat * 0.5, 0.0, 1.0);
 	ROUGHNESS = mix(mix(0.66, 0.42, basah), 0.78, rambut);
 	ROUGHNESS = mix(ROUGHNESS, 0.40, a.g * (1.0 - rambut));
@@ -59,6 +58,7 @@ void fragment() {
 	// tepi menangkap cahaya langit, memisahkan badan dari latar
 	float tepi = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	EMISSION = c * tepi * COLOR.r * vec3(0.30, 0.34, 0.40);
+	NORMAL = berpori(NORMAL, TANGENT, texture(pori, UV).rg, 0.8);
 	ALBEDO = balik(ALBEDO);
 	EMISSION = balik(EMISSION);
 }

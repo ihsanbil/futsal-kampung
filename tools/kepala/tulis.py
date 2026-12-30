@@ -27,10 +27,7 @@ def muka(k): return prim(z[k+'X'],z[k+'N'],z[k+'U'],z[k+'T'],z[k+'C'],z[k+'J'],z
 def mata():
     X=z['mataX'];U=z['mataU'].copy();U[:,0]=(np.clip(U[:,0],0.002,.998)+z['mataS'])/2;U[:,1]=1-U[:,1];J,W=kaku(len(X));G=z['mataG'];return prim(X,z['mataN'],U,z['mataT'],np.ones((len(X),4)),J,W,G,G*0,'Mata baru')
 def gigi():
-    X=z['gigiX'];J,W=kaku(len(X));G=z['gigiG'];Tp=np.fromfile(D+'m_Teeth.pos.bin',np.float32).reshape(-1,3).astype(float);Tc=np.fromfile(D+'m_Teeth.color.bin',np.float32).reshape(-1,3)
-    import kepala_letak as KL;Tp=KL.letak(Tp@KL.MA[:3,:3]+KL.MA[3,:3]);C=np.zeros((len(X),4));C[:,3]=1
-    for i in range(0,len(X),100): C[i:i+100,:3]=Tc[((X[i:i+100,None]-Tp[None,::3])**2).sum(-1).argmin(1)*3]
-    print('warna gigi',C.min(0),C.max(0));C[:,:3]=np.clip(C[:,:3],0,1)**(1/2.2);T=z['gigiT'];return prim(X,z['gigiN'],z['gigiU'],T,C,J,W,G,np.stack([normal(X+g,T)-normal(X,T) for g in G]),'Gigi baru')
+    X=z['gigiX'];J,W=kaku(len(X));G=z['gigiG'];C=np.ones((len(X),4));import gigi as GG;C[:,:3]=np.clip(z['gigiC'],0,1)**(1/2.2);U=np.c_[GG.dalam(z['gigiP'],X,z['gigiN']),np.zeros(len(X))];T=z['gigiT'];return prim(X,z['gigiN'],U,T,C,J,W,G,np.stack([normal(X+g,T)-normal(X,T) for g in G]),'Gigi baru')
 def bulu():
     X=z['buluX'];J,W=kaku(len(X));G=z['buluG'];return prim(X,z['buluN'],np.c_[z['buluU'][:,0],1-z['buluU'][:,1]],z['buluT'],np.c_[(X[:,1]<z['mataX'][:,1].mean()+.0005)*1.,np.zeros((len(X),2)),np.ones(len(X))],J,W,G,G*0,'Bulu mata')
 for nm,p in (('Kepala',[muka('dekat'),mata()]),('Rinci',[gigi(),bulu()]),('KepalaTinggi',[muka('tinggi'),mata()]),('KepalaRapi',[muka('rapi'),mata()]),('KepalaJauh',[muka('jauh'),mata()])): mesh.append(dict(name=nm,primitives=p,extras=dict(targetNames=nama),weights=[0.]*len(nama)))

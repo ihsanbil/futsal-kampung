@@ -62,8 +62,8 @@ nL=len(ms[0][0]);P=np.r_[ms[0][0],ms[1][0]];kep=[i for i in range(71)]
 simpan.update(mataX=P,mataN=np.r_[ms[0][1],ms[1][1]],mataU=np.r_[ms[0][2],ms[1][2]],mataT=np.r_[ms[0][3],ms[1][3]+nL],mataG=np.concatenate([ms[0][4],ms[1][4]],1),mataS=np.r_[np.zeros(nL),np.ones(len(ms[1][0]))])
 # ---- gigi dan gusi
 g0,g1=BAG['gigi'];f=np.fromfile(D+'l_teeth.bin',np.uint32).reshape(-1,3).astype(int);f=f-f.min();P=XX[g0:g1];nn=normal(P,f);U_=np.fromfile(D+'l_toothUV.bin',np.float32).reshape(-1,2)
-print('gigi',f.max(),P.min(0).round(3),P.max(0).round(3),U_.min(0),U_.max(0));o=np.zeros(f.size,np.uint32);r=mo.simplify_with_attributes(o,f.ravel().astype(np.uint32),P.astype(np.float32).copy(),np.c_[nn,U_*2].astype(np.float32),np.full(5,.3,np.float32),target_index_count=2200*3,target_error=1.0);r=r[0] if isinstance(r,tuple) else r
-k,t=kompak(o[:r].reshape(-1,3));simpan.update(gigiX=P[k],gigiN=nn[k],gigiU=U_[k],gigiT=t,gigiG=G[:,g0:g1][:,k]);print('gigi',len(k),len(t))
+print('gigi',f.max(),P.min(0).round(3),P.max(0).round(3),U_.min(0),U_.max(0));import gigi as GG;gc_=GG.warna(P,nn,D);gm=np.clip((gc_[:,0]/np.maximum(gc_[:,1],1e-3)-1.2)/1.2,0,1);o=np.zeros(f.size,np.uint32);r=mo.simplify_with_attributes(o,f.ravel().astype(np.uint32),P.astype(np.float32).copy(),np.c_[nn,gm,gc_[:,0]].astype(np.float32),np.array([.3,.3,.3,3,1.5],np.float32),target_index_count=2600*3,target_error=1.0);r=r[0] if isinstance(r,tuple) else r
+k,t=kompak(o[:r].reshape(-1,3));simpan.update(gigiP=P,gigiC=gc_[k]);simpan.update(gigiX=P[k],gigiN=nn[k],gigiU=U_[k],gigiT=t,gigiG=G[:,g0:g1][:,k]);print('gigi',len(k),len(t))
 # ---- bulu mata: kartu
 b0,b1=BAG['bulu'];P=XX[b0:b1];f=np.fromfile(D+'m_Eyelash_cards.idx.bin',np.uint32).reshape(-1,3).astype(int);U_=np.fromfile(D+'m_Eyelash_cards.uv.bin',np.float32).reshape(-1,2);nn=normal(P,f)
 print('bulu',f.max(),len(f),U_.min(0),U_.max(0));simpan.update(buluX=P,buluN=nn,buluU=U_,buluT=f,buluG=G[:,b0:b1])

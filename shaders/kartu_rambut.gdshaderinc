@@ -18,7 +18,7 @@ void vertex() {
 void fragment() {
 	vec4 g = texture(peta, UV);
 	vec2 px = max(abs(dFdx(UV)), abs(dFdy(UV))) * vec2(textureSize(peta, 0));
-	float a = g.a * (1.0 + 0.55 * clamp(log2(max(max(px.x, px.y), 1.0)), 0.0, 3.0));      // gambar kecil dari jauh tidak boleh menipis
+	float a = IN_SHADOW_PASS ? g.a * 0.8 : g.a * (1.0 + 0.55 * clamp(log2(max(max(px.x, px.y), 1.0)), 0.0, 3.0));      // gambar kecil dari jauh tidak boleh menipis
 	vec3 n = NORMAL;
 	serat = normalize(BINORMAL + n * (g.r - 0.5) * 0.45);
 	vec3 dasar = lurus(warna) * 1.2 + vec3(0.006, 0.0052, 0.005);

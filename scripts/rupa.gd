@@ -429,6 +429,14 @@ static func _pasang_rambut(sk: Skeleton3D, gaya: String, warna: Color) -> void:
 			b.next_pass = null
 		m.set_surface_override_material(0, b)
 		at.add_child(m)
+		var j := MeshInstance3D.new()      # versi jauh: kartunya seperempat; _ganti() menukarnya
+		j.name = "Jauh"
+		j.mesh = kb["rambut " + gaya + "_jauh"]
+		j.transform = m.transform
+		j.extra_cull_margin = 1.0
+		j.layers = 0
+		j.set_surface_override_material(0, _bahan("kartu jauh" + warna.to_html(), KARTU, {"peta": kb["helai"], "warna": warna}))
+		at.add_child(j)
 		return
 	var sumber := RAMBUT_3D.instantiate()
 	var asal := sumber.find_child(gaya, true, false) as MeshInstance3D
@@ -679,6 +687,10 @@ func _ganti(jauh: bool) -> void:
 		_jauh.visible = jauh
 	for m in _bagian:
 		m.layers = 0 if jauh else 1      # bukan visible: kaus kaki dan sepatu memakainya untuk dandanan
+	var rj: MeshInstance3D = _rambut.get_parent().get_node_or_null("Jauh") if is_instance_valid(_rambut) else null
+	if rj != null:
+		rj.layers = 1 if jauh else 0
+		_rambut.layers = 0 if jauh else 1
 
 ## Cetak nomor, nama, tulisan dada, dan logo di kain; w seperti untuk dandani().
 func tulisi(w: Dictionary) -> void:

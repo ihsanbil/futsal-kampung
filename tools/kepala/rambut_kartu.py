@@ -40,7 +40,9 @@ def gambar():
     Image.fromarray((np.clip(o,0,1)*255+.5).astype(np.uint8),'RGBA').save('gambar/helai.png')
 gambar()
 # ---- jalan helai di atas kulit kepala
-K=7
+K=7;HEMAT=False      # HEMAT: versi jauh, kartunya seperempat tapi lebih lebar
+JM=lambda n:int(n*.27) if HEMAT else n
+LB=lambda l:l*(1.75 if HEMAT else 1)
 def tumbuh(u0,comb,Lp,Hf,sk,berat=0.,jatuh=.30):
     n=len(u0);p=C0+u0*(Rf(u0)+.0005)[:,None];jl=[p];ds=Lp/(K-1);d0=None
     for k in range(1,K):
@@ -57,6 +59,7 @@ class Isi:
         a=s.n+np.arange(n*k*2).reshape(n,k,2);f=np.concatenate([np.stack([a[:,:-1,0],a[:,1:,0],a[:,:-1,1]],-1),np.stack([a[:,:-1,1],a[:,1:,0],a[:,1:,1]],-1)]).reshape(-1,3)
         s.P.append(Pk.reshape(-1,3));s.N.append(no.reshape(-1,3));s.V.append(np.stack([uu,vv],-1).reshape(-1,2));s.C.append(c.reshape(-1,4));s.F.append(f);s.n+=n*k*2
     def tudung(s,Hf,rg,nr=9,ns=42,isi_=.62,petak=(0,1,2,3),kasar=0.):      # lapis dasar: selubung dari ubun-ubun sampai garis rambut
+        if HEMAT: nr,ns=(5,20) if petak[0]<7 else (7,26)
         pk=satu(np.array([0,1.,-.34]));e1=satu(np.cross([0,0,1.],pk));e2=np.cross(pk,e1)
         for a in range(ns):
             t=petak[a%len(petak)];baris=[]
@@ -75,10 +78,11 @@ bagi=lambda u:(h(.30,.80,u[...,1]+.18*u[...,2]),h(.05,.65,u[...,2]))      # atas
 V=lambda *a:np.stack(np.broadcast_arrays(*a),-1).astype(float)
 def turun(u): return V(0*u[...,0],-1.,-.30-.4*u[...,2]*0)
 def campur(a,b,w): return a*(1-w[...,None])+b*w[...,None]
-def gaya(nm):
+def gaya(nm,hemat=False):
+    global K,HEMAT;HEMAT=hemat;K=4 if hemat else 7
     rg=np.random.default_rng(abs(hash(nm))%1000 if False else sum(map(ord,nm)));o=Isi();ac=lambda u,s=3,f=7:bising(u,s,f)
     def kartu(n,comb,Lf,Hf,lb,pt=(0,1,2,3,4,5,6),berat=0.,batas=.001,mir=.30,pad=lambda u:1.,buka=.95,jatuh=.30):
-        u=akar(n,rg,batas,pad);n=len(u);ac_=rg.random(n);J=tumbuh(u,comb,Lf(u)*(.80+.36*rg.random(n)),Hf,.66+.44*ac_,berat,jatuh);o.pita(J,lb*(.75+.5*rg.random(n)),rg.choice(pt,n),rg,(.55+.45*ac_)*buka,mir);return J
+        n=JM(n);lb=LB(lb);u=akar(n,rg,batas,pad);n=len(u);ac_=rg.random(n);J=tumbuh(u,comb,Lf(u)*(.80+.36*rg.random(n)),Hf,.66+.44*ac_,berat,jatuh);o.pita(J,lb*(.75+.5*rg.random(n)),rg.choice(pt,n),rg,(.55+.45*ac_)*buka,mir);return J
     tep=lambda u,a=.0,b=.03:h(a,b,Sf(u))
     if nm=='short02':      # pendek bertekstur, ke depan
         Hf=lambda u:.0014+tep(u)*(.0026+.0105*bagi(u)[0]*(1+.30*ac(u,4,8)));Lf=lambda u:.015+.020*bagi(u)[0];cb=lambda u,t:campur(turun(u),V(.35*ac(u),-.1,1.+0*u[...,0]),bagi(u)[0])
@@ -100,19 +104,19 @@ def gaya(nm):
     elif nm=='afro01':
         Hf=lambda u:.006+tep(u,-.002,.030)*(.026+.006*u[...,1]);o.tudung(Hf,rg,nr=12,ns=46,isi_=.86,petak=(7,),kasar=.07)
         for ke,(n,ti) in enumerate(((330,.86),(330,1.0))):
-            cb=lambda u,t:V(ac(u,20+ke,30),ac(u,21+ke,30),ac(u,22+ke,30));u=akar(n,rg,.002);n=len(u);J=tumbuh(u,cb,np.full(n,.026),Hf,ti);J=C0+satu(J-C0)*(Rf(satu(J-C0))+Hf(satu(J-C0))*(ti-.10*np.abs(np.linspace(-1,1,K))**2))[...,None];o.pita(J,np.full(n,.020),np.full(n,7),rg,np.full(n,.62+.35*ke),.5,ikal=True)
+            cb=lambda u,t:V(ac(u,20+ke,30),ac(u,21+ke,30),ac(u,22+ke,30));u=akar(JM(n),rg,.002);n=len(u);J=tumbuh(u,cb,np.full(n,.026),Hf,ti);J=C0+satu(J-C0)*(Rf(satu(J-C0))+Hf(satu(J-C0))*(ti-.10*np.abs(np.linspace(-1,1,K))**2))[...,None];o.pita(J,np.full(n,LB(.020)),np.full(n,7),rg,np.full(n,.62+.35*ke),.5,ikal=True)
     else:      # cepol, kuncir: ditarik ke belakang
         Kn=np.array([0,1.742,-.092]) if nm=='cepol01' else np.array([0,1.722,-.098]);Hf=lambda u:.0014+tep(u,0,.012)*.0050;cb=lambda u,t:satu(Kn-(C0+u*.09))
         Lf=lambda u:np.minimum(np.linalg.norm(Kn-(C0+u*.092),axis=-1)*1.02,.085);o.tudung(Hf,rg,isi_=.7);kartu(410,cb,Lf,Hf,.0130,(0,1,2,3),mir=.08);kartu(60,cb,Lf,lambda u:Hf(u)*1.3,.008,(5,6),mir=.12)
         if nm=='cepol01':
-            n=170;ph=rg.random(n)*2*np.pi;tt=np.arccos(1-2*rg.random(n));pu=Kn+np.array([0,.012,-.016]);ax=satu(np.array([0,.55,-1.]));e1=np.array([1.,0,0]);e2=np.cross(ax,e1);J=[]
+            n=JM(170);ph=rg.random(n)*2*np.pi;tt=np.arccos(1-2*rg.random(n));pu=Kn+np.array([0,.012,-.016]);ax=satu(np.array([0,.55,-1.]));e1=np.array([1.,0,0]);e2=np.cross(ax,e1);J=[]
             for s in np.linspace(0,1,K):
                 a=ph+s*1.25;rr=.0275*(.93+.10*rg.random(n)*0+.05*np.sin(tt*9));J.append(pu+((np.sin(tt)*np.cos(a))[:,None]*e1+(np.sin(tt)*np.sin(a))[:,None]*e2+(np.cos(tt)*.80)[:,None]*ax)*(rr[:,None]))
-            o.pita(np.stack(J,1),np.full(n,.013),rg.choice((0,1,2,3),n),rg,.6+.4*rg.random(n),.12,pu)
+            o.pita(np.stack(J,1),np.full(n,LB(.013)),rg.choice((0,1,2,3),n),rg,.6+.4*rg.random(n),.12,pu)
         else:
-            n=120;a=rg.random(n)*2*np.pi;rr=np.sqrt(rg.random(n));J=[]
+            n=JM(120);a=rg.random(n)*2*np.pi;rr=np.sqrt(rg.random(n));J=[]
             for s in np.linspace(0,1,K): ps=Kn+np.array([0,.010*np.sin(s*3)-.155*s**1.35,-.012-.052*np.sin(np.clip(s*1.55,0,np.pi/2))+.018*s*s]);lb=.004+.017*np.sin(np.pi*np.clip(.12+s*.80,0,1));J.append(ps+np.c_[np.cos(a)*rr*lb,np.zeros(n),np.sin(a)*rr*lb*.8])
-            o.pita(np.stack(J,1),np.full(n,.013),rg.choice((0,1,2,3,4),n),rg,.55+.45*rr,.6,Kn+np.array([0,-.06,-.03]))
+            o.pita(np.stack(J,1),np.full(n,LB(.013)),rg.choice((0,1,2,3,4),n),rg,.55+.45*rr,.6,Kn+np.array([0,-.06,-.03]))
     return o.jadi()
 NAMA=('short01','short02','short03','short04','afro01','sisir01','cepol01','kuncir01')
 if __name__=='__main__':
@@ -123,8 +127,8 @@ if __name__=='__main__':
         if norm: d['normalized']=True
         acc.append(d);return len(acc)-1
     simp={}
-    for nm in NAMA:
-        Pk,N,Vv,Cc,F=gaya(nm);simp[nm]=(Pk,N,Vv,Cc,F);print(nm,len(Pk),'titik',len(F),'segi')
+    for nm in NAMA+tuple(n+'_jauh' for n in NAMA):
+        Pk,N,Vv,Cc,F=gaya(nm.replace('_jauh',''),'_jauh' in nm);simp[nm]=(Pk,N,Vv,Cc,F);print(nm,len(Pk),'titik',len(F),'segi')
         mesh.append(dict(name=nm,primitives=[dict(attributes=dict(POSITION=AA(Pk.astype('f'),'VEC3',True),NORMAL=AA(satu(N).astype('f'),'VEC3'),TEXCOORD_0=AA(Vv.astype('f'),'VEC2'),COLOR_0=AA((np.clip(Cc,0,1)*255+.5).astype('B'),'VEC4',norm=True)),indices=AA(F.ravel().astype('I'),'SCALAR'),material=0)]))
     buf.extend(b'\0'*(-len(buf)%4));J=dict(asset=dict(version='2.0'),scene=0,scenes=[dict(nodes=list(range(len(mesh))))],nodes=[dict(name=m_['name'],mesh=i) for i,m_ in enumerate(mesh)],meshes=mesh,materials=[dict(name='Rambut',pbrMetallicRoughness=dict(metallicFactor=0))],accessors=acc,bufferViews=bv,buffers=[dict(byteLength=len(buf))])
     t=json.dumps(J,separators=(',',':')).encode();t+=b' '*(-len(t)%4);open('rambut.glb','wb').write(struct.pack('<4sII',b'glTF',2,28+len(t)+len(buf))+struct.pack('<I4s',len(t),b'JSON')+t+struct.pack('<I4s',len(buf),b'BIN\0')+bytes(buf));print('rambut.glb',len(buf)//1024,'KB')

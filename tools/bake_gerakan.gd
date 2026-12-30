@@ -205,7 +205,8 @@ func _kerangka(P: Dictionary, fk: bool) -> Dictionary:
 		G["lowerarm_" + s] = Transform3D(lb, lo)
 		var hr: Transform3D = rest["hand_" + s]
 		var hd0 := Vector3(sg, 0, 0)
-		G["hand_" + s] = Transform3D(_frame(d2, pole2) * _frame(hd0, Vector3.BACK).inverse() * hr.basis, ho)
+		var tekuk := Basis(d2.cross(pole2).normalized(), deg_to_rad(float(P.get(s + "_w", 0.0))))      # pergelangan menekuk ke arah kelingking
+		G["hand_" + s] = Transform3D(tekuk * _frame(d2, pole2) * _frame(hd0, Vector3.BACK).inverse() * hr.basis, ho)
 	# kaki
 	for S in ["L", "R"]:
 		var s: String = S.to_lower()
@@ -1836,6 +1837,11 @@ static func _pusing(t: float) -> Dictionary:
 const DUDUK := {"pp": -22.0, "sp": 22.0, "L_h": 84.0, "L_a": 16.0, "L_k": 62.0, "L_f": 6.0, "R_h": 72.0, "R_a": 20.0, "R_k": 34.0, "R_f": 10.0,
 	"l_h": -30.0, "l_a": 26.0, "l_e": 10.0, "r_h": -34.0, "r_a": 30.0, "r_e": 14.0, "hp": 14.0, "air": 0.0}
 
+## Sedotan di bibir: sudut lengannya dicari supaya gelas di genggaman (tas.gd GENGGAM) pas ke mulut.
+static func _minum(t: float) -> Dictionary:
+	var a := 0.5 + 0.5 * cos(TAU * t)
+	return _isi({"sp": 3.0, "hp": 6.0, "r_h": 40.3 - 1.6 * a, "r_a": -5.9 + 1.0 * a, "r_e": 139.7 - 1.2 * a, "r_t": 41.7, "r_w": -24.5, "l_h": 6.0, "l_a": 12.0, "l_e": 26.0})
+
 static func _klip_jelajah() -> Array:
 	var kuda := KUDA
 	return [
@@ -1875,6 +1881,41 @@ static func _klip_jelajah() -> Array:
 			[0.4, {"r_e": 142.0, "r_h": 150.0, "sp": 2.0}],
 			[0.62, {"sw": 8.0, "pw": 4.0, "hw": 0.0, "hp": 14.0, "sp": 16.0, "sr": 0.0, "py": -0.09, "r_h": 62.0, "r_a": 6.0, "r_e": 30.0, "l_h": 12.0, "l_e": 30.0}],
 			[0.95, {"sw": 0.0, "pw": 0.0, "hp": 0.0, "sp": 6.0, "py": -0.05, "r_h": 8.0, "r_a": 14.0, "r_e": 25.0, "r_t": 10.0, "l_h": 8.0, "l_a": 14.0, "l_e": 25.0}]])},
+		# kebalikannya: membungkuk memungut bola, lalu memasukkannya lewat bahu
+		{"nama": "simpan_tas", "durasi": 1.05, "kunci": _kunci([
+			[0.0, {}], [0.26, {"py": -0.24, "pp": 26.0, "sp": 30.0, "hp": 12.0, "sw": 8.0, "R_z": -0.1, "R_p": 18.0, "L_z": 0.14, "r_h": 58.0, "r_a": 4.0, "r_e": 8.0, "l_h": 30.0, "l_a": 16.0, "l_e": 40.0}],
+			[0.46, {"py": -0.09, "pp": 6.0, "sp": 10.0, "hp": 4.0, "sw": -4.0, "r_h": 98.0, "r_a": 16.0, "r_e": 76.0}],
+			[0.68, {"py": -0.04, "pp": 0.0, "sp": 4.0, "sw": -15.0, "pw": -8.0, "hw": -26.0, "r_h": 158.0, "r_a": 34.0, "r_e": 138.0, "r_t": 20.0, "l_h": 26.0, "l_e": 70.0}],
+			[0.78, {"r_e": 143.0, "r_h": 152.0}],
+			[1.05, {"sw": 0.0, "pw": 0.0, "hw": 0.0, "hp": 0.0, "sp": 4.0, "R_z": -0.04, "R_p": 0.0, "L_z": 0.04, "r_h": 8.0, "r_a": 14.0, "r_e": 25.0, "r_t": 10.0, "l_h": 8.0, "l_a": 14.0, "l_e": 25.0}]])},
+		# lapisan lengan: gelas di mulut, boleh sambil berjalan
+		{"nama": "minum", "durasi": 0.9, "ulang": true, "fungsi": _minum},
+		# menarik ujung kaus ke atas, lalu merapikannya
+		{"nama": "ganti_baju", "durasi": 1.0, "kunci": _kunci([
+			[0.0, {}], [0.2, {"py": -0.1, "pp": 6.0, "sp": 18.0, "hp": 18.0, "r_h": 26.0, "r_a": -6.0, "r_e": 74.0, "r_t": 44.0, "l_h": 26.0, "l_a": -6.0, "l_e": 74.0, "l_t": 44.0}],
+			[0.42, {"py": 0.0, "pp": -4.0, "sp": -8.0, "hp": -6.0, "r_h": 142.0, "r_a": 20.0, "r_e": 96.0, "r_t": 20.0, "l_h": 142.0, "l_a": 20.0, "l_e": 96.0, "l_t": 20.0}],
+			[0.62, {"py": -0.05, "pp": 2.0, "sp": 8.0, "hp": 14.0, "r_h": 34.0, "r_a": 10.0, "r_e": 88.0, "r_t": 30.0, "l_h": 34.0, "l_a": 10.0, "l_e": 88.0, "l_t": 30.0}],
+			[0.76, {"r_h": 22.0, "r_e": 70.0, "l_h": 22.0, "l_e": 70.0}],
+			[1.0, {"sp": 3.0, "hp": 0.0, "r_h": 8.0, "r_a": 14.0, "r_e": 25.0, "r_t": 10.0, "l_h": 8.0, "l_a": 14.0, "l_e": 25.0, "l_t": 10.0}]])},
+		{"nama": "angguk", "durasi": 0.9, "kunci": _kunci([
+			[0.0, {}], [0.16, {"hp": 17.0, "sp": 7.0}], [0.32, {"hp": -3.0, "sp": 3.0}], [0.48, {"hp": 13.0, "sp": 6.0}], [0.66, {"hp": 0.0}], [0.9, {"sp": 3.0}]])},
+		{"nama": "geleng", "durasi": 1.0, "kunci": _kunci([
+			[0.0, {}], [0.16, {"hw": 24.0, "hp": 5.0, "sr": 2.0, "r_h": 28.0, "r_a": 22.0, "r_e": 78.0, "r_t": -10.0}], [0.36, {"hw": -24.0, "sr": -2.0, "r_a": 32.0}],
+			[0.56, {"hw": 18.0, "sr": 1.0, "r_a": 20.0}], [0.74, {"hw": -8.0}], [1.0, {"hw": 0.0, "hp": 0.0, "sr": 0.0, "r_h": 8.0, "r_a": 14.0, "r_e": 25.0, "r_t": 10.0}]])},
+		# tangan orang mengobrol: satu telapak menjelaskan, dua telapak terbuka, tangan ke dada lalu ke lawan bicara
+		{"nama": "obrol_a", "durasi": 1.9, "kunci": _kunci([
+			[0.0, {}], [0.3, {"sp": 5.0, "hp": 4.0, "hr": 5.0, "sw": 5.0, "r_h": 36.0, "r_a": 20.0, "r_e": 84.0, "r_t": -24.0}],
+			[0.52, {"r_h": 44.0, "r_e": 62.0, "hp": 9.0}], [0.74, {"r_h": 36.0, "r_e": 80.0, "hp": 2.0, "hr": -3.0}],
+			[0.98, {"r_h": 46.0, "r_a": 30.0, "r_e": 58.0, "hp": 8.0, "sw": -3.0}], [1.3, {"r_h": 34.0, "r_a": 24.0, "r_e": 74.0, "hp": 0.0, "hr": 3.0}],
+			[1.9, {"sp": 3.0, "hr": 0.0, "sw": 0.0, "r_h": 8.0, "r_a": 13.0, "r_e": 24.0, "r_t": 10.0}]])},
+		{"nama": "obrol_b", "durasi": 1.8, "kunci": _kunci([
+			[0.0, {}], [0.34, {"py": -0.02, "sp": 3.0, "hr": -7.0, "hp": -3.0, "r_h": 26.0, "r_a": 34.0, "r_e": 78.0, "r_t": -34.0, "l_h": 26.0, "l_a": 34.0, "l_e": 78.0, "l_t": -34.0}],
+			[0.6, {"r_a": 42.0, "r_e": 68.0, "l_a": 42.0, "l_e": 68.0, "hr": -9.0}], [0.95, {"r_a": 36.0, "l_a": 36.0, "hr": 4.0, "hp": 6.0}],
+			[1.8, {"sp": 3.0, "hr": 0.0, "hp": 0.0, "r_h": 8.0, "r_a": 13.0, "r_e": 24.0, "r_t": 10.0, "l_h": 8.0, "l_a": 13.0, "l_e": 24.0, "l_t": 10.0}]])},
+		{"nama": "obrol_c", "durasi": 1.8, "kunci": _kunci([
+			[0.0, {}], [0.3, {"sp": 5.0, "hp": 6.0, "l_h": 34.0, "l_a": 6.0, "l_e": 116.0, "l_t": 44.0}], [0.6, {"l_h": 32.0, "hp": 2.0}],
+			[0.9, {"sw": 6.0, "hr": 4.0, "l_h": 50.0, "l_a": 16.0, "l_e": 44.0, "l_t": -12.0, "hp": 8.0}], [1.2, {"l_h": 44.0, "l_e": 54.0, "hp": 0.0}],
+			[1.8, {"sp": 3.0, "sw": 0.0, "hr": 0.0, "l_h": 8.0, "l_a": 13.0, "l_e": 24.0, "l_t": 10.0}]])},
 	]
 
 func _klip() -> Array:

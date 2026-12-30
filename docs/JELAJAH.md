@@ -43,12 +43,15 @@ Permintaan pemilik: mulai dari baju paling dasar supaya kemajuannya kelihatan, p
 - **4 bab, 20 lawan.** Gang 27, Antar-RT, Kelurahan, Kecamatan. Lawan makin kuat dan banyak yang syaratnya khusus (menang selisih dua, tidak kebobolan, mulai tertinggal). Kalah dua kali beruntun mundur satu lawan.
 - **16 ujian.** Tiap bab ada empat, diberikan warga: juggling pas irama (Pak Haji Darmo), oper-operan (Dodo), tembak sasaran di tembok (Kang Asep), giring dikejar anak-anak (Bu Tini). Bos bab baru mau main kalau empat-empatnya lulus.
 - **Baju naik tiap bab.** Kaos polos dan sandal, kaos tim, jersey bernomor, jersey lengkap, jersey juara. Dipakai saat jalan dan saat laga.
-- **Tas.** Bola di dalam tas sampai dikeluarkan. Isinya juga baju yang sudah terbuka dan es teh.
+- **Tas** (`scripts/roda_tas.gd`). Bola di dalam tas sampai dikeluarkan. Isinya dipilih lewat roda ala GTA V: tombol TAS ditahan, waktu melambat, arahkan, lepas. Diketuk: rodanya tetap terbuka dan pilihannya tinggal disentuh. Enam pilihan: bola, es teh, gaya (enam gaya, warga di dekatnya menanggapi), perjalanan, baju, dan juggling. Yang dipilih selalu digerakkan badannya: bola dipungut lalu masuk lewat bahu, es diminum dari gelas, kaus ditarik lalu berganti.
 - **Berantem** (`scripts/ribut.gd`). Dua preman menghadang jalan ke lapangan sekali tiap bab. Pukul, tendang, tangkis; tanda kuning ditangkis, merah dihindari. Asal pencet kalah mulai bab 3. Hanya preman yang bisa dilawan, dan yang kalah hanya terduduk pusing. Darah di muka bisa dimatikan dari menu jeda atau Pengaturan.
 
 ## Kendali
 - HP: stik kiri untuk jalan. Tombol kanan empat: lari, bola, tas, dan satu tombol yang berubah menurut keadaan (ngobrol, tantang, hadapi). Saat berantem jadi tiga: pukul, tendang, tangkis.
-- Stik: kiri jalan, R1 lari atau tangkis, silang ngobrol atau tendang, kotak bola atau pukul, segitiga tas, kanan melihat sekitar. Sama dengan kebiasaan di laga.
+- Stik: kiri jalan, R1 lari atau tangkis, silang ngobrol atau tendang, kotak bola atau pukul, L1 atau segitiga roda tas, kanan melihat sekitar. Sama dengan kebiasaan di laga.
+
+- Papan ketik: tahan T atau Tab untuk roda tas, arahkan dengan tetikus atau WASD.
+- Papan obrolan, jeda, judul, gelembung ucapan, tombol, dan koin digerakkan pegas; "Kurangi gerak" di Pengaturan mematikannya. Selama roda terbuka `Engine.time_scale` 0,16, dan wajib kembali 1 saat dijeda, diajak bicara, atau pindah ke laga (dijaga `_uji_roda` di `tests/jelajah.gd`).
 
 ## Teknis
 - Sudah ada: gerakan jalan, joging, lari, sprint, melambai, dan bertolak pinggang (`gerakan.res`); model jauh yang ringan (`jauh.res`); rumah, warung, pos ronda, motor, dan pohon (`field.gd` `_kampung`); cahaya sore dan malam.

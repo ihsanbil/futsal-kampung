@@ -3,14 +3,17 @@ extends "res://scripts/hud.gd"
 ## Kotak alat gambarnya (kaca, lingkaran, ikon, tulisan) memakai yang sudah ada di hud.gd.
 
 const Perjalanan = preload("res://scripts/perjalanan.gd")
+const Roda = preload("res://scripts/roda_tas.gd")
 const LETAK := {"bola": [Vector2(102, 212), 58.0], "bicara": [Vector2(222, 112), 54.0], "lari": [Vector2(88, 84), 50.0], "tas": [Vector2(232, 232), 42.0]}
 const MERAH := Color("e3262e")
 const HIJAU := Color("1b9a45")
 const KUNING := Color("ffc21a")
 const IKON_UJIAN := {"juggling": "bola", "oper": "oper", "tembok": "latihan", "giring": "gocek"}
-const STIK_JALAN := {JOY_BUTTON_A: "bicara", JOY_BUTTON_X: "bola", JOY_BUTTON_RIGHT_SHOULDER: "lari", JOY_BUTTON_Y: "tas"}
-const TUTS_JALAN := {KEY_E: "bicara", KEY_J: "bola", KEY_SHIFT: "lari", KEY_T: "tas", KEY_K: "bicara"}
+const IKON_PILIH := {"lanjut": "chat", "ujian": "main", "es": "es", "dadah": "keluar", "tutup": "kembali", "tantang": "bola", "ribut": "kepal", "mundur": "kembali"}
+const STIK_JALAN := {JOY_BUTTON_A: "bicara", JOY_BUTTON_X: "bola", JOY_BUTTON_RIGHT_SHOULDER: "lari", JOY_BUTTON_Y: "tas", JOY_BUTTON_LEFT_SHOULDER: "tas"}
+const TUTS_JALAN := {KEY_E: "bicara", KEY_J: "bola", KEY_SHIFT: "lari", KEY_T: "tas", KEY_TAB: "tas", KEY_K: "bicara"}
 
+var roda                        # roda_tas.gd
 var angka := 0                  # sentuhan juggling
 var angka_t := 0.0
 var _geser := -1                # jari yang memutar kamera
@@ -26,13 +29,23 @@ var _sentil := ""
 var _sentil_t := 0.0
 var _ketuk_t := 0.0
 var _ucap_akhir := {}           # warga -> ucapannya, tetap tertulis selagi gelembungnya menutup
-var _gelembung := {}            # warga -> seberapa terbuka gelembung ucapannya
+var _gelembung := {}            # warga -> pegas gelembung ucapannya
+var _pg := {}                   # pegas tombol dan angka: nama -> [nilai, laju]
+var _rupa_t := {}               # ikon tombol yang terakhir digambar, supaya pergantiannya terasa
+var _awal := Vector2.ZERO       # tempat jari mulai menahan tombol TAS
+var _koin_tampil := -1.0
+var _maju_tampil := -1          # banyaknya kemajuan perjalanan yang sudah digambar
+var _ketik: Tween = null
+var _teks_papan: Label = null
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	roda = Roda.new()
+	roda.hud = self
+	add_child(roda)
 
 func _exit_tree() -> void:
 	pass
@@ -84,6 +97,21 @@ func rupa_tombol(n: String) -> Array:
 		return ["kepal", "HADAPI", MERAH]
 	return ["chat", "NGOBROL", HIJAU]
 
+## Nilai yang bergerak seperti pegas; tiap nama punya pegasnya sendiri.
+func _ayun(n: String, ke: float, dt: float, kaku := 420.0, redam := 22.0) -> void:
+	var p: Vector2 = _pg.get(n, Vector2(ke, 0.0))
+	var q := ceili(dt / 0.01)
+	for i in q:
+		p = Roda._pegas(p, ke, kaku, redam, dt / q)
+	_pg[n] = p
+
+func _nilai(n: String, bawaan := 0.0) -> float:
+	return (_pg[n] as Vector2).x if _pg.has(n) else bawaan
+
+func _colek(n: String, laju: float) -> void:
+	var p: Vector2 = _pg.get(n, Vector2.ZERO)
+	_pg[n] = Vector2(p.x, laju if not Settings.kurangi_gerak else 0.0)
+
 func pesan(besar_: String, kecil := "") -> void:
 	_judul = besar_
 	_judul_kecil = kecil
@@ -96,6 +124,12 @@ func sentil(t: String) -> void:
 
 func ketuk_benar() -> void:
 	_ketuk_t = 0.25
+	_colek("tekan_bola", 9.0)
+
+func set_angka(n: int) -> void:
+	angka = n
+	angka_t = 1.4
+	_colek("angka", 7.0)
 
 ## Layar menggelap sebentar, lalu cb dipanggil saat gelap penuh.
 func gelap(cb: Callable) -> void:
@@ -107,6 +141,7 @@ func terang() -> void:
 	_hitam_ke = 0.0
 
 func _process(dt: float) -> void:
+	dt = minf(dt / maxf(0.02, Engine.time_scale), 0.1)      # tampilan tidak ikut melambat
 	_clock += dt
 	_judul_t = maxf(0.0, _judul_t - dt)
 	angka_t = maxf(0.0, angka_t - dt)
@@ -122,16 +157,51 @@ func _process(dt: float) -> void:
 		var m := a.length()
 		joy = a / m * clampf((m - 0.18) / 0.78, 0.0, 1.0) if m > 0.18 else Vector2.ZERO
 		var b := Vector2(Input.get_joy_axis(Pad.alat(), JOY_AXIS_RIGHT_X), Input.get_joy_axis(Pad.alat(), JOY_AXIS_RIGHT_Y))
-		if b.length() > 0.2 and not get_tree().paused:
+		if roda.terbuka:
+			var v := a if a.length() > b.length() else b
+			if v.length() > 0.45:
+				roda.arah(v)
+			joy = Vector2.ZERO
+		elif b.length() > 0.2 and not get_tree().paused:
 			game.putar_kamera(Vector2(b.x * 2.6, b.y * 1.4) * dt)
 	elif _joy_touch == -1:
 		var a := Vector2(float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)),
 			float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
 		joy = a.normalized() if a != Vector2.ZERO else Vector2.ZERO
+		if roda.terbuka:
+			roda.arah(joy)
+			joy = Vector2.ZERO
 	for p in game.orang:
 		if p.bicara != "":
 			_ucap_akhir[p] = p.bicara
-		_gelembung[p] = move_toward(float(_gelembung.get(p, 0.0)), 1.0 if p.bicara != "" and p.visible and game.ngobrol == null else 0.0, dt * 5.0)
+		var g: Vector2 = _gelembung.get(p, Vector2.ZERO)
+		if p.bicara != "" and p.visible and game.ngobrol == null:
+			_gelembung[p] = Roda._pegas(g, 1.0, 380.0, 24.0, minf(dt, 0.03))
+		else:
+			_gelembung[p] = Vector2(move_toward(g.x, 0.0, dt * 6.0), 0.0)
+	for n in LETAK:
+		var tampil: bool = _papan == null and ada(n)
+		_ayun("ada_" + n, 1.0 if tampil else 0.0, dt, 460.0, 27.0 if tampil else 42.0)
+		_ayun("tekan_" + n, 1.0 if is_down(n) else 0.0, dt, 700.0, 26.0)
+		if tampil:
+			var ik: String = rupa_tombol(n)[0]
+			if _rupa_t.get(n, ik) != ik:
+				_colek("tekan_" + n, -11.0)
+			_rupa_t[n] = ik
+	_ayun("judul", 1.0 if _judul_t > 0.45 else 0.0, dt, 260.0, 21.0)
+	_ayun("angka", 1.0, dt, 520.0, 20.0)
+	_ayun("koin", 1.0, dt, 480.0, 20.0)
+	_ayun("kartu", 1.0 if _papan == null and game.sikap() == "jalan" else 0.0, dt, 300.0, 26.0)
+	_ayun("maju", 1.0, dt, 360.0, 14.0)
+	if _koin_tampil < 0.0:
+		_koin_tampil = Data.koin
+	if roundi(_koin_tampil) != Data.koin:
+		var tadi := roundi(_koin_tampil)
+		_koin_tampil = lerpf(_koin_tampil, Data.koin, 1.0 - exp(-dt * 7.0))
+		if absf(_koin_tampil - Data.koin) < 0.6:
+			_koin_tampil = Data.koin
+		if tadi != roundi(_koin_tampil) and absf(_nilai("koin", 1.0) - 1.0) < 0.04:
+			_colek("koin", 5.0)
 	queue_redraw()
 
 # ------------------------------------------------------------------ masukan
@@ -142,21 +212,41 @@ func _input(e: InputEvent) -> void:
 		if e.pressed and e.button_index == JOY_BUTTON_START:
 			jeda_ditekan.emit()
 			get_viewport().set_input_as_handled()
-		elif _papan == null and STIK_JALAN.has(e.button_index):
+		elif roda.terbuka and not roda.tahan:
+			if e.pressed and e.button_index in [JOY_BUTTON_A, JOY_BUTTON_Y, JOY_BUTTON_LEFT_SHOULDER]:
+				if roda.pilih >= 0:
+					roda.ambil()
+				elif e.button_index != JOY_BUTTON_A:
+					roda.tutup()
+			elif e.pressed and e.button_index == JOY_BUTTON_B:
+				roda.mundur()
+		elif _papan == null and STIK_JALAN.has(e.button_index) and (not roda.terbuka or not e.pressed):
 			_ubah(STIK_JALAN[e.button_index], e.pressed)
 		return
 	if e is InputEventKey and not e.echo:
 		if e.pressed and e.physical_keycode == KEY_ESCAPE:
 			get_viewport().set_input_as_handled()
-			if _papan != null and _papan.has_meta("mundur"):
+			if roda.terbuka:
+				roda.mundur()
+			elif _papan != null and _papan.has_meta("mundur"):
 				_papan.get_meta("mundur").call()
 			else:
 				jeda_ditekan.emit()
-		elif _papan == null and TUTS_JALAN.has(e.physical_keycode):
+		elif roda.terbuka and not roda.tahan:
+			if e.pressed and e.physical_keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_E, KEY_J, KEY_T, KEY_TAB]:
+				if roda.pilih >= 0:
+					roda.ambil()
+				else:
+					roda.tutup()
+		elif _papan == null and TUTS_JALAN.has(e.physical_keycode) and (not roda.terbuka or not e.pressed):
 			_ubah(TUTS_JALAN[e.physical_keycode], e.pressed)
 		return
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT:
 		_tetikus = e.pressed
+		return
+	if e is InputEventMouseMotion and roda.terbuka:
+		if Settings.pc and _btn_touch.is_empty():
+			roda.tetikus(e.position)
 		return
 	if e is InputEventMouseMotion and _tetikus:
 		game.putar_kamera(e.relative * 0.005)
@@ -169,9 +259,16 @@ func _input(e: InputEvent) -> void:
 				return
 			if _papan != null or get_tree().paused:
 				return
+			if roda.terbuka and Settings.pc and _btn_touch.is_empty():      # tombolnya ditahan di papan ketik, pilihannya diklik
+				roda.tahan = false
+			if roda.terbuka and not roda.tahan:
+				roda.sentuh(e.position, true)
+				_btn_touch[e.index] = "roda"
+				return
 			for n in LETAK:
-				if ada(n) and e.position.distance_to(btn_center(n)) < btn_radius(n) * 1.25:
+				if ada(n) and not roda.terbuka and e.position.distance_to(btn_center(n)) < btn_radius(n) * 1.25:
 					_btn_touch[e.index] = n
+					_awal = e.position
 					_ubah(n, true)
 					return
 			if e.position.x < size.x * 0.48 and _joy_touch == -1:
@@ -188,11 +285,18 @@ func _input(e: InputEvent) -> void:
 				joy = Vector2.ZERO
 			if e.index == _geser:
 				_geser = -1
-			if _btn_touch.has(e.index):
+			if _btn_touch.get(e.index, "") == "roda":
+				_btn_touch.erase(e.index)
+				roda.sentuh(e.position, false)
+			elif _btn_touch.has(e.index):
 				_ubah(_btn_touch[e.index], false)
 				_btn_touch.erase(e.index)
 	elif e is InputEventScreenDrag:
-		if e.index == _geser and _papan == null:
+		if roda.terbuka and _btn_touch.get(e.index, "") == "tas":
+			roda.arah((e.position - _awal) / (74.0 * k()), true)
+		elif roda.terbuka and _btn_touch.get(e.index, "") == "roda":
+			roda.geser(e.position)
+		elif e.index == _geser and _papan == null:
 			game.putar_kamera(e.relative * 0.0052 * 720.0 / maxf(size.y, 1.0))
 		elif e.index == _joy_touch:
 			var r := 100.0 * k()
@@ -212,8 +316,11 @@ func _ubah(n: String, tekan: bool) -> void:
 		aksi_tekan.emit(n)
 	else:
 		aksi_lepas.emit(n, _clock - float(_btn_start.get(n, _clock)))
+		if n == "tas":
+			roda.lepas()
 
 func _lepas_semua() -> void:
+	roda.tutup()
 	for n in LETAK:
 		_ubah(n, false)
 	_btn_touch.clear()
@@ -223,17 +330,38 @@ func _lepas_semua() -> void:
 	joy = Vector2.ZERO
 
 # ------------------------------------------------------------------ papan
-func _tutup_papan() -> void:
-	if _papan != null:
-		_papan.queue_free()
-		_papan = null
+## seketika: papan berikutnya langsung menggantikan, tidak perlu menutup pelan.
+func _tutup_papan(seketika := false) -> void:
+	roda.tutup()
+	if _papan == null:
+		return
+	var p := _papan
+	_papan = null
+	_teks_papan = null
+	p.remove_from_group("lapis")
+	for b in p.find_children("*", "Button", true, false):
+		b.remove_from_group("pilihan")
+		b.disabled = true
+	if seketika or Settings.kurangi_gerak or not is_inside_tree():
+		p.queue_free()
+		return
+	var tw := _gerak(p).set_parallel()
+	tw.tween_property(p, "modulate:a", 0.0, 0.13)
+	tw.tween_property(p, "scale", Vector2(0.95, 0.95), 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(p.queue_free)
+
+## Tween papan berjalan menurut waktu nyata, walau dunianya sedang melambat atau dijeda.
+func _gerak(p: Node) -> Tween:
+	return p.create_tween().set_ignore_time_scale(true)
 
 func dialog(nama: String, teks: String, pil: Array) -> void:
-	_tutup_papan()
+	var lanjutan: bool = _papan != null and String(_papan.get_meta("orang", "")) == nama
+	_tutup_papan(nama != "")
 	if nama == "":
 		return
 	_lepas_semua()
 	var p := PanelContainer.new()
+	p.set_meta("orang", nama)
 	p.add_theme_stylebox_override("panel", _sb(Color(0.07, 0.09, 0.13, 0.90), 16, 22))
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
@@ -242,18 +370,26 @@ func dialog(nama: String, teks: String, pil: Array) -> void:
 	var l := _tulis(teks, 25, Color.WHITE, 600)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size.x = minf(680.0, size.x - 120.0)
-	l.visible_ratio = 0.0
-	create_tween().tween_property(l, "visible_ratio", 1.0, clampf(teks.length() * 0.018, 0.25, 1.4))
+	_teks_papan = l
 	v.add_child(l)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	v.add_child(h)
 	for i in pil.size():
-		h.add_child(_tombol_papan(pil[i][0], i == 0, game.pilih.bind(pil[i][1])))
-	_pasang_papan(p, 0.94)
+		h.add_child(_tombol_papan(pil[i][0], i == 0, game.pilih.bind(pil[i][1]), IKON_PILIH.get(pil[i][1], "")))
+	# papannya bisa diketuk: teksnya langsung penuh
+	p.gui_input.connect(func(e: InputEvent) -> void:
+		if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed and _ketik != null and _ketik.is_running():
+			_ketik.custom_step(10.0))
+	_pasang_papan(p, 0.94, lanjutan)
+	if not Settings.kurangi_gerak:
+		l.visible_ratio = 0.0
+		_ketik = _gerak(p)
+		_ketik.tween_property(l, "visible_ratio", 1.0, clampf(teks.length() * 0.018, 0.25, 1.4))
 
 func papan_jeda(buka: bool) -> void:
-	_tutup_papan()
+	var ulang := _papan != null and buka
+	_tutup_papan(ulang)
 	if not buka:
 		return
 	_lepas_semua()
@@ -267,14 +403,14 @@ func papan_jeda(buka: bool) -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	v.add_child(h)
-	h.add_child(_tombol_papan("Lanjut", true, func() -> void: game.toggle_pause()))
-	h.add_child(_tombol_papan("Ke menu", false, func() -> void: game.pulang()))
+	h.add_child(_tombol_papan("Lanjut", true, func() -> void: game.toggle_pause(), "main"))
+	h.add_child(_tombol_papan("Ke menu", false, func() -> void: game.pulang(), "rumah"))
 	h.add_child(_tombol_papan("Darah: %s" % ("nyala" if Settings.darah else "mati"), false, func() -> void:
 		Settings.darah = not Settings.darah
 		Settings.save_settings()
 		game.set_darah(game.darah_muka)
-		papan_jeda(true)))
-	_pasang_papan(p, 0.5)
+		papan_jeda(true), "mata" if Settings.darah else "mata_tutup"))
+	_pasang_papan(p, 0.5, ulang)
 
 ## Empat bab: yang lewat, yang sedang dijalani, dan yang masih terkunci, dengan bajunya.
 func _daftar_bab() -> Control:
@@ -288,6 +424,7 @@ func _daftar_bab() -> Control:
 		var w := Color.WHITE if kini else (Color("7fdc9a") if lewat else Color(1, 1, 1, 0.42))
 		var a := HBoxContainer.new()
 		a.add_theme_constant_override("separation", 10)
+		a.set_meta("baris", true)
 		a.add_child(UI.icon("cek" if lewat else ("main" if kini else "kunci"), 24, w))
 		a.add_child(_tulis("Bab %d: %s" % [i + 1, Perjalanan.BAB[i]["nama"]], 20, w, 800 if kini else 600))
 		g.add_child(a)
@@ -295,67 +432,8 @@ func _daftar_bab() -> Control:
 		g.add_child(_tulis("Hadiah: %s" % Perjalanan.BAJU[i + 1].to_lower(), 18, w, 600))
 	return g
 
-## Isi tas: bola, baju yang sudah terbuka, dan es teh.
-func papan_tas() -> void:
-	_tutup_papan()
-	_lepas_semua()
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", _sb(Color(0.07, 0.09, 0.13, 0.94), 16, 24))
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
-	p.add_child(v)
-	var kp := HBoxContainer.new()
-	kp.add_theme_constant_override("separation", 12)
-	kp.add_child(UI.icon("tas", 32, UI.KUNYIT))
-	kp.add_child(_tulis("Isi tas", 26, Color.WHITE, 800))
-	v.add_child(kp)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 14)
-	v.add_child(h)
-	h.add_child(_petak_tas("bola", "Bola", "di dalam tas" if game.di_tas else "di luar", "Keluarkan" if game.di_tas else "Simpan", func() -> void:
-		_tutup_papan()
-		if game.di_tas:
-			game.keluarkan_bola()
-		else:
-			game.simpan_bola()))
-	var bj := Perjalanan.baju()
-	h.add_child(_petak_tas("baju", "Baju", Perjalanan.BAJU[bj].to_lower(), "Ganti" if Perjalanan.bab() > 0 else "", func() -> void:
-		Data.jelajah["pakai"] = (bj + 1) % (Perjalanan.bab() + 1)
-		Data.simpan()
-		game.ganti_baju()
-		papan_tas()))
-	var es := int(Data.jelajah.get("es", 0))
-	h.add_child(_petak_tas("es", "Es teh", "%d gelas, tenaga %d%%" % [es, roundi(game.tenaga)], "Minum" if es > 0 and game.tenaga < 100.0 else "", func() -> void:
-		game.minum()
-		papan_tas()))
-	v.add_child(_tombol_papan("Tutup", false, _tutup_papan))
-	_pasang_papan(p, 0.6)
-	p.set_meta("mundur", _tutup_papan)
-
-func _petak_tas(ikon: String, nama: String, isi: String, tombol: String, cb: Callable) -> Control:
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", _sb(Color(1, 1, 1, 0.07), 12, 14))
-	var v := VBoxContainer.new()
-	v.custom_minimum_size = Vector2(200, 206)
-	v.add_theme_constant_override("separation", 6)
-	p.add_child(v)
-	var i: Control = UI.icon(ikon, 58, Color.WHITE)
-	i.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(i)
-	for t in [[nama, 21, Color.WHITE, 800], [isi, 17, Color(1, 1, 1, 0.72), 600]]:
-		var l := _tulis(t[0], t[1], t[2], t[3])
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(l)
-	var s := Control.new()
-	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(s)
-	if tombol != "":
-		var b := _tombol_papan(tombol, true, cb)
-		b.custom_minimum_size = Vector2(0, 50)
-		v.add_child(b)
-	return p
-
-func _pasang_papan(p: Control, bawah: float) -> void:
+## lanjutan: papan yang sama berganti isi, jadi hanya berdenyut kecil.
+func _pasang_papan(p: Control, bawah: float, lanjutan := false) -> void:
 	p.process_mode = Node.PROCESS_MODE_ALWAYS
 	p.add_to_group("lapis")
 	p.set_meta("mundur", func() -> void: game.toggle_pause())
@@ -365,10 +443,30 @@ func _pasang_papan(p: Control, bawah: float) -> void:
 	p.reset_size()
 	var s := p.get_combined_minimum_size()
 	p.position = Vector2((size.x - s.x) * 0.5, (size.y - s.y) * bawah)
-	p.modulate.a = 0.0
-	var tw := p.create_tween().set_parallel()
-	tw.tween_property(p, "modulate:a", 1.0, 0.14)
-	tw.tween_property(p, "position:y", p.position.y, 0.18).from(p.position.y + 18.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	p.pivot_offset = Vector2(s.x * 0.5, s.y * bawah)
+	if Settings.kurangi_gerak:
+		return
+	var tw := _gerak(p).set_parallel()
+	if lanjutan:
+		tw.tween_property(p, "scale", Vector2.ONE, 0.26).from(Vector2(0.975, 0.975)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	else:
+		p.modulate.a = 0.0
+		tw.tween_property(p, "modulate:a", 1.0, 0.12)
+		tw.tween_property(p, "scale", Vector2.ONE, 0.34).from(Vector2(0.86, 0.86)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# isinya menyusul satu per satu: baris daftar dulu, lalu tombolnya
+	var i := 0
+	for b in p.find_children("*", "", true, false):
+		if b is Button or b.has_meta("baris"):
+			b.modulate.a = 0.0
+			b.set_meta("lahir", true)
+			var t := _gerak(b).set_parallel()
+			t.tween_property(b, "modulate:a", 1.0, 0.12).set_delay(0.05 + 0.05 * i)
+			t.tween_method(_membal.bind(b), 0.0, 1.0, 0.34).set_delay(0.05 + 0.05 * i).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			i += 1
+
+func _membal(u: float, b: Control) -> void:
+	b.pivot_offset = b.size * 0.5
+	b.scale = Vector2.ONE * lerpf(0.72, 1.0, u)
 
 func _sb(w: Color, sudut: int, pad: int) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -387,7 +485,7 @@ func _tulis(t: String, sz: int, w: Color, tebal: int) -> Label:
 	l.add_theme_color_override("font_color", w)
 	return l
 
-func _tombol_papan(t: String, utama: bool, cb: Callable) -> Button:
+func _tombol_papan(t: String, utama: bool, cb: Callable, ikon := "") -> Button:
 	var b := Button.new()
 	b.text = t
 	b.focus_mode = Control.FOCUS_NONE
@@ -395,11 +493,21 @@ func _tombol_papan(t: String, utama: bool, cb: Callable) -> Button:
 	b.custom_minimum_size = Vector2(190, 58)
 	b.add_theme_font_override("font", UI.badan(800))
 	b.add_theme_font_size_override("font_size", 21)
-	for s in ["normal", "hover", "pressed", "hover_pressed"]:
-		var w := Color("1b9a45") if utama else Color(1, 1, 1, 0.12)
-		b.add_theme_stylebox_override(s, _sb(w if s == "normal" else w.lightened(0.12), 10, 14))
-	for s in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+	for s in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var w := HIJAU if utama else Color(1, 1, 1, 0.12)
+		var sb := _sb(w if s in ["normal", "disabled"] else w.lightened(0.12), 10, 14)
+		if ikon != "":
+			sb.content_margin_left = 50.0
+			sb.content_margin_right = 20.0
+		b.add_theme_stylebox_override(s, sb)
+	for s in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_disabled_color"]:
 		b.add_theme_color_override(s, Color.WHITE)
+	if ikon != "":
+		var i: Control = UI.icon(ikon, 28, Color.WHITE)
+		i.size = Vector2(28, 28)
+		i.position = Vector2(15, 15)
+		b.add_child(i)
+	UI.kenyal(b)
 	b.pressed.connect(cb)
 	return b
 
@@ -413,7 +521,7 @@ func _draw() -> void:
 		for p in game.orang:
 			if game.sikap() == "ribut":
 				break
-			if float(_gelembung.get(p, 0.0)) > 0.02 or p.visible and p == game.terdekat():
+			if (_gelembung.get(p, Vector2.ZERO) as Vector2).x > 0.02 or p.visible and p == game.terdekat():
 				_ucapan(p, kk)
 			elif p.visible and game.sikap() == "jalan" and _penting(p):
 				_tanda_seru(p, kk)
@@ -424,20 +532,28 @@ func _draw() -> void:
 	for s in [-1.0, 1.0]:
 		draw_rect(Rect2(pr.get_center() + Vector2(s * 7.5 * kk - 3.5 * kk, -11 * kk), Vector2(7, 22) * kk), Color.WHITE)
 	_koin(kk)
-	if game.sikap() == "jalan" and _papan == null:
+	if game.sikap() == "jalan" and _nilai("kartu") > 0.02:
 		_perjalanan(kk)
 	elif game.sikap() == "ujian":
 		_gambar_ujian(kk)
-	if _papan == null:
-		if not Pad.aktif and not Settings.pc:
-			_stik(kk)
-		_tombol3(kk)
+	if _papan == null and not Pad.aktif and not Settings.pc:
+		_stik(kk)
+	_tombol3(kk)
 	if angka_t > 0.0:
-		_tengah("%dx" % angka, Vector2(size.x * 0.5, size.y * 0.24), int(54 * kk), Color(1, 1, 1, clampf(angka_t * 2.0, 0.0, 1.0)))
-	if _judul_t > 0.0:
-		var a := clampf(_judul_t, 0.0, 1.0) * clampf((4.0 - _judul_t) * 3.0, 0.0, 1.0)
-		_text(_judul, Vector2(0, size.y * 0.2), int(46 * kk), Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
-		_text(_judul_kecil, Vector2(0, size.y * 0.2 + 34 * kk), int(21 * kk), Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		var m := _nilai("angka", 1.0)
+		var c := Vector2(size.x * 0.5, size.y * 0.24)
+		draw_set_transform(c, 0.06 * (m - 1.0) * (1.0 if angka % 2 == 0 else -1.0), Vector2.ONE * m)
+		_tengah("%dx" % angka, Vector2.ZERO, int(54 * kk), Color(1, 1, 1, clampf(angka_t * 2.0, 0.0, 1.0)))
+		draw_set_transform(Vector2.ZERO)
+	var u0 := _nilai("judul")
+	if u0 > 0.02 and _judul != "":
+		var a := clampf(u0, 0.0, 1.0)
+		var c := Vector2(size.x * 0.5, size.y * 0.2)
+		draw_set_transform(c, 0.0, Vector2.ONE * lerpf(0.7, 1.0, u0))
+		_text(_judul, Vector2(-size.x * 0.5, 0), int(46 * kk), Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		draw_set_transform(Vector2.ZERO)
+		var a2 := smoothstep(0.55, 1.0, u0)
+		_text(_judul_kecil, c + Vector2(-size.x * 0.5, (34 + 14.0 * (1.0 - a2)) * kk), int(21 * kk), Color(1, 1, 1, a2), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	if _sentil_t > 0.0:
 		var u := 1.0 - _sentil_t / 0.8
 		_tengah(_sentil, Vector2(size.x * 0.5, size.y * (0.36 - 0.05 * u)), int(38 * kk * (1.0 + 0.25 * maxf(0.0, 1.0 - u * 5.0))), Color(1, 0.86, 0.3, clampf(_sentil_t * 4.0, 0.0, 1.0)))
@@ -445,22 +561,24 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, smoothstep(0.0, 1.0, _hitam)))
 
 func _koin(kk: float) -> void:
-	var t := UI.ribuan(Data.koin)
+	var t := UI.ribuan(roundi(_koin_tampil) if _koin_tampil >= 0.0 else Data.koin)
 	var lb := UI.badan(800).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * kk)).x + 54 * kk
 	_kaca(Rect2(18, 18, lb, 42 * kk), 21 * kk)
-	_bulat(Vector2(18 + 22 * kk, 18 + 21 * kk), 12 * kk, UI.KUNYIT)
-	_cincin(Vector2(18 + 22 * kk, 18 + 21 * kk), 8 * kk, Color("a86d00"), 2 * kk)
+	var m := _nilai("koin", 1.0)
+	_bulat(Vector2(18 + 22 * kk, 18 + 21 * kk), 12 * kk * m, KUNING)
+	_cincin(Vector2(18 + 22 * kk, 18 + 21 * kk), 8 * kk * m, Color("a86d00"), 2 * kk)
 	_text(t, Vector2(18 + 41 * kk, 18 + 28 * kk), int(20 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1.0, false)
 
 func _tombol3(kk: float) -> void:
 	for n in LETAK:
-		if not ada(n):
+		var muncul := _nilai("ada_" + n)
+		if muncul < 0.2 or roda.visible and n != "tas" or not _rupa_t.has(n) or not ada(n) and _papan == null and muncul < 0.3:
 			continue
 		var c := btn_center(n)
-		var r := btn_radius(n)
+		var t0 := clampf(_nilai("tekan_" + n), -0.6, 1.3)
+		var r := btn_radius(n) * muncul * (1.0 - 0.09 * t0)
 		var isi := rupa_tombol(n)
-		var tekan := is_down(n)
-		_kaca_bulat(c, r * (0.94 if tekan else 1.0), kk, isi[2], 0.72 if tekan else 0.42)
+		_kaca_bulat(c, r, kk, isi[2], lerpf(0.42, 0.74, clampf(t0, 0.0, 1.0)))
 		_isi_tombol(isi[0], isi[1], c, r, Color.WHITE)
 		if n == "bola" and game.sikap() == "ujian" and game.ujian.jenis == "juggling":
 			# lingkaran menyusut; begitu menempel di tombol, itu saatnya mengetuk
@@ -469,12 +587,17 @@ func _tombol3(kk: float) -> void:
 			if _ketuk_t > 0.0:
 				_cincin(c, r * (1.0 + (0.25 - _ketuk_t) * 2.4), Color(0.4, 1.0, 0.6, _ketuk_t * 4.0), 8.0 * kk)
 		if Pad.aktif:
-			Pad.lambang(self, {"bola": "X", "bicara": "A", "lari": "RB", "tas": "Y"}[n], c + Vector2(-r * 0.78, -r * 0.78), 17.0 * kk)
+			Pad.lambang(self, {"bola": "X", "bicara": "A", "lari": "RB", "tas": "LB"}[n], c + Vector2(-r * 0.78, -r * 0.78), 17.0 * kk)
 
 ## Sudah sampai mana: bab, lima lawan, empat ujian, dan apa yang harus dilakukan sekarang.
 func _perjalanan(kk: float) -> void:
-	var x := 18.0
+	var x := 18.0 - (1.0 - _nilai("kartu")) * 330.0 * kk
 	var y := 18.0 + 52.0 * kk
+	var mj := Perjalanan.bab() * 9 + Perjalanan.laga() + Perjalanan.ujian().size()
+	if _maju_tampil >= 0 and mj != _maju_tampil:
+		_colek("maju", 9.0)
+	_maju_tampil = mj
+	var denyut := clampf(_nilai("maju", 1.0), 0.6, 1.5)
 	var tj := Perjalanan.tujuan()
 	var f := UI.badan(700)
 	var lb := maxf(f.get_string_size(tj, HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * kk)).x + 30 * kk, 250 * kk)
@@ -483,9 +606,9 @@ func _perjalanan(kk: float) -> void:
 	for i in 5:
 		var c := Vector2(x + (24 + i * 24) * kk, y + 51 * kk)
 		var sudah: bool = Perjalanan.tamat() or i < Perjalanan.laga()
-		_bulat(c, (9.0 if i < 4 else 11.0) * kk, Color("3ecf6c") if sudah else Color(1, 1, 1, 0.22))
+		_bulat(c, (9.0 if i < 4 else 11.0) * kk * (denyut if sudah else 1.0), Color("3ecf6c") if sudah else Color(1, 1, 1, 0.22))
 		if not sudah and i == Perjalanan.laga():
-			_cincin(c, (9.0 if i < 4 else 11.0) * kk, KUNING, 2.5 * kk)
+			_cincin(c, (9.0 if i < 4 else 11.0) * kk * (1.0 + 0.1 * sin(_clock * 4.0)), KUNING, 2.5 * kk)
 		if i == 4:
 			Ikon.draw(self, "piala", c, 13 * kk, Color.WHITE)
 	for i in 4:
@@ -568,7 +691,8 @@ func _ucapan(p, kk: float) -> void:
 	var c: Vector2 = game.cam.unproject_position(di)
 	var j: float = di.distance_to(game.cam.global_position)
 	var sk := kk * clampf(7.0 / maxf(j, 1.0), 0.62, 1.12)
-	var a := smoothstep(0.0, 1.0, float(_gelembung.get(p, 0.0)))
+	var pg: float = (_gelembung.get(p, Vector2.ZERO) as Vector2).x
+	var a := clampf(pg * 1.3, 0.0, 1.0)
 	if a > 0.02:
 		var isi: String = _ucap_akhir.get(p, "")
 		var f := UI.badan(700)
@@ -576,13 +700,16 @@ func _ucapan(p, kk: float) -> void:
 		var lb := f.get_string_size(isi, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
 		var kt := Rect2(c.x - lb * 0.5 - 15 * sk, c.y - 44 * sk - 8.0 * a * sk, lb + 30 * sk, 40 * sk)
 		kt.position.x = clampf(kt.position.x, 10.0, size.x - kt.size.x - 10.0)
+		draw_set_transform(c, 0.0, Vector2.ONE * lerpf(0.35, 1.0, pg))      # membal dari ekornya
+		kt.position -= c
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(1, 1, 1, 0.95 * a)
 		sb.set_corner_radius_all(int(20 * sk))
 		sb.shadow_color = Color(0, 0, 0, 0.22 * a)
 		sb.shadow_size = int(5 * sk)
 		draw_style_box(sb, kt)
-		draw_colored_polygon(PackedVector2Array([Vector2(c.x - 8 * sk, kt.end.y - 1), Vector2(c.x + 8 * sk, kt.end.y - 1), Vector2(c.x, kt.end.y + 9 * sk)]), Color(1, 1, 1, 0.95 * a))
+		draw_colored_polygon(PackedVector2Array([Vector2(-8 * sk, kt.end.y - 1), Vector2(8 * sk, kt.end.y - 1), Vector2(0, kt.end.y + 9 * sk)]), Color(1, 1, 1, 0.95 * a))
 		draw_string(f, kt.position + Vector2(15 * sk, 27 * sk), isi, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(UI.TINTA, a))
+		draw_set_transform(Vector2.ZERO)
 	elif p == game.terdekat() and game.sikap() == "jalan":
 		_tengah(p.nama, c + Vector2(0, -10 * sk), int(19 * sk), Color(1, 1, 1, 0.95))

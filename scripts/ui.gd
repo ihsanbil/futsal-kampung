@@ -204,7 +204,26 @@ static func button(t: String, col: Color, size := Vector2(180, 64), font := 24) 
 	b.add_theme_stylebox_override("hover_pressed", tekan)
 	b.add_theme_stylebox_override("disabled", mati)
 	b.pressed.connect(func() -> void: Suara.main("klik", 0.5))
+	kenyal(b)
 	return b
+
+## Tombol mengempis saat ditekan, membal saat dilepas, dan sedikit membesar saat ditunjuk tetikus atau stik.
+static func kenyal(b: BaseButton) -> void:
+	var ke := func(skala: float, lama: float) -> void:
+		if Settings.kurangi_gerak or not b.is_inside_tree() or b.disabled:
+			return
+		if b.has_meta("kenyal") and (b.get_meta("kenyal") as Tween).is_valid():
+			(b.get_meta("kenyal") as Tween).kill()
+		b.pivot_offset = b.size * 0.5
+		var tw := b.create_tween().set_ignore_time_scale(true)
+		tw.tween_property(b, "scale", Vector2.ONE * skala, lama).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		b.set_meta("kenyal", tw)
+	b.button_down.connect(ke.bind(0.94, 0.09))
+	b.button_up.connect(ke.bind(1.0, 0.28))
+	b.mouse_entered.connect(ke.bind(1.03, 0.2))
+	b.mouse_exited.connect(ke.bind(1.0, 0.2))
+	b.focus_entered.connect(ke.bind(1.03, 0.2))
+	b.focus_exited.connect(ke.bind(1.0, 0.2))
 
 ## Isian teks bergaya sama.
 static func isian(e: LineEdit, size := 24) -> void:

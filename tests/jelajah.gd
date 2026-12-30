@@ -171,15 +171,136 @@ func _uji_jalan() -> void:
 	j.tenaga = 40.0
 	j.minum()
 	_cek(j.tenaga == 90.0 and Data.jelajah["es"] == 0, "es teh menambah tenaga")
-	j.hud.papan_tas()
-	await _tunggu(2)
-	_cek(j.hud._papan != null, "tas bisa dibuka")
-	j.hud._tutup_papan()
+	await _uji_roda()
 	_cek(Perjalanan.rapikan({"bab": 9.0, "laga": "x", "ujian": ["oper", "ngawur"], "es": -3}) == {"bab": 4, "ujian": ["oper"], "es": 0}, "simpanan rusak dibersihkan")
 	j.toggle_pause()
 	_cek(get_tree().paused, "jeda")
 	j.toggle_pause()
 	_cek(not get_tree().paused, "lanjut")
+
+## Roda tas: ditahan, diarahkan, dilepas; diketuk lalu disentuh; stik; dan waktunya selalu kembali berjalan biasa.
+func _uji_roda() -> void:
+	var r = j.hud.roda
+	j.hud.size = Vector2(1280, 720)
+	r.size = Vector2(1280, 720)
+	j.me.taruh(Vector3(-56, 0, 7.0), Vector3(1, 0, 0))
+	j.hud.joy = Vector2.ZERO
+	Data.jelajah["es"] = 0
+	var titik := func(i: int) -> Vector2: return r._pusat() + Vector2.from_angle(-PI * 0.5 + i * TAU / r.isi.size()) * 160.0 * j.hud.k()
+	var jari := func(di: Vector2, tekan: bool) -> void:
+		var e := InputEventScreenTouch.new()
+		e.index = 0
+		e.position = di
+		e.pressed = tekan
+		j.hud._input(e)
+	var tombol: Vector2 = j.hud.btn_center("tas")
+	# ditahan lalu digeser ke atas: bola keluar
+	jari.call(tombol, true)
+	await _bingkai(40)
+	_cek(r.terbuka and r.tahan and Engine.time_scale < 0.3, "TAS ditahan: roda terbuka dan waktu melambat (%.2f)" % Engine.time_scale)
+	_cek(r.isi.size() == 6, "enam pilihan di roda")
+	var g := InputEventScreenDrag.new()
+	g.index = 0
+	g.position = tombol + Vector2(4, -90)
+	j.hud._input(g)
+	_cek(r.pilih == 0, "digeser ke atas menunjuk bola")
+	jari.call(tombol + Vector2(4, -90), false)
+	await _tunggu(90)
+	_cek(not r.terbuka and not j.di_tas and j.ball.holder == j.me, "dilepas: bola keluar ke kaki")
+	_cek(Engine.time_scale == 1.0, "waktu berjalan biasa lagi (%.2f)" % Engine.time_scale)
+	# jari kembali ke tengah: batal
+	jari.call(tombol, true)
+	await _bingkai(25)
+	j.hud._input(g)
+	g.position = tombol
+	j.hud._input(g)
+	jari.call(tombol, false)
+	_cek(not r.terbuka and not j.di_tas, "jari kembali ke tengah: tidak jadi")
+	await _tunggu(40)
+	# diketuk: tetap terbuka, lalu pilihannya disentuh
+	jari.call(tombol, true)
+	jari.call(tombol, false)
+	await _bingkai(20)
+	_cek(r.terbuka and not r.tahan, "diketuk: roda tetap terbuka")
+	jari.call(titik.call(1), true)
+	jari.call(titik.call(1), false)
+	_cek(r.terbuka and Data.jelajah["es"] == 0, "es teh habis: tidak terpakai, roda tetap terbuka")
+	jari.call(titik.call(0), true)
+	jari.call(titik.call(0), false)
+	var tinggi := 0.0
+	for i in 80:
+		await get_tree().physics_frame
+		tinggi = maxf(tinggi, j.ball.global_position.y if j.ball.visible else 0.0)
+	_cek(j.di_tas and not j.ball.visible and tinggi > 0.9, "bola dipungut lalu dimasukkan lewat bahu (%.2f m)" % tinggi)
+	# stik: tahan LB, arahkan, lepas; cabang gaya
+	var lb := InputEventJoypadButton.new()
+	lb.button_index = JOY_BUTTON_LEFT_SHOULDER
+	lb.pressed = true
+	j.hud._input(lb)
+	await _bingkai(20)
+	r.arah(Vector2.from_angle(-PI * 0.5 + 2.0 * TAU / 6.0))
+	lb.pressed = false
+	j.hud._input(lb)
+	_cek(r.terbuka and r.cabang == "gaya" and r.isi.size() == 6, "Gaya membuka roda kedua")
+	r.arah(Vector2.from_angle(-PI * 0.5 + 1.0 * TAU / 6.0))
+	var a := InputEventJoypadButton.new()
+	a.button_index = JOY_BUTTON_A
+	a.pressed = true
+	_orang("Rian").taruh(j.me.global_position + Vector3(2.0, 0, 0.6), Vector3(-1, 0, 0))
+	j.hud._input(a)
+	_cek(not r.terbuka and j.me.aksi_nama == "joget", "A memilih joget")
+	var tanggap := false
+	for i in 130:
+		await get_tree().physics_frame
+		tanggap = tanggap or _orang("Rian").bicara != "" and _orang("Rian")._tonton == "joget"
+	_cek(tanggap, "anak di dekatnya menanggapi jogetnya")
+	j.hud.joy = Vector2(0, -1)
+	await _tunggu(30)
+	_cek(j.me.flat_speed() > 1.5, "stik digerakkan: jogetnya berhenti dan ia jalan")
+	j.hud.joy = Vector2.ZERO
+	await _tunggu(30)
+	# baju, juggling, minum
+	Data.jelajah["bab"] = 2
+	j.pakai("baju:4")
+	_cek(j._baju_t < 0.0 and Perjalanan.baju() != 4, "baju yang masih terkunci tidak bisa dipakai")
+	j.pakai("baju:0")
+	await _tunggu(60)
+	_cek(Data.jelajah["pakai"] == 0 and j.me.kit["Polos"] == 1, "baju berganti di tengah gerakan")
+	Data.jelajah["bab"] = 0
+	Data.jelajah.erase("pakai")
+	j.ganti_baju()
+	j.pakai("juggling")
+	await _tunggu(200)
+	_cek(j.me.lintas == "juggling" and j.me.sentuhan > 0, "juggling dari roda: bola dikeluarkan dulu, lalu juggling")
+	j.pakai("juggling")
+	_cek(j.me.lintas == "", "juggling berhenti")
+	Data.jelajah["es"] = 1
+	j.tenaga = 40.0
+	j.pakai("es")
+	await _tunggu(20)
+	_cek(j.tenaga > 85.0 and j._gelas != null and j.me.lapis_lengan == "minum", "minum: gelasnya di tangan")
+	await _tunggu(130)
+	_cek(j._gelas == null and j.me.lapis_lengan == "", "gelasnya disimpan lagi")
+	# dijeda selagi roda terbuka: waktu tidak boleh tertinggal lambat
+	r.game = j
+	r.buka()
+	await _bingkai(30)
+	j.toggle_pause()
+	_cek(get_tree().paused and Engine.time_scale == 1.0 and not r.terbuka, "jeda menutup roda")
+	j.toggle_pause()
+	r.buka()
+	await _bingkai(20)
+	j.bicara_dengan(_orang("Rian"))
+	await _bingkai(3)
+	_cek(not r.terbuka, "diajak bicara menutup roda")
+	j.selesai_bicara()
+	await _tunggu(60)
+	_cek(Engine.time_scale == 1.0, "waktu biasa sesudah semuanya")
+	j.simpan_bola()
+
+func _bingkai(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
 
 ## Menggiring seperti orang: kejar bola yang lepas, dan membelok menjauhi anak yang menghadang.
 func _lewat_mana() -> Vector3:

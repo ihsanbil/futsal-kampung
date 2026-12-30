@@ -55,6 +55,8 @@ const AKSI := {
 	# Jelajah Kampung
 	"jab": ["jab", 1.0, 30.0, 0.12, 0.26], "silang": ["silang", 1.0, 28.0, 0.14, 0.4], "dorong_kaki": ["dorong_kaki", 1.0, 26.0, 0.16, 0.62], "kena": ["kena", 1.0, 30.0, 0.16, 0.34],
 	"tahan": ["tahan", 1.0, 30.0, 0.12, 0.16], "roboh": ["roboh", 1.0, 20.0, 0.05, 1.08], "pusing": ["pusing", 1.0, 20.0, 0.4, 60.0], "ambil_tas": ["ambil_tas", 1.0, 18.0, 0.22, 0.8],
+	"simpan_tas": ["simpan_tas", 1.0, 18.0, 0.22, 0.85], "ganti_baju": ["ganti_baju", 1.0, 18.0, 0.22, 0.8], "angguk": ["angguk", 1.0, 14.0, 0.25, 0.4], "geleng": ["geleng", 1.0, 14.0, 0.25, 0.4],
+	"obrol_a": ["obrol_a", 1.0, 12.0, 0.35, 0.0], "obrol_b": ["obrol_b", 1.0, 12.0, 0.35, 0.0], "obrol_c": ["obrol_c", 1.0, 12.0, 0.35, 0.0],
 }
 
 # menendang sambil berlari: [kaki tumpu, detik kena bola, detik sesudahnya sampai langkah lari meneruskan]. Kecuali rabona,
@@ -912,6 +914,8 @@ func _process(dt: float) -> void:
 func _sikap_tangan() -> Array:
 	if lapis_lengan == "pegang":
 		return ["peluk", "peluk"]
+	if lapis_lengan == "minum":
+		return ["santai", "genggam"]
 	if lapis_lengan == "pesawat":
 		return ["rapat", "rapat"]
 	if lapis_lengan == "minta":

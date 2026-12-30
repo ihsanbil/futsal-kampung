@@ -4,6 +4,8 @@ extends RefCounted
 
 const Tukang = preload("res://scripts/field.gd").Tukang
 
+# gelas menurut tulang telapak kanan; sumbunya mengarah ke mulut saat klip "minum"
+const GENGGAM := Transform3D(Vector3(0.7696, 0.6275, -0.1179), Vector3(-0.5315, 0.5272, -0.6630), Vector3(-0.3539, 0.5729, 0.7393), Vector3(0.0364, 0.1186, -0.0074))
 const RUSUK := 1.13
 
 static var _mesh := {}
@@ -168,3 +170,32 @@ static func _buat(warna: Color, aksen: Color, badan: Mesh) -> ArrayMesh:
 		_pita(st, [Vector3(0, 1.448, zb - 0.055), Vector3(0, 1.487, zb - 0.06), Vector3(0, 1.487, zb - 0.09), Vector3(0, 1.448, zb - 0.10)], 0.05, 0.010)
 		, Color("1b1e24"), 0.8)
 	return me
+
+## Segelas es teh di genggaman kanan: gelas bening, isi cokelat kemerahan, dua es batu, dan sedotan.
+static func gelas() -> Node3D:
+	var g := Node3D.new()
+	var tabung := func(r0: float, r1: float, t: float, w: Color, kasar: float) -> MeshInstance3D:
+		var c := CylinderMesh.new()
+		c.bottom_radius = r0
+		c.top_radius = r1
+		c.height = t
+		c.radial_segments = 20
+		c.rings = 1
+		var m := _bahan(w, kasar)
+		if w.a < 1.0:
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.cull_mode = BaseMaterial3D.CULL_BACK
+		c.material = m
+		var mi := MeshInstance3D.new()
+		mi.mesh = c
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		g.add_child(mi)
+		return mi
+	(tabung.call(0.027, 0.034, 0.088, Color("9c4a16"), 0.25) as Node3D).position.y = -0.008
+	tabung.call(0.031, 0.039, 0.118, Color(0.86, 0.95, 1.0, 0.26), 0.05)
+	# sedotan condong dari dasar gelas ke bibir
+	var dasar := Vector3(0.004, -0.045, 0.014)
+	var bibir := Vector3(-0.003, 0.15, -0.03)
+	(tabung.call(0.0034, 0.0034, dasar.distance_to(bibir), Color("e3262e"), 0.5) as Node3D).transform = Transform3D(Basis(Quaternion(Vector3.UP, (bibir - dasar).normalized())), (dasar + bibir) * 0.5)
+	g.transform = GENGGAM
+	return g

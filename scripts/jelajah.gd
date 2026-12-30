@@ -25,6 +25,7 @@ const Warga = preload("res://scripts/warga.gd")
 
 const JAUH_KAMERA := 3.7
 const TINGGI_KAMERA := 1.55
+const LAMBAT := 0.16            # laju waktu selagi memilih di roda tas
 const HADANG_X := -37.4         # lewat dari sini preman menghadang
 
 # ---- yang dibaca player.gd dan ball.gd
@@ -55,7 +56,18 @@ var tenaga := 100.0             # untuk berantem; pulih sendiri pelan-pelan, ata
 var darah_muka := 0.0
 var guncang := 0.0              # goyangan kamera saat pukulan masuk
 var beku := 0.0                 # gambar tertahan sekejap saat pukulan masuk
+var _telapak := Vector3.ZERO
 var _ambil_t := -1.0
+var lambat := 1.0               # laju waktu selagi roda tas terbuka
+var _simpan_t := -1.0           # sedang memasukkan bola ke tas
+var _simpan_dari := Vector3.ZERO
+var _minum_t := 0.0
+var _gelas: Node3D = null
+var _baju_t := -1.0             # tangan sedang menarik kaus; bajunya berganti di tengah gerakan
+var _gaya_t := 0.0              # sedang bergaya: berdiri di tempat sampai selesai atau stik digerakkan
+var _sorot_asal := 0.0
+var _sorot_t := 0.0             # kamera pindah ke depan supaya gayanya terlihat
+var _juggling_t := 0.0          # menunggu bola sampai di kaki, lalu juggling
 var _paksa = null               # disuruh mundur: berjalan sendiri ke titik ini
 var _paksa_t := 0.0
 var _teks := ""
@@ -152,20 +164,31 @@ func set_darah(n: float) -> void:
 # ------------------------------------------------------------------ tas
 func simpan_bola() -> void:
 	di_tas = true
+	_simpan_t = -1.0
 	ball.holder = null
 	ball.visible = false
 	ball.freeze = true
 	ball.collision_layer = 0
 	ball.place(me.global_position + Vector3(0, 0.12, 0))
 
+## Titik bola waktu dipegang: menempel di telapak kanan, bukan menembusnya.
 func _tangan() -> Vector3:
 	var sk: Skeleton3D = me.model.find_children("*", "Skeleton3D", true, false)[0]
-	return sk.global_transform * sk.get_bone_global_pose(sk.find_bone("hand_r")).origin + me.facing * 0.12
+	if _telapak == Vector3.ZERO:
+		var h := sk.get_bone_global_rest(sk.find_bone("hand_r")).affine_inverse()
+		var t := func(n: String) -> Vector3: return h * sk.get_bone_global_rest(sk.find_bone(n)).origin
+		var jari: Vector3 = t.call("middle_01_r")
+		var luar := ((t.call("index_01_r") as Vector3) - (t.call("pinky_01_r") as Vector3)).cross(jari).normalized()
+		if luar.dot((t.call("thumb_02_r") as Vector3) - jari) < 0.0:
+			luar = -luar
+		_telapak = jari * 0.85 + luar * 0.125
+	return sk.global_transform * (sk.get_bone_global_pose(sk.find_bone("hand_r")) * _telapak)
 
 func keluarkan_bola(langsung := false) -> void:
 	if langsung:
 		_ambil_t = -1.0
-		if di_tas:
+		if di_tas or _simpan_t >= 0.0:
+			_simpan_t = -1.0
 			di_tas = false
 			ball.visible = true
 			ball.freeze = false
@@ -174,12 +197,143 @@ func keluarkan_bola(langsung := false) -> void:
 		ball.holder = me
 		ball.last_touch = me
 	elif di_tas and _ambil_t < 0.0:
+		_taruh_gelas()
 		_ambil_t = 0.6
 		me.aksi("ambil_tas")
+
+## Memungut bola lalu memasukkannya lewat bahu. Yang jauh langsung dianggap sudah di tas.
+func masukkan_bola() -> void:
+	if di_tas or _simpan_t >= 0.0:
+		return
+	_taruh_gelas()
+	if me.lintas != "":
+		me.selesai_juggling()
+	if flat_dist(me.global_position, ball.global_position) > 2.2:
+		simpan_bola()
+		return
+	_simpan_t = 0.0
+	_simpan_dari = ball.global_position
+	ball.holder = null
+	ball.freeze = true
+	ball.collision_layer = 0
+	me.aksi("simpan_tas")
+
+func boleh_tas() -> bool:
+	return laga == null and ngobrol == null and sikap() == "jalan" and not get_tree().paused and hud._hitam_ke <= 0.0
+
+## Pilihan dari roda tas.
+func pakai(apa: String) -> void:
+	var b := apa.split(":")
+	match b[0]:
+		"bola":
+			if di_tas:
+				keluarkan_bola()
+			else:
+				masukkan_bola()
+		"es":
+			minum()
+		"jalan":
+			toggle_pause()
+		"juggling":
+			if me.lintas != "":
+				me.selesai_juggling()
+				return
+			_juggling_t = 4.0
+			if di_tas:
+				keluarkan_bola()
+			elif ball.holder != me:
+				keluarkan_bola(true)
+		"gaya":
+			bergaya(b[1])
+		"baju":
+			var i := int(b[1])
+			if i <= Perjalanan.bab() and i != Perjalanan.baju():
+				Data.jelajah["pakai"] = i
+				Data.simpan()
+				_taruh_gelas()
+				_baju_t = 0.42
+				me.aksi("ganti_baju")
+				_sorot(2.2)
+
+## Kamera sebentar pindah ke depan, lalu kembali ke tempatnya semula.
+func _sorot(lama: float) -> void:
+	if _sorot_t <= 0.0:
+		_sorot_asal = _putar
+	_sorot_t = lama + 0.6
+
+## Joget, salto, dan lainnya; yang melihat ikut menanggapi.
+func bergaya(klip: String) -> void:
+	_taruh_gelas()
+	if me.lintas != "":
+		me.selesai_juggling()
+	me.aksi(klip)
+	_gaya_t = me.action_t
+	_sorot(minf(_gaya_t, 3.0))
+	for p in orang:
+		if p.visible and flat_dist(p.global_position, me.global_position) < 8.0:
+			p.tonton(klip)
+
+func henti_gaya() -> void:
+	_juggling_t = 0.0
+	_sorot_t = 0.0
+	if _gaya_t > 0.0:
+		_gaya_t = 0.0
+		me.hentikan_aksi()
+	_taruh_gelas()
+	if _simpan_t >= 0.0:
+		simpan_bola()
+	if _baju_t >= 0.0:
+		_baju_t = -1.0
+		ganti_baju()
+
+func _taruh_gelas() -> void:
+	_minum_t = 0.0
+	if _gelas != null:
+		_gelas.queue_free()
+		_gelas = null
+		me.lapis_lengan = ""
+
+func _pegang_gelas() -> void:
+	if _gelas != null:
+		return
+	var sk: Skeleton3D = me.model.find_children("*", "Skeleton3D", true, false)[0]
+	_gelas = BoneAttachment3D.new()
+	_gelas.bone_name = "hand_r"
+	sk.add_child(_gelas)
+	_gelas.add_child(Tas.gelas())
+
+func _gerak_tas(dt: float) -> void:
+	if _minum_t > 0.0:
+		_minum_t -= dt
+		me.lapis_lengan = "minum"
+		if _minum_t <= 0.0:
+			_taruh_gelas()
+	if _baju_t >= 0.0:
+		_baju_t -= dt
+		if _baju_t < 0.0:
+			ganti_baju()
+	if _gaya_t > 0.0:
+		_gaya_t -= dt
+		if hud.joy.length() > 0.35 and me.action_salto <= 0.0:
+			_gaya_t = 0.0
+			me.hentikan_aksi()
+	if _simpan_t >= 0.0:
+		_simpan_t += dt
+		var t := _simpan_dari.lerp(_tangan(), smoothstep(0.08, 0.27, _simpan_t))
+		ball.global_position = t.lerp(me.global_position - me.facing * 0.27 + Vector3(0, 1.36, 0), smoothstep(0.6, 0.84, _simpan_t))      # lewat bahu, turun ke mulut tas
+		if _simpan_t > 0.84:
+			simpan_bola()
+	if _juggling_t > 0.0:
+		_juggling_t -= dt
+		if ball.holder == me and me.lintas == "" and not me.siap and me.flat_speed() < 1.0:
+			_juggling_t = 0.0
+			me.mulai_juggling()
 
 func minum() -> void:
 	var n := int(Data.jelajah.get("es", 0))
 	if n > 0 and tenaga < 100.0:
+		_minum_t = 1.9
+		_pegang_gelas()
 		Data.jelajah["es"] = n - 1
 		tenaga = minf(100.0, tenaga + 50.0)
 		set_darah(minf(darah_muka, 1.0 - tenaga / 100.0))
@@ -305,8 +459,7 @@ func sentuh_juggling(_p) -> void:
 		ujian.sentuh()
 	Suara.main("sentuh", 0.7, _r.randf_range(0.95, 1.08), ball.global_position)
 	if me.sentuhan >= 5 and ujian == null:
-		hud.angka = me.sentuhan
-		hud.angka_t = 1.4
+		hud.set_angka(me.sentuhan)
 
 func flat_dist(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
@@ -318,6 +471,7 @@ func _physics_process(dt: float) -> void:
 	waktu += dt
 	_sapa_global = maxf(0.0, _sapa_global - dt)
 	_jeda_ambil = maxf(0.0, _jeda_ambil - dt)
+	_gerak_tas(dt)
 	_aku(dt)
 	_atur_pengejar()
 	for p in orang:
@@ -342,7 +496,7 @@ func _physics_process(dt: float) -> void:
 		_panggil_bola()
 
 func _aku(dt: float) -> void:
-	var diam: bool = ngobrol != null or ujian != null and (ujian.jenis == "juggling" or ujian.membidik())
+	var diam: bool = ngobrol != null or _simpan_t >= 0.0 and _simpan_t < 0.55 or _gaya_t > 0.0 or _baju_t >= 0.0 or _juggling_t > 0.0 or ujian != null and (ujian.jenis == "juggling" or ujian.membidik())
 	var v: Vector2 = Vector2.ZERO if diam else hud.joy
 	var maju := Vector3(-sin(_putar), 0, -cos(_putar))
 	var kanan := Vector3(-maju.z, 0, maju.x)
@@ -394,6 +548,8 @@ func _aku(dt: float) -> void:
 	elif ujian != null and ujian.membidik():
 		me.hadap = ujian.titik_bidik()
 		me.tatap = ujian.titik_bidik()
+	elif _minum_t > 0.0:
+		me.tatap = me.global_position + me.facing * 9.0 + Vector3(0, 1.5, 0)
 	else:
 		me.tatap = null
 		if ujian != null:
@@ -403,7 +559,7 @@ func _aku(dt: float) -> void:
 			me.tatap = t.kepala() if t != null else me.global_position + me.facing * 8.0 + Vector3(0, 1.4, 0)
 	# mengambil bola yang lewat di kaki
 	var j := flat_dist(me.global_position, ball.global_position)
-	if di_tas:
+	if di_tas or _simpan_t >= 0.0:
 		return
 	if ball.holder == null and _jeda_ambil <= 0.0 and me.kick_cool <= 0.0 and j < 0.8 and ball.global_position.y < 0.9 and ball.linear_velocity.length() < 13.0 and ngobrol == null:
 		ball.holder = me
@@ -424,7 +580,7 @@ func _aku(dt: float) -> void:
 
 func _atur_pengejar() -> void:
 	pengejar = null
-	if ball.holder != null or di_tas or ujian != null and ujian.jenis != "oper":
+	if ball.holder != null or di_tas or _simpan_t >= 0.0 or ujian != null and ujian.jenis != "oper":
 		return
 	var dekat := 12.0
 	for p in orang:
@@ -470,13 +626,18 @@ func _tekan(n: String) -> void:
 	if ribut != null:
 		ribut.tekan(n)
 		return
+	if _gaya_t > 0.0 and n != "tas" and me.action_salto <= 0.0:
+		_gaya_t = 0.0
+		me.hentikan_aksi()
 	if ujian != null and ujian.jenis == "juggling":
 		if n == "bola" and ujian.ketuk() == "gagal":
 			_akhir_ujian("gagal")
 		return
 	match n:
 		"tas":
-			hud.papan_tas()
+			if boleh_tas():
+				hud.roda.game = self
+				hud.roda.buka()
 		"bola":
 			if di_tas:
 				keluarkan_bola()
@@ -542,6 +703,7 @@ func tendang_bola(kuat: float) -> void:
 
 # ------------------------------------------------------------------ mengobrol dan tantangan
 func bicara_dengan(p) -> void:
+	henti_gaya()
 	ngobrol = p
 	p.diajak = true
 	_ancang = -1.0
@@ -587,12 +749,17 @@ func _ucap(t: String, pil: Array) -> void:
 	_teks = t
 	pilihan = pil
 	ngobrol.kata(t, 3.2)
+	ngobrol.mulai_bicara()
 	hud.dialog(ngobrol.nama, t, pil)
 
 func pilih(perintah: String) -> void:
 	if ngobrol == null:
 		return
 	Suara.main("klik", 0.6)
+	if perintah in ["lanjut", "tantang", "ujian", "es", "tutup"]:
+		me.aksi("angguk")
+	elif perintah == "mundur":
+		me.aksi("geleng")
 	match perintah:
 		"lanjut":
 			_ucap(ngobrol.jawab(), _pilihan_biasa(ngobrol))
@@ -871,6 +1038,9 @@ func toggle_pause() -> void:
 		return
 	var p := not get_tree().paused
 	get_tree().paused = p
+	hud.roda.tutup()
+	lambat = 1.0
+	Engine.time_scale = 1.0
 	hud.papan_jeda(p)
 
 func pulang() -> void:
@@ -886,6 +1056,11 @@ func _process(dt: float) -> void:
 	if beku > 0.0:
 		beku -= nyata
 		Engine.time_scale = 0.06 if beku > 0.0 else 1.0
+	elif hud.roda.terbuka or lambat < 1.0:
+		lambat = lerpf(lambat, LAMBAT if hud.roda.terbuka else 1.0, 1.0 - exp(-nyata * 14.0))
+		if not hud.roda.terbuka and lambat > 0.97:
+			lambat = 1.0
+		Engine.time_scale = lambat
 	guncang = maxf(0.0, guncang - nyata * 4.5)
 	_kamera(dt)
 	_cek_tampak()
@@ -934,6 +1109,18 @@ func _kamera(dt: float) -> void:
 		jauh = 3.2 + 0.35 * g.length()
 		_putar = lerp_angle(_putar, putar, 1.0 - exp(-dt * 3.2))
 		_angguk = lerpf(_angguk, 0.12, 1.0 - exp(-dt * 3.0))
+	elif _sorot_t > 0.0:
+		_sorot_t -= dt
+		if hud.joy.length() > 0.35 or _bebas_t < 0.2:
+			_sorot_t = minf(_sorot_t, 0.6)
+		if _sorot_t > 0.6:
+			putar = atan2(me.facing.x, me.facing.z) + 0.42
+			ke = p + Vector3(0, 1.08, 0)
+			jauh = 3.1 if me.action_salto <= 0.0 else 3.9
+		else:
+			putar = _sorot_asal
+		_putar = lerp_angle(_putar, putar, 1.0 - exp(-dt * 5.5))
+		_angguk = lerpf(_angguk, 0.07, 1.0 - exp(-dt * 4.0))
 	elif _bebas_t > 1.1 and laju > 0.8:
 		# kamera menyusul ke belakang badan; kalau berjalan ke arah kamera ia tidak memaksa berputar
 		var belakang := atan2(-me.facing.x, -me.facing.z)
@@ -941,6 +1128,8 @@ func _kamera(dt: float) -> void:
 		var mau := smoothstep(0.8, 4.0, laju) * (1.0 - smoothstep(2.1, 2.9, absf(beda)))
 		_putar = wrapf(_putar + beda * (1.0 - exp(-dt * 1.9 * mau)), -PI, PI)
 		_angguk = lerpf(_angguk, 0.10, 1.0 - exp(-dt * 0.9 * mau))
+	var dekat := (1.0 - lambat) / (1.0 - LAMBAT)      # roda tas terbuka: kamera merapat sedikit
+	jauh -= 0.55 * dekat
 	_titik = _titik.lerp(ke, 1.0 - exp(-dt * 11.0))
 	var arah := Vector3(sin(_putar) * cos(_angguk), sin(_angguk), cos(_putar) * cos(_angguk))
 	# tembok di antara kamera dan badan: kamera maju, lalu pelan-pelan mundur lagi
@@ -951,7 +1140,7 @@ func _kamera(dt: float) -> void:
 		if not h.is_empty():
 			bisa = maxf(_titik.distance_to(h["position"]) - 0.3, 0.7)
 	_jauh = bisa if bisa < _jauh or dt > 50.0 else lerpf(_jauh, bisa, 1.0 - exp(-dt * 3.0))
-	cam.fov = lerpf(cam.fov, 58.0 + 5.0 * smoothstep(4.0, 6.6, laju), 1.0 - exp(-dt * 3.0))
+	cam.fov = lerpf(cam.fov, 58.0 + 5.0 * smoothstep(4.0, 6.6, laju) - 7.0 * dekat, 1.0 - exp(-dt / maxf(0.05, lambat) * (3.0 + 5.0 * dekat)))
 	cam.global_position = _titik + arah * _jauh
 	cam.look_at(_titik + Vector3(0, 0.05, 0))
 	if guncang > 0.0 and not Settings.kurangi_gerak:

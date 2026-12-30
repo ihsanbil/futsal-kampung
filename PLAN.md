@@ -191,7 +191,8 @@ Lengkapnya di `docs/JELAJAH.md`. Yang sudah jadi:
 - Perjalanan 4 bab: 20 lawan dan 16 ujian (juggling pas irama, oper-operan, sasaran tembok, giring dikejar). Bos menunggu semua ujian lulus.
 - Baju mulai dari kaos polos dan sandal, naik tiap bab. Tas punggung berisi bola, baju, dan es teh.
 - Berantem dengan preman yang menghadang tiap bab, lengkap dengan darah yang bisa dimatikan.
-- Berkas: `scripts/jelajah.gd`, `hud_jelajah.gd`, `tetangga.gd`, `warga.gd`, `kampung.gd`, `perjalanan.gd`, `ujian.gd`, `ribut.gd`, `tas.gd`. Tesnya `tests/jelajah.tscn`, bisa per bagian dengan `BAGIAN=jalan|ujian|ribut|laga`.
+- Isi tas dipilih lewat roda ala GTA V (`roda_tas.gd`): tahan, waktu melambat, arahkan, lepas; atau ketuk lalu sentuh. Ada enam gaya yang ditanggapi warga, juggling, ganti baju, dan minum es, semuanya dengan gerakan badan. Papan obrolan dan jeda ikut bergerak seperti pegas (permintaan pemilik: jangan kaku).
+- Berkas: `scripts/jelajah.gd`, `roda_tas.gd`, `hud_jelajah.gd`, `tetangga.gd`, `warga.gd`, `kampung.gd`, `perjalanan.gd`, `ujian.gd`, `ribut.gd`, `tas.gd`. Tesnya `tests/jelajah.tscn`, bisa per bagian dengan `BAGIAN=jalan|ujian|ribut|laga`.
 - Berikutnya: dicoba pemilik di tablet dan laptop, baru tahap 2.
 
 ## Urutan berikutnya

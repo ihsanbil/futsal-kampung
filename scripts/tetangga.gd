@@ -38,6 +38,10 @@ var _kejar_t := 0.0
 var _main_ke := Vector3.ZERO
 var _tendang_t := -1.0
 var _kaget_t := 0.0
+var _gerak_ke := 0
+var _tonton := ""               # gaya pemain yang sedang ditonton, dan sisa waktunya
+var _tonton_t := 0.0
+var _tanggap_t := -1.0
 var _mulut_t := 0.0
 var _r := RandomNumberGenerator.new()
 
@@ -67,6 +71,37 @@ func jawab() -> String:
 		return sapaan[0]
 	_urut += 1
 	return obrolan[(_urut - 1) % obrolan.size()]
+
+## Diajak bicara: tangannya langsung ikut bicara, tidak menunggu giliran gerak.
+func mulai_bicara() -> void:
+	_ganti_t = 0.12
+
+## Pemain bergaya di dekatnya: menoleh, lalu menanggapi.
+func tonton(klip: String) -> void:
+	if kalah or ribut or diajak or pencuri or _tendang_t >= 0.0:
+		return
+	_tonton = klip
+	_tonton_t = 3.4
+	_tanggap_t = _r.randf_range(0.5, 1.5)
+	_sapa_t = maxf(_sapa_t, 8.0)
+
+func _tanggapi(dt: float) -> void:
+	if _tanggap_t < 0.0:
+		return
+	_tanggap_t -= dt
+	if _tanggap_t >= 0.0 or action_t > 0.0:
+		return
+	var salam := _tonton == "lambai"
+	match jenis:
+		"anak":
+			aksi("lambai" if salam else ["sorak", "joget"][_r.randi_range(0, 1)], 1.9, 1.15)
+			kata(["Hai, Bang!", "Dadah, Bang!"][_r.randi_range(0, 1)] if salam else ["Keren, Bang!", "Lagi, Bang, lagi!", "Ajarin, dong!", "Hahaha!"][_r.randi_range(0, 3)], 2.0)
+		"preman":
+			aksi("geleng")
+			kata(["Gaya doang.", "Sok jago.", "Heh, norak."][_r.randi_range(0, 2)], 1.9)
+		_:
+			aksi("lambai" if salam else ["angguk", "obrol_b"][_r.randi_range(0, 1)], 1.6)
+			kata(["Halo juga!", "Eh, iya, halo!"][_r.randi_range(0, 1)] if salam else ["Haha, ada-ada saja.", "Lincah juga kamu.", "Awas keseleo, ya.", "Boleh juga gayanya."][_r.randi_range(0, 3)], 2.2)
 
 func set_darah(n: float) -> void:
 	Warga.lumuri(model, clampf(n, 0.0, 1.0) if Settings.darah else 0.0)
@@ -129,6 +164,12 @@ func langkah_warga(dt: float) -> void:
 			aksi("lambai", 1.9, 1.15)
 	if _kena_bola():
 		return
+	if _tonton_t > 0.0 and not pencuri and game.ribut == null:
+		_tonton_t -= dt
+		hadap = aku
+		tatap = lihat
+		_tanggapi(dt)
+		return
 	if pencuri:
 		_mencuri(dt, d)
 		return
@@ -178,8 +219,10 @@ func _raut_muka(dt: float) -> void:
 func _gerak_bicara(dt: float) -> void:
 	_ganti_t -= dt
 	if bicara != "" and _ganti_t <= 0.0 and action_t <= 0.0:
-		_ganti_t = _r.randf_range(2.2, 4.0)
-		aksi(["tunjuk_ki", "tunjuk_ka", "bangga"][_r.randi_range(0, 2)] if jenis != "anak" else "sorak", 1.3, 1.1)
+		_ganti_t = _r.randf_range(1.9, 3.2)
+		var g: Array = {"anak": ["sorak", "obrol_b", "obrol_a"], "preman": ["obrol_c", "geleng", "tunjuk_ka"], "penantang": ["obrol_c", "obrol_a", "bangga"]}.get(jenis, ["obrol_a", "obrol_b", "obrol_c"])
+		_gerak_ke = (_gerak_ke + 1 + _r.randi_range(0, 1)) % 3
+		aksi(g[_gerak_ke], 1.3 if g[_gerak_ke] in ["sorak", "bangga", "tunjuk_ka"] else -1.0, _r.randf_range(0.92, 1.08))
 	if jenis in ["penantang", "preman"] and action_t <= 0.0:
 		lapis_lengan = "pinggang"
 
@@ -201,7 +244,7 @@ func _di_tempat(dt: float, d: float, aku: Vector3) -> void:
 	if _ganti_t <= 0.0 and action_t <= 0.0:
 		_ganti_t = _r.randf_range(4.0, 10.0)
 		if teman != null and d > 5.0:      # mengobrol dengan tetangganya
-			aksi(["tunjuk_ki", "tunjuk_ka"][_r.randi_range(0, 1)], 1.3)
+			aksi(["obrol_a", "obrol_b", "obrol_c"][_r.randi_range(0, 2)])
 			if game.dekat_kamera(self, 14.0):
 				kata(["Iya, betul itu.", "Masa sih?", "Harga cabai naik lagi.", "Nanti malam ronda, ya."][_r.randi_range(0, 3)], 2.4)
 
@@ -233,7 +276,7 @@ func _ke(p: Vector3, laju: float, lari := false) -> bool:
 ## Bola mengenai atau hampir mengenai: kaget, lalu bolanya dikembalikan.
 func _kena_bola() -> bool:
 	var b = game.ball
-	if b.holder != null or _kaget_t > 0.0 or game.di_tas:
+	if b.holder != null or _kaget_t > 0.0 or game.di_tas or game._simpan_t >= 0.0:
 		return false
 	var j: Vector3 = b.global_position - global_position
 	var v: Vector3 = b.linear_velocity

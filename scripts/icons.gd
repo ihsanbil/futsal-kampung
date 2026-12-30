@@ -13,6 +13,31 @@ static func _line(ci: CanvasItem, c: Vector2, s: float, pts: Array, col: Color, 
 		p.append(c + Vector2(v) * s)
 	ci.draw_polyline(p, col, w * s, true)
 
+## Orang dari garis tebal: [kepala, lalu garis tangan, badan, dan kaki].
+const ORANG := {
+	"g_lambai": [Vector2(0.02, -0.33), [[-0.3, 0.12], [-0.16, -0.08], [0.18, -0.08], [0.27, -0.42]], [[0.01, -0.08], [0.0, 0.14]], [[-0.13, 0.46], [-0.08, 0.14], [0.08, 0.14], [0.13, 0.46]]],
+	"g_joget": [Vector2(-0.04, -0.34), [[-0.36, -0.26], [-0.18, -0.06], [0.16, -0.1], [0.3, 0.1]], [[-0.01, -0.09], [0.06, 0.13]], [[-0.24, 0.42], [-0.04, 0.32], [0.05, 0.13], [0.26, 0.24], [0.2, 0.46]]],
+	"g_samba": [Vector2(0.06, -0.34), [[-0.24, -0.3], [-0.32, -0.08], [0.0, -0.1], [0.3, 0.02], [0.36, -0.2]], [[0.02, -0.1], [-0.06, 0.12]], [[0.08, 0.46], [-0.08, 0.3], [-0.06, 0.12], [0.1, 0.26], [-0.2, 0.44]]],
+	"g_salto": [Vector2(-0.14, 0.24), [[-0.42, 0.3], [-0.22, 0.02], [0.02, 0.12], [0.16, 0.36]], [[-0.1, 0.06], [0.06, -0.12]], [[-0.18, -0.4], [0.02, -0.24], [0.06, -0.12], [0.26, -0.16], [0.42, -0.36]]],
+	"g_bangga": [Vector2(0.0, -0.32), [[-0.42, -0.18], [-0.18, -0.08], [0.18, -0.08], [0.42, -0.18]], [[0.0, -0.08], [0.0, 0.14]], [[-0.18, 0.46], [-0.08, 0.14], [0.08, 0.14], [0.18, 0.46]]],
+	"g_tinju": [Vector2(-0.05, -0.28), [[-0.3, 0.08], [-0.32, -0.08], [0.1, -0.06], [0.24, -0.2], [0.2, -0.46]], [[-0.05, -0.04], [-0.02, 0.16]], [[-0.24, 0.46], [-0.1, 0.32], [-0.02, 0.16], [0.18, 0.24], [0.14, 0.46]]],
+	"g_juggling": [Vector2(-0.1, -0.34), [[-0.42, 0.02], [-0.26, -0.08], [0.06, -0.08], [0.22, -0.24]], [[-0.1, -0.08], [-0.08, 0.14]], [[-0.18, 0.46], [-0.1, 0.14], [0.12, 0.2], [0.14, 0.42], [0.26, 0.4]]],
+}
+
+static func _orang(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color) -> void:
+	var o: Array = ORANG[kind]
+	ci.draw_circle(c + o[0] * s, 0.115 * s, col, true, -1.0, true)
+	for i in range(1, 4):
+		var p := PackedVector2Array()
+		for t in o[i]:
+			p.append(c + Vector2(t[0], t[1]) * s)
+		var w := (0.15 if i == 2 else 0.105) * s
+		ci.draw_polyline(p, col, w, true)
+		for q in p:
+			ci.draw_circle(q, w * 0.5, col, true, -1.0, true)
+	if kind == "g_juggling":
+		ci.draw_circle(c + Vector2(0.33, 0.2) * s, 0.11 * s, col, true, -1.0, true)
+
 static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color) -> void:
 	match kind:
 		"main":
@@ -21,6 +46,8 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 			ci.draw_arc(c + Vector2(0, -0.28) * s, 0.13 * s, PI, TAU, 12, col, 0.07 * s, true)
 			_poly(ci, c, s, [Vector2(-0.32, 0.42), Vector2(-0.34, -0.06), Vector2(-0.24, -0.26), Vector2(-0.1, -0.33), Vector2(0.1, -0.33), Vector2(0.24, -0.26), Vector2(0.34, -0.06), Vector2(0.32, 0.42)], col)
 			_line(ci, c, s, [Vector2(-0.2, 0.1), Vector2(0.2, 0.1), Vector2(0.2, 0.32), Vector2(-0.2, 0.32), Vector2(-0.2, 0.1)], Color(0, 0, 0, 0.55), 0.05)
+		"g_lambai", "g_joget", "g_samba", "g_salto", "g_bangga", "g_tinju", "g_juggling":
+			_orang(ci, kind, c, s, col)
 		"es":
 			_line(ci, c, s, [Vector2(0.04, -0.12), Vector2(0.16, -0.46), Vector2(0.3, -0.46)], col, 0.06)
 			_poly(ci, c, s, [Vector2(-0.28, -0.22), Vector2(0.28, -0.22), Vector2(0.2, 0.44), Vector2(-0.2, 0.44)], col)

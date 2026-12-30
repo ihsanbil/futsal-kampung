@@ -227,6 +227,7 @@ Batasnya: progres PC dan HP terpisah (belum ada akun). Pemasang tanpa sertifikat
 - [x] Main 2 lawan 2 online: empat orang satu ruang, kursi kosong diisi komputer
 - [x] Rilis 1.1.8 (kode 38), izin pemilik 30 Des 2026
 - [x] Rilis 1.1.9 (kode 39), izin pemilik 30 Des 2026: Jelajah Kampung dan gerakan baru
+- [x] Rilis 1.2.0 (kode 40), izin pemilik 30 Des 2026: wajah baru dan peta kecamatan asli
 - [ ] Server: `server-online/` sudah di `main`, tinggal dipasang ulang pemilik di Altare, baru 2 lawan 2 online bisa dipakai
 - [ ] Dicoba di HP asli: menu bagikan Android dan lama membuat video. Di sini hanya bisa diuji prosesor tiruan
 - [ ] Nanti: undang teman dan cari lawan otomatis untuk 2 lawan 2
@@ -239,8 +240,8 @@ Lengkapnya di `docs/JELAJAH.md`, denahnya `docs/jelajah.jpg`. Disetujui pemilik 
 - [x] Tahap 2: kampung ramai (35 warga, sepeda, angkot, ayam), pasar, warung, toko, bengkel, kerja sampingan, barang sungguhan (menunggu dicoba pemilik)
 - [x] Tahap 3: cerita 6 bab 30 misi, sekolah, laga bab Kota di GOR dan bab Nasional di arena (menunggu dicoba pemilik)
 - [ ] Tahap 4: jalan-jalan bareng teman online
-- [x] Kampung sungguhan: peta Tirtamulya, transportasi, bangunan, warga (`docs/DAERAH.md`), belum dirilis
-- [x] Wajah semua orang dari Humanoit (1.2, lihat `PLAN.md`)
+- [x] Kampung sungguhan: peta Tirtamulya, transportasi, bangunan, warga (`docs/DAERAH.md`), dirilis di 1.2.0
+- [x] Wajah semua orang dari Humanoit (dirilis di 1.2.0, lihat `PLAN.md`)
 - [x] Paket 30 kecamatan Karawang ditaruh di situs sendiri
 - [ ] Kecamatan se-Indonesia (butuh tempat yang lebih besar)
 

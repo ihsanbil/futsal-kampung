@@ -201,8 +201,11 @@ Lengkapnya di `docs/JELAJAH.md`. Yang sudah jadi:
 - Berkas: `scripts/jelajah.gd`, `roda_tas.gd`, `hud_jelajah.gd`, `tetangga.gd`, `warga.gd`, `kampung.gd`, `perjalanan.gd`, `ujian.gd`, `ribut.gd`, `tas.gd`. Tesnya `tests/jelajah.tscn`, bisa per bagian dengan `BAGIAN=jalan|ujian|ribut|laga`.
 - Berikutnya: dicoba pemilik di tablet dan laptop, baru tahap 2.
 
-## Kampung sungguhan: peta kecamatan dan transportasi (30 Des 2026, belum dirilis)
-Lengkapnya `docs/DAERAH.md`. Ada di cabang kerja, ikut rilis berikutnya sesudah izin pemilik.
+## 1.2.0 (kode 40, 30 Des 2026): dirilis dengan izin pemilik ("Gass peta Karawang sama Humanoit, rilis 1.2 tunggu wajahnya jadi")
+Isi: wajah baru, peta kecamatan asli, transportasi, bangunan dan warga kampung, Rumahku, gambar lebih ringan. Nomornya wajib tiga angka karena tautan unduh di web (`alamatApk`) memeriksanya. Unduhan peta dari dalam game sudah dicoba ke situs yang tayang.
+
+## Kampung sungguhan: peta kecamatan dan transportasi (30 Des 2026, dirilis di 1.2.0)
+Lengkapnya `docs/DAERAH.md`.
 - [x] Tirtamulya (Karawang) dari peta asli, mengelilingi Gang 27; kecamatan lain dicari dan diunduh dari dalam game.
 - [x] Ojol, taksi, angkot, motor pinjaman; pindah kecamatan naik angkot, bus, kereta, atau pesawat.
 - [x] Sekolah, pendopo desa, puskesmas, stasiun, pom bensin, pos ronda, saung, gerobak bakso, becak, dan warganya.
@@ -210,7 +213,7 @@ Lengkapnya `docs/DAERAH.md`. Ada di cabang kerja, ikut rilis berikutnya sesudah 
 - [x] 30 paket kecamatan Karawang untuk umum di situs sendiri (`web/daerah/`, dipilih pemilik).
 - [x] Humanoit untuk wajah: aturan Epic sudah disetujui pemilik, lihat bagian berikutnya.
 
-## Wajah baru dari Humanoit (30 Des 2026, isi utama 1.2, belum dirilis)
+## Wajah baru dari Humanoit (30 Des 2026, dirilis di 1.2.0)
 Pemilik setuju aturan Epic dan meminta 1.2 menunggu wajah ini. Skrip dan urutannya di `tools/kepala/BACA.md`.
 - [x] 20 wajah, 27 geseran dan ekspresi (nama sama dengan kepala lama), anak, orang tua, kerudung, gigi dan lidah.
 - [x] 8 gaya rambut dari kartu helai, masing-masing dengan versi jauh. Sepuluh pemain: 1,80 juta segitiga, kepala lama 1,89 juta.

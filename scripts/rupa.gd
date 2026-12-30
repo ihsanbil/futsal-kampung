@@ -7,6 +7,10 @@ const KAIN := preload("res://shaders/kain.gdshader")
 const KULIT := preload("res://shaders/kulit.gdshader")
 const HELAI := preload("res://shaders/rambut.gdshader")
 const POLOS := preload("res://shaders/polos.gdshader")
+const MUKA := preload("res://shaders/muka.gdshader")
+const KARTU := preload("res://shaders/rambut_kartu.gdshader")
+const TEPI := preload("res://shaders/rambut_tepi.gdshader")
+const BULU_MATA := preload("res://shaders/bulu_mata.gdshader")
 const Cetak = preload("res://scripts/cetak.gd")
 const JAUH := preload("res://shaders/jauh.gdshader")
 const POTONG := preload("res://assets/jauh.res")      # tools/bake_jauh.gd
@@ -47,6 +51,28 @@ const WAJAH := [["mata", 0.15, "tebal", 0.3], ["wajah1", 0.9, "mata", 0.3, "bibi
 	["wajah4", 0.8, "bibir", -0.8, "alis", 0.5, "lipat", 1.0, "tua", 0.35], ["pipi", -1.1, "rahang", 0.7, "hidung", -0.8, "tua", 0.3, "tebal", 0.5, "kx", 0.95, "ky", 1.05],
 	["wajah1", 0.6, "mancung", -0.9, "pipi", 0.6, "panjang", -0.9, "mata", 0.3, "telinga", -0.6], ["wajah3", 0.9, "hidung", 1.0, "bibir", 0.6, "panjang", 0.6, "sudut", -0.9, "tua", 0.5],
 	["dagu", -0.6, "alis", 0.9, "rahang", 1.1, "mata", -0.21, "tebal", 0.8, "kx", 1.06, "ky", 0.97], ["wajah5", 0.9, "hidung", 0.5, "mata", -0.17, "lipat", -0.5, "kx", 1.06]]
+## Resep yang sama untuk kepala di folder KEPALA: orang yang berbeda, bukan satu orang yang ditarik-tarik.
+## wajah1 tirus mancung, wajah2 bulat, wajah3 kotak, wajah4 Indonesia timur, wajah5 oriental, wajah6 keturunan Arab, wajah7 jenaka.
+const WAJAH_BARU := [["tua", 0.25, "rahang", 0.35, "mata", -0.25, "tebal", 0.3],
+	["wajah1", 1.35, "mata", -0.3, "tua", 0.2, "tebal", 0.5, "ky", 1.03],
+	["wajah2", 1.3, "mata", -0.45, "tua", 0.15, "lipat", -0.5, "tebal", 0.2, "kx", 1.05, "ky", 0.98],
+	["wajah3", 1.35, "alis", 0.5, "mata", -0.35, "tua", 0.25, "tebal", 0.9, "kx", 1.02],
+	["wajah4", 1.35, "bibir", 0.4, "mata", -0.15, "tua", 0.2, "tebal", 0.5],
+	["wajah7", 0.8, "wajah2", 0.5, "mata", 0.15, "telinga", 0.3, "panjang", -0.5, "tebal", 0.2],
+	["wajah6", 1.4, "mancung", 0.5, "mata", -0.2, "tua", 0.35, "tebal", 1.0, "ky", 1.03],
+	["wajah3", 0.7, "wajah6", 0.7, "rahang", 0.8, "mata", -0.4, "tua", 0.2, "tebal", 0.8, "kx", 1.03],
+	["wajah2", 0.8, "wajah4", 0.8, "hidung", 0.7, "pipi", 0.6, "mata", -0.35, "tua", 0.2, "kx", 1.05, "ky", 0.97],
+	["wajah1", 0.9, "wajah6", 0.6, "dagu", 0.8, "panjang", 0.8, "pipi", -0.7, "mata", -0.2, "tua", 0.3, "tebal", 0.4, "kx", 0.97, "ky", 1.05],
+	["wajah4", 0.8, "wajah1", 0.7, "bibir", 0.7, "sudut", -0.6, "mata", -0.2, "tua", 0.15, "tebal", 0.6],
+	["wajah3", 0.9, "wajah4", 0.7, "alis", 0.9, "rahang", 0.3, "mata", -0.55, "tua", 0.4, "tebal", 1.0, "kx", 1.04],
+	["wajah7", 1.2, "telinga", 0.25, "mata", 0.1, "panjang", -0.4, "dagu", -0.5],
+	["wajah5", 0.8, "wajah2", 0.8, "sudut", 0.7, "mata", -0.5, "lipat", -0.6, "tua", 0.15, "kx", 1.04],
+	["wajah1", 0.7, "tua", 0.75, "bibir", -0.7, "lipat", 0.6, "mata", -0.35, "tebal", 0.4],
+	["wajah6", 0.8, "tua", 0.65, "pipi", -0.9, "panjang", 0.6, "mata", -0.3, "tebal", 0.6, "kx", 0.98, "ky", 1.04],
+	["wajah5", 0.7, "wajah7", 0.7, "mancung", -0.6, "pipi", 0.5, "sudut", 0.4, "tua", 0.1],
+	["wajah4", 1.0, "tua", 0.85, "hidung", 0.8, "bibir", 0.4, "mata", -0.4, "sudut", -0.6, "tebal", 0.3],
+	["wajah3", 0.8, "wajah2", 0.6, "rahang", 0.45, "dagu", -0.2, "alis", 0.6, "mata", -0.45, "tua", 0.3, "tebal", 0.9, "kx", 1.06],
+	["wajah5", 1.35, "sudut", 0.5, "mata", -0.4, "lipat", -0.7, "rahang", 0.3, "tua", 0.15, "tebal", 0.2, "kx", 1.03]]
 ## Yang bukan geseran titik: kx dan ky lebar dan tinggi kepala, tebal lebatnya alis.
 const BUKAN_GESERAN := ["kx", "ky", "tebal"]
 const BENTUK := ["wajah1", "wajah2", "wajah3", "wajah4", "wajah5", "mata", "sudut", "lipat", "panjang", "telinga", "anak", "perempuan", "tua"]
@@ -57,6 +83,7 @@ const GESER := {"rahang": "Rahang", "pipi": "Pipi", "alis": "Alis", "hidung": "L
 ## Tebal kumis, jenggot, cambang (0-9).
 const JAMBANG := [["Bersih", Vector3i.ZERO], ["Tipis", Vector3i(3, 3, 3)], ["Kumis", Vector3i(9, 0, 0)], ["Kumis tipis", Vector3i(5, 0, 0)], ["Jenggot", Vector3i(0, 9, 0)], ["Kumis jenggot", Vector3i(9, 9, 0)], ["Brewok tipis", Vector3i(6, 6, 6)], ["Brewok", Vector3i(9, 9, 9)]]
 const WAJAH_GEMPAL := ["wajah5", 0.9]
+const WAJAH_GEMPAL_BARU := ["wajah2", 1.15, "pipi", 0.4, "kx", 1.04]
 const RAMBUT_PILIHAN := ["", "short02", "short03", "short04", "short01", "afro01", "sisir01", "cepol01", "kuncir01"]      # urutan di layar
 const NAMA_RAMBUT := ["Cepak", "Pendek", "Poni", "Rapi", "Belah", "Kribo", "Klimis", "Cepol", "Kuncir"]
 const UKURAN := ["", "_gempal", "_ramping"]
@@ -79,10 +106,61 @@ const EKSPRESI := {
 	"kaget": {"kaget": 1.0, "mulut": 0.4},
 }
 
+## Kepala dari Humanoit (MetaHuman, Epic Games). Lisensinya mengizinkan dipakai di dalam permainan tetapi tidak dibagikan
+## sebagai berkas mentah, jadi folder ini tidak ada di GitHub (CREDITS.md). Tanpa folder ini kepala bawaan pemain.glb yang dipakai.
+const KEPALA := "res://assets/kepala/"
+const LEBAR_KEPALA := 1.06      # tengkoraknya sedikit lebih lebar; rambut, topi, dan kerudung ikut dilebarkan
+static var _kepala := {}
+static var _kepala_dicari := false
+
+static func kepala_baru() -> Dictionary:
+	if not _kepala_dicari:
+		_kepala_dicari = true
+		if OS.get_environment("KEPALA_LAMA") == "" and ResourceLoader.exists(KEPALA + "kepala.glb"):
+			var a: Node = (load(KEPALA + "kepala.glb") as PackedScene).instantiate()
+			for mi: MeshInstance3D in a.find_children("*", "MeshInstance3D", true, false):
+				_kepala[String(mi.name)] = mi.mesh
+			a.free()
+			var r: Node = (load(KEPALA + "rambut.glb") as PackedScene).instantiate()
+			for mi: MeshInstance3D in r.find_children("*", "MeshInstance3D", true, false):
+				_kepala["rambut " + String(mi.name)] = mi.mesh
+			r.free()
+			for g in ["muka_a", "muka_b", "muka_n", "bulu_muka", "alis_muka", "mata", "bulu_mata", "jauh", "helai"]:
+				_kepala[g] = load(KEPALA + g + ".png")
+			if ResourceLoader.exists(KEPALA + "jauh.res"):
+				_kepala["potongan"] = load(KEPALA + "jauh.res")
+	return _kepala
+
+## Bandana dan kerudung dijahit untuk kepala lama; untuk kepala baru dilebarkan sedikit.
+static func selebar_kepala(me: Mesh) -> Mesh:
+	if kepala_baru().is_empty():
+		return me
+	var kunci := "lebar %d" % me.get_instance_id()
+	if not _kepala.has(kunci):
+		var o := ArrayMesh.new()
+		for i in me.get_surface_count():
+			var a := me.surface_get_arrays(i)
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			for k in v.size():      # hanya bagian yang membungkus kepala; yang jatuh di bahu tetap
+				v[k].x *= lerpf(1.0, LEBAR_KEPALA, smoothstep(1.50, 1.58, v[k].y))
+			a[Mesh.ARRAY_VERTEX] = v
+			o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			o.surface_set_material(i, me.surface_get_material(i))
+		_kepala[kunci] = o
+	return _kepala[kunci]
+
+static func resep(w: int) -> Array:
+	var r: Array = WAJAH if kepala_baru().is_empty() else WAJAH_BARU
+	return r[w % r.size()]
+
 static var _mat := {}
 static var _alat := {}           # nama bentuk -> Mesh dari perlengkapan.glb
 ## Potongan versi jauh; badan bercelana panjang, rok, kerudung, dan kepala anak ada di berkasnya sendiri (tools/bake_warga_jauh.gd).
 func _potongan(n: String) -> Array:
+	if _kepala.has("potongan"):
+		var k: Dictionary = _kepala["potongan"].get_meta(_mutu_ini)
+		if k.has(n):
+			return k[n]
 	var p: Dictionary = POTONG.get_meta(_mutu_ini)
 	if p.has(n):
 		return p[n]
@@ -177,6 +255,13 @@ static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
 	if int(tampil.get("bandana", 0)) > 0:
 		gaya = ""          # bandana dipasang rapat di kepala cepak
 	_pasang_alat(root, tampil)
+	var kb := kepala_baru()
+	if not kb.is_empty():
+		(root.find_child("Kepala", true, false) as MeshInstance3D).mesh = kb["Kepala"]
+		(root.find_child("Rinci", true, false) as MeshInstance3D).mesh = kb["Rinci"]
+		var mt := root.find_child("Mata", true, false)
+		if mt != null:      # bola matanya sudah menyatu di kepala
+			mt.free()
 	var ws := int(tampil.get("sepatu", -1))
 	var ws2 := int(tampil.get("sepatu2", -1))
 	var sepatu: Color = WARNA_SEPATU[(benih * 3 + 1) % 5 if ws < 0 else ws % WARNA_SEPATU.size()]
@@ -202,8 +287,19 @@ static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
 					out = kain(w.get("Celana", Color("f4f4f4")), aksen, 1, w.get("Hias celana", 0), kilap)
 				"Kaos kaki":
 					out = kain(w.get("Kaos kaki", jersey), aksen, 2, w.get("Hias kaus", 0))
+				"Muka":
+					out = _bahan("muka%.2f%s%s%.1f" % [nada, bulu, warna_rambut.to_html(), alis], MUKA, {"alis": kb["alis_muka"], "tebal": alis, "bulu_muka": kb["bulu_muka"], "bulu": Vector3(bulu) / 9.0, "warna_bulu": warna_rambut, "terang": kb["muka_a"], "gelap": kb["muka_b"], "pori": kb["muka_n"], "nada": nada, "rona": Color(1.0, 0.94, 0.86)})
+				"Mata baru":
+					out = _bahan("mata", POLOS, {"gambar": kb["mata"], "jenis": 4})
+				"Gigi baru":
+					out = _bahan("gigi", POLOS, {"jenis": 3})
+				"Bulu mata":
+					out = _bahan("bulu", BULU_MATA, {"helai": kb["bulu_mata"], "warna": Color("0d0b0a")})
 				"Kulit":
-					out = _bahan("kulit%.2f%s%s%.1f" % [nada, bulu, warna_rambut.to_html(), alis], KULIT, {"alis": T_ALIS, "tebal": alis, "jambang": T_JAMBANG, "bulu": Vector3(bulu) / 9.0, "warna_bulu": warna_rambut, "terang": T_KULIT_A, "gelap": T_KULIT_B, "pori": T_PORI, "nada": nada, "rona": Color(1.0, 0.94, 0.86)})
+					if not kb.is_empty():      # rambut, alis, dan jenggot sekarang milik kepala, bukan kulit badan
+						out = _bahan("kulit%.2f" % nada, KULIT, {"alis": T_ALIS, "tebal": 0.0, "jambang": T_JAMBANG, "bulu": Vector3.ZERO, "warna_bulu": warna_rambut, "terang": T_KULIT_A, "gelap": T_KULIT_B, "pori": T_PORI, "nada": nada, "rona": Color(1.0, 0.94, 0.86)})
+					else:
+						out = _bahan("kulit%.2f%s%s%.1f" % [nada, bulu, warna_rambut.to_html(), alis], KULIT, {"alis": T_ALIS, "tebal": alis, "jambang": T_JAMBANG, "bulu": Vector3(bulu) / 9.0, "warna_bulu": warna_rambut, "terang": T_KULIT_A, "gelap": T_KULIT_B, "pori": T_PORI, "nada": nada, "rona": Color(1.0, 0.94, 0.86)})
 				"Sepatu":
 					out = _bahan("sepatu%s%s%d" % [sepatu.to_html(), sepatu2.to_html(), pola], POLOS, {"gambar": T_SEPATU, "warna": sepatu, "aksen": sepatu2, "pola": pola, "jenis": 2})
 				"Lutut":
@@ -302,7 +398,7 @@ static func _pasang_alat(root: Node, t: Dictionary) -> void:
 		var m := MeshInstance3D.new()
 		m.name = "Alat" + n
 		m.set_meta("alat", n)
-		m.mesh = _alat[n]
+		m.mesh = selebar_kepala(_alat[n]) if n == "Bandana" else _alat[n]
 		m.skin = badan.skin
 		m.skeleton = badan.skeleton
 		if n in ["Perban", "Kaus_pendek"] or n.begins_with("Gelang"):
@@ -319,6 +415,20 @@ static func _pasang_rambut(sk: Skeleton3D, gaya: String, warna: Color) -> void:
 	for c in at.get_children():
 		c.free()
 	if gaya == "":
+		return
+	var kb := kepala_baru()
+	if not kb.is_empty():
+		var m := MeshInstance3D.new()
+		m.mesh = kb["rambut " + gaya]
+		m.transform = sk.get_bone_global_rest(sk.find_bone("Head")).affine_inverse()
+		m.extra_cull_margin = 1.0
+		var b := _bahan("kartu" + warna.to_html(), KARTU, {"peta": kb["helai"], "warna": warna})
+		if Settings.grafis >= 1:
+			b.next_pass = _bahan("tepi" + warna.to_html(), TEPI, {"peta": kb["helai"], "warna": warna})
+		else:
+			b.next_pass = null
+		m.set_surface_override_material(0, b)
+		at.add_child(m)
 		return
 	var sumber := RAMBUT_3D.instantiate()
 	var asal := sumber.find_child(gaya, true, false) as MeshInstance3D
@@ -381,6 +491,9 @@ func _siapkan(root: Node, benih: int, tampil := {}) -> void:
 		for m: MeshInstance3D in at.get_children():
 			_goyang_rambut.append(m.get_surface_override_material(0).duplicate())
 			m.set_surface_override_material(0, _goyang_rambut[-1])
+			if _goyang_rambut[-1].next_pass != null:
+				_goyang_rambut[-1].next_pass = _goyang_rambut[-1].next_pass.duplicate()
+				_goyang_rambut.append(_goyang_rambut[-1].next_pass)
 	_rangka = _kain.get_node(_kain.skeleton) as Skeleton3D
 	_paha = PackedInt32Array(["thigh_l", "calf_l", "thigh_r", "calf_r"].map(func(b: String) -> int: return _rangka.find_bone(b)))
 	_samping = [0, 2].map(func(i: int) -> Vector3: return _rangka.get_bone_global_rest(_paha[i]).basis.inverse() * Vector3.RIGHT)
@@ -421,8 +534,8 @@ func jadi_warga(potongan: String, anak: bool) -> void:
 static func _resep(benih: int, tampil: Dictionary) -> Array:
 	var w := int(tampil.get("muka", -1))
 	if w < 0 and int(tampil.get("badan", 0)) == 1:
-		return WAJAH_GEMPAL
-	return WAJAH[(benih * 7) % WAJAH.size() if w < 0 else w % WAJAH.size()]
+		return WAJAH_GEMPAL if kepala_baru().is_empty() else WAJAH_GEMPAL_BARU
+	return resep((benih * 7) % WAJAH.size() if w < 0 else w)
 
 static func _isi_resep(r: Array, n: String, asal: float) -> float:
 	var i := r.find(n)
@@ -605,18 +718,18 @@ func _gabung() -> MeshInstance3D:
 		var w := Color.WHITE
 		var a := Color.WHITE
 		var c := Vector4.ZERO
-		if b == null or b.shader not in [KAIN, KULIT, POLOS]:      # kain polos warga: celana, rok, kerudung
+		if b == null or b.shader not in [KAIN, KULIT, POLOS, MUKA]:      # kain polos warga: celana, rok, kerudung
 			w = q.albedo_color if b == null else b.get_shader_parameter("warna")
 			c = Vector4(4, 0, 0, 0)
 		elif b.shader == KAIN:
 			w = b.get_shader_parameter("warna")
 			a = b.get_shader_parameter("aksen")
 			c = Vector4(1, b.get_shader_parameter("bagian"), b.get_shader_parameter("motif"), b.get_shader_parameter("kilap"))
-		elif b.shader == KULIT:
+		elif b.shader == KULIT or b.shader == MUKA:
 			w = b.get_shader_parameter("rona")
 			a = b.get_shader_parameter("warna_bulu")
 			var bl: Vector3 = b.get_shader_parameter("bulu") * 9.0
-			c = Vector4(0, roundf(bl.x) * 100.0 + roundf(bl.y) * 10.0 + roundf(bl.z), b.get_shader_parameter("tebal"), b.get_shader_parameter("nada"))
+			c = Vector4(5 if b.shader == MUKA else 0, roundf(bl.x) * 100.0 + roundf(bl.y) * 10.0 + roundf(bl.z), b.get_shader_parameter("tebal"), b.get_shader_parameter("nada"))
 		elif int(b.get_shader_parameter("jenis")) == 2:
 			w = b.get_shader_parameter("warna")
 			a = b.get_shader_parameter("aksen")
@@ -633,7 +746,7 @@ func _gabung() -> MeshInstance3D:
 	ciri.resize(16)
 	var mat := ShaderMaterial.new()
 	mat.shader = JAUH
-	for it in [["lipatan", T_LIPAT], ["kulit_a", T_KULIT_A], ["kulit_b", T_KULIT_B], ["jambang", T_JAMBANG], ["alis", T_ALIS], ["sepatu", T_SEPATU], ["mata", T_MATA], ["warna", warna], ["aksen", aksen], ["bahan", ciri]]:
+	for it in [["lipatan", T_LIPAT], ["kulit_a", T_KULIT_A], ["kulit_b", T_KULIT_B], ["jambang", _kepala.get("jauh", T_JAMBANG)], ["alis", T_ALIS], ["sepatu", T_SEPATU], ["mata", _kepala.get("mata", T_MATA)], ["warna", warna], ["aksen", aksen], ["bahan", ciri]]:
 		mat.set_shader_parameter(it[0], it[1])
 	_isi_cetak(mat)
 	if cermin:

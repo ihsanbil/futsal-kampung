@@ -40,7 +40,7 @@ void fragment() {
 	vec3 c = w * 0.3;
 	if (jenis == 1) {
 		c = warna_kain(w, lurus4(aksen[i]).rgb, int(ciri.y + 0.5), int(ciri.z + 0.5), diam, pola);
-	} else if (jenis == 0) {
+	} else if (jenis == 0 || jenis == 5) {
 		c = mix(vec3(0.42, 0.22, 0.13), vec3(0.11, 0.05, 0.03), ciri.w) * w;
 	}
 	vec3 v = normalize(CAMERA_POSITION_WORLD - pw);

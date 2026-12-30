@@ -6,3 +6,6 @@ web/node_modules/
 web/.wrangler/
 web/.dev.vars
 __pycache__/
+
+# Kepala MetaHuman: tidak boleh dibagikan sebagai berkas mentah (CREDITS.md)
+assets/kepala/

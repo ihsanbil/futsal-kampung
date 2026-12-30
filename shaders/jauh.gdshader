@@ -9,19 +9,25 @@ render_mode cull_disabled;
 uniform sampler2D lipatan : hint_normal, filter_linear_mipmap;
 uniform sampler2D kulit_a : source_color, filter_linear_mipmap;
 uniform sampler2D kulit_b : source_color, filter_linear_mipmap;
-uniform sampler2D jambang : filter_linear_mipmap;
+uniform sampler2D jambang : filter_linear_mipmap;      // kepala baru: empat gambar dalam satu (kulit terang, kulit gelap, kumis-jenggot-cambang, alis-cepak)
 uniform sampler2D alis : filter_linear_mipmap;
 uniform sampler2D sepatu : source_color, filter_linear_mipmap;
 uniform sampler2D mata : source_color, filter_linear_mipmap;
 uniform vec4 warna[16] : source_color;      // kulit: rona
 uniform vec4 aksen[16] : source_color;
-uniform vec4 bahan[16];                     // jenis (0 kulit, 1 kain, 2 sepatu, 3 mata, 4 kain polos warga), bagian (kulit: jambang), motif (kulit: tebal alis), nada kulit atau kilap kain; sepatu: jenis, pola
+uniform vec4 bahan[16];                     // jenis (0 kulit, 1 kain, 2 sepatu, 3 mata, 4 kain polos warga, 5 kepala baru), bagian (kulit: jambang), motif (kulit: tebal alis), nada kulit atau kilap kain; sepatu: jenis, pola
 uniform vec4 ayun = vec4(0.0);
 
 varying vec3 diam;
 varying flat float nomor;
 varying flat vec4 ciri;
 varying float tipis;
+
+// Satu dari empat gambar kepala; ruang warnanya selalu sRGB karena sampelnya juga dipakai sebagai masker biasa.
+vec3 petak(vec2 uv, vec2 pojok) {
+	vec3 c = texture(jambang, (clamp(uv, 0.004, 0.996) + pojok) * 0.5).rgb;
+	return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878);
+}
 
 void vertex() {
 	nomor = CUSTOM0.x;
@@ -84,6 +90,18 @@ void fragment() {
 		SPECULAR = 0.42;
 		float tepi = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 		EMISSION = c * tepi * COLOR.r * vec3(0.30, 0.34, 0.40);
+	} else if (jenis == 5) {
+		c = mix(petak(UV, vec2(0.0)), petak(UV, vec2(1.0, 0.0)), ciri.w) * w;
+		c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.92);
+		vec3 b = vec3(floor(ciri.y / 100.0), floor(mod(ciri.y, 100.0) / 10.0), mod(ciri.y, 10.0)) / 9.0;
+		vec3 a = petak(UV, vec2(1.0));
+		float rambut = clamp(max(dot(petak(UV, vec2(0.0, 1.0)), b), max(a.g, a.r + a.b * ciri.z * 0.8)), 0.0, 1.0);
+		c = mix(c, lurus4(aksen[i]).rgb * 0.8, rambut * 0.96);
+		AO = COLOR.r;
+		ROUGHNESS = mix(mix(0.62, 0.40, clamp(COLOR.b * 0.8 + 0.175, 0.0, 1.0)), 0.78, rambut);
+		SPECULAR = 0.42 - 0.26 * rambut;
+		float tepi = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+		EMISSION = c * tepi * COLOR.r * vec3(0.30, 0.34, 0.40);
 	} else if (jenis == 2) {
 		c = lurus4(texture(sepatu, UV)).rgb;
 		float t = dot(c, vec3(0.3, 0.6, 0.1));
@@ -102,6 +120,6 @@ void fragment() {
 	EMISSION = balik(EMISSION);
 }
 
-#define KULIT (ciri.x < 0.5)
+#define KULIT (ciri.x < 0.5 || ciri.x > 4.5)
 #define TIPIS tipis
 #include "res://shaders/cahaya.gdshaderinc"

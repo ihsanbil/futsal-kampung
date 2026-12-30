@@ -15,16 +15,40 @@ const TUDUNG := """shader_type spatial;
 render_mode cull_disabled;
 uniform vec3 warna : source_color;
 uniform int topeng = 0;      // hanya untuk memotret: 1 hitam, 2 merah (ikut warna baju)
+uniform vec4 lubang = vec4(0.0, 1.655, 0.059, 0.09);      // lubang muka: tengah, lalu lebar dan tinggi
 varying vec3 p;
-void vertex() { p = UV2.x > 0.0 ? vec3(UV, 1.0) : vec3(0.0); }
+varying vec3 d;
+void vertex() { p = UV2.x > 0.0 ? vec3(UV, 1.0) : vec3(0.0); d = VERTEX; }
+// Lipatan kain: melingkari muka, lalu jatuh dari bawah dagu ke bahu.
+float lipatan(vec3 v) {
+	vec2 q = (v.xy - lubang.xy) / lubang.zw;
+	float r = length(q);
+	float a = atan(q.x, -q.y);
+	float bawah = smoothstep(1.60, 1.53, v.y);
+	float lingkar = sin(r * 15.0 + 1.6 * sin(a * 2.0 + 0.6) + v.z * 24.0) * smoothstep(1.0, 1.25, r) * (1.0 - bawah);
+	float jatuh = sin(a * 13.0 + 2.2 * sin(v.y * 34.0) + v.z * 30.0) * bawah;
+	return (lingkar * 0.0011 + jatuh * 0.0022) * (0.65 + 0.35 * sin(a * 3.0 + v.y * 40.0));
+}
 void fragment() {
-	vec2 q = (p.xy - vec2(0.0, 1.655)) / vec2(0.059, 0.09);
+	vec2 q = (p.xy - lubang.xy) / lubang.zw;
 	if (p.z > 0.5 && dot(q, q) < 1.0) discard;
-	ALBEDO = topeng > 0 ? vec3(0.0) : warna * (FRONT_FACING ? 1.0 : 0.35); ROUGHNESS = 0.92;
+	float t = lipatan(d);
+	vec3 dx = dFdx(VERTEX);
+	vec3 dy = dFdy(VERTEX);
+	vec3 n = FRONT_FACING ? NORMAL : -NORMAL;
+	vec3 r1 = cross(dy, n);
+	vec3 r2 = cross(n, dx);
+	float det = dot(dx, r1);
+	vec3 g = sign(det) * (dFdx(t) * r1 + dFdy(t) * r2);
+	float dekat = 1.0 - smoothstep(6.0, 12.0, -VERTEX.z);
+	NORMAL = normalize(abs(det) * n - g * dekat);
+	float tepi = p.z > 0.5 ? smoothstep(1.0, 1.10, length(q)) : 1.0;      // jahitan di pinggir muka
+	ALBEDO = topeng > 0 ? vec3(0.0) : warna * (FRONT_FACING ? 1.0 : 0.35) * mix(0.72, 1.0, tepi) * (1.0 + 60.0 * t * dekat); ROUGHNESS = 0.92;
 	if (topeng > 0) { SPECULAR = 0.0; EMISSION = vec3(topeng == 2 ? 1.0 : 0.0, 0.0, 0.0); }
-	if (!FRONT_FACING) NORMAL = -NORMAL;
 }"""
-
+## Garis rambut kepala baru lebih rendah, jadi lubang mukanya lebih kecil.
+static func lubang() -> Vector4:
+	return Vector4(0.0, 1.655, 0.059, 0.09) if Rupa.kepala_baru().is_empty() else Vector4(0.0, 1.6335, 0.0565, 0.0885)
 static var _sh: Shader = null
 static var _jadi := {}           # potongan yang sudah dijahit, dipakai bersama
 static var _asal: Node3D = null
@@ -92,10 +116,11 @@ static func dandani(m: Node3D, o: Dictionary) -> void:
 			_sh.code = TUDUNG
 		var mat := ShaderMaterial.new()
 		mat.shader = _sh
+		mat.set_shader_parameter("lubang", lubang())
 		mat.set_shader_parameter("warna", o.get("kerudung", SETELAN[benih % SETELAN.size()][0]))
 		for c in m.find_children("Rambut", "BoneAttachment3D", true, false)[0].get_children():
 			c.free()
-		_pakai(badan, _jadi_bake("kerudung", _kerudung), mat, "tudung")
+		_pakai(badan, Rupa.selebar_kepala(_jadi_bake("kerudung", _kerudung)), mat, "tudung")
 	if anak:
 		m.scale = Vector3.ONE * float(o.get("tinggi", 0.72))
 		for s in ["_l", "_r"]:
@@ -110,7 +135,7 @@ static func lumuri(m: Node3D, n: float) -> void:
 	for mi: MeshInstance3D in m.find_children("Kepala", "MeshInstance3D", true, false):
 		for k in mi.mesh.get_surface_count():
 			var b := mi.get_surface_override_material(k) as ShaderMaterial
-			if b == null or b.shader != Rupa.KULIT:
+			if b == null or b.shader not in [Rupa.KULIT, Rupa.MUKA]:
 				continue
 			if not b.has_meta("luka"):
 				if n <= 0.0:

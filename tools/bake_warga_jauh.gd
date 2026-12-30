@@ -58,12 +58,16 @@ func _masukkan(isi: Array) -> void:
 func _lubangi(a: Array) -> Array:
 	var u: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
 	var u2: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+	var lb := lubang_muka()
 	var ix := PackedInt32Array()
 	var lama: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 	for k in range(0, lama.size(), 3):
 		var t := (u[lama[k]] + u[lama[k + 1]] + u[lama[k + 2]]) / 3.0
 		var muka := u2[lama[k]].x > 0.0 and u2[lama[k + 1]].x > 0.0 and u2[lama[k + 2]].x > 0.0
-		if not (muka and ((t - Vector2(0.0, 1.655)) / Vector2(0.059, 0.09)).length_squared() < 1.0):
+		if not (muka and ((t - Vector2(lb.x, lb.y)) / Vector2(lb.z, lb.w)).length_squared() < 1.0):
 			ix.append_array([lama[k], lama[k + 1], lama[k + 2]])
 	a[Mesh.ARRAY_INDEX] = ix
 	return a
+
+func lubang_muka() -> Vector4:
+	return Vector4(0.0, 1.655, 0.059, 0.09)

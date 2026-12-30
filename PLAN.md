@@ -240,6 +240,9 @@ Versi ringkas 26 detik sudah tayang. Versi penuh satu gerakan drone: lihat "Trai
 - [x] Tayangan ulang direkam 60 kali per detik.
 - [x] Lengan tidak meloncat lagi saat berhenti lari (`siklus.gd`, laju dihaluskan sampai klipnya hilang).
 
+### Bebas jadi apa saja (ide pemilik, 30 Des, masih rencana)
+Pemain, asisten pelatih, pelatih, atau pemilik klub, dengan satu dompet dan angka Nama; kendaraan, rumah, usaha, dan klub bisa dibeli. Rencana lengkap, enam tahap, dan keputusan pemilik: `docs/KARIER-BEBAS.md`. Dikerjakan sesudah 1.1.9, dan tunggu pemilik bilang mulai.
+
 ### Aset NVIDIA SimReady (usul pemilik, 30 Des, di cabang kerja)
 - [x] Lisensi CC BY 4.0, boleh dipakai asal disebut (`CREDITS.md`, `assets/LISENSI-SimReady.txt`). Ukuran aslinya sekitar 107 GB, 3.285 barang; 95 yang cocok dipilih.
 - [x] Diringankan `tools/aset_simready.py`. Anyaman dan radio yang tetap berat (70 sampai 250 ribu segitiga) diganti bentuk sederhana dengan rincian dipanggang ke tekstur oleh `tools/aset_panggang.py` (300 sampai 1.900 segitiga). Semuanya 94 barang, 30 MB. Barang bermerek dibuat polos (`barang.gd` `POLOS`).

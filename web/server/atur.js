@@ -31,6 +31,13 @@ const alamat = (v, rumah) => {
   if (rumah && u.port) return '';   // situs resmi tidak memakai port lain
   return !rumah || rumah.some((r) => u.hostname === r || u.hostname.endsWith('.' + r)) ? u.href : '';
 };
+const angka = (v) => String(v ?? '').split('-')[0].split('.').map((n) => Number.parseInt(n, 10) || 0);
+/** Urutan dua versi, sama aturannya dengan banding_versi di game: buntut "-test" diabaikan. */
+export const banding = (a, b) => { const x = angka(a), y = angka(b); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0); return 0; };
+/** Isian update di panel yang masih milik rilis lama diganti nilai rilis ini, supaya pemain tidak
+ * diarahkan ke versi lama. Begitu panel diisi untuk rilis ini, isian panel yang dipakai. */
+export const updateRilis = (u, { terbaru, minimum, catatan }) => (banding(u?.terbaru, terbaru) >= 0 ? u
+  : { terbaru, minimum: banding(u?.minimum, minimum) > 0 ? u.minimum : minimum, android: '', pc: '', catatan });
 const satuDari = (v, daftar, asal) => (daftar.includes(v) ? v : asal);
 const ya = (v, asal) => (typeof v === 'boolean' ? v : asal);
 /** Kiriman panel bisa berbentuk apa saja; bagian yang bukan objek polos

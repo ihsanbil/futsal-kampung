@@ -208,9 +208,16 @@ legend{padding:0;margin-bottom:8px;font-weight:700}
 .syarat thead th{font-weight:700}
 .syarat tbody th{font-weight:700;white-space:nowrap}
 .syarat th .ik{margin-right:9px}
-#cek-hp{display:flex;align-items:center;gap:10px;font-weight:700}
-#cek-hp .ik{width:28px;height:28px}
-#cek-hp.cocok .ik{color:#1f8a3b}#cek-hp.kurang .ik{color:var(--merah)}
+#cek-hp,#hasil-periksa{display:flex;align-items:center;gap:10px;font-weight:700}
+#cek-hp .ik,#hasil-periksa .ik{flex:none;width:28px;height:28px}
+.cocok>.ik{color:#1f8a3b}.kurang>.ik{color:var(--merah)}
+.periksa{display:grid;gap:12px;justify-items:start;margin-top:36px;padding-top:26px;border-top:2px solid #1d181440}
+.periksa .biasa{display:inline-flex;align-items:center;gap:10px;min-height:48px;cursor:pointer}
+.periksa .biasa:focus-within{outline:4px solid var(--tinta);outline-offset:3px}
+#hasil-periksa:empty{display:none}
+#dalam-aplikasi{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 12px;margin:0 auto;max-width:330px;font-weight:700}
+#dalam-aplikasi>span{flex:1;text-align:left}
+#dalam-aplikasi .biasa{display:inline-flex;align-items:center;gap:8px;min-height:44px;text-decoration:none}
 
 /* papan donatur */
 .donatur{margin-top:clamp(90px,10vw,150px);padding-bottom:clamp(80px,9vw,130px)}

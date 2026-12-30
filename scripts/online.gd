@@ -250,6 +250,14 @@ static func pesan_galat(kode: String) -> String:
 			return "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi."
 		"kode_tidak_ditemukan":
 			return "Kode ruang tidak ditemukan. Periksa kodenya, mungkin sudah kedaluwarsa atau sudah dipakai."
+		"tidak_ditemukan":
+			return "Server belum diperbarui untuk fitur ini. Coba lagi nanti."
+		"ruang_terisi":
+			return "Ruang itu sudah berisi empat orang."
+		"laga_sudah_mulai":
+			return "Laga di ruang itu sudah mulai. Tunggu sampai selesai lalu coba lagi."
+		"versi_beda":
+			return "Versi game kalian berbeda. Samakan dulu, unduh yang terbaru di haqstudio.my.id."
 		"ruang_penuh":
 			return "Ruang sedang penuh. Coba lagi sebentar lagi."
 		"laga_berjalan":
@@ -494,6 +502,13 @@ func _lapor_ranked(isi: Dictionary) -> Dictionary:
 
 func gabung_ruang(kode: String) -> Dictionary:
 	return await _minta(HTTPClient.METHOD_POST, "/v1/rooms/join", {"code": kode.strip_edges()}, true)
+
+## Ruang 2 lawan 2: empat kursi lewat satu kode, lihat server-online/src/regu.js.
+func buat_regu() -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/regu", {"versi": Mabar.VERSI_REGU}, true)
+
+func gabung_regu(kode: String) -> Dictionary:
+	return await _minta(HTTPClient.METHOD_POST, "/v1/regu/join", {"code": kode.strip_edges(), "versi": Mabar.VERSI_REGU}, true)
 
 # ------------------------------------------------------------------ chat: lapor dan blokir
 ## Laporkan satu pesan chat global atau chat ruang ke pengelola. Server

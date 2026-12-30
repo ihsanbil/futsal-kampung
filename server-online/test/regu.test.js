@@ -63,6 +63,8 @@ test("empat orang duduk, pindah kursi, siap, lalu biner sampai ke yang benar", a
 
   r = await api("/v1/regu/join", { token: sesi.dua, body: { code, versi: 11 } });
   assert.equal(r.json.error, "versi_beda");
+  r = await api("/v1/rooms/join", { token: sesi.dua, body: { code } });
+  assert.equal(r.json.error, "ruang_regu", "kode yang sama lewat pintu 1 lawan 1 diarahkan");
   const o = {};
   for (const [u, kursi] of [["dua", 2], ["tiga", 1], ["empat", 3]]) {
     r = await api("/v1/regu/join", { token: sesi[u], body: { code, versi: 12 } });

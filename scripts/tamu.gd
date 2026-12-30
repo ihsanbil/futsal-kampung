@@ -65,6 +65,11 @@ func bungkus() -> PackedByteArray:
 		b.put_u16(int(p.siap) | int(p.slide_t > 0.0) << 1 | int(p.dive_t > 0.0) << 2 | int(p.stun > 0.3) << 3 | int(p.rebut_t > 0.0) << 4 | int(p.kebal_t > 0.0) << 5
 			| int(p.gocek_cool > 0.0) << 6 | int(p.lapis_lengan == "pegang") << 7 | int(p.lapis_lengan == "pesawat") << 8 | int(p.sprinting) << 9 | int(p.stun > 0.0) << 10 | int(p.lintas in ["angkat", "juggling"]) << 11 | int(p.rantai_t > 0.0) << 12 | (p.rantai & 3) << 13)
 		b.put_u8(int(p.keluar) | int(p.visible) << 1)
+	if not m.kursi.is_empty():      # 2 lawan 2: siapa memegang siapa, dan tenaga tembakannya
+		var orang: Array = m.pengendali()
+		for i in 4:
+			b.put_8(_no(orang[i]))
+			b.put_u8(roundi(clampf(m.tenaga_kursi(i), 0.0, 1.0) * 254.0) + 1 if m.tenaga_kursi(i) >= 0.0 else 0)
 	return b.data_array
 
 # ------------------------------------------------------------------ tamu
@@ -97,6 +102,10 @@ func terima(isi: PackedByteArray) -> void:
 	for i in n:
 		orang.append([Vector3(b.get_16() / 1000.0, 0, b.get_16() / 1000.0), Vector3(b.get_16() / 1000.0, 0, b.get_16() / 1000.0), b.get_16() / 10000.0, b.get_u8() / 255.0, b.get_u8() / 255.0, b.get_u16(), b.get_u8()])
 	k["orang"] = orang
+	if b.get_available_bytes() >= 8:
+		k["kursi"] = []
+		for i in 4:
+			k["kursi"].append([b.get_8(), b.get_u8()])
 	if not _antre.is_empty() and k["t"] <= _antre[-1]["t"]:
 		return
 	_antre.append(k)
@@ -155,6 +164,12 @@ func _umum(a: Dictionary) -> void:
 	var s := []
 	for i in a["siapa"]:
 		s.append(m.semua[i] if i >= 0 and i < m.semua.size() else null)
+	if a.has("kursi") and not m.kursi.is_empty():
+		for i in 4:
+			var no: int = a["kursi"][i][0]
+			m.orang_kursi[i] = m.semua[no] if no >= 0 and no < m.semua.size() else null
+		s[0] = m.orang_kursi[m.kursiku]
+		m.charge = (int(a["kursi"][m.kursiku][1]) - 1) / 254.0 if int(a["kursi"][m.kursiku][1]) > 0 else -1.0
 	m.human = s[0]
 	m.setpiece_taker = s[1]
 	m.celebrate_p = s[2]

@@ -95,6 +95,8 @@ jobs:
           timeout 120 godot --headless --fixed-fps 60 --path . res://tests/atur.tscn 2>&1 | tee atur.log
           timeout 60 godot --headless --fixed-fps 60 --path . res://tests/jaga.tscn 2>&1 | tee jaga.log
           timeout 60 godot --headless --fixed-fps 60 --path . res://tests/jauh.tscn 2>&1 | tee jauh.log
+          timeout 60 godot --headless --fixed-fps 60 --path . res://tests/bagikan.tscn 2>&1 | tee bagikan.log
+          KALI=2 timeout 120 godot --headless --fixed-fps 60 --path . res://tests/tembak_jauh.tscn 2>&1 | tee tembak_jauh.log
           timeout 60 godot --headless --fixed-fps 60 --path . res://tests/otak.tscn 2>&1 | tee otak.log
           timeout 60 godot --headless --fixed-fps 60 --path . res://tests/berdua.tscn 2>&1 | tee berdua.log
           timeout 60 godot --headless --fixed-fps 60 --path . res://tests/latihan.tscn 2>&1 | tee latihan.log
@@ -104,7 +106,7 @@ jobs:
           timeout 240 godot --headless --fixed-fps 60 --path . res://tests/legenda.tscn 2>&1 | tee legenda.log
           BAGIAN=0 timeout 120 godot --headless --fixed-fps 60 --path . res://tests/macet.tscn 2>&1 | tee macet.log
           BAGIAN=0 timeout 180 godot --headless --fixed-fps 60 --path . res://tests/keluar.tscn 2>&1 | tee keluar.log
-          if grep -E "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|Invalid get|Invalid set|Cannot call|Nonexistent function" tes.log aturan.log ulangan.log komentar.log atur.log jaga.log jauh.log otak.log berdua.log latihan.log bursa.log pembuka.log jalan.log legenda.log macet.log keluar.log; then
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|Invalid get|Invalid set|Cannot call|Nonexistent function" tes.log aturan.log ulangan.log komentar.log atur.log jaga.log jauh.log otak.log berdua.log latihan.log bursa.log pembuka.log jalan.log legenda.log macet.log keluar.log bagikan.log tembak_jauh.log; then
             echo "Ada kesalahan skrip"; exit 1
           fi
           grep -q "TES: SELESAI" tes.log
@@ -118,6 +120,8 @@ jobs:
           grep -q "BURSA: selesai, salah 0" bursa.log
           grep -q "MACET: SELESAI" macet.log
           grep -q "KELUAR OK" keluar.log
+          grep -q "BAGIKAN OK" bagikan.log
+          grep -q "JAUH OK" tembak_jauh.log
 
       - name: Foto layar di layar virtual
         continue-on-error: true

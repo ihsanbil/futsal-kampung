@@ -112,6 +112,8 @@ func _ready() -> void:
 	Mabar.putus.connect(_mabar_putus)
 	Mabar.mulai.connect(_mabar_tamu)
 	Mabar.tamu_siap.connect(_mabar_tuan)
+	Mabar.regu_jalan.connect(_mulai_regu)
+	Mabar.regu_berubah.connect(_regu_berubah)
 	Mabar.dua_siap.connect(func() -> void:
 		if _match == null and _mabar_cfg.is_empty() and String(_mabar.get("mode_online", "")) == "ranked" \
 				and String(_mabar.get("langkah", "")) == "tuan":
@@ -1062,6 +1064,49 @@ func _mulai_mabar() -> void:
 	toast("Menunggu lawanmu memuat lapangan..." if ranked
 		else "Menunggu HP temanmu memuat lapangan...")
 
+# ------------------------------------------------------------------ 2 lawan 2 online
+## Isi kursi berubah: lobi digambar ulang; laga yang dihentikan tuan rumah kembali ke lobi.
+func _regu_berubah() -> void:
+	if String(_mabar["langkah"]) != "regu":
+		return
+	if Mabar.peran == "tuan" and Mabar.regu_mulai and _match == null and not Mabar.ada_teman():
+		_mabar_cfg = {}
+		Mabar.regu_usai()
+		toast("Semua temanmu keluar")
+	if _match == null:
+		if _last_screen == "mabar":
+			_segarkan()
+	elif not Mabar.regu_mulai and not _match._ended:
+		show_screen("mabar")
+		toast("Tuan rumah menghentikan laga")
+
+## Semua yang duduk sudah siap: tuan rumah menyusun laga dan mengirimnya. Kursi kosong dipegang komputer.
+func _mulai_regu() -> void:
+	if _match != null or String(_mabar["langkah"]) != "regu":
+		return
+	var k := [0, -1, -1, -1]
+	for i in range(1, 4):
+		if Mabar.kursi[i] != null:
+			k[i] = 0 if i == 1 else 1
+	var mine: Dictionary = Data.tim_laga(Data.tim)
+	var lain: Dictionary = Mabar.tim_di(2 if k[2] == 1 else 3)
+	if lain.is_empty():
+		var semua: Array = semua_tim().slice(1, 1 + 8 * Data.tingkat_terbuka)
+		lain = Data.tim_laga(semua[randi() % semua.size()])
+	else:
+		mine = Mabar.rapikan(mine)      # orang lawan orang: kekuatan kedua tim sama
+	lain = _siapkan_lawan(mine, lain.duplicate(true))
+	_mabar_cfg = {"mode": "laga", "tim": [mine, lain], "lapangan": _daftar_lapangan()[_mabar["lapangan"]], "babak_detik": Settings.half_minutes * 60.0,
+		"tim_tamu": 1, "bola": preload("res://scripts/toko.gd").pakai("bola"), "kursi": k, "kursiku": 0}
+	Mabar.mulai_laga(_mabar_cfg)
+	toast("Menunggu semua memuat lapangan...")
+
+## Tim yang dipakai laga 2 lawan 2 ini timku sendiri: tuan rumah, atau orang pertama di tim lawan.
+func _tim_regu_ku() -> bool:
+	var k: Array = _last_cfg.get("kursi", [])
+	var aku := int(_last_cfg.get("kursiku", 0))
+	return aku == 0 or aku == 2 or aku == 3 and k.size() == 4 and int(k[2]) < 0
+
 func _mabar_tuan() -> void:
 	if _mabar_cfg.is_empty():
 		return
@@ -1077,6 +1122,14 @@ func _mabar_tamu(cfg: Dictionary) -> void:
 		return
 	var lap := str(cfg.get("lapangan"))
 	var ranked: bool = String(_mabar.get("mode_online", "")) == "ranked"
+	if Mabar.regu:
+		var k: Array = cfg.get("kursi", [])
+		if k.size() != 4 or Mabar.kursiku < 1 or int(k[Mabar.kursiku]) < 0:
+			return
+		start_match({"mode": "laga", "jaringan": "tamu", "tim": [Mabar.rapikan(tim[0]), Mabar.rapikan(tim[1])],
+			"lapangan": lap if lap in _daftar_lapangan() else "gang", "babak_detik": clampf(float(cfg.get("babak_detik", 180.0)), 30.0, 600.0),
+			"tim_tamu": int(k[Mabar.kursiku]), "kursi": k, "kursiku": Mabar.kursiku, "bola": Mabar.corak_bola(cfg.get("bola", -1)), "hasil_cb": _hasil_mabar})
+		return
 	start_match({"mode": "laga", "jaringan": "tamu", "tim": [Mabar.rapikan(tim[0]), Mabar.rapikan(tim[1])],
 		"lapangan": "arena" if ranked else lap if lap in _daftar_lapangan() else "gang",
 		"babak_detik": clampf(float(cfg.get("babak_detik", 180.0)), 30.0, 600.0),
@@ -1089,7 +1142,9 @@ func _hasil_mabar(res: Dictionary) -> Dictionary:
 	var b: int = s[1 - int(res["timku"])]
 	var koin := 20 + (30 if a > b else (15 if a == b else 0))
 	Data.koin += koin
-	if int(_last_cfg.get("tim_tamu", 1)) == 1 or int(res["timku"]) == 0 and _last_cfg.get("jaringan", "") == "tuan":
+	if _last_cfg.has("kursi") and not _tim_regu_ku():
+		pass      # rapor hanya untuk pemilik tim yang dipakai
+	elif int(_last_cfg.get("tim_tamu", 1)) == 1 or int(res["timku"]) == 0 and _last_cfg.get("jaringan", "") == "tuan":
 		var tk := int(res["timku"])
 		Data.catat_rapor(res["rapor" if tk == 0 else "rapor2"], res["terbaik"][1] if res["terbaik"][0] == tk else -1)
 	Data.simpan()
@@ -1100,7 +1155,7 @@ func _hasil_mabar(res: Dictionary) -> Dictionary:
 ## bila laporan pemenang sama, seru-seruan hanya masuk riwayat.
 func _lapor_hasil_online(skor_saya: int, skor_lawan: int) -> void:
 	var kode := String(_mabar.get("kode", ""))
-	if kode == "" or not Online.sudah_masuk():
+	if kode == "" or not Online.sudah_masuk() or _last_cfg.has("kursi"):
 		return
 	if String(_mabar.get("mode_online", "seru")) == "ranked":
 		var pemenang := "seri" if skor_saya == skor_lawan else Online.username if skor_saya > skor_lawan else Mabar.lawan_username
@@ -1302,6 +1357,13 @@ func start_match(cfg: Dictionary) -> void:
 			m.buka_suara())
 
 func _on_keluar(tujuan: String) -> void:
+	if _last_cfg.has("kursi") and _match != null and (_match._ended or tujuan == "ulang"):
+		# sesudah 2 lawan 2 semua kembali ke ruang yang sama dan bisa main lagi
+		if Mabar.peran == "":
+			_mabar["langkah"] = ""
+		Mabar.regu_usai()
+		show_screen("mabar")
+		return
 	match tujuan:
 		"ulang":
 			var c := _last_cfg

@@ -79,6 +79,27 @@ var jar := ""
 var orang2 = null             # tuan rumah: pemain yang sedang dikendalikan teman
 var tim2 := -1                # tim yang dipegang teman; sama dengan timku bila satu tim
 var charge2 := -1.0
+# 2 lawan 2 online: tuan rumah menjalankan sampai tiga teman. Keadaan tiap teman disimpan di Rekan; yang sedang diproses
+# dipindah ke tempat "teman" yang sama dengan mabar berdua (orang2, tim2, charge2, tahan[1], dan seterusnya).
+class Rekan:
+	var kursi := 0
+	var tim := 0
+	var orang = null
+	var charge := -1.0
+	var tahan := {}
+	var isi := -1.0
+	var isi_jenis := ""
+	var paduan := ""
+	var siap := {}
+	var titip = null
+	var ganti_t := 0.0
+	var bidik := Vector2(0.0, 0.6)
+	var bidik_nyala := false
+var kursi: Array = []         # tim tiap kursi (-1 kosong); kosong berarti bukan 2 lawan 2
+var kursiku := 0
+var rekan: Array = []
+var orang_kursi := [null, null, null, null]      # tamu: pemain yang dipegang tiap kursi
+var _duduk: Rekan = null      # rekan yang sedang menempati orang2
 var berdua := false           # dua orang di HP ini: orang kedua memakai stik
 var satu = null               # karier pemain: hanya satu orang yang dikendalikan, lihat satu_orang.gd
 var skuad := [[], []]         # sepuluh pemain tiap tim, urutan sebelum ada pergantian
@@ -354,6 +375,13 @@ func lepas_kendali(p) -> void:
 	elif p == orang2:
 		orang2 = null
 		_sebagai_teman(switch_player)
+	else:
+		for r: Rekan in rekan:
+			if r != _duduk and r.orang == p:
+				r.orang = null
+				_pakai_rekan(r)
+				_sebagai_teman(switch_player)
+				return
 
 func _benih(t: int, r: int) -> int:
 	var d: Array = teams[t].get("pemain", [])
@@ -627,6 +655,8 @@ func _siapkan_mabar() -> void:
 	if jar == "":
 		return
 	_tamu = Tamu.new(self)
+	kursi = cfg.get("kursi", [])
+	kursiku = int(cfg.get("kursiku", 0))
 	if jar == "tamu":
 		timku = int(cfg.get("tim_tamu", 1))
 		human = null
@@ -638,6 +668,23 @@ func _siapkan_mabar() -> void:
 		Mabar.potret.connect(_tamu.terima)
 		Mabar.kabar_masuk.connect(_tamu.terima_kabar)
 		Mabar.lapor_siap()
+	elif not kursi.is_empty():
+		var awal := [0, 0]
+		awal[timku] = 1      # tuan rumah sudah memegang penyerang timnya
+		for i in range(1, 4):
+			if kursi[i] < 0:
+				continue
+			var r := Rekan.new()
+			r.kursi = i
+			r.tim = kursi[i]
+			r.orang = role_of(r.tim, 4 - awal[r.tim])
+			awal[r.tim] += 1
+			rekan.append(r)
+		if not rekan.is_empty():
+			_pakai_rekan(rekan[0])
+		Mabar.siaran = true
+		Mabar.tombol_kursi.connect(_tombol_kursi)
+		Mabar.kursi_pergi.connect(_kursi_pergi)
 	else:
 		tim2 = int(cfg.get("tim_tamu", 1))
 		orang2 = role_of(tim2, 4 if tim2 != timku else 3)
@@ -685,7 +732,111 @@ func _getar(p, halus: float, berat: float, lama: float) -> void:
 		Pad.getar(hud.pad2.alat, halus, berat, lama)
 
 func dikendali(p) -> bool:
-	return p != null and (p == human or p == orang2)
+	if p == null or p == human or p == orang2:
+		return p != null
+	for r: Rekan in rekan:
+		if r != _duduk and r.orang == p:
+			return true
+	return false
+
+## Rekan r menempati tempat "teman", yang sebelumnya di sana disimpan. Hanya boleh saat _kend 0.
+func _pakai_rekan(r: Rekan) -> void:
+	if r == null:
+		return
+	if r != _duduk:
+		_simpan_rekan()
+		_duduk = r
+		orang2 = r.orang
+		tim2 = r.tim
+		charge2 = r.charge
+		tahan[1] = r.tahan
+		isi[1] = r.isi
+		isi_jenis[1] = r.isi_jenis
+		_paduan[1] = r.paduan
+		_siap[1] = r.siap
+		titip[1] = r.titip
+		_ganti_t[1] = r.ganti_t
+		bidik[1] = r.bidik
+		_bidik_nyala[1] = r.bidik_nyala
+	Mabar.pakai_masukan(r.kursi)
+
+func _simpan_rekan() -> void:
+	if _duduk == null:
+		return
+	var r := _duduk
+	r.orang = orang2
+	r.charge = charge2
+	r.tahan = tahan[1]
+	r.isi = isi[1]
+	r.isi_jenis = isi_jenis[1]
+	r.paduan = _paduan[1]
+	r.siap = _siap[1]
+	r.titip = titip[1]
+	r.ganti_t = _ganti_t[1]
+	r.bidik = bidik[1]
+	r.bidik_nyala = _bidik_nyala[1]
+
+func _tombol_kursi(k: int, n: String, turun: bool, lama: float) -> void:
+	for r: Rekan in rekan:
+		if r.kursi == k:
+			_pakai_rekan(r)
+			_tombol_teman(n, turun, lama)
+			return
+
+## Teman keluar di tengah laga: badannya dipegang komputer, laga jalan terus.
+func _kursi_pergi(k: int, nama: String) -> void:
+	for r: Rekan in rekan:
+		if r.kursi != k:
+			continue
+		_pakai_rekan(r)
+		if orang2 != null:
+			orang2.move_dir = Vector3.ZERO
+			orang2.sprinting = false
+		orang2 = null
+		tim2 = -1
+		charge2 = -1.0
+		tahan[1] = {}
+		isi[1] = -1.0
+		_siap[1] = {}
+		_duduk = null
+		rekan.erase(r)
+		kursi[k] = -1
+		if not rekan.is_empty():
+			_pakai_rekan(rekan[0])
+		hud.show_msg("%s keluar, digantikan komputer" % nama, Color("ffc21a"), 2.4)
+		return
+
+## Pemain yang sedang dipegang tiap kursi.
+func pengendali() -> Array:
+	if jar == "tamu":
+		return orang_kursi
+	var out := [human if _kend == 0 else orang2, null, null, null]
+	for r: Rekan in rekan:
+		out[r.kursi] = r.orang if r != _duduk else (orang2 if _kend == 0 else human)
+	return out
+
+func tenaga_kursi(k: int) -> float:
+	if k == 0:
+		return charge if _kend == 0 else charge2
+	for r: Rekan in rekan:
+		if r.kursi == k:
+			return r.charge if r != _duduk else (charge2 if _kend == 0 else charge)
+	return -1.0
+
+## Ada orang (bukan komputer) yang memegang tim t.
+func _tim_dipegang(t: int) -> bool:
+	return t == timku or orang2 != null and t == tim2 or rekan.any(func(r: Rekan) -> bool: return r.tim == t)
+
+func _tenaga_habis() -> void:
+	charge2 = -1.0
+	for r: Rekan in rekan:
+		r.charge = -1.0
+
+## Ada orang di tim t yang sedang menahan tombol bertahan n.
+func _ada_tahan(t: int, n: String) -> bool:
+	if tahan[0].has(n) and t == (timku if _kend == 0 else tim2):
+		return true
+	return rekan.any(func(r: Rekan) -> bool: return r.tim == t and (tahan[1] if r == _duduk else r.tahan).has(n))
 
 ## Jalankan perintah atas nama teman: untuk sesaat 'human', 'charge', dan 'timku' adalah miliknya.
 func _sebagai_teman(f: Callable) -> void:
@@ -714,12 +865,21 @@ func _tombol_teman(n: String, turun: bool, lama: float) -> void:
 
 func _kendali(dt: float) -> void:
 	_human_control(dt)
+	if not rekan.is_empty():
+		for r: Rekan in rekan:
+			_pakai_rekan(r)
+			if orang2 != null:
+				_sebagai_teman(_human_control.bind(dt))
+		return
 	if orang2 != null:
 		_sebagai_teman(_human_control.bind(dt))
 
 ## Bola sampai ke p: siapa pun yang memegang timnya langsung mengendalikan p. Kalau dua orang satu tim, yang terdekat.
 func _pegang_kendali(p) -> void:
 	if auto or satu != null or p == null or dikendali(p) or (p.role == 0 and (mode != "laga" or ball.holder != p)):
+		return
+	if not rekan.is_empty():
+		_pegang_regu(p)
 		return
 	var aku: bool = human != null and p.team == timku
 	var dia: bool = orang2 != null and p.team == tim2
@@ -735,9 +895,42 @@ func _pegang_kendali(p) -> void:
 	elif dia:
 		orang2 = p
 
+## 2 lawan 2: bola ke p dipegang orang terdekat di timnya.
+func _pegang_regu(p) -> void:
+	var dibalik := _kend == 1
+	if dibalik:
+		_tukar()
+	var tadi := _duduk
+	var siapa := pengendali()
+	var pilih := -1
+	for i in 4:
+		if (i == 0 or rekan.any(func(r: Rekan) -> bool: return r.kursi == i)) and int(kursi[i]) == p.team and (pilih < 0 or siapa[i] != null and (siapa[pilih] == null
+				or flat_dist(siapa[i].global_position, p.global_position) < flat_dist(siapa[pilih].global_position, p.global_position))):
+			pilih = i
+	if pilih >= 0:
+		if siapa[pilih] != null:
+			siapa[pilih].move_dir = Vector3.ZERO
+			siapa[pilih].sprinting = false
+		if pilih == 0:
+			human = p
+		for r: Rekan in rekan:
+			if r.kursi == pilih:
+				_pakai_rekan(r)
+				orang2 = p
+	_pakai_rekan(tadi)
+	if dibalik:
+		_tukar()
+
 ## Arah stik orang yang memegang tim t, atau null bila tim itu milik komputer.
 func stik_kiper(t: int):
 	if auto or satu != null or hud == null:
+		return null
+	if not rekan.is_empty():
+		if t == int(kursi[0]):
+			return _arah_pengendali(0)
+		for r: Rekan in rekan:
+			if r.tim == t:
+				return Mabar.stik_kursi(r.kursi)
 		return null
 	if t == timku:
 		return arah_stik()
@@ -748,6 +941,15 @@ func _arah2() -> Vector3:
 
 ## Pesan yang hanya berarti untuk pemegang tim t.
 func _pesan_tim(t: int, teks: String, col: Color, lama: float) -> void:
+	if not rekan.is_empty():
+		var siar := Mabar.siaran
+		Mabar.siaran = false
+		if t == int(kursi[0]):
+			hud.show_msg(teks, col, lama)
+			Suara.main("kentongan", 0.8)
+		Mabar.siaran = siar
+		Mabar.kabar("pesan_tim", [t, teks, col, lama])
+		return
 	if t == timku or berdua and t == tim2:
 		var s := Mabar.siaran
 		Mabar.siaran = false
@@ -761,6 +963,10 @@ func _pesan_tim(t: int, teks: String, col: Color, lama: float) -> void:
 ## Kabar dari tuan rumah, diputar tepat pada waktunya oleh tamu.gd.
 func kabar_tamu(jenis: String, isi: Array) -> void:
 	match jenis:
+		"pesan_tim":
+			if isi.size() == 4 and isi[0] is int and isi[0] == timku and isi[2] is Color:
+				hud.show_msg(String(isi[1]).left(60), isi[2], clampf(float(isi[3]), 0.2, 5.0))
+				Suara.main("kentongan", 0.8)
 		"suara":
 			Suara.main(String(isi[0]), float(isi[1]), float(isi[2]), isi[3] if isi.size() > 3 and isi[3] is Vector3 else null)
 		"pesan":
@@ -1041,7 +1247,7 @@ func start_kickoff(team: int) -> void:
 	state_t = 0.0
 	celebrate_p = null
 	charge = -1.0
-	charge2 = -1.0
+	_tenaga_habis()
 	pass_target = null
 	_antre.clear()
 	if kartu != null:
@@ -1080,7 +1286,7 @@ func _goal(team: int) -> void:
 	state = "goal"
 	state_t = 0.0
 	charge = -1.0
-	charge2 = -1.0
+	_tenaga_habis()
 	var sentuh = ball.last_touch
 	var bunuh: bool = sentuh != null and sentuh.team != team and not sentuh.keluar
 	var scorer = sentuh
@@ -1356,7 +1562,7 @@ func _setpiece(team: int, kind: String, pos: Vector3) -> void:
 	state = "ambil"
 	state_t = 0.0
 	charge = -1.0
-	charge2 = -1.0
+	_tenaga_habis()
 	pass_target = null
 	_antre.clear()
 	_tujuan_mati = pos
@@ -1483,7 +1689,7 @@ func _proses_ayunan(dt: float) -> void:
 			if not setpiece_taker.siap:
 				push_warning("bola mati terlalu lama: %s tim %d" % [_jenis_mati, setpiece_taker.team])
 				charge = -1.0
-				charge2 = -1.0
+				_tenaga_habis()
 				setpiece_taker.stun = 0.0
 				otak.bola_mati(setpiece_taker)
 		else:
@@ -1576,9 +1782,16 @@ func _serahkan(dari, ke) -> void:
 	var i := 0
 	if dari == human:
 		human = ke
+		i = _kend if not rekan.is_empty() else 0
 	else:
+		for r: Rekan in rekan:
+			if r != _duduk and r.orang == dari:
+				r.orang = ke
+				r.ganti_t = 0.0
+				r.titip = null
+				return
 		orang2 = ke
-		i = 1
+		i = 1 - _kend if not rekan.is_empty() else 1
 	_ganti_t[i] = 0.0
 	titip[i] = null
 
@@ -1796,7 +2009,7 @@ func _finish() -> void:
 	state = "end"
 	state_t = 0.0
 	charge = -1.0
-	charge2 = -1.0
+	_tenaga_habis()
 	nilai_akhir = rapor.hasil(semua, juara() if pen[0] == pen[1] else (0 if pen[0] > pen[1] else 1)) if mode == "laga" else []
 	Mabar.kabar("statistik", papan_statistik())
 	Mabar.kabar("selesai", nilai_akhir)
@@ -2112,8 +2325,12 @@ func _pad_bertahan(dir: Vector3) -> bool:
 	return false
 
 func _pad_jalan(dt: float) -> void:
-	bantu_tekan[timku] = tahan[_kend].has("bantu") or (tim2 == timku and tahan[1 - _kend].has("bantu"))
-	kiper.maju[timku] = tahan[_kend].has("kiper") or (tim2 == timku and tahan[1 - _kend].has("kiper"))
+	if not rekan.is_empty():
+		bantu_tekan[timku] = _ada_tahan(timku, "bantu")
+		kiper.maju[timku] = _ada_tahan(timku, "kiper")
+	else:
+		bantu_tekan[timku] = tahan[_kend].has("bantu") or (tim2 == timku and tahan[1 - _kend].has("bantu"))
+		kiper.maju[timku] = tahan[_kend].has("kiper") or (tim2 == timku and tahan[1 - _kend].has("kiper"))
 	if isi[_kend] >= 0.0:
 		isi[_kend] = minf(1.0, isi[_kend] + dt * 1.25)
 		if ball.holder != null and ball.holder.team != timku:
@@ -2322,25 +2539,32 @@ func bidik_aktif(siapa := -1) -> bool:
 ## Tiap pengendali menggeser bidikannya sendiri: aku dengan stik tablet ini, pemain 2 dengan stik keduanya,
 ## tamu mabar di tabletnya sendiri lalu bidikannya dikirim bersama stiknya (lihat mabar.gd).
 func _langkah_bidik(dt: float) -> void:
-	for i in 2:
-		var aktif := bidik_aktif(i)
-		if aktif and not _bidik_nyala[i]:
-			bidik[i] = Vector2(0.0, 0.6)
-		_bidik_nyala[i] = aktif
-		if not aktif or get_tree().paused:
-			continue
-		if i == 1 and jar == "tuan":
-			bidik[1] = Mabar.bidik_tamu
-			continue
-		var j: Vector2 = (hud.joy2 if hud != null else Vector2.ZERO) if i == 1 else _joy_lokal()
-		if j.length() < 0.05:
-			continue
-		# kanan layar ke kiri kanan gawang, atas layar menaikkan bidikan
-		var kanan: Vector3 = cam.global_transform.basis.x
-		var b: Vector2 = bidik[i]
-		b.x = clampf(b.x + j.x * dt * 2.4 * signf(kanan.z if absf(kanan.z) > 0.1 else 1.0), -1.7, 1.7)
-		b.y = clampf(b.y - j.y * dt * 1.6, 0.1, 2.4)
-		bidik[i] = b
+	_bidik_satu(0, dt)
+	if rekan.is_empty():
+		_bidik_satu(1, dt)
+	for r: Rekan in rekan:
+		_pakai_rekan(r)
+		_bidik_satu(1, dt)
+
+func _bidik_satu(i: int, dt: float) -> void:
+	var aktif := bidik_aktif(i)
+	if aktif and not _bidik_nyala[i]:
+		bidik[i] = Vector2(0.0, 0.6)
+	_bidik_nyala[i] = aktif
+	if not aktif or get_tree().paused:
+		return
+	if i == 1 and jar == "tuan":
+		bidik[1] = Mabar.bidik_tamu
+		return
+	var j: Vector2 = (hud.joy2 if hud != null else Vector2.ZERO) if i == 1 else _joy_lokal()
+	if j.length() < 0.05:
+		return
+	# kanan layar ke kiri kanan gawang, atas layar menaikkan bidikan
+	var kanan: Vector3 = cam.global_transform.basis.x
+	var b: Vector2 = bidik[i]
+	b.x = clampf(b.x + j.x * dt * 2.4 * signf(kanan.z if absf(kanan.z) > 0.1 else 1.0), -1.7, 1.7)
+	b.y = clampf(b.y - j.y * dt * 1.6, 0.1, 2.4)
+	bidik[i] = b
 
 func shoot(p, power: float, aim_z := 0.0, ai := false) -> void:
 	if p.siap or ball.holder != p:
@@ -3838,7 +4062,7 @@ func _babak2() -> void:
 		for t in 2:
 			for i in segar[t].size():
 				segar[t][i] = minf(1.0, segar[t][i] + 0.10)
-			if auto or satu != null or not (t == timku or orang2 != null and t == tim2):
+			if auto or satu != null or not _tim_dipegang(t):
 				_ganti_lelah(t)
 		start_kickoff(1)
 		_komentari("babak2"))

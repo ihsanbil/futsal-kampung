@@ -114,6 +114,15 @@ func _tes_mode_awal() -> bool:
 			or String(Data.tim["pemain"][4]["nama"]) != "Rangga":
 		_gagal("onboarding tidak menyimpan tim dan pemain")
 		return false
+	# "Belajar main dulu" di akhir onboarding: tutorial, lalu pulang ke beranda
+	_app._main_latihan("tutorial", {"kembali": "beranda"})
+	if _app._match == null or _app._match.mode != "tutorial":
+		_gagal("belajar main dari onboarding tidak mulai")
+		return false
+	_app._on_keluar("lanjut")
+	if _app._last_screen != "beranda":
+		_gagal("selesai belajar main tidak ke beranda")
+		return false
 	_app.show_screen("beranda")
 	if _app._last_screen != "beranda":
 		_gagal("sesudah onboarding tidak langsung beranda")

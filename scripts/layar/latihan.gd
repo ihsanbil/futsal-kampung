@@ -337,7 +337,7 @@ func _bebas() -> void:
 
 func _belajar() -> void:
 	var tahu: Dictionary = Data.klub.get("gocek", {})
-	_dua_sisi("Belajar main", "Delapan langkah pendek, dari gerak sampai merebut bola. Boleh dilewati.", "Mulai" if not catatan("tutorial").has("poin") else "Ulangi",
+	_dua_sisi("Belajar main", "Langkah pendek dari gerak sampai merebut bola. Boleh dilewati.", "Mulai" if not catatan("tutorial").has("poin") else "Ulangi",
 		func() -> void: app._main_latihan("tutorial"), func(v: Control) -> void:
 			var g := GridContainer.new()
 			g.columns = 2

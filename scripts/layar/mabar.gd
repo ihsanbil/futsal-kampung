@@ -24,9 +24,11 @@ class Pancar extends Control:
 
 func isi() -> void:
 	var m: Dictionary = app._mabar
+	if m["langkah"] == "regu" and Mabar.peran == "":
+		m["langkah"] = ""
 	var langkah: String = m["langkah"]
 	var online: bool = int(m.get("tab", 0)) == 1
-	kepala("Main bareng", "Seru-seruan lewat internet, Ranked ada menu sendiri" if online else "Satu WiFi atau hotspot")
+	kepala("2 lawan 2" if langkah == "regu" else "Main bareng", "Kursi kosong dipegang komputer" if langkah == "regu" else "Seru-seruan lewat internet, Ranked ada menu sendiri" if online else "Satu WiFi atau hotspot")
 	if langkah in ["", "cari"]:
 		tab(["WiFi / hotspot", "Online"], int(m.get("tab", 0)), func(i: int) -> void:
 			if i != int(m.get("tab", 0)):
@@ -43,6 +45,7 @@ func isi() -> void:
 				_awal()
 		"cari": _cari()
 		"kode_tuan": _kode_tuan()
+		"regu": _regu()
 		_: _ruang(langkah == "tuan")
 	petunjuk([["A", "Pilih"], ["B", "Kembali"]])
 
@@ -212,48 +215,44 @@ func _awal_online() -> void:
 		b.custom_minimum_size.x = 420
 		v.add_child(b)
 		return
-	# Main bareng online isinya Seru-seruan saja: santai, tanpa poin,
-	# ruang kode, undang teman, lawan acak boleh lintas platform.
-	# Ranked punya menu sendiri di beranda online.
-	var lb := minf(760.0, w - TEPI * 2.0)
-	var tg := h - 152.0 - 84.0
-	var vs := panel(Rect2((w - lb) * 0.5, 152, lb, tg), "",
-		{}, 12)
-	vs.alignment = BoxContainer.ALIGNMENT_CENTER
-	var ikon_s := UI.icon("dunia", 64, UI.KUNYIT)
-	ikon_s.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	vs.add_child(ikon_s)
-	for t in [["SERU-SERUAN", 34, UI.KAIN],
-			["Santai, tanpa poin, kalah tidak dihukum", 18, UI.SAMAR],
-			["Ruang kode, undang teman, lawan acak boleh PC lawan HP", 17, UI.SAMAR]]:
-		var l := tulisan(t[0], t[1], t[2], t[1] > 20)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		vs.add_child(l)
-	vs.add_child(sela(0, 6))
-	var cari_b := UI.button("Cari lawan santai", UI.KUNYIT, Vector2(300, 56), 22)
-	cari_b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	cari_b.disabled = bool(m.get("sibuk", false))
-	cari_b.pressed.connect(func() -> void: _antre_mode("seru"))
-	vs.add_child(cari_b)
-	var baris_kode := baris(10)
+	# Main bareng online isinya Seru-seruan saja: santai, tanpa poin.
+	# Satu lawan satu atau dua lawan dua, kodenya satu kolom untuk keduanya.
+	var sibuk := bool(m.get("sibuk", false))
+	var lb := minf(520.0, (w - TEPI * 2.0 - 16.0) * 0.5)
+	var tg := h - 152.0 - 184.0
+	for i in 2:
+		var warna: Color = [UI.KUNYIT, UI.CABAI][i]
+		var v := panel(Rect2(w * 0.5 - lb - 8.0 + i * (lb + 16.0), 152, lb, tg), "", {"tepi": Color(warna, 0.6)}, 10)
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		for t in [[["1 LAWAN 1", "2 LAWAN 2"][i], 38, UI.KAIN], [["Santai, tanpa poin", "Main berempat, kursi kosong diisi komputer"][i], 18, UI.SAMAR]]:
+			var l := paragraf(t[0], t[1], t[2]) if t[1] < 20 else tulisan(t[0], t[1], t[2], true)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(l)
+		v.add_child(sela(0, 6))
+		for t in [[["Cari lawan", "cari"], ["Buat kode", "buat"]], [["Buat ruang", "regu"]]][i]:
+			var b := UI.button(t[0], warna, Vector2(280, 56), 22)
+			b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			b.disabled = sibuk
+			b.pressed.connect({"cari": _antre_mode.bind("seru"), "buat": _buat_online, "regu": _buat_regu}[t[1]])
+			v.add_child(b)
+	var vk := panel(Rect2(w * 0.5 - lb - 8.0, 152.0 + tg + 14.0, lb * 2.0 + 16.0, 78), "", {}, 0)
+	vk.alignment = BoxContainer.ALIGNMENT_CENTER
+	var baris_kode := baris(14)
 	baris_kode.alignment = BoxContainer.ALIGNMENT_CENTER
-	var buat_b := UI.button("Buat kode", UI.KUNYIT, Vector2(190, 52), 20)
-	buat_b.disabled = bool(m.get("sibuk", false))
-	buat_b.pressed.connect(_buat_online)
-	baris_kode.add_child(buat_b)
-	var e: LineEdit = app._isian("", 6, 130.0, 26)
+	baris_kode.add_child(tulisan("Punya kode dari teman?", 20))
+	var e: LineEdit = app._isian("", 6, 150.0, 26)
 	e.placeholder_text = "123456"
 	e.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
 	e.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	baris_kode.add_child(e)
-	var gabung_b := UI.button("Gabung", UI.KUNYIT, Vector2(150, 52), 20)
-	gabung_b.disabled = bool(m.get("sibuk", false))
+	var gabung_b := UI.button("Gabung", UI.KUNYIT, Vector2(170, 52), 20)
+	gabung_b.disabled = sibuk
 	gabung_b.pressed.connect(func() -> void: _gabung_online(e.text.strip_edges()))
 	e.text_submitted.connect(func(_t: String) -> void:
 		if not gabung_b.disabled:
 			gabung_b.pressed.emit())
 	baris_kode.add_child(gabung_b)
-	vs.add_child(baris_kode)
+	vk.add_child(baris_kode)
 	# Chat global dan Teman pintunya di kelompok Online beranda dan
 	# bilah chat beranda, tidak diulang sebagai tombol di sini.
 	if String(m.get("pesan", "")) != "":
@@ -317,6 +316,9 @@ func _gabung_online(kode: String) -> void:
 			app.show_screen("mabar")
 			return
 		m["pesan"] = "Tidak bisa menyambung ke server ruang. Periksa internet lalu coba lagi."
+	elif String(r["error"]) == "ruang_regu":      # kode ruang 2 lawan 2: masuk lewat pintunya sendiri
+		await _masuk_regu("tamu", kode)
+		return
 	elif String(r["error"]) == "belum_masuk":
 		app.buka_akun("mabar")
 		app.toast(Online.pesan_galat("belum_masuk"))
@@ -324,6 +326,112 @@ func _gabung_online(kode: String) -> void:
 	else:
 		m["pesan"] = Online.pesan_galat(String(r["error"]))
 	ulang()
+
+func _buat_regu() -> void:
+	await _masuk_regu("tuan", "")
+
+func _masuk_regu(peran: String, kode: String) -> void:
+	var m: Dictionary = app._mabar
+	m["mode_online"] = "regu"
+	m["sibuk"] = true
+	m["pesan"] = ""
+	app.toast("Membuat ruang..." if peran == "tuan" else "Gabung ruang...")
+	var r: Dictionary
+	if peran == "tuan":
+		r = await Online.buat_regu()
+	else:
+		r = await Online.gabung_regu(kode)
+	m["sibuk"] = false
+	if not is_instance_valid(self):
+		return
+	if r["ok"]:
+		if Mabar.sambung_online(peran, String(r["data"].get("roomToken", "")), Online.server, Online.token_sesi()):
+			m["kode"] = String(r["data"].get("code", kode))
+			m["chat"] = []
+			m["langkah"] = "regu"
+			app.show_screen("mabar")
+			return
+		m["pesan"] = "Tidak bisa menyambung ke server ruang. Periksa internet lalu coba lagi."
+	elif String(r["error"]) == "belum_masuk":
+		app.buka_akun("mabar")
+		app.toast(Online.pesan_galat("belum_masuk"))
+		return
+	else:
+		m["pesan"] = Online.pesan_galat(String(r["error"]))
+	ulang()
+
+## Ruang 2 lawan 2: kode di atas, dua tim dengan dua kursi, tanda siap di bawah.
+func _regu() -> void:
+	var m: Dictionary = app._mabar
+	var tuan: bool = Mabar.peran == "tuan"
+	var aku: Dictionary = Mabar.kursi[Mabar.kursiku] if Mabar.kursiku >= 0 and Mabar.kursi[Mabar.kursiku] != null else {}
+	var siap := bool(aku.get("siap", false))
+	var kode := String(m.get("kode", ""))
+	var vk := panel(Rect2(TEPI, 104, w - TEPI * 2.0, 92), "", {}, 0)
+	vk.alignment = BoxContainer.ALIGNMENT_CENTER
+	var bk := baris(18)
+	bk.alignment = BoxContainer.ALIGNMENT_CENTER
+	bk.add_child(tulisan("Kode ruang", 20, UI.SAMAR))
+	bk.add_child(tulisan(kode.left(3) + " " + kode.right(3), 52, UI.KAIN, true))
+	var salin := UI.button("Salin kode", Color.WHITE, Vector2(170, 50), 19)
+	salin.pressed.connect(func() -> void:
+		DisplayServer.clipboard_set(kode)
+		app.toast("Kode disalin, kirim ke temanmu"))
+	bk.add_child(salin)
+	vk.add_child(bk)
+	var bawah := 118.0
+	var ta := h - 208.0 - bawah - 36.0
+	var lb := (w - TEPI * 2.0 - 110.0) * 0.5
+	for t in 2:
+		var warna: Color = [UI.KUNYIT, UI.CABAI][t]
+		var v := panel(Rect2(TEPI if t == 0 else w - TEPI - lb, 208, lb, ta), "Tim %d" % (t + 1), {"tepi": warna, "tebal": 2.0}, 12)
+		for k in [t * 2, t * 2 + 1]:
+			v.add_child(_kursi_regu(k, warna, not tuan and not siap))
+	var vs := tulisan("VS", 46, UI.KAIN, true)
+	vs.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	taruh(vs, Vector2(w * 0.5 - 55, 208 + ta * 0.5 - 34), Vector2(110, 60))
+	var y := 208.0 + ta + 14.0
+	var p := panel(Rect2(TEPI, y, w - TEPI * 2.0 - 316.0, bawah - 18.0), "", {}, 6)
+	p.alignment = BoxContainer.ALIGNMENT_CENTER
+	if tuan:
+		var lap: Array = app._daftar_lapangan()
+		pilihan(p, "Lapangan", lap.map(func(k: String) -> String: return app.LAPANGAN_NAMA[k]), m["lapangan"], func(i: int) -> void:
+			m["lapangan"] = i
+			ulang(), 150.0, 110.0)
+	var isi_ := Mabar.kursi.filter(func(k) -> bool: return k != null)
+	var belum := isi_.filter(func(k) -> bool: return not k["siap"])
+	var kabar := "Menyambung..." if aku.is_empty() or not tuan and not Mabar.ada_teman() else "Bagikan kodenya, tunggu temanmu masuk" if isi_.size() < 2 \
+		else "Tekan SIAP kalau tim sudah pas" if not siap else "Menunggu %s" % ", ".join(belum.map(func(k) -> String: return k["username"])) if not belum.is_empty() else "Laga dimulai..."
+	p.add_child(tulisan(kabar, 19, UI.DAUN if isi_.size() > 1 else UI.SAMAR))
+	var bisa: bool = not aku.is_empty() and Mabar.ada_teman() and not Mabar.regu_mulai
+	var go := utama("BATAL SIAP" if siap else "SIAP", "", func() -> void: Mabar.siap_regu(not siap), Rect2(w - TEPI - 300.0, y + (bawah - 18.0 - 92.0) * 0.5, 300, 92))
+	go.disabled = not bisa
+	if not bisa:
+		go.modulate.a = 0.45
+
+func _kursi_regu(k: int, warna: Color, boleh_pindah: bool) -> Control:
+	var orang = Mabar.kursi[k]
+	var p := PanelContainer.new()
+	p.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	p.add_theme_stylebox_override("panel", Kaca.buat({"atas": Color(warna, 0.16 if orang != null else 0.04), "bawah": Color(warna, 0.08 if orang != null else 0.02),
+		"tepi": Color(warna, 0.9 if k == Mabar.kursiku else 0.25), "tebal": 2.0 if k == Mabar.kursiku else 1.0}).isian(18, 8))
+	var b := baris(14)
+	p.add_child(b)
+	if orang == null:
+		b.add_child(UI.icon("atur", 34, UI.SAMAR))
+		b.add_child(tulisan("Komputer", 23, UI.SAMAR))
+		b.add_child(sela())
+		if boleh_pindah:
+			var t := UI.button("Pindah ke sini", Color.WHITE, Vector2(170, 48), 17)
+			t.pressed.connect(func() -> void: Mabar.pindah_kursi(k))
+			b.add_child(t)
+		return p
+	b.add_child(UI.icon(Online.ikon_platform(String(orang["platform"])), 34, UI.KAIN))
+	var n := tulisan(String(orang["username"]) + (" (kamu)" if k == Mabar.kursiku else ""), 24, UI.KAIN, true)
+	b.add_child(n)
+	b.add_child(sela())
+	b.add_child(tulisan("Siap" if orang["siap"] else "Belum siap" if orang["ada"] else "Menyambung...", 19, UI.DAUN if orang["siap"] else UI.SAMAR))
+	return p
 
 func _kode_tuan() -> void:
 	var m: Dictionary = app._mabar

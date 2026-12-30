@@ -340,27 +340,41 @@ func _langkah_selesai() -> void:
 		23, UI.KUNYIT, true)
 	p.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(p)
-	v.add_child(paragraf("Tim dan pemainmu sudah jadi.", 18))
-	for it in [["piala", UI.EMAS, "Karier", "Mulai di Liga Gang"],
-			["bola", UI.KUNYIT, "Berikutnya", "Langsung main dari beranda"]]:
-		var b := baris(12)
-		b.add_child(lambang(String(it[0]), 44.0, it[1]))
-		var teks := kolom(0)
-		teks.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		teks.add_child(tulisan(String(it[2]), 15, UI.SAMAR, true))
-		teks.add_child(tulisan(String(it[3]), 20, UI.KAIN, true))
-		b.add_child(teks)
-		v.add_child(b)
+	v.add_child(sela(0, 4))
+	# Kamera dipilih di sini juga: banyak pemain baru tidak tahu bisa diganti.
+	v.add_child(tulisan("Kamera laga", 17, UI.SAMAR))
+	var bk := baris(8)
+	for it in [["Dekat lapangan", 0], ["Lebih jauh", 2]]:
+		var b := UI.button(it[0], UI.KUNYIT if (Settings.kamera == 2) == (it[1] == 2) else Color.WHITE, Vector2(0, 50), 18)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func() -> void:
+			Settings.kamera = it[1]
+			Settings.save_settings()
+			ulang())
+		bk.add_child(b)
+	v.add_child(bk)
+	v.add_child(sela())
+	v.add_child(paragraf("Baru pertama main? Belajar dulu sebentar: gerak, oper, tembak, dan rebut bola. Dapat 100 koin.", 18))
 	pemain_di_sini()
 	app.pajang(0, Data.tim_laga(t), clampi(int(_pemain.get("posisi", 4)), 1, 4),
 		Vector2(w - TEPI - 330.0, h - 110.0), minf(h - 260.0, 500.0), 0.0, "g/pinggang", false)
-	_tombol_bawah("Mulai main", "Ke beranda", func() -> void:
-		if not selesaikan():
-			app.toast("Nama tim atau pemain belum boleh dipakai")
-			_langkah = 0
-			ulang()
-			return
-		if Online.sudah_masuk():
-			Online.unggah_sekarang()
-		app.show_screen("beranda")
-		app.toast("Tim dan pemainmu sudah jadi. Selamat main!"))
+	_tombol_bawah("Belajar main dulu", "Sembilan langkah pendek", func() -> void:
+		if _simpan_awal():
+			app._main_latihan("tutorial", {"kembali": "beranda"}))
+	var lewat := UI.button("Langsung ke beranda", Color.WHITE, Vector2(300, 76), 21)
+	lewat.pressed.connect(func() -> void:
+		if _simpan_awal():
+			app.show_screen("beranda")
+			app.toast("Tim dan pemainmu sudah jadi. Selamat main!"))
+	taruh(lewat, Vector2(w - TEPI - 360 - 16 - 340, h - 98), Vector2(340, 76))
+
+## Simpan tim dan pemain pertama; nama yang ditolak kembali ke langkah nama.
+func _simpan_awal() -> bool:
+	if not selesaikan():
+		app.toast("Nama tim atau pemain belum boleh dipakai")
+		_langkah = 0
+		ulang()
+		return false
+	if Online.sudah_masuk():
+		Online.unggah_sekarang()
+	return true

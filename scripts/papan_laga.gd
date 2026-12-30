@@ -618,11 +618,11 @@ func _hadiah(r: Rect2) -> Control:
 		u.pressed.connect(bagikan)
 		v.add_child(u)
 	var karier := bool(m.cfg.get("karier", false))
-	if not karier and m.jar != "tamu":
+	if not karier and m.jar != "tamu" and m.kursi.is_empty():
 		var u := UI.button("Main lagi", Color.WHITE, Vector2(0, 46), 18)
 		u.pressed.connect(m._restart)
 		v.add_child(u)
-	v.add_child(tombol_utama("Lanjut", "Berikutnya: " + Jalan.nama_berikut() if m.cfg.get("kembali", "") == "jalan" else "", m._lanjut, 66))
+	v.add_child(tombol_utama("Lanjut" if m.kursi.is_empty() else "Kembali ke ruang", "Berikutnya: " + Jalan.nama_berikut() if m.cfg.get("kembali", "") == "jalan" else "", m._lanjut, 66))
 	return v.get_parent()
 
 ## Layar gambar gol dan skor. Isi papan disembunyikan dulu supaya stik hanya memilih tombol di layar itu.

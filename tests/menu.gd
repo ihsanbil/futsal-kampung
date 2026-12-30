@@ -44,6 +44,15 @@ func _ready() -> void:
 			if langkah_mabar >= 4:      # 4 online belum masuk, 5 online sudah masuk, 6 kode ruang besar, 7 ruang online dengan chat ruang
 				app._mabar["tab"] = 1
 				app._mabar["langkah"] = "kode_tuan" if langkah_mabar == 6 else "tuan" if langkah_mabar == 7 else ""
+				if langkah_mabar in [8, 9]:      # 2 lawan 2: 8 tuan rumah, 9 teman
+					app._mabar["langkah"] = "regu"
+					app._mabar["kode"] = "482913"
+					Mabar.peran = "tuan" if langkah_mabar == 8 else "tamu"
+					Mabar.regu = true
+					Mabar._teman = int(langkah_mabar == 9)
+					Mabar.kursiku = 0 if langkah_mabar == 8 else 2
+					Mabar.kursi = [{"username": "pemain_a", "platform": "mobile", "siap": langkah_mabar == 9, "ada": true}, null,
+						{"username": "garuda_muda", "platform": "pc", "siap": langkah_mabar == 8, "ada": true}, {"username": "sinta_fc_jaya", "platform": "mobile", "siap": false, "ada": true} if langkah_mabar == 8 else null]
 				if langkah_mabar == 7:
 					Mabar.jalur = "online"
 					Mabar.peran = "tuan"

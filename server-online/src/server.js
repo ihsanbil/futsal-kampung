@@ -2075,6 +2075,8 @@ export async function createApp(overrides = {}) {
             failureBlocked(ipKey(req) + ":join", cfg.joinMaxFailures * 2))
           return fail(res, 429, "terlalu_banyak_percobaan");
         const code = typeof b.code === "string" ? b.code : "";
+        // Kode ruang 2 lawan 2 lewat kolom yang sama: game pindah ke pintunya.
+        if (regu.ada(code)) return fail(res, 409, "ruang_regu");
         const room = /^[0-9]{6}$/.test(code) ? rooms.get(code) : null;
         // Kode salah, kedaluwarsa, sudah berpasangan, dan ruang sendiri
         // semuanya dijawab sama supaya kode tidak bisa ditebak dari galat.

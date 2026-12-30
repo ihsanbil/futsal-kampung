@@ -21,6 +21,7 @@ func _ready() -> void:
 	var m = Match.new({"mode": "laga", "langsung": true, "lapangan": "gor", "tim": [Data.tim_laga(Data.tim_awal()), Data.tim_laga(Data.lawan(2, 2, rng))]})
 	add_child(m)
 	get_viewport().disable_3d = true
+	RenderingServer.render_loop_enabled = false      # selama laganya jalan tidak ada yang digambar, supaya cepat
 	await _tunggu(30)
 	m.state = "play"
 	for giliran in 2:
@@ -55,8 +56,8 @@ func _ready() -> void:
 	m._finish()
 	await _tunggu(20)
 	_cek(m.papan != null and m.papan.jenis == "hasil", "papan hasil terbuka")
-	m.papan.bagikan()
-	get_viewport().disable_3d = false
+	RenderingServer.render_loop_enabled = true
+	m.papan.bagikan()      # layar utamanya tetap tanpa 3D; fotonya digambar di ruang sendiri
 	for i in 40:
 		await get_tree().process_frame
 		if not m.papan._bagikan._sibuk:

@@ -52,12 +52,12 @@ class Kartu extends Control:
 		# skor: logo di tepi, angka di tengah, nama di bawah logonya
 		var y := 1390.0
 		for s in 2:
-			var x := 200.0 if s == 0 else size.x - 200.0
+			var x := 230.0 if s == 0 else size.x - 230.0
 			Logo.draw_logo(self, Vector2(x, y), 190.0, m.teams[s])
-			_tulis(UI.JUDUL, String(m.teams[s]["nama"]), x - 190.0, y + 158.0, 380, 46, UI.KAIN)
+			_tulis(UI.JUDUL, String(m.teams[s]["nama"]), x - 185.0, y + 158.0, 370, 44, UI.KAIN)
 			var baris := y + 212.0
 			for t in daftar[s].slice(0, 3):
-				_tulis(UI.badan(500), t, x - 190.0, baris, 380, 34, UI.SAMAR)
+				_tulis(UI.badan(500), t, x - 185.0, baris, 370, 34, UI.SAMAR)
 				baris += 46.0
 		draw_string(UI.JUDUL, Vector2(300, y + 72), "%d - %d" % [m.score[0], m.score[1]], HORIZONTAL_ALIGNMENT_CENTER, 480, 200, UI.KAIN)
 		if m.pen_kicks[0] > 0:
@@ -185,8 +185,10 @@ func _potret(nomor: int) -> Texture2D:
 		ke = Vector3(m.ulangan.arah_gawang() * m.HX, 0, 0) - orang.global_position
 	ke.y = 0.0
 	ke = ke.normalized() if ke.length() > 0.1 else Vector3.RIGHT
-	var sisi := Vector3(-ke.z, 0, ke.x) * (1.0 if orang.global_position.z < 0.0 else -1.0)
+	# dari sisi kamera siaran, jadi latarnya selalu tribun penonton
+	var sisi := Vector3(-ke.z, 0, ke.x) * (1.0 if ke.x >= 0.0 else -1.0)
 	var pos: Vector3 = orang.global_position + ke * 3.7 + sisi * 2.2 + Vector3(0, 0.75, 0)
+	pos.z = minf(pos.z, m.HZ + 0.8)
 	kam.fov = 44.0
 	kam.look_at_from_position(pos, orang.global_position + Vector3(0, 0.6, 0) + ke * 0.35, Vector3.UP)
 	kam.current = true

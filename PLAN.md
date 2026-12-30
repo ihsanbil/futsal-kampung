@@ -123,13 +123,13 @@ Pemilik: "Gacha nya jelek banget tampilannya", "Tampilan ui menu online pun jele
 - [x] Diperbaiki: kartu Akun dan kelompok menu tertinggal 22 piksel dari tempatnya sesudah animasi masuk, sampai menimpa bilah chat
 - [x] Rilis 1.1.5 (kode 35) untuk Android dan Windows, izin pemilik 29 Des 2026
 
-## Gol palsu dari bola yang sudah keluar (30 Des 2026, belum dirilis)
+## Gol palsu dari bola yang sudah keluar (30 Des 2026, dirilis di 1.1.7)
 Pemilik: "ketika bola melambung kebelakang, tiba tiba bolanya menggelinding dan menyentuh jaringnya, tiba tiba goal, padahal udah out".
 - [x] Sebab: di tendangan gawang bola tidak diganti, kiper diberi bola yang masih di belakang jaring, dan begitu main lagi letaknya terhitung gol
 - [x] Bola tendangan gawang sekarang diletakkan di depan kiper seperti bola mati lain (`match.gd` `_ambil_bola_mati`)
 - [x] Gol hanya dihitung saat bola melewati garis dari dalam lapangan, di antara tiang dan di bawah mistar (`_cek_gol`, `_bola_lalu`)
 - [x] Uji `tests/keluar` (60 lambungan ke belakang gawang, 12 gol sungguhan, 4 bola meleset), ikut dijalankan sebelum APK dirakit
-- [ ] Rilis 1.1.7 (menunggu izin pemilik)
+- [x] Rilis 1.1.7 (kode 37) untuk Android dan Windows, izin pemilik 30 Des 2026
 
 ## Ranked SIAP dan pemain gacha masuk tim (29 Des 2026, dirilis di 1.1.6)
 Pemilik: "Mode ranked GK bisa di play, harusnya pemain 1 ada tombol ready dan pemain juga sama ada ready, langsung otomatis main. Lalu ketika gacha percuma dapat pemain bagus kalo pemain dan lainnya GK masuk tim saya/inventori".

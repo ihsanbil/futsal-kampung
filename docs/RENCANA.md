@@ -213,6 +213,7 @@ Batasnya: progres PC dan HP terpisah (belum ada akun). Pemasang tanpa sertifikat
 - [x] Ranked: tombol SIAP di dua pemain, laga mulai sendiri, macet saat menyambung dibetulkan
 - [x] Pemain dari gacha masuk Tim saya, sisanya di inventori
 - [x] Rilis 1.1.6
+- [x] Rilis 1.1.7: bola yang sudah keluar tidak lagi jadi gol
 
 ## Trailer baru (versi ringkas sudah tayang 25 Des 2026)
 - [x] Versi ringkas 26 detik di web: garis jadi asli lewat cincin, gang, GOR, arena, laptop, HP, web, logo. Disusun `tools/film/susun_ringkas.py` dari potongan trailer lama ditambah rekaman baru mode PC

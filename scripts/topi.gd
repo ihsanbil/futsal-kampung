@@ -28,6 +28,16 @@ static func helm(model: Node3D, warna: String) -> void:
 static func caping(model: Node3D) -> void:
 	_pasang(model, "caping", _caping)
 
+## Helmnya dikembalikan: rambutnya kelihatan lagi.
+static func lepas(model: Node3D) -> void:
+	var t := model.find_child("Topi", true, false)
+	if t == null:
+		return
+	var r := t.get_parent().get_node_or_null("Rambut")
+	if r != null:
+		r.visible = true
+	t.free()
+
 static func _pasang(model: Node3D, kunci: String, buat: Callable, geser := Vector3.ZERO) -> void:
 	var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 	var lama := model.find_child("Topi", true, false)

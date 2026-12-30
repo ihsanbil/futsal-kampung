@@ -9,8 +9,11 @@ const Tukang = Lapangan.Tukang
 const Kampung = preload("res://scripts/kampung.gd")
 const Desa = preload("res://scripts/desa.gd")
 const Daerah = preload("res://scripts/daerah.gd")
+const Tambahan = preload("res://scripts/tambahan_daerah.gd")
+const MODEL := {"gerobak": "res://assets/asia/gerobak.gltf", "becak": "res://assets/asia/becak.gltf"}
 const Bentuk = preload("res://scripts/bentuk_daerah.gd")
 const HAMPARAN := preload("res://shaders/hamparan.gdshader")
+const PADI_SHADER := preload("res://shaders/padi.gdshader")
 const AIR := preload("res://shaders/air.gdshader")
 enum { JAUH, SEDANG, DEKAT }
 const JARAK := [420.0, 190.0, 46.0]      # sejauh apa tiap tingkat dipakai, dari tepi petak
@@ -23,11 +26,14 @@ const TINGGI_JALAN := [0.030, 0.026, 0.022, 0.018, 0.012, 0.012]
 
 var d                           # daerah.gd
 var bentuk
+var tambahan                    # tambahan_daerah.gd: pos ronda, saung, pom bensin, gerobak
+var _model := {}                # nama -> PackedScene
 var pusat := Vector2(1e9, 0)
 var bahan: ShaderMaterial
 var bahan_daun: ShaderMaterial
 var bahan_pelepah: ShaderMaterial
 var bahan_air: ShaderMaterial
+var bahan_padi: ShaderMaterial
 var acak := PackedByteArray()
 var _petak := {}                # sel -> {tingkat, simpul}
 var _padi := {}                 # sel 16 m -> [dekat, jauh]
@@ -49,9 +55,12 @@ func siap(daerah) -> void:
 	bahan = ShaderMaterial.new()
 	bahan.shader = Lapangan.BANGUNAN
 	bahan.set_shader_parameter("warna_bahan", Lapangan.WARNA_BAHAN)
+	bahan.set_shader_parameter("noda", Lapangan.WARNA_BAHAN)
 	bahan.set_shader_parameter("rupa_bahan", Lapangan.RUPA_BAHAN)
 	bahan_daun = _daun(Lapangan.G_DAUN)
 	bahan_pelepah = _daun(Lapangan.G_PELEPAH)
+	bahan_padi = ShaderMaterial.new()
+	bahan_padi.shader = PADI_SHADER
 	bahan_air = ShaderMaterial.new()
 	bahan_air.shader = AIR
 	bahan_air.set_shader_parameter("langit", Lapangan.LANGIT_SORE)
@@ -61,6 +70,13 @@ func siap(daerah) -> void:
 	_tempat_umum()
 	_lantai()
 	_bibit_padi()
+	tambahan = Tambahan.new()
+	tambahan.susun(d, PUTAR_SAWAH, acak)
+	if not d.tempat.any(func(t) -> bool: return t[0] == "pom"):
+		for p in tambahan.pom:
+			d.tempat.append(["pom", "Pom bensin", p])
+	for n in MODEL:
+		_model[n] = load(MODEL[n])
 
 static func _daun(g: Texture2D) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -292,6 +308,14 @@ func _pasang(k: Vector2i, h: Dictionary) -> Dictionary:
 		mi.transform = r[1]
 		mi.visibility_range_end = 38.0
 		mi.visibility_range_end_margin = 3.0
+	for m in h["model"]:
+		var s: Node3D = _model[m[0]].instantiate()
+		s.transform = m[1]
+		n.add_child(s)
+		for x: GeometryInstance3D in s.find_children("*", "GeometryInstance3D", true, false):
+			x.visibility_range_end = 55.0
+			x.visibility_range_end_margin = 3.0
+			x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for l in h["tulisan"]:
 		var t: Label3D = Lapangan.tulis(n, l[0], l[1].origin, l[2], l[3], l[4])
 		t.basis = l[1].basis
@@ -315,7 +339,7 @@ func _pasang(k: Vector2i, h: Dictionary) -> Dictionary:
 func _rakit_petak(k: Vector2i, tingkat: int) -> Dictionary:
 	var isi: Dictionary = d.isi(k)
 	var rumah: Array = d.rumah(k)
-	var h := {"tingkat": tingkat, "kosong": true, "badan": null, "daun": null, "pelepah": null, "air": null, "rinci": [], "tulisan": [], "padat": []}
+	var h := {"tingkat": tingkat, "kosong": true, "badan": null, "daun": null, "pelepah": null, "air": null, "rinci": [], "tulisan": [], "padat": [], "model": []}
 	if isi["jalan"].is_empty() and isi["air"].is_empty() and isi["rel"].is_empty() and isi["kolam"].is_empty() and rumah.is_empty() and tingkat == JAUH:
 		return h
 	var r: Rect2 = d.kotak_sel(k)
@@ -337,6 +361,9 @@ func _rakit_petak(k: Vector2i, tingkat: int) -> Dictionary:
 	var kotak_rumah := []
 	for q in rumah:
 		_rumah(b, tk, q, o, tingkat, h, ruas, kotak_rumah, rng)
+	for q in tambahan.di(k, r):
+		_tambahan(b, tk, q, o, tingkat, h)
+		kotak_rumah.append([q[1], Basis(Vector3.UP, q[2]), float(q[3]) * 0.5 + 0.8, float(q[4]) * 0.5 + 0.8])
 	var daun := Bentuk.Rakit.new()
 	var pelepah := Bentuk.Rakit.new()
 	_pohon(b, daun, pelepah, k, r, o, tingkat, ruas, kotak_rumah, rng)
@@ -625,7 +652,9 @@ func _rumah(b, tk: Tukang, q: Array, o: Vector3, tingkat: int, h: Dictionary, ru
 		_cetakan(b, h, bentuk.rumah[pilih * 2 + limas], t, w, dl, tembok, bawah, genteng)
 	if tingkat < DEKAT:
 		return
-	h["padat"].append([t * Transform3D(Basis.IDENTITY, Vector3(0, 1.7, 0)), Vector3(w, 3.4, dl)])
+	if not h.get("bebas", false):
+		h["padat"].append([t * Transform3D(Basis.IDENTITY, Vector3(0, 1.7, 0)), Vector3(w, 3.4, dl)])
+	h.erase("bebas")
 	# pagar depan dengan celah pintu, kalau halamannya cukup
 	if khusus.is_empty() and not besar and halaman > 2.4 and halaman < 9.0 and (acak_ >> 24) % 5 < 2:
 		var z := dl * 0.5 + minf(halaman - 0.5, 4.2)
@@ -725,13 +754,119 @@ func _bangunan_umum(b, t: Transform3D, w: float, dl: float, k: Array, h: Diction
 		b.tempel(Bentuk.Pemilah.larik(r.st), Transform3D(t.basis.scaled_local(Vector3.ONE * s), t.origin))
 		h["tulisan"].append([nama, Transform3D(t.basis, t * (Vector3(0, 2.92, 4.62) * s)), 0.30, Color("f7f3e6"), Color(0, 0, 0, 0)])
 		return 4.0
-	var sekolah: bool = k[0] == "sekolah"
-	var tg := _besar(b, t, w, dl, Color("f0ede2"), Color("8c2f2b") if sekolah else (Color("2f6b4a") if k[0] == "puskesmas" else Color("2f5a86")), Color("a9552f"), true)
+	if k[0] == "balai" and minf(w, dl) > 7.0:      # pendopo desa beratap joglo, tiang bendera di halamannya
+		var m: Array = bentuk.asia["joglo"]
+		var s := clampf(minf(w / m[0].x, dl / m[0].y), 0.75, 1.5)
+		var q := Transform3D(t.basis.scaled_local(Vector3.ONE * s), t.origin)
+		_bagian(b, m[2], q, Color("efe8d8"), Color("6a4a2e"), Color("8a4a2c"))
+		h["rinci"].append([m[3], q])
+		h["tulisan"].append([nama, Transform3D(t.basis, t * Vector3(0, 2.75 * s, m[0].y * 0.5 * s + 0.1)), 0.40, Color("fff6e0"), Color("2a1c18")])
+		_tiang_bendera(b, t, Vector3(w * 0.5 + 1.0, 0, dl * 0.5 + 2.0))
+		return 4.0 * s
+	var bawah: Color = {"sekolah": Color("8c2f2b"), "puskesmas": Color("2f6b4a")}.get(k[0], Color("2f5a86"))
+	if minf(w, dl) > 17.0:
+		return _tiga_sayap(b, t, w, dl, bawah, nama, k[0], h)
+	var tg := _besar(b, t, w, dl, Color("f0ede2"), bawah, Color("a9552f"), true)
 	h["tulisan"].append([nama, Transform3D(t.basis, t * Vector3(0, tg - 0.75, dl * 0.5 + 1.72)), 0.46, Color("fff6e0"), Color("2a1c18")])
+	var p := Bentuk.Pemilah.new()
+	var f := dl * 0.5
+	match k[0]:
+		"sekolah":      # halaman semen tempat upacara, tiang bendera di tengahnya
+			p.benda(Lapangan.SEMEN, Vector3(minf(w, 22.0), 0.05, 7.0), Vector3(0, 0.02, f + 5.4), Color("a59e90"))
+			_tiang_bendera(b, t, Vector3(0, 0, f + 7.6))
+		"puskesmas":    # tanda tambah hijau dan kanopi tempat menurunkan pasien
+			p.benda(Lapangan.SENG, Vector3(5.0, 0.14, 4.0), Vector3(0, 3.0, f + 3.4), Color("2f8a5a"))
+			for s in [-1.0, 1.0]:
+				p.kotak(Vector3(0.2, 3.0, 0.2), Vector3(s * 2.3, 1.5, f + 5.2), Color("efeee8"))
+			for u in [Vector3(1.5, 0.5, 0.12), Vector3(0.5, 1.5, 0.12)]:
+				p.benda(Lapangan.BESI, u, Vector3(-w * 0.5 + 1.6, tg + 0.5, f + 1.75), Color("1f9a5f"))
+		"stasiun":      # peron beratap di kedua sisi, bangku tunggu, papan nama biru
+			for s in [-1.0, 1.0]:
+				p.kotak(Vector3(w + 16.0, 0.32, 3.6), Vector3(0, 0.16, s * (f + 2.0)), Color("b7b0a2"))
+				p.benda(Lapangan.SEMEN, Vector3(w + 16.0, 0.03, 0.35), Vector3(0, 0.33, s * (f + 3.5)), Color("e0b23a"))
+				p.benda(Lapangan.SENG, Vector3(w + 14.0, 0.12, 3.8), Vector3(0, 3.9, s * (f + 2.0)), Color("46606e"))
+				for i in 6:
+					p.kotak(Vector3(0.18, 3.7, 0.18), Vector3((i / 5.0 - 0.5) * (w + 12.0), 2.0, s * (f + 2.6)), Color("3c5a68"))
+				for i in 3:
+					p.benda(Lapangan.KAYU, Vector3(2.0, 0.08, 0.45), Vector3((i - 1) * 5.0, 0.78, s * (f + 0.8)), Color("8a5a34"))
+					p.kotak(Vector3(1.7, 0.42, 0.10), Vector3((i - 1) * 5.0, 0.53, s * (f + 0.8)), Color("3a3f42"))
+			for x in [-1.0, 1.0]:
+				p.kotak(Vector3(0.12, 2.2, 0.12), Vector3(-w * 0.5 - 5.5 + x * 1.5, 1.4, f + 3.0), Color("d8d8d4"))
+			p.benda(Lapangan.BESI, Vector3(3.6, 0.9, 0.08), Vector3(-w * 0.5 - 5.5, 2.35, f + 3.0), Color("1f4f86"))
+			h["tulisan"].append([nama, Transform3D(t.basis, t * Vector3(-w * 0.5 - 5.5, 2.35, f + 3.06)), 0.34, Color("ffffff"), Color(0, 0, 0, 0)])
+	_bagian(b, p.hasil(), t, Color.WHITE, Color.WHITE, Color.WHITE)
 	if k[0] == "pasar":      # lapak sayur dan buah berjajar di depan bangunannya
 		for i in clampi(int(w / 3.8), 2, 6):
 			_bagian(b, bentuk.asia["lapak"][2], t * Transform3D(Basis.IDENTITY, Vector3((i + 0.5 - clampi(int(w / 3.8), 2, 6) * 0.5) * 3.7, 0, dl * 0.5 + 3.6)), Color.WHITE, Color.WHITE, Color.WHITE)
 	return tg
+
+## Sekolah atau kantor yang denahnya luas: tiga deret ruang mengelilingi halaman upacara, gerbang di depannya.
+func _tiga_sayap(b, t: Transform3D, w: float, dl: float, bawah: Color, nama: String, jenis: String, h: Dictionary) -> float:
+	const TEBAL := 8.0
+	var tg := 3.4
+	var krem := Color("f0ede2")
+	var atap := Color("a9552f")
+	var belakang := t * Transform3D(Basis.IDENTITY, Vector3(0, 0, -dl * 0.5 + TEBAL * 0.5))
+	_besar(b, belakang, w, TEBAL, krem, bawah, atap, true)
+	h["padat"].append([belakang * Transform3D(Basis.IDENTITY, Vector3(0, 1.7, 0)), Vector3(w, 3.4, TEBAL)])
+	var sisa := dl - TEBAL - 4.0
+	if sisa > 8.0 and w > 27.0:
+		for s in [-1.0, 1.0]:
+			var q := t * Transform3D(Basis(Vector3.UP, -s * PI * 0.5), Vector3(s * (w - TEBAL) * 0.5, 0, dl * 0.5 - sisa * 0.5))
+			_besar(b, q, sisa, TEBAL, krem, bawah, atap, true)
+			h["padat"].append([q * Transform3D(Basis.IDENTITY, Vector3(0, 1.7, 0)), Vector3(sisa, 3.4, TEBAL)])
+	var p := Bentuk.Pemilah.new()
+	var lebar := maxf(8.0, minf(w - TEBAL * 2.0 - 7.0, 30.0))
+	var dalam := minf(dl - TEBAL - 6.0, 24.0)
+	p.benda(Lapangan.SEMEN, Vector3(lebar, 0.05, dalam), Vector3(0, 0.02, -dl * 0.5 + TEBAL + 3.0 + dalam * 0.5), Color("a59e90"))
+	# gerbang: dua tiang dan papan nama di atasnya
+	for s in [-1.0, 1.0]:
+		p.kotak(Vector3(0.5, 4.2, 0.5), Vector3(s * 3.4, 2.1, dl * 0.5 - 0.4), bawah)
+		h["padat"].append([t * Transform3D(Basis.IDENTITY, Vector3(s * 3.4, 2.1, dl * 0.5 - 0.4)), Vector3(0.5, 4.2, 0.5)])
+	p.benda(Lapangan.BESI, Vector3(7.6, 1.0, 0.14), Vector3(0, 4.0, dl * 0.5 - 0.4), bawah.darkened(0.25))
+	_bagian(b, p.hasil(), t, Color.WHITE, Color.WHITE, Color.WHITE)
+	h["tulisan"].append([nama, Transform3D(t.basis, t * Vector3(0, 4.0, dl * 0.5 - 0.31)), minf(0.52, 9.0 / maxf(1.0, nama.length())), Color("fff6e0"), Color(0, 0, 0, 0)])
+	if jenis != "pasar":
+		_tiang_bendera(b, t, Vector3(0, 0, -dl * 0.5 + TEBAL + 6.0))
+	h["bebas"] = true      # tubuhnya sudah dipasang per sayap, halamannya bisa dimasuki
+	return tg
+
+static func _tiang_bendera(b, t: Transform3D, p: Vector3) -> void:
+	var tk := Tukang.new()
+	tk.tabung(p, p + Vector3(0, 7.2, 0), 0.045, 0.03, Color("dcdcd8"), 8)
+	tk.kotak(Vector3(0.9, 0.3, 0.9), p + Vector3(0, 0.15, 0), Color("c9c2b2"))
+	Lapangan._bendera(tk, Transform3D(Basis.IDENTITY, p + Vector3(0.78, 6.55, 0)), 1.5, 1.0)
+	b.tempel(Bentuk.Pemilah.larik(tk.st), t)
+
+## Pos ronda, saung, pom bensin, gerobak: [jenis, tengah, putaran, lebar, dalam, nomor] dari tambahan_daerah.gd.
+func _tambahan(b, tk: Tukang, q: Array, o: Vector3, tingkat: int, h: Dictionary) -> void:
+	var t := Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[1].x, 0, q[1].y) - o)
+	if MODEL.has(q[0]):
+		if tingkat == DEKAT:
+			h["model"].append([q[0], t])
+			h["padat"].append([t * Transform3D(Basis.IDENTITY, Vector3(0, 0.6, 0)), Vector3(float(q[3]) * 0.9, 1.2, float(q[4]) * 0.8)])
+		return
+	if tingkat == JAUH and q[0] != "pom":
+		return
+	var m: Array = bentuk.asia[q[0]]
+	var cat: Color = [Color("4f8a78"), Color("5b86a4"), Color("b5563c"), Color("c99a3a")][int(q[5]) % 4]
+	if q[0] == "pom":
+		cat = Color("e4e6e2")
+	_bagian(b, m[2], t, cat, cat.darkened(0.35), Color("a9552f"))
+	if m[3].get_surface_count() > 0:
+		h["rinci"].append([m[3], t])
+	match q[0]:
+		"pom":
+			var w: float = q[3]
+			tk.lembar(t * Vector3(-w * 0.5, 0.034, 11.0), t * Vector3(w * 0.5, 0.034, 11.0), t * Vector3(w * 0.5, 0.034, -8.0), t * Vector3(-w * 0.5, 0.034, -8.0), [Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP], [Vector2(Lapangan.SEMEN, 0), Vector2(Lapangan.SEMEN, 0), Vector2(Lapangan.SEMEN, 0), Vector2(Lapangan.SEMEN, 0)], Color("8f8a80"))
+			h["tulisan"].append(["POM BENSIN 27", Transform3D(t.basis, t * Vector3(0, 5.42, 4.56)), 0.62, Color("ffffff"), Color(0, 0, 0, 0)])
+			h["tulisan"].append(["27", Transform3D(t.basis, t * Vector3(-9.4, 4.5, 6.56)), 0.95, Color("12806f"), Color(0, 0, 0, 0)])
+			for z in Tambahan.PADAT_POM:
+				h["padat"].append([t * Transform3D(Basis.IDENTITY, z[0]), z[1]])
+		"pos_ronda":
+			h["padat"].append([t * Transform3D(Basis.IDENTITY, Vector3(0, 1.4, 0)), Vector3(2.8, 2.8, 2.5)])
+		_:
+			h["padat"].append([t * Transform3D(Basis.IDENTITY, Vector3(0, 0.6, 0)), Vector3(2.6, 1.2, 2.2)])
 
 func _pohon(b, daun, pelepah, k: Vector2i, r: Rect2, o: Vector3, tingkat: int, ruas: Array, rumah: Array, rng: RandomNumberGenerator) -> void:
 	var sisi := 64.0 / 5.0
@@ -846,6 +981,8 @@ func _rakit_padi(kk: Vector3i) -> Dictionary:
 		for q in d.rumah(s):
 			if (q[0] as Vector2).distance_to(tengah) < 24.0:
 				rumah.append([q[0], Basis(Vector3.UP, q[3]), float(q[1]) * 0.5 + 0.15, float(q[2]) * 0.5 + 0.15])
+	for q in tambahan.sekitar(r):
+		rumah.append([q[1], Basis(Vector3.UP, q[2]), float(q[3]) * 0.5 + 0.5, float(q[4]) * 0.5 + (3.4 if q[0] == "pom" else 0.5)])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(kk)
 	var buf := PackedFloat32Array()
@@ -924,7 +1061,7 @@ func _pasang_padi(k: Vector2i, h: Dictionary) -> void:
 			continue
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = h[it[0]]
-		mi.material_override = bahan
+		mi.material_override = bahan_padi
 		mi.position = Vector3((k.x + 0.5) * PADI, 0, (k.y + 0.5) * PADI)
 		mi.visibility_range_begin = it[1]
 		mi.visibility_range_end = it[2]

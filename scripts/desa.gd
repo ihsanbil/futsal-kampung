@@ -169,6 +169,7 @@ static func bahan_bangunan() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = Lapangan.BANGUNAN
 	m.set_shader_parameter("warna_bahan", Lapangan.WARNA_BAHAN)
+	m.set_shader_parameter("noda", Lapangan.WARNA_BAHAN)
 	m.set_shader_parameter("rupa_bahan", Lapangan.RUPA_BAHAN)
 	return m
 

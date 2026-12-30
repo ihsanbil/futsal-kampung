@@ -9,8 +9,12 @@ const Motor = preload("res://scripts/motor.gd")
 const Topi = preload("res://scripts/topi.gd")
 const WargaLuar = preload("res://scripts/warga_luar.gd")
 const Daerah = preload("res://scripts/daerah.gd")
+const Kendaraan = preload("res://scripts/kendaraan.gd")
 const JAUH := [58.0, 72.0, 92.0]            # orang di luar gang digambar sampai sejauh ini
 const JAUH_MOTOR := [85.0, 105.0, 125.0]
+## Mobil tambahan di jalan raya, menurut kualitas.
+const MOBIL := [["taksi"], ["taksi", "mobil_perak"], ["taksi", "mobil_perak", "bus", "mobil_merah"]]
+const OJOL := 1                 # pengendara motor ke sekian yang jadi ojol
 const PERAN := [["motor", "jalan", "rumah", "rumah", "petani", "motor"], ["motor", "jalan", "rumah", "rumah", "petani", "motor", "anak", "anak"],
 	["motor", "jalan", "rumah", "rumah", "petani", "motor", "anak", "anak", "jalan", "motor", "petani"]]
 const WARNA_MOTOR := [Color("c22a2e"), Color("2a5d9c"), Color("e8e6df"), Color("23262b"), Color("d99a22")]
@@ -31,10 +35,15 @@ func siap(jelajah, daerah) -> void:
 	_r.randomize()
 	d.ada_inti()
 	mobil = g.ramai.akar.get_children().filter(func(n) -> bool: return n.has_method("_acak"))
+	for jns in MOBIL[Settings.quality]:
+		var m = Kendaraan.new()
+		g.ramai.akar.add_child(m)
+		m.siap(g, jns, 0.0, 1.0)
+		mobil.append(m)
 	for m in mobil:
 		m.lain = mobil
 		m.jalur = Jalur.new(_r)
-		m.jalur.maks = 2
+		m.jalur.maks = _kelas(m)
 	for i in mobil.size():
 		if i < 2 and d.ada_inti():      # angkot selalu ada di sekitar Jalan Raya kampung
 			_masuk_inti(mobil[i], 90.0, i == 0)
@@ -54,6 +63,10 @@ func siap(jelajah, daerah) -> void:
 
 func _orang(peran: String, i: int) -> void:
 	var o: Dictionary = WargaLuar.orang(peran, i + {"jalan": 0, "rumah": 4, "petani": 8, "motor": 12, "anak": 0}[peran], _r)
+	var ojol := peran == "motor" and i == OJOL
+	if ojol:
+		o["baju"].merge({"baju": Color("12806f"), "aksen": Color("f0c22b"), "motif": 3, "lengan": true, "wanita": false, "tua": false}, true)
+		o["obrolan"] = ["Mau diantar? Buka peta, pasang penanda, lalu pilih ojol.", "Dari pagi muter terus, alhamdulillah ramai.", "Bintang lima, ya, jangan lupa."]
 	var p = Tetangga.new()
 	g.add_child(p)
 	p.siap_warga(g, o["baju"], 101 + orang.size() * 13)
@@ -67,11 +80,14 @@ func _orang(peran: String, i: int) -> void:
 	if peran == "petani":
 		Topi.caping(p.model)
 	elif peran == "motor":
-		if not o["baju"].get("tudung", false):
+		if ojol:
+			Topi.helm(p.model, "ojol")
+			p.set_meta("ojol", true)
+		elif not o["baju"].get("tudung", false):
 			Topi.helm(p.model, Topi.HELM[i % Topi.HELM.size()])
 		var m = Motor.new()
 		g.add_child(m)
-		if i % 3 == 1:
+		if i % 3 == 1 and not ojol:
 			m.siap(WARNA_MOTOR[(i * 2 + 1) % WARNA_MOTOR.size()])
 		else:
 			m.siap_bebek(i + 1)
@@ -110,7 +126,7 @@ func _process(dt: float) -> void:
 	if not mobil.is_empty():
 		var m = mobil[_giliran % mobil.size()]
 		var j := _dua(m.global_position).distance_to(aku)
-		if (j > 400.0 or m.jalur.habis and j > 152.0) and not m.diam and m.tujuan < 0.0:
+		if (j > 400.0 or m.jalur.habis and (j > 152.0 or j > 45.0 and g.cam.is_position_behind(m.global_position))) and not m.sewa:
 			_tempatkan_mobil(m)
 
 ## Pemain baru dipindah jauh dan layarnya masih gelap: isi sekelilingnya sekarang juga.
@@ -122,7 +138,7 @@ func segarkan() -> void:
 			p.jauh_tampak = (JAUH_MOTOR if p.jenis == "motor" else JAUH)[Settings.quality]
 			_tempatkan(p, true)
 	for m in mobil:
-		if not m.diam and m.tujuan < 0.0:
+		if not m.sewa:
 			_tempatkan_mobil(m, 60.0)
 
 # ------------------------------------------------------------------ mencari tempat
@@ -193,11 +209,78 @@ func _tempatkan_mobil(m, dekat := 156.0) -> void:
 	if d.ada_inti() and Daerah.GANG.grow(30.0).has_point(pemain()) and _r.randf() < 0.8:
 		_masuk_inti(m, dekat, _r.randf() < 0.5)
 		return
-	var r := cari_jalan(dekat, 320.0, 2)
+	var r := cari_jalan(dekat, 320.0, _kelas(m))
 	if r.is_empty():
 		return
-	m.jalur = _jalur_di(r, 2)
+	m.jalur = _jalur_di(r, _kelas(m))
 	_letakkan(m)
+
+## Jalan terkecil yang dilewati kendaraan itu: bus hanya di jalan besar.
+static func _kelas(m) -> int:
+	return 1 if m.jenis == "bus" else 2
+
+# ------------------------------------------------------------------ disewa tumpangan.gd
+func sewa(jns: String):
+	if jns == "ojol":
+		for p in orang:
+			if p.has_meta("ojol") and not p.diajak:
+				p.set_meta("sewa", true)
+				p.jauh_tampak = 420.0      # yang tidak tampak tidak bergerak
+				return p
+	else:
+		for m in mobil:
+			if m.jenis == jns:
+				m.sewa = true
+				return m
+	return null
+
+## Selesai disewa: kembali menyusuri jalan dari tempatnya sekarang. jeda: detik sebelum berangkat.
+func lepas(w, jeda := 0.0) -> void:
+	var motor: bool = w is Tetangga
+	var maks: int = 3 if motor else _kelas(w)
+	var q := _dua(w.global_position)
+	var muka: Vector2 = Vector2(w.facing.x, w.facing.z) if motor else w.depan()
+	if jeda > 0.0:
+		await get_tree().create_timer(jeda, false, true).timeout
+		if not is_instance_valid(w) or w == g.tumpangan.wahana:
+			return
+	var j = _sambung(q, muka, maks)
+	if motor:
+		w.rem = false
+		w.jalur_kita = j
+		w.set_meta("sewa", false)
+		w.jauh_tampak = JAUH_MOTOR[Settings.quality]
+	else:
+		w.jalur = j
+		w.diam = false
+		w.tujuan = -1.0
+		w.sewa = false
+
+## Jalur baru dari titik itu, searah hadapnya.
+func _sambung(q: Vector2, muka: Vector2, maks: int) -> RefCounted:
+	var i := -1
+	if not Daerah.GANG.has_point(q):
+		var r: Dictionary = d.jalan_dekat(q, 60.0)
+		if r.is_empty():
+			return Jalur.new(_r)
+		i = r["i"]
+	var t: PackedVector2Array = d.titik_jalan(i)
+	var L := 0.0
+	var pas := 0.0
+	var dekat := 1e9
+	var searah := true
+	for k in t.size() - 1:
+		var c := Geometry2D.get_closest_point_to_segment(q, t[k], t[k + 1])
+		if c.distance_to(q) < dekat:
+			dekat = c.distance_to(q)
+			pas = L + c.distance_to(t[k])
+			searah = (t[k + 1] - t[k]).dot(muka) >= 0.0
+		L += t[k].distance_to(t[k + 1])
+	var j = Jalur.new(_r)
+	j.maks = maks
+	j.mulai(d, i, not searah, pas if searah else L - pas)
+	j.putar_balik = true
+	return j
 
 func _letakkan(m) -> void:
 	var a: Array = m.jalur.di(0.0)

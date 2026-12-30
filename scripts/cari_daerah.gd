@@ -6,6 +6,7 @@ const UI = preload("res://scripts/ui.gd")
 const Obrolan = preload("res://scripts/obrolan.gd")
 const Daerah = preload("res://scripts/daerah.gd")
 const Unduh = preload("res://scripts/unduh_daerah.gd")
+const Merantau = preload("res://scripts/merantau.gd")
 const Peta = preload("res://scripts/peta.gd")
 const EMAS := Obrolan.EMAS
 const KRIM := Obrolan.KRIM
@@ -217,8 +218,9 @@ func _segar() -> void:
 		_tombol.isi = "Lanjut main di sini"
 		_tombol.ikon = "main"
 	elif _peta != null:
-		_tombol.isi = "Main di sini"
-		_tombol.ikon = "main"
+		var m := Merantau.moda(Daerah.aktif.kode, kode) if Daerah.aktif != null else "bus"
+		_tombol.isi = Merantau.TEKS[m] + " ke sini"
+		_tombol.ikon = m
 	elif not Unduh.daftar_siap():
 		_tombol.isi = "Cek lagi"
 		_tombol.ikon = "ulang"

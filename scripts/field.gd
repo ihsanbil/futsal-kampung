@@ -184,6 +184,7 @@ class Tukang:
 			var m := ShaderMaterial.new()
 			m.shader = BANGUNAN
 			m.set_shader_parameter("warna_bahan", WARNA_BAHAN)
+			m.set_shader_parameter("noda", WARNA_BAHAN)
 			m.set_shader_parameter("rupa_bahan", RUPA_BAHAN)
 			mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -408,6 +409,7 @@ static func _lantai(parent: Node, venue: String) -> void:
 	m.shader = LANTAI
 	m.set_shader_parameter("bising", _tekstur_bising())
 	m.set_shader_parameter("warna_bahan", WARNA_BAHAN)
+	m.set_shader_parameter("noda", WARNA_BAHAN)
 	m.set_shader_parameter("rupa_bahan", RUPA_BAHAN)
 	m.set_shader_parameter("kasar", 0.12)
 	var w := {}

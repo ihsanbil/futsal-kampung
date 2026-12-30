@@ -9,6 +9,8 @@ const Sepeda = preload("res://scripts/sepeda.gd")
 const Obrolan = preload("res://scripts/obrolan.gd")
 const Jeda = preload("res://scripts/jeda_jelajah.gd")
 const Kecamatan = preload("res://scripts/cari_daerah.gd")
+const Motor = preload("res://scripts/motor.gd")
+const Kendaraan = preload("res://scripts/kendaraan.gd")
 const LETAK := {"bola": [Vector2(102, 212), 58.0], "bicara": [Vector2(222, 112), 54.0], "lari": [Vector2(88, 84), 50.0], "tas": [Vector2(232, 232), 42.0]}
 const MERAH := Color("e3262e")
 const HIJAU := Color("1b9a45")
@@ -100,6 +102,8 @@ func ada(n: String) -> bool:
 			return n != "tas"
 		"naik":
 			return n != "tas"
+		"tumpang":
+			return n == "bicara" or n == "lari" and game.tumpangan.jenis != "angkot" and game.tumpangan.sisa() > 160.0
 		"ujian":
 			return n == "bola" and (game.ujian.jenis == "juggling" or game.ball.holder == game.me or game.flat_dist(game.me.global_position, game.ball.global_position) > 3.0) \
 				or n == "lari" and game.ujian.jenis != "juggling"
@@ -118,6 +122,10 @@ func rupa_tombol(n: String) -> Array:
 		return {"bola": ["kepal", "PUKUL", MERAH], "bicara": ["sepatu", "TENDANG", Color("d9730d")], "lari": ["perisai", "TANGKIS", Color("2f74c0")]}[n]
 	if n == "bicara" and game.sikap() == "naik" and game.ditunggu() != null:
 		return ["chat", "BICARA", KUNING]
+	if game.sikap() == "tumpang":
+		return ["kembali", "KIRI" if game.tumpangan.jenis == "angkot" else "TURUN", HIJAU] if n == "bicara" else ["lewati", "LEWATI", Color("2f74c0")]
+	if game.sikap() == "naik" and game.me.naik is Motor:
+		return {"bola": ["lonceng", "KLAKSON", KUNING], "bicara": ["kembali", "TURUN", HIJAU], "lari": ["motor", "GAS", Color("2f74c0")]}[n]
 	if game.sikap() == "naik":
 		return {"bola": ["lonceng", "BEL", KUNING], "bicara": ["kembali", "TURUN", HIJAU], "lari": ["lari", "NGEBUT", Color("2f74c0")]}[n]
 	match n:
@@ -129,7 +137,9 @@ func rupa_tombol(n: String) -> Array:
 			return ["bola", "KELUARKAN" if game.di_tas else ("TENDANG" if game.ball.holder == game.me else "AMBIL"), MERAH]
 	var p = game.sasaran()
 	if p is Sepeda:
-		return ["sepeda", "NAIK", HIJAU]
+		return ["motor" if p is Motor else "sepeda", "NAIK", HIJAU]
+	if p != null and (p is Kendaraan or p == game.tumpangan.wahana):
+		return [game.tumpangan.ajakan(p)[0], "NAIK", HIJAU]
 	if p != null and game.menunggu(p):
 		return ["chat", "BICARA", KUNING]
 	if p != null and p.jenis == "online":
@@ -521,7 +531,9 @@ func _draw() -> void:
 		_gambar_ujian(kk)
 	if game.misi != null and _papan == null and game.sikap() in ["jalan", "naik"]:
 		_gambar_misi(kk)
-	if _papan == null and not Pad.aktif and not Settings.pc:
+	elif game.tumpangan.tahap != "" and _papan == null and game.sikap() in ["jalan", "tumpang"]:
+		_gambar_tumpangan(kk)
+	if _papan == null and not Pad.aktif and not Settings.pc and game.sikap() != "tumpang":
 		_stik(kk)
 	if pakai_pad() and _papan == null:
 		_petunjuk(kk)
@@ -599,7 +611,12 @@ func ajakan() -> String:
 		var p = game.sasaran()
 		if p == null:
 			return _ajakan_lalu if _nilai("ada_bicara") > 0.02 and _papan == null else ""
-		_ajakan_lalu = "Naik sepeda" if p is Sepeda else String(p.nama)
+		if p is Sepeda:
+			_ajakan_lalu = "Naik motor" if p is Motor else "Naik sepeda"
+		elif p is Kendaraan or p == game.tumpangan.wahana:
+			_ajakan_lalu = game.tumpangan.ajakan(p)[1]
+		else:
+			_ajakan_lalu = String(p.nama)
 		return _ajakan_lalu
 	return ""
 
@@ -658,6 +675,16 @@ func _tombol3(kk: float) -> void:
 				_cincin(c, r * (1.0 + (0.25 - _ketuk_t) * 2.4), Color(0.4, 1.0, 0.6, _ketuk_t * 4.0), 8.0 * kk)
 		if Pad.aktif:
 			Pad.lambang(self, LAMBANG_PAD[n], c + Vector2(-r * 0.78, -r * 0.78), 17.0 * kk)
+
+## Kendaraan pesanan: di mana sekarang, atau sisa jalan ke tujuan.
+func _gambar_tumpangan(kk: float) -> void:
+	var t: String = game.tumpangan.teks()
+	var sz := int(20 * kk)
+	var lb := UI.badan(700).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x + 70 * kk
+	var a := Rect2((size.x - lb) * 0.5, size.y - 62 * kk, lb, 42 * kk)
+	_kaca(a, 21 * kk)
+	Ikon.draw(self, game.tumpangan.ikon(), a.position + Vector2(29, 21) * kk, 27 * kk, KUNING)
+	_text(t, a.position + Vector2(52, 28) * kk, sz, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1.0, false)
 
 ## Tujuan misi di bawah tengah, seperti teks tujuan di GTA: satu kalimat, hitungannya, dan sisa waktu.
 func _gambar_misi(kk: float) -> void:

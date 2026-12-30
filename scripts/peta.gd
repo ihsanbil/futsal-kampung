@@ -16,7 +16,7 @@ const RUTE := Color("c65cff")
 const UTAMA := Color("ffc21a")
 const HIJAU := Color("2fbf62")
 const MERAH := Color("e3262e")
-const IKON_TEMPAT := {"sekolah": "buku", "musholla": "kubah", "balai": "bendera", "puskesmas": "tambah", "pasar": "belanja", "lapangan": "bola", "stasiun": "angkot"}
+const IKON_TEMPAT := {"sekolah": "buku", "musholla": "kubah", "balai": "bendera", "puskesmas": "tambah", "pasar": "belanja", "lapangan": "bola", "stasiun": "kereta", "pom": "bensin"}
 
 class Lukisan extends Control:
 	const KELAS := [Color("f0c869"), Color("d8d2bd"), Color("a9afa8"), Color("a9afa8"), Color("8d7650"), Color("8d7650"), Color("8d7650")]
@@ -488,6 +488,9 @@ func tanda() -> Array:
 	var rk: Array = game.rumahku()
 	if not rk.is_empty():
 		o.append({"di": rk[1], "ikon": "rumah", "warna": UTAMA, "tinta": Color("16202b"), "nama": "Rumahku", "kunci": "o_rumahku", "besar": 1.05, "lekat": besar})
+	var tp = game.tumpangan
+	if tp != null and tp.tahap in ["datang", "tunggu"]:
+		o.append({"di": tp.di(), "ikon": tp.ikon(), "warna": UTAMA, "tinta": Color("16202b"), "nama": tp.teks(), "kunci": "o_tumpangan", "lekat": true, "denyut": true, "besar": 1.05})
 	for t in Denah.TEMPAT:
 		o.append({"di": t[3], "ikon": t[2], "warna": Color("5a6570"), "nama": "Rumah di Gang 27" if t[0] == "rumah" and not rk.is_empty() else t[1], "kunci": t[0], "besar": 0.92})
 	for p in game.orang:
@@ -617,6 +620,9 @@ func _perintah(k: String) -> void:
 	if k == "cari":
 		game.buka_kecamatan()
 		return
+	if k in ["ojol", "taksi"]:
+		_pesan(k)
+		return
 	var r := _rumah_penanda()
 	if r.is_empty():
 		if Pad.aktif or Settings.pc:
@@ -625,6 +631,23 @@ func _perintah(k: String) -> void:
 	game.pilih_rumahku([] if r[2] else r[0])
 	if not r[2]:
 		pasang(game.rumahku()[1], "Rumahku")
+
+## Ojol atau taksi ke penanda; kalau sudah dipesan, tombolnya membatalkan.
+func _pesan(k: String) -> void:
+	var tp = game.tumpangan
+	if tp.jenis == k and tp.tahap in ["datang", "tunggu"]:
+		tp.batal()
+		hud.sentil("Dibatalkan")
+		return
+	if tuju == null:
+		hud.sentil("Pasang penanda tujuan dulu")
+		return
+	var kenapa: String = tp.pesan(k, tuju, tuju_nama)
+	if kenapa != "":
+		hud.sentil(kenapa)
+		return
+	Suara.main("koin", 0.5, 1.2)
+	game.tutup_peta()
 
 ## Benar kalau masukannya dipakai peta besar.
 func masukan(e: InputEvent) -> bool:
@@ -638,6 +661,10 @@ func masukan(e: InputEvent) -> bool:
 				_perintah("rumahku")
 			JOY_BUTTON_Y:
 				_perintah("cari")
+			JOY_BUTTON_LEFT_SHOULDER:
+				_perintah("ojol")
+			JOY_BUTTON_RIGHT_SHOULDER:
+				_perintah("taksi")
 			JOY_BUTTON_B, JOY_BUTTON_BACK, JOY_BUTTON_START:
 				game.tutup_peta()
 	elif e is InputEventKey and e.pressed and not e.echo:
@@ -650,6 +677,10 @@ func masukan(e: InputEvent) -> bool:
 				_perintah("rumahku")
 			KEY_F:
 				_perintah("cari")
+			KEY_O:
+				_perintah("ojol")
+			KEY_T:
+				_perintah("taksi")
 			KEY_EQUAL, KEY_KP_ADD:
 				zum(1.3)
 			KEY_MINUS, KEY_KP_SUBTRACT:
@@ -861,9 +892,22 @@ func _daftar(kk: float, u: float) -> void:
 		_tanda(L.position + Vector2(27 * kk, 25 * kk), 11 * kk, {"warna": RUTE, "ikon": ""}, u)
 		hud.teks_di(self, tuju_nama, L.position + Vector2(48 * kk, 31 * kk), int(18 * kk), Color(1, 1, 1, u), L.size.x - 130 * kk)
 		hud.teks_di(self, jarak_teks(jarak), L.position + Vector2(0, 31 * kk), int(17 * kk), Color(1, 1, 1, 0.75 * u), L.size.x - 14 * kk, HORIZONTAL_ALIGNMENT_RIGHT)
+		var atas := L.position.y - 60 * kk
+		var tp = game.tumpangan
+		if Denah.luas() and tp != null and not tuju_misi or tp != null and tp.tahap in ["datang", "tunggu"]:
+			var sela := 48.0 * kk if Pad.aktif or Settings.pc else 10.0 * kk
+			var x0 := 16.0 * kk
+			for j in ["ojol", "taksi"]:
+				var pesanan: bool = tp.jenis == j and tp.tahap in ["datang", "tunggu"]
+				var tulis := "Batalkan %s" % j if pesanan else ("Antar ke sini" if tp.menumpang() and tp.jenis == j else "%s, %d koin" % [String(tp.JENIS[j][0]), tp.harga(j, tuju)])
+				if tp.jenis != "" and tp.jenis != j and tp.jenis != "angkot":
+					continue
+				_kapsul(j, tp.JENIS[j][4], tulis, Rect2(x0, atas, 186 * kk, 50 * kk), kk, u, not pesanan, ["LB" if j == "ojol" else "RB", "O" if j == "ojol" else "T"])
+				x0 += 186.0 * kk + sela
+			atas -= 60.0 * kk
 		var rp := _rumah_penanda()
 		if not rp.is_empty():
-			_kapsul("rumahku", "rumah", "Batalkan rumahku" if rp[2] else "Jadikan rumahku", Rect2(16 * kk, L.position.y - 60 * kk, 250 * kk, 50 * kk), kk, u, not rp[2], ["X", "R"])
+			_kapsul("rumahku", "rumah", "Batalkan rumahku" if rp[2] else "Jadikan rumahku", Rect2(16 * kk, atas, 250 * kk, 50 * kk), kk, u, false, ["X", "R"])
 	if Denah.luas():
 		_kapsul("cari", "cari", "Kecamatan lain", Rect2(16 * kk, 16 * kk, 230 * kk, 48 * kk), kk, u, false, ["Y", "F"])
 

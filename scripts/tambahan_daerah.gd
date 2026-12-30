@@ -1,0 +1,166 @@
+extends RefCounted
+## Bangunan yang tidak tercatat di peta tetapi selalu ada di kampung sungguhan: pos ronda di mulut gang, saung di pematang
+## sawah, pom bensin di jalan besar, gerobak bakso, becak. Letaknya dihitung dari petanya sendiri, jadi selalu sama untuk satu
+## kecamatan, dan hanya di tanah yang benar-benar kosong. hampar.gd yang membangunnya.
+
+const Daerah = preload("res://scripts/daerah.gd")
+const SAWAH := Vector2(52.0, 26.0)
+## jenis: [lebar, dalam, sela dari tepi jalan, jarak antarsesamanya, jarak bebas ke rumah]
+const UKURAN := {"pos_ronda": [3.0, 2.8, 0.9, 380.0, 0.8], "pom": [22.0, 15.0, 3.0, 2400.0, 2.5], "gerobak": [1.5, 1.0, 0.7, 460.0, 0.6], "becak": [2.7, 1.2, 0.5, 620.0, 0.6]}
+## Bagian yang padat di dalam pom bensin: [tengah, ukuran]
+const PADAT_POM := [[Vector3(-4.25, 0.8, 0), Vector3(1.1, 1.6, 4.6)], [Vector3(4.25, 0.8, 0), Vector3(1.1, 1.6, 4.6)], [Vector3(7.0, 1.5, -5.5), Vector3(4.2, 3.0, 3.2)], [Vector3(-9.4, 1.5, 6.25), Vector3(1.9, 3.0, 0.7)]]
+
+var d
+var isi := {}                  # sel 64 m -> [[jenis, tengah, putaran, lebar, dalam, nomor]]
+var pom := []                  # titik pom bensin, untuk peta
+var _c := 1.0
+var _s := 0.0
+var _acak: PackedByteArray
+
+func susun(daerah, putar_sawah: float, acak: PackedByteArray) -> void:
+	d = daerah
+	_c = cos(putar_sawah)
+	_s = sin(putar_sawah)
+	_acak = acak
+	var penuh := {}
+	# dari jalan terbesar dulu, supaya pom bensin tidak keduluan di jalan kecil
+	for kelas in [0, 1, 2, 3]:
+		for i in d.jalan.size():
+			var j: Dictionary = d.jalan[i]
+			if int(j["kelas"]) != kelas:
+				continue
+			if kelas <= 1:
+				_susuri(penuh, "pom", j, 36.0, 40.0)
+			var h := hash(Vector2i(i, kelas))
+			if kelas >= 2 and h % 3 == 0:
+				_susuri(penuh, "pos_ronda", j, 7.0, 1e9)
+			if kelas <= 3 and h % 4 == 1:
+				_susuri(penuh, "gerobak" if h % 8 < 4 else "becak", j, 22.0, 1e9)
+
+## Mencoba menaruh satu bangunan di sepanjang jalan, tiap `langkah` meter mulai dari `mulai`.
+func _susuri(penuh: Dictionary, jenis: String, j: Dictionary, mulai: float, langkah: float) -> void:
+	var u: Array = UKURAN[jenis]
+	var t: PackedVector2Array = j["titik"]
+	var lebar := float(j["lebar"])
+	var jarak := mulai
+	for k in t.size() - 1:
+		var L := t[k].distance_to(t[k + 1])
+		var arah := (t[k + 1] - t[k]) / maxf(L, 0.001)
+		while jarak < L:
+			var p := t[k] + arah * jarak
+			jarak += langkah
+			var petak := Vector2i((p / float(u[3])).floor())
+			if penuh.has([jenis, petak]) or jenis == "pom" and pom.any(func(x: Vector2) -> bool: return x.distance_to(p) < 1900.0):
+				continue
+			if jenis != "pom" and d.banyak_rumah(d.sel_di(p)) < 5:
+				return
+			for sisi: float in [1.0, -1.0]:
+				var n := Vector2(arah.y, -arah.x) * sisi
+				var q := p + n * (lebar * 0.5 + float(u[2]) + float(u[1]) * 0.5)
+				var putar := atan2(-n.x, -n.y)
+				if not bebas(q, putar, u[0], u[1], u[4], float(u[2]) - 0.25):
+					continue
+				penuh[[jenis, petak]] = true
+				_masuk([jenis, q, putar, float(u[0]), float(u[1]), hash(petak) & 0xffff])
+				if jenis == "pom":
+					pom.append(q)
+				break
+		jarak -= L
+
+func _masuk(b: Array) -> void:
+	var s: Vector2i = d.sel_di(b[1])
+	if not isi.has(s):
+		isi[s] = []
+	isi[s].append(b)
+
+## Tanahnya kosong: di dalam kecamatan, tidak kena rumah, jalan, kali, rel, atau kolam.
+func bebas(p: Vector2, putar: float, w: float, dl: float, sela: float, sela_jalan: float) -> bool:
+	if Daerah.GANG.grow(maxf(w, dl) + 8.0).has_point(p) or not d.di_dalam(p, 30.0):
+		return false
+	var x := Vector2(cos(putar), -sin(putar))
+	var z := Vector2(sin(putar), cos(putar))
+	var jauh := Vector2(w, dl).length() * 0.5 + sela
+	var a0: Vector2i = d.sel_di(p - Vector2(jauh + 16.0, jauh + 16.0))
+	var a1: Vector2i = d.sel_di(p + Vector2(jauh + 16.0, jauh + 16.0))
+	for sx in range(a0.x, a1.x + 1):
+		for sy in range(a0.y, a1.y + 1):
+			if d.banyak_rumah(Vector2i(sx, sy)) == 0:
+				continue
+			for h in d.rumah(Vector2i(sx, sy)):      # dua kotak miring: cukup lingkaran rumahnya terhadap kotak ini, dan sebaliknya
+				var v: Vector2 = h[0] - p
+				if v.length() > jauh + Vector2(h[1], h[2]).length() * 0.5:
+					continue
+				var hx := Vector2(cos(h[3]), -sin(h[3])) * float(h[1]) * 0.5
+				var hz := Vector2(sin(h[3]), cos(h[3])) * float(h[2]) * 0.5
+				var pisah := false
+				for sumbu: Vector2 in [x, z, hx.normalized(), hz.normalized()]:
+					var r := absf(sumbu.dot(x)) * w * 0.5 + absf(sumbu.dot(z)) * dl * 0.5 + absf(sumbu.dot(hx)) + absf(sumbu.dot(hz))
+					if absf(v.dot(sumbu)) > r + sela:
+						pisah = true
+						break
+				if not pisah:
+					return false
+	var nx := maxi(1, ceili(w / 5.0))
+	var nz := maxi(1, ceili(dl / 5.0))
+	for a in nx + 1:
+		for b in nz + 1:
+			var q := p + x * w * (float(a) / nx - 0.5) + z * dl * (float(b) / nz - 0.5)
+			if _dekat_garis(q, "jalan", d.jalan, sela_jalan) or _dekat_garis(q, "air", d.air, 1.8) or _dekat_garis(q, "rel", d.rel, 6.0):
+				return false
+			for i in d.isi(d.sel_di(q))["kolam"]:
+				if Geometry2D.is_point_in_polygon(q, d.kolam[i]):
+					return false
+	return true
+
+func _dekat_garis(p: Vector2, jenis: String, garis: Array, sela: float) -> bool:
+	for i in d.isi(d.sel_di(p))[jenis]:
+		var j: Dictionary = garis[i]
+		var batas := float(j.get("lebar", 5.0)) * 0.5 + sela
+		if not (j["kotak"] as Rect2).grow(batas).has_point(p):
+			continue
+		var t: PackedVector2Array = j["titik"]
+		for k in t.size() - 1:
+			if Geometry2D.get_closest_point_to_segment(p, t[k], t[k + 1]).distance_to(p) < batas:
+				return true
+	return false
+
+## Saung di pertemuan pematang, kira-kira satu di tiap dua puluh petak sawah. Hanya membaca, jadi aman dipanggil dari benang lain.
+func saung(r: Rect2) -> Array:
+	var o := []
+	var q0 := Vector2(1e9, 1e9)
+	var q1 := -q0
+	for p in [r.position, r.end, Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.position.y)]:
+		var q := Vector2(p.x * _c - p.y * _s, p.x * _s + p.y * _c)
+		q0 = q0.min(q)
+		q1 = q1.max(q)
+	for baris in range(floori(q0.y / SAWAH.y), ceili(q1.y / SAWAH.y) + 1):
+		var geser := _acak[63 * 64 + (baris & 63)] / 255.0
+		for kolom in range(floori(q0.x / SAWAH.x + geser), ceili(q1.x / SAWAH.x + geser) + 1):
+			var h := hash(Vector2i(kolom, baris))
+			if h % 100 >= 5:
+				continue
+			var q := Vector2((kolom - geser) * SAWAH.x, baris * SAWAH.y)
+			var p := Vector2(q.x * _c + q.y * _s, -q.x * _s + q.y * _c)
+			if not r.has_point(p):
+				continue
+			var sawah := true
+			for e in [Vector2(9, 0), Vector2(-9, 0), Vector2(0, 9), Vector2(0, -9)]:
+				sawah = sawah and d.lahan(p + e) == 0
+			var putar := -acos(_c) + (h >> 8) % 4 * PI * 0.5
+			if sawah and bebas(p, putar, 3.0, 2.8, 5.0, 1.5):
+				o.append(["saung", p, putar, 3.0, 2.8, h & 0xffff])
+	return o
+
+## Semua tambahan di satu petak 64 meter.
+func di(sel: Vector2i, r: Rect2) -> Array:
+	return (isi.get(sel, []) as Array) + saung(r)
+
+## Yang menyentuh satu kotak kecil, supaya padi tidak tumbuh di dalamnya.
+func sekitar(r: Rect2) -> Array:
+	var o := saung(r.grow(3.0))
+	var a: Vector2i = d.sel_di(r.position - Vector2(16, 16))
+	var b: Vector2i = d.sel_di(r.end + Vector2(16, 16))
+	for x in range(a.x, b.x + 1):
+		for y in range(a.y, b.y + 1):
+			o.append_array(isi.get(Vector2i(x, y), []))
+	return o

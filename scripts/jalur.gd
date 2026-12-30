@@ -11,6 +11,7 @@ var maks := 3                   # kelas jalan paling kecil yang mau dilewati (0 
 var lewat_inti := false         # di mulut kampung selalu memilih masuk ke Jalan Raya kampung
 var tetap := false              # rute yang sudah pasti, tidak disambung
 var habis := false
+var ekor := 0.0                 # rute pasti: garisnya diteruskan sekian meter lewat tempat berhentinya, supaya setirnya tetap lurus
 var putar_balik := false        # di jalan buntu berbalik arah (motor, pejalan kaki)
 var k := 0
 var u := 0.0
@@ -34,6 +35,7 @@ func mulai(daerah, i: int, balik: bool, jarak := 0.0) -> void:
 	u = 0.0
 	habis = false
 	tetap = false
+	ekor = 0.0
 	_maju(jarak)
 
 ## Rute yang sudah jadi (daerah.rute), atau garis lurus.
@@ -45,12 +47,13 @@ func pakai(t: PackedVector2Array, l: float) -> void:
 	u = 0.0
 	tetap = true
 	habis = false
+	ekor = 0.0
 
 func _ruas(i: int) -> float:
 	return titik[i].distance_to(titik[i + 1])
 
 func sisa() -> float:
-	var L := -u
+	var L := -u - ekor
 	for i in range(k, titik.size() - 1):
 		L += _ruas(i)
 	return L
@@ -113,14 +116,12 @@ func lajur(jarak: float, lebar_badan := 1.7) -> Vector2:
 static func kiri(arah: Vector2) -> Vector2:
 	return Vector2(arah.y, -arah.x)
 
-func _sambung() -> bool:
-	if d == null or tetap or titik.size() < 2:
-		return false
-	var asal := (titik[-1] - titik[-2]).normalized()
+## Ruas berikutnya di simpang itu, diacak; lebih suka yang lurus dan yang besar. -9: tidak ada.
+func _pilih(asal: Vector2, batas: int) -> int:
 	var jumlah := 0.0
 	var pilih := -9
 	for i in d.cabang(_simpul):
-		if i == _jalan or i >= 0 and int(d.jalan[i]["kelas"]) > maks:
+		if i == _jalan or i >= 0 and int(d.jalan[i]["kelas"]) > batas:
 			continue
 		if i == -1 and lewat_inti:
 			pilih = i
@@ -136,6 +137,17 @@ func _sambung() -> bool:
 		jumlah += b
 		if _r.randf() * jumlah < b:
 			pilih = i
+	return pilih
+
+func _sambung() -> bool:
+	if d == null or tetap or titik.size() < 2:
+		return false
+	var asal := (titik[-1] - titik[-2]).normalized()
+	var pilih := -9
+	for batas in [maks, 3] if maks < 3 else [maks]:      # jalan besarnya habis: terpaksa lewat jalan kecil
+		pilih = _pilih(asal, batas)
+		if pilih != -9:
+			break
 	if pilih == -9:
 		if not putar_balik:
 			return false

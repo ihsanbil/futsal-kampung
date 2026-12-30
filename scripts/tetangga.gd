@@ -32,6 +32,7 @@ var _bel_t := 0.0
 var _lirik_t := 6.0
 var _minggir_t := 0.0
 # orang di luar gang, diatur lalu_lintas.gd
+var rem := false                 # penumpangnya minta turun
 var jalur_kita = null           # jalur.gd: jalan yang sedang disusuri
 var jauh_tampak := 0.0          # digambar sampai sejauh ini; 0 = ikut aturan warga gang
 var _klakson_t := 0.0
@@ -285,6 +286,11 @@ func _berkendara(dt: float, d: float) -> void:
 		var s: Vector3 = facing.cross(Vector3.UP)
 		mau = (mau - s * (0.5 if s.dot(aku) >= 0.0 else -0.5)).normalized()
 		gas = minf(gas, 0.18 if d < 3.0 else 0.5)
+	if jalur_kita.tetap:      # mengantar penumpang: lebih laju, dan berhenti halus di tujuannya
+		var puncak: float = naik.sifat()["ngebut"]
+		gas = minf(minf(gas * 0.92, 0.80), sqrt(maxf(0.0, 3.4 * (jalur_kita.sisa() - 0.4))) / puncak)
+		naik.kayuh(mau * (0.11 if rem and laju > 1.2 else (0.0 if rem or gas < 0.05 else maxf(gas, 0.11))), true, dt)
+		return
 	naik.kayuh(mau * gas, false, dt)
 
 ## Titik di tepi kiri jalan, sekian meter di depan: tempat orang berjalan kaki.

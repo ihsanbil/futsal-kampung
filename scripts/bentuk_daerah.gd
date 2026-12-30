@@ -182,7 +182,17 @@ func _muat_asia() -> void:
 		var m := ArrayMesh.new()
 		if q["rinci"] != null:
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, baca.call(q["rinci"]))
-		asia[q["nama"]] = [Vector2(q["lebar"], q["dalam"]), float(q["tinggi"]), q["badan"].map(baca), m]
+		var badan: Array = q["badan"].map(baca)
+		if q["nama"] == "pom":      # warna ungu bawaannya diganti hijau toska, warna angkutan di game ini
+			for a in badan:
+				if a == null:
+					continue
+				var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
+				for i in c.size():
+					if c[i].b > c[i].g * 1.3 and c[i].b > 0.15:
+						c[i] = Color(0.006, 0.20, 0.15)
+				a[Mesh.ARRAY_COLOR] = c
+		asia[q["nama"]] = [Vector2(q["lebar"], q["dalam"]), float(q["tinggi"]), badan, m]
 
 ## Rumah kampung dari kampung.gd, diberi cat penanda. Ukurannya sesuai denah sungguhan, bukan satu cetakan.
 static func _rumah(b: Pemilah, r: Tukang, w: float, h: float, d: float, no: int) -> void:

@@ -11,6 +11,8 @@ var arah := 1.0                 # di kampung tanpa peta daerah: 1 ke timur, -1 k
 var jalur = null
 var lain := []                  # kendaraan lain yang mungkin ada di depannya
 var diam := false               # menunggu penumpang
+var terobos := 0.0             # detik tersisa mengabaikan kendaraan yang mogok di depannya
+var sewa := false               # sedang dipakai tumpangan.gd, jangan dipindah lalu_lintas.gd
 var tujuan := -1.0              # sisa meter sampai tempat berhentinya, kalau ada
 var laju := 0.0
 var cepat := 9.0
@@ -23,6 +25,7 @@ var _belok := 0.0
 var _yaw := 0.0
 var _goyang := 0.0
 var _badan: Node3D
+var tubuh: PhysicsBody3D
 
 ## Model Asia 3D Assets (Pandhu Wibowo, CC BY 4.0), diringankan tools/aset_asia.py. Sumbu model +z ke depan.
 ## model, papan warna pengganti, jarak sumbu depan dan belakang dari tengah, jari-jari roda, panjang, lebar, tinggi, cepat
@@ -94,6 +97,7 @@ func siap(jelajah, jns: String, x: float, ke: float) -> void:
 			mi.transform = Transform3D(putar, Vector3(geser, 0, 0))
 	s.free()
 	var bd := AnimatableBody3D.new()
+	tubuh = bd
 	bd.sync_to_physics = false
 	bd.collision_layer = 9
 	bd.collision_mask = 0
@@ -148,7 +152,7 @@ func _physics_process(dt: float) -> void:
 	elif singgah and p.distance_squared_to(HALTE) > 3600.0:
 		_henti_t = 0.0
 	if tujuan >= 0.0:
-		tujuan = maxf(0.0, tujuan - laju * dt)
+		tujuan = maxf(0.0, jalur.sisa() if jalur.ekor > 0.0 else tujuan - laju * dt)
 		mau = minf(mau, maxf(0.0, (tujuan - 0.2) * 0.8))
 	if diam or jalur.habis:
 		mau = 0.0
@@ -156,12 +160,13 @@ func _physics_process(dt: float) -> void:
 	var aku: Vector3 = g.badan().global_position
 	var j := Vector2(aku.x, aku.z) - p
 	var maju := j.dot(muka)
-	if absf(j.cross(muka)) < lebar * 0.5 + 0.55 and maju > 1.0 and maju < 12.0 + panjang * 0.5 and not (g.has_method("menumpang") and g.menumpang()):
+	if absf(j.cross(muka)) < lebar * 0.5 + 0.55 and maju > 1.0 and maju < 12.0 + panjang * 0.5:
 		mau = minf(mau, maxf(0.0, (maju - 2.0 - panjang * 0.5) * 1.3))
 		if maju < 6.0 + panjang * 0.5 and _klakson_t <= 0.0:
 			_klakson_t = _acak()
 			Suara.main("klakson", 0.9, 1.0 if singgah else 0.86, global_position)
-	for o in lain:
+	terobos = maxf(0.0, terobos - dt)
+	for o in lain if terobos <= 0.0 else []:
 		if o != self and o.visible:
 			var q: Vector2 = Vector2(o.global_position.x, o.global_position.z) - p
 			var m := q.dot(muka)
@@ -178,7 +183,7 @@ func _physics_process(dt: float) -> void:
 	p = poros + depan() * sumbu
 	position = Vector3(p.x, 0, p.y)
 	rotation.y = _yaw
-	if jalur.d == null and absf(p.x) > UJUNG - 1.0:
+	if jalur.d == null and not sewa and absf(p.x) > UJUNG - 1.0:
 		taruh(Vector2(-arah * (UJUNG - 1.0), 52.0 - arah * 2.15), Vector2(arah, 0))
 		jalur.pakai(jalur.titik, 8.6)
 		_henti_t = 0.0

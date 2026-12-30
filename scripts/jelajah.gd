@@ -29,8 +29,11 @@ const Warga = preload("res://scripts/warga.gd")
 const Ramai = preload("res://scripts/ramai.gd")
 const LaluLintas = preload("res://scripts/lalu_lintas.gd")
 const Motor = preload("res://scripts/motor.gd")
+const Topi = preload("res://scripts/topi.gd")
 const Misi = preload("res://scripts/misi.gd")
 const Cerita = preload("res://scripts/cerita.gd")
+const Merantau = preload("res://scripts/merantau.gd")
+const Tumpangan = preload("res://scripts/tumpangan.gd")
 const KartuEmas = preload("res://scripts/kartu_emas.gd")
 const KampungOnline = preload("res://scripts/kampung_online.gd")
 
@@ -76,6 +79,9 @@ var _cabang := {}
 var _nama := {}
 var _arah_t := 0.0
 var hampar = null               # hampar.gd: daerah sungguhan di luar kampung
+var _pergi = null               # merantau.gd: sedang berangkat ke kecamatan lain
+var _deru: AudioStreamPlayer = null
+var tumpangan = null            # tumpangan.gd: ojol, taksi, angkot
 var ramai = null                # ramai.gd: sepeda, angkot, ayam
 var di_tas := true              # bolanya di dalam tas
 var tenaga := 100.0             # untuk berantem; pulih sendiri pelan-pelan, atau minum es teh
@@ -148,6 +154,7 @@ func _ready() -> void:
 		for w in find_children("*", "WorldEnvironment", true, false):
 			(w as WorldEnvironment).environment.fog_depth_begin = Hampar.KABUT[0]
 			(w as WorldEnvironment).environment.fog_depth_end = Hampar.KABUT[1]
+		_batas_pandang()
 	Lapangan.tampil_penonton(false)
 	cam = Camera3D.new()
 	cam.fov = 58.0
@@ -180,6 +187,9 @@ func _ready() -> void:
 		add_child(lalin)
 		lalin.siap(self, Daerah.aktif)
 		luar = lalin.orang
+	tumpangan = Tumpangan.new()
+	add_child(tumpangan)
+	tumpangan.siap(self)
 	kartu = KartuEmas.new()
 	add_child(kartu)
 	kartu.siap(self)
@@ -214,6 +224,13 @@ func _ready() -> void:
 		pindah(rk[1], rk[2])
 		_kamera(100.0)
 	_papan_rumahku()
+	_deru = preload("res://scripts/deru.gd").new()
+	add_child(_deru)
+	var naik := String(Data.jelajah.get("tiba", ""))
+	if naik != "":
+		Data.jelajah.erase("tiba")
+		if lalin != null:
+			_tiba(naik)
 	online = KampungOnline.new()
 	add_child(online)
 	online.siap(self)
@@ -227,8 +244,8 @@ func pasang_bayang() -> void:
 		_bayang.queue_free()
 	_bayang = Bayang.new()
 	add_child(_bayang)
-	_bayang.siapkan([me.model] + orang.map(func(p) -> Node3D: return p.model), ball, "gang")
-	_bayang.custom_aabb = AABB(Vector3(-130, -1, -112), Vector3(250, 4, 180))
+	_bayang.siapkan([me.model] + (orang + luar).map(func(p) -> Node3D: return p.model), ball, "gang")
+	_bayang.custom_aabb = AABB(Vector3(-2e4, -1, -2e4), Vector3(4e4, 4, 4e4))
 	_bayang.visible = laga == null
 
 func _baju() -> Dictionary:
@@ -588,6 +605,7 @@ func _physics_process(dt: float) -> void:
 			p.ikuti_kabar(dt)
 		if p.visible:
 			p.langkah_warga(dt)
+	tumpangan.langkah(dt)
 	if ribut != null:
 		var h: String = ribut.langkah(dt)
 		if h != "":
@@ -596,13 +614,14 @@ func _physics_process(dt: float) -> void:
 		var h: String = ujian.langkah(dt)
 		if h != "":
 			_akhir_ujian(h)
-	else:
+	elif not tumpangan.menumpang():
 		_hadang()
 	if ribut == null:
 		tenaga = minf(100.0, tenaga + 1.6 * dt)
 		if darah_muka > 0.0 and 1.0 - tenaga / 100.0 < darah_muka - 0.06:
 			set_darah(maxf(0.0, 1.0 - tenaga / 100.0))
-	_senggol()
+	if not tumpangan.menumpang():
+		_senggol()
 	_bola_hilang()
 	if hampar != null:
 		_tepi_daerah()
@@ -628,6 +647,12 @@ func _aku(dt: float) -> void:
 	var maju := Vector3(-sin(_putar), 0, -cos(_putar))
 	var kanan := Vector3(-maju.z, 0, maju.x)
 	var arah := (kanan * v.x - maju * v.y).limit_length(1.0)
+	if tumpangan.menumpang():
+		me.move_dir = Vector3.ZERO
+		me.hadap = null
+		me.tatap = null
+		ball.global_position = me.global_position + Vector3(0, 0.12, 0)
+		return
 	if me.naik != null:
 		_bersepeda(arah, dt)
 		return
@@ -719,7 +744,8 @@ func _bersepeda(arah: Vector3, dt: float) -> void:
 		Suara.main("tekel", 0.8, 0.8, me.global_position)
 		hud.sentil("Aduh!")
 
-func naiki(b) -> void:
+## Tangan dan badan dibereskan sebelum naik apa pun.
+func siap_naik() -> void:
 	henti_gaya()
 	if me.lintas != "":
 		me.selesai_juggling()
@@ -728,11 +754,18 @@ func naiki(b) -> void:
 	_ambil_t = -1.0
 	_ancang = -1.0
 	me.siap = false
+
+func naiki(b) -> void:
+	siap_naik()
 	Suara.main("klik", 0.5, 0.8)
 	b.naiki(me)
+	if b is Motor:
+		Topi.helm(me.model, "hitam")
 
 func turun() -> void:
-	if me.naik != null:
+	if me.naik != null and not tumpangan.menumpang():
+		if me.naik is Motor:
+			Topi.lepas(me.model)
 		me.naik.turuni()
 		Suara.main("klik", 0.4, 0.7)
 
@@ -788,8 +821,12 @@ func sasaran():
 	var p = ditunggu()
 	if p != null:
 		return p
+	if tumpangan.tahap == "tunggu" and tumpangan.jenis != "angkot" and tumpangan.terjangkau() != null:      # sudah ditunggu sopirnya
+		return tumpangan.wahana
 	p = terdekat()
 	var b = ramai.dekat() if ribut == null and ujian == null else null
+	if b == null and ribut == null and ujian == null:
+		b = tumpangan.terjangkau()
 	if b != null and (p == null or flat_dist(b.global_position, me.global_position) < flat_dist(p.global_position, me.global_position)):
 		return b
 	return p
@@ -824,6 +861,9 @@ func pindah(ke: Vector2, hadap: Vector2) -> void:
 	if not di_tas:
 		_panggil_bola()
 	arahkan_kamera(Vector3(hadap.x, 0, hadap.y))
+	sesudah_pindah()
+
+func sesudah_pindah() -> void:
 	_titik = me.global_position + Vector3(0, TINGGI_KAMERA, 0)
 	if lalin != null:
 		lalin.segarkan()
@@ -864,6 +904,7 @@ func _papan_rumahku() -> void:
 	_papan_rumah.position = Vector3(p.x, 0, p.y)
 	_papan_rumah.rotation.y = atan2(rk[2].x, rk[2].y)
 	add_child(_papan_rumah)
+	ramai.parkir(rk[1] + rk[2] * 0.9 - kiri * 1.9, kiri)
 
 func _panggil_bola() -> void:
 	ball.place(me.global_position + me.facing * 1.0)
@@ -884,6 +925,12 @@ func _tekan(n: String) -> void:
 	if ujian != null and ujian.jenis == "juggling":
 		if n == "bola" and ujian.ketuk() == "gagal":
 			_akhir_ujian("gagal")
+		return
+	if tumpangan.menumpang():
+		if n == "bicara":
+			tumpangan.turun()
+		elif n == "lari":
+			tumpangan.lewati()
 		return
 	if me.naik != null:
 		if n == "bicara":
@@ -914,6 +961,8 @@ func _tekan(n: String) -> void:
 			var p = sasaran()
 			if p is Ramai.Sepeda:
 				naiki(p)
+			elif p != null and (p is Ramai.Kendaraan or p == tumpangan.wahana):
+				tumpangan.ketuk(p)
 			elif p != null:
 				bicara_dengan(p)
 
@@ -1155,6 +1204,8 @@ func ke_tanding(isi: Dictionary) -> void:
 
 # ------------------------------------------------------------------ misi
 func mulai_misi(isi: Dictionary) -> void:
+	if me.naik is Motor:      # misi dirancang untuk kaki dan sepeda
+		turun()
 	if ngobrol != null:
 		selesai_bicara()
 	misi = Misi.new()
@@ -1384,6 +1435,8 @@ func _akhir_ribut(h: String) -> void:
 
 ## Yang bisa dipegang tombolnya sekarang, untuk hud.
 func sikap() -> String:
+	if tumpangan != null and tumpangan.menumpang():
+		return "tumpang"
 	return "ribut" if ribut != null else ("ujian" if ujian != null else ("naik" if me.naik != null else "jalan"))
 
 # ------------------------------------------------------------------ laga
@@ -1559,7 +1612,7 @@ func laju_pemain() -> float:
 	return me.flat_speed()
 
 func buka_peta() -> void:
-	if laga != null or ngobrol != null or state != "play" or sikap() not in ["jalan", "naik"] or hud._hitam_ke > 0.0:
+	if laga != null or ngobrol != null or state != "play" or sikap() not in ["jalan", "naik", "tumpang"] or hud._hitam_ke > 0.0:
 		return
 	hud._tutup_papan(true)
 	hud._lepas_semua()
@@ -1581,11 +1634,39 @@ func buka_kecamatan() -> void:
 	get_tree().paused = true
 	hud.papan_kecamatan()
 
+## Dari luar kampung, lapangan dan perabot yang sudah tertutup kabut tidak perlu ikut digambar.
+func _batas_pandang() -> void:
+	for x: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		if x.visibility_range_end > 0.0 or hampar.is_ancestor_of(x):
+			continue
+		var sisi := (x.global_transform * x.get_aabb()).get_longest_axis_size()
+		x.visibility_range_end = 60.0 + 30.0 * sisi if sisi < 5.0 else 260.0 + minf(sisi, 80.0) * 0.5
+
 func ganti_daerah(kode: String) -> void:
+	if _pergi != null:
+		return
 	get_tree().paused = false
-	Data.jelajah["daerah"] = kode
-	Data.simpan()
-	keluar.emit("pindah_daerah")
+	hud._tutup_papan(true)
+	_pergi = Merantau.new()
+	add_child(_pergi)
+	_pergi.siap(self, kode)
+
+## Baru turun dari angkot, bus, kereta, atau pesawat. Yang punya rumah di sini langsung pulang ke rumahnya.
+func _tiba(naik: String) -> void:
+	hud.terang()
+	if not rumahku().is_empty():
+		hud.pesan("Pulang kampung", "Rumahmu di %s" % Daerah.aktif.nama)
+		return
+	hud.pesan("Selamat datang di " + Daerah.aktif.nama, preload("res://scripts/unduh_daerah.gd").di_mana(Daerah.aktif.kode))
+	var h: Vector2 = Ramai.Kendaraan.HALTE
+	pindah(h + Vector2(0.4, -2.3), Vector2.RIGHT)
+	var m = lalin.sewa({"bus": "bus", "angkot": "angkot"}.get(naik, "taksi"))
+	if m == null:
+		m = lalin.sewa("angkot")
+	m.taruh(h, Vector2.RIGHT)
+	m.laju = 0.0
+	m.diam = true
+	lalin.lepas(m, 3.5)
 
 func pulang() -> void:
 	get_tree().paused = false
@@ -1607,6 +1688,7 @@ func _process(dt: float) -> void:
 		Engine.time_scale = lambat
 	guncang = maxf(0.0, guncang - nyata * 4.5)
 	_kamera(dt)
+	_deru.langkah(("motor" if me.visible and (me.naik is Motor or tumpangan.jenis == "ojol") else ("" if me.visible else "mobil")) if me.naik != null else "", laju_pemain(), dt)
 	_cek_tampak()
 	_lancar.langkah(dt / maxf(0.05, Engine.time_scale))
 
@@ -1620,7 +1702,9 @@ func _lihat_ke(dt: float) -> Vector3:
 		var k := Vector3(-sin(_putar), 0, -cos(_putar))
 		var beda2: float = me.facing.signed_angle_to(k, Vector3.UP)
 		d = me.facing.rotated(Vector3.UP, clampf(beda2, -1.0, 1.0) * (1.0 - smoothstep(1.9, 2.5, absf(beda2))))
-	_pandang = _pandang.slerp(d, 1.0 - exp(-dt * 7.0)) if _pandang.length() > 0.5 and _pandang.angle_to(d) < 3.0 else d
+	d = d.normalized()
+	var sudut := _pandang.angle_to(d) if _pandang != Vector3.ZERO else PI
+	_pandang = _pandang.slerp(d, 1.0 - exp(-dt * 7.0)).normalized() if sudut > 0.001 and sudut < 3.0 else d
 	return me.global_position + _pandang * 8.0 + Vector3(0, 1.72 * me.ukuran, 0)
 
 func putar_kamera(d: Vector2) -> void:
@@ -1637,6 +1721,9 @@ func _kamera(dt: float) -> void:
 	if me.naik != null:
 		jauh = 4.6 + 1.1 * smoothstep(2.0, 8.0, laju)
 		ke.y += 0.15
+		if not me.visible:      # di dalam mobil: seluruh mobilnya kelihatan
+			jauh += 0.6 * tumpangan.wahana.panjang
+			ke.y += 0.35
 	var putar := _putar
 	if ngobrol != null:
 		# dari balik bahu: pemain di kiri, lawan bicaranya di tengah, sebelah kanan kosong untuk pilihannya
@@ -1696,6 +1783,8 @@ func _kamera(dt: float) -> void:
 	var bisa := jauh
 	if is_inside_tree() and dt < 50.0:
 		var q := PhysicsRayQueryParameters3D.create(_titik, _titik + arah * (jauh + 0.3), Kampung.LAPIS)
+		if tumpangan.menumpang() and not me.visible:
+			q.exclude = [tumpangan.wahana.tubuh.get_rid()]
 		var h := get_world_3d().direct_space_state.intersect_ray(q)
 		if not h.is_empty():
 			bisa = maxf(_titik.distance_to(h["position"]) - 0.3, 0.7)

@@ -9,6 +9,7 @@ const DAFTAR := {
 	"tepis": 0.0, "tangkap": -2.0, "sapu": -4.0, "jatuh": -3.0, "langkah": -15.0, "decit": -11.0,
 	"peluit": -5.0, "peluit_panjang": -5.0, "sorak": 0.0, "ooh": -2.0, "tepuk": -4.0, "cemooh": -4.0,
 	"bel": -7.0, "ayam": -9.0, "klakson": -6.0, "cebur": -3.0,
+	"kereta": -4.0, "pesawat": -4.0,
 	"kentongan": -6.0, "klik": -9.0, "koin": -6.0, "naik": -5.0, "sobek": -5.0, "kartu": -9.0,
 }
 const ORANG := ["sorak", "ooh", "tepuk", "cemooh"]      # suara penonton: tidak punya arah, ikut volume penonton
@@ -59,7 +60,7 @@ func _ready() -> void:
 	for n in DAFTAR:
 		var isi := []
 		for i in range(1, 9):
-			var jalan := "res://assets/suara/%s_%d.%s" % [n, i, "ogg" if n in ORANG else "wav"]
+			var jalan := "res://assets/suara/%s_%d.%s" % [n, i, "ogg" if n in ORANG or n in ["kereta", "pesawat"] else "wav"]
 			if not ResourceLoader.exists(jalan):      # belum ada saat impor pertama
 				break
 			isi.append(load(jalan))

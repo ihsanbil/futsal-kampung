@@ -184,6 +184,14 @@ func rumah(s: Vector2i) -> Array:
 		h.append([Vector2(_rumah.decode_s16(o), _rumah.decode_s16(o + 2)) * S, _rumah.decode_u16(o + 4) * S, _rumah.decode_u16(o + 6) * S, _rumah.decode_u8(o + 8) * TAU / 256.0, n])
 	return h
 
+## Banyaknya rumah di satu sel, tanpa membacanya satu per satu.
+func banyak_rumah(s: Vector2i) -> int:
+	var i := s.x - int(_g[1])
+	var j := s.y - int(_g[2])
+	if i < 0 or j < 0 or i >= int(_g[3]) or j >= int(_g[4]):
+		return 0
+	return _awal[j * int(_g[3]) + i + 1] - _awal[j * int(_g[3]) + i]
+
 ## Rumah yang melingkupi atau paling dekat dengan satu titik; kosong kalau tidak ada dalam jarak itu.
 func rumah_dekat(p: Vector2, jauh := 12.0) -> Array:
 	var o := []
@@ -239,7 +247,7 @@ func di_dalam(p: Vector2, sela := 0.0) -> bool:
 	return kotak.grow(-sela).has_point(p) and Geometry2D.is_point_in_polygon(p, batas)
 
 ## Jalan terdekat dari satu titik: {i, titik, jarak, arah}. Mencari di sel sekitar saja.
-func jalan_dekat(p: Vector2, jauh := 60.0, bernama := false) -> Dictionary:
+func jalan_dekat(p: Vector2, jauh := 60.0, bernama := false, maks := 9) -> Dictionary:
 	var pilih := {}
 	var dekat := jauh
 	var s := sel_di(p)
@@ -247,7 +255,7 @@ func jalan_dekat(p: Vector2, jauh := 60.0, bernama := false) -> Dictionary:
 	for x in range(s.x - r, s.x + r + 1):
 		for y in range(s.y - r, s.y + r + 1):
 			for i in isi(Vector2i(x, y))["jalan"]:
-				if bernama and String(jalan[i]["nama"]) == "":
+				if bernama and String(jalan[i]["nama"]) == "" or int(jalan[i]["kelas"]) > maks:
 					continue
 				if not (jalan[i]["kotak"] as Rect2).grow(dekat).has_point(p):
 					continue

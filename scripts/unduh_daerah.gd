@@ -127,7 +127,7 @@ func _ambil(alamat: String, kepala: Array) -> PackedByteArray:
 	var r := HTTPRequest.new()
 	r.timeout = 60.0
 	r.body_size_limit = PALING_BESAR
-	r.use_threads = true
+	r.use_threads = false      # dengan benang sendiri, membatalkan saat internet macet membekukan game sampai sambungannya menyerah
 	add_child(r)
 	_minta = r
 	if r.request(alamat, PackedStringArray(kepala)) != OK:

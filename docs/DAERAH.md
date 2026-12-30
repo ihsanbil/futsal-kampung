@@ -13,7 +13,8 @@ Ide pemilik 30 Des 2026: kampungnya memakai peta daerah asli, pemain bebas menca
 - [x] 30 kecamatan Karawang sudah jadi (14,6 MB)
 - [ ] Tempat menaruh paketnya untuk umum: menunggu izin pemilik
 - [ ] Kecamatan lain se-Indonesia (perkiraan 3 sampai 3,5 GB, dibuat bertahap)
-- [ ] Kredit peta tampil di dalam game
+- [x] Kredit peta tampil di pojok peta besar
+- [x] `tests/kecamatan.gd`: cari, unduh, batal, berkas rusak, pindah, dan Rumahku, dengan pelayan kecil di dalam tesnya
 
 ## Transportasi
 - [x] Ojol dan taksi dipesan dari peta besar, datang menjemput, bisa dilewati (`tumpangan.gd`)

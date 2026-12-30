@@ -20,7 +20,7 @@ const CAT_PAPAN := [Color("f2c230"), Color("f4f1ea"), Color("ffffff"), Color("ff
 class Pemilah extends Lapangan.Tukang:
 	var bagian := []
 	var limas := false
-	var landai := 0.60
+	var landai := 0.54
 	func _init() -> void:
 		for i in 4:
 			var s := SurfaceTool.new()
@@ -122,6 +122,7 @@ var tingkat := []
 var sedang := []                # rumah dilihat dari sedang: pelana dan limasan, ukuran 1x1x1, atap dipisah
 var kecil: Array
 var jauh := []
+var asia := {}                  # nama -> cetakan dari Asia 3D Assets (tools/aset_asia.py), bentuknya sama dengan isi `rumah`
 var pohon := []                 # [batang, daun, batang sedang, daun sedang, jenis daun, jari-jari]
 
 func siapkan() -> void:
@@ -144,6 +145,7 @@ func siapkan() -> void:
 		toko.append([Vector2(7.6, 5.4), 3.6, b.hasil(), Desa._indeks(r)])
 	for uk in [Vector2(7.0, 7.0), Vector2(9.0, 9.0)]:
 		tingkat.append(_tingkat(uk.x, uk.y))
+	_muat_asia()
 	for l in 2:
 		sedang.append(_sedang(l == 1))
 	var k := Pemilah.new()
@@ -154,6 +156,33 @@ func siapkan() -> void:
 	for l in 2:
 		jauh.append(_jauh(l == 1))
 	_pohon_pohon()
+
+func _muat_asia() -> void:
+	var f := FileAccess.get_file_as_bytes("res://assets/asia/bangunan.bin")
+	if f.size() < 16 or f.slice(0, 4).get_string_from_ascii() != "F27B":
+		push_error("assets/asia/bangunan.bin tidak terbaca")
+		return
+	var d := f.slice(8).decompress(f.decode_u32(4), FileAccess.COMPRESSION_DEFLATE)
+	var n := d.decode_u32(0)
+	var awal := ceili((4 + n) / 4.0) * 4
+	var baca := func(q):
+		if q == null:
+			return null
+		var o: int = awal + int(q[0])
+		var v := int(q[1])
+		var a := []
+		a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = d.slice(o, o + v * 12).to_vector3_array()
+		a[Mesh.ARRAY_NORMAL] = d.slice(o + v * 12, o + v * 24).to_vector3_array()
+		a[Mesh.ARRAY_COLOR] = d.slice(o + v * 24, o + v * 40).to_color_array()
+		a[Mesh.ARRAY_TEX_UV] = d.slice(o + v * 40, o + v * 48).to_vector2_array()
+		a[Mesh.ARRAY_INDEX] = d.slice(o + v * 48, o + v * 48 + int(q[2]) * 4).to_int32_array()
+		return a
+	for q in JSON.parse_string(d.slice(4, 4 + n).get_string_from_utf8())["isi"]:
+		var m := ArrayMesh.new()
+		if q["rinci"] != null:
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, baca.call(q["rinci"]))
+		asia[q["nama"]] = [Vector2(q["lebar"], q["dalam"]), float(q["tinggi"]), q["badan"].map(baca), m]
 
 ## Rumah kampung dari kampung.gd, diberi cat penanda. Ukurannya sesuai denah sungguhan, bukan satu cetakan.
 static func _rumah(b: Pemilah, r: Tukang, w: float, h: float, d: float, no: int) -> void:

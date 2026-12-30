@@ -1,173 +1,194 @@
 extends Node3D
-## Angkot dan pikap yang lewat di Jalan Raya: mengerem dan mengklakson kalau ada orang di depannya, singgah di pangkalan.
+## Kendaraan roda empat yang menyusuri jalan sungguhan di lajur kiri: mengerem di tikungan dan di belakang kendaraan lain,
+## mengklakson kalau ada orang di depannya. Angkot singgah di pangkalan. Jalannya dari jalur.gd, lalu lintasnya dari lalu_lintas.gd.
 
-const Lapangan = preload("res://scripts/field.gd")
-const Sepeda = preload("res://scripts/sepeda.gd")
+const Jalur = preload("res://scripts/jalur.gd")
 const UJUNG := 150.0
-const HALTE := -20.5
+const HALTE := Vector2(-23.0, 49.85)      # tempat angkot berhenti, di sisi pangkalan
 
-static var _roda: ArrayMesh = null
 var g
-var arah := 1.0                 # 1 ke timur (jalur selatan), -1 ke barat
+var arah := 1.0                 # di kampung tanpa peta daerah: 1 ke timur, -1 ke barat
+var jalur = null
+var lain := []                  # kendaraan lain yang mungkin ada di depannya
+var diam := false               # menunggu penumpang
+var tujuan := -1.0              # sisa meter sampai tempat berhentinya, kalau ada
 var laju := 0.0
 var cepat := 9.0
 var singgah := true
 var _henti_t := 0.0
 var _klakson_t := 0.0
 var _rd := []
+var _setir := []                # poros kedua roda depan
+var _belok := 0.0
+var _yaw := 0.0
 var _goyang := 0.0
 var _badan: Node3D
 
-static func _pangkas(tk, x0: float, x1: float, y0: float, y1: float, l0: float, l1: float, w: Color) -> void:
-	# kotak yang menyempit ke atas: dinding, kap, atap
-	var a := [Vector3(x0, y0, -l0), Vector3(x1, y0, -l0), Vector3(x1, y0, l0), Vector3(x0, y0, l0)]
-	var b := [Vector3(x0, y1, -l1), Vector3(x1, y1, -l1), Vector3(x1, y1, l1), Vector3(x0, y1, l1)]
-	for i in 4:
-		tk.segi(a[(i + 1) % 4], a[i], b[i], b[(i + 1) % 4], w)
-	tk.segi(b[3], b[2], b[1], b[0], w)
-	tk.segi(a[0], a[1], a[2], a[3], w.darkened(0.5))
+## Model Asia 3D Assets (Pandhu Wibowo, CC BY 4.0), diringankan tools/aset_asia.py. Sumbu model +z ke depan.
+## model, papan warna pengganti, jarak sumbu depan dan belakang dari tengah, jari-jari roda, panjang, lebar, tinggi, cepat
+const JENIS := {
+	"angkot": ["angkot", "", 1.23, 1.17, 0.282, 3.93, 1.52, 1.86, 9.0],
+	"angkot_oranye": ["angkot_b", "", 1.23, 1.17, 0.282, 3.93, 1.52, 1.86, 9.0],
+	"pikap": ["pikap", "", 0.744, 1.457, 0.291, 4.19, 1.56, 1.77, 9.5],
+	"taksi": ["mobil", "k_mobil_taksi_warna.png", 1.53, 1.47, 0.37, 5.0, 1.88, 1.97, 11.5],
+	"mobil_hitam": ["mobil", "k_mobil_hitam_warna.png", 1.53, 1.47, 0.37, 5.0, 1.88, 1.97, 11.5],
+	"mobil_perak": ["mobil", "k_mobil_perak_warna.png", 1.53, 1.47, 0.37, 5.0, 1.88, 1.97, 11.5],
+	"mobil_merah": ["mobil", "k_mobil_merah_warna.png", 1.53, 1.47, 0.37, 5.0, 1.88, 1.97, 11.5],
+	"mobil_putih": ["mobil", "", 1.53, 1.47, 0.37, 5.0, 1.88, 1.97, 11.5],
+	"bus": ["bus", "", 3.35, 2.75, 0.50, 12.25, 2.5, 3.5, 10.5]}
+const DIR := "res://assets/asia/"
+static var _cat := {}           # gambar papan -> bahan
 
-func siap(jelajah, jenis: String, w: Color, x: float, ke: float) -> void:
+var jenis := ""
+var sumbu := 1.2                # setengah jarak sumbu roda
+var panjang := 3.93
+var lebar := 1.6
+var _rr := 0.3
+
+static func _bahan(asal: BaseMaterial3D, papan: String) -> BaseMaterial3D:
+	asal.metallic_specular = 0.5
+	if papan == "" or asal.resource_name != "papan":
+		return asal
+	if not _cat.has(papan):
+		var m := asal.duplicate() as BaseMaterial3D
+		m.albedo_texture = load(DIR + papan)
+		_cat[papan] = m
+	return _cat[papan]
+
+func siap(jelajah, jns: String, x: float, ke: float) -> void:
 	g = jelajah
+	jenis = jns
 	arah = ke
-	var kaca := Color("1b2a33")
-	var tk = Lapangan.Tukang.new()
-	var pikap := jenis == "pikap"
-	singgah = not pikap
-	_pangkas(tk, -1.95, 1.95, 0.30, 0.98, 0.78, 0.80, w)                      # badan bawah
-	_pangkas(tk, -1.97, 1.97, 0.26, 0.40, 0.76, 0.79, Color("26282b"))        # lis bawah
-	if pikap:
-		# kabin di depan, bak terbuka di belakang
-		_kabin(tk, 0.25, 1.62, 1.92, w, kaca)
-		for s in [-1.0, 1.0]:
-			tk.kotak(Vector3(2.2, 0.38, 0.05), Vector3(-0.86, 1.15, s * 0.77), w)
-		tk.kotak(Vector3(0.05, 0.38, 1.5), Vector3(-1.93, 1.15, 0), w)
-		tk.kotak(Vector3(2.1, 0.04, 1.5), Vector3(-0.86, 1.0, 0), Color("4a4d50"))
-		for i in 6:
-			tk.bola(Vector3(-1.6 + (i % 3) * 0.7, 1.2, -0.35 + (i / 3) * 0.7), Vector3(0.32, 0.28, 0.3), Color("cdb98d"), 9, 7)
-	else:
-		_kabin(tk, -1.88, 1.62, 1.92, w, kaca)
-		tk.kotak(Vector3(2.7, 0.24, 0.06), Vector3(-0.4, 0.62, 0.802), Color("f2c230"))
-		tk.kotak(Vector3(2.7, 0.24, 0.06), Vector3(-0.4, 0.62, -0.802), Color("f2c230"))
-		tk.kotak(Vector3(1.0, 0.86, 0.02), Vector3(-0.35, 1.26, 0.795), Color("0d1114"))      # pintu samping terbuka
-	for s in [-1.0, 1.0]:
-		tk.bola(Vector3(1.95, 0.72, s * 0.56), Vector3(0.04, 0.10, 0.13), Color("fff6dc"), 10, 8)
-		tk.kotak(Vector3(0.04, 0.12, 0.22), Vector3(-1.96, 0.78, s * 0.6), Color("b3262a"))
-		tk.kotak(Vector3(0.10, 0.12, 0.14), Vector3(1.25, 1.28, s * 0.92), Color("1b1c1f"))      # spion
-		for xr in [-1.18, 1.18]:
-			tk.tabung(Vector3(xr, 0.31, s * 0.70), Vector3(xr, 0.31, s * 0.80), 0.37, 0.37, Color("17181a"), 16)
-	for xb in [1.98, -1.98]:
-		tk.kotak(Vector3(0.10, 0.14, 1.5), Vector3(xb, 0.42, 0), Color("2a2c2f"))
-		tk.kotak(Vector3(0.02, 0.10, 0.36), Vector3(xb + signf(xb) * 0.055, 0.44, 0), Color("14161a"))
-	tk.kotak(Vector3(0.03, 0.16, 0.8), Vector3(1.96, 0.80, 0), Color("202327"))
+	var q: Array = JENIS[jns]
+	singgah = jns.begins_with("angkot")
+	sumbu = (float(q[2]) + float(q[3])) * 0.5
+	_rr = q[4]
+	panjang = q[5]
+	lebar = q[6]
+	cepat = q[8]
+	var geser := (float(q[3]) - float(q[2])) * 0.5      # tengah sumbu roda jadi titik putar
 	_badan = Node3D.new()
 	add_child(_badan)
-	_isi(tk, _badan)
-	if _roda == null:
-		var r = Lapangan.Tukang.new()
-		r.tabung(Vector3(0, 0, -0.09), Vector3(0, 0, 0.09), 0.30, 0.30, Color("1c1d1f"), 20)
-		for s in [-1.0, 1.0]:
-			r.tabung(Vector3(0, 0, s * 0.085), Vector3(0, 0, s * 0.096), 0.18, 0.16, Color("b9bdc0"), 14)
-			for i in 5:
-				var a := TAU * i / 5.0
-				r.bola(Vector3(cos(a) * 0.10, sin(a) * 0.10, s * 0.096), Vector3(0.022, 0.022, 0.012), Color("55585c"), 6, 5)
-		r.st.index()
-		_roda = r.st.commit()
-	for xr in [-1.18, 1.18]:
-		for s in [-1.0, 1.0]:
-			var mi := MeshInstance3D.new()
-			mi.mesh = _roda
-			mi.material_override = Sepeda.bahan()
-			mi.position = Vector3(xr, 0.30, s * 0.70)
-			mi.visibility_range_end = 90.0
-			add_child(mi)
-			_rd.append(mi)
-	if not pikap:
-		for r in [0.0, PI]:
-			var l: Label3D = Lapangan.tulis(_badan, "MELATI - KALI", Vector3(-0.4, 0.62, 0.84 if r == 0.0 else -0.84), 0.17, Color("16202b"), Color(0, 0, 0, 0), r)
-			l.visibility_range_end = 45.0
+	var s: Node = (load(DIR + q[0] + ".gltf") as PackedScene).instantiate()
+	for mi in s.find_children("*", "MeshInstance3D", true, false):
+		var di: Vector3 = mi.position
+		mi.owner = null
+		mi.get_parent().remove_child(mi)
+		mi.visibility_range_end = 170.0 if String(mi.name) == "bodywork" else 110.0
+		for i in mi.mesh.get_surface_count():
+			mi.set_surface_override_material(i, _bahan(mi.mesh.surface_get_material(i), q[1]))
+		var putar := Basis(Vector3.UP, PI * 0.5)
+		if String(mi.name).begins_with("wheel"):
+			var ps := Node3D.new()      # poros kemudi; di dalamnya poros gelinding
+			ps.position = Vector3(di.z + geser, di.y, -di.x)
+			add_child(ps)
+			var gl := Node3D.new()
+			ps.add_child(gl)
+			gl.add_child(mi)
+			mi.transform = Transform3D(putar, Vector3.ZERO)
+			if di.z > 0.0:
+				_setir.append(ps)
+			_rd.append(gl)
+		else:
+			_badan.add_child(mi)
+			mi.transform = Transform3D(putar, Vector3(geser, 0, 0))
+	s.free()
 	var bd := AnimatableBody3D.new()
 	bd.sync_to_physics = false
 	bd.collision_layer = 9
 	bd.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	var bx := BoxShape3D.new()
-	bx.size = Vector3(3.9, 1.8, 1.64)
+	bx.size = Vector3(panjang, float(q[7]), lebar + 0.1)
 	cs.shape = bx
-	cs.position.y = 1.0
+	cs.position = Vector3(geser, float(q[7]) * 0.5 + 0.08, 0)
 	bd.add_child(cs)
 	add_child(bd)
-	position = Vector3(x, 0, 52.0 + arah * 2.15)
-	rotation.y = 0.0 if arah > 0.0 else PI
+	jalur = Jalur.new(RandomNumberGenerator.new())
+	jalur.pakai(PackedVector2Array([Vector2(-arah * UJUNG, 52), Vector2(arah * UJUNG, 52)]), 8.6)
+	taruh(Vector2(x, 52.0 - arah * 2.15), Vector2(arah, 0))
 	laju = cepat
 
-func _isi(tk, induk: Node3D) -> void:
-	var mi := MeshInstance3D.new()
-	tk.st.index()
-	mi.mesh = tk.st.commit()
-	mi.material_override = Sepeda.bahan()
-	mi.visibility_range_end = 150.0
-	induk.add_child(mi)
+## Dipindah ke tempat itu, menghadap arah itu.
+func taruh(p: Vector2, hadap: Vector2) -> void:
+	position = Vector3(p.x, 0, p.y)
+	_yaw = atan2(-hadap.y, hadap.x)
+	rotation.y = _yaw
+	_belok = 0.0
+	jalur.ikut(p)
+	reset_physics_interpolation()
 
-## Kabin berkaca: rangka sewarna badan, kaca gelap sedikit menonjol di sela tiangnya.
-func _kabin(tk, x0: float, x1: float, atas: float, w: Color, kaca: Color) -> void:
-	var y0 := 0.98
-	var lb := 0.80
-	var la := 0.68
-	var dp := x1 - 0.42      # kaca depan rebah
-	for s in [-1.0, 1.0]:
-		var p := func(x: float, u: float, luar := 0.0) -> Vector3: return Vector3(x, lerpf(y0, atas, u), s * (lerpf(lb, la, u) + luar))
-		var urut := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3, k: Color) -> void:
-			if s > 0.0:
-				tk.segi(b, a, d, c, k)
-			else:
-				tk.segi(a, b, c, d, k)
-		urut.call(p.call(x0, 0.0), p.call(x1, 0.0), p.call(dp, 1.0), p.call(x0, 1.0), w)
-		var n := maxi(1, int((dp - x0) / 0.95))
-		for i in n:
-			var a := lerpf(x0 + 0.06, dp - 0.02, i / float(n)) + 0.05
-			var b := lerpf(x0 + 0.06, dp - 0.02, (i + 1) / float(n)) - 0.04
-			urut.call(p.call(a, 0.14, 0.012), p.call(b + (0.24 if i == n - 1 else 0.0), 0.14, 0.012), p.call(b, 0.86, 0.012), p.call(a, 0.86, 0.012), kaca)
-	tk.segi(Vector3(x1, y0, -lb), Vector3(x1, y0, lb), Vector3(dp, atas, la), Vector3(dp, atas, -la), w)
-	tk.segi(Vector3(x1 - 0.02, y0 + 0.08, -lb + 0.08), Vector3(x1 - 0.02, y0 + 0.08, lb - 0.08), Vector3(dp + 0.06, atas - 0.08, la - 0.05), Vector3(dp + 0.06, atas - 0.08, -la + 0.05), kaca)
-	tk.segi(Vector3(x0, y0, lb), Vector3(x0, y0, -lb), Vector3(x0, atas, -la), Vector3(x0, atas, la), w)
-	tk.segi(Vector3(x0 - 0.012, y0 + 0.2, lb - 0.12), Vector3(x0 - 0.012, y0 + 0.2, -lb + 0.12), Vector3(x0 - 0.012, atas - 0.14, -la + 0.1), Vector3(x0 - 0.012, atas - 0.14, la - 0.1), kaca)
-	tk.segi(Vector3(x0, atas, -la), Vector3(dp, atas, -la), Vector3(dp, atas, la), Vector3(x0, atas, la), w.lightened(0.08))
-	tk.segi(Vector3(x1, y0, lb), Vector3(x1, y0, -lb), Vector3(1.95, 0.96, -lb), Vector3(1.95, 0.96, lb), w)
+func depan() -> Vector2:
+	return Vector2(cos(_yaw), -sin(_yaw))
 
 func _physics_process(dt: float) -> void:
 	if g.laga != null:
 		return
 	_klakson_t = maxf(0.0, _klakson_t - dt)
-	var mau := cepat
-	if singgah and arah < 0.0 and _henti_t > -40.0:
-		var j := (position.x - (HALTE - 4.0)) * -arah * -1.0
+	var p := Vector2(position.x, position.z)
+	jalur.ikut(p)
+	var L := clampf(3.4 + laju * 0.55, 3.8, 10.0) + (sumbu - 1.2) * 1.4
+	var ke: Vector2 = jalur.lajur(L, lebar + 0.15)
+	var muka := depan()
+	var mau: float = cepat if float(jalur.di(0.0)[2]) > 4.5 else cepat * 0.62
+	# tikungan di depan: makin tajam makin pelan
+	var tikung := maxf(absf(muka.angle_to(jalur.di(L + laju * 0.8)[1])), absf(muka.angle_to(ke - p)) * 1.2)
+	mau = minf(mau, lerpf(cepat, 2.6, clampf((tikung - 0.10) / 0.95, 0.0, 1.0)))
+	if singgah and _henti_t > -40.0:
+		var j := (HALTE - p).dot(muka)
 		if _henti_t > 0.0:
 			_henti_t -= dt
 			mau = 0.0
 			if _henti_t <= 0.0:
 				_henti_t = -100.0
-		elif j > 0.0 and j < 14.0:
-			mau = maxf(0.0, (j - 0.4) * 0.9)
+		elif j > 0.0 and j < 14.0 and absf((HALTE - p).cross(muka)) < 1.6 and muka.x > 0.8:
+			mau = minf(mau, maxf(0.0, (j - 0.4) * 0.9))
 			if j < 0.7:
 				_henti_t = 5.0
-	# orang di depan: rem, lalu klakson
+	elif singgah and p.distance_squared_to(HALTE) > 3600.0:
+		_henti_t = 0.0
+	if tujuan >= 0.0:
+		tujuan = maxf(0.0, tujuan - laju * dt)
+		mau = minf(mau, maxf(0.0, (tujuan - 0.2) * 0.8))
+	if diam or jalur.habis:
+		mau = 0.0
+	# yang di depan: rem, lalu klakson kalau itu orang
 	var aku: Vector3 = g.badan().global_position
-	var dx := (aku.x - position.x) * arah
-	if absf(aku.z - position.z) < 1.35 and dx > 1.0 and dx < 12.0:
-		mau = minf(mau, maxf(0.0, (dx - 4.0) * 1.3))
-		if dx < 8.0 and _klakson_t <= 0.0:
+	var j := Vector2(aku.x, aku.z) - p
+	var maju := j.dot(muka)
+	if absf(j.cross(muka)) < lebar * 0.5 + 0.55 and maju > 1.0 and maju < 12.0 + panjang * 0.5 and not (g.has_method("menumpang") and g.menumpang()):
+		mau = minf(mau, maxf(0.0, (maju - 2.0 - panjang * 0.5) * 1.3))
+		if maju < 6.0 + panjang * 0.5 and _klakson_t <= 0.0:
 			_klakson_t = _acak()
 			Suara.main("klakson", 0.9, 1.0 if singgah else 0.86, global_position)
+	for o in lain:
+		if o != self and o.visible:
+			var q: Vector2 = Vector2(o.global_position.x, o.global_position.z) - p
+			var m := q.dot(muka)
+			if m > 1.0 and m < 14.0 + panjang and absf(q.cross(muka)) < 1.6:
+				mau = minf(mau, maxf(0.0, (m - 1.5 - (panjang + o.panjang) * 0.5) * 0.9))
 	laju = move_toward(laju, mau, dt * (11.0 if mau < laju else 2.6))
-	position.x += arah * laju * dt
-	if absf(position.x) > UJUNG:
-		position.x = -arah * UJUNG
+	# menyetir: roda belakang mengikuti arah badan, roda depan menuju titik di lajurnya
+	var poros := p - muka * sumbu
+	var v := ke - poros
+	var lengkung := clampf(2.0 * sin(-muka.angle_to(v)) / maxf(v.length(), 2.0), -0.24, 0.24)
+	_belok = lerpf(_belok, lengkung, 1.0 - exp(-dt * 6.0))
+	poros += muka * laju * dt
+	_yaw += _belok * laju * dt
+	p = poros + depan() * sumbu
+	position = Vector3(p.x, 0, p.y)
+	rotation.y = _yaw
+	if jalur.d == null and absf(p.x) > UJUNG - 1.0:
+		taruh(Vector2(-arah * (UJUNG - 1.0), 52.0 - arah * 2.15), Vector2(arah, 0))
+		jalur.pakai(jalur.titik, 8.6)
 		_henti_t = 0.0
 	for r in _rd:
-		(r as Node3D).rotate_object_local(Vector3.BACK, -laju / 0.30 * dt)
+		(r as Node3D).rotate_object_local(Vector3.BACK, -laju / _rr * dt)
+	for s in _setir:
+		s.rotation.y = atan(_belok * sumbu * 2.0)
 	_goyang = lerpf(_goyang, clampf((mau - laju) * 0.004, -0.03, 0.02), 1.0 - exp(-dt * 6.0))
 	_badan.rotation.z = _goyang
+	_badan.rotation.x = lerpf(_badan.rotation.x, clampf(-_belok * laju * laju * 0.012, -0.05, 0.05), 1.0 - exp(-dt * 5.0))
 	_badan.position.y = 0.006 * sin(g.waktu * 23.0 + position.x)
 
 func _acak() -> float:

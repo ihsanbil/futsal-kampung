@@ -27,6 +27,8 @@ const Ribut = preload("res://scripts/ribut.gd")
 const Tas = preload("res://scripts/tas.gd")
 const Warga = preload("res://scripts/warga.gd")
 const Ramai = preload("res://scripts/ramai.gd")
+const LaluLintas = preload("res://scripts/lalu_lintas.gd")
+const Motor = preload("res://scripts/motor.gd")
 const Misi = preload("res://scripts/misi.gd")
 const Cerita = preload("res://scripts/cerita.gd")
 const KartuEmas = preload("res://scripts/kartu_emas.gd")
@@ -52,6 +54,8 @@ var tim := {}                   # tim pemain, dan nomor badannya di tim itu
 var nomor := 4
 var me
 var orang := []                 # tetangga.gd, dan orang_online.gd untuk pemain lain
+var luar := []                  # orang-orang di luar gang, dari lalu_lintas.gd
+var lalin = null                # lalu_lintas.gd: kendaraan dan orang di jalan sungguhan
 var online                      # kampung_online.gd
 var tanding := {}               # ajakan pemain online yang diterima, dibaca main.gd
 var pengejar = null             # anak yang sedang mengejar bola
@@ -171,6 +175,11 @@ func _ready() -> void:
 	_isi_warga()
 	ramai = Ramai.new()
 	ramai.siap(self)
+	if hampar != null:
+		lalin = LaluLintas.new()
+		add_child(lalin)
+		lalin.siap(self, Daerah.aktif)
+		luar = lalin.orang
 	kartu = KartuEmas.new()
 	add_child(kartu)
 	kartu.siap(self)
@@ -348,8 +357,8 @@ func bergaya(klip: String) -> void:
 	me.aksi(klip)
 	_gaya_t = me.action_t
 	_sorot(minf(_gaya_t, 3.0))
-	for p in orang:
-		if p.visible and flat_dist(p.global_position, me.global_position) < 8.0:
+	for p in semua_warga():
+		if p.visible and p.naik == null and flat_dist(p.global_position, me.global_position) < 8.0:
 			p.tonton(klip)
 
 func henti_gaya() -> void:
@@ -519,7 +528,7 @@ func dekat_kamera(p, jarak: float) -> bool:
 ## Sedikit menyamping supaya orang tidak saling tembus.
 func hindar(p) -> Vector3:
 	var v := Vector3.ZERO
-	for q in orang + [me]:
+	for q in semua_warga() + [me]:
 		if q == p:
 			continue
 		var j: Vector3 = p.global_position - q.global_position
@@ -574,7 +583,7 @@ func _physics_process(dt: float) -> void:
 	_arahkan(dt)
 	_aku(dt)
 	_atur_pengejar()
-	for p in orang:
+	for p in semua_warga():
 		if p.jenis == "online":
 			p.ikuti_kabar(dt)
 		if p.visible:
@@ -732,7 +741,7 @@ func _atur_pengejar() -> void:
 	if ball.holder != null or di_tas or _simpan_t >= 0.0 or ujian != null and ujian.jenis != "oper":
 		return
 	var dekat := 12.0
-	for p in orang:
+	for p in semua_warga():
 		if p.jenis != "anak" or not p.visible:
 			continue
 		var j := flat_dist(p.global_position, ball.global_position)
@@ -743,8 +752,11 @@ func _atur_pengejar() -> void:
 	if pengejar != null and flat_dist(me.global_position, ball.global_position) + 1.0 < dekat:
 		pengejar = null
 
+func semua_warga() -> Array:
+	return orang + luar
+
 func _senggol() -> void:
-	for p in orang:
+	for p in semua_warga():
 		var j: Vector3 = me.global_position - p.global_position
 		j.y = 0
 		var n := j.length()
@@ -755,9 +767,9 @@ func _senggol() -> void:
 ## Warga terdekat yang bisa diajak bicara.
 func terdekat(jarak := 2.4):
 	var pilih = null
-	for p in orang:
+	for p in semua_warga():
 		var j := flat_dist(p.global_position, me.global_position)
-		if j < jarak and p.visible:
+		if j < jarak and p.visible and (p.naik == null or p.jenis != "motor" or p.naik.laju < 1.0):
 			jarak = j
 			pilih = p
 	return pilih
@@ -813,6 +825,8 @@ func pindah(ke: Vector2, hadap: Vector2) -> void:
 		_panggil_bola()
 	arahkan_kamera(Vector3(hadap.x, 0, hadap.y))
 	_titik = me.global_position + Vector3(0, TINGGI_KAMERA, 0)
+	if lalin != null:
+		lalin.segarkan()
 
 ## Rumah pilihan pemain di daerah ini: [tengah, titik di depan pintu, arah keluar], atau kosong. Hanya tersimpan di perangkatnya.
 func rumahku() -> Array:
@@ -879,8 +893,8 @@ func _tekan(n: String) -> void:
 			else:
 				turun()
 		elif n == "bola":
-			Suara.main("bel", 0.9, 1.0, me.global_position)
-			for p in orang:
+			Suara.main("bel" if not me.naik is Motor else "klakson", 0.9, 1.0 if not me.naik is Motor else 1.3, me.global_position)
+			for p in semua_warga():
 				if p.visible and flat_dist(p.global_position, me.global_position) < 9.0:
 					p.minggir()
 		return
@@ -940,7 +954,7 @@ func tendang_bola(kuat: float) -> void:
 		arah = ((incar - me.global_position) * Vector3(1, 0, 1)).normalized()
 		keras = true
 	elif not keras:      # umpan pelan dibantu ke anak yang ada di depan
-		for p in orang:
+		for p in semua_warga():
 			var j: Vector3 = p.global_position - me.global_position
 			j.y = 0
 			if p.jenis == "anak" and p.visible and j.length() < 14.0 and j.length() > 1.5 and arah.angle_to(j.normalized()) < 0.5:
@@ -1491,7 +1505,7 @@ func _sambut(p) -> void:
 
 ## Selama laga, warga dan gang disembunyikan; yang tampil penonton di pinggir lapangan.
 func _tampilkan_dunia(ya: bool) -> void:
-	for p in orang + [me]:
+	for p in semua_warga() + [me]:
 		p.visible = ya
 		p.process_mode = Node.PROCESS_MODE_INHERIT if ya else Node.PROCESS_MODE_DISABLED
 	ball.visible = ya and not di_tas
@@ -1701,12 +1715,13 @@ func _cek_tampak() -> void:
 	var vs := get_viewport().get_visible_rect().size
 	var ty := tan(deg_to_rad(cam.fov * 0.5))
 	var tx := ty * vs.x / maxf(vs.y, 1.0)
-	for p in orang + [me]:
+	for p in semua_warga() + [me]:
 		var q: Vector3 = inv * (p.global_position + Vector3(0, 0.9, 0))
 		p.jauh = -q.z * cam.fov / 40.0
 		p.tampak = q.z < 1.5 and absf(q.x) < -q.z * tx + 2.4 and absf(q.y) < -q.z * ty + 2.4
 		if p != me:      # di ujung gang yang lain: tidak digambar dan tidak dihitung sampai didatangi
-			var ada: bool = p.hadir and p.global_position.distance_squared_to(me.global_position) < JAUH_WARGA[Settings.quality] * JAUH_WARGA[Settings.quality]
+			var sampai: float = p.jauh_tampak if p.jauh_tampak > 0.0 else JAUH_WARGA[Settings.quality]
+			var ada: bool = p.hadir and p.global_position.distance_squared_to(me.global_position) < sampai * sampai
 			if ada != p.visible:
 				p.visible = ada
 				p.process_mode = Node.PROCESS_MODE_INHERIT if ada else Node.PROCESS_MODE_DISABLED

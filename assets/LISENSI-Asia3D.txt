@@ -1,0 +1,11 @@
+Asia 3D Assets
+Copyright (c) Pandhu Wibowo dan para penyumbang
+https://github.com/PandhuWibowo/asia-3d-assets
+Lisensi: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+
+Model yang dipakai FUTSAL 27: angkot, pickup_truck, underbone_motorcycle, luxury_mpv, intercity_bus, becak, bakso_cart, ojol_helmet,
+delivery_bag, kampung_house, cluster_house, shophouse, small_mosque, warung, closed_kiosk, coffee_kiosk, minimarket, guard_post,
+paddy_hut, market_stall, joglo, fuel_station.
+
+Perubahan: bahan polos digabung ke satu papan warna, sebagian warna cat dan papan nama diganti, bagian yang tidak terlihat dibuang,
+dan bangunannya memakai bahan tembok, kayu, dan genteng FUTSAL 27 (tools/aset_asia.py).

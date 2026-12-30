@@ -308,7 +308,9 @@ func _uji_sepeda() -> void:
 	_cek(andre.global_position.distance_to(dari) > 8.0, "Andre berkeliling (%.1f m)" % andre.global_position.distance_to(dari))
 	# angkot mengerem kalau ada orang di depannya
 	var angkot = j.ramai.akar.get_children().filter(func(n) -> bool: return n.has_method("_acak") and n.get("arah") == 1.0)[0]
-	angkot.position.x = -20.0
+	angkot.jalur = angkot.Jalur.new(RandomNumberGenerator.new())
+	angkot.jalur.mulai(preload("res://scripts/daerah.gd").aktif, -1, false)      # Jalan Raya kampung, dari barat ke timur
+	angkot.taruh(Vector2(-20.0, 49.85), Vector2.RIGHT)
 	angkot.laju = 9.0
 	j.me.taruh(Vector3(-6.0, 0, angkot.position.z), Vector3(0, 0, -1))
 	await _tunggu(240)

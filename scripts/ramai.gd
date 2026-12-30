@@ -45,10 +45,10 @@ func siap(jelajah) -> void:
 			if p.nama == "Andre":
 				p.jalur = KELILING
 				b.naiki(p)
-	for it in [["angkot", Color("2f74c0"), -40.0, 1.0], ["angkot", Color("2f74c0"), 60.0, -1.0], ["pikap", Color("e6e2d8"), 120.0, -1.0]]:
+	for it in [["angkot", -40.0, 1.0], ["angkot_oranye", 60.0, -1.0], ["pikap", 120.0, -1.0]]:
 		var k = Kendaraan.new()
 		akar.add_child(k)
-		k.siap(g, it[0], it[1], it[2], it[3])
+		k.siap(g, it[0], it[1], it[2])
 	for i in 6:
 		var a = Ayam.new()
 		akar.add_child(a)

@@ -12,6 +12,7 @@ uniform float dalam_gedung = 0.0;
 varying vec3 wp;
 varying vec3 wn;
 varying flat float lapis;
+varying flat float rapi;      // UV.y: 1 = cat minyak, keramik, plastik; tidak kusam dan tidak berpori
 
 const float ukuran[8] = float[](3.4, 4.0, 2.3, 1.25, 1.6, 2.2, 0.9, 2.0);
 const float kuat[8] = float[](0.8, 0.8, 1.5, 1.0, 1.1, 0.9, 1.5, 0.6);
@@ -20,6 +21,7 @@ void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	lapis = UV.x;
+	rapi = UV.y;
 }
 
 void fragment() {
@@ -53,7 +55,8 @@ void fragment() {
 	if (b == 6) {      // serat tanah ditumpuk dari dua arah: satu arah saja tampak seperti kulit kayu
 		c = mix(c, lurus4(texture(warna_bahan, vec3(uv.yx * 0.73 + 0.37, 6.0))).rgb, 0.5);
 	}
-	vec2 m = (r.rg - 0.5) * 2.0 * kuat[b];
+	c = mix(c, vec3(0.214), rapi);
+	vec2 m = (r.rg - 0.5) * 2.0 * kuat[b] * (1.0 - rapi * 0.9);
 	n = normalize(n + t * m.x + s * m.y);
 	// cat pudar kena matahari dan hujan
 	vec3 cat = COLOR.rgb;
@@ -63,14 +66,14 @@ void fragment() {
 	// noda tanah di kaki tembok dan jelaga di bawah atap
 	if (b == 0) {
 		float kotor = lurus4(texture(warna_bahan, vec3(wp.xz * 0.11 + wp.y * 0.07, 1.0))).rgb.g * 3.0;
-		c = mix(c, c * vec3(0.52, 0.45, 0.38), clamp((0.75 * kotor - wp.y * 1.7) * (1.0 - dalam_gedung), 0.0, 0.8));
+		c = mix(c, c * vec3(0.52, 0.45, 0.38), clamp((0.75 * kotor - wp.y * 1.7) * (1.0 - dalam_gedung) * (1.0 - rapi), 0.0, 0.8));
 	}
 	if (dalam_gedung < 0.5) {
 		// kotoran tiga arah yang sama untuk semua benda: tanah di kaki, debu di permukaan mendatar, lelehan hujan di dinding
 		vec3 bb = pow(a, vec3(4.0));
 		bb /= bb.x + bb.y + bb.z;
 		vec3 kd = vec3(lurus4(texture(warna_bahan, vec3(wp.zy * vec2(0.55, 0.12), 1.0))).g, lurus4(texture(warna_bahan, vec3(wp.xz * 0.4, 1.0))).g, lurus4(texture(warna_bahan, vec3(wp.xy * vec2(0.55, 0.12), 1.0))).g);
-		float nd = clamp((dot(kd, bb) - 0.36) * 4.0, 0.0, 1.0);
+		float nd = clamp((dot(kd, bb) - 0.36) * 4.0, 0.0, 1.0) * (1.0 - rapi * 0.85);
 		float kaki = clamp(1.0 - wp.y / 0.7, 0.0, 1.0);
 		c = mix(c, vec3(0.22, 0.155, 0.10), kaki * kaki * (0.25 + 0.5 * nd));
 		c *= 1.0 - 0.30 * nd * (1.0 - bb.y);
@@ -81,7 +84,7 @@ void fragment() {
 	}
 	ALBEDO = c;
 	NORMAL = normalize((VIEW_MATRIX * vec4(FRONT_FACING ? n : -n, 0.0)).xyz);
-	ROUGHNESS = r.b;
-	SPECULAR = b == 4 || b == 7 ? 0.5 : 0.25;
+	ROUGHNESS = mix(r.b, 0.42, rapi);
+	SPECULAR = b == 4 || b == 7 ? 0.5 : 0.25 + 0.2 * rapi;
 	ALBEDO = balik(ALBEDO);
 }

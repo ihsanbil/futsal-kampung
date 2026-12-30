@@ -218,7 +218,7 @@ func _process(dt: float) -> void:
 		if roda.terbuka:
 			roda.arah(joy)
 			joy = Vector2.ZERO
-	for p in game.orang:
+	for p in game.semua_warga():
 		if p.bicara != "":
 			_ucap_akhir[p] = p.bicara
 		var g: Vector2 = _gelembung.get(p, Vector2.ZERO)
@@ -500,7 +500,7 @@ func _draw() -> void:
 	var kk := k()
 	if _papan == null:
 		_susun_gelembung(kk)
-		for p in game.orang:
+		for p in game.semua_warga():
 			if game.sikap() == "ribut":
 				break
 			if (_gelembung.get(p, Vector2.ZERO) as Vector2).x > 0.02 or p.visible and (p == game.terdekat() or p.jenis == "online"):

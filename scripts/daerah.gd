@@ -29,6 +29,9 @@ var _g := []                    # [sel, i0, j0, ni, nj]
 var _isi := {}                  # sel -> {jalan: [], air: [], rel: [], kolam: []}
 var _bintang: AStar2D = null
 var _lewat := {}                # pasangan simpul -> nomor jalan
+var _ujung: Array[Vector2i] = []      # simpul di pangkal dan ujung tiap jalan
+var _cabang := {}               # simpul -> nomor jalan yang bertemu di sana; -1 = Jalan Raya di dalam kampung cerita
+var _inti := Vector2i(-1, -1)
 
 var kode := ""                  # kode kecamatannya, misalnya 32.15.16
 static var aktif = null         # daerah yang sedang dipakai Jelajah
@@ -295,6 +298,11 @@ func _susun() -> void:
 				nomor[k] = nomor.size()
 				_bintang.add_point(nomor[k], p)
 			ujung.append(nomor[k])
+			if not _cabang.has(nomor[k]):
+				_cabang[nomor[k]] = PackedInt32Array()
+			if ujung.size() == 1 or ujung[0] != ujung[1]:
+				_cabang[nomor[k]].append(i)
+		_ujung.append(Vector2i(ujung[0], ujung[1]))
 		if ujung[0] != ujung[1]:
 			_bintang.connect_points(ujung[0], ujung[1])
 			_lewat[Vector2i(ujung[0], ujung[1])] = i
@@ -307,6 +315,40 @@ func _susun() -> void:
 		_bintang.connect_points(a, b)
 		_lewat[Vector2i(a, b)] = -1
 		_lewat[Vector2i(b, a)] = -1
+		_inti = Vector2i(a, b)
+		_cabang[a].append(-1)
+		_cabang[b].append(-1)
+
+func ada_inti() -> bool:
+	_susun_kalau_perlu()
+	return _inti.x >= 0
+
+func _susun_kalau_perlu() -> void:
+	if _bintang == null:
+		_susun()
+
+func ujung(i: int) -> Vector2i:
+	_susun_kalau_perlu()
+	return _ujung[i] if i >= 0 else _inti
+
+func cabang(simpul: int) -> PackedInt32Array:
+	_susun_kalau_perlu()
+	return _cabang.get(simpul, PackedInt32Array())
+
+func titik_jalan(i: int, balik := false) -> PackedVector2Array:
+	var t := PackedVector2Array()
+	if i >= 0:
+		t = jalan[i]["titik"].duplicate()
+	else:
+		for p in [_bintang.get_point_position(_inti.x), gerbang()[0], gerbang()[1], _bintang.get_point_position(_inti.y)]:
+			if t.is_empty() or t[-1].distance_to(p) > 0.5:
+				t.append(p)
+	if balik:
+		t.reverse()
+	return t
+
+func lebar_jalan(i: int) -> float:
+	return jalan[i]["lebar"] if i >= 0 else 8.6
 
 static func panjang(r: PackedVector2Array) -> float:
 	var L := 0.0

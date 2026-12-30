@@ -3,6 +3,7 @@ extends "res://scripts/player.gd"
 ## dan kelakuannya di sini: menoleh ke yang lewat, menyapa, mengobrol, jalan sore, main bola, minta dioper.
 
 const Warga = preload("res://scripts/warga.gd")
+const Jalur = preload("res://scripts/jalur.gd")
 
 var jenis := "tetangga"         # tetangga, jalan (mondar-mandir), anak, penantang, preman
 var rumah := Vector3.ZERO       # tempatnya kalau sedang tidak ada apa-apa
@@ -30,6 +31,11 @@ var hadir := true               # orang cerita baru muncul di babnya
 var _bel_t := 0.0
 var _lirik_t := 6.0
 var _minggir_t := 0.0
+# orang di luar gang, diatur lalu_lintas.gd
+var jalur_kita = null           # jalur.gd: jalan yang sedang disusuri
+var jauh_tampak := 0.0          # digambar sampai sejauh ini; 0 = ikut aturan warga gang
+var _klakson_t := 0.0
+var _santai := 0.8              # kebiasaan lajunya
 var teman = null                # lawan bicaranya sehari-hari
 var sapaan := ["Halo!"]
 var obrolan := []               # yang dikatakan kalau diajak bicara, bergantian
@@ -215,6 +221,10 @@ func langkah_warga(dt: float) -> void:
 			_main_bola(dt, d)
 		"jalan":
 			_jalan_sore(dt, d)
+		"susur":
+			_susur(dt, d, aku)
+		"petani":
+			_bertani(dt, d, aku)
 		_:
 			_di_tempat(dt, d, aku)
 	if tatap == null:
@@ -230,6 +240,9 @@ func minggir() -> void:
 func _bersepeda(dt: float, d: float) -> void:
 	if tugas.get("j") == "balap":
 		_balap(dt)
+		return
+	if jalur_kita != null or jenis == "motor":
+		_berkendara(dt, d)
 		return
 	_bel_t = maxf(0.0, _bel_t - dt)
 	var j: Vector3 = jalur[_titik] - global_position if not jalur.is_empty() else Vector3.ZERO
@@ -248,6 +261,65 @@ func _bersepeda(dt: float, d: float) -> void:
 	if d < 26.0 and game.menunggu(self):
 		mau = Vector3.ZERO
 	naik.kayuh(Vector3.ZERO if diajak else mau, false, dt)
+
+## Naik motor menyusuri jalan sungguhan di lajur kiri. Ada orang di depannya: klakson, pelan, lalu menghindar.
+func _berkendara(dt: float, d: float) -> void:
+	if jalur_kita == null or diajak or jalur_kita.habis:
+		naik.kayuh(Vector3.ZERO, false, dt)
+		return
+	var p := Vector2(global_position.x, global_position.z)
+	jalur_kita.ikut(p)
+	var laju: float = naik.laju
+	var ke: Vector2 = jalur_kita.lajur(3.0 + laju * 0.6, 0.7) - p
+	var muka := Vector2(facing.x, facing.z)
+	var tikung := absf(muka.angle_to(jalur_kita.di(4.0 + laju * 1.4)[1]))
+	var gas := _santai * lerpf(1.0, 0.36, clampf((tikung - 0.15) / 1.0, 0.0, 1.0))
+	var mau := Vector3(ke.x, 0, ke.y).normalized()
+	_klakson_t = maxf(0.0, _klakson_t - dt)
+	var aku: Vector3 = game.me.global_position - global_position
+	aku.y = 0
+	if d < 11.0 and facing.dot(aku.normalized()) > 0.8 and game.me.naik == null:
+		if _klakson_t <= 0.0:
+			_klakson_t = _r.randf_range(2.2, 4.0)
+			Suara.main("klakson", 0.55, 1.35, global_position)
+		var s: Vector3 = facing.cross(Vector3.UP)
+		mau = (mau - s * (0.5 if s.dot(aku) >= 0.0 else -0.5)).normalized()
+		gas = minf(gas, 0.18 if d < 3.0 else 0.5)
+	naik.kayuh(mau * gas, false, dt)
+
+## Titik di tepi kiri jalan, sekian meter di depan: tempat orang berjalan kaki.
+func tepi(jarak: float) -> Vector2:
+	var a: Array = jalur_kita.di(jarak)
+	return a[0] + Jalur.kiri(a[1]) * (float(a[2]) * 0.5 + (0.45 if float(a[2]) > 4.5 else -0.5))
+
+## Berjalan kaki di tepi jalan; berhenti sebentar waktu berpapasan.
+func _susur(dt: float, d: float, aku: Vector3) -> void:
+	if d < 2.6 and _tunggu_t <= 0.0 and _sapa_t > 24.0:
+		_tunggu_t = 2.4
+	if _tunggu_t > 0.0:
+		_tunggu_t -= dt
+		if d < 4.0:
+			hadap = aku
+		return
+	if jalur_kita == null:
+		return
+	jalur_kita.ikut(Vector2(global_position.x, global_position.z))
+	if jalur_kita.habis:
+		return
+	var t := tepi(1.6)
+	_ke(Vector3(t.x, 0, t.y), 1.0)
+	if move_dir.length() > 0.1:
+		move_dir = move_dir.normalized() * 0.96
+
+## Di sawah: membungkuk mengurus padinya, sesekali berdiri meluruskan pinggang.
+func _bertani(dt: float, d: float, aku: Vector3) -> void:
+	_di_tempat(dt, d, aku)
+	if d < 3.4 or action_t > 0.0 or move_dir != Vector3.ZERO:
+		return
+	_tunggu_t -= dt
+	if _tunggu_t <= 0.0:
+		_tunggu_t = _r.randf_range(0.2, 1.1) if _r.randf() < 0.75 else _r.randf_range(2.5, 5.0)
+		aksi("pungut", 1.5, _r.randf_range(0.62, 0.8))
 
 ## Lawan balapan: makin kuat makin kencang, dan tidak pernah tertinggal atau meninggalkan terlalu jauh.
 func _balap(dt: float) -> void:

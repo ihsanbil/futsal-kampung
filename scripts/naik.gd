@@ -58,8 +58,8 @@ func _process_modification_with_delta(dt: float) -> void:
 	var K: Transform3D = sepeda.ke_kerangka()      # ruang sepeda (x depan) ke ruang kerangka (z depan)
 	var naik_turun := sin(sudut * 2.0) * 0.004 * kayuh
 	var goyang := sin(sudut) * (0.03 + 0.10 * ayun) * kayuh
-	var duduk := Vector3(-0.255, 0.925, 0.0).lerp(Vector3(-0.10, 1.06 + 0.03 * absf(cos(sudut)) * kayuh, goyang * 0.55), ayun)
-	var condong := lerpf(0.30, 0.52, ayun) + 0.10 * clampf(sepeda.laju / 8.0, 0.0, 1.0)
+	var duduk: Vector3 = sepeda.tempat_duduk().lerp(Vector3(-0.10, 1.06 + 0.03 * absf(cos(sudut)) * kayuh, goyang * 0.55), ayun)
+	var condong: float = sepeda.condong() + 0.22 * ayun
 	var pel := Basis(Vector3.UP, sin(sudut) * 0.05 * kayuh) * Basis(Vector3.RIGHT, condong * 0.42) * Basis(Vector3.BACK, goyang * 0.6)
 	var pinggul: Vector3 = (_r["thigh_l"].origin + _r["thigh_r"].origin) * 0.5
 	var o: Vector3 = K * (duduk + Vector3(0, naik_turun + 0.075, 0))
@@ -85,7 +85,7 @@ func _process_modification_with_delta(dt: float) -> void:
 		var sg := 1.0 if s == "l" else -1.0
 		# lengan: telapak menggenggam ujung setang
 		var pegang: Vector3 = K * sepeda.gagang(-sg)
-		var jari: Vector3 = (K.basis.orthonormalized() * Basis(Vector3.UP, sepeda.stang) * Vector3(0.97, -0.22, 0.0)).normalized()
+		var jari: Vector3 = (K.basis.orthonormalized() * Basis(Vector3.UP, sepeda.stang) * sepeda.arah_jari(-sg)).normalized()
 		var cb := b * Basis(Vector3.UP, -sg * 0.10)
 		var co: Vector3 = dada + b * (_r["clavicle_" + s].origin - _r["spine_03"].origin)
 		G["clavicle_" + s] = Transform3D(cb * _r["clavicle_" + s].basis, co)
@@ -101,7 +101,7 @@ func _process_modification_with_delta(dt: float) -> void:
 		# kaki: bola kaki di pedal, tumit turun naik mengikuti putaran
 		var a := sudut + (PI if s == "l" else 0.0)
 		var pedal: Vector3 = K * sepeda.pedal(-sg)
-		var jinjit := 0.20 - 0.24 * cos(a - 0.5)
+		var jinjit: float = 0.20 - 0.24 * cos(a - 0.5) if sepeda.berpedal() else 0.0
 		var kb := Basis(Vector3.UP, sg * 0.10) * Basis(Vector3.RIGHT, jinjit)
 		var perg: Vector3 = pedal + Vector3.UP * 0.045 * sk_ + kb * (_r["foot_" + s].origin - _r["ball_" + s].origin)
 		var ph: Vector3 = o + pel * (_r["thigh_" + s].origin - pinggul)

@@ -599,13 +599,20 @@ func _rumah(b, tk: Tukang, q: Array, o: Vector3, tingkat: int, h: Dictionary, ru
 	elif besar:
 		tinggi = _besar(b, t, w, dl, tembok, bawah, Bentuk.CAT_SENG[acak_ % 5], w / dl > 2.2 and dl < 13.0)
 	elif w > 6.0 and dl > 6.0 and (acak_ >> 16) % 11 == 0:
-		_cetakan(b, h, bentuk.tingkat[0 if w < 8.2 else 1], t, w, dl, tembok, bawah, genteng)
+		if (acak_ >> 18) & 1 and _muat("perumahan", w, dl):
+			_cetakan(b, h, bentuk.asia["perumahan"], t, w, dl, tembok, bawah, Bentuk.CAT_ATAP[(acak_ >> 9) % 7].lerp(Color("55565a"), 0.6))
+		else:
+			_cetakan(b, h, bentuk.tingkat[0 if w < 8.2 else 1], t, w, dl, tembok, bawah, genteng)
 		tinggi = 6.3
-	elif kelas <= 2 and halaman < 7.0 and w < 10.0 and (acak_ >> 20) % 10 < 4:
+	elif kelas <= 2 and halaman < 8.0 and (acak_ >> 20) % 10 < 5 and _usaha(b, h, t, w, dl, kelas, acak_, tembok, bawah):
+		pass
+	elif kelas <= 2 and halaman < 7.0 and w < 10.0 and (acak_ >> 20) % 10 < 5:
 		var c: Color = Bentuk.CAT_TOKO[(acak_ >> 9) % Bentuk.CAT_TOKO.size()]
 		_cetakan(b, h, bentuk.toko[acak_ & 1], t, w, dl, c, Bentuk.CAT_PAPAN[(acak_ >> 5) % 5], c)
 		var tulis: String = ["WARUNG KOPI", "SEMBAKO", "TOKO KELONTONG", "WARUNG NASI", "PULSA", "BENGKEL", "AIR GALON", "PANGKAS RAMBUT", "WARUNG SAYUR", "TOKO BANGUNAN"][(acak_ >> 11) % 10]
 		h["tulisan"].append([tulis, Transform3D(bs, t * Vector3(0, 3.18, dl * 0.5 + 0.32)), 0.36, Color("20242c"), Color(0, 0, 0, 0)])
+	elif (acak_ >> 15) % 5 < 2 and _muat("rumah", w, dl):
+		_cetakan(b, h, bentuk.asia["rumah"], t, w, dl, tembok, bawah, genteng)
 	else:
 		var pilih := 0
 		var beda := 1e9
@@ -636,6 +643,27 @@ func _rumah(b, tk: Tukang, q: Array, o: Vector3, tingkat: int, h: Dictionary, ru
 			var mt := Tukang.new()
 			Lapangan._motor(mt, Vector3.ZERO, [Color("a81f24"), Color("202226"), Color("2c5a94"), Color("bfc3c6")][no % 4], 0.0)
 			b.tempel(Bentuk.Pemilah.larik(mt.st), t * Transform3D(Basis(Vector3.UP, PI * 0.5 + rng.randf_range(-0.3, 0.3)), Vector3(w * 0.3, 0, dl * 0.5 + 1.7)))
+
+## Cetakan Asia 3D Assets cukup dekat dengan ukuran bangunan sungguhannya, jadi tidak perlu ditarik sampai gepeng?
+func _muat(nama: String, w: float, dl: float, batas := 0.36) -> bool:
+	var u: Vector2 = bentuk.asia[nama][0]
+	return absf(log(w / u.x)) < batas and absf(log(dl / u.y)) < batas
+
+## Tempat usaha di tepi jalan ramai: ruko, swalayan, warung, kios. Bentuk dipilih yang pas dengan denahnya; false kalau tidak ada yang pas.
+func _usaha(b, h: Dictionary, t: Transform3D, w: float, dl: float, kelas: int, no: int, tembok: Color, bawah: Color) -> bool:
+	var pas: Array = ["ruko", "swalayan", "warung", "kios_tutup", "kios_kopi"].filter(func(n): return _muat(n, w, dl, 0.42) and (n != "ruko" or kelas <= 1))
+	if pas.is_empty():
+		return false
+	var n: String = pas[(no >> 22) % pas.size()]
+	_cetakan(b, h, bentuk.asia[n], t, w, dl, tembok, bawah, bawah)
+	var u: Vector2 = bentuk.asia[n][0]
+	var papan := {"ruko": [["TOKO KELONTONG", "TOKO BUAH", "FOTOKOPI", "TOKO KAIN", "APOTEK"], Vector3(0, 3.2, u.y * 0.5 - 0.30), 0.36], "swalayan": [["SWALAYAN 27", "KAMPUNG MART"], Vector3(0, 3.4, u.y * 0.5 - 0.60), 0.62],
+		"kios_kopi": [["KOPI GANG 27", "KOPI SUSU"], Vector3(0, 3.26, u.y * 0.5 - 0.94), 0.34]}
+	if papan.has(n):
+		var q: Array = papan[n]
+		var s := Vector3(w / u.x, 1.0, dl / u.y)
+		h["tulisan"].append([q[0][(no >> 11) % q[0].size()], Transform3D(t.basis, t * (q[1] * s)), q[2], Color("fff6e0"), Color(0, 0, 0, 0)])
+	return true
 
 static func _bagian(b, isi: Array, t: Transform3D, tembok: Color, bawah: Color, genteng: Color) -> void:
 	b.tempel(isi[0], t)
@@ -681,6 +709,13 @@ static func _besar(b, t: Transform3D, w: float, dl: float, tembok: Color, bawah:
 
 func _bangunan_umum(b, t: Transform3D, w: float, dl: float, k: Array, h: Dictionary) -> float:
 	var nama: String = String(k[1]).to_upper()
+	if k[0] == "musholla" and minf(w, dl) > 8.0:
+		var m: Array = bentuk.asia["masjid"]
+		var s := clampf(minf(w / m[0].x, dl / m[0].y), 0.85, 1.7)
+		_bagian(b, m[2], Transform3D(t.basis.scaled_local(Vector3.ONE * s), t.origin), Color.WHITE, [Color("4f8a78"), Color("6f9a5a"), Color("5b86a4"), Color("b59a5a")][hash(nama) % 4], Color.WHITE)
+		h["rinci"].append([m[3], Transform3D(t.basis.scaled_local(Vector3.ONE * s), t.origin)])
+		h["tulisan"].append([nama, Transform3D(t.basis, t * (Vector3(-0.6, 4.75, 4.2) * s)), 0.42, Color("1f5b3c"), Color(0, 0, 0, 0)])
+		return 5.0 * s
 	if k[0] == "musholla":
 		var tb := Tukang.new()
 		var r := Tukang.new()
@@ -693,6 +728,9 @@ func _bangunan_umum(b, t: Transform3D, w: float, dl: float, k: Array, h: Diction
 	var sekolah: bool = k[0] == "sekolah"
 	var tg := _besar(b, t, w, dl, Color("f0ede2"), Color("8c2f2b") if sekolah else (Color("2f6b4a") if k[0] == "puskesmas" else Color("2f5a86")), Color("a9552f"), true)
 	h["tulisan"].append([nama, Transform3D(t.basis, t * Vector3(0, tg - 0.75, dl * 0.5 + 1.72)), 0.46, Color("fff6e0"), Color("2a1c18")])
+	if k[0] == "pasar":      # lapak sayur dan buah berjajar di depan bangunannya
+		for i in clampi(int(w / 3.8), 2, 6):
+			_bagian(b, bentuk.asia["lapak"][2], t * Transform3D(Basis.IDENTITY, Vector3((i + 0.5 - clampi(int(w / 3.8), 2, 6) * 0.5) * 3.7, 0, dl * 0.5 + 3.6)), Color.WHITE, Color.WHITE, Color.WHITE)
 	return tg
 
 func _pohon(b, daun, pelepah, k: Vector2i, r: Rect2, o: Vector3, tingkat: int, ruas: Array, rumah: Array, rng: RandomNumberGenerator) -> void:

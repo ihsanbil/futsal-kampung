@@ -106,6 +106,20 @@ func pedal(sisi: float) -> Vector3:
 func gagang(sisi: float) -> Vector3:
 	return _putar_setang(Vector3(0.15, 1.032, sisi * 0.265))
 
+## Letak panggul di sadel, dan condong badannya: dipakai naik.gd.
+func tempat_duduk() -> Vector3:
+	return Vector3(-0.255, 0.925, 0.0)
+
+func condong() -> float:
+	return 0.30 + 0.10 * clampf(laju / 8.0, 0.0, 1.0)
+
+func arah_jari(_sisi: float) -> Vector3:
+	return Vector3(0.97, -0.22, 0.0)
+
+## Telapak kaki naik turun mengikuti pedal; di motor rata di lantainya.
+func berpedal() -> bool:
+	return true
+
 func _putar_setang(p: Vector3) -> Vector3:
 	return POROS + Basis(SUMBU, stang) * (p - POROS)
 
@@ -169,31 +183,36 @@ func _letak() -> void:
 	transform = Transform3D(Basis.from_euler(Vector3(0, PI, miring)) * Basis(Vector3.UP, -PI * 0.5), Vector3.ZERO)
 
 # ------------------------------------------------------------------ jalan
+const SIFAT := {"santai": SANTAI, "ngebut": NGEBUT, "tarikan": 3.4, "belok": 8.5, "lihat": 0.35, "moncong": 0.92}
+func sifat() -> Dictionary:
+	return SIFAT
+
 ## Satu langkah fisika. mau = arah stik di dunia (panjang 0..1). Mengembalikan benar kalau menabrak.
 func kayuh(mau: Vector3, ngebut: bool, dt: float) -> bool:
+	var S := sifat()
 	var p = orang
 	var kuat := clampf(mau.length(), 0.0, 1.0)
 	var dunia: World3D = p.get_world_3d()
 	var dari: Vector3 = p.global_position + Vector3(0, 0.5, 0)
-	var q := PhysicsRayQueryParameters3D.create(dari, dari + p.facing * (1.25 + laju * 0.35), 8)
+	var q := PhysicsRayQueryParameters3D.create(dari, dari + p.facing * (1.25 + laju * float(S["lihat"])), 8)
 	var h := dunia.direct_space_state.intersect_ray(q)
-	var jauh: float = 9.0 if h.is_empty() else dari.distance_to(h["position"]) - 0.92
+	var jauh: float = 9.0 if h.is_empty() else dari.distance_to(h["position"]) - float(S["moncong"])
 	if kuat > 0.1 and jauh < 9.0:      # stiknya mendorong ke tembok: setangnya mengikuti arah tembok
 		var n: Vector3 = (h["normal"] * Vector3(1, 0, 1)).normalized()
 		var sisi := mau - n * mau.dot(n)
 		if mau.dot(n) < 0.0 and sisi.length() > 0.12:
 			mau = (sisi.normalized() + n * clampf(0.35 - jauh, 0.0, 0.35)).normalized() * kuat
 	var beda: float = p.facing.signed_angle_to(mau.normalized(), Vector3.UP) if kuat > 0.1 else 0.0
-	var ingin := kuat * (NGEBUT if ngebut else SANTAI)
+	var ingin := kuat * float(S["ngebut"] if ngebut else S["santai"])
 	if absf(beda) > 2.1:
 		ingin = minf(ingin, 1.3)      # berbalik arah: rem dulu
 	elif absf(beda) > 1.0:
 		ingin = minf(ingin, 4.2)
 	elif absf(beda) > 0.6:
 		ingin = minf(ingin, 6.2)
-	var gas := 3.4 if ingin > laju else (7.0 if absf(beda) > 0.6 and kuat > 0.1 else (1.0 if kuat < 0.1 else 2.4))
+	var gas := float(S["tarikan"]) if ingin > laju else (7.0 if absf(beda) > 0.6 and kuat > 0.1 else (1.0 if kuat < 0.1 else 2.4))
 	laju = move_toward(laju, ingin, gas * dt)
-	var w_batas := minf(2.7, 8.5 / maxf(laju, 1.0))
+	var w_batas := minf(2.7, float(S["belok"]) / maxf(laju, 1.0))
 	var w := clampf(beda * 3.6, -w_batas, w_batas) * smoothstep(-0.4, 1.2, laju)
 	var mentok := jauh < 0.3 and laju < 0.8 and kuat > 0.1 and absf(beda) > 0.2
 	if mentok:      # terhenti di tembok: mundur sedikit sambil memutar setang, satu kaki di tanah

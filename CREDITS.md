@@ -49,3 +49,16 @@ Dibuat sendiri oleh `tools/bikin_bahan.py`, tanpa foto atau aset pihak lain.
 
 Sepeda, skuter, kursi, ember, sayur, dan barang lain dari "NVIDIA PhysicalAI SimReady Assets", NVIDIA Corporation, lisensi CC BY 4.0
 (https://huggingface.co/datasets/nvidia/simready-assets). Diringankan dan diubah bahannya dengan `tools/aset_simready.py`; rinciannya di `assets/LISENSI-SimReady.txt`.
+
+## Kendaraan, bangunan, dan helm (`assets/asia/`)
+
+Angkot, pikap, mobil, bus, becak, motor bebek, gerobak bakso, helm, tas antaran, rumah, ruko, masjid, warung, kios, pos ronda, saung, lapak, joglo, dan pom bensin
+dari "Asia 3D Assets" karya Pandhu Wibowo dan para penyumbangnya, lisensi CC BY 4.0 (https://github.com/PandhuWibowo/asia-3d-assets).
+Diubah dengan `tools/aset_asia.py`: bahan polos digabung, warna cat diganti, dan bangunannya memakai bahan tembok game ini. Rinciannya di `assets/LISENSI-Asia3D.txt`.
+Foto kayu dan genteng di dalamnya dari Poly Haven (CC0).
+
+## Peta daerah (`assets/daerah/`)
+
+Letak jalan, rumah, sawah, kali, rel, dan tempat umum: Data peta (c) kontributor OpenStreetMap (ODbL, https://www.openstreetmap.org/copyright),
+Microsoft, dan Google (CC BY 4.0), lewat Overture Maps Foundation (https://overturemaps.org). Diolah `tools/daerah/`; isi berkasnya tetap di bawah ODbL.
+Nama desa dan kecamatan: paket npm `geografis` 1.3.2 (MIT).

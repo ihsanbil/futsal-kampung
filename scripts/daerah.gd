@@ -30,6 +30,7 @@ var _isi := {}                  # sel -> {jalan: [], air: [], rel: [], kolam: []
 var _bintang: AStar2D = null
 var _lewat := {}                # pasangan simpul -> nomor jalan
 
+var kode := ""                  # kode kecamatannya, misalnya 32.15.16
 static var aktif = null         # daerah yang sedang dipakai Jelajah
 
 static func berkas(kode: String) -> String:
@@ -43,6 +44,7 @@ static func ada(kode: String) -> bool:
 static func buka(kode: String):
 	var b := FileAccess.get_file_as_bytes(berkas(kode))
 	var d = new()
+	d.kode = kode
 	return d if d.baca(b) else null
 
 func baca(b: PackedByteArray) -> bool:
@@ -178,6 +180,45 @@ func rumah(s: Vector2i) -> Array:
 		var o := n * PER_RUMAH
 		h.append([Vector2(_rumah.decode_s16(o), _rumah.decode_s16(o + 2)) * S, _rumah.decode_u16(o + 4) * S, _rumah.decode_u16(o + 6) * S, _rumah.decode_u8(o + 8) * TAU / 256.0, n])
 	return h
+
+## Rumah yang melingkupi atau paling dekat dengan satu titik; kosong kalau tidak ada dalam jarak itu.
+func rumah_dekat(p: Vector2, jauh := 12.0) -> Array:
+	var o := []
+	var s := sel_di(p)
+	for x in range(s.x - 1, s.x + 2):
+		for y in range(s.y - 1, s.y + 2):
+			for h in rumah(Vector2i(x, y)):
+				var d := _luar(h, p)
+				if d < jauh:
+					jauh = d
+					o = h
+	return o
+
+## Jarak satu titik ke dinding rumah; 0 di dalamnya.
+static func _luar(h: Array, p: Vector2) -> float:
+	var v: Vector2 = (p - (h[0] as Vector2)).rotated(float(h[3]))
+	return Vector2(maxf(0.0, absf(v.x) - float(h[1]) * 0.5), maxf(0.0, absf(v.y) - float(h[2]) * 0.5)).length()
+
+## Tempat berdiri di depan rumah: [titik, arah keluar]. Kalau muka rumahnya tertutup rumah lain, dicoba sisi lainnya.
+func depan(h: Array) -> Array:
+	var pilih := []
+	var lega := -1.0
+	for i in 4:
+		var a: float = float(h[3]) + [0.0, PI * 0.5, -PI * 0.5, PI][i]
+		var arah := Vector2(sin(a), cos(a))
+		var p: Vector2 = h[0] + arah * (float(h[2] if i in [0, 3] else h[1]) * 0.5 + 1.7)
+		var l := 9.0
+		for x in range(-1, 2):
+			for y in range(-1, 2):
+				for q in rumah(sel_di(p) + Vector2i(x, y)):
+					if q[4] != h[4]:
+						l = minf(l, _luar(q, p))
+		if l > 1.2:
+			return [p, arah]
+		if l > lega:
+			lega = l
+			pilih = [p, arah]
+	return pilih
 
 func jumlah_rumah() -> int:
 	return _awal[-1]

@@ -24,12 +24,13 @@ class Lukisan extends Control:
 	static var _lahan_dari = null
 	var sk := 5.0
 	var di := Denah.GAMBAR       # bagian dunia yang dilukis
+	var dari = null              # daerah yang dilukis, kalau bukan yang sedang dimainkan
 	func _ke(p: Vector2) -> Vector2:
 		return (p - di.position) * sk
 
 	## Daerah sungguhan: sawah, air, rel, jalan, lalu rumahnya. Yang terlalu kecil untuk skala ini tidak dilukis.
 	func _daerah() -> void:
-		var d = Daerah.aktif
+		var d = dari if dari != null else Daerah.aktif
 		if _lahan_dari != d:
 			_lahan_dari = d
 			var im: Image = d.gambar_petak
@@ -101,9 +102,9 @@ class Lukisan extends Control:
 	func _kt(r: Rect2, w: Color) -> void:
 		draw_rect(Rect2(_ke(r.position), r.size * sk), w)
 	func _draw() -> void:
-		if Daerah.aktif != null:
+		if dari != null or Daerah.aktif != null:
 			_daerah()
-			if not di.intersects(Daerah.GANG):
+			if not di.intersects(Daerah.GANG) or sk < 0.25:
 				return
 		else:
 			draw_rect(Rect2(Vector2.ZERO, size), TANAH)
@@ -188,6 +189,7 @@ var _tahan := Vector2.ZERO
 var _geser_px := 0.0
 var _pilih := ""                # tempat yang disorot di daftar
 var _baris := {}                # kunci -> Rect2 di daftar
+var _tombol := {}               # tombol di atas peta besar: perintah -> Rect2
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -483,8 +485,11 @@ func tanda() -> Array:
 			var t: Array = Daerah.aktif.tempat[i]
 			if p.distance_to(t[2]) < jauh:
 				o.append({"di": t[2], "ikon": IKON_TEMPAT.get(t[0], "bendera"), "warna": Color("46708a"), "nama": t[1], "kunci": "d_%d" % i, "besar": 0.92})
+	var rk: Array = game.rumahku()
+	if not rk.is_empty():
+		o.append({"di": rk[1], "ikon": "rumah", "warna": UTAMA, "tinta": Color("16202b"), "nama": "Rumahku", "kunci": "o_rumahku", "besar": 1.05, "lekat": besar})
 	for t in Denah.TEMPAT:
-		o.append({"di": t[3], "ikon": t[2], "warna": Color("5a6570"), "nama": t[1], "kunci": t[0], "besar": 0.92})
+		o.append({"di": t[3], "ikon": t[2], "warna": Color("5a6570"), "nama": "Rumah di Gang 27" if t[0] == "rumah" and not rk.is_empty() else t[1], "kunci": t[0], "besar": 0.92})
 	for p in game.orang:
 		if p.jenis == "online" and p.hadir:
 			o.append({"di": p2(p.global_position), "ikon": "", "huruf": p.nama.left(1).to_upper(), "warna": hud.ONLINE, "tinta": Color("16202b"), "nama": p.nama, "kunci": "ol_" + p.nama, "besar": 0.85})
@@ -598,6 +603,29 @@ func _pilih_daftar(k: String) -> void:
 				pasang(t["di"], t["nama"])
 				Suara.main("koin", 0.45, 1.3)
 
+## Rumah di bawah penanda, kalau ada: [rumah, titik di depan pintunya, sudah jadi rumahku].
+func _rumah_penanda() -> Array:
+	if tuju == null or tuju_misi or not Denah.luas() or Denah.di_kampung(tuju, 2.0):
+		return []
+	var h: Array = Daerah.aktif.rumah_dekat(tuju)
+	if h.is_empty():
+		return []
+	var rk: Array = game.rumahku()
+	return [h, Daerah.aktif.depan(h)[0], not rk.is_empty() and (rk[0] as Vector2).distance_to(h[0]) < 0.6]
+
+func _perintah(k: String) -> void:
+	if k == "cari":
+		game.buka_kecamatan()
+		return
+	var r := _rumah_penanda()
+	if r.is_empty():
+		if Pad.aktif or Settings.pc:
+			hud.sentil("Pasang penanda di sebuah rumah dulu")
+		return
+	game.pilih_rumahku([] if r[2] else r[0])
+	if not r[2]:
+		pasang(game.rumahku()[1], "Rumahku")
+
 ## Benar kalau masukannya dipakai peta besar.
 func masukan(e: InputEvent) -> bool:
 	if not besar:
@@ -606,6 +634,10 @@ func masukan(e: InputEvent) -> bool:
 		match e.button_index:
 			JOY_BUTTON_A:
 				tandai(_tengah)
+			JOY_BUTTON_X:
+				_perintah("rumahku")
+			JOY_BUTTON_Y:
+				_perintah("cari")
 			JOY_BUTTON_B, JOY_BUTTON_BACK, JOY_BUTTON_START:
 				game.tutup_peta()
 	elif e is InputEventKey and e.pressed and not e.echo:
@@ -614,6 +646,10 @@ func masukan(e: InputEvent) -> bool:
 				game.tutup_peta()
 			KEY_ENTER, KEY_E, KEY_SPACE:
 				tandai(_tengah)
+			KEY_R:
+				_perintah("rumahku")
+			KEY_F:
+				_perintah("cari")
 			KEY_EQUAL, KEY_KP_ADD:
 				zum(1.3)
 			KEY_MINUS, KEY_KP_SUBTRACT:
@@ -625,6 +661,10 @@ func masukan(e: InputEvent) -> bool:
 			if hud.pause_rect().grow(10).has_point(e.position):
 				game.tutup_peta()
 				return true
+			for k in _tombol:
+				if (_tombol[k] as Rect2).grow(6.0 * hud.k()).has_point(e.position):
+					_perintah(k)
+					return true
 			for k in _baris:
 				if (_baris[k] as Rect2).has_point(e.position):
 					_pilih_daftar(k)
@@ -793,6 +833,7 @@ func _daftar(kk: float, u: float) -> void:
 	if Denah.luas():      # se-kecamatan terlalu banyak untuk satu daftar: yang terdekat saja, sisanya di peta
 		isi = isi.slice(0, 18)
 	_baris.clear()
+	_tombol.clear()
 	var tg := minf(37.0 * kk, (size.y - 118 * kk) / maxf(1.0, isi.size()))
 	var y := 60.0 * kk
 	for t in isi:
@@ -820,3 +861,24 @@ func _daftar(kk: float, u: float) -> void:
 		_tanda(L.position + Vector2(27 * kk, 25 * kk), 11 * kk, {"warna": RUTE, "ikon": ""}, u)
 		hud.teks_di(self, tuju_nama, L.position + Vector2(48 * kk, 31 * kk), int(18 * kk), Color(1, 1, 1, u), L.size.x - 130 * kk)
 		hud.teks_di(self, jarak_teks(jarak), L.position + Vector2(0, 31 * kk), int(17 * kk), Color(1, 1, 1, 0.75 * u), L.size.x - 14 * kk, HORIZONTAL_ALIGNMENT_RIGHT)
+		var rp := _rumah_penanda()
+		if not rp.is_empty():
+			_kapsul("rumahku", "rumah", "Batalkan rumahku" if rp[2] else "Jadikan rumahku", Rect2(16 * kk, L.position.y - 60 * kk, 250 * kk, 50 * kk), kk, u, not rp[2], ["X", "R"])
+	if Denah.luas():
+		_kapsul("cari", "cari", "Kecamatan lain", Rect2(16 * kk, 16 * kk, 230 * kk, 48 * kk), kk, u, false, ["Y", "F"])
+
+## Tombol kapsul di atas peta. h: tombol stik dan huruf papan ketiknya.
+func _kapsul(k: String, ikon: String, t: String, r: Rect2, kk: float, u: float, emas: bool, h: Array) -> void:
+	_tombol[k] = r
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(UTAMA, 0.96 * u) if emas else Color(0.06, 0.08, 0.10, 0.9 * u)
+	sb.set_corner_radius_all(int(r.size.y * 0.5))
+	draw_style_box(sb, r)
+	var w := Color("16202b") if emas else Color.WHITE
+	Ikon.draw(self, ikon, r.position + Vector2(27 * kk, r.size.y * 0.5), 25 * kk, Color(w, u))
+	hud.teks_di(self, t, r.position + Vector2(50 * kk, r.size.y * 0.5 + 6.5 * kk), int(18 * kk), Color(w, u), -1.0, HORIZONTAL_ALIGNMENT_LEFT, false)
+	var c := r.position + Vector2(r.size.x + 22 * kk, r.size.y * 0.5)
+	if Pad.aktif:
+		Pad.lambang(self, h[0], c, 14 * kk)
+	elif Settings.pc:
+		hud.teks_tengah(self, h[1], c + Vector2(0, 5) * kk, int(18 * kk), Color(1, 1, 1, u))

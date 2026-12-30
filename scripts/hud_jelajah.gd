@@ -8,6 +8,7 @@ const Peta = preload("res://scripts/peta.gd")
 const Sepeda = preload("res://scripts/sepeda.gd")
 const Obrolan = preload("res://scripts/obrolan.gd")
 const Jeda = preload("res://scripts/jeda_jelajah.gd")
+const Kecamatan = preload("res://scripts/cari_daerah.gd")
 const LETAK := {"bola": [Vector2(102, 212), 58.0], "bicara": [Vector2(222, 112), 54.0], "lari": [Vector2(88, 84), 50.0], "tas": [Vector2(232, 232), 42.0]}
 const MERAH := Color("e3262e")
 const HIJAU := Color("1b9a45")
@@ -454,6 +455,11 @@ func papan_jeda(buka: bool) -> void:
 	if buka:
 		_pasang_papan(Jeda.new())
 		_papan.siap(self)
+
+func papan_kecamatan() -> void:
+	_tutup_papan(true)
+	_pasang_papan(Kecamatan.new())
+	_papan.siap(self)
 
 ## Menggeser dan mengubah ukuran tombol di atas permainannya.
 func menata_tombol() -> void:

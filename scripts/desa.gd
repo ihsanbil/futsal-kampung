@@ -37,10 +37,7 @@ static func bangun(parent: Node3D, dinding_: Node3D) -> Node3D:
 
 func _semua() -> void:
 	_r.seed = 27
-	bahan = ShaderMaterial.new()
-	bahan.shader = Lapangan.BANGUNAN
-	bahan.set_shader_parameter("warna_bahan", Lapangan.WARNA_BAHAN)
-	bahan.set_shader_parameter("rupa_bahan", Lapangan.RUPA_BAHAN)
+	bahan = bahan_bangunan()
 	for j in Denah.jalan():
 		if j[4] == "aspal":
 			_aspal(j)
@@ -168,6 +165,41 @@ func _aspal(j: Array) -> void:
 		x += 8.0
 
 # ------------------------------------------------------------------ rumah
+static func bahan_bangunan() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = Lapangan.BANGUNAN
+	m.set_shader_parameter("warna_bahan", Lapangan.WARNA_BAHAN)
+	m.set_shader_parameter("rupa_bahan", Lapangan.RUPA_BAHAN)
+	return m
+
+## Papan nama keluarga di halaman: papan kayu beratap genting kecil di dua tiang, dengan pot bunga di kakinya. Muka ke +z.
+static func papan_rumah(t: String) -> Node3D:
+	var o := Node3D.new()
+	var b := Tukang.new()
+	var kayu := Color("7a5134")
+	for s in [-1.0, 1.0]:
+		b.benda(KAYU, Vector3(0.10, 1.75, 0.10), Vector3(s * 0.78, 0.875, 0), kayu)
+	b.benda(KAYU, Vector3(1.72, 0.62, 0.05), Vector3(0, 1.28, 0.02), Color("5d3a22"), Basis.IDENTITY, 1.0)
+	b.benda(KAYU, Vector3(1.60, 0.50, 0.03), Vector3(0, 1.28, 0.05), Color("a8764a"), Basis.IDENTITY, 1.0)
+	for s in [-1.0, 1.0]:
+		b.benda(GENTENG, Vector3(1.96, 0.05, 0.34), Vector3(0, 1.83, s * 0.13), Color("a4482e"), Basis(Vector3.RIGHT, s * 0.62), 1.0)
+	for i in 5:
+		var x := -0.62 + i * 0.31
+		b.benda(SEMEN, Vector3(0.20, 0.18, 0.20), Vector3(x, 0.09, 0.22), Color("b3623c") if i % 2 == 0 else Color("e0d8c6"))
+		for k in 4:
+			var a := TAU * k / 4.0 + i
+			b.benda(KAIN, Vector3(0.11, 0.13, 0.11), Vector3(x + cos(a) * 0.06, 0.26 + 0.05 * (k % 2), 0.22 + sin(a) * 0.06), Color("4d7a34"), Basis(Vector3.UP, a))
+		b.benda(KAIN, Vector3(0.09, 0.08, 0.09), Vector3(x, 0.38, 0.22), [Color("e4574c"), Color("f2b632"), Color("e88fb0")][i % 3], Basis(Vector3.UP, 0.7))
+	var mi := MeshInstance3D.new()
+	mi.mesh = b.st.commit()
+	mi.material_override = bahan_bangunan()
+	mi.visibility_range_end = 90.0
+	o.add_child(mi)
+	var l: Label3D = Lapangan.tulis(o, t, Vector3(0, 1.28, 0.075), 0.2, Color("fff4dc"))
+	l.pixel_size *= minf(1.0, 11.0 / maxf(1.0, t.length()))
+	l.visibility_range_end = 40.0
+	return o
+
 func _bentuk_rumah() -> void:
 	for i in 8:
 		var b := Tukang.new()

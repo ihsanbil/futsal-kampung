@@ -97,6 +97,7 @@ var _kampung: Node3D
 var _lapis: CanvasLayer
 var _lancar
 var _bayang = null
+var _papan_rumah: Node3D = null      # papan nama di halaman rumah pilihan pemain
 var _putar := 0.0               # arah kamera
 var _angguk := 0.10
 var _pandang := Vector3.ZERO    # arah tatapan saat tidak ada yang dilihat
@@ -136,7 +137,10 @@ func _ready() -> void:
 		hampar = Hampar.new()
 		add_child(hampar)
 		hampar.siap(Daerah.aktif)
-		hampar.siapkan(Vector2(Kampung.RUMAH.x, Kampung.RUMAH.z))
+		if Perjalanan.kabar.is_empty() and not rumahku().is_empty():
+			hampar.siapkan(rumahku()[1])
+		else:
+			hampar.siapkan(Vector2(Kampung.RUMAH.x, Kampung.RUMAH.z))
 		for w in find_children("*", "WorldEnvironment", true, false):
 			(w as WorldEnvironment).environment.fog_depth_begin = Hampar.KABUT[0]
 			(w as WorldEnvironment).environment.fog_depth_end = Hampar.KABUT[1]
@@ -196,6 +200,11 @@ func _ready() -> void:
 		arahkan_kamera(Vector3(1, 0, 0.6))
 		_kamera(100.0)
 		_sambut(p)
+	elif not rumahku().is_empty():
+		var rk := rumahku()
+		pindah(rk[1], rk[2])
+		_kamera(100.0)
+	_papan_rumahku()
 	online = KampungOnline.new()
 	add_child(online)
 	online.siap(self)
@@ -805,6 +814,43 @@ func pindah(ke: Vector2, hadap: Vector2) -> void:
 	arahkan_kamera(Vector3(hadap.x, 0, hadap.y))
 	_titik = me.global_position + Vector3(0, TINGGI_KAMERA, 0)
 
+## Rumah pilihan pemain di daerah ini: [tengah, titik di depan pintu, arah keluar], atau kosong. Hanya tersimpan di perangkatnya.
+func rumahku() -> Array:
+	if Daerah.aktif == null:
+		return []
+	var s: Array = (Data.jelajah.get("rumahku", {}) as Dictionary).get(Daerah.aktif.kode, [])
+	if s.size() < 6:
+		return []
+	return [Vector2(s[0], s[1]), Vector2(s[2], s[3]), Vector2(s[4], s[5])]
+
+func pilih_rumahku(h: Array) -> void:
+	var semua_: Dictionary = Data.jelajah.get_or_add("rumahku", {})
+	if h.is_empty():
+		semua_.erase(Daerah.aktif.kode)
+		hud.sentil("Rumahmu kembali di Gang 27")
+	else:
+		var d: Array = Daerah.aktif.depan(h)
+		semua_[Daerah.aktif.kode] = [h[0].x, h[0].y, d[0].x, d[0].y, d[1].x, d[1].y]
+		hud.sentil("Ini rumahmu sekarang. Main berikutnya mulai dari sini.")
+		Suara.main("koin", 0.7, 1.0)
+	Data.simpan()
+	_papan_rumahku()
+
+## Papan nama keluarga di halaman rumah pilihan pemain.
+func _papan_rumahku() -> void:
+	if _papan_rumah != null:
+		_papan_rumah.queue_free()
+		_papan_rumah = null
+	var rk := rumahku()
+	if rk.is_empty():
+		return
+	_papan_rumah = Desa.papan_rumah("Rumah " + namaku())
+	var kiri := Vector2(rk[2].y, -rk[2].x)
+	var p: Vector2 = rk[1] + rk[2] * 0.4 + kiri * 2.0
+	_papan_rumah.position = Vector3(p.x, 0, p.y)
+	_papan_rumah.rotation.y = atan2(rk[2].x, rk[2].y)
+	add_child(_papan_rumah)
+
 func _panggil_bola() -> void:
 	ball.place(me.global_position + me.facing * 1.0)
 	Suara.main("sentuh", 0.8)
@@ -1047,8 +1093,8 @@ func pilih(perintah: String) -> void:
 			selesai_bicara()
 			mulai_ribut(p)
 		"angkot":
-			_ucap("Mau ke mana?", [["Lapangan", "ke_lapangan"], ["Sekolah", "ke_sekolah"], ["Sawah", "ke_saung"], ["Rumah", "ke_rumah"], ["Batal", "tutup"]])
-		"ke_lapangan", "ke_sekolah", "ke_saung", "ke_rumah":
+			_ucap("Mau ke mana?", [["Lapangan", "ke_lapangan"], ["Sekolah", "ke_sekolah"], ["Sawah", "ke_saung"], ["Rumah", "ke_rumah"]] + ([["Rumahku", "ke_rumahku"]] if not rumahku().is_empty() else []) + [["Batal", "tutup"]])
+		"ke_lapangan", "ke_sekolah", "ke_saung", "ke_rumah", "ke_rumahku":
 			selesai_bicara()
 			if Data.koin < 5:
 				hud.pesan("Koinmu kurang", "Ongkosnya 5 koin")
@@ -1056,7 +1102,7 @@ func pilih(perintah: String) -> void:
 			Data.koin -= 5
 			Data.simpan()
 			Suara.main("klakson", 0.7)
-			var t: Array = Denah.tempat(perintah.substr(3))
+			var t: Array = Denah.tempat(perintah.substr(3)) if perintah != "ke_rumahku" else ["", "Rumahku", "", rumahku()[1]]
 			hud.gelap(func() -> void:
 				pindah(t[3], Vector2.RIGHT)
 				hud.pesan(t[1])
@@ -1511,6 +1557,21 @@ func buka_peta() -> void:
 func tutup_peta() -> void:
 	hud.peta.tutup()
 	get_tree().paused = false
+
+## Layar mencari dan mengunduh kecamatan lain.
+func buka_kecamatan() -> void:
+	if misi != null:
+		hud.sentil("Selesaikan misinya dulu")
+		return
+	hud.peta.tutup()
+	get_tree().paused = true
+	hud.papan_kecamatan()
+
+func ganti_daerah(kode: String) -> void:
+	get_tree().paused = false
+	Data.jelajah["daerah"] = kode
+	Data.simpan()
+	keluar.emit("pindah_daerah")
 
 func pulang() -> void:
 	get_tree().paused = false

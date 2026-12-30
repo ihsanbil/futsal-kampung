@@ -1412,6 +1412,9 @@ func _on_keluar(tujuan: String) -> void:
 	if tujuan == "laga_luar":      # dari Jelajah Kampung ke GOR atau arena
 		start_match(_match.laga_luar)
 		return
+	if tujuan == "pindah_daerah":
+		buka_jelajah()
+		return
 	if tujuan == "tanding":      # diajak atau mengajak pemain online di kampung
 		_tanding_kampung(_match.tanding)
 		return

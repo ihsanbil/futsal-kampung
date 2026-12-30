@@ -3,6 +3,7 @@ extends Control
 
 const Ikon = preload("res://scripts/icons.gd")
 const UI = preload("res://scripts/ui.gd")
+const Daerah = preload("res://scripts/daerah.gd")
 const Obrolan = preload("res://scripts/obrolan.gd")
 const Perjalanan = preload("res://scripts/perjalanan.gd")
 const PEKA := [["pelan", 0.6], ["sedang", 1.0], ["cepat", 1.6]]
@@ -33,6 +34,8 @@ func siap(hud_) -> void:
 	var game = hud.game
 	_isi(func() -> Array: return ["Lanjut main", "main", ""], func() -> void: game.toggle_pause(), true)
 	_isi(func() -> Array: return ["Peta", "peta", ""], func() -> void: game.buka_peta())
+	if Daerah.aktif != null and game.misi == null:
+		_isi(func() -> Array: return ["Kecamatan", "cari", Daerah.aktif.nama], func() -> void: game.buka_kecamatan())
 	if game.misi != null:
 		_isi(func() -> Array: return ["Tinggalkan misi", "bendera", ""], func() -> void:
 			game.toggle_pause()

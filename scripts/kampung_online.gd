@@ -3,6 +3,7 @@ extends Node
 ## dan nomor kalimat siap pakai; tidak ada teks bebas. Tanpa akun atau tanpa internet kampungnya tetap jalan sendiri.
 
 const VERSI := 1               # naik kalau paketnya berubah: yang berbeda tidak dicampur
+const Denah = preload("res://scripts/denah.gd")
 const OrangOnline = preload("res://scripts/orang_online.gd")
 const UCAP := ["Halo!", "Main yuk!", "Ikut aku!", "Tunggu!", "Mantap!", "Makasih!", "Maaf!", "Dadah!"]
 const GAYA := ["lambai", "joget", "samba", "salto", "bangga", "tinju", "sorak", "bungkuk"]
@@ -178,7 +179,7 @@ func _lapor(dt: float) -> void:
 		return
 	var m = game.me
 	var p: Vector3 = m.global_position
-	var sembunyi: bool = game.laga != null
+	var sembunyi: bool = game.laga != null or not Denah.di_kampung(Vector2(p.x, p.z), 6.0)      # pemain online bertemu di Gang 27
 	var b := PackedByteArray()
 	b.resize(8)
 	b.encode_s16(0, clampi(roundi(p.x * 100.0), -14000, 14000))

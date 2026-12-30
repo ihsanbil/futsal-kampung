@@ -2,10 +2,10 @@
 // Email dan pesan donatur tidak disimpan. Komentar tidak menyimpan alamat internet pengirimnya.
 // Komentar baru dan papan donatur disiarkan ke semua halaman yang sedang terbuka lewat WebSocket. Gudangnya boleh tidur selama tidak ada kabar.
 import { DurableObject } from 'cloudflare:workers';
-import { BAWAAN, saring, updateRilis } from './atur.js';
+import { BAWAAN, saring, umumRilis, updateRilis } from './atur.js';
 import { papan } from './donasi.js';
 import { SEHALAMAN } from './komentar.js';
-import { CATATAN, DARI_GITHUB, TEST, UMUR_KUE, WAJIB } from './unduhan.js';
+import { CATATAN, DARI_GITHUB, KABAR_RILIS, TEST, UMUR_KUE, WAJIB } from './unduhan.js';
 import { createHash, randomBytes } from 'node:crypto';
 
 const JATAH = 5, TAHAN = 15 * 60_000;            // salah sandi lima kali: tunggu 15 menit
@@ -57,7 +57,7 @@ export class Gudang extends DurableObject {
   }
 
   // --- halaman dan setelan
-  setelan() { const a = this.baca('atur'), s = a ? saring(a).atur : BAWAAN; return { ...s, update: updateRilis(s.update, { terbaru: TEST, minimum: WAJIB, catatan: CATATAN }) }; }
+  setelan() { const a = this.baca('atur'), s = a ? saring(a).atur : BAWAAN; return { ...s, pengumuman: umumRilis(s.pengumuman, TEST, KABAR_RILIS), update: updateRilis(s.update, { terbaru: TEST, minimum: WAJIB, catatan: CATATAN }) }; }
   halaman() {
     if (!this.halamanKini) { const atur = this.setelan(); this.halamanKini = { atur, papan: this.papanDonasi(atur.donasi.baris) }; }
     return { ...this.halamanKini, unduhan: this.unduhan() };
@@ -66,7 +66,8 @@ export class Gudang extends DurableObject {
   simpanAtur(atur) {
     const lama = JSON.stringify(this.setelan().pengumuman);
     this.tulis('atur', atur);
-    if (JSON.stringify(atur.pengumuman) !== lama) this.siarkan({ jenis: 'pengumuman', pengumuman: atur.pengumuman });
+    const { pengumuman } = this.setelan();       // yang sudah disesuaikan dengan rilis, sama dengan yang dibaca pengunjung baru
+    if (JSON.stringify(pengumuman) !== lama) this.siarkan({ jenis: 'pengumuman', pengumuman });
   }
   /** Stream key Saweria. Dipakai server saja, tidak pernah dikirim ke peramban. */
   kunci() { return this.baca('kunci') ?? ''; }

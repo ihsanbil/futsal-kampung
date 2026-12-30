@@ -19,6 +19,9 @@ export const TEST = '1.1.7';
  * di bawah ini game menampilkan "Wajib update" (permintaan pemilik 30 Des 2026, versi lama banyak bug). */
 export const WAJIB = '1.1.7';
 export const CATATAN = 'Bug gol palsu diperbaiki, Ranked lancar, pemain gacha masuk tim.';
+/** Menggantikan pengumuman di panel yang judulnya masih menyebut versi lama. Dibaca juga pemain yang sudah update. */
+export const KABAR_RILIS = { judul: `Versi ${TEST} sudah rilis`,
+  teks: `Bug gol palsu sudah diperbaiki, Ranked lancar, dan pemain gacha masuk ke timmu.\n\nVersi di bawah ${WAJIB} wajib update untuk main Online dan Ranked.` };
 export const BERKAS_TEST = { windows: `${REPO}/download/v${TEST}/futsal-27-${TEST}-windows.zip`, test: `${REPO}/download/v${TEST}/futsal-27-${TEST}.apk` };
 export const versiDari = (alamat) => /\/releases\/tag\/v(\d+\.\d+\.\d+)$/.exec(alamat ?? '')?.[1] ?? '';
 

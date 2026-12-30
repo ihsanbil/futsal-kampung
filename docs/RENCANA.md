@@ -226,6 +226,7 @@ Batasnya: progres PC dan HP terpisah (belum ada akun). Pemasang tanpa sertifikat
 - [x] Bola yang masuk gawang tertahan jaring, tidak terpental balik ke lapangan
 - [x] Main 2 lawan 2 online: empat orang satu ruang, kursi kosong diisi komputer
 - [x] Rilis 1.1.8 (kode 38), izin pemilik 30 Des 2026
+- [x] Rilis 1.1.9 (kode 39), izin pemilik 30 Des 2026: Jelajah Kampung dan gerakan baru
 - [ ] Server: `server-online/` sudah di `main`, tinggal dipasang ulang pemilik di Altare, baru 2 lawan 2 online bisa dipakai
 - [ ] Dicoba di HP asli: menu bagikan Android dan lama membuat video. Di sini hanya bisa diuji prosesor tiruan
 - [ ] Nanti: undang teman dan cari lawan otomatis untuk 2 lawan 2

@@ -185,7 +185,13 @@ Pemilik: "lupa kata sandi kok gk berfungsi". Di Gmail pemilik hanya ada satu sur
 
 Kode server ikut naik ke `main`. 2 lawan 2 online baru jalan sesudah pemilik memasang ulang server di Altare.
 
-## Jelajah Kampung tahap 1 (30 Des 2026, di cabang kerja, belum dirilis)
+## 1.1.9 (kode 39, 30 Des 2026): dirilis dengan izin pemilik ("Tapi build dulu")
+
+Isi: Jelajah Kampung lengkap (cerita, peta, sepeda, kerja sampingan, pemain online), gerakan semua pemain, obrolan gaya baru, suara jaring. Kampung online butuh pemilik redeploy server di Altare.
+
+**Berikutnya, pilihan pemilik:** wajah dan tokoh dibuat dengan Humanoit, bukan buatan sendiri ("buatanmu jelek banget"). Kodenya dibaca dari `github.com/azakhary/humanoit`; periksa `LICENSES.md`, tokoh dan tekstur bawaannya tidak ikut MIT.
+
+## Jelajah Kampung tahap 1 (30 Des 2026, dirilis di 1.1.9)
 Lengkapnya di `docs/JELAJAH.md`. Yang sudah jadi:
 - Satu gang yang bisa dijalani, 10 warga dengan muka dan baju berbeda, tiga di antaranya anak-anak berbadan anak. Laga mulai di lapangan yang sama tanpa layar muat.
 - Perjalanan 4 bab: 20 lawan dan 16 ujian (juggling pas irama, oper-operan, sasaran tembok, giring dikejar). Bos menunggu semua ujian lulus.
@@ -227,7 +233,7 @@ R=1920x864 tools/uji/menu.sh beranda vs susunan
 ## Trailer baru di web (25 Des 2026)
 Versi ringkas 26 detik sudah tayang. Versi penuh satu gerakan drone: lihat "Trailer baru" di `docs/RENCANA.md`.
 
-### Gerakan pemain dirombak (30 Des, di cabang kerja, belum dirilis)
+### Gerakan pemain dirombak (30 Des, dirilis di 1.1.9)
 - [x] `siklus.gd`: jalan sampai sprint memakai putaran langkah utuh yang fase kakinya sama; tidak lagi menyambung potongan dari orang berbeda. Berlaku juga di laga.
 - [x] Jelajah: kaki tidak lagi menyambut bola yang tersimpan di tas (dulu membuat badan setengah jongkok dan kepala menunduk).
 - [x] Jelajah: laju, belok, dan berhenti berbobot (`_laju_luwes`), badan rebah saat menikung, kepala dan bahu memimpin belokan.
@@ -243,14 +249,14 @@ Versi ringkas 26 detik sudah tayang. Versi penuh satu gerakan drone: lihat "Trai
 ### Bebas jadi apa saja (ide pemilik, 30 Des, masih rencana)
 Pemain, asisten pelatih, pelatih, atau pemilik klub, dengan satu dompet dan angka Nama; kendaraan, rumah, usaha, dan klub bisa dibeli. Rencana lengkap, enam tahap, dan keputusan pemilik: `docs/KARIER-BEBAS.md`. Dikerjakan sesudah 1.1.9, dan tunggu pemilik bilang mulai.
 
-### Aset NVIDIA SimReady (usul pemilik, 30 Des, di cabang kerja)
+### Aset NVIDIA SimReady (usul pemilik, 30 Des, dirilis di 1.1.9)
 - [x] Lisensi CC BY 4.0, boleh dipakai asal disebut (`CREDITS.md`, `assets/LISENSI-SimReady.txt`). Ukuran aslinya sekitar 107 GB, 3.285 barang; 95 yang cocok dipilih.
 - [x] Diringankan `tools/aset_simready.py`. Anyaman dan radio yang tetap berat (70 sampai 250 ribu segitiga) diganti bentuk sederhana dengan rincian dipanggang ke tekstur oleh `tools/aset_panggang.py` (300 sampai 1.900 segitiga). Semuanya 94 barang, 30 MB. Barang bermerek dibuat polos (`barang.gd` `POLOS`).
 - [x] Beban gambar kampung dipotong lebih dari separuh (613 ribu jadi 280 ribu segitiga di gang utama, mutu Ringan). Badan warga dijahit sekali di `tools/bake_warga.gd` lengkap dengan versi jauhnya (316 ribu jadi 65 ribu), barang berkeping banyak diberi versi jauh saat diimpor oleh `tools/impor_barang.gd` (102 ribu jadi 21 ribu), padi jauh cukup dua lembar.
 - [x] Dipasang di teras rumah, warung, pasar, toko, bengkel, pos ronda, sekolah, balai, musholla, kebun, dan pinggir jalan (`barang.gd`), juga di pinggir lapangan GOR dan arena.
 - [ ] Dicoba di HP RAM 4 GB dan tablet pemilik: lancar dan memorinya cukup.
 
-### Layar obrolan dan jeda Jelajah (30 Des, di cabang kerja)
+### Layar obrolan dan jeda Jelajah (30 Des, dirilis di 1.1.9)
 
 Pemilik: empat tombol kotak "Sapa, Ajak tanding, Berteman, Tutup" jelek dan terasa AI slop; maunya seperti Genshin Impact, dan ikon wajib dipakai.
 
@@ -272,7 +278,7 @@ Pemilik: empat tombol kotak "Sapa, Ajak tanding, Berteman, Tutup" jelek dan tera
 - **Suasana dari video pemilik:** percobaan senja sudah difoto dan bagus. Matahari (-11, 72) `ff9d52` 3,0; isi `b48cc0` 0,34; kabut `e79a78` 14 sampai 150 m; ambien `a890b4` 0,62; saturasi 1,04; langit dari `tools/langit_senja.py`. Belum: bayangan sederhana (`Bayang`) harus ikut arah matahari, jalan basah, lampu malam, pergantian waktu.
 - Periksa lisensi tiap aset sebelum dipasang, dan catat di CREDITS.md.
 
-### Cerita Jelajah Kampung (30 Des, di cabang kerja)
+### Cerita Jelajah Kampung (30 Des, dirilis di 1.1.9)
 - [x] 6 bab, 30 misi cerita, 30 lawan (`cerita.gd`, `perjalanan.gd`). Laga ke-n terbuka sesudah cerita ke-n. Bab Kota main di GOR, bab Nasional di arena.
 - [x] Mesin misi (`misi.gd`): temui, tanya, antar berwaktu, pungut, tangkap ayam, balap sepeda, ikuti diam-diam, kejar, kawal, tembak sasaran, juggling, oper, berantem, keliling, adegan dengan pilihan. Gagal mengulang dari langkah itu, bukan dari awal.
 - [x] Kerja sampingan 6 macam yang tingkatnya naik terus, 27 kartu emas, dan tumpangan angkot sesudah misi Angkot Mogok.

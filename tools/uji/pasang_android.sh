@@ -5,7 +5,7 @@ set -u
 API=$1; BARU=${BARU:-1.1.9}; LAMA=${LAMA:-1.0.2}
 SDK=${ANDROID_HOME:?}; ALAT=$SDK/cmdline-tools/latest/bin; CITRA="system-images;android-$API;google_apis;x86_64"
 RILIS=https://github.com/ihsanbil/futsal-kampung/releases/download
-mkdir -p hasil apk; HASIL=hasil/hasil.txt; : > $HASIL
+export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p hasil apk $ANDROID_AVD_HOME; HASIL=hasil/hasil.txt; : > $HASIL
 catat() { echo "$*" | tee -a $HASIL; }
 
 for v in $BARU $LAMA; do curl -fsSL --retry 3 -o apk/$v.apk $RILIS/v$v/futsal-27-$v.apk & done
@@ -15,7 +15,7 @@ ls -l apk; test -s apk/$BARU.apk || exit 1
 echo no | $ALAT/avdmanager create avd -n uji -k "$CITRA" --force > /dev/null || exit 1
 $SDK/emulator/emulator -avd uji -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -partition-size 8192 > hasil/emulator.txt 2>&1 &
 PATH=$SDK/platform-tools:$PATH
-timeout 420 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 3; done' || { catat "tiruan tidak menyala"; tail -5 hasil/emulator.txt; exit 1; }
+timeout 300 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 3; done' || { catat "tiruan tidak menyala"; tail -25 hasil/emulator.txt; exit 1; }
 sleep 10
 catat "Android $(adb shell getprop ro.build.version.release | tr -d '\r') (API $API), program yang diterima: $(adb shell getprop ro.product.cpu.abilist | tr -d '\r')"
 

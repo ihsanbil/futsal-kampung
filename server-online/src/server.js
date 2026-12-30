@@ -12,6 +12,7 @@ import { PgStore } from "./store-pg.js";
 import { acceptUpgrade } from "./ws.js";
 import { createMailer } from "./mailer.js";
 import { saringChat, kunciUlang, bentukPadat } from "./filter.js";
+import { buatRegu, KURSI } from "./regu.js";
 import { tanganiFitur, catatRiwayat, kunciMusim,
   snapshotMusimBilaSelesai, pastikanSnapshotMusim } from "./fitur.js";
 
@@ -27,6 +28,7 @@ export const DEFAULTS = {
   roomTtlMs: 5 * 60 * 1000, // kode belum berpasangan kedaluwarsa 5 menit
   roomMaxMs: 2 * 3600 * 1000, // laga berpasangan maksimal 2 jam
   roomIdleMs: 90 * 1000,
+  reguTtlMs: 20 * 60 * 1000, // ruang 2 lawan 2 menunggu empat orang lebih lama
   maxRooms: 500,
   maxConnsPerIp: 10,
   maxConnsTotal: 1000, // semua WebSocket, jaga memori satu proses
@@ -383,6 +385,7 @@ export async function createApp(overrides = {}) {
   const failures = new Map(); // kunci hash -> {count, resetAt}; alamat di-hash, tidak disimpan mentah
   const rooms = new Map(); // kode -> ruang
   const roomsByToken = new Map(); // hash token ruang -> ruang
+  const regu = buatRegu({ cfg, sha256, kodeDipakai: (kode) => rooms.has(kode) }); // ruang 2 lawan 2
   const connsPerIp = new Map();
   let connsTotal = 0;
   const chatConns = new Set(); // {conn, accountId, username} chat global
@@ -738,6 +741,7 @@ export async function createApp(overrides = {}) {
   // kalah seperti putus sambungan, supaya kekalahan tidak bisa
   // dihindari dengan keluar akun di tengah laga.
   async function tutupRuangAkun(accountId) {
+    regu.keluarkan(accountId);
     for (const room of [...rooms.values()]) {
       if (room.host.accountId !== accountId && room.guest?.accountId !== accountId)
         continue;
@@ -801,7 +805,7 @@ export async function createApp(overrides = {}) {
     for (const q of [casualQueue, rankedQueues.pc, rankedQueues.mobile])
       if (q !== antreanSendiri && q.some((x) => x.accountId === accountId))
         return true;
-    if (accountInRoom(accountId)) return true;
+    if (accountInRoom(accountId) || regu.milik(accountId)) return true;
     return !!(pasanganHidup(casualMatches, accountId) ||
       pasanganHidup(rankedMatches, accountId));
   }
@@ -1236,6 +1240,7 @@ export async function createApp(overrides = {}) {
     if (!req._serialRuang &&
         ((method === "POST" &&
           ["/v1/rooms", "/v1/rooms/join", "/v1/rooms/invite/respond",
+           "/v1/regu", "/v1/regu/join",
            "/v1/casual/queue", "/v1/ranked/queue",
            // Teman dan blokir juga cek-lalu-ubah dengan await di
            // tengah: undangan paralel bisa menembus batas pending
@@ -1908,7 +1913,7 @@ export async function createApp(overrides = {}) {
         const sisa = antrean.filter((q) => q.accountId !== lawan.accountId);
         antrean.length = 0; antrean.push(...sisa);
         let code;
-        do { code = String(randomInt(0, 1_000_000)).padStart(6, "0"); } while (rooms.has(code));
+        do { code = String(randomInt(0, 1_000_000)).padStart(6, "0"); } while (rooms.has(code) || regu.ada(code));
         const tokenTuan = randomBytes(32).toString("base64url");
         const tokenTamu = randomBytes(32).toString("base64url");
         const room = {
@@ -2050,7 +2055,7 @@ export async function createApp(overrides = {}) {
         keluarkanDariAntrean(account.id);
         await tutupRuangAkun(account.id);
         let code;
-        do { code = String(randomInt(0, 1_000_000)).padStart(6, "0"); } while (rooms.has(code));
+        do { code = String(randomInt(0, 1_000_000)).padStart(6, "0"); } while (rooms.has(code) || regu.ada(code));
         const roomToken = randomBytes(32).toString("base64url");
         const room = {
           code, mode: "seru", createdAt: Date.now(), pairedAt: null, closed: false, timer: null, mulai: false,
@@ -2094,6 +2099,44 @@ export async function createApp(overrides = {}) {
             side.conn.sendText(JSON.stringify(pairedMsg(room, side)));
         return send(res, 200, { roomToken, role: "guest", platform: auth.platform,
           lawan: { username: room.host.username, platform: room.host.platform } });
+      }
+
+      // Ruang 2 lawan 2, lihat regu.js. Versi laga dititipkan pembuatnya
+      // supaya game yang beda versi ditolak sebelum duduk.
+      if (method === "POST" && path === "/v1/regu") {
+        const b = await readBody(req, 4096);
+        if (!Number.isInteger(b.versi) || b.versi < 0 || b.versi > 9999) return fail(res, 400, "versi_tidak_sah");
+        if (rooms.size + regu.jumlah() >= cfg.maxRooms) return fail(res, 503, "ruang_penuh");
+        keluarkanDariAntrean(account.id);
+        await tutupRuangAkun(account.id);
+        const x = regu.buat(account, auth.platform, b.versi);
+        return send(res, 201, { code: x.kode, roomToken: x.rahasia, kursi: 0, expiresAt: x.sampai });
+      }
+      if (method === "POST" && path === "/v1/regu/join") {
+        const b = await readBody(req, 4096);
+        const joinKey = "join:" + account.id;
+        if (failureBlocked(joinKey, cfg.joinMaxFailures) ||
+            failureBlocked(ipKey(req) + ":join", cfg.joinMaxFailures * 2))
+          return fail(res, 429, "terlalu_banyak_percobaan");
+        const code = typeof b.code === "string" ? b.code : "";
+        const r = /^[0-9]{6}$/.test(code) ? regu.cari(code) : null;
+        const isi = r ? r.kursi.filter(Boolean) : [];
+        let boleh = !!r && !isi.some((k) => k.accountId === account.id);
+        for (const k of isi)
+          if (boleh && await diblokirSalahSatu(k.accountId, account.id)) boleh = false;
+        if (!boleh) {
+          bumpFailure(joinKey, cfg.joinMaxFailures, cfg.loginWindowMs);
+          bumpFailure(ipKey(req) + ":join", cfg.joinMaxFailures * 2, cfg.loginWindowMs);
+          return fail(res, 404, "kode_tidak_ditemukan");
+        }
+        if (r.versi !== b.versi) return fail(res, 409, "versi_beda");
+        if (r.mulai) return fail(res, 409, "laga_sudah_mulai");
+        if (isi.length >= KURSI) return fail(res, 409, "ruang_terisi");
+        keluarkanDariAntrean(account.id);
+        await tutupRuangAkun(account.id);
+        const x = regu.masuk(r, account, auth.platform);
+        if (!x) return fail(res, 409, "ruang_terisi");
+        return send(res, 200, { roomToken: x.rahasia, kursi: x.kursi });
       }
 
       if (method === "POST" && path === "/v1/account/delete") {
@@ -2329,12 +2372,13 @@ export async function createApp(overrides = {}) {
 
     let side = null;
     let room = null;
+    let duduk = null; // kursi ruang 2 lawan 2
     let authRuangBerjalan = false;
     let batalKedaluwarsa = null;
     let tokens = cfg.wsBurst;
     let lastRefill = Date.now();
     let lastSeen = Date.now();
-    const authTimer = setTimeout(() => { if (!side) conn.close(1008, "auth timeout"); }, 5000);
+    const authTimer = setTimeout(() => { if (!side && !duduk) conn.close(1008, "auth timeout"); }, 5000);
     const idleTimer = setInterval(() => {
       if (Date.now() - lastSeen > cfg.roomIdleMs) conn.close(1000, "idle");
     }, 5000);
@@ -2356,12 +2400,28 @@ export async function createApp(overrides = {}) {
       if (!rateOk()) return conn.close(1008, "terlalu cepat");
       let msg;
       try { msg = JSON.parse(text); } catch { return conn.close(1003, "json tidak sah"); }
+      if (duduk) {
+        if (msg?.type === "ping") return conn.sendText(JSON.stringify({ type: "pong" }));
+        if (typeof msg?.type !== "string") return conn.close(1003, "pesan tidak dikenal");
+        return duduk.teks(msg);
+      }
       if (!side) {
         if (authRuangBerjalan) return;
         if (msg.type !== "auth" || typeof msg.sessionToken !== "string" || typeof msg.roomToken !== "string")
           return conn.close(1008, "auth dulu");
         authRuangBerjalan = true;
         const s = await store.getSession(sha256(msg.sessionToken));
+        const pegang = regu.cariToken(sha256(msg.roomToken));
+        if (pegang) {
+          const akun = s && s.expiresAt >= Date.now() && s.accountId === pegang.k.accountId
+            ? await store.getAccountById(s.accountId) : null;
+          if (akun && !akun.disabled && akun.emailVerified && !conn.closed)
+            duduk = regu.sambung(pegang, conn, akun, platformSah(s.platform));
+          if (!duduk) return conn.close(1008, "auth gagal");
+          clearTimeout(authTimer);
+          batalKedaluwarsa = jadwalTutupKedaluwarsa(s.expiresAt);
+          return;
+        }
         const r = roomsByToken.get(sha256(msg.roomToken));
         const found = r && [r.host, r.guest].find((x) => x && x.tokenHash === sha256(msg.roomToken));
         if (!s || s.expiresAt < Date.now() || !r || r.closed || !found || found.accountId !== s.accountId || found.conn)
@@ -2433,9 +2493,10 @@ export async function createApp(overrides = {}) {
 
     conn.on("binary", (buf) => {
       lastSeen = Date.now();
-      if (!side) return conn.close(1008, "auth dulu");
+      if (!side && !duduk) return conn.close(1008, "auth dulu");
       if (buf.length > cfg.maxBinaryBytes) return conn.close(1009, "terlalu besar");
       if (!rateOk()) return conn.close(1008, "terlalu cepat");
+      if (duduk) return duduk.biner(buf);
       // Ranked baru dianggap mulai sesudah tuan rumah mengirim MULAI
       // (biner 4) dan tamu membalas SIAP (biner 5). Putus di lobi
       // sebelum itu membatalkan pasangan tanpa poin.
@@ -2457,6 +2518,7 @@ export async function createApp(overrides = {}) {
       clearInterval(idleTimer);
       batalKedaluwarsa?.();
       connsPerIp.set(key, Math.max(0, (connsPerIp.get(key) || 1) - 1));
+      duduk?.putus();
       if (side && room && !room.closed) {
         side.conn = null;
         const p = peer();
@@ -2479,6 +2541,7 @@ export async function createApp(overrides = {}) {
       if (timerSnapshotMusim) clearInterval(timerSnapshotMusim);
       if (timerSapu) clearInterval(timerSapu);
       for (const room of [...rooms.values()]) closeRoom(room, "room_closed");
+      regu.tutupSemua();
       for (const c of [...chatConns]) c.conn.close(1000, "server tutup");
       await new Promise((r) => server.close(r));
       await store.close();

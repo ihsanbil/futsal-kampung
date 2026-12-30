@@ -1,8 +1,8 @@
 extends Node
 ## Ukur jalannya laga: berapa gol, dari jarak berapa, dengan cara apa, dan seberapa sering rebutan berhasil.
-## LAGA=4 jumlah laga, TINGKAT=1..5 lawan, BENIH=angka acak.
+## LAGA=4 jumlah laga, DETIK=120 panjang babak, TINGKAT=1..5 lawan, BENIH=angka acak.
 ## ROBOT=kosong (komputer lawan komputer) atau cara main pengganti jari kamu:
-##   sapu (selalu menyapu), serbu (lari lurus lalu tembak), wajar (membidik dan mengoper), diam (tidak menyentuh layar).
+##   tahan (membawa bola pelan tanpa mengoper), sapu (selalu menyapu), serbu (lari lurus lalu tembak), wajar (membidik dan mengoper), diam (tidak menyentuh layar).
 ## BABAK=0,5,29 mengukur babak mode Tantangan itu, LAGA kali masing-masing, dan mencetak bintangnya. JURUS=lem,palu LATIH=0..5
 ## LEVEL=0 mudah, 1 normal, 2 sulit.
 ## Jalankan: LAGA=4 godot --headless --fixed-fps 60 --path . res://tests/ukur_laga.tscn
@@ -20,6 +20,11 @@ var t_oper := 0.0
 var hasil := []
 var babak := -1
 var jaga := [[], []]
+# melamun: berapa lama pemain (bukan kiper, bukan yang dipegang orang) berdiri saat bola hidup, per keadaan timnya
+var lamun := {}                    # "tim keadaan" -> [detik berdiri, detik semua, berapa kali lebih dari 1,5 detik, terlama]
+var _berdiri := {}
+var tahanan := []                  # tiap kali pemain yang dipegang orang membawa bola: berapa detik sampai lepas
+var _tahan_t := 0.0
 
 func _env(n: String, d: String) -> String:
 	return OS.get_environment(n) if OS.get_environment(n) != "" else d
@@ -37,7 +42,7 @@ func _mulai() -> void:
 	var me := Data.tim_awal()
 	var n := int(_env("LATIH", "0"))
 	me["latih"] = {"lari": n, "tembak": n, "rebut": n, "kiper": n}
-	var cfg := {"mode": "laga", "auto": robot == "", "lapangan": "gang", "babak_detik": 120.0,
+	var cfg := {"mode": "laga", "auto": robot == "", "lapangan": "gang", "babak_detik": float(_env("DETIK", "120")),
 		"tim": [Data.tim_laga(me), Data.tim_laga(Data.lawan(tingkat, rng.randi_range(0, 7), rng))]}
 	var daftar := OS.get_environment("BABAK").split(",", false)
 	if not daftar.is_empty():
@@ -72,6 +77,15 @@ func _physics_process(dt: float) -> void:
 		push_error("SCRIPT ERROR: langkah fisika %.4f, ukuran tidak sah" % dt)
 	if m == null:
 		return
+	if OS.get_environment("JEJAK") == "lama" and _tahan_t > 9.0 and Engine.get_physics_frames() % 12 == 0:
+		for p in m.otak.pengejar(1):
+			print("LAMA %.1f peran%d jarak %.2f laju %.1f %s hadap %.2f sabar %.2f cool %.1f stun %.1f sasaran %.2f kebal %.1f lelah %.2f panas %.2f" % [_tahan_t, p.role, m.flat_dist(p.global_position, m.ball.global_position), p.flat_speed(), m.nilai_rebut(p), p.facing.dot((m.ball.global_position - p.global_position).normalized()), m.otak._sabar.get(p, 0.0), p.tackle_cool, p.stun, m.flat_dist(p.tuju, m.ball.global_position), m.ball.holder.kebal_t, m.lelah(p), m.otak.gerah(1)])
+	if OS.get_environment("JEJAK") != "" and Engine.get_physics_frames() % 600 == 0:
+		print("JEJAK %d ms, keadaan %s %.1f detik, jam %.0f, skor %s" % [Time.get_ticks_msec(), m.state, m.state_t, m.clock, m.score])
+		if m.ball.holder != null:
+			for p in m.players:
+				if p.role != 0:
+					print("JEJAK   tim%d peran%d %s laju %.1f ke bola %.1f, tujuan %.1f m lagi, urut %d, rebut %s sabar %.2f tekanan %d%s" % [p.team, p.role, "(%.0f,%.0f)" % [p.global_position.x, p.global_position.z], p.flat_speed(), m.flat_dist(p.global_position, m.ball.global_position), m.flat_dist(p.global_position, p.tuju), m.otak.pengejar(p.team).find(p), m.nilai_rebut(p), m.otak._sabar.get(p, 0.0), m.taktik(p.team, "tekanan"), " PEMBAWA" if p == m.ball.holder else ""])
 	for p in m.players:
 		p.maju_fase(dt)
 	if m._tirai:
@@ -84,6 +98,9 @@ func _physics_process(dt: float) -> void:
 			if p.role != 0 and not m.dikendali(p):
 				dekat = minf(dekat, m.flat_dist(p.global_position, c.global_position))
 		jaga[1 - c.team].append(dekat)
+	_catat_lamun(dt)
+	if robot != "" and m.state == "half" and m.state_t > 2.0:
+		m._babak2()      # papan turun minum menunggu tombol
 	if robot != "" and m.human != null:
 		_robot(dt)
 	if m.state != "end":
@@ -103,7 +120,43 @@ func _physics_process(dt: float) -> void:
 	else:
 		_mulai.call_deferred()
 
+func _catat_lamun(dt: float) -> void:
+	if m.state == "play" and m.dikendali(m.ball.holder):
+		_tahan_t += dt
+	elif _tahan_t > 0.0:
+		tahanan.append(_tahan_t)
+		_tahan_t = 0.0
+	if m.state != "play":
+		_berdiri.clear()
+		return
+	var c = m.ball.holder
+	for p in m.players:
+		if p.role == 0 or m.dikendali(p) or p == c or p.stun > 0.0:
+			_berdiri.erase(p)
+			continue
+		var k := "tim%d %s" % [p.team, "bola liar" if c == null else ("kiper pegang" if m.ball.in_hands else ("menyerang" if c.team == p.team else "bertahan"))]
+		if not lamun.has(k):
+			lamun[k] = [0.0, 0.0, 0, 0.0]
+		lamun[k][1] += dt
+		if p.flat_speed() > 0.6:
+			_berdiri.erase(p)
+			continue
+		lamun[k][0] += dt
+		var lama: float = _berdiri.get(p, 0.0)
+		_berdiri[p] = lama + dt
+		if lama < 1.5 and lama + dt >= 1.5:
+			lamun[k][2] += 1
+		lamun[k][3] = maxf(lamun[k][3], lama + dt)
+
 func _ringkas() -> void:
+	tahanan.sort()
+	if tahanan.size() > 0:
+		print("LAMUN bola dibawa orang %d kali, tengah %.1f detik, terlama %.1f" % [tahanan.size(), tahanan[tahanan.size() / 2], tahanan[-1]])
+	var kunci := lamun.keys()
+	kunci.sort()
+	for k in kunci:
+		var x: Array = lamun[k]
+		print("LAMUN %-18s berdiri %2d%% dari %4d detik orang, >1,5 detik: %3d kali, terlama %.1f" % [k, 100.0 * x[0] / x[1], x[1], x[2], x[3]])
 	for t in 2:
 		var a: Array = jaga[t]
 		a.sort()
@@ -146,6 +199,11 @@ func _robot(dt: float) -> void:
 				m.hud.joy = Vector2(sisi.x, sisi.z)
 				_tombol("gocek")
 				break
+	if punya and robot == "tahan":      # orang yang sedang melihat-lihat: berjalan pelan memutar di tengah
+		var pusat: Vector3 = Vector3(-2, 0, 0) - h.global_position
+		arah = Vector3(pusat.z, 0, -pusat.x).normalized() * 0.35 + pusat * 0.04
+		m.hud.joy = Vector2(arah.x, arah.z)
+		return
 	if punya:
 		var d: float = m.flat_dist(h.global_position, gol)
 		arah = (gol - h.global_position).normalized()

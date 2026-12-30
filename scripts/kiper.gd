@@ -190,7 +190,8 @@ func _satu(gk, t: int, dt: float) -> void:
 		sasaran = b + (Vector3(gx, 0, 0) - b).normalized() * 1.1
 		sasaran.x = gx + s * clampf((sasaran.x - gx) * s, 0.5, 5.6)      # tetap di daerahnya, supaya boleh memakai tangan
 		sasaran.z = clampf(sasaran.z, -5.5, 5.5)
-	geser(gk, sasaran, 1.0, m.flat_dist(sasaran, gk.global_position) > 1.6)
+	# pulang dengan berlari hanya kalau jauh sekali dari gawangnya dan tidak sedang diincar
+	geser(gk, sasaran, 1.0, m.flat_dist(sasaran, gk.global_position) > (3.5 if (sasaran.x - gk.global_position.x) * s < 0.0 else 1.6))
 	gk.face_toward(b)
 
 ## Umpan silang lambung ke tiang jauh: lintasannya tidak masuk mulut gawang,
@@ -255,7 +256,8 @@ func _tempat(b: Vector3, gx: float, s: float) -> Vector3:
 	var ke := b - g
 	ke.y = 0
 	var d := ke.length()
-	var maju := lerpf(0.7, 1.7, smoothstep(2.5, 9.0, d)) + 1.0 * smoothstep(14.0, 24.0, d)
+	# bola jauh: tetap dekat garis. Maju dari sana tidak mempersempit apa-apa, hanya membuka langit di atas kepalanya
+	var maju := lerpf(0.7, 1.7, smoothstep(2.5, 9.0, d)) - 0.8 * smoothstep(10.0, 17.0, d)
 	var p := g + ke / maxf(d, 0.1) * maju
 	p.x = gx + s * maxf(0.45, (p.x - gx) * s)
 	p.z = clampf(p.z, -1.25, 1.25)
@@ -289,10 +291,13 @@ func _waktu_reaksi(gk, t: int, b: Vector3, v: Vector3) -> float:
 
 func _hadang(gk, t: int, s: float, k: Dictionary, b: Vector3, bv: Vector3, penalti: bool, dt: float) -> void:
 	k["t"] += dt
-	var bidang: float = gk.global_position.x + s * 0.22
+	# bola lambung ditangkap di atas kepala, bukan di depan dada
+	var bidang: float = gk.global_position.x + s * (0.02 if k.get("lambung", false) else 0.22)
 	if _cek_tepis(gk, t, s, k, b, bv, bidang):
 		return
 	var r := ramal(b, bv, bidang)
+	if r.x > 0.25:
+		k["lambung"] = r.y > 1.6 and bv.y - G * r.x < -4.0
 	if gk.dive_t > 0.0 and r.x >= 0.0:
 		# bola yang akan lolos lewat di luar ujung tangan, bukan menembus sarung tangannya
 		var j := _jangkauan_terbang(gk, r.z - gk.global_position.z - gk.sisa_terbang(r.x), r.y, r.x)
@@ -312,8 +317,8 @@ func _hadang(gk, t: int, s: float, k: Dictionary, b: Vector3, bv: Vector3, penal
 	# bola akan lewat di atas bahu dan masih lama sampainya: mundur ke garis gawang sambil
 	# menyelaraskan badan dengan titik jatuhnya, lalu tangkap di bawah mistar
 	if not penalti and r.y > 1.55 and r.x > LAMA_TERBANG:
-		var garis := Vector3(-m.HX * s + s * 0.45, 0, clampf(r.z, -1.25, 1.25))
-		geser(gk, garis, 1.0, m.flat_dist(garis, gk.global_position) > 1.2)
+		var garis := Vector3(-m.HX * s + s * 0.38, 0, clampf(r.z, -1.25, 1.25))
+		geser(gk, garis, 1.0, false)      # mundur sambil terus melihat bola; lari berarti berbalik dan membelakanginya
 		gk.face_toward(b)
 		return
 	if absf(perlu) < 0.42:
@@ -328,7 +333,10 @@ func _hadang(gk, t: int, s: float, k: Dictionary, b: Vector3, bv: Vector3, penal
 		geser(gk, Vector3(gk.global_position.x, 0, r.z), 1.0, false)
 		gk.face_toward(b)
 	elif not k["terbang"]:
-		_terbang(gk, k, perlu, r.x, r.y)
+		# tembakan keras dari jarak sedang ke pojok: arahnya tidak pernah terbaca persis. Dari jauh waktunya cukup
+		var lama: float = k["t"] + r.x
+		var ragu: float = lerpf(0.42, 0.24, _mutu(t)) * smoothstep(12.0, 23.0, bv.length()) * (1.0 - smoothstep(0.75, 1.1, lama)) * smoothstep(0.4, 1.0, absf(r.z))
+		_terbang(gk, k, perlu - signf(perlu) * absf(m.rng.randfn(0.0, ragu)), r.x, r.y)
 
 func _terbang(gk, k: Dictionary, perlu: float, waktu: float, tinggi: float) -> void:
 	k["terbang"] = true
@@ -382,7 +390,9 @@ func _tebak_penalti(gk, t: int, k: Dictionary, perlu: float, waktu: float, tingg
 
 ## Bola melewati bidang kiper di langkah ini? Kalau ya, apakah tangan atau badan ada di sana?
 func _cek_tepis(gk, t: int, s: float, k: Dictionary, b: Vector3, bv: Vector3, bidang: float) -> bool:
-	if k["selesai"] or (_bola_lalu.x - bidang) * s < 0.0 or (b.x - bidang) * s > 0.0:
+	var tadi: float = k.get("bidang", bidang)      # kiper yang sedang maju tidak boleh "melewati" bolanya di antara dua langkah
+	k["bidang"] = bidang
+	if k["selesai"] or (_bola_lalu.x - tadi) * s < 0.0 or (b.x - bidang) * s > 0.0:
 		return false
 	k["selesai"] = true
 	var u := clampf((_bola_lalu.x - bidang) / maxf(0.001, _bola_lalu.x - b.x), 0.0, 1.0) if _bola_lalu.x != b.x else 0.0
@@ -406,14 +416,15 @@ func _cek_tepis(gk, t: int, s: float, k: Dictionary, b: Vector3, bv: Vector3, bi
 
 ## Sisa jangkauan dalam meter; negatif berarti bola lolos.
 func _jangkauan(gk, k: Dictionary, dz: float, y: float) -> float:
-	if gk.dive_t > 0.0:
+	# badan masih terulur sesaat sesudah layangannya habis: bola yang tiba tepat saat itu tetap kena tangan
+	if gk.dive_t > 0.0 or (k.get("terbang", false) and gk.stun > 0.5 and gk.dive_side != 0.0):
 		return _jangkauan_terbang(gk, dz, y, 0.0)
 	if gk.stun > 0.0:
 		# sudah rebah: hanya bola rendah
 		var sisi2: float = dz * gk.dive_side if gk.dive_side != 0.0 else absf(dz)
 		return 0.95 - sisi2 if y < 0.5 and sisi2 > -0.35 else -1.0
 	var sadar: bool = k["t"] >= k["reaksi"]
-	if y > (2.05 if sadar else 1.75):
+	if y > ((2.3 if k.get("lambung", false) else 2.05) if sadar else 1.75):
 		return -1.0
 	# belum sempat bereaksi: kalau kakinya sudah siap, badan yang melebar tetap menutup sebagian gawang
 	var lebar: float = lerpf(0.6, 0.38, clampf(gk.velocity.length() / 4.0, 0.0, 1.0))

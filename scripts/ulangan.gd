@@ -104,9 +104,11 @@ func tandai_gol(pencetak, sejak: float, laju: Vector3) -> void:
 const SIMPAN_GOL := 10
 var simpanan := []
 var _putar := -1
+var _bisu := false
 func simpan() -> void:
 	if siap() and (simpanan.is_empty() or simpanan[-1]["gol"] != _gol) and simpanan.size() < SIMPAN_GOL:
-		simpanan.append({"foto": _foto.duplicate(), "gol": _gol, "tembak": _tembak, "gol_x": _gol_x, "pencetak": _pencetak, "jaring": _jaring, "nama": "%d  %s" % [m.semua[_pencetak].number, m.semua[_pencetak].nama]})
+		simpanan.append({"foto": _foto.duplicate(), "gol": _gol, "tembak": _tembak, "gol_x": _gol_x, "pencetak": _pencetak, "jaring": _jaring, "nama": "%d  %s" % [m.semua[_pencetak].number, m.semua[_pencetak].nama],
+			"tim": m.daftar_gol[-1][0] if not m.daftar_gol.is_empty() else m.semua[_pencetak].team, "menit": m.daftar_gol[-1][2] if not m.daftar_gol.is_empty() else 1, "orang": m.daftar_gol[-1][1] if not m.daftar_gol.is_empty() else m.semua[_pencetak].nama})
 
 func mulai_simpanan(i: int) -> void:
 	_putar = i
@@ -124,6 +126,18 @@ func lanjut_simpanan() -> bool:
 		return false
 	mulai_simpanan(_putar + 1)
 	return true
+
+## Satu saat dari gol yang disimpan, diam dan tanpa suara, untuk gambar yang dibagikan. Hasilnya penembaknya.
+func berhenti_di(i: int):
+	_bisu = true
+	mulai_simpanan(i)
+	waktu = _tembak + 0.05
+	langkah(0.0)
+	_bisu = false
+	return m.semua[_pencetak]
+
+func arah_gawang() -> float:
+	return _gol_x
 
 func nama_pencetak() -> String:
 	return simpanan[_putar]["nama"] if _putar >= 0 else ""
@@ -208,6 +222,8 @@ func langkah(dt: float) -> void:
 	_atur_kamera(dt)
 
 func _suara(n: String, keras: float, nada: float) -> void:
+	if _bisu:
+		return
 	var s := Mabar.siaran      # HP teman membunyikan ulangannya sendiri
 	Mabar.siaran = false
 	Suara.main(n, keras, nada)

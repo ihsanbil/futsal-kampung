@@ -745,6 +745,11 @@ func _physics_process(dt: float) -> void:
 		v = facing * lerpf(0.0, 5.8, pow(clampf(lutut_t / 1.1, 0.0, 1.0), 0.8))
 	elif dive_t > 0.0:
 		dive_t -= dt
+		if hadap != null:      # dada tetap ke arah bola selama melayang
+			var lihat: Vector3 = hadap - global_position
+			lihat.y = 0
+			if lihat.length() > 0.4:
+				_turn_toward(lihat.normalized(), dt, 9.0)
 		v = Vector3(0, 0, dive_side * dive_laju * lerpf(0.6, 1.4, clampf(dive_t / 0.42, 0.0, 1.0)))
 	elif gocek_t > 0.0:
 		gocek_t -= dt

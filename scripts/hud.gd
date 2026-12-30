@@ -60,6 +60,7 @@ const SUSUNAN := {
 }
 const BERTAHAN := {"tendang": ["sepatu", "REBUT"], "oper": ["ganti", "GANTI"], "terobos": ["sapu", "SAPU"], "lari": ["lari", "LARI"]}
 
+const LOGO_GAME := preload("res://assets/menu/logo.png")
 const BULAT := preload("res://assets/bulat.png")      # tools/bikin_bulat.py
 const CINCIN := [0.02, 0.03, 0.045, 0.065, 0.095, 0.14, 0.2, 0.3]
 
@@ -272,7 +273,7 @@ func gol(tim: Dictionary, nama: String, no: int, geledek: bool, cara := "", assi
 	_gol = {"tim": tim, "nama": nama, "no": no, "geledek": geledek, "cara": cara, "assist": assist}
 	_gol_t = 0.0
 
-## Terpal bergaris menutup layar; isi ditata ulang di baliknya, lalu terpal dibuka lagi.
+## Bidang gelap menyapu layar; isi ditata ulang di baliknya, lalu bidangnya menyapu keluar.
 func tirai(cb: Callable) -> void:
 	if Mabar.siaran:
 		Mabar.kabar("tirai", [])
@@ -1145,24 +1146,39 @@ func _bingkai_ulangan(kk: float) -> void:
 		_text(nm, Vector2(0, size.y - h * 0.5 + 9 * kk), int(24 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	_text("Ketuk untuk lewati", Vector2(0, h * 0.5 + 8 * kk), int(19 * kk), Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 30 * kk)
 
+## Peralihan siaran: bidang gelap bertepi miring menyapu dari kiri, logo sekejap di tengah, lalu menyapu keluar ke kanan.
 func _gambar_tirai() -> void:
 	if _tirai_t < 0.0:
 		return
-	var t := _tirai_t
-	var n := 12
-	var w := size.x / n
-	for i in n:
-		# tiap lajur sedikit menyusul lajur sebelumnya
-		var a := clampf((t - i * 0.012) / 0.26, 0.0, 1.0)
-		var b := clampf((t - 0.52 - i * 0.012) / 0.28, 0.0, 1.0)
-		var turun := (1.0 - pow(1.0 - a, 3.0)) * (size.y + 50.0)
-		var naik := b * b * (size.y + 60.0)
-		var y1 := turun - naik
-		if y1 <= 0.0:
-			continue
-		var col := UI.CABAI if i % 2 == 0 else UI.KAIN
-		_ci.draw_rect(Rect2(i * w, 0, w + 1.0, y1), col)
-		_bulat(Vector2((i + 0.5) * w, y1), w * 0.5, col)
+	var miring := size.y * 0.32
+	var jauh := size.x + miring + 90.0
+	var a := clampf(_tirai_t / 0.32, 0.0, 1.0)
+	var b := clampf((_tirai_t - 0.54) / 0.34, 0.0, 1.0)
+	var depan := jauh * (1.0 - pow(1.0 - a, 2.6))      # letak tepi depan dan belakang di sisi atas layar
+	var belakang := jauh * b * b * (3.0 - 2.0 * b)
+	if belakang >= jauh:
+		return
+	var tebal := size.y * 0.018
+	_bidang_miring(belakang, depan, miring, UI.TINTA)
+	if b <= 0.0:
+		_bidang_miring(depan - tebal * 5.0, depan - tebal * 2.2, miring, Color("12304a"))
+		_bidang_miring(depan - tebal, depan, miring, UI.KUNYIT)
+	else:
+		_bidang_miring(belakang + tebal * 2.2, belakang + tebal * 5.0, miring, Color("12304a"))
+		_bidang_miring(belakang, belakang + tebal, miring, UI.KUNYIT)
+	var terang := smoothstep(0.16, 0.30, _tirai_t) * (1.0 - smoothstep(0.52, 0.62, _tirai_t))
+	if terang > 0.0:
+		var l := size.y * 0.62 * lerpf(0.94, 1.0, smoothstep(0.16, 0.6, _tirai_t))
+		var t := l * LOGO_GAME.get_height() / LOGO_GAME.get_width()
+		_ci.draw_texture_rect(LOGO_GAME, Rect2((size.x - l) * 0.5, (size.y - t) * 0.5, l, t), false, Color(1, 1, 1, terang))
+
+## Bidang dari x1 ke x2 (diukur di sisi atas layar) yang tepinya condong ke kiri bawah.
+func _bidang_miring(x1: float, x2: float, miring: float, warna: Color) -> void:
+	if x2 - x1 < 0.5:
+		return
+	# tepi kiri yang belum bergerak ditarik jauh ke luar layar, supaya sudut kiri bawah ikut tertutup
+	var kiri := x1 if x1 > 0.0 else -miring
+	_ci.draw_colored_polygon(PackedVector2Array([Vector2(kiri, 0), Vector2(x2, 0), Vector2(x2 - miring, size.y), Vector2(kiri - miring, size.y)]), warna)
 
 func _map(r: Rect2, p: Vector3) -> Vector2:
 	return Vector2(r.position.x + (p.x + 20.0) / 40.0 * r.size.x, r.position.y + (p.z + 10.0) / 20.0 * r.size.y)

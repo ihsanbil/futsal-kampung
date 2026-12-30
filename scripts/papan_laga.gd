@@ -8,6 +8,7 @@ const Potret = preload("res://scripts/potret.gd")
 const Panggung = preload("res://scripts/panggung.gd")
 const Piala = preload("res://scripts/piala.gd")
 const Latihan = preload("res://scripts/latihan.gd")
+const Bagikan = preload("res://scripts/bagikan.gd")
 const LayarLatihan = preload("res://scripts/layar/latihan.gd")
 const STAT := [["Tembakan (ke gawang)", "tembak", "ke_gawang"], ["Operan sampai", "oper_sampai", "oper"], ["Gocekan berhasil", "kecele", ""], ["Rebutan", "rebut_semua", ""],
 	["Penyelamatan", "tepis_semua", ""], ["Tendangan sudut", "sudut", ""], ["Pelanggaran", "langgar", ""], ["Kartu kuning (merah)", "kuning", "merah"]]
@@ -21,6 +22,7 @@ var _pilih := -1               # pemain yang sudah diketuk, menunggu pasangannya
 var _tengah_: Control
 var _kanan_: Control
 var _kabar: Label
+var _bagikan: Control
 var _panggung_
 var _waktu := 0.0
 var _hitung := []              # [panggilan, mulai, lama]: angka dan bilah yang naik pelan
@@ -611,6 +613,10 @@ func _hadiah(r: Rect2) -> Control:
 		var u := UI.button("Tayangan ulang gol", Color.WHITE, Vector2(0, 46), 18)
 		u.pressed.connect(m.putar_semua)
 		v.add_child(u)
+	if m.mode == "laga":
+		var u := UI.button("Bagikan gambar", Color.WHITE, Vector2(0, 46), 18)
+		u.pressed.connect(bagikan)
+		v.add_child(u)
 	var karier := bool(m.cfg.get("karier", false))
 	if not karier and m.jar != "tamu":
 		var u := UI.button("Main lagi", Color.WHITE, Vector2(0, 46), 18)
@@ -618,6 +624,22 @@ func _hadiah(r: Rect2) -> Control:
 		v.add_child(u)
 	v.add_child(tombol_utama("Lanjut", "Berikutnya: " + Jalan.nama_berikut() if m.cfg.get("kembali", "") == "jalan" else "", m._lanjut, 66))
 	return v.get_parent()
+
+## Layar gambar gol dan skor. Isi papan disembunyikan dulu supaya stik hanya memilih tombol di layar itu.
+func bagikan() -> void:
+	if _bagikan != null:
+		return
+	var lain := get_children().filter(func(c: Node) -> bool: return c is Control and c.visible)
+	for c in lain:
+		c.visible = false
+	_bagikan = Bagikan.new()
+	_bagikan.m = m
+	_bagikan.tutup.connect(func() -> void:
+		_bagikan.queue_free()
+		_bagikan = null
+		for c in lain:
+			c.visible = true)
+	add_child(_bagikan)
 
 ## Karier pemain: kepercayaan pelatih sebelum dan sesudah laga, lalu poin latihan.
 func _kepercayaan(v: Control, x: Dictionary) -> void:

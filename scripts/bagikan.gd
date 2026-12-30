@@ -1,0 +1,278 @@
+extends Control
+## Gambar gol dan skor untuk dibagikan: foto gol dari rekaman ulangan, skor, pencetak gol, dan alamat web.
+## Di Android dibuka lewat menu bagikan (WhatsApp, TikTok, dan lain lain), di komputer disimpan ke folder Gambar.
+
+const UI = preload("res://scripts/ui.gd")
+const Dasar = preload("res://scripts/layar/dasar.gd")
+const Logo = preload("res://scripts/logo.gd")
+const LOGO_GAME := preload("res://assets/menu/logo.png")
+const UKURAN := Vector2i(1080, 1920)
+const FOTO := Vector2i(1080, 1440)
+const WEB := "haqstudio.my.id"
+const PAKET := "com.ihsanbil.futsalkampung"
+
+signal tutup
+
+var m                          # match.gd
+var _pilihan := []             # nomor simpanan ulangan yang bisa dipakai, gol tim sendiri dulu
+var _ke := 0
+var _ruang: SubViewport        # kartu 1080 x 1920
+var _kartu: Kartu
+var _tampil: TextureRect
+var _kabar: Label
+var _sibuk := false
+
+class Kartu extends Control:
+	var m
+	var foto: Texture2D
+	var judul := ""
+	var daftar := [[], []]
+
+	func _gradasi(y1: float, y2: float, a1: float, a2: float) -> void:
+		var w := size.x
+		draw_polygon(PackedVector2Array([Vector2(0, y1), Vector2(w, y1), Vector2(w, y2), Vector2(0, y2)]),
+			PackedColorArray([Color(UI.TINTA, a1), Color(UI.TINTA, a1), Color(UI.TINTA, a2), Color(UI.TINTA, a2)]))
+
+	func _tulis(f: Font, t: String, x: float, y: float, lebar: float, besar: int, w: Color, rata := HORIZONTAL_ALIGNMENT_CENTER) -> void:
+		while besar > 20 and f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, besar).x > lebar:
+			besar -= 2
+		draw_string(f, Vector2(x, y), t, rata, lebar, besar, w)
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), UI.TINTA)
+		if foto != null:
+			draw_texture_rect(foto, Rect2(Vector2.ZERO, Vector2(FOTO)), false)
+		_gradasi(0, 260, 0.75, 0.0)
+		_gradasi(860, 1300, 0.0, 0.94)
+		_gradasi(1300, 1442, 0.94, 1.0)
+		var ll := 400.0
+		draw_texture_rect(LOGO_GAME, Rect2(40, 36, ll, ll * LOGO_GAME.get_height() / LOGO_GAME.get_width()), false)
+		if judul != "":
+			_tulis(UI.JUDUL, judul, 60, 1190, 960, 84, UI.KAIN)
+		# skor: logo di tepi, angka di tengah, nama di bawah logonya
+		var y := 1390.0
+		for s in 2:
+			var x := 200.0 if s == 0 else size.x - 200.0
+			Logo.draw_logo(self, Vector2(x, y), 190.0, m.teams[s])
+			_tulis(UI.JUDUL, String(m.teams[s]["nama"]), x - 190.0, y + 158.0, 380, 46, UI.KAIN)
+			var baris := y + 212.0
+			for t in daftar[s].slice(0, 3):
+				_tulis(UI.badan(500), t, x - 190.0, baris, 380, 34, UI.SAMAR)
+				baris += 46.0
+		draw_string(UI.JUDUL, Vector2(300, y + 72), "%d - %d" % [m.score[0], m.score[1]], HORIZONTAL_ALIGNMENT_CENTER, 480, 200, UI.KAIN)
+		if m.pen_kicks[0] > 0:
+			_tulis(UI.badan(600), "Adu penalti %d - %d" % [m.pen[0], m.pen[1]], 380, y + 140, 320, 36, UI.EMAS)
+		_tulis(UI.JUDUL, "Main gratis di " + WEB, 60, size.y - 92, 960, 50, UI.KUNYIT)
+		_tulis(UI.badan(500), "Untuk Android dan komputer Windows", 60, size.y - 44, 960, 32, UI.SAMAR)
+
+func _init() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	mouse_filter = Control.MOUSE_FILTER_STOP
+
+func _ready() -> void:
+	size = get_viewport_rect().size
+	if m.ulangan != null:
+		var lawan := []
+		for i in range(m.ulangan.simpanan.size() - 1, -1, -1):
+			(_pilihan if m.ulangan.simpanan[i]["tim"] == m.timku else lawan).append(i)
+		_pilihan += lawan
+	_ruang = SubViewport.new()
+	_ruang.size = UKURAN
+	_ruang.disable_3d = true
+	_ruang.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_ruang)
+	_kartu = Kartu.new()
+	_kartu.m = m
+	_kartu.size = UKURAN
+	_kartu.daftar = pencetak(m.daftar_gol)
+	_kartu.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_ruang.add_child(_kartu)
+	_susun()
+	_buat()
+
+## Nama pencetak gol tiap tim dengan menitnya.
+static func pencetak(gol: Array) -> Array:
+	var out := [[], []]
+	for t in 2:
+		var kapan := {}
+		for g in gol:
+			if g[0] == t:
+				kapan[g[1]] = kapan.get(g[1], []) + ["%d'" % int(g[2])]
+		for n in kapan:
+			out[t].append("%s %s" % [n, " ".join(kapan[n])])
+	return out
+
+func _susun() -> void:
+	var latar := ColorRect.new()
+	latar.color = Color(0.01, 0.03, 0.06, 0.86)
+	latar.size = size
+	latar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(latar)
+	var tg := size.y - 48.0
+	var lb := tg * UKURAN.x / UKURAN.y
+	var kiri := (size.x - lb - 48.0 - 400.0) * 0.5
+	_tampil = TextureRect.new()
+	_tampil.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_tampil.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_tampil.position = Vector2(kiri, 24)
+	_tampil.size = Vector2(lb, tg)
+	add_child(_tampil)
+	var v := Dasar.kolom(12)
+	v.position = Vector2(kiri + lb + 48.0, 0)
+	v.custom_minimum_size = Vector2(400, 0)
+	v.size = Vector2(400, size.y)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	add_child(v)
+	v.add_child(Dasar.tulisan("Bagikan golmu" if not _pilihan.is_empty() else "Bagikan skormu", 38, UI.KAIN, true))
+	var hp := OS.has_feature("android")
+	v.add_child(Dasar.paragraf("Kirim ke WhatsApp, TikTok, atau aplikasi lain." if hp else "Gambarnya disimpan ke folder Gambar di komputermu.", 18))
+	v.add_child(Dasar.sela(0, 6))
+	v.add_child(Dasar.tombol_utama("Bagikan" if hp else "Simpan gambar", "", _kirim, 66))
+	if _pilihan.size() > 1:
+		var g := UI.button("Pilih gol lain", Color.WHITE, Vector2(0, 52), 19)
+		g.pressed.connect(func() -> void:
+			if not _sibuk:
+				_ke = (_ke + 1) % _pilihan.size()
+				_buat())
+		v.add_child(g)
+	var t := UI.button("Tutup", Color.WHITE, Vector2(0, 52), 19)
+	t.pressed.connect(func() -> void:
+		if not _sibuk:
+			tutup.emit())
+	v.add_child(t)
+	_kabar = Dasar.paragraf("", 18, UI.EMAS)
+	_kabar.custom_minimum_size.y = 52
+	v.add_child(_kabar)
+
+func _buat() -> void:
+	_sibuk = true
+	_kabar.text = ""
+	var nomor: int = _pilihan[_ke] if not _pilihan.is_empty() else -1
+	_kartu.foto = await _potret(nomor)
+	if not is_inside_tree():
+		return
+	_kartu.judul = ""
+	if nomor >= 0:
+		var s: Dictionary = m.ulangan.simpanan[nomor]
+		_kartu.judul = "Gol %s, menit %d" % [s["orang"], s["menit"]]
+	_kartu.queue_redraw()
+	_ruang.render_target_update_mode = SubViewport.UPDATE_ONCE
+	for i in 2:      # sesudah gambar berikutnya selesai digambar
+		await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	var g := _ruang.get_texture().get_image()
+	if g != null and not g.is_empty():
+		g.generate_mipmaps()
+		_tampil.texture = ImageTexture.create_from_image(g)
+	_sibuk = false
+
+## Foto lapangan dari dekat pemain yang menembak, tepat saat bola lepas dari kakinya. Tanpa gol: pemain sendiri sekarang.
+func _potret(nomor: int) -> Texture2D:
+	var sv := SubViewport.new()
+	sv.size = FOTO
+	sv.world_3d = m.get_viewport().world_3d
+	sv.msaa_3d = Viewport.MSAA_4X
+	sv.positional_shadow_atlas_size = m.get_viewport().positional_shadow_atlas_size
+	add_child(sv)
+	var kam := Camera3D.new()
+	sv.add_child(kam)
+	var orang = m.human if m.human != null else m.semua[4]
+	if nomor >= 0:
+		orang = m.ulangan.berhenti_di(nomor)
+	var ke: Vector3 = orang.facing
+	if nomor >= 0:
+		ke = Vector3(m.ulangan.arah_gawang() * m.HX, 0, 0) - orang.global_position
+	ke.y = 0.0
+	ke = ke.normalized() if ke.length() > 0.1 else Vector3.RIGHT
+	var sisi := Vector3(-ke.z, 0, ke.x) * (1.0 if orang.global_position.z < 0.0 else -1.0)
+	var pos: Vector3 = orang.global_position + ke * 3.7 + sisi * 2.2 + Vector3(0, 0.75, 0)
+	kam.fov = 44.0
+	kam.look_at_from_position(pos, orang.global_position + Vector3(0, 0.6, 0) + ke * 0.35, Vector3.UP)
+	kam.current = true
+	var tutupi := _penghalang(pos, orang)
+	for p in tutupi:
+		p.visible = false
+	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	for i in 3:
+		await get_tree().process_frame
+	var g := sv.get_texture().get_image()
+	for p in tutupi:
+		if is_instance_valid(p):
+			p.visible = true
+	if nomor >= 0:
+		m.ulangan.selesai()
+	sv.queue_free()
+	return ImageTexture.create_from_image(g) if g != null and not g.is_empty() else null
+
+## Pemain dan wasit yang berdiri di antara kamera dan orang yang difoto.
+func _penghalang(pos: Vector3, orang) -> Array:
+	var a := Vector2(pos.x, pos.z)
+	var b := Vector2(orang.global_position.x, orang.global_position.z)
+	return (m.semua + (m.wasit.orang if m.wasit != null else [])).filter(func(p) -> bool:
+		if p == orang or not p.visible:
+			return false
+		var c := Vector2(p.global_position.x, p.global_position.z)
+		return Geometry2D.get_closest_point_to_segment(c, a, b).distance_to(c) < 0.95 and c.distance_to(a) < a.distance_to(b) + 0.15)
+
+# ------------------------------------------------------------------ keluar dari game
+func _kirim() -> void:
+	if _sibuk or _tampil.texture == null:
+		return
+	_sibuk = true
+	var g := (_tampil.texture as ImageTexture).get_image()
+	g.clear_mipmaps()
+	g.convert(Image.FORMAT_RGB8)
+	var nama := "FUTSAL27_%s.jpg" % Time.get_datetime_string_from_system().replace("-", "").replace(":", "").replace("T", "_")
+	_kabar.text = kirim(g, nama, "%s %d - %d %s. Main gratis di %s" % [m.teams[0]["nama"], m.score[0], m.score[1], m.teams[1]["nama"], WEB])
+	_sibuk = false
+
+## Hasilnya kalimat untuk pemain.
+static func kirim(g: Image, nama: String, teks: String) -> String:
+	if OS.has_feature("android"):
+		var dalam := OS.get_user_data_dir().path_join("bagikan")
+		_kosongkan(dalam)
+		if g.save_jpg(dalam.path_join(nama), 0.92) != OK:
+			return "Gambar gagal disimpan. Coba kosongkan sedikit ruang di HP."
+		return "" if _menu_android(dalam.path_join(nama), teks) else "Menu bagikan tidak terbuka di HP ini."
+	var map := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
+	if map == "":
+		map = OS.get_user_data_dir()
+	map = map.path_join("FUTSAL 27")
+	DirAccess.make_dir_recursive_absolute(map)
+	if g.save_jpg(map.path_join(nama), 0.92) != OK:
+		return "Gambar gagal disimpan ke " + map
+	if DisplayServer.get_name() != "headless":
+		OS.shell_show_in_file_manager(map.path_join(nama))
+	return "Tersimpan di folder Gambar, FUTSAL 27."
+
+## Gambar lama yang sudah dibagikan tidak menumpuk di HP.
+static func _kosongkan(map: String) -> void:
+	DirAccess.make_dir_recursive_absolute(map)
+	for f in DirAccess.get_files_at(map):
+		if f.begins_with("FUTSAL27_"):
+			DirAccess.remove_absolute(map.path_join(f))
+
+## Menu bagikan bawaan Android. Berkasnya dipinjamkan lewat FileProvider yang sudah ada di manifes Godot.
+static func _menu_android(jalur: String, teks: String) -> bool:
+	if not Engine.has_singleton("AndroidRuntime"):
+		return false
+	var layar = Engine.get_singleton("AndroidRuntime").getActivity()
+	var berkas = JavaClassWrapper.wrap("java.io.File").call("File", jalur)
+	var alamat = JavaClassWrapper.wrap("androidx.core.content.FileProvider").call("getUriForFile", layar, PAKET + ".fileprovider", berkas)
+	if alamat == null:
+		return false
+	var Niat = JavaClassWrapper.wrap("android.content.Intent")
+	var niat = Niat.call("Intent", "android.intent.action.SEND")
+	niat.setType("image/jpeg")
+	niat.putExtra("android.intent.extra.STREAM", alamat)
+	niat.putExtra("android.intent.extra.TEXT", teks)
+	niat.addFlags(1)      # penerimanya boleh membaca berkas ini
+	# izin baca ikut lewat ClipData, dan pratinjau gambarnya muncul di menunya
+	niat.setClipData(JavaClassWrapper.wrap("android.content.ClipData").call("newRawUri", "", alamat))
+	var menu = Niat.call("createChooser", niat, "Bagikan")
+	if menu == null:
+		return false
+	menu.addFlags(1)
+	layar.startActivity(menu)
+	return JavaClassWrapper.get_exception() == null

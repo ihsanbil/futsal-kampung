@@ -55,7 +55,7 @@ func _gol(aku) -> void:
 	m.ball.place(Vector3(7.5, 0, -3.0))
 	m._give(aku)
 	m.hud.joy = Vector2(1, 0.1)
-	for i in 70:
+	for i in 90:      # cukup lama supaya rekamannya memuat lebih dari 500 langkah orang
 		await get_tree().physics_frame
 	_t_pindah.append(m.ulangan._jam)
 	for o in m.team_players[1]:      # gawang dikosongkan, yang diuji ulangannya

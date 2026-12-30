@@ -250,6 +250,26 @@ Pemain, asisten pelatih, pelatih, atau pemilik klub, dengan satu dompet dan angk
 - [x] Dipasang di teras rumah, warung, pasar, toko, bengkel, pos ronda, sekolah, balai, musholla, kebun, dan pinggir jalan (`barang.gd`), juga di pinggir lapangan GOR dan arena.
 - [ ] Dicoba di HP RAM 4 GB dan tablet pemilik: lancar dan memorinya cukup.
 
+### Layar obrolan dan jeda Jelajah (30 Des, di cabang kerja)
+
+Pemilik: empat tombol kotak "Sapa, Ajak tanding, Berteman, Tutup" jelek dan terasa AI slop; maunya seperti Genshin Impact, dan ikon wajib dipakai.
+
+- [x] `scripts/obrolan.gd`: nama emas dan ucapan di tengah bawah tanpa kotak, pilihan berupa kapsul berikon di kanan, dunia tetap terlihat penuh. Dipakai semua obrolan: warga, cerita, misi gagal, pemain online.
+- [x] Cerita lurus cukup diketuk di mana saja; "Lewati" kecil di kiri atas. Keyboard: F/Enter, panah atau W/S, angka 1 sampai 9, Tab melewati. Stik: A, dan Y melewati.
+- [x] Tombol mengobrol jadi kapsul bertuliskan nama orangnya. Tujuan misi dan ajakan berwarna emas.
+- [x] `scripts/jeda_jelajah.gd`: layar jeda dengan bahasa gambar yang sama, enam bab sebagai jalan dari atas ke bawah.
+- Pilihan baru wajib diberi ikon di `obrolan.gd` `IKON`; `tests/jelajah.gd` memeriksanya.
+
+### 16 alat 3D usulan pemilik (30 Des, baru ditimbang, belum ada yang dipasang)
+
+- **Cocok, dikerjakan sesudah 1.1.9:** Mesh2Motion (gerakan hewan dan orang, aset CC0, keluar sebagai GLB) untuk kucing, anjing, dan burung di kampung; Blosm (bentuk jalan dan gedung dari peta) sebagai acuan denah satu kota kecil; Material Maker untuk karat, aspal, dan cat motor.
+- **Sudah dipakai sumbernya:** MPFB2 satu keluarga dengan MakeHuman, asal badan semua pemain (CREDITS.md). Blender MCP tidak perlu, Blender sudah dijalankan langsung lewat Python.
+- **Mungkin:** Infinigen untuk tanaman dan batu, tetapi hasilnya sangat berat dan harus diringankan dulu.
+- **Tidak bisa di mesin kerja ini:** TRELLIS.2 (kartu NVIDIA 24 GB) dan Kimodo (sekitar 17 GB). TripoSG, PartCrafter, Dream Textures juga model AI yang butuh kartu grafis; syaratnya belum diperiksa.
+- **Bukan untuk Godot:** Filament, MoonRay, Three Geospatial. Itu mesin gambar lain; idenya (jalan basah, awan, senja) dibuat dengan shader sendiri.
+- **Tidak perlu:** ArmorPaint (dilukis tangan), Humanoit (sudah punya pembuat wajah dan baju).
+- Periksa lisensi tiap aset sebelum dipasang, dan catat di CREDITS.md.
+
 ### Cerita Jelajah Kampung (30 Des, di cabang kerja)
 - [x] 6 bab, 30 misi cerita, 30 lawan (`cerita.gd`, `perjalanan.gd`). Laga ke-n terbuka sesudah cerita ke-n. Bab Kota main di GOR, bab Nasional di arena.
 - [x] Mesin misi (`misi.gd`): temui, tanya, antar berwaktu, pungut, tangkap ayam, balap sepeda, ikuti diam-diam, kejar, kawal, tembak sasaran, juggling, oper, berantem, keliling, adegan dengan pilihan. Gagal mengulang dari langkah itu, bukan dari awal.

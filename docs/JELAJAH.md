@@ -59,6 +59,7 @@ Permintaan pemilik: mulai dari baju paling dasar supaya kemajuannya kelihatan, p
 - Warga, misi, dan ayam tetap milik masing-masing pemain. Misi bareng belum ada.
 - Tanpa akun atau internet, kampungnya jalan sendiri. Bisa dimatikan dari jeda.
 
+- Obrolan (`obrolan.gd`) dan jeda (`jeda_jelajah.gd`) memakai satu bentuk tombol, `Obrolan.Kapsul`: kapsul gelap berikon yang menyala krem saat dipilih. Tidak ada kotak di belakang teks. Tambah pilihan berarti tambah ikonnya di `IKON`, dan masukkan ke `PENTING` kalau memulai sesuatu (ikonnya emas).
 - Papan obrolan, jeda, judul, gelembung ucapan, tombol, dan koin digerakkan pegas; "Kurangi gerak" di Pengaturan mematikannya. Selama roda terbuka `Engine.time_scale` 0,16, dan wajib kembali 1 saat dijeda, diajak bicara, atau pindah ke laga (dijaga `_uji_roda` di `tests/jelajah.gd`).
 
 ## Teknis

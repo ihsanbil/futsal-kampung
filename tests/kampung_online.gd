@@ -32,6 +32,7 @@ func _tahap(n: String) -> void:
 func _ready() -> void:
 	seed(5 + aku)
 	get_viewport().disable_3d = true
+	Settings.kampung_online = true      # tes sebelumnya berakhir dengan mematikannya
 	Data.awal_selesai = true
 	Data.jelajah = {"cerita": 5, "preman": 9}
 	_app = App.new()

@@ -11,6 +11,7 @@ var _rute_ke := Vector2.INF
 var _ulang := 0
 var _tikung := 1
 var _macet := 0
+var _maju := [INF, 0]      # [jarak terdekat ke belokan berikutnya, lama tidak mendekat]
 var _di := Vector3.ZERO
 
 func _ready() -> void:
@@ -295,6 +296,12 @@ func _lari_ke(t: Vector3, lari := true) -> void:
 		_rute = Denah.rute(Vector2(p.x, p.z), _rute_ke)
 	while _rute.size() > 1 and _rute[0].distance_to(Vector2(p.x, p.z)) < 1.6:
 		_rute.remove_at(0)
+		_maju = [INF, 0]
+	var sisa: float = _rute[0].distance_to(Vector2(p.x, p.z)) if _rute.size() > 1 else 0.0
+	_maju = [sisa, 0] if sisa < _maju[0] - 0.3 or _rute.size() < 2 else [_maju[0], _maju[1] + 1]
+	if _maju[1] > 150:      # berputar-putar di pojok rumah: cari jalan lagi dari sini, seperti orang melihat radar
+		_maju = [INF, 0]
+		_rute = Denah.rute(Vector2(p.x, p.z), _rute_ke)
 	if p.distance_to(_di) < 0.012:
 		_macet += 1
 	else:

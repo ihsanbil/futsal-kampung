@@ -124,6 +124,15 @@ func _kirim_tuts(b: int, tekan: bool) -> void:
 	e.pressed = tekan
 	j.hud._input(e)
 
+## Lewat jalur masukan yang sebenarnya, jadi layar paling atas menerimanya lebih dulu.
+func _ketuk_tuts(b: int) -> void:
+	for tekan in [true, false]:
+		var e := InputEventKey.new()
+		e.physical_keycode = b
+		e.keycode = b
+		e.pressed = tekan
+		get_viewport().push_input(e)
+
 func _kirim_klik(b: int, tekan: bool) -> void:
 	var e := InputEventMouseButton.new()
 	e.button_index = b
@@ -187,7 +196,7 @@ func _uji_tombol() -> void:
 	_kirim_tuts(KEY_F, true)
 	_kirim_tuts(KEY_F, false)
 	_cek(j.ngobrol != null, "tuts F: ngobrol")
-	j.selesai_bicara()
+	await _uji_obrolan(w)
 	await _tunggu(10)
 	# letak tombol layar
 	var laga_dulu: Dictionary = Settings.letak.duplicate()
@@ -219,6 +228,35 @@ func _uji_tombol() -> void:
 	j.toggle_pause()
 	_cek(not get_tree().paused, "lanjut bermain")
 	await _tunggu(5)
+
+## Layar obrolan: tiap pilihan berikon, bisa dipilih dengan tuts dan ketukan, dan cerita lurus cukup diketuk di mana saja.
+func _uji_obrolan(w) -> void:
+	var o = j.hud._papan
+	_cek(j.hud.mengobrol() and o._tombol.size() == j.pilihan.size() and not o.lurus, "pilihannya tampil semua")
+	for x in j.pilihan:
+		_cek(o.IKON.has(x[1]), "pilihan \"%s\" punya ikon" % x[0])
+	_cek(o.mengetik() and not o._tombol[0].visible, "pilihan menunggu ucapannya selesai")
+	_ketuk_tuts(KEY_F)
+	_cek(not o.mengetik() and o._tombol[0].visible, "F menyelesaikan ketikan, pilihannya keluar")
+	await _tunggu(20)
+	var t: Button = o._tombol[o._tombol.size() - 1]
+	_cek(Rect2(Vector2.ZERO, o.size).encloses(t.get_global_rect()), "pilihan tidak keluar layar")
+	_ketuk_tuts(KEY_UP)
+	_cek(o._sorot == o._tombol.size() - 1, "panah atas: pilihan terakhir")
+	_ketuk_tuts(KEY_ENTER)
+	_cek(j.ngobrol == null and not j.hud.mengobrol(), "Enter di pilihan terakhir: selesai mengobrol")
+	var beres := [false]
+	j.obrolkan([["Bu Tini", "Satu."], ["Bu Tini", "Dua."]], w, func() -> void: beres[0] = true)
+	for k in 2:
+		o = j.hud._papan
+		_cek(o.lurus and o._tombol.is_empty(), "cerita lurus tanpa tombol")
+		o._maju()
+		_cek(not o.mengetik() and j.hud._papan == o, "ketukan pertama melengkapi teks")
+		await _tunggu(12)
+		o._maju()
+	_cek(beres[0] and not j.hud.mengobrol(), "ketukan berikutnya melanjutkan sampai habis")
+	if j.ngobrol != null:
+		j.selesai_bicara()
 
 ## Sepeda di dekat rumah: naik, mengayuh lewat Gang 27, membunyikan bel, menabrak tembok tidak tembus, lalu turun.
 func _uji_sepeda() -> void:

@@ -200,7 +200,7 @@ func _pilih(isi: Array) -> Control:
 
 func _gambar() -> void:
 	var f := get_viewport().gui_get_focus_owner()
-	if not (aktif or papan) or f == null or not f.is_in_group(GRUP) or not f.is_visible_in_tree():
+	if not (aktif or papan) or f == null or not f.is_in_group(GRUP) or not f.is_visible_in_tree() or f.has_meta("bingkai_sendiri"):
 		return
 	var sb := StyleBoxFlat.new()
 	sb.draw_center = false

@@ -905,7 +905,7 @@ func bicara_dengan(p) -> void:
 		_ucap(p.jawab(), _pilihan_biasa(p))
 
 func _pilihan_biasa(p) -> Array:
-	var o := [["Lanjut", "lanjut"]]
+	var o := [["Ngobrol lagi", "lanjut"]]
 	if p.ujian != "":
 		o.append(["Ujian lagi", "ujian"])
 	if p.nama == "Bu Ratna" and int(Data.jelajah.get("es", 0)) < 9:
@@ -1520,10 +1520,10 @@ func _kamera(dt: float) -> void:
 		ke.y += 0.15
 	var putar := _putar
 	if ngobrol != null:
-		# dari balik bahu: keduanya terlihat
+		# dari balik bahu: pemain di kiri, lawan bicaranya di tengah, sebelah kanan kosong untuk pilihannya
 		var g: Vector3 = ngobrol.global_position - p
-		putar = atan2(-g.x, -g.z) - 0.55
-		ke = p + Vector3(g.x, 0, g.z) * 0.55 + Vector3(0, 1.38 if ngobrol.ukuran > 0.9 else 1.12, 0)
+		putar = atan2(-g.x, -g.z) + 0.55
+		ke = p + Vector3(g.x, 0, g.z) * 0.62 + Vector3(cos(putar), 0, -sin(putar)) * 0.28 + Vector3(0, 1.38 if ngobrol.ukuran > 0.9 else 1.12, 0)
 		jauh = 2.9
 		_putar = lerp_angle(_putar, putar, 1.0 - exp(-dt * 4.0))
 		_angguk = lerpf(_angguk, 0.06, 1.0 - exp(-dt * 4.0))

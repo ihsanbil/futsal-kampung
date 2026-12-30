@@ -296,18 +296,18 @@ func menawar() -> bool:
 	return _nanti.has("tampil")
 
 func bicara(p) -> void:
-	game.hud.dialog(p.nama, "Pemain online. Mau apa?", game.pilihan)
+	game.hud.dialog(p.nama, "Lagi keliling kampung juga.", game.pilihan)
 
 func pilihan(sapa := false) -> Array:
 	if sapa:
 		return [[UCAP[0], "ol_ucap0"], [UCAP[1], "ol_ucap1"], [UCAP[2], "ol_ucap2"], [UCAP[5], "ol_ucap5"], ["Kembali", "ol_kembali"]]
-	return [["Sapa", "ol_sapa"], ["Ajak tanding", "ol_tanding"], ["Berteman", "ol_teman"], ["Tutup", "tutup"]]
+	return [["Sapa", "ol_sapa"], ["Ajak tanding", "ol_tanding"], ["Jadi teman", "ol_teman"], ["Sampai nanti", "tutup"]]
 
 func pilih(perintah: String, p) -> void:
 	match perintah:
 		"ol_sapa", "ol_kembali":
 			game.pilihan = pilihan(perintah == "ol_sapa")
-			game.hud.dialog(p.nama, "Bilang apa?" if perintah == "ol_sapa" else "Pemain online. Mau apa?", game.pilihan)
+			game.hud.dialog(p.nama, "Mau bilang apa?" if perintah == "ol_sapa" else "Lagi keliling kampung juga.", game.pilihan)
 		"ol_tanding":
 			game.selesai_bicara()
 			_ajak(p)

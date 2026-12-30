@@ -40,6 +40,7 @@ static var _ba0 := PackedVector4Array()
 var f := 0.0                               # bingkai yang sedang tampil
 var rasio := 1.0                           # cepatnya diputar
 var segar := true                          # baru datang dari gerak lain: letak kaki lama tidak dihitung
+var sigap := 6.0                           # secepat apa badan mengejar kecepatan yang dituju, per detik
 var hemat := false                         # jauh atau di luar layar: mencari lebih jarang
 var _fase_tuju := -1.0                      # pindah berikutnya harus di fase langkah ini
 var _tunggu := 0.0
@@ -195,8 +196,8 @@ func _cari(v: Vector2, niat: Vector2, yaw: float, putar: float, paksa: bool, sia
 	var h := PackedVector3Array()
 	for d in JARAK:
 		var t: float = d / r
-		var l := exp(-6.0 * t)
-		var p := niat * t + (v - niat) * (1.0 - l) / 6.0
+		var l := exp(-sigap * t)
+		var p := niat * t + (v - niat) * (1.0 - l) / sigap
 		h.append(Vector3(p.x, p.y, yaw * (1.0 - exp(-7.0 * t))))
 	var q0: Vector4 = Vector4(h[1].x, h[1].y, h[2].x, h[2].y) * BOBOT[0]
 	var q1: Vector4 = Vector4(v.x / r, v.y / r, h[1].z, h[2].z) * BOBOT[1]

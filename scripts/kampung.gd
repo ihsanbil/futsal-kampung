@@ -32,7 +32,8 @@ static func bangun(parent: Node3D, malam := false) -> Node3D:
 	var lampu: Tukang = nyala if malam else null
 	_jalan(petak)
 	_pinggir_lapangan(dinding)
-	_gapura(akar, petak[0], dinding)
+	_gapura(akar, petak[0], dinding, PINTU)
+	_gapura(akar, petak[0], dinding, -PINTU)
 	# sisi utara gang menghadap ke selatan, sisi selatan sebaliknya
 	for it in [[-40.4, 6.8, 1.0, 1, 0, 0], [-48.6, 7.4, 1.0, 3, 2, 1], [-61.2, 7.0, 1.0, 4, 1, 2], [-41.4, 7.6, -1.0, 2, 3, 0], [-50.6, 7.0, -1.0, 0, 1, 1], [-59.4, 7.6, -1.0, 5, 0, 2]]:
 		var t: Tukang = petak[_petak(it[0])]
@@ -44,7 +45,6 @@ static func bangun(parent: Node3D, malam := false) -> Node3D:
 		_padat(dinding, Vector3(it[1], 3.0, 5.4), Vector3(it[0], 1.5, z))
 	_isi_gang(akar, petak, dinding)
 	_rumahmu(akar, dinding, lampu)
-	_latar(petak, akar)
 	Lapangan._jadi_daun(akar, Lapangan._daun, Lapangan.G_DAUN)
 	Lapangan._jadi_daun(akar, Lapangan._pelepah, Lapangan.G_PELEPAH)
 	for t in petak:
@@ -99,30 +99,28 @@ static func _pinggir_lapangan(d: Node3D) -> void:
 	var lx := 24.4
 	for s in [-1.0, 1.0]:
 		_padat(d, Vector3(lx * 2.0, 1.2, 0.2), Vector3(0, 0.6, s * 12.5))
-	_padat(d, Vector3(0.2, 1.2, 25.0), Vector3(lx, 0.6, 0))
-	_padat(d, Vector3(0.2, 1.2, 17.4), Vector3(-lx, 0.6, -3.7))
-	_padat(d, Vector3(0.2, 1.2, 3.6), Vector3(-lx, 0.6, 10.8))
 	for s in [-1.0, 1.0]:
+		_padat(d, Vector3(0.2, 1.2, 17.4), Vector3(s * lx, 0.6, -3.7))
+		_padat(d, Vector3(0.2, 1.2, 3.6), Vector3(s * lx, 0.6, 10.8))
 		_padat(d, Vector3(0.12, 3.5, 12.0), Vector3(s * 23.75, 1.75, 0))
 		_padat(d, Vector3(1.1, 2.0, 3.2), Vector3(s * 20.6, 1.0, 0), 0.0, false)
-	# rumah di belakang gawang
-	_padat(d, Vector3(5.4, 3.0, 7.0), Vector3(-33.0, 1.5, -0.5))
-	_padat(d, Vector3(5.4, 3.0, 7.0), Vector3(-33.0, 1.5, 13.2))
-	# sela antara lapangan dan gang
-	_padat(d, Vector3(8.0, 1.2, 0.3), Vector3(-28.0, 0.6, 4.0))
-	_padat(d, Vector3(8.0, 1.2, 0.3), Vector3(-28.0, 0.6, 10.1))
+		# rumah di belakang gawang, dan sela antara lapangan dan gang
+		_padat(d, Vector3(5.4, 3.0, 7.0), Vector3(s * 33.0, 1.5, -0.5))
+		_padat(d, Vector3(5.4, 3.0, 7.0), Vector3(s * 33.0, 1.5, 13.2))
+		_padat(d, Vector3(8.0, 1.2, 0.3), Vector3(s * 28.0, 0.6, 4.0))
+		_padat(d, Vector3(8.0, 1.2, 0.3), Vector3(s * 28.0, 0.6, 10.1))
 
-static func _gapura(akar: Node3D, tk: Tukang, d: Node3D) -> void:
+static func _gapura(akar: Node3D, tk: Tukang, d: Node3D, x: float) -> void:
 	for s in [-1.0, 1.0]:
-		var p := Vector3(PINTU, 0, TENGAH + s * 2.15)
+		var p := Vector3(x, 0, TENGAH + s * 2.15)
 		tk.kotak(Vector3(0.42, 2.9, 0.42), p + Vector3(0, 1.45, 0), Color("e8e2d2"))
 		tk.kotak(Vector3(0.5, 0.5, 0.5), p + Vector3(0, 0.25, 0), Color("9c2f27"))
 		tk.kotak(Vector3(0.52, 0.12, 0.52), p + Vector3(0, 2.92, 0), Color("9c2f27"))
 		_padat(d, Vector3(0.5, 3.0, 0.5), p + Vector3(0, 1.5, 0))
-	tk.kotak(Vector3(0.16, 0.72, 4.7), Vector3(PINTU, 3.3, TENGAH), Color("9c2f27"), Basis.IDENTITY, 0.92)
-	tk.kotak(Vector3(0.2, 0.07, 4.9), Vector3(PINTU, 3.7, TENGAH), Color("e8e2d2"), Basis.IDENTITY, 1.0)
+	tk.kotak(Vector3(0.16, 0.72, 4.7), Vector3(x, 3.3, TENGAH), Color("9c2f27"), Basis.IDENTITY, 0.92)
+	tk.kotak(Vector3(0.2, 0.07, 4.9), Vector3(x, 3.7, TENGAH), Color("e8e2d2"), Basis.IDENTITY, 1.0)
 	for s in [-1.0, 1.0]:
-		Lapangan.tulis(akar, "LAPANGAN GANG", Vector3(PINTU + s * 0.09, 3.3, TENGAH), 0.42, Color("fff4dc"), Color(0, 0, 0, 0), s * PI * 0.5)
+		Lapangan.tulis(akar, "LAPANGAN GANG", Vector3(x + s * 0.09, 3.3, TENGAH), 0.42, Color("fff4dc"), Color(0, 0, 0, 0), s * PI * 0.5)
 
 static func _isi_gang(akar: Node3D, petak: Array, d: Node3D) -> void:
 	var tk: Tukang = petak[0]
@@ -132,16 +130,13 @@ static func _isi_gang(akar: Node3D, petak: Array, d: Node3D) -> void:
 	Lapangan.tulis(akar, "FUTSAL 27", Vector3(-33.0, 1.7, 3.06), 0.92, Color("ffd23a"), Color("14181f"))
 	Lapangan.tulis(akar, "DARI GANG KE ARENA", Vector3(-33.0, 0.62, 3.06), 0.34, Color("fff4dc"))
 	# pagar di sela rumah
-	for it in [[-36.2, 0.9, 4.2], [-44.5, 1.0, 3.2], [-52.9, 1.1, 3.2], [-57.2, 1.1, 3.2], [-36.6, 1.2, 10.6], [-46.2, 2.0, 10.6], [-55.0, 1.5, 10.6]]:
+	for it in [[-36.2, 0.9, 4.2], [-44.5, 1.0, 3.2], [-52.7, 0.7, 3.2], [-57.2, 1.1, 3.2], [-36.6, 1.2, 10.6], [-55.0, 1.5, 10.6]]:
 		var t: Tukang = petak[_petak(it[0])]
 		t.kotak(Vector3(it[1], 1.5, 0.14), Vector3(it[0], 0.75, it[2]), Color("c2b8a2"))
 		t.benda(Lapangan.SEMEN, Vector3(it[1] + 0.04, 0.08, 0.22), Vector3(it[0], 1.53, it[2]), Color("8d877b"))
 		_padat(d, Vector3(it[1] + 0.3, 1.6, 0.2), Vector3(it[0], 0.8, it[2]))
-	_padat(d, Vector3(3.0, 1.4, 0.2), Vector3(-55.0, 0.7, 1.6))      # belakang jemuran
 	_padat(d, Vector3(3.2, 1.4, 0.2), Vector3(-65.4, 0.7, 3.4))
 	_padat(d, Vector3(3.4, 1.4, 0.2), Vector3(-65.0, 0.7, 10.7))
-	# jemuran di halaman samping
-	Lapangan._jemuran(petak[1], Vector3(-56.4, 0, 2.6), 2.9, 5)
 	# tiang listrik dan kabelnya
 	var pucuk := []
 	for it in [[-37.2, 4.35], [-53.0, 4.35], [-64.6, 9.75]]:
@@ -192,16 +187,12 @@ static func _isi_gang(akar: Node3D, petak: Array, d: Node3D) -> void:
 			tb.tabung(b + Vector3(x, 0, z), b + Vector3(x, 0.45, z), 0.04, 0.04, Color("94784a"), 7)
 	_padat(d, Vector3(1.9, 0.6, 0.8), b + Vector3(0, 0.3, 0))
 	# pohon dan pisang di sela rumah
-	Lapangan._pisang(petak[1], Vector3(-55.8, 0, 0.6), 2.6, 3)
-	Lapangan._pisang(petak[1], Vector3(-46.2, 0, 12.6), 2.7, 8)
-	Lapangan._kelapa(petak[1], Vector3(-54.2, 0, -3.6), 8.6, 0.9)
 	Lapangan._kelapa(petak[2], Vector3(-55.4, 0, 14.6), 8.0, -0.8)
-	Lapangan._pohon(petak[0], Vector3(-37.0, 0, -4.2), 1.1)
-	Lapangan._pohon(petak[2], Vector3(-65.4, 0, 14.4), 1.2)
 
 ## Rumah yang dilihat dari dekat: cat dua warna, daun pintu berpanel, jendela berteralis dan bertirai, meteran listrik, sandal di depan pintu.
 ## Yang di field.gd dibuat untuk dilihat dari lapangan; ini untuk yang lewat di depannya.
-static func _rumah(tk: Tukang, p: Vector3, w: float, h: float, dalam: float, hadap: float, cat: int, genteng: Color, kusen: Color, nyala: Tukang = null) -> void:
+static func _rumah(tk: Tukang, p: Vector3, w: float, h: float, dalam: float, hadap: float, cat: int, genteng: Color, kusen: Color, nyala: Tukang = null, rinci: Tukang = null) -> void:
+	var tr: Tukang = rinci if rinci != null else tk
 	var tembok: Color = TEMBOK[cat]
 	var bawah: Color = BAWAH[cat]
 	var f := p.z + hadap * dalam * 0.5
@@ -223,12 +214,12 @@ static func _rumah(tk: Tukang, p: Vector3, w: float, h: float, dalam: float, had
 	tk.benda(Lapangan.KAYU, Vector3(0.9, 2.02, 0.05), di.call(pu, 1.12, 0.04), daun, Basis.IDENTITY, 0.9)
 	for s in [-1.0, 1.0]:
 		for y in [0.55, 1.12]:      # panel daun pintu
-			tk.benda(Lapangan.KAYU, Vector3(0.3, 0.42, 0.02), di.call(pu + s * 0.2, y, 0.066), daun.darkened(0.22))
-			tk.benda(Lapangan.KAYU, Vector3(0.24, 0.36, 0.02), di.call(pu + s * 0.2, y, 0.074), daun.lightened(0.06))
+			tr.benda(Lapangan.KAYU, Vector3(0.3, 0.42, 0.02), di.call(pu + s * 0.2, y, 0.066), daun.darkened(0.22))
+			tr.benda(Lapangan.KAYU, Vector3(0.24, 0.36, 0.02), di.call(pu + s * 0.2, y, 0.074), daun.lightened(0.06))
 		for i in 6:      # jalusi di atasnya
-			tk.benda(Lapangan.KAYU, Vector3(0.3, 0.035, 0.03), di.call(pu + s * 0.2, 1.5 + i * 0.075, 0.07), daun.lightened(0.08) if i % 2 == 0 else daun.darkened(0.3))
-	tk.benda(Lapangan.BESI, Vector3(0.03, 0.16, 0.03), di.call(pu + 0.36, 1.06, 0.085), Color("c9c4b4"))
-	_lubang_angin(tk, di, pu, h)
+			tr.benda(Lapangan.KAYU, Vector3(0.3, 0.035, 0.03), di.call(pu + s * 0.2, 1.5 + i * 0.075, 0.07), daun.lightened(0.08) if i % 2 == 0 else daun.darkened(0.3))
+	tr.benda(Lapangan.BESI, Vector3(0.03, 0.16, 0.03), di.call(pu + 0.36, 1.06, 0.085), Color("c9c4b4"))
+	_lubang_angin(tr, di, pu, h)
 	# jendela
 	var tirai: Color = TIRAI[(cat * 5 + 1) % TIRAI.size()]
 	for dx in [-0.36, 0.24]:
@@ -242,14 +233,14 @@ static func _rumah(tk: Tukang, p: Vector3, w: float, h: float, dalam: float, had
 			tk.benda(Lapangan.KAYU, Vector3(0.08, 1.14, 0.12), di.call(u + s * 0.56, 1.6, 0.04), kusen)
 			tk.benda(Lapangan.KAYU, Vector3(1.2, 0.08, 0.12), di.call(u, 1.6 + s * 0.53, 0.04), kusen)
 			for i in 5:      # lipatan tirai
-				tk.kotak(Vector3(0.062, 0.95, 0.02 + 0.012 * (i % 2)), di.call(u + s * (0.49 - i * 0.06), 1.6, 0.032), tirai if i % 2 == 0 else tirai.darkened(0.16), Basis.IDENTITY, 0.85)
+				tr.kotak(Vector3(0.062, 0.95, 0.02 + 0.012 * (i % 2)), di.call(u + s * (0.49 - i * 0.06), 1.6, 0.032), tirai if i % 2 == 0 else tirai.darkened(0.16), Basis.IDENTITY, 0.85)
 		tk.benda(Lapangan.KAYU, Vector3(0.05, 1.0, 0.07), di.call(u, 1.6, 0.04), kusen)
 		for i in 7:      # teralis
-			tk.benda(Lapangan.BESI, Vector3(0.014, 1.0, 0.014), di.call(u - 0.45 + i * 0.15, 1.6, 0.085), Color("dedad0"))
+			tr.benda(Lapangan.BESI, Vector3(0.014, 1.0, 0.014), di.call(u - 0.45 + i * 0.15, 1.6, 0.085), Color("dedad0"))
 		for y in [1.32, 1.88]:
-			tk.benda(Lapangan.BESI, Vector3(1.06, 0.014, 0.014), di.call(u, y, 0.095), Color("dedad0"))
-		tk.benda(Lapangan.SEMEN, Vector3(1.36, 0.06, 0.2), di.call(u, 1.03, 0.09), Color("d8d1c2"))
-		_lubang_angin(tk, di, u, h)
+			tr.benda(Lapangan.BESI, Vector3(1.06, 0.014, 0.014), di.call(u, y, 0.095), Color("dedad0"))
+		tr.benda(Lapangan.SEMEN, Vector3(1.36, 0.06, 0.2), di.call(u, 1.03, 0.09), Color("d8d1c2"))
+		_lubang_angin(tr, di, u, h)
 	# teras: atap kecil, balok, dan tiang berkaki
 	var seng: Color = [Color("8a5a48"), Color("7f8fa0"), Color("4f7a62")][cat % 3]
 	tk.benda(Lapangan.SENG, Vector3(w * 0.92, 0.05, 1.45), di.call(0.0, 2.52, 0.66), seng, Basis(Vector3.RIGHT, hadap * 0.2))
@@ -258,38 +249,38 @@ static func _rumah(tk: Tukang, p: Vector3, w: float, h: float, dalam: float, had
 		tk.kotak(Vector3(0.15, 2.3, 0.15), di.call(s * w * 0.42, 1.15, 1.12), Color("efe8d8"), Basis.IDENTITY, 0.85)
 		tk.kotak(Vector3(0.24, 0.62, 0.24), di.call(s * w * 0.42, 0.31, 1.12), bawah, Basis.IDENTITY, 0.8)
 		tk.benda(Lapangan.SEMEN, Vector3(0.28, 0.05, 0.28), di.call(s * w * 0.42, 0.64, 1.12), Color("d8d1c2"))
-	tk.tabung(di.call(0.35, 2.52, 0.6), di.call(0.35, 2.3, 0.6), 0.012, 0.012, Color("2a2a2a"), 5)
-	(nyala if nyala != null else tk).bola(di.call(0.35, 2.25, 0.6), Vector3(0.055, 0.07, 0.055), Color("ffe9b8"), 8, 6)
+	tr.tabung(di.call(0.35, 2.52, 0.6), di.call(0.35, 2.3, 0.6), 0.012, 0.012, Color("2a2a2a"), 5)
+	(nyala if nyala != null else tr).bola(di.call(0.35, 2.25, 0.6), Vector3(0.055, 0.07, 0.055), Color("ffe9b8"), 8, 6)
 	# meteran listrik dan pipanya, papan nomor
-	tk.benda(Lapangan.BESI, Vector3(0.2, 0.3, 0.1), di.call(pu - 0.8, 1.8, 0.05), Color("d6d8d4"))
-	tk.benda(Lapangan.BESI, Vector3(0.13, 0.09, 0.02), di.call(pu - 0.8, 1.86, 0.105), Color("23282b"))
-	tk.tabung(di.call(pu - 0.8, 1.95, 0.04), di.call(pu - 0.8, h - 0.1, 0.04), 0.014, 0.014, Color("c9c9c4"), 6)
-	tk.benda(Lapangan.BESI, Vector3(0.24, 0.15, 0.012), di.call(pu + 0.76, 1.95, 0.012), Color("1f4f8f"))
-	tk.benda(Lapangan.BESI, Vector3(0.12, 0.07, 0.012), di.call(pu + 0.76, 1.95, 0.02), Color("f0f0ea"))
+	tr.benda(Lapangan.BESI, Vector3(0.2, 0.3, 0.1), di.call(pu - 0.8, 1.8, 0.05), Color("d6d8d4"))
+	tr.benda(Lapangan.BESI, Vector3(0.13, 0.09, 0.02), di.call(pu - 0.8, 1.86, 0.105), Color("23282b"))
+	tr.tabung(di.call(pu - 0.8, 1.95, 0.04), di.call(pu - 0.8, h - 0.1, 0.04), 0.014, 0.014, Color("c9c9c4"), 6)
+	tr.benda(Lapangan.BESI, Vector3(0.24, 0.15, 0.012), di.call(pu + 0.76, 1.95, 0.012), Color("1f4f8f"))
+	tr.benda(Lapangan.BESI, Vector3(0.12, 0.07, 0.012), di.call(pu + 0.76, 1.95, 0.02), Color("f0f0ea"))
 	# keset, sandal, sapu
-	tk.kotak(Vector3(0.72, 0.02, 0.42), di.call(pu, 0.115, 0.36), Color("7d2f2c"), Basis.IDENTITY, 0.9)
+	tr.kotak(Vector3(0.72, 0.02, 0.42), di.call(pu, 0.115, 0.36), Color("7d2f2c"), Basis.IDENTITY, 0.9)
 	for i in 2 + cat % 2:
 		var wn: Color = [Color("2f6fb8"), Color("c23a34"), Color("3b3b3f")][(cat + i) % 3]
 		for s in [-1.0, 1.0]:
 			var a: Vector3 = di.call(pu + 0.55 + i * 0.27 + s * 0.055, 0.115, 0.42 + 0.05 * (i % 2))
-			tk.kotak(Vector3(0.085, 0.022, 0.24), a, wn, Basis(Vector3.UP, 0.12 * s + 0.2 * i), 0.9)
-			tk.kotak(Vector3(0.07, 0.02, 0.03), a + Vector3(0, 0.03, hadap * 0.04), wn.darkened(0.4), Basis.IDENTITY, 1.0)
+			tr.kotak(Vector3(0.085, 0.022, 0.24), a, wn, Basis(Vector3.UP, 0.12 * s + 0.2 * i), 0.9)
+			tr.kotak(Vector3(0.07, 0.02, 0.03), a + Vector3(0, 0.03, hadap * 0.04), wn.darkened(0.4), Basis.IDENTITY, 1.0)
 	if cat % 2 == 0:
-		tk.tabung(di.call(pu - 0.72, 0.4, 0.22), di.call(pu - 0.78, 1.42, 0.06), 0.012, 0.012, Color("c8a35c"), 6)
-		tk.tabung(di.call(pu - 0.70, 0.12, 0.26), di.call(pu - 0.72, 0.42, 0.21), 0.11, 0.03, Color("a9793a"), 9)
+		tr.tabung(di.call(pu - 0.72, 0.4, 0.22), di.call(pu - 0.78, 1.42, 0.06), 0.012, 0.012, Color("c8a35c"), 6)
+		tr.tabung(di.call(pu - 0.70, 0.12, 0.26), di.call(pu - 0.72, 0.42, 0.21), 0.11, 0.03, Color("a9793a"), 9)
 	else:
-		_sangkar(tk, di.call(w * 0.34, 1.98, 0.85))
+		_sangkar(tr, di.call(w * 0.34, 1.98, 0.85))
 	# galon air dan ember
-	tk.tabung(di.call(w * 0.42, 0.1, 0.4), di.call(w * 0.42, 0.44, 0.4), 0.135, 0.135, Color("6fa9d8"), 12)
-	tk.tabung(di.call(w * 0.42, 0.44, 0.4), di.call(w * 0.42, 0.52, 0.4), 0.12, 0.04, Color("6fa9d8"), 12)
+	tr.tabung(di.call(w * 0.42, 0.1, 0.4), di.call(w * 0.42, 0.44, 0.4), 0.135, 0.135, Color("6fa9d8"), 12)
+	tr.tabung(di.call(w * 0.42, 0.44, 0.4), di.call(w * 0.42, 0.52, 0.4), 0.12, 0.04, Color("6fa9d8"), 12)
 	# antena di atap
 	if cat % 3 != 1:
 		var a := Vector3(p.x + w * 0.22, h + 1.1, p.z)
-		tk.tabung(a, a + Vector3(0, 1.9, 0), 0.02, 0.016, Color("a9adad"), 6)
-		tk.tabung(a + Vector3(-0.6, 1.8, 0), a + Vector3(0.6, 1.8, 0), 0.01, 0.01, Color("b6baba"), 5)
+		tr.tabung(a, a + Vector3(0, 1.9, 0), 0.02, 0.016, Color("a9adad"), 6)
+		tr.tabung(a + Vector3(-0.6, 1.8, 0), a + Vector3(0.6, 1.8, 0), 0.01, 0.01, Color("b6baba"), 5)
 		for i in 7:
 			var b := a + Vector3(-0.54 + i * 0.18, 1.8, 0)
-			tk.tabung(b - Vector3(0, 0, 0.36 - i * 0.03), b + Vector3(0, 0, 0.36 - i * 0.03), 0.006, 0.006, Color("b6baba"), 4)
+			tr.tabung(b - Vector3(0, 0, 0.36 - i * 0.03), b + Vector3(0, 0, 0.36 - i * 0.03), 0.006, 0.006, Color("b6baba"), 4)
 
 ## Tiga lubang angin berbentuk silang di atas pintu dan jendela.
 static func _lubang_angin(tk: Tukang, di: Callable, u: float, h: float) -> void:
@@ -351,26 +342,3 @@ static func _rumahmu(akar: Node3D, d: Node3D, lampu: Tukang) -> void:
 	tk.benda(Lapangan.KAYU, Vector3(1.3, 0.34, 0.05), Vector3(-0.2, 2.42, 3.12), Color("2f5a4a"))
 	Lapangan.tulis(n, "NO. 27", Vector3(-0.2, 2.42, 3.16), 0.2, Color("fff4dc"))
 	Lapangan._membayang(tk.jadi(n))
-
-## Atap dan pohon di balik rumah, supaya kampungnya terasa berlanjut.
-static func _latar(petak: Array, akar: Node3D) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 33
-	var tk := Tukang.new()
-	for z in [-9.0, 22.6]:
-		var x := -40.0
-		while x > -84.0:
-			var w := rng.randf_range(7.0, 9.5)
-			var zz: float = z + rng.randf_range(-1.0, 1.0)
-			tk.kotak(Vector3(w - 0.8, 3.3, 5.6), Vector3(x - w * 0.5, 1.65, zz), (TEMBOK[rng.randi_range(0, 5)] as Color).darkened(0.1))
-			tk.atap(Vector3(x - w * 0.5, 3.3, zz), w + 0.3, 7.2, 2.0, (GENTENG[rng.randi_range(0, 3)] as Color).darkened(0.06))
-			x -= w
-	for i in 5:
-		var zz := -12.0 + i * 9.0
-		tk.kotak(Vector3(5.6, 3.4, 7.8), Vector3(-84.0, 1.7, zz), (TEMBOK[i % 6] as Color).darkened(0.1))
-		tk.atap(Vector3(-84.0, 3.4, zz), 6.6, 9.4, 2.2, GENTENG[i % 4])
-	for i in 9:
-		Lapangan._pohon(tk, Vector3(-46.0 - i * 6.0 + rng.randf_range(-1.5, 1.5), 0, -17.0 if i % 2 == 0 else 30.0), 1.5 + 0.25 * (i % 3))
-	for it in [[-78.0, 1.0, 9.0], [-78.6, 14.0, 8.4], [-68.0, 20.0, 8.8], [-70.0, -5.0, 9.2]]:
-		Lapangan._kelapa(tk, Vector3(it[0], 0, it[1]), it[2], 0.8)
-	Lapangan._membayang(tk.jadi(akar))

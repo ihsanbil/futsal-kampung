@@ -48,6 +48,58 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 			_line(ci, c, s, [Vector2(-0.2, 0.1), Vector2(0.2, 0.1), Vector2(0.2, 0.32), Vector2(-0.2, 0.32), Vector2(-0.2, 0.1)], Color(0, 0, 0, 0.55), 0.05)
 		"g_lambai", "g_joget", "g_samba", "g_salto", "g_bangga", "g_tinju", "g_juggling":
 			_orang(ci, kind, c, s, col)
+		"peta":
+			_poly(ci, c, s, [Vector2(-0.44, -0.24), Vector2(-0.17, -0.38), Vector2(-0.17, 0.26), Vector2(-0.44, 0.4)], col)
+			_poly(ci, c, s, [Vector2(-0.11, -0.38), Vector2(0.12, -0.26), Vector2(0.12, 0.38), Vector2(-0.11, 0.26)], Color(col, col.a * 0.72))
+			_poly(ci, c, s, [Vector2(0.18, -0.26), Vector2(0.44, -0.4), Vector2(0.44, 0.24), Vector2(0.18, 0.38)], col)
+		"sepeda":
+			for x in [-0.27, 0.27]:
+				ci.draw_arc(c + Vector2(x, 0.16) * s, 0.19 * s, 0, TAU, 20, col, 0.065 * s, true)
+			_line(ci, c, s, [Vector2(-0.27, 0.16), Vector2(-0.13, -0.16), Vector2(0.17, -0.16), Vector2(-0.02, 0.16), Vector2(-0.27, 0.16)], col, 0.06)
+			_line(ci, c, s, [Vector2(-0.02, 0.16), Vector2(-0.16, -0.26)], col, 0.06)
+			_line(ci, c, s, [Vector2(0.27, 0.16), Vector2(0.14, -0.3), Vector2(0.28, -0.32)], col, 0.06)
+			_line(ci, c, s, [Vector2(-0.26, -0.27), Vector2(-0.07, -0.27)], col, 0.08)
+		"belanja":
+			_poly(ci, c, s, [Vector2(-0.4, -0.12), Vector2(0.4, -0.12), Vector2(0.28, 0.4), Vector2(-0.28, 0.4)], col)
+			ci.draw_arc(c + Vector2(0, -0.12) * s, 0.24 * s, PI, TAU, 16, col, 0.075 * s, true)
+			for x in [-0.14, 0.0, 0.14]:
+				_line(ci, c, s, [Vector2(x, 0.0), Vector2(x * 0.85, 0.28)], Color(0, 0, 0, 0.5), 0.05)
+		"buku":
+			_poly(ci, c, s, [Vector2(-0.44, -0.28), Vector2(-0.03, -0.18), Vector2(-0.03, 0.36), Vector2(-0.44, 0.26)], col)
+			_poly(ci, c, s, [Vector2(0.44, -0.28), Vector2(0.03, -0.18), Vector2(0.03, 0.36), Vector2(0.44, 0.26)], col)
+			for y in [-0.06, 0.08]:
+				_line(ci, c, s, [Vector2(-0.34, y - 0.04), Vector2(-0.13, y + 0.01)], Color(0, 0, 0, 0.5), 0.045)
+				_line(ci, c, s, [Vector2(0.34, y - 0.04), Vector2(0.13, y + 0.01)], Color(0, 0, 0, 0.5), 0.045)
+		"kubah":
+			_poly(ci, c, s, [Vector2(-0.34, 0.42), Vector2(-0.34, 0.08), Vector2(0.34, 0.08), Vector2(0.34, 0.42)], col)
+			_poly(ci, c, s, [Vector2(-0.27, 0.02), Vector2(-0.29, -0.1), Vector2(-0.2, -0.25), Vector2(0.0, -0.4), Vector2(0.2, -0.25), Vector2(0.29, -0.1), Vector2(0.27, 0.02)], col)
+			_poly(ci, c, s, [Vector2(-0.09, 0.42), Vector2(-0.09, 0.24), Vector2(0.0, 0.15), Vector2(0.09, 0.24), Vector2(0.09, 0.42)], Color(0, 0, 0, 0.55))
+		"angkot":
+			_poly(ci, c, s, [Vector2(-0.45, 0.24), Vector2(-0.45, -0.24), Vector2(-0.38, -0.31), Vector2(0.24, -0.31), Vector2(0.45, -0.02), Vector2(0.45, 0.24)], col)
+			for r in [Rect2(-0.36, -0.2, 0.17, 0.18), Rect2(-0.14, -0.2, 0.17, 0.18)]:
+				ci.draw_rect(Rect2(c + r.position * s, r.size * s), Color(0, 0, 0, 0.55))
+			_poly(ci, c, s, [Vector2(0.08, -0.2), Vector2(0.2, -0.2), Vector2(0.33, -0.02), Vector2(0.08, -0.02)], Color(0, 0, 0, 0.55))
+			for x in [-0.24, 0.24]:
+				ci.draw_circle(c + Vector2(x, 0.25) * s, 0.12 * s, Color(0, 0, 0, 0.6), true, -1.0, true)
+				ci.draw_circle(c + Vector2(x, 0.25) * s, 0.085 * s, col, true, -1.0, true)
+		"ayam":
+			_poly(ci, c, s, [Vector2(-0.44, -0.2), Vector2(-0.28, 0.02), Vector2(-0.02, 0.0), Vector2(0.1, -0.3), Vector2(0.27, -0.28), Vector2(0.28, -0.02), Vector2(0.16, 0.24), Vector2(-0.1, 0.3), Vector2(-0.32, 0.18)], col)
+			_poly(ci, c, s, [Vector2(0.27, -0.24), Vector2(0.44, -0.16), Vector2(0.27, -0.12)], col)
+			_poly(ci, c, s, [Vector2(0.08, -0.32), Vector2(0.1, -0.44), Vector2(0.16, -0.36), Vector2(0.21, -0.45), Vector2(0.26, -0.31)], col)
+			for x in [-0.08, 0.06]:
+				_line(ci, c, s, [Vector2(x, 0.26), Vector2(x, 0.44), Vector2(x + 0.08, 0.44)], col, 0.05)
+		"sawah":
+			for x in [-0.28, 0.0, 0.28]:
+				_line(ci, c, s, [Vector2(x, 0.42), Vector2(x, -0.36)], col, 0.05)
+				for y in [-0.26, -0.1, 0.06]:
+					_line(ci, c, s, [Vector2(x - 0.11, y - 0.1), Vector2(x, y + 0.02), Vector2(x + 0.11, y - 0.1)], col, 0.055)
+		"bendera":
+			_line(ci, c, s, [Vector2(-0.24, 0.44), Vector2(-0.24, -0.44)], col, 0.07)
+			_poly(ci, c, s, [Vector2(-0.21, -0.42), Vector2(0.36, -0.24), Vector2(-0.21, -0.02)], col)
+		"kotak_antar":
+			_poly(ci, c, s, [Vector2(-0.38, -0.2), Vector2(0.38, -0.2), Vector2(0.38, 0.36), Vector2(-0.38, 0.36)], col)
+			_poly(ci, c, s, [Vector2(-0.3, -0.38), Vector2(0.3, -0.38), Vector2(0.38, -0.24), Vector2(-0.38, -0.24)], Color(col, col.a * 0.75))
+			ci.draw_rect(Rect2(c + Vector2(-0.07, -0.2) * s, Vector2(0.14, 0.26) * s), Color(0, 0, 0, 0.5))
 		"es":
 			_line(ci, c, s, [Vector2(0.04, -0.12), Vector2(0.16, -0.46), Vector2(0.3, -0.46)], col, 0.06)
 			_poly(ci, c, s, [Vector2(-0.28, -0.22), Vector2(0.28, -0.22), Vector2(0.2, 0.44), Vector2(-0.2, 0.44)], col)

@@ -328,7 +328,7 @@ static func build(root: Node3D, light_quality := 1, venue := "arena", jalan := f
 	arena.name = "Arena"
 	root.add_child(arena)
 	if venue == "gang":
-		_lantai_semen(arena, malam)
+		_lantai_semen(arena, malam, jalan)
 	else:
 		_lantai(arena, venue)
 	var ground := StaticBody3D.new()
@@ -362,7 +362,8 @@ static func _tekstur_bising() -> ImageTexture:
 	return _bising
 
 ## Lantai semen kampung: bagian tengah berpetak satu meter supaya bisa bergelombang, sisanya tanah datar sampai jauh.
-static func _lantai_semen(parent: Node, malam: bool) -> void:
+## jalan: tanahnya terbelah kali di utara (denah.gd).
+static func _lantai_semen(parent: Node, malam: bool, jalan := false) -> void:
 	var m := ShaderMaterial.new()
 	m.shader = SEMEN_LAPANGAN
 	for k in T_SEMEN:
@@ -374,7 +375,12 @@ static func _lantai_semen(parent: Node, malam: bool) -> void:
 		m.set_shader_parameter("genangan", 0.32)
 		m.set_shader_parameter("sorot", 1.0)
 		m.set_shader_parameter("lampu", PackedVector3Array(lampu_malam().map(func(l: Array) -> Vector3: return l[0])))
-	for it in [[Vector2(48, 28), Vector3.ZERO, 48, 28], [Vector2(1000, 486), Vector3(0, 0, -257), 0, 0], [Vector2(1000, 486), Vector3(0, 0, 257), 0, 0], [Vector2(476, 28), Vector3(-262, 0, 0), 0, 0], [Vector2(476, 28), Vector3(262, 0, 0), 0, 0]]:
+	var petak := [[Vector2(48, 28), Vector3.ZERO, 48, 28], [Vector2(1000, 486), Vector3(0, 0, 257), 0, 0], [Vector2(476, 28), Vector3(-262, 0, 0), 0, 0], [Vector2(476, 28), Vector3(262, 0, 0), 0, 0]]
+	if jalan:
+		petak += [[Vector2(1000, 42), Vector3(0, 0, -35), 0, 0], [Vector2(1000, 432), Vector3(0, 0, -284), 0, 0]]
+	else:
+		petak.append([Vector2(1000, 486), Vector3(0, 0, -257), 0, 0])
+	for it in petak:
 		var mi := MeshInstance3D.new()
 		var pm := PlaneMesh.new()
 		pm.size = it[0]
@@ -949,8 +955,8 @@ static func _kampung(parent: Node, q: int, malam := false, jalan := false) -> vo
 		for it in [[-27.0, 7.6, 0], [-17.5, 7.2, 1], [-6.5, 6.2, 2], [18.2, 7.4, 3], [27.5, 7.6, 4]]:
 			var k: int = it[2]
 			_rumah(t, it[0] * -s, s * (HZ + 11.5 + 0.7 * (k % 2)), it[1], 3.0 + 0.2 * (k % 3), 5.4, -s, tembok[(k + (2 if s > 0.0 else 0)) % 6], genteng[k % 4], kusen[k % 4], nyala if malam and s < 0.0 else null)
-		var x := -40.0      # deret belakang: hanya atap yang mengintip
-		while x < 40.0:
+		var x := -40.0      # deret belakang: hanya atap yang mengintip; di Jelajah kampungnya sungguhan (desa.gd)
+		while x < 40.0 and not jalan:
 			var w := rng.randf_range(7.0, 10.0)
 			var z: float = s * (HZ + 20.0 + rng.randf_range(0.0, 3.0))
 			t.kotak(Vector3(w - 0.8, 3.4, 5.6), Vector3(x + w * 0.5, 1.7, z), (tembok[rng.randi_range(0, 5)] as Color).darkened(0.12))
@@ -958,7 +964,7 @@ static func _kampung(parent: Node, q: int, malam := false, jalan := false) -> vo
 			x += w
 		# rumah di belakang gawang
 		for k in 3:
-			var z := 13.2 if jalan and s < 0.0 and k == 2 else -10.0 + k * 9.5
+			var z := 13.2 if jalan and k == 2 else -10.0 + k * 9.5
 			tk.kotak(Vector3(5.4, 3.1, 7.0), Vector3(s * (HX + 13.0), 1.55, z), tembok[(k * 2 + (1 if s > 0 else 0)) % 6])
 			tk.kotak(Vector3(5.5, 0.5, 7.1), Vector3(s * (HX + 13.0), 0.25, z), Color("6d6455"))
 			tk.atap(Vector3(s * (HX + 13.0), 3.05, z), 6.6, 8.6, 1.9, genteng[k % 4])
@@ -986,7 +992,7 @@ static func _kampung(parent: Node, q: int, malam := false, jalan := false) -> vo
 	for i in 3:
 		_motor(tk, Vector3(3.6 + i * 1.05, 0, -(HZ + 5.4)), [Color("a81f24"), Color("202226"), Color("bfc3c6")][i], 1.05)
 	_motor(tk, Vector3(-21.5, 0, -(HZ + 6.2)), Color("2c5a94"), 0.4)
-	_motor(tk, Vector3(HX + 6.6, 0, 7.6), Color("a81f24"), 1.9)
+	_motor(tk, Vector3(HX + 6.6, 0, 11.0 if jalan else 7.6), Color("a81f24"), 1.9)
 	# jemuran
 	_jemuran(tk, Vector3(-11.4, 0, -(HZ + 7.2)), 5.6, 3)
 	_jemuran(tk, Vector3(14.6, 0, -(HZ + 7.4)), 6.4, 8)
@@ -995,9 +1001,9 @@ static func _kampung(parent: Node, q: int, malam := false, jalan := false) -> vo
 		_pagar_bambu(tk, Vector3(it[0], 0, -(HZ + 2.5)), Vector3(it[1], 0, -(HZ + 2.5)), int(it[0]))
 	for s in [-1.0, 1.0]:
 		_pagar_bambu(tk, Vector3(s * (HX + 4.4), 0, -11.4), Vector3(s * (HX + 4.4), 0, -3.4), 7)
-		if jalan and s < 0.0:
-			_pagar_bambu(tk, Vector3(-HX - 4.4, 0, -3.4), Vector3(-HX - 4.4, 0, 5.0), 11)
-			_pagar_bambu(tk, Vector3(-HX - 4.4, 0, 9.0), Vector3(-HX - 4.4, 0, 12.4), 9)
+		if jalan:
+			_pagar_bambu(tk, Vector3(s * (HX + 4.4), 0, -3.4), Vector3(s * (HX + 4.4), 0, 5.0), 11)
+			_pagar_bambu(tk, Vector3(s * (HX + 4.4), 0, 9.0), Vector3(s * (HX + 4.4), 0, 12.4), 9)
 		else:
 			_pagar_bambu(tk, Vector3(s * (HX + 4.4), 0, 3.4), Vector3(s * (HX + 4.4), 0, 11.4), 9)
 		# kawat harmonika berkarat penahan bola, diikat ke tiang bambu
@@ -1047,11 +1053,13 @@ static func _kampung(parent: Node, q: int, malam := false, jalan := false) -> vo
 			tk.tabung(it + Vector3(0, y, 0), it + Vector3(0, y + 0.06, 0), 0.65, 0.65, Color("c4611a"), 14)
 		tk.tabung(it + Vector3(0, 6.5, 0), it + Vector3(0, 6.72, 0), 0.62, 0.22, Color("d9701e"), 14)
 	# pohon
-	for it in [[-30.0, -20.5, 8.2, 1.0], [22.8, -21.5, 9.4, -0.8], [34.0, -15.0, 8.6, -1.0], [-35.0, 2.0, 8.6, 0.9]]:
+	for it in [[-30.0, -17.5 if jalan else -20.5, 8.2, 1.0], [22.8, -21.5, 9.4, -0.8], [34.0, -15.0, 8.6, -1.0], [-35.0, 2.0, 8.6, 0.9]]:
 		_kelapa(tk, Vector3(it[0], 0, it[1]), it[2], it[3])
-	for i in 13:      # rimbun di kejauhan menutup kaki langit
+	for i in 0 if jalan else 13:      # rimbun di kejauhan menutup kaki langit
 		_pohon(tk, Vector3(-54.0 + i * 9.0 + rng.randf_range(-2.0, 2.0), 0, -40.0 - 3.0 * (i % 3)), 1.7 + 0.3 * (i % 3))
 	for it in [[-22.4, -15.8, 1.05], [23.4, -15.0, 1.0], [2.6, -20.5, 1.25], [-13.0, -21.5, 1.2], [-26.5, 12.0, 1.1], [27.0, 13.0, 1.0]]:
+		if jalan and (it[1] < -20.0 or it[0] == 27.0):      # di situ sekarang ada gang
+			continue
 		_pohon(tk, Vector3(it[0], 0, it[1]), it[2])
 	for it in [[-5.6, -17.0, 2.5], [-11.8, -18.2, 2.9], [14.0, -18.4, 2.7], [20.8, -13.4, 2.2], [-24.6, -12.6, 2.4], [25.4, -9.4, 2.3], [-25.6, -4.6, 2.6], [25.8, 4.2, 2.5]]:
 		_pisang(tk, Vector3(it[0], 0, it[1]), it[2], int(it[0] * 7.0))
@@ -1073,7 +1081,7 @@ static func _kampung(parent: Node, q: int, malam := false, jalan := false) -> vo
 		bangku.append([p + Vector3(0, 0.0, 0.1), 0.0])
 	for s in [-1.0, 1.0]:
 		berdiri.append_array(_barisan_sisi(-11.0, -3.8, 0.0, s * (HX + 5.0), 0.8))
-		berdiri.append_array(_barisan_sisi(9.4 if jalan and s < 0.0 else 3.8, 11.0, 0.0, s * (HX + 5.0), 0.8))
+		berdiri.append_array(_barisan_sisi(9.4 if jalan else 3.8, 11.0, 0.0, s * (HX + 5.0), 0.8))
 	_jadi_daun(parent, _daun, G_DAUN)
 	_jadi_daun(parent, _pelepah, G_PELEPAH)
 	if malam:

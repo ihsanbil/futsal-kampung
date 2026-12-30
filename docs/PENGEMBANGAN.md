@@ -7,6 +7,9 @@ Dibuat dengan Godot 4.5.1. Buka `project.godot` lalu jalankan.
 Berjalan, berlari, mengerem, belok, dan bertahan tidak memakai satu siklus lari. `scripts/padan.gd` mencari bingkai
 yang paling cocok di satu klip panjang ("bebas", 15.530 bingkai rekaman CMU termasuk cerminannya), beberapa kali tiap detik.
 Di atasnya: `lembut.gd` (peralihan, telapak terkunci, kaki dituntun ke bola), `lirik.gd` (kepala), `raih.gd` (lengan).
+Jalan dan lari yang sudah ajek tidak dicari di rekaman bebas: `scripts/siklus.gd` memutar empat klip berulang (jalan, joging, lari, sprint)
+yang fase kakinya sama dan dicampur menurut laju. Rekaman bebas dipakai untuk mulai, berhenti, dan putar balik. Perpindahannya di fase kaki yang sama.
+Di Jelajah Kampung semua orang memakai `pakai_luwes()` di `player.gd`: laju dan belokannya punya berat (`_laju_luwes`), badan rebah ke dalam tikungan.
 Mengganti rekaman: `tools/ambil_gerak.py cmu.h5 tools/gerak_bebas.bin`, lalu bake ulang.
 Melihat hasilnya: `KAMERA=ikut|rute|giring|sarung POLOS=1` dengan `tests/film.tscn`.
 

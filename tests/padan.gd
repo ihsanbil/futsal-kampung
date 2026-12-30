@@ -33,6 +33,7 @@ func _ready() -> void:
 	var salah_diam := 0
 	var beda := []
 	var lama := 0
+	var fase0 := 0.0
 	var n := int(11.0 * 60)
 	for i in n:
 		var t := i / 60.0
@@ -48,14 +49,19 @@ func _ready() -> void:
 		p.maju_fase(1.0 / 60.0)
 		lama += Time.get_ticks_usec() - us
 		var d: float = p.padan.f - f0
-		if absf(d) > 3.0:
+		# langkah ajek (siklus.gd) menutupi rekaman bebas: yang tampil fase putarannya, dan itulah yang tidak boleh membeku
+		var ajek: bool = p.siklus.penuh()
+		if ajek:
+			d = wrapf(p.siklus.fase - fase0, -0.5, 0.5) * 24.0
+		fase0 = p.siklus.fase
+		if absf(d) > 3.0 and not ajek:
 			pindah += 1
 		beku = beku + 1 if absf(d) < 0.01 else 0
 		beku_maks = maxi(beku_maks, beku)
 		var s: float = p.flat_speed()
 		if s < 0.05 and p.padan.laju() > 0.8:
 			salah_diam += 1
-		if s > 1.0:
+		if s > 1.0 and not ajek:
 			beda.append(absf(s / maxf(0.1, p.padan.laju() * p.padan.rasio) - 1.0))
 		if rinci and i % 6 == 0:
 			var k: int = p.padan._klip_ke[int(p.padan.f)]

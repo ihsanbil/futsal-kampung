@@ -16,6 +16,7 @@ const Lirik = preload("res://scripts/lirik.gd")
 const Raih = preload("res://scripts/raih.gd")
 const Tangan = preload("res://scripts/tangan.gd")
 const Padan = preload("res://scripts/padan.gd")
+const Siklus = preload("res://scripts/siklus.gd")
 
 const LAMA_GOCEK := {"geser": 0.38, "gunting": 0.48, "tarik": 0.46, "elastico": 0.44, "putar": 0.62, "pelangi": 1.3, "cungkil": 0.95, "congkel_putar": 0.72}
 # jalur bola yang mengikuti klip: [detik, kiri, tinggi, maju, lengkung]. lengkung = puncak di atas garis lurus dari
@@ -71,6 +72,7 @@ var boneka := false        # tablet tamu: gerak datang dari tuan rumah, lihat ik
 var role := 0
 var wasit := false         # bukan pemain: lihat wasit.gd
 var keluar := false        # kena kartu merah, sedang tidak ikut main: lihat kartu.gd
+var naik = null            # sedang di atas sepeda.gd: geraknya dari sana
 var tatap = null           # Vector3: menatap titik ini, bukan bola
 var raut := ""             # raut muka yang ditentukan dari luar (orang yang sedang bicara)
 var batas := Vector2(21.5, 11.2)      # sejauh apa boleh melangkah; di Jelajah Kampung yang menahan tembok, bukan garis ini
@@ -160,6 +162,11 @@ var _setelan := {}         # nilai pohon gerakan terakhir, supaya yang tidak ber
 var _rupa = null
 var gait_phase := 0.0
 var padan := Padan.new()
+var siklus := Siklus.new()
+var luwes := false         # Jelajah Kampung: gerak badan berbobot (_laju_luwes)
+var _gas := 0.0
+var _dongak_t := randf() * 5.0
+var _ajek_klip := ["", ""]
 var tuju := Vector3.ZERO   # titik yang sedang didatangi (match.gd go_to)
 var _dorong := Vector3.ZERO
 var _niat := Vector3.ZERO  # kecepatan yang dituju, dan arah badan yang dituju
@@ -280,7 +287,18 @@ func _build_tree() -> void:
 	_bt.add_node("bebas", _klip("bebas"))
 	_bt.add_node("t_bebas", AnimationNodeTimeSeek.new())
 	_bt.connect_node("t_bebas", 0, "bebas")
-	var badan := "t_bebas"
+	# langkah ajek: klip bawah dan klip atas berfase sama, dicampur menurut laju (siklus.gd)
+	for i in 2:
+		_bt.add_node("ajek%d" % i, _klip(Siklus.TITIK[i][0]))
+		_bt.add_node("t_ajek%d" % i, AnimationNodeTimeSeek.new())
+		_bt.connect_node("t_ajek%d" % i, 0, "ajek%d" % i)
+	_bt.add_node("ajek", AnimationNodeBlend2.new())
+	_bt.connect_node("ajek", 0, "t_ajek0")
+	_bt.connect_node("ajek", 1, "t_ajek1")
+	_bt.add_node("langkah", AnimationNodeBlend2.new())
+	_bt.connect_node("langkah", 0, "t_bebas")
+	_bt.connect_node("langkah", 1, "ajek")
+	var badan := "langkah"
 	if role == 0:      # kiper: kaki dan badan dari rekaman, tangan siap menangkap
 		var tk := AnimationNodeBlend2.new()
 		tk.filter_enabled = true
@@ -707,6 +725,8 @@ func ikut(pos: Vector3, v: Vector3, yaw: float, dt: float) -> void:
 	_condong(dt, a)
 
 func _physics_process(dt: float) -> void:
+	if naik != null:
+		return
 	if boneka:
 		for i in 2:
 			if _slot_t[i] > 0.0:
@@ -812,55 +832,59 @@ func _physics_process(dt: float) -> void:
 		if lintas != "":
 			spd = 2.0
 			want = Vector3.ZERO if lintas == "salto" else want
-		var target := want * spd * kunci
-		var cur := v.length()
-		if siap and arah_tendang.length() > 0.1:
-			_turn_toward(arah_tendang, dt, 20.0)
-		elif hadap != null and lintas == "" and not sprint_now and stun <= 0.0:
-			# tetap menghadap bola: mundur dan bergeser lebih lambat daripada maju
-			var d: Vector3 = hadap - global_position
-			d.y = 0
-			if d.length() > 0.15:
-				d = d.normalized()
-				if role != 0:
-					d = _buka_pinggul(d, target)
-				_turn_toward(d, dt, 7.0 if role == 0 else 5.6)
-				_niat_arah = d
-			if target.length() > 0.1:
-				target *= lerpf(0.66, 1.0, clampf(target.normalized().dot(facing) * 0.5 + 0.5, 0.0, 1.0))
-		elif want.length() > 0.12 and stun <= 0.0 and not siap:
-			_niat_arah = want.normalized()
-			var lincah := lerpf(PUTAR_ORANG if _dimainkan else PUTAR_NPC, 6.2, clampf(cur / sprint_speed, 0.0, 1.0))
-			if not bawa and not _dimainkan:
-				lincah = minf(lincah, CENGKERAM / maxf(cur, 1.0))      # makin kencang, makin lebar beloknya
-			var diff := _turn_toward(want.normalized(), dt, 2.6 if lintas != "" else lincah)
-			# belok tajam saat kencang: tancap rem dulu, baru meledak ke arah baru
-			if absf(diff) > 1.5 and cur > 3.0:
-				target *= 0.25
+		if luwes and hadap == null and not siap and lintas == "" and stun <= 0.0 and gocek_t <= 0.0:
+			v = _laju_luwes(dt, v, want, spd * kunci)
+		else:
+			_gas = 0.0
+			var target := want * spd * kunci
+			var cur := v.length()
+			if siap and arah_tendang.length() > 0.1:
+				_turn_toward(arah_tendang, dt, 20.0)
+			elif hadap != null and lintas == "" and not sprint_now and stun <= 0.0:
+				# tetap menghadap bola: mundur dan bergeser lebih lambat daripada maju
+				var d: Vector3 = hadap - global_position
+				d.y = 0
+				if d.length() > 0.15:
+					d = d.normalized()
+					if role != 0:
+						d = _buka_pinggul(d, target)
+					_turn_toward(d, dt, 7.0 if role == 0 else 5.6)
+					_niat_arah = d
+				if target.length() > 0.1:
+					target *= lerpf(0.66, 1.0, clampf(target.normalized().dot(facing) * 0.5 + 0.5, 0.0, 1.0))
+			elif want.length() > 0.12 and stun <= 0.0 and not siap:
+				_niat_arah = want.normalized()
+				var lincah := lerpf(PUTAR_ORANG if _dimainkan else PUTAR_NPC, 6.2, clampf(cur / sprint_speed, 0.0, 1.0))
+				if not bawa and not _dimainkan:
+					lincah = minf(lincah, CENGKERAM / maxf(cur, 1.0))      # makin kencang, makin lebar beloknya
+				var diff := _turn_toward(want.normalized(), dt, 2.6 if lintas != "" else lincah)
+				# belok tajam saat kencang: tancap rem dulu, baru meledak ke arah baru
+				if absf(diff) > 1.5 and cur > 3.0:
+					target *= 0.25
+				else:
+					# badan masih membelakangi tujuan: berputar di tempat, jangan melangkah ke arah yang salah dulu
+					target = facing * target.length() * 0.7 * maxf(0.0, cos(diff)) + target * 0.3
 			else:
-				# badan masih membelakangi tujuan: berputar di tempat, jangan melangkah ke arah yang salah dulu
-				target = facing * target.length() * 0.7 * maxf(0.0, cos(diff)) + target * 0.3
-		else:
-			_redam_putar(dt)
-		# percepatan mengikuti selisih kecepatan: awal meledak, akhir melandai
-		var maju := target.length() > cur
-		var gas := (15.0 if ledak_t <= 0.0 else 24.0) if maju else 16.0
-		var luwes := 26.0
-		if not _dimainkan and role != 0 and not bawa and stun <= 0.0:
-			# berpindah posisi tanpa bola: tenaga secukupnya, badan sempat memindahkan berat. Mengejar bola tetap meledak
-			gas = 11.5 if sprint_now else 8.5
-			luwes = 13.0
-		var a := (target - v) * (6.5 if maju else 7.5)
-		if luwes < 20.0 and hadap == null and cur > 1.5:
-			# lari menikung: laju ke samping badan dibuang kuat-kuat supaya kaki tidak meluncur menyamping,
-			# sedangkan laju ke depan berubah pelan
-			var kr := kiri()
-			a = facing * clampf(a.dot(facing), -gas, gas) + kr * clampf(-v.dot(kr) * 9.0 + (target - v).dot(kr) * 2.0, -CENGKERAM, CENGKERAM)
-			luwes = 20.0
-		else:
-			a = a.limit_length(gas)
-		_accel = _accel.lerp(a, 1.0 - exp(-dt * luwes))
-		v += _accel * dt
+				_redam_putar(dt)
+			# percepatan mengikuti selisih kecepatan: awal meledak, akhir melandai
+			var maju := target.length() > cur
+			var gas := (15.0 if ledak_t <= 0.0 else 24.0) if maju else 16.0
+			var luwes := 26.0
+			if not _dimainkan and role != 0 and not bawa and stun <= 0.0:
+				# berpindah posisi tanpa bola: tenaga secukupnya, badan sempat memindahkan berat. Mengejar bola tetap meledak
+				gas = 11.5 if sprint_now else 8.5
+				luwes = 13.0
+			var a := (target - v) * (6.5 if maju else 7.5)
+			if luwes < 20.0 and hadap == null and cur > 1.5:
+				# lari menikung: laju ke samping badan dibuang kuat-kuat supaya kaki tidak meluncur menyamping,
+				# sedangkan laju ke depan berubah pelan
+				var kr := kiri()
+				a = facing * clampf(a.dot(facing), -gas, gas) + kr * clampf(-v.dot(kr) * 9.0 + (target - v).dot(kr) * 2.0, -CENGKERAM, CENGKERAM)
+				luwes = 20.0
+			else:
+				a = a.limit_length(gas)
+			_accel = _accel.lerp(a, 1.0 - exp(-dt * luwes))
+			v += _accel * dt
 		_niat = want * spd * kunci
 	if slide_t > 0.0 or terkam_t > 0.0 or lutut_t > 0.0 or dive_t > 0.0 or gocek_t > 0.0:
 		_niat = v
@@ -875,6 +899,43 @@ func _physics_process(dt: float) -> void:
 	global_position = p
 	hadap = null
 	_condong(dt, (v - v0) / maxf(dt, 0.001))
+
+## Orang di kampung, bukan di lapangan: jalannya santai dan berbobot.
+func pakai_luwes() -> void:
+	luwes = true
+	siklus.longgar = true
+	padan.sigap = 3.6
+
+## Jelajah: badan punya berat. Laju naik dan turun bertahap, belokannya melengkung dan makin lebar kalau kencang,
+## dan putar balik dari lari direm dulu. Tenaganya sendiri juga naik bertahap, jadi tidak ada sentakan di awal dan akhir.
+func _laju_luwes(dt: float, v: Vector3, want: Vector3, spd: float) -> Vector3:
+	var s := v.length()
+	var ingin := want.length() * spd
+	var balik := 0.0
+	if want.length() > 0.1:
+		_niat_arah = want.normalized()
+		var beda := wrapf(atan2(-want.x, -want.z) - rotation.y, -PI, PI)
+		var putar := lerpf(6.4, 2.5, smoothstep(0.6, 6.4, s))
+		balik = smoothstep(1.3, 2.1, absf(beda)) * smoothstep(1.8, 3.2, s)
+		if balik > 0.0:
+			ingin *= 1.0 - balik
+			putar = lerpf(putar, 3.4, balik)
+		else:
+			ingin *= clampf(cos(beda) * 1.15, 0.12, 1.0)
+		_yaw_rate = move_toward(_yaw_rate, clampf(beda * 6.5, -putar, putar), dt * 34.0)
+	else:
+		_yaw_rate = move_toward(_yaw_rate, 0.0, dt * 26.0)
+	_putar_badan(dt)
+	var maju := v.dot(facing)
+	var kr := kiri()
+	var samping := v.dot(kr) * exp(-dt * 13.0)
+	var rem := lerpf(6.0, 9.5, maxf(balik, 1.0 - smoothstep(0.2, 1.0, ingin)))
+	_gas = move_toward(_gas, clampf((ingin - maju) * 7.0, -rem, lerpf(9.0, 4.6, smoothstep(0.4, 5.0, maju))), dt * 70.0)
+	maju += _gas * dt
+	if ingin <= 0.0 and absf(maju) < 0.05:
+		maju = 0.0
+		_gas = 0.0
+	return facing * maju + kr * samping
 
 ## Bola ditendang ke arah larinya: larinya tidak perlu dihentikan.
 func _searah_tendang() -> bool:
@@ -912,6 +973,8 @@ func _process(dt: float) -> void:
 
 ## Sikap jari saat tidak ada aksi khusus.
 func _sikap_tangan() -> Array:
+	if naik != null:
+		return ["genggam", "genggam"]
 	if lapis_lengan == "pegang":
 		return ["peluk", "peluk"]
 	if lapis_lengan == "minum":
@@ -938,8 +1001,12 @@ func _condong(dt: float, a: Vector3) -> void:
 	var tz := 0.0
 	if slide_t <= 0.0 and dive_t <= 0.0:
 		a = a.limit_length(20.0)
-		tx = clampf(a.dot(facing) * 0.008, -0.10, 0.09)
-		tz = clampf(-a.dot(kiri()) * 0.007, -0.09, 0.09)
+		if luwes:      # menikung sambil lari: badan rebah ke dalam tikungan
+			tx = clampf(a.dot(facing) * 0.012, -0.13, 0.11)
+			tz = clampf(-a.dot(kiri()) * 0.0115, -0.19, 0.19)
+		else:
+			tx = clampf(a.dot(facing) * 0.008, -0.10, 0.09)
+			tz = clampf(-a.dot(kiri()) * 0.007, -0.09, 0.09)
 	var tujuan := Vector2(tx, tz)
 	var sisa := dt
 	while sisa > 0.0:
@@ -973,15 +1040,25 @@ func maju_fase(dt: float) -> void:
 	var vb := Vector2(velocity.dot(kiri()), velocity.dot(facing)) / ukuran
 	var niat := Vector2(_niat.dot(kiri()), _niat.dot(facing)) / ukuran
 	var yaw := facing.signed_angle_to(_niat_arah, Vector3.UP) if _niat_arah.length() > 0.1 else 0.0
-	if padan.langkah(dt, vb, niat, yaw, _yaw_rate, _hadap_ada and tegang > 0.45, rotation.y) and lembut != null:
+	var lepas: bool = siklus.langkah(dt, vb, niat, _yaw_rate, boleh_ajek(), gait_phase)
+	if lepas:
+		padan.sambung(siklus.fase)
+	if siklus.penuh():
+		pass      # rekaman bebas tidak terlihat: tidak perlu dicari
+	elif padan.langkah(dt, vb, niat, yaw, _yaw_rate, _hadap_ada and tegang > 0.45, rotation.y) and lembut != null:
 		lembut.picu(11.0)
 		if Suara.dalam_gedung and flat_speed() > 3.4 and dekat_bola():
 			Suara.main("decit", randf_range(0.4, 1.0), randf_range(0.9, 1.12), global_position)
 	var tadi := gait_phase
-	gait_phase = padan.fase()
+	gait_phase = siklus.fase if siklus.w > 0.5 else padan.fase()
 	# kaki menapak dua kali tiap putaran langkah
 	if (gait_phase < tadi - 0.5 or tadi < 0.5 and gait_phase >= 0.5) and flat_speed() > 2.4 and dekat_bola():
 		Suara.main("langkah", clampf(flat_speed() / 7.5, 0.3, 1.0), randf_range(0.9, 1.1), global_position)
+
+## Berjalan atau berlari biasa: boleh memakai putaran langkah yang ajek.
+func boleh_ajek() -> bool:
+	return naik == null and not boneka and stun <= 0.0 and gocek_t <= 0.0 and slide_t <= 0.0 and dive_t <= 0.0 and lutut_t <= 0.0 and terkam_t <= 0.0 \
+		and lintas == "" and action_salto <= 0.0 and not siap and not (_hadap_ada and tegang > 0.45)
 
 ## Sedang tidak beraksi apa pun: klipnya boleh ditambahi gerak kecil.
 func lembut_boleh() -> bool:
@@ -997,12 +1074,28 @@ func _update_anim(dt: float) -> void:
 		return
 	var s := flat_speed()
 	action_salto = maxf(0.0, action_salto - dt)
+	if naik != null:      # di sepeda: badan di bawahnya diam, kakinya dari naik.gd
+		s = 0.0
+		velocity = Vector3.ZERO
+		_niat = Vector3.ZERO
 	maju_fase(dt)
+	if naik != null:
+		velocity = facing * float(naik.laju)
 	_tegang_w = move_toward(_tegang_w, tegang, dt * 3.0)
 	_lapis_w = move_toward(_lapis_w, 1.0 if lapis_lengan != "" else 0.0, dt * 7.0)
 	if lapis_lengan != "":
 		(_bt.get_node("lapis_klip") as AnimationNodeAnimation).animation = "g/" + lapis_lengan
-	tree.set("parameters/t_bebas/seek_request", padan.detik())
+	if siklus.w < 1.0:
+		tree.set("parameters/t_bebas/seek_request", padan.detik())
+	if siklus.w > 0.0:
+		for i in 2:
+			var klip: String = "g/" + Siklus.TITIK[siklus.bawah + i][0]
+			if _ajek_klip[i] != klip:
+				_ajek_klip[i] = klip
+				(_bt.get_node("ajek%d" % i) as AnimationNodeAnimation).animation = klip
+			tree.set("parameters/t_ajek%d/seek_request" % i, siklus.fase * Siklus.DURASI)
+		_setel(&"parameters/ajek/blend_amount", siklus.campur)
+	_setel(&"parameters/langkah/blend_amount", siklus.w)
 	if role == 0:
 		_setel(&"parameters/tangan_kiper/blend_amount", 0.0 if game.ball.holder == self else snappedf(_tegang_w, 0.02))
 	_setel(&"parameters/lapis/blend_amount", _lapis_w)
@@ -1012,6 +1105,11 @@ func _update_anim(dt: float) -> void:
 			tree.set("parameters/aksi_ts%d/scale" % _slot, 1.0)
 	_rupa.ekspresi = _raut(s)
 	lirik.sasaran = game.ball.global_position if tatap == null else tatap
+	if tatap == null and role != 0 and game.ball.holder == self and s > 1.5:
+		# menggiring: mata bergantian ke bola dan ke depan, bukan menunduk terus
+		_dongak_t += dt
+		var naik_ := smoothstep(-0.35, 0.45, sin(_dongak_t * 2.3) + 0.4 * sin(_dongak_t * 1.1 + 0.8)) * smoothstep(1.5, 3.5, s) * 0.9
+		lirik.sasaran = lirik.sasaran.lerp(global_position + facing * 7.0 + Vector3(0, 1.3 * ukuran, 0), naik_)
 	lirik.kuat = 0.0 if (action_salto > 0.0 or _buta_t > 0.0 or slide_t > 0.0 or dive_t > 0.0 or stun > 0.3 or lapis_lengan == "pegang" or game.celebrate_p == self) else 1.0
 	if not (wasit or keluar):
 		_atur_giring(s, dt)
@@ -1028,6 +1126,9 @@ func _update_anim(dt: float) -> void:
 	var bebas := role != 0 and not wasit and not keluar and lapis_lengan == "" and lembut_boleh()
 	lembut.siaga = (1.0 - smoothstep(1.2, 3.2, s)) * (1.0 if game.ball.holder == self or _tegang_w > 0.4 else 0.55) if bebas else 0.0
 	lembut.laju_dunia = velocity
+	lembut.ajek = siklus.w
+	lembut.belok = _yaw_rate
+	lembut.fase = gait_phase
 	lembut.membumi = _slot_t[0] <= 0.0 and _slot_t[1] <= 0.0 and lintas == "" and gocek_t <= 0.0 and lutut_t <= 0.0
 	padan.hemat = not tampak or jauh > 20.0
 	lembut.tapak = (Settings.quality > 0 or jauh < 22.0) and not (Rupa.hemat_cpu and jauh > 10.0) and action_salto <= 0.0 and slide_t <= 0.0 and dive_t <= 0.0 and stun < 0.5
@@ -1055,7 +1156,7 @@ func _atur_giring(s: float, dt: float) -> void:
 				cara = b.colek(gait_phase, s)
 			else:
 				cara = [[0.0, "punggung"], [0.0, "punggung"]]      # kaki yang menendang diurus lembut.gd _sambut
-		elif kick_cool <= 0.0 and (b.global_position - global_position).length_squared() < 9.0:
+		elif b.visible and kick_cool <= 0.0 and (b.global_position - global_position).length_squared() < 9.0:
 			cara = _jemput(b)
 	lembut.giring = move_toward(lembut.giring, 1.0 if not cara.is_empty() else 0.0, dt * (14.0 if siap else 8.0))
 	lembut.merunduk = b.holder == self and not siap

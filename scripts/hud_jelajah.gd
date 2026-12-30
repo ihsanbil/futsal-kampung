@@ -4,6 +4,7 @@ extends "res://scripts/hud.gd"
 
 const Perjalanan = preload("res://scripts/perjalanan.gd")
 const Roda = preload("res://scripts/roda_tas.gd")
+const Peta = preload("res://scripts/peta.gd")
 const LETAK := {"bola": [Vector2(102, 212), 58.0], "bicara": [Vector2(222, 112), 54.0], "lari": [Vector2(88, 84), 50.0], "tas": [Vector2(232, 232), 42.0]}
 const MERAH := Color("e3262e")
 const HIJAU := Color("1b9a45")
@@ -14,6 +15,7 @@ const STIK_JALAN := {JOY_BUTTON_A: "bicara", JOY_BUTTON_X: "bola", JOY_BUTTON_RI
 const TUTS_JALAN := {KEY_E: "bicara", KEY_J: "bola", KEY_SHIFT: "lari", KEY_T: "tas", KEY_TAB: "tas", KEY_K: "bicara"}
 
 var roda                        # roda_tas.gd
+var peta                        # peta.gd: radar dan peta besar
 var angka := 0                  # sentuhan juggling
 var angka_t := 0.0
 var _geser := -1                # jari yang memutar kamera
@@ -34,7 +36,6 @@ var _pg := {}                   # pegas tombol dan angka: nama -> [nilai, laju]
 var _rupa_t := {}               # ikon tombol yang terakhir digambar, supaya pergantiannya terasa
 var _awal := Vector2.ZERO       # tempat jari mulai menahan tombol TAS
 var _koin_tampil := -1.0
-var _maju_tampil := -1          # banyaknya kemajuan perjalanan yang sudah digambar
 var _ketik: Tween = null
 var _teks_papan: Label = null
 
@@ -43,12 +44,29 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	peta = Peta.new()
+	peta.hud = self
+	add_child(peta)
 	roda = Roda.new()
 	roda.hud = self
 	add_child(roda)
 
 func _exit_tree() -> void:
 	pass
+
+## Dengan sentuhan pojok kiri bawah dipakai jempol, jadi radarnya di atas; dengan stik dan komputer di bawah.
+func radar_bawah() -> bool:
+	return Pad.aktif or Settings.pc
+
+func teks_di(ci: CanvasItem, t: String, pos: Vector2, sz: int, col: Color, w := -1.0, al := HORIZONTAL_ALIGNMENT_LEFT, tepi := true) -> void:
+	var f := UI.badan(800)
+	if tepi:
+		ci.draw_string_outline(f, pos, t, al, w, sz, int(sz * 0.3), Color(UI.TINTA, 0.85 * col.a))
+	ci.draw_string(f, pos, t, al, w, sz, col)
+
+func teks_tengah(ci: CanvasItem, t: String, c: Vector2, sz: int, col: Color, tepi := true) -> void:
+	var w := UI.badan(800).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+	teks_di(ci, t, c + Vector2(-w * 0.5, sz * 0.36), sz, col, -1.0, HORIZONTAL_ALIGNMENT_LEFT, tepi)
 
 func btn_center(n: String) -> Vector2:
 	return size - (LETAK[n][0] as Vector2) * k()
@@ -192,7 +210,6 @@ func _process(dt: float) -> void:
 	_ayun("angka", 1.0, dt, 520.0, 20.0)
 	_ayun("koin", 1.0, dt, 480.0, 20.0)
 	_ayun("kartu", 1.0 if _papan == null and game.sikap() == "jalan" else 0.0, dt, 300.0, 26.0)
-	_ayun("maju", 1.0, dt, 360.0, 14.0)
 	if _koin_tampil < 0.0:
 		_koin_tampil = Data.koin
 	if roundi(_koin_tampil) != Data.koin:
@@ -208,10 +225,15 @@ func _process(dt: float) -> void:
 func _input(e: InputEvent) -> void:
 	if not visible:
 		return
+	if peta.masukan(e):
+		get_viewport().set_input_as_handled()
+		return
 	if e is InputEventJoypadButton:
 		if e.pressed and e.button_index == JOY_BUTTON_START:
 			jeda_ditekan.emit()
 			get_viewport().set_input_as_handled()
+		elif e.pressed and e.button_index == JOY_BUTTON_BACK:
+			game.buka_peta()
 		elif roda.terbuka and not roda.tahan:
 			if e.pressed and e.button_index in [JOY_BUTTON_A, JOY_BUTTON_Y, JOY_BUTTON_LEFT_SHOULDER]:
 				if roda.pilih >= 0:
@@ -224,7 +246,9 @@ func _input(e: InputEvent) -> void:
 			_ubah(STIK_JALAN[e.button_index], e.pressed)
 		return
 	if e is InputEventKey and not e.echo:
-		if e.pressed and e.physical_keycode == KEY_ESCAPE:
+		if e.pressed and e.physical_keycode == KEY_M:
+			game.buka_peta()
+		elif e.pressed and e.physical_keycode == KEY_ESCAPE:
 			get_viewport().set_input_as_handled()
 			if roda.terbuka:
 				roda.mundur()
@@ -264,6 +288,9 @@ func _input(e: InputEvent) -> void:
 			if roda.terbuka and not roda.tahan:
 				roda.sentuh(e.position, true)
 				_btn_touch[e.index] = "roda"
+				return
+			if not roda.terbuka and peta.kotak_radar().grow(6).has_point(e.position) and game.sikap() == "jalan":
+				game.buka_peta()
 				return
 			for n in LETAK:
 				if ada(n) and not roda.terbuka and e.position.distance_to(btn_center(n)) < btn_radius(n) * 1.25:
@@ -399,11 +426,13 @@ func papan_jeda(buka: bool) -> void:
 	v.add_theme_constant_override("separation", 14)
 	p.add_child(v)
 	v.add_child(_tulis("Perjalananmu", 28, Color.WHITE, 800))
+	v.add_child(_tulis(Perjalanan.tujuan(), 20, Color(1, 0.88, 0.5), 700))
 	v.add_child(_daftar_bab())
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	v.add_child(h)
 	h.add_child(_tombol_papan("Lanjut", true, func() -> void: game.toggle_pause(), "main"))
+	h.add_child(_tombol_papan("Peta", false, func() -> void: game.buka_peta(), "peta"))
 	h.add_child(_tombol_papan("Ke menu", false, func() -> void: game.pulang(), "rumah"))
 	h.add_child(_tombol_papan("Darah: %s" % ("nyala" if Settings.darah else "mati"), false, func() -> void:
 		Settings.darah = not Settings.darah
@@ -532,9 +561,7 @@ func _draw() -> void:
 	for s in [-1.0, 1.0]:
 		draw_rect(Rect2(pr.get_center() + Vector2(s * 7.5 * kk - 3.5 * kk, -11 * kk), Vector2(7, 22) * kk), Color.WHITE)
 	_koin(kk)
-	if game.sikap() == "jalan" and _nilai("kartu") > 0.02:
-		_perjalanan(kk)
-	elif game.sikap() == "ujian":
+	if game.sikap() == "ujian":
 		_gambar_ujian(kk)
 	if _papan == null and not Pad.aktif and not Settings.pc:
 		_stik(kk)
@@ -560,14 +587,16 @@ func _draw() -> void:
 	if _hitam > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, smoothstep(0.0, 1.0, _hitam)))
 
+## Koin di kanan atas, di sebelah tombol jeda, seperti uang di GTA V.
 func _koin(kk: float) -> void:
 	var t := UI.ribuan(roundi(_koin_tampil) if _koin_tampil >= 0.0 else Data.koin)
 	var lb := UI.badan(800).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * kk)).x + 54 * kk
-	_kaca(Rect2(18, 18, lb, 42 * kk), 21 * kk)
+	var o := Vector2(pause_rect().position.x - lb - 12 * kk, 16 + 8 * kk)
+	_kaca(Rect2(o, Vector2(lb, 42 * kk)), 21 * kk)
 	var m := _nilai("koin", 1.0)
-	_bulat(Vector2(18 + 22 * kk, 18 + 21 * kk), 12 * kk * m, KUNING)
-	_cincin(Vector2(18 + 22 * kk, 18 + 21 * kk), 8 * kk * m, Color("a86d00"), 2 * kk)
-	_text(t, Vector2(18 + 41 * kk, 18 + 28 * kk), int(20 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1.0, false)
+	_bulat(o + Vector2(22, 21) * kk, 12 * kk * m, KUNING)
+	_cincin(o + Vector2(22, 21) * kk, 8 * kk * m, Color("a86d00"), 2 * kk)
+	_text(t, o + Vector2(41, 28) * kk, int(20 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1.0, false)
 
 func _tombol3(kk: float) -> void:
 	for n in LETAK:
@@ -588,34 +617,6 @@ func _tombol3(kk: float) -> void:
 				_cincin(c, r * (1.0 + (0.25 - _ketuk_t) * 2.4), Color(0.4, 1.0, 0.6, _ketuk_t * 4.0), 8.0 * kk)
 		if Pad.aktif:
 			Pad.lambang(self, {"bola": "X", "bicara": "A", "lari": "RB", "tas": "LB"}[n], c + Vector2(-r * 0.78, -r * 0.78), 17.0 * kk)
-
-## Sudah sampai mana: bab, lima lawan, empat ujian, dan apa yang harus dilakukan sekarang.
-func _perjalanan(kk: float) -> void:
-	var x := 18.0 - (1.0 - _nilai("kartu")) * 330.0 * kk
-	var y := 18.0 + 52.0 * kk
-	var mj := Perjalanan.bab() * 9 + Perjalanan.laga() + Perjalanan.ujian().size()
-	if _maju_tampil >= 0 and mj != _maju_tampil:
-		_colek("maju", 9.0)
-	_maju_tampil = mj
-	var denyut := clampf(_nilai("maju", 1.0), 0.6, 1.5)
-	var tj := Perjalanan.tujuan()
-	var f := UI.badan(700)
-	var lb := maxf(f.get_string_size(tj, HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * kk)).x + 30 * kk, 250 * kk)
-	_kaca(Rect2(x, y, lb, 104 * kk), 14 * kk)
-	_text(Perjalanan.nama_bab(), Vector2(x + 15 * kk, y + 27 * kk), int(20 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1.0, false)
-	for i in 5:
-		var c := Vector2(x + (24 + i * 24) * kk, y + 51 * kk)
-		var sudah: bool = Perjalanan.tamat() or i < Perjalanan.laga()
-		_bulat(c, (9.0 if i < 4 else 11.0) * kk * (denyut if sudah else 1.0), Color("3ecf6c") if sudah else Color(1, 1, 1, 0.22))
-		if not sudah and i == Perjalanan.laga():
-			_cincin(c, (9.0 if i < 4 else 11.0) * kk * (1.0 + 0.1 * sin(_clock * 4.0)), KUNING, 2.5 * kk)
-		if i == 4:
-			Ikon.draw(self, "piala", c, 13 * kk, Color.WHITE)
-	for i in 4:
-		var u: String = Perjalanan.UJIAN[i]
-		var c := Vector2(x + (162 + i * 27) * kk, y + 51 * kk)
-		Ikon.draw(self, IKON_UJIAN[u], c, 21 * kk, Color("3ecf6c") if Perjalanan.tamat() or Perjalanan.ujian().has(u) else Color(1, 1, 1, 0.4))
-	draw_string(f, Vector2(x + 15 * kk, y + 86 * kk), tj, HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * kk), Color(1, 0.88, 0.5))
 
 func _gambar_ujian(kk: float) -> void:
 	var u = game.ujian

@@ -226,3 +226,9 @@ R=1920x864 tools/uji/menu.sh beranda vs susunan
 
 ## Trailer baru di web (25 Des 2026)
 Versi ringkas 26 detik sudah tayang. Versi penuh satu gerakan drone: lihat "Trailer baru" di `docs/RENCANA.md`.
+
+### Gerakan pemain dirombak (30 Des, di cabang kerja, belum dirilis)
+- [x] `siklus.gd`: jalan sampai sprint memakai putaran langkah utuh yang fase kakinya sama; tidak lagi menyambung potongan dari orang berbeda. Berlaku juga di laga.
+- [x] Jelajah: kaki tidak lagi menyambut bola yang tersimpan di tas (dulu membuat badan setengah jongkok dan kepala menunduk).
+- [x] Jelajah: laju, belok, dan berhenti berbobot (`_laju_luwes`), badan rebah saat menikung, kepala dan bahu memimpin belokan.
+- [x] Menggiring: mata bergantian ke bola dan ke depan.

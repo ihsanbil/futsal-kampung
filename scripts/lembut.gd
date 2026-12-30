@@ -31,6 +31,11 @@ var tapak := true               # kunci telapak; dimatikan saat meluncur, terban
 ## Menggiring: kaki yang menyentuh bola dituntun sampai benar-benar kena, badan merendah dan berat pindah ke kaki tumpu.
 var membumi := false            # lari biasa: kedua kaki tidak boleh lepas dari lantai lebih tinggi daripada pelari sungguhan
 var laju_badan := 0.0            # m/s
+var ajek := 0.0                  # sedang memakai putaran langkah yang ajek (siklus.gd): layangnya memang begitu, jangan diturunkan
+var belok := 0.0                 # laju putar badan, rad/s
+var fase := 0.0
+var _belok := 0.0
+var _belok_v := 0.0
 ## Menendang sambil bergerak: kaki tumpu mendarat di samping tempat bola akan ditendang, menancap, lalu badan lewat di atasnya.
 var tumpu := -1                 # 0 kiri, 1 kanan, -1 tidak sedang menendang
 var tumpu_t := 0.0              # detik lagi sampai kaki lain mengenai bola
@@ -216,6 +221,7 @@ func _process_modification_with_delta(dt: float) -> void:
 		_puntir(sk, _kaki[i], _paha[i])
 		_lutut(sk, _kaki[i], _julur[i], dt)
 	_hidupkan(sk, dt)
+	_liukkan(sk, dt)
 	_rendahkan(sk, dt)
 	_telapak(sk, dt)
 
@@ -263,6 +269,32 @@ func _hidupkan(sk: Skeleton3D, dt: float) -> void:
 		if tambah > 0.005 and poros.length() > 0.1:
 			b.basis = Basis(poros.normalized(), tambah) * b.basis
 			sk.set_bone_global_pose(siku, b)
+
+## Bahu dan dada memimpin belokan, pinggul menyusul; lengan dan bahu tiap langkah sedikit berbeda, jadi langkah
+## yang berulang tidak kelihatan seperti rekaman yang diputar-putar.
+func _liukkan(sk: Skeleton3D, dt: float) -> void:
+	var w := 9.0
+	var tuju := clampf(belok * 0.075, -0.30, 0.30) if membumi else 0.0
+	var x := _belok - tuju
+	var g := (_belok_v + x * w) * dt
+	var l := exp(-w * dt)
+	_belok_v = (_belok_v - g * w) * l
+	_belok = tuju + (x + g) * l
+	if siaga <= 0.0:
+		_th += dt
+	var r := ajek * 0.9
+	if absf(_belok) < 0.002 and r <= 0.01:
+		return
+	for i in 3:
+		var t := sk.get_bone_global_pose(_id[1 + i])
+		t.basis = Basis(Vector3.UP, _belok * 0.34 + 0.012 * r * _ayun(0.21 + 0.05 * i)) * Basis(Vector3.BACK, -_belok * 0.10 + 0.010 * r * _ayun(0.17)) \
+			* Basis(Vector3.RIGHT, 0.010 * r * _ayun(0.13)) * t.basis
+		sk.set_bone_global_pose(_id[1 + i], t)
+	if r > 0.01:
+		for i in 2:
+			var a := sk.get_bone_global_pose(_id[7 + 4 * i])
+			a.basis = Basis(Vector3.RIGHT, 0.075 * r * _ayun(0.23 + 0.06 * i)) * Basis(Vector3.BACK, 0.03 * r * _ayun(0.19 + 0.05 * i)) * a.basis
+			sk.set_bone_global_pose(_id[7 + 4 * i], a)
 
 ## Panggul turun sedikit dan bergeser ke kaki tumpu saat kaki lain mencolek bola; badan condong menjaga bola.
 func _rendahkan(sk: Skeleton3D, dt: float) -> void:
@@ -400,7 +432,7 @@ func _telapak(sk: Skeleton3D, dt: float) -> void:
 			rendah = minf(rendah, (G * sk.get_bone_global_pose(_kaki[i][3]).origin).y - badan.y + 0.3 * float(_bobot[i][0]))
 		# titik terendah beberapa langkah terakhir: kalau kaki tumpu pun tidak pernah sampai lantai, seluruh badan diturunkan
 		_dasar = minf(rendah, _dasar + 0.06 * dt)
-		lebih = maxf(clampf(rendah - lerpf(LAYANG.x, LAYANG.y, smoothstep(2.2, 4.6, laju_badan)), 0.0, 0.22), clampf(_dasar - TAPAK_TUMPU - 0.006, 0.0, 0.08))
+		lebih = maxf(clampf(rendah - lerpf(LAYANG.x, LAYANG.y, smoothstep(2.2, 4.6, laju_badan)), 0.0, 0.22), clampf(_dasar - TAPAK_TUMPU - 0.006, 0.0, 0.08)) * (1.0 - ajek)
 	else:
 		_dasar = TAPAK_TUMPU
 	_angkat = lerpf(_angkat, lebih, 1.0 - exp(-dt * (34.0 if lebih > _angkat else 14.0)))

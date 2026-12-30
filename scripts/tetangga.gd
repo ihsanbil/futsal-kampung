@@ -48,6 +48,7 @@ var _r := RandomNumberGenerator.new()
 func siap_warga(g, o: Dictionary, benih_: int) -> void:
 	wasit = true
 	setup(g, 1, 1, {"Jersey": o.get("baju", Color("c6c6c6")), "Aksen": Color("8a8a8a"), "Celana": Color("26272c"), "Kaos kaki": Color("26272c"), "Motif": 0, "Tampil": {}}, benih_)
+	pakai_luwes()
 	Warga.dandani(model, o.merged({"benih": benih_}))
 	ukuran = model.scale.y
 	batas = Vector2(200, 200)

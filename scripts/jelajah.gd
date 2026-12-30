@@ -10,6 +10,8 @@ const Tetangga = preload("res://scripts/tetangga.gd")
 const Bola = preload("res://scripts/ball.gd")
 const Lapangan = preload("res://scripts/field.gd")
 const Kampung = preload("res://scripts/kampung.gd")
+const Desa = preload("res://scripts/desa.gd")
+const Denah = preload("res://scripts/denah.gd")
 const Bayang = preload("res://scripts/bayang.gd")
 const Lancar = preload("res://scripts/lancar.gd")
 const Legenda = preload("res://scripts/legenda.gd")
@@ -25,6 +27,7 @@ const Warga = preload("res://scripts/warga.gd")
 
 const JAUH_KAMERA := 3.7
 const TINGGI_KAMERA := 1.55
+const JAUH_WARGA := [40.0, 52.0, 66.0]      # warga yang lebih jauh dari ini tidak digambar dan tidak dihitung
 const LAMBAT := 0.16            # laju waktu selagi memilih di roda tas
 const HADANG_X := -37.4         # lewat dari sini preman menghadang
 
@@ -77,6 +80,7 @@ var _lancar
 var _bayang = null
 var _putar := 0.0               # arah kamera
 var _angguk := 0.10
+var _pandang := Vector3.ZERO    # arah tatapan saat tidak ada yang dilihat
 var _bebas_t := 0.0             # detik sejak kamera digeser sendiri
 var _titik := Vector3.ZERO
 var _jauh := JAUH_KAMERA
@@ -85,6 +89,8 @@ var _tendang_t := -1.0
 var _tendang := {}
 var _jeda_ambil := 0.0
 var _r := RandomNumberGenerator.new()
+var _cebur := false             # bolanya sedang jatuh ke kali
+var _topeng_bola := 1
 var _sapa_global := 0.0
 var _kabar := {}                # catatan perjalanan dari laga terakhir
 
@@ -101,6 +107,7 @@ func _ready() -> void:
 	Pemain.Rupa.cermin = false
 	Lapangan.build(self, Settings.quality, "gang", true)
 	_kampung = Kampung.bangun(self)
+	Desa.bangun(_kampung, _kampung.get_node("Dinding"))
 	Lapangan.tampil_penonton(false)
 	cam = Camera3D.new()
 	cam.fov = 58.0
@@ -112,12 +119,14 @@ func _ready() -> void:
 	ball = Bola.new()
 	add_child(ball)
 	ball.setup()
+	_topeng_bola = ball.collision_mask
 	me = Pemain.new()
 	add_child(me)
 	me.setup(self, 0, 4, _baju(), _benih())
 	me.set_nama(namaku(), int(tim["pemain"][nomor].get("nomor", 10)))
 	Tas.pasang(me.model)
 	me.batas = Vector2(200, 200)
+	me.pakai_luwes()
 	me.collision_mask = Kampung.LAPIS
 	semua = [me]
 	team_players = [[me], []]
@@ -128,7 +137,7 @@ func _ready() -> void:
 		_bayang = Bayang.new()
 		add_child(_bayang)
 		_bayang.siapkan([me.model] + orang.map(func(p) -> Node3D: return p.model), ball, "gang")
-		_bayang.custom_aabb = AABB(Vector3(-90, -1, -40), Vector3(120, 4, 80))
+		_bayang.custom_aabb = AABB(Vector3(-130, -1, -112), Vector3(250, 4, 180))
 	_lancar = Lancar.new(get_viewport())
 	_lancar.pasang.call_deferred()
 	_lapis = CanvasLayer.new()
@@ -137,6 +146,7 @@ func _ready() -> void:
 	hud = Hud.new()
 	_lapis.add_child(hud)
 	hud.game = self
+	hud.peta.game = self
 	hud.aksi_tekan.connect(_tekan)
 	hud.aksi_lepas.connect(_lepas)
 	hud.jeda_ditekan.connect(toggle_pause)
@@ -492,8 +502,7 @@ func _physics_process(dt: float) -> void:
 		if darah_muka > 0.0 and 1.0 - tenaga / 100.0 < darah_muka - 0.06:
 			set_darah(maxf(0.0, 1.0 - tenaga / 100.0))
 	_senggol()
-	if ball.global_position.y < -2.0 or absf(ball.global_position.x) > 90.0 or absf(ball.global_position.z) > 40.0:
-		_panggil_bola()
+	_bola_hilang()
 
 func _aku(dt: float) -> void:
 	var diam: bool = ngobrol != null or _simpan_t >= 0.0 and _simpan_t < 0.55 or _gaya_t > 0.0 or _baju_t >= 0.0 or _juggling_t > 0.0 or ujian != null and (ujian.jenis == "juggling" or ujian.membidik())
@@ -554,9 +563,9 @@ func _aku(dt: float) -> void:
 		me.tatap = null
 		if ujian != null:
 			me.hadap = null
-		if ball.holder != me and me.global_position.distance_to(ball.global_position) > 6.0:
+		if ball.holder != me and (di_tas or me.global_position.distance_to(ball.global_position) > 6.0):
 			var t = terdekat(6.0)
-			me.tatap = t.kepala() if t != null else me.global_position + me.facing * 8.0 + Vector3(0, 1.4, 0)
+			me.tatap = t.kepala() if t != null else _lihat_ke(dt)
 	# mengambil bola yang lewat di kaki
 	var j := flat_dist(me.global_position, ball.global_position)
 	if di_tas or _simpan_t >= 0.0:
@@ -612,6 +621,27 @@ func terdekat(jarak := 2.4):
 			jarak = j
 			pilih = p
 	return pilih
+
+## Bola yang masuk kali tercebur lalu dilempar balik; yang keluar kampung kembali ke kaki.
+func _bola_hilang() -> void:
+	var b: Vector3 = ball.global_position
+	if not di_tas and _simpan_t < 0.0 and b.y < 0.2 and Denah.KALI.grow(-0.9).has_point(Vector2(b.x, b.z)) and absf(b.x - 4.0) > 1.55:
+		if not _cebur:
+			_cebur = true
+			ball.holder = null
+			ball.collision_mask = 0      # permukaan airnya lebih rendah dari jalan
+		elif b.y < -0.85:
+			_cebur = false
+			ball.collision_mask = _topeng_bola
+			Suara.main("cebur", 1.0, 1.0, b)
+			hud.sentil("Nyemplung!")
+			simpan_bola()
+		return
+	if _cebur:
+		_cebur = false
+		ball.collision_mask = _topeng_bola
+	if b.y < -2.0 or not Denah.BATAS.grow(6.0).has_point(Vector2(b.x, b.z)):
+		_panggil_bola()
 
 func _panggil_bola() -> void:
 	ball.place(me.global_position + me.facing * 1.0)
@@ -845,7 +875,7 @@ func _akhir_ujian(h: String) -> void:
 
 # ------------------------------------------------------------------ preman dan berantem
 func _hadang() -> void:
-	if ngobrol != null or _paksa != null or state != "play" or not Perjalanan.dihadang() or me.global_position.x < HADANG_X:
+	if ngobrol != null or _paksa != null or state != "play" or not Perjalanan.dihadang() or me.global_position.x < HADANG_X or absf(me.global_position.z - 7.0) > 3.4:
 		return
 	var p = null
 	for q in orang:
@@ -1031,6 +1061,9 @@ func toggle_pause() -> void:
 	if laga != null:
 		laga.toggle_pause()
 		return
+	if hud.peta.besar:
+		tutup_peta()
+		return
 	if ngobrol != null:
 		pilih("mundur" if ngobrol.jenis == "preman" and Perjalanan.dihadang() else "tutup")
 		return
@@ -1042,6 +1075,30 @@ func toggle_pause() -> void:
 	lambat = 1.0
 	Engine.time_scale = 1.0
 	hud.papan_jeda(p)
+
+# ------------------------------------------------------------------ peta
+func badan() -> Node3D:
+	return me
+
+func badan_arah() -> Vector3:
+	return me.facing
+
+func laju_pemain() -> float:
+	return me.flat_speed()
+
+func buka_peta() -> void:
+	if laga != null or ngobrol != null or state != "play" or sikap() != "jalan" or hud._hitam_ke > 0.0:
+		return
+	hud._tutup_papan(true)
+	hud._lepas_semua()
+	get_tree().paused = true
+	lambat = 1.0
+	Engine.time_scale = 1.0
+	hud.peta.buka()
+
+func tutup_peta() -> void:
+	hud.peta.tutup()
+	get_tree().paused = false
 
 func pulang() -> void:
 	get_tree().paused = false
@@ -1065,6 +1122,19 @@ func _process(dt: float) -> void:
 	_kamera(dt)
 	_cek_tampak()
 	_lancar.langkah(dt / maxf(0.05, Engine.time_scale))
+
+## Tidak ada apa-apa: menatap lurus ke depan, dan saat membelok kepala lebih dulu menoleh ke arah yang dituju.
+func _lihat_ke(dt: float) -> Vector3:
+	var d: Vector3 = me.facing
+	if hud.joy.length() > 0.15 and me.move_dir.length() > 0.1:
+		var beda: float = me.facing.signed_angle_to(me.move_dir.normalized(), Vector3.UP)
+		d = me.facing.rotated(Vector3.UP, clampf(beda, -0.9, 0.9))
+	elif me.flat_speed() < 0.3:      # berdiri diam: ikut melihat ke arah kamera, seperti menunggu diajak jalan
+		var k := Vector3(-sin(_putar), 0, -cos(_putar))
+		var beda2: float = me.facing.signed_angle_to(k, Vector3.UP)
+		d = me.facing.rotated(Vector3.UP, clampf(beda2, -1.0, 1.0) * (1.0 - smoothstep(1.9, 2.5, absf(beda2))))
+	_pandang = _pandang.slerp(d, 1.0 - exp(-dt * 7.0)) if _pandang.length() > 0.5 and _pandang.angle_to(d) < 3.0 else d
+	return me.global_position + _pandang * 8.0 + Vector3(0, 1.72 * me.ukuran, 0)
 
 func putar_kamera(d: Vector2) -> void:
 	_putar = wrapf(_putar - d.x, -PI, PI)
@@ -1160,7 +1230,7 @@ func _cek_tampak() -> void:
 		p.jauh = -q.z * cam.fov / 40.0
 		p.tampak = q.z < 1.5 and absf(q.x) < -q.z * tx + 2.4 and absf(q.y) < -q.z * ty + 2.4
 		if p != me:      # di ujung gang yang lain: tidak digambar dan tidak dihitung sampai didatangi
-			var ada: bool = p.global_position.distance_squared_to(me.global_position) < 46.0 * 46.0
+			var ada: bool = p.global_position.distance_squared_to(me.global_position) < JAUH_WARGA[Settings.quality] * JAUH_WARGA[Settings.quality]
 			if ada != p.visible:
 				p.visible = ada
 				p.process_mode = Node.PROCESS_MODE_INHERIT if ada else Node.PROCESS_MODE_DISABLED

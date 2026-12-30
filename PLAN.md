@@ -242,7 +242,7 @@ Versi ringkas 26 detik sudah tayang. Versi penuh satu gerakan drone: lihat "Trai
 
 ### Aset NVIDIA SimReady (usul pemilik, 30 Des, di cabang kerja)
 - [x] Lisensi CC BY 4.0, boleh dipakai asal disebut (`CREDITS.md`, `assets/LISENSI-SimReady.txt`). Ukuran aslinya sekitar 107 GB, 3.285 barang; 95 yang cocok dipilih.
-- [x] Diringankan `tools/aset_simready.py`: 334 sampai sekitar 4.600 segitiga per barang, 62 MB semuanya. Barang bermerek dibuat polos (`barang.gd` `POLOS`).
+- [x] Diringankan `tools/aset_simready.py`. Anyaman dan radio yang tetap berat (70 sampai 250 ribu segitiga) diganti bentuk sederhana dengan rincian dipanggang ke tekstur oleh `tools/aset_panggang.py` (300 sampai 1.900 segitiga). Semuanya 94 barang, 30 MB. Barang bermerek dibuat polos (`barang.gd` `POLOS`).
 - [x] Dipasang di teras rumah, warung, pasar, toko, bengkel, pos ronda, sekolah, balai, musholla, kebun, dan pinggir jalan (`barang.gd`), juga di pinggir lapangan GOR dan arena.
 - [ ] Dicoba di HP RAM 4 GB dan tablet pemilik: lancar dan memorinya cukup.
 

@@ -21,7 +21,7 @@
 	"materials":[
 		{
 			"doubleSided":true,
-			"name":"appliance_radio_old_a01_0",
+			"name":"appliance_radio_old_a01_0.001",
 			"normalTexture":{
 				"index":0
 			},
@@ -29,75 +29,14 @@
 				"baseColorTexture":{
 					"index":1
 				},
-				"metallicRoughnessTexture":{
-					"index":2
-				}
-			}
-		},
-		{
-			"doubleSided":true,
-			"name":"appliance_radio_old_a01_1",
-			"normalTexture":{
-				"index":3
-			},
-			"pbrMetallicRoughness":{
-				"baseColorTexture":{
-					"index":4
-				},
-				"metallicRoughnessTexture":{
-					"index":5
-				}
-			}
-		},
-		{
-			"alphaMode":"BLEND",
-			"doubleSided":true,
-			"name":"appliance_radio_old_a01_2",
-			"pbrMetallicRoughness":{
-				"baseColorFactor":[
-					0.42078179121017456,
-					0.40059807896614075,
-					0.40059807896614075,
-					0.3499999940395355
-				],
 				"metallicFactor":0,
-				"roughnessFactor":0
-			}
-		},
-		{
-			"alphaMode":"BLEND",
-			"doubleSided":true,
-			"name":"appliance_radio_old_a01_3",
-			"pbrMetallicRoughness":{
-				"baseColorFactor":[
-					1,
-					1,
-					1,
-					0.3499999940395355
-				],
-				"metallicFactor":0,
-				"roughnessFactor":0
-			}
-		},
-		{
-			"alphaMode":"BLEND",
-			"doubleSided":true,
-			"name":"appliance_radio_old_a01_4",
-			"pbrMetallicRoughness":{
-				"baseColorFactor":[
-					1,
-					1,
-					1,
-					0.3499999940395355
-				],
-				"metallicFactor":0,
-				"roughnessFactor":0
+				"roughnessFactor":0.44999998807907104
 			}
 		}
 	],
 	"meshes":[
 		{
-			"name":"appliance_radio_old_a01",
+			"name":"appliance_radio_old_a01.001",
 			"primitives":[
 				{
 					"attributes":{
@@ -107,42 +46,6 @@
 					},
 					"indices":3,
 					"material":0
-				},
-				{
-					"attributes":{
-						"POSITION":4,
-						"NORMAL":5,
-						"TEXCOORD_0":6
-					},
-					"indices":7,
-					"material":1
-				},
-				{
-					"attributes":{
-						"POSITION":8,
-						"NORMAL":9,
-						"TEXCOORD_0":10
-					},
-					"indices":11,
-					"material":2
-				},
-				{
-					"attributes":{
-						"POSITION":12,
-						"NORMAL":13,
-						"TEXCOORD_0":14
-					},
-					"indices":15,
-					"material":3
-				},
-				{
-					"attributes":{
-						"POSITION":16,
-						"NORMAL":17,
-						"TEXCOORD_0":18
-					},
-					"indices":19,
-					"material":4
 				}
 			]
 		}
@@ -155,22 +58,6 @@
 		{
 			"sampler":0,
 			"source":1
-		},
-		{
-			"sampler":0,
-			"source":2
-		},
-		{
-			"sampler":0,
-			"source":3
-		},
-		{
-			"sampler":0,
-			"source":4
-		},
-		{
-			"sampler":0,
-			"source":5
 		}
 	],
 	"images":[
@@ -183,319 +70,67 @@
 			"mimeType":"image/jpeg",
 			"name":"appliance_radio_old_a01_0_alb",
 			"uri":"appliance_radio_old_a01_0_alb.jpg"
-		},
-		{
-			"mimeType":"image/jpeg",
-			"name":"appliance_radio_old_a01_0_orm",
-			"uri":"appliance_radio_old_a01_0_orm.jpg"
-		},
-		{
-			"mimeType":"image/jpeg",
-			"name":"appliance_radio_old_a01_1_nor",
-			"uri":"appliance_radio_old_a01_1_nor.jpg"
-		},
-		{
-			"mimeType":"image/jpeg",
-			"name":"appliance_radio_old_a01_1_alb",
-			"uri":"appliance_radio_old_a01_1_alb.jpg"
-		},
-		{
-			"mimeType":"image/jpeg",
-			"name":"appliance_radio_old_a01_1_orm",
-			"uri":"appliance_radio_old_a01_1_orm.jpg"
 		}
 	],
 	"accessors":[
 		{
 			"bufferView":0,
 			"componentType":5126,
-			"count":76938,
+			"count":229,
 			"max":[
 				0.06809999793767929,
 				0.24772000312805176,
-				0.2630600035190582
+				0.2630600333213806
 			],
 			"min":[
 				-0.06780000030994415,
 				0,
-				-0.2630600035190582
+				-0.2630600333213806
 			],
 			"type":"VEC3"
 		},
 		{
 			"bufferView":1,
 			"componentType":5126,
-			"count":76938,
+			"count":229,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":2,
 			"componentType":5126,
-			"count":76938,
+			"count":229,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":3,
-			"componentType":5125,
-			"count":229107,
-			"type":"SCALAR"
-		},
-		{
-			"bufferView":4,
-			"componentType":5126,
-			"count":252,
-			"max":[
-				0.06755000352859497,
-				0.1791599988937378,
-				0.01840999908745289
-			],
-			"min":[
-				0.06499999761581421,
-				0.1712300032377243,
-				-0.021209999918937683
-			],
-			"type":"VEC3"
-		},
-		{
-			"bufferView":5,
-			"componentType":5126,
-			"count":252,
-			"type":"VEC3"
-		},
-		{
-			"bufferView":6,
-			"componentType":5126,
-			"count":252,
-			"type":"VEC2"
-		},
-		{
-			"bufferView":7,
 			"componentType":5123,
-			"count":474,
-			"type":"SCALAR"
-		},
-		{
-			"bufferView":8,
-			"componentType":5126,
-			"count":54,
-			"max":[
-				0.02135000005364418,
-				0.23619000613689423,
-				0.06047999858856201
-			],
-			"min":[
-				0.01964000053703785,
-				0.197160005569458,
-				0.03993000090122223
-			],
-			"type":"VEC3"
-		},
-		{
-			"bufferView":9,
-			"componentType":5126,
-			"count":54,
-			"type":"VEC3"
-		},
-		{
-			"bufferView":10,
-			"componentType":5126,
-			"count":54,
-			"type":"VEC2"
-		},
-		{
-			"bufferView":11,
-			"componentType":5123,
-			"count":186,
-			"type":"SCALAR"
-		},
-		{
-			"bufferView":12,
-			"componentType":5126,
-			"count":24,
-			"max":[
-				0.027470000088214874,
-				0.2362300008535385,
-				0.15988999605178833
-			],
-			"min":[
-				0.024630000814795494,
-				0.1966799944639206,
-				-0.15988999605178833
-			],
-			"type":"VEC3"
-		},
-		{
-			"bufferView":13,
-			"componentType":5126,
-			"count":24,
-			"type":"VEC3"
-		},
-		{
-			"bufferView":14,
-			"componentType":5126,
-			"count":24,
-			"type":"VEC2"
-		},
-		{
-			"bufferView":15,
-			"componentType":5123,
-			"count":84,
-			"type":"SCALAR"
-		},
-		{
-			"bufferView":16,
-			"componentType":5126,
-			"count":40,
-			"max":[
-				0.06594999879598618,
-				0.1359499990940094,
-				0.0538799986243248
-			],
-			"min":[
-				0.06513000279664993,
-				0.08556000143289566,
-				-0.05485000088810921
-			],
-			"type":"VEC3"
-		},
-		{
-			"bufferView":17,
-			"componentType":5126,
-			"count":40,
-			"type":"VEC3"
-		},
-		{
-			"bufferView":18,
-			"componentType":5126,
-			"count":40,
-			"type":"VEC2"
-		},
-		{
-			"bufferView":19,
-			"componentType":5123,
-			"count":156,
+			"count":900,
 			"type":"SCALAR"
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":923256,
+			"byteLength":2748,
 			"byteOffset":0,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":923256,
-			"byteOffset":923256,
+			"byteLength":2748,
+			"byteOffset":2748,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":615504,
-			"byteOffset":1846512,
+			"byteLength":1832,
+			"byteOffset":5496,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":916428,
-			"byteOffset":2462016,
-			"target":34963
-		},
-		{
-			"buffer":0,
-			"byteLength":3024,
-			"byteOffset":3378444,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":3024,
-			"byteOffset":3381468,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":2016,
-			"byteOffset":3384492,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":948,
-			"byteOffset":3386508,
-			"target":34963
-		},
-		{
-			"buffer":0,
-			"byteLength":648,
-			"byteOffset":3387456,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":648,
-			"byteOffset":3388104,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":432,
-			"byteOffset":3388752,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":372,
-			"byteOffset":3389184,
-			"target":34963
-		},
-		{
-			"buffer":0,
-			"byteLength":288,
-			"byteOffset":3389556,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":288,
-			"byteOffset":3389844,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":192,
-			"byteOffset":3390132,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":168,
-			"byteOffset":3390324,
-			"target":34963
-		},
-		{
-			"buffer":0,
-			"byteLength":480,
-			"byteOffset":3390492,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":480,
-			"byteOffset":3390972,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":320,
-			"byteOffset":3391452,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":312,
-			"byteOffset":3391772,
+			"byteLength":1800,
+			"byteOffset":7328,
 			"target":34963
 		}
 	],
@@ -507,7 +142,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":3392084,
+			"byteLength":9128,
 			"uri":"appliance_radio_old_a01.bin"
 		}
 	]

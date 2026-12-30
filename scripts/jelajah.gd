@@ -396,6 +396,7 @@ func minum() -> void:
 
 func _bereskan() -> void:
 	Engine.time_scale = 1.0
+	preload("res://scripts/barang.gd").lupakan()
 	Lancar.menu(get_viewport())
 	Settings.pasang_fps(false)
 

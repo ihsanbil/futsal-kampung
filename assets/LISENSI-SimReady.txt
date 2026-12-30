@@ -6,5 +6,5 @@ Lisensi: Creative Commons Attribution 4.0 International (CC BY 4.0)
 https://creativecommons.org/licenses/by/4.0/
 
 Diubah oleh Haq Studio: jumlah segitiga dan ukuran gambarnya dikurangi untuk HP, bahannya disusun ulang
-untuk Godot, dan merek pada beberapa barang dihilangkan. Caranya ada di tools/aset_simready.py.
+untuk Godot, dan merek pada beberapa barang dihilangkan. Caranya ada di tools/aset_simready.py dan tools/aset_panggang.py.
 NVIDIA tidak terlibat dalam pembuatan game ini dan tidak mendukungnya secara resmi.

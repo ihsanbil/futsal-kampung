@@ -24,6 +24,12 @@ Aturan menulis misi baru:
 ## Jenis langkah
 `temui` orang, `tanya` beberapa orang, `ke` tempat, `ambil` barang, `ayam` ditangkap, `balap` sepeda, `keliling` titik berwaktu, `ikuti` tanpa ketahuan, `buru` orang yang lari, `kawal`, `sasaran` ditendang bola, `juggling`, `oper`, `lawan` berantem, `adegan`, `gelap` (waktu berlalu).
 
+## Mesinnya (`misi.gd`)
+- `mulai(jelajah, isi)` menerima satu misi dari `cerita.gd`, lalu menjalankan `isi["langkah"]` berurutan. Tiap langkah satu Dictionary; `"j"` jenisnya, `"o"` orangnya, `"t"` kalimat tujuan, `"k"` percakapan, `"taruh"` memindah orang untuk adegan berikutnya.
+- Menambah misi cukup di `cerita.gd`. Menambah jenis langkah berarti mengisi tiga tempat di `misi.gd`: persiapan (`_mulai`), jalannya tiap saat (`langkah`), dan kalimat tujuannya.
+- Yang diburu lari lagi sampai dua kali saat hampir tertangkap; pembalap menyesuaikan jarak, jadi balapannya tidak pernah selesai di awal.
+- Diuji `tests/misi.gd`: robot menamatkan semua misi seperti pemain, tanpa jalan pintas. `BAGIAN=2` satu bab, `NOMOR=1` satu misi, `BAGIAN=kerja` kerja sampingan, `BAGIAN=alur` urutan enam bab.
+
 ## Garis cerita
 | Bab | Soalnya | Misi |
 | --- | --- | --- |
@@ -38,4 +44,4 @@ Aturan menulis misi baru:
 Antar pesanan (Mak Yati), balap sepeda (Mas Bejo), tangkap ayam (Mang Karta), ngamen juggling (Bu Lastri), ronda (Hansip Udin), duel (Codet). Ditambah 27 kartu emas yang tersebar.
 
 ## Pemain online
-Tahap berikutnya: satu kampung bisa diisi pemain lain lewat server yang sudah ada. Lihat bagian Online di `docs/JELAJAH.md`.
+Satu kampung diisi sampai 16 pemain. Misi tetap milik masing-masing: yang lain melihat pemainnya, bukan misinya. Lihat bagian Pemain online di `docs/JELAJAH.md`.

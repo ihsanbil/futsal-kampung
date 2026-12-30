@@ -21,7 +21,7 @@
 	"materials":[
 		{
 			"doubleSided":true,
-			"name":"storage_basket_willow_c03_0",
+			"name":"storage_basket_willow_c03_0.001",
 			"normalTexture":{
 				"index":0
 			},
@@ -29,30 +29,14 @@
 				"baseColorTexture":{
 					"index":1
 				},
-				"metallicRoughnessTexture":{
-					"index":2
-				}
-			}
-		},
-		{
-			"doubleSided":true,
-			"name":"storage_basket_willow_c03_1",
-			"normalTexture":{
-				"index":3
-			},
-			"pbrMetallicRoughness":{
-				"baseColorTexture":{
-					"index":4
-				},
-				"metallicRoughnessTexture":{
-					"index":5
-				}
+				"metallicFactor":0,
+				"roughnessFactor":0.800000011920929
 			}
 		}
 	],
 	"meshes":[
 		{
-			"name":"storage_basket_willow_c03",
+			"name":"storage_basket_willow_c03.001",
 			"primitives":[
 				{
 					"attributes":{
@@ -62,15 +46,6 @@
 					},
 					"indices":3,
 					"material":0
-				},
-				{
-					"attributes":{
-						"POSITION":4,
-						"NORMAL":5,
-						"TEXCOORD_0":6
-					},
-					"indices":7,
-					"material":1
 				}
 			]
 		}
@@ -83,22 +58,6 @@
 		{
 			"sampler":0,
 			"source":1
-		},
-		{
-			"sampler":0,
-			"source":2
-		},
-		{
-			"sampler":0,
-			"source":3
-		},
-		{
-			"sampler":0,
-			"source":4
-		},
-		{
-			"sampler":0,
-			"source":5
 		}
 	],
 	"images":[
@@ -111,145 +70,67 @@
 			"mimeType":"image/jpeg",
 			"name":"storage_basket_willow_c03_0_alb",
 			"uri":"storage_basket_willow_c03_0_alb.jpg"
-		},
-		{
-			"mimeType":"image/jpeg",
-			"name":"storage_basket_willow_c03_0_orm",
-			"uri":"storage_basket_willow_c03_0_orm.jpg"
-		},
-		{
-			"mimeType":"image/jpeg",
-			"name":"storage_basket_willow_c03_1_nor",
-			"uri":"storage_basket_willow_c03_1_nor.jpg"
-		},
-		{
-			"mimeType":"image/jpeg",
-			"name":"storage_basket_willow_c03_1_alb",
-			"uri":"storage_basket_willow_c03_1_alb.jpg"
-		},
-		{
-			"mimeType":"image/jpeg",
-			"name":"storage_basket_willow_c03_1_orm",
-			"uri":"storage_basket_willow_c03_1_orm.jpg"
 		}
 	],
 	"accessors":[
 		{
 			"bufferView":0,
 			"componentType":5126,
-			"count":42887,
+			"count":505,
 			"max":[
-				0.1658399999141693,
+				0.16855403780937195,
 				0.1966399997472763,
-				0.16806000471115112
+				0.16870936751365662
 			],
 			"min":[
-				-0.16514000296592712,
-				0.1103999987244606,
-				-0.16532999277114868
+				-0.16937145590782166,
+				0,
+				-0.16805203258991241
 			],
 			"type":"VEC3"
 		},
 		{
 			"bufferView":1,
 			"componentType":5126,
-			"count":42887,
+			"count":505,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":2,
 			"componentType":5126,
-			"count":42887,
+			"count":505,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":3,
 			"componentType":5123,
-			"count":99477,
-			"type":"SCALAR"
-		},
-		{
-			"bufferView":4,
-			"componentType":5126,
-			"count":50398,
-			"max":[
-				0.16845999658107758,
-				0.13937999308109283,
-				0.16877000033855438
-			],
-			"min":[
-				-0.16921000182628632,
-				0,
-				-0.16805000603199005
-			],
-			"type":"VEC3"
-		},
-		{
-			"bufferView":5,
-			"componentType":5126,
-			"count":50398,
-			"type":"VEC3"
-		},
-		{
-			"bufferView":6,
-			"componentType":5126,
-			"count":50398,
-			"type":"VEC2"
-		},
-		{
-			"bufferView":7,
-			"componentType":5123,
-			"count":108894,
+			"count":2100,
 			"type":"SCALAR"
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":514644,
+			"byteLength":6060,
 			"byteOffset":0,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":514644,
-			"byteOffset":514644,
+			"byteLength":6060,
+			"byteOffset":6060,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":343096,
-			"byteOffset":1029288,
+			"byteLength":4040,
+			"byteOffset":12120,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":198954,
-			"byteOffset":1372384,
-			"target":34963
-		},
-		{
-			"buffer":0,
-			"byteLength":604776,
-			"byteOffset":1571340,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":604776,
-			"byteOffset":2176116,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":403184,
-			"byteOffset":2780892,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":217788,
-			"byteOffset":3184076,
+			"byteLength":4200,
+			"byteOffset":16160,
 			"target":34963
 		}
 	],
@@ -261,7 +142,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":3401864,
+			"byteLength":20360,
 			"uri":"storage_basket_willow_c03.bin"
 		}
 	]

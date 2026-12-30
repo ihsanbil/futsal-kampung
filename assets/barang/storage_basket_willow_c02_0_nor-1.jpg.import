@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bhgx85fe7ujv0"
-path.s3tc="res://.godot/imported/storage_basket_willow_c01_0_alb.jpg-3f29fe423f4929d37d2b87f3b21c76e9.s3tc.ctex"
-path.etc2="res://.godot/imported/storage_basket_willow_c01_0_alb.jpg-3f29fe423f4929d37d2b87f3b21c76e9.etc2.ctex"
+uid="uid://dfvnx7xg4fn6b"
+path.s3tc="res://.godot/imported/storage_basket_willow_c02_0_nor-1.jpg-d14a2e11ea57a063c0d28192671efeaf.s3tc.ctex"
+path.etc2="res://.godot/imported/storage_basket_willow_c02_0_nor-1.jpg-d14a2e11ea57a063c0d28192671efeaf.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/barang/storage_basket_willow_c01_0_alb.jpg"
-dest_files=["res://.godot/imported/storage_basket_willow_c01_0_alb.jpg-3f29fe423f4929d37d2b87f3b21c76e9.s3tc.ctex", "res://.godot/imported/storage_basket_willow_c01_0_alb.jpg-3f29fe423f4929d37d2b87f3b21c76e9.etc2.ctex"]
+source_file="res://assets/barang/storage_basket_willow_c02_0_nor-1.jpg"
+dest_files=["res://.godot/imported/storage_basket_willow_c02_0_nor-1.jpg-d14a2e11ea57a063c0d28192671efeaf.s3tc.ctex", "res://.godot/imported/storage_basket_willow_c02_0_nor-1.jpg-d14a2e11ea57a063c0d28192671efeaf.etc2.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

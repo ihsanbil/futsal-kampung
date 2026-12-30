@@ -55,7 +55,9 @@ Memeriksa laganya:
 | `godot --headless --fixed-fps 60 --path . res://tests/jurus.tscn` | Jurus tombol JURUS: Sodok Lewat (ketuk) dan Congkel Putar (tahan), jeda dan napas anti spam, bola lepas pada timing buruk, pemain kedua dan protokol mabar versi 9 |
 | `godot --headless --fixed-fps 60 --path . res://tests/kartu.tscn` | Kartu kuning, kuning kedua, merah, main empat orang, dan masuk lagi |
 | `godot --headless --fixed-fps 60 --path . res://tests/legenda.tscn` | Karier pemain: jadwal, 22 musim, tawaran, simpanan, dan laga yang hanya mengendalikan satu orang |
-| `BAGIAN=ujian godot --headless --fixed-fps 60 --path . res://tests/jelajah.tscn` | Jelajah Kampung; bagiannya `jalan`, `ujian`, `ribut`, `laga`, atau kosong untuk semuanya |
+| `BAGIAN=ujian godot --headless --fixed-fps 60 --path . res://tests/jelajah.tscn` | Jelajah Kampung; bagiannya `jalan`, `ujian`, `ribut`, `laga`, `sepeda`, `tombol`, atau kosong untuk semuanya |
+| `BAGIAN=2 godot --headless --fixed-fps 60 --path . res://tests/misi.tscn` | Misi cerita bab 3 dimainkan robot sampai tamat; `0` sampai `5`, `kerja`, `alur`; `NOMOR=1` satu misi |
+| `GODOT=/path/godot tools/uji/kampung.sh` | Dua pemain bertemu di kampung online: gerak mulus, sepeda, bola, sapaan, ajakan tanding, pulang lagi |
 | `... res://tests/latihan.tscn`, `bursa.tscn`, `jalan.tscn`, `berdua.tscn`, `otak.tscn` | Latihan; transfer dan toko; Perjalanan; dua orang satu layar; otak pemain dan formasi |
 | `ROBOT=wajar TINGKAT=3 LAGA=4 godot --headless --fixed-fps 60 --path . res://tests/ukur_laga.tscn` | Statistik laga; robot: wajar, gocek, curang, serbu, sapu, diam, kosong untuk komputer lawan komputer |
 | `MODE=penalti godot --headless --fixed-fps 60 --path . res://tests/ukur_tembak.tscn` | Berapa tembakan masuk per arah dan tenaga |

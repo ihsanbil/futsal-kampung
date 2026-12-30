@@ -21,7 +21,7 @@
 	"materials":[
 		{
 			"doubleSided":true,
-			"name":"storage_basket_willow_c02_0",
+			"name":"storage_basket_willow_c02_0.001",
 			"normalTexture":{
 				"index":0
 			},
@@ -29,15 +29,30 @@
 				"baseColorTexture":{
 					"index":1
 				},
+				"metallicFactor":0,
+				"roughnessFactor":0.800000011920929
+			}
+		},
+		{
+			"doubleSided":true,
+			"name":"storage_basket_willow_c02_0",
+			"normalTexture":{
+				"index":2
+			},
+			"pbrMetallicRoughness":{
+				"baseColorTexture":{
+					"index":3
+				},
+				"metallicFactor":0,
 				"metallicRoughnessTexture":{
-					"index":2
+					"index":4
 				}
 			}
 		}
 	],
 	"meshes":[
 		{
-			"name":"storage_basket_willow_c02",
+			"name":"storage_basket_willow_c02.003",
 			"primitives":[
 				{
 					"attributes":{
@@ -47,6 +62,15 @@
 					},
 					"indices":3,
 					"material":0
+				},
+				{
+					"attributes":{
+						"POSITION":4,
+						"NORMAL":5,
+						"TEXCOORD_0":6
+					},
+					"indices":7,
+					"material":1
 				}
 			]
 		}
@@ -63,6 +87,14 @@
 		{
 			"sampler":0,
 			"source":2
+		},
+		{
+			"sampler":0,
+			"source":3
+		},
+		{
+			"sampler":0,
+			"source":4
 		}
 	],
 	"images":[
@@ -78,69 +110,137 @@
 		},
 		{
 			"mimeType":"image/jpeg",
+			"name":"storage_basket_willow_c02_0_nor",
+			"uri":"storage_basket_willow_c02_0_nor-1.jpg"
+		},
+		{
+			"mimeType":"image/jpeg",
+			"name":"storage_basket_willow_c02_0_alb",
+			"uri":"storage_basket_willow_c02_0_alb-1.jpg"
+		},
+		{
+			"mimeType":"image/png",
 			"name":"storage_basket_willow_c02_0_orm",
-			"uri":"storage_basket_willow_c02_0_orm.jpg"
+			"uri":"storage_basket_willow_c02_0_orm.png"
 		}
 	],
 	"accessors":[
 		{
 			"bufferView":0,
 			"componentType":5126,
-			"count":321324,
+			"count":580,
 			"max":[
-				0.18310000002384186,
-				0.44703999161720276,
-				0.1691100001335144
+				0.17652592062950134,
+				0.16654479503631592,
+				0.17652592062950134
 			],
 			"min":[
-				-0.1819400042295456,
-				0.00011999999696854502,
-				-0.1691100001335144
+				-0.17652592062950134,
+				0.0020000000949949026,
+				-0.17652592062950134
 			],
 			"type":"VEC3"
 		},
 		{
 			"bufferView":1,
 			"componentType":5126,
-			"count":321324,
+			"count":580,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":2,
 			"componentType":5126,
-			"count":321324,
+			"count":580,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":3,
-			"componentType":5125,
-			"count":547440,
+			"componentType":5123,
+			"count":3024,
+			"type":"SCALAR"
+		},
+		{
+			"bufferView":4,
+			"componentType":5126,
+			"count":1641,
+			"max":[
+				0.18368080258369446,
+				0.44805705547332764,
+				0.026634827256202698
+			],
+			"min":[
+				-0.18199579417705536,
+				0.09878494590520859,
+				-0.04558996111154556
+			],
+			"type":"VEC3"
+		},
+		{
+			"bufferView":5,
+			"componentType":5126,
+			"count":1641,
+			"type":"VEC3"
+		},
+		{
+			"bufferView":6,
+			"componentType":5126,
+			"count":1641,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":7,
+			"componentType":5123,
+			"count":2700,
 			"type":"SCALAR"
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":3855888,
+			"byteLength":6960,
 			"byteOffset":0,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":3855888,
-			"byteOffset":3855888,
+			"byteLength":6960,
+			"byteOffset":6960,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":2570592,
-			"byteOffset":7711776,
+			"byteLength":4640,
+			"byteOffset":13920,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":2189760,
-			"byteOffset":10282368,
+			"byteLength":6048,
+			"byteOffset":18560,
+			"target":34963
+		},
+		{
+			"buffer":0,
+			"byteLength":19692,
+			"byteOffset":24608,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":19692,
+			"byteOffset":44300,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":13128,
+			"byteOffset":63992,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":5400,
+			"byteOffset":77120,
 			"target":34963
 		}
 	],
@@ -152,7 +252,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":12472128,
+			"byteLength":82520,
 			"uri":"storage_basket_willow_c02.bin"
 		}
 	]

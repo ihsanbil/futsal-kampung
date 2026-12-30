@@ -21,7 +21,7 @@ const NAMA := {
 	"peti_jeruk": "box_cardboard_open_a01", "peti_jeruk2": "box_cardboard_open_a01", "bambu": "misc_pole_bamboo_a01",
 	"selop_biru_ki": "misc_slipper_blueLeft_a01", "selop_biru_ka": "misc_slipper_blueRight_a01", "selop_merah": "misc_slipper_red_a01", "selop_kuning": "misc_slipper_yellow_a01",
 	"jepit_hitam": "misc_slipper_leatherBlack_a01", "jepit_coklat": "misc_slipper_leatherBrown_a01", "krat_merah": "storage_crate_plasticRed_a01", "krat_biru": "storage_crate_plasticBlue_a01",
-	"pintu_tua": "env_door_woodenOld_b01", "tas": "personal_duffelBag_a01", "besek": "storage_basket_willow_c01", "bakul": "storage_basket_willow_c02", "besek_bundar": "storage_basket_willow_c03",
+	"pintu_tua": "env_door_woodenOld_b01", "tas": "personal_duffelBag_a01", "bakul": "storage_basket_willow_c02", "besek_bundar": "storage_basket_willow_c03",
 	"peti_kayu": "storage_crate_wooden_a01", "peti_papan": "storage_crate_wooden_b01", "rak": "storage_shelf_basic_a01",
 	"tampah": "cookware_colander_bamboo_a01", "panci_rantang": "cookware_foodCarrier_metal_a01", "ceret": "cookware_kettle_metal_b01", "kendi": "cookware_pot_clay_a01",
 	"panci": "cookware_pot_enamelOld_a01", "rantang": "cookware_steamCooker_taiwanese_a01", "kukusan": "cookware_steamerPot_bambooBig_a01", "wajan": "cookware_wokPan_aged_a01",

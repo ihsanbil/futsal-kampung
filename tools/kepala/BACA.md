@@ -11,3 +11,5 @@ Urutan (Python dengan bpy, numpy, scipy, Pillow, meshoptimizer; `HUMANOIT` = fol
 5. `tulis.py kepala.glb`, `pasang.py`, lalu impor Godot dan `tools/bake_kepala.tscn` untuk versi jauh
 
 Kalau folder `assets/kepala/` tidak ada, permainan memakai kepala lama dari `pemain.glb`. `KEPALA_LAMA=1` memaksa kepala lama untuk membandingkan.
+
+Sesudah isi `assets/kepala/` berubah, jalankan `KUNCI_RILIS=... tools/kepala/kunci.sh tutup` lalu commit `kepala.terkunci`. Rakitan GitHub membukanya dengan rahasia `KUNCI_RILIS`. Folder aslinya tidak boleh di-commit.

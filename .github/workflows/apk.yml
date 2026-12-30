@@ -80,6 +80,11 @@ jobs:
           KUNCI_RILIS_SANDI: ${{ secrets.KUNCI_RILIS_SANDI }}
         run: android/tandatangan.sh --cek
 
+      - name: Buka berkas wajah
+        env:
+          KUNCI_RILIS: ${{ secrets.KUNCI_RILIS }}
+        run: tools/kepala/kunci.sh buka
+
       - name: Impor aset
         run: |
           godot --headless --path . --import 2>&1 | tee import.log || true
@@ -154,6 +159,7 @@ jobs:
           ls -la build
           test -s build/futsal-27.apk
           test "$(unzip -l build/futsal-27.apk | grep -c 'lib/.*/libperekam')" = 2      # pembuat video gol, arm64 dan arm32
+          unzip -l build/futsal-27.apk | grep -q 'imported/kepala.glb-.*scn'      # wajah baru wajib ikut
           android/tandatangan.sh build/futsal-27.apk
 
       - name: Rakit Windows
@@ -163,6 +169,7 @@ jobs:
           mkdir -p build/windows
           godot --headless --path . --export-release Windows "build/windows/FUTSAL 27.exe" 2>&1 | grep -E "^ERROR|SCRIPT ERROR" || true
           test "$(stat -c %s 'build/windows/FUTSAL 27.exe')" -gt 200000000
+          grep -aq 'imported/kepala.glb-' 'build/windows/FUTSAL 27.exe'      # wajah baru wajib ikut
           sed 's/$/\r/' tools/pc/cara_main.txt > "build/windows/CARA MAIN.txt"
           test -s build/windows/perekam.windows.x86_64.dll      # pembuat video gol, harus satu folder dengan game
           (cd build/windows && zip -q -6 "$GITHUB_WORKSPACE/futsal-27-$versi-windows.zip" "FUTSAL 27.exe" "CARA MAIN.txt" perekam.windows.x86_64.dll)

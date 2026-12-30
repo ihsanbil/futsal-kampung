@@ -207,7 +207,7 @@ Lengkapnya `docs/DAERAH.md`. Ada di cabang kerja, ikut rilis berikutnya sesudah 
 - [x] Ojol, taksi, angkot, motor pinjaman; pindah kecamatan naik angkot, bus, kereta, atau pesawat.
 - [x] Sekolah, pendopo desa, puskesmas, stasiun, pom bensin, pos ronda, saung, gerobak bakso, becak, dan warganya.
 - [x] Gambar kampung 2 sampai 11 kali lebih ringan (tabelnya di `docs/DAERAH.md`).
-- [ ] Menaruh 30 paket kecamatan Karawang untuk umum: diizinkan pemilik; halaman rilis GitHub tidak bisa dibuat dari sesi ini, tempatnya menunggu pilihan pemilik.
+- [ ] Menaruh 30 paket kecamatan Karawang untuk umum: diizinkan pemilik, tempatnya di situs sendiri.
 - [x] Humanoit untuk wajah: aturan Epic sudah disetujui pemilik, lihat bagian berikutnya.
 
 ## Wajah baru dari Humanoit (30 Des 2026, isi utama 1.2, belum dirilis)
@@ -216,8 +216,8 @@ Pemilik setuju aturan Epic dan meminta 1.2 menunggu wajah ini. Skrip dan urutann
 - [x] 8 gaya rambut dari kartu helai, masing-masing dengan versi jauh. Sepuluh pemain: 1,80 juta segitiga, kepala lama 1,89 juta.
 - [x] Tab Kredit di Atur > Bantuan memuat kalimat wajib dari Epic.
 - [x] Lulus: `tes`, `jauh`, `aturan`, `legenda`, `kampung`, `mabar`, `ranked`, `regu`, juga dengan `KEPALA_LAMA=1`.
-- Isi `assets/kepala/` **dilarang masuk GitHub** (aturan Epic: hanya boleh di dalam game jadi). Tanpa folder itu game memakai kepala lama, jadi build GitHub sekarang masih berkepala lama.
-- [ ] Cara build rilis mendapat folder itu: menunggu pilihan pemilik (berkas terkunci yang hanya bisa dibuka build rilis).
+- Isi `assets/kepala/` **dilarang masuk GitHub** (aturan Epic: hanya boleh di dalam game jadi). Tanpa folder itu game memakai kepala lama.
+- [x] Rakitan GitHub mendapat folder itu dari `tools/kepala/kepala.terkunci` (dipilih pemilik). Dibuka `tools/kepala/kunci.sh buka` dengan rahasia `KUNCI_RILIS`; sesudah isinya berubah jalankan `kunci.sh tutup`.
 - Peta pori di shader kepala dihitung sendiri (`berpori()` di `warna.gdshaderinc`), jangan kembali ke `NORMAL_MAP`: di jaring berbentuk campuran ada titik yang kehilangan arah dan segitiganya jadi abu-abu.
 - Kalau game mulai berpenghasilan, isi formulir rilis di situs Unreal dulu. Donasi tanpa imbalan di dalam game tidak dihitung.
 

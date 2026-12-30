@@ -45,6 +45,10 @@ jobs:
           mkdir -p "$tpl"
           unzip -q -j templates.tpz templates/version.txt templates/windows_release_x86_64.exe templates/windows_debug_x86_64.exe -d "$tpl"
           rm templates.tpz
+      - name: Buka berkas wajah
+        env:
+          KUNCI_RILIS: ${{ secrets.KUNCI_RILIS }}
+        run: tools/kepala/kunci.sh buka
       - name: Rakit
         run: |
           set -e
@@ -53,6 +57,7 @@ jobs:
           mkdir -p build/windows
           godot --headless --path . --export-release Windows "build/windows/FUTSAL 27.exe" 2>&1 | grep -iE "error|DONE" | tail -n 5 || true
           test "$(stat -c %s 'build/windows/FUTSAL 27.exe')" -gt 200000000
+          grep -aq 'imported/kepala.glb-' 'build/windows/FUTSAL 27.exe'      # wajah baru wajib ikut
       - uses: actions/upload-artifact@v4
         with:
           name: FUTSAL-27-Windows-percobaan

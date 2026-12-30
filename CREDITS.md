@@ -41,7 +41,7 @@ Berjalan, berlari, menggiring, mundur, bergeser, berdiri, dan mengerem dipindahk
 The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 Dibaca lewat versi olahan paket dm_control (Google DeepMind). Klip lain dibuat sendiri di `tools/bake_gerakan.gd`.
 
-## Wajah pemain dan warga (`assets/kepala/`, tidak ada di GitHub)
+## Wajah pemain dan warga (`assets/kepala/`, di GitHub hanya ada versi terkunci)
 
 FUTSAL 27 uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere.
 

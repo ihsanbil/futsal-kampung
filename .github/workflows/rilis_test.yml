@@ -43,6 +43,10 @@ jobs:
           echo "$HOME/godot" >> $GITHUB_PATH
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' \
             "$ANDROID_SDK_ROOT" "$JAVA_HOME" "$GITHUB_WORKSPACE/android/debug.keystore" > ~/.config/godot/editor_settings-4.5.tres
+      - name: Buka berkas wajah
+        env:
+          KUNCI_RILIS: ${{ secrets.KUNCI_RILIS }}
+        run: tools/kepala/kunci.sh buka
       - name: Impor aset
         run: |
           godot --headless --path . --import 2>&1 | tail -n 3 || true

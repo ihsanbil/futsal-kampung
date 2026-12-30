@@ -1401,8 +1401,9 @@ func _ambil_bola_mati() -> void:
 		if o == p or o.role == 0:
 			continue
 		go_to(o, tempat_mati(o), 0.9, _jenis_mati in ["bebas", "penalti", "sepuluh"])
-	# bola yang keluar digantikan bola dari pinggir setelah sesaat
-	if state_t > 0.55 and flat_dist(ball.global_position, _tujuan_mati) > 0.1 and _jenis_mati != "gawang":
+	# bola yang keluar digantikan bola dari pinggir setelah sesaat. Tendangan gawang juga: dulu kiper
+	# diberi bola yang masih tergeletak di belakang jaring, dan begitu main lagi itu terhitung gol.
+	if state_t > 0.55 and flat_dist(ball.global_position, _tujuan_mati) > 0.1:
 		ball.place(_tujuan_mati)
 	var d := flat_dist(p.global_position, berdiri)
 	if d > 0.45 and state_t < 3.4:
@@ -1428,11 +1429,11 @@ func _ambil_bola_mati() -> void:
 	p.sprinting = false
 	state = "setpiece"
 	state_t = 0.0
+	ball.place(_tujuan_mati)
 	if _jenis_mati == "gawang":
 		_keeper_hold(p)
 	else:
 		p.face_dir(arah)
-		ball.place(_tujuan_mati)
 		_give(p)
 
 ## Mulai ayunan kaki; bola baru lepas saat kaki menyentuhnya.
@@ -1518,6 +1519,8 @@ func _start_play() -> void:
 		setpiece_taker = null
 
 var _pegang_t := 0.0
+var _bola_kini := Vector3.ZERO      # letak bola tick ini dan tick sebelumnya, untuk melihat garis gawang dilewati
+var _bola_lalu := Vector3.ZERO
 var _kick_tim := -1               # yang menendang kick off
 var _mulai_t := -9.0              # saat kick off ditendang; lawannya baru menekan sesudah JEDA_KICKOFF
 const JEDA_KICKOFF := 1.8
@@ -3311,13 +3314,19 @@ func _pickup() -> void:
 ## Bola sudah melewati garis gawang di antara tiang dan di bawah mistar: gol
 ## dicatat sekarang juga. Dipanggil juga sebelum jam dikurangi, supaya gol
 ## pada tick jam habis tetap terhitung sebelum babak berakhir.
+## Yang dihitung hanya saat bola MELEWATI garis dari dalam lapangan, di titik lewatnya. Bola yang sudah
+## di luar lalu menggelinding ke jaring bukan gol, dari arah mana pun datangnya.
 func _cek_gol() -> bool:
 	if state != "play":
 		return false
 	if ball.holder != null and ball.holder.gocek_t > 0.0 and ball.holder.gocek_jenis == "tembok":
 		return false      # bola sedang memantul di papan pinggir
 	var b: Vector3 = ball.global_position
-	if absf(b.x) <= HX + 0.12 or absf(b.z) >= GOAL_HW - 0.06 or b.y >= GOAL_H - 0.06:
+	const GARIS := HX + 0.12
+	if absf(b.x) <= GARIS or absf(_bola_lalu.x) > GARIS:
+		return false
+	var lewat := _bola_lalu.lerp(b, (GARIS - absf(_bola_lalu.x)) / maxf(absf(b.x) - absf(_bola_lalu.x), 0.0001))
+	if absf(lewat.z) >= GOAL_HW - 0.06 or lewat.y >= GOAL_H - 0.06:
 		return false
 	if Latihan.ada(mode):
 		latihan.gol()
@@ -3395,6 +3404,8 @@ func _physics_process(dt: float) -> void:
 	if jar == "tamu":
 		_tamu_langkah(dt)
 		return
+	_bola_lalu = _bola_kini
+	_bola_kini = ball.global_position
 	if latihan != null and state != "end":
 		latihan.langkah(dt)
 	if jar == "tuan":

@@ -3,8 +3,8 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { createTestHarness } from 'wrangler';
-import { BAWAAN, saring } from '../server/atur.js';
-import { CATATAN, KABAR_RILIS, TEST, WAJIB } from '../server/unduhan.js';
+import { BAWAAN, saring, WAJIB_TERBARU } from '../server/atur.js';
+import { CATATAN, KABAR_RILIS, PLAY, TEST } from '../server/unduhan.js';
 
 const RUMAH = 'https://web.uji';
 const server = createTestHarness({ root: fileURLToPath(new URL('..', import.meta.url)), workers: [{ configPath: 'wrangler.jsonc' }] });
@@ -44,10 +44,11 @@ test('pengumuman baru langsung disiarkan, setelan lain tidak ikut mengabari', as
 
 test('game selalu diberi tahu versi rilis sekarang, walau panel masih berisi rilis lama', async () => {
   const kabar = async () => (await (await server.fetch(RUMAH + '/api/kabar', { headers: { 'cf-connecting-ip': '10.0.0.9' } })).json()).update;
-  await gudang.simpanAtur(saring({ update: { terbaru: '1.1.3', minimum: '1.1.3', android: 'https://contoh.uji/lama.apk' } }).atur);
-  assert.deepEqual(await kabar(), { terbaru: TEST, minimum: WAJIB, android: '', pc: '', catatan: CATATAN });
-  await gudang.simpanAtur(saring({ update: { terbaru: '99.0.0', minimum: '1.1.3', catatan: 'Dari panel' } }).atur);
-  assert.deepEqual(await kabar(), { terbaru: '99.0.0', minimum: '1.1.3', android: '', pc: '', catatan: 'Dari panel' });
+  const play = { terbaru: PLAY, minimum: PLAY }, wajib = { terbaru: TEST, minimum: TEST, play };       // yang wajib selalu yang terbaru
+  await gudang.tulis('atur', saring({ update: { terbaru: '1.1.3', minimum: '1.1.3', android: 'https://contoh.uji/lama.apk', catatan: 'Lama' } }).atur);
+  assert.deepEqual(await kabar(), { ...wajib, android: '', pc: '', catatan: CATATAN });
+  await gudang.simpanAtur(saring({ update: { terbaru: '99.0.0', minimum: '1.1.3', android: 'https://contoh.uji/baru.apk', catatan: 'Dari panel' } }).atur);
+  assert.deepEqual(await kabar(), { ...wajib, android: 'https://contoh.uji/baru.apk', pc: '', catatan: 'Dari panel' });
 });
 
 test('pengumuman rilis lama diganti kabar rilis sekarang, pengumuman lain dibiarkan', async () => {
@@ -56,5 +57,6 @@ test('pengumuman rilis lama diganti kabar rilis sekarang, pengumuman lain dibiar
   assert.deepEqual(await kabar({ judul: 'Versi resmi 1.1.3 sudah rilis' }), { tampil: true, bentuk: 'modal', ...KABAR_RILIS, aksi: 'unduh', tautan: '', tombol: 'Unduh gratis' });
   assert.equal((await kabar({ judul: 'Versi resmi 1.1.3 sudah rilis', tampil: false })).tampil, false);
   for (const judul of ['Bantu donasi', '', `Versi ${TEST} punyaku`, 'Versi 99.0.0']) assert.equal((await kabar({ judul })).teks, 'Isi', judul);
+  assert.equal((await kabar({ judul: `Versi ${TEST} sudah rilis`, teks: 'Halo.\n\nVersi di bawah 1.1.7 wajib update untuk main Online dan Ranked.' })).teks, `Halo.\n\n${WAJIB_TERBARU}`);
   assert.deepEqual(saring({ pengumuman: { tampil: true, aksi: 'unduh', ...KABAR_RILIS } }).atur.pengumuman.teks, KABAR_RILIS.teks);
 });

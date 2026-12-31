@@ -6,7 +6,8 @@ import { BAWAAN, saring, umumRilis, updateRilis } from './atur.js';
 import { papan } from './donasi.js';
 import { SEHALAMAN } from './komentar.js';
 import { perHp, SEMUA_SEHARI, SEORANG_SEHARI, SIMPAN, UMUR } from './laporan.js';
-import { CATATAN, DARI_GITHUB, KABAR_RILIS, TEST, UMUR_KUE, WAJIB } from './unduhan.js';
+import { CATATAN, DARI_GITHUB, KABAR_RILIS, PLAY, TEST, UMUR_KUE } from './unduhan.js';
+import { gabungVideo } from './video.js';
 import { createHash, randomBytes } from 'node:crypto';
 
 const JATAH = 5, TAHAN = 15 * 60_000;            // salah sandi lima kali: tunggu 15 menit
@@ -47,7 +48,7 @@ export class Gudang extends DurableObject {
   baca(nama) { const [b] = this.jalankan('SELECT isi FROM simpanan WHERE nama = ?', nama); return b ? JSON.parse(b.isi) : null; }
   tulis(nama, isi) {
     this.jalankan('INSERT INTO simpanan (nama, isi) VALUES (?, ?) ON CONFLICT (nama) DO UPDATE SET isi = excluded.isi', nama, JSON.stringify(isi));
-    if (nama === 'atur') this.halamanKini = null;
+    if (nama === 'atur' || nama === 'temuan') this.halamanKini = null;
   }
 
   /** Pilihan donasi sekarang mulai Rp1.000. Sekali saja, dan hanya kalau pilihannya masih yang lama. */
@@ -59,21 +60,37 @@ export class Gudang extends DurableObject {
   }
 
   // --- halaman dan setelan
-  setelan() { const a = this.baca('atur'), s = a ? saring(a).atur : BAWAAN; return { ...s, pengumuman: umumRilis(s.pengumuman, TEST, KABAR_RILIS), update: updateRilis(s.update, { terbaru: TEST, minimum: WAJIB, catatan: CATATAN }) }; }
+  setelan() { const a = this.baca('atur'), s = a ? saring(a).atur : BAWAAN; return { ...s, pengumuman: umumRilis(s.pengumuman, TEST, KABAR_RILIS), update: updateRilis(s.update, { terbaru: TEST, catatan: CATATAN, play: PLAY }) }; }
   halaman() {
-    if (!this.halamanKini) { const atur = this.setelan(); this.halamanKini = { atur, papan: this.papanDonasi(atur.donasi.baris) }; }
+    if (!this.halamanKini) { const s = this.setelan(), atur = { ...s, kreator: gabungVideo(s.kreator, this.temuan(), s.kreatorOtomatis) }; this.halamanKini = { atur, papan: this.papanDonasi(atur.donasi.baris) }; }
     return { ...this.halamanKini, unduhan: this.unduhan() };
   }
-  panel() { return { atur: this.setelan(), ...this.donasiPanel(), papan: this.papanDonasi(), kunci: Boolean(this.kunci()), unduhan: this.unduhan(), dariWeb: this.dariWeb(), ...this.komentarPanel() }; }
+  panel() { return { atur: this.setelan(), ...this.donasiPanel(), papan: this.papanDonasi(), kunci: Boolean(this.kunci()), unduhan: this.unduhan(), dariWeb: this.dariWeb(), temuan: this.temuanPanel(), ...this.komentarPanel() }; }
   simpanAtur(atur) {
-    const lama = JSON.stringify(this.setelan().pengumuman);
-    this.tulis('atur', atur);
+    const dulu = this.setelan(), lama = JSON.stringify(dulu.pengumuman), kode = new Set(atur.kreator.map((v) => v.id));
+    // video yang dibuang dari daftar pilihan jangan muncul lagi lewat pencarian otomatis
+    const t = this.temuan(), tolak = new Set(t.tolak);
+    for (const v of dulu.kreator) if (!kode.has(v.id)) tolak.add(v.id);
+    for (const id of kode) tolak.delete(id);
+    this.tulis('temuan', { ...t, tolak: [...tolak].slice(-300) });
+    this.tulis('atur', { ...atur, update: { ...atur.update, terbaru: TEST } });   // tautan dan catatannya untuk rilis ini
     const { pengumuman } = this.setelan();       // yang sudah disesuaikan dengan rilis, sama dengan yang dibaca pengunjung baru
     if (JSON.stringify(pengumuman) !== lama) this.siarkan({ jenis: 'pengumuman', pengumuman });
   }
   /** Stream key Saweria. Dipakai server saja, tidak pernah dikirim ke peramban. */
   kunci() { return this.baca('kunci') ?? ''; }
   simpanKunci(kunci) { this.tulis('kunci', kunci); }
+
+  // --- video kreator yang ditemukan otomatis
+  temuan() { return this.baca('temuan') ?? { dicek: 0, video: [], tolak: [], galat: '' }; }
+  /** Untuk panel: hanya yang tentang game kita, dari yang terbaru. */
+  temuanPanel() { const t = this.temuan(); return { siap: Boolean(this.kunciVideo()), dicek: t.dicek, galat: t.galat, video: t.video.filter((v) => v.cocok).sort((a, b) => b.tayang.localeCompare(a.tayang)).map((v) => ({ ...v, tolak: t.tolak.includes(v.id) })) }; }
+  simpanTemuan({ video, salah = '' }) { const t = this.temuan(); this.tulis('temuan', salah ? { ...t, galat: salah } : { ...t, video, dicek: Date.now(), galat: '' }); }
+  tolakVideo(id, tolak) { const t = this.temuan(), s = new Set(t.tolak); if (tolak) s.add(id); else s.delete(id); this.tulis('temuan', { ...t, tolak: [...s].slice(-300) }); }
+  kenalVideo() { return [...this.setelan().kreator, ...this.temuan().video.filter((v) => v.cocok)].map((v) => v.id); }
+  /** Kunci YouTube Data API. Dipakai server saja, tidak pernah dikirim ke peramban. */
+  kunciVideo() { return this.baca('kunci-video') ?? ''; }
+  simpanKunciVideo(kunci) { this.tulis('kunci-video', kunci); }
 
   // --- donasi
   /** Papan donatur tanpa membaca semua baris donasi: SQL menggabungkan per

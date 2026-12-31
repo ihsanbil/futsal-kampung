@@ -3,7 +3,7 @@ import { ambilKunci, saring } from './atur.js';
 import { catatan, rapikan, sah } from './donasi.js';
 import { balasan, periksa } from './komentar.js';
 import { periksaLaporan } from './laporan.js';
-import { cariVideo } from './video.js';
+import { cariVideo, telusuri } from './video.js';
 import { asalSama, bacaTerbatas, dariSini, isi, jaga, jawab, keluar, masuk } from './pintu.js';
 import { golongan } from './galat.js';
 import { kendaliGame } from './game.js';
@@ -169,10 +169,31 @@ async function urusLaporan(req, env, gudang) {
   return (await gudang.hapusLaporan(nomor(d.id))) ? jawab(200, await gudang.laporanPanel()) : jawab(422, { pesan: 'Laporannya sudah tidak ada' });
 }
 
-/** Tautan YouTube dari panel diubah jadi judul dan nama channel. Belum tersimpan: itu urusan tombol Simpan. */
-async function cekVideo(req) {
-  const { video, salah } = await cariVideo((await isi(req))?.tautan);
-  return video ? jawab(200, { video }) : jawab(422, { pesan: salah });
+/** Cari video kreator terbaru di YouTube, lalu simpan. Dipanggil jadwal tiap 3 jam dan tombol Cari sekarang. */
+async function cariBaru(gudang, kunci) {
+  const r = await telusuri(kunci, await gudang.kenalVideo());
+  await gudang.simpanTemuan(r);
+  console.log(JSON.stringify({ kejadian: 'video', cocok: r.video?.filter((v) => v.cocok).length ?? null, salah: r.salah ?? null }));
+  return r;
+}
+
+/** Video kreator di panel. Tautan yang ditempel hanya diubah jadi judul dan nama channel; menyimpannya urusan tombol Simpan. */
+async function urusVideo(req, env, gudang) {
+  const d = await isi(req);
+  if (!d) return jawab(400, { pesan: 'Kirimannya rusak' });
+  if (d.aksi === 'tolak' && /^[\w-]{11}$/.test(d.id) && typeof d.tolak === 'boolean') await gudang.tolakVideo(d.id, d.tolak);
+  else if (d.aksi === 'cari' || d.aksi === 'kunci') {
+    const kunci = d.aksi === 'kunci' ? (typeof d.kunci === 'string' ? d.kunci.trim() : '') : await gudang.kunciVideo();
+    if (!/^[\w.-]{20,200}$/.test(kunci)) return jawab(422, { pesan: d.aksi === 'kunci' ? 'Itu bukan kunci YouTube. Salin seluruhnya dari Google Cloud.' : 'Isi dulu kunci YouTube-nya.' });
+    const { salah } = await cariBaru(gudang, kunci);
+    if (salah) return jawab(422, { pesan: salah });
+    if (d.aksi === 'kunci') await gudang.simpanKunciVideo(kunci);   // sesudah terbukti bisa dipakai
+  } else if (d.aksi) return jawab(422, { pesan: 'Perintahnya tidak dikenal' });
+  else {
+    const { video, salah } = await cariVideo(d.tautan);
+    return video ? jawab(200, { video }) : jawab(422, { pesan: salah });
+  }
+  return jawab(200, { temuan: await gudang.temuanPanel() });
 }
 
 const nomor = (v) => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? n : 0; };
@@ -192,7 +213,7 @@ const DIJAGA = {
   'GET /api/admin': async (req, env, gudang) => jawab(200, await gudang.panel()),
   'PUT /api/admin': simpanAtur,
   'PUT /api/admin/kunci': simpanKunci,
-  'POST /api/admin/video': cekVideo,
+  'POST /api/admin/video': urusVideo,
   'POST /api/admin/donatur': urusDonatur,
   'GET /api/admin/donatur': bacaDonatur,
   'GET /api/admin/komentar': bacaKomentarPanel,
@@ -203,6 +224,11 @@ const DIJAGA = {
 };
 
 export default {
+  /** Jadwal di wrangler.jsonc: mencari video kreator baru. Tanpa kunci YouTube tidak melakukan apa-apa. */
+  async scheduled(acara, env) {
+    const gudang = env.GUDANG.getByName('utama', { locationHint: 'apac' }), kunci = await gudang.kunciVideo();
+    if (kunci) await cariBaru(gudang, kunci);
+  },
   async fetch(req, env) {
     const { pathname } = new URL(req.url), rute = `${req.method} ${pathname}`;
     const terbuka = Object.hasOwn(TERBUKA, rute) && TERBUKA[rute], dijaga = Object.hasOwn(DIJAGA, rute) && DIJAGA[rute];

@@ -11,6 +11,7 @@
   "assets": { "directory": ".", "run_worker_first": ["/api/*"] },   // yang boleh tayang didaftar di .assetsignore
   "durable_objects": { "bindings": [{ "name": "GUDANG", "class_name": "Gudang" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Gudang"] }],
+  "triggers": { "crons": ["23 */3 * * *"] },   // mencari video kreator baru di YouTube
   "observability": { "enabled": true },
   "preview_urls": false,
   "send_metrics": false

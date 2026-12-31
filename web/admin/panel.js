@@ -199,7 +199,9 @@
 
   // --- pratinjau
   const kirim = (isi) => bingkai?.contentWindow?.postMessage(isi, location.origin);
-  const perbarui = () => { if (kini) kirim({ atur: kini, umum: tab === 'pengumuman', unduhan: data.unduhan, papan: { ...data.papan, urutan: data.papan.urutan.slice(0, kini.donasi.baris) } }); };
+  // yang tampil di web: pilihan pemilik, lalu temuan otomatis yang tidak disembunyikan (sama dengan gabungVideo di server)
+  const videoTampil = () => [...kini.kreator, ...(kini.kreatorOtomatis ? data.temuan.video.filter((v) => !v.tolak && !kini.kreator.some((x) => x.id === v.id)) : [])].slice(0, 12);
+  const perbarui = () => { if (kini) kirim({ atur: { ...kini, kreator: videoTampil() }, umum: tab === 'pengumuman', unduhan: data.unduhan, papan: { ...data.papan, urutan: data.papan.urutan.slice(0, kini.donasi.baris) } }); };
   const pasangBingkai = () => {
     if (bingkai) return;
     bingkai = document.createElement('iframe');
@@ -297,6 +299,7 @@
   addEventListener('beforeunload', (e) => { if (berubah()) e.preventDefault(); });
 
   // --- layar
+  const waktu = (w) => new Date(w).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const LAYAR = {
     ringkasan() {
       const d = asli.donasi, dariSaweria = data.dariSaweria ?? data.donasi.some((x) => !x.langsung);
@@ -336,7 +339,6 @@
           ${data.kursorDonasi ? `<p class="lagi"><button data-donasi-lagi="1">Tampilkan yang lebih lama</button><small>Yang tampil ${l.length} dari ${aman(data.jumlahDonasi)}.</small></p>` : ''}</section>`;
     },
     komentar() {
-      const waktu = (w) => new Date(w).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
       const tombol = (aksi, nama, i, k) => `<button class="alat" data-komentar="${aksi}" aria-label="${nama} komentar ${aman(k.nama)}" title="${nama}">${i}</button>`;
       return `<section><h1>Komentar</h1>
           ${data.komentar.length ? `<ul class="komentar">${data.komentar.map((k) => `<li class="${k.sembunyi ? 'tertutup' : ''}" data-id="${k.id}">
@@ -349,7 +351,6 @@
     },
     laporan() {
       if (!laporanHp) return '<section><h1>Laporan HP</h1><p>Memuat laporan...</p></section>';
-      const waktu = (w) => new Date(w).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
       const fps = (n) => (n ? `<b class="${n < 28 ? 'berat' : n < 45 ? 'sedang' : 'lancar'}">${n}</b> fps` : 'belum ada');
       const ukur = (nama, u) => (u ? `${nama} ${fps(u.fps)}, saat berat ${u.berat} fps` : '');
       const mutu = ['Rendah', 'Sedang', 'Tinggi', 'Ultra'];
@@ -359,7 +360,7 @@
             <p class="kata">${[ukur('Laga', l.laga), ukur('Jelajah', l.jelajah)].filter(Boolean).join('. ')}</p><p class="kata"><small>${aman([l.os, l.gpu, l.ram ? l.ram + ' GB' : '', l.layar, 'grafis ' + mutu[l.mutu], 'batas ' + l.batas].filter(Boolean).join(', '))}</small></p>${l.catatan ? `<p class="kata balasan">${aman(l.catatan)}</p>` : ''}</li>`).join('')}</ul></section>` : ''}`;
     },
     pengumuman() {
-      kini.update ??= { terbaru: '', minimum: '', android: '', pc: '', catatan: '' }; const u = kini.pengumuman;
+      kini.update ??= { terbaru: '', android: '', pc: '', catatan: '' }; const u = kini.pengumuman;
       return `<section class="umum-atur"><div class="baris-kepala"><h1>Pengumuman</h1><input type="checkbox" class="sakelar" data-isi="pengumuman.tampil" aria-label="Tampilkan pengumuman" ${u.tampil ? 'checked' : ''}></div>
           ${pilih('pengumuman.bentuk', 'Bentuk', [['modal', 'Modal', 'cards'], ['baris', 'Baris atas', 'megaphone']])}
           <div class="hanya-modal">${isian('pengumuman.judul', 'Judul', 'maxlength="60" placeholder="Pengumuman"')}</div>
@@ -368,12 +369,11 @@
           <div class="hanya-tautan">${isian('pengumuman.tautan', 'Tautan', 'inputmode="url" maxlength="300" placeholder="https://" autocomplete="off"')}</div>
           <div class="hanya-modal">${isian('pengumuman.tombol', 'Tulisan di tombol', 'maxlength="24" placeholder="Boleh kosong"')}</div>
           <h2>Update game</h2>
-          ${isian('update.terbaru', 'Versi terbaru', 'maxlength="24" placeholder="1.0.10-test"')}
-          ${isian('update.minimum', 'Versi minimum online', 'maxlength="24" placeholder="Kosong: tidak ada wajib update"')}
+          <p class="cocok">${ikon('lock-key')}Wajib versi terbaru: ${aman(data.atur.update.terbaru)}</p>
           ${isian('update.android', 'Tautan unduh Android', 'inputmode="url" maxlength="300" placeholder="Kosong: haqstudio.my.id" autocomplete="off"')}
           ${isian('update.pc', 'Tautan unduh PC', 'inputmode="url" maxlength="300" placeholder="Kosong: haqstudio.my.id" autocomplete="off"')}
           <div class="kolom"><label for="f-update.catatan">Catatan perubahan</label><textarea id="f-update.catatan" data-isi="update.catatan" maxlength="400">${aman(kini.update?.catatan ?? '')}</textarea></div>
-          <small>Di bawah versi minimum, Mode Online dan Ranked terkunci sampai update. Mode Offline tetap bisa main dengan pengingat.</small>
+          <small>Ikut rilis terbaru dengan sendirinya. Versi yang lebih lama harus update dulu untuk main Online dan Ranked. Mode Offline tetap bisa main, dengan pengingat.</small>
           <small class="hanya-modal">Pengumuman ini tayang di web dan di game sekaligus. Di game pemain membukanya dari ikon lonceng beranda online, yang bentuk modal tampil sekali saat masuk. Kalau isinya kamu ubah, muncul sekali lagi.</small></section>`;
     },
     game() {
@@ -438,10 +438,20 @@
       }).join('');
       const lain = {
         pembuka: () => isian('unduh', 'Tautan unduh', 'inputmode="url" maxlength="300" placeholder="Kosong: rilis terbaru di GitHub" autocomplete="off"') + sakelar('hitungan', 'Tampilkan jumlah unduhan') + sakelar('pc', 'Tampilkan versi PC'),
-        kreator: () => `<ul class="video">${kini.kreator.map((v, i) => `<li data-id="${v.id}"><img src="https://i.ytimg.com/vi/${v.id}/default.jpg" alt="" width="96" height="54" loading="lazy" referrerpolicy="no-referrer"><span><b>${aman(v.judul)}</b><small>${aman(v.channel)}</small></span>
-            <span class="aksi">${i ? `<button type="button" class="alat" data-video="naik" aria-label="Naikkan ${aman(v.judul)}" title="Naikkan">${ikon('caret-down')}</button>` : ''}<button type="button" class="alat" data-video="hapus" aria-label="Hapus ${aman(v.judul)}" title="Hapus">${ikon('trash')}</button></span></li>`).join('')}</ul>
+        kreator: () => {
+          const baris = (v, aksi, redup = '') => `<li data-id="${v.id}" class="${redup}"><img src="https://i.ytimg.com/vi/${v.id}/default.jpg" alt="" width="96" height="54" loading="lazy" referrerpolicy="no-referrer"><span><b>${aman(v.judul)}</b><small>${aman(v.channel)}${v.tonton ? `, ${aman(v.tonton.toLocaleString('id-ID'))} kali ditonton` : ''}</small></span><span class="aksi">${aksi}</span></li>`;
+          const alat = (aksi, i, nama, v) => `<button type="button" class="alat" data-video="${aksi}" aria-label="${nama} ${aman(v.judul)}" title="${nama}">${ikon(i)}</button>`;
+          const t = data.temuan, baru = t.video.filter((v) => !kini.kreator.some((x) => x.id === v.id));
+          return `<h3>Pilihanmu</h3><ul class="video">${kini.kreator.map((v, i) => baris(v, (i ? alat('naik', 'caret-down', 'Naikkan', v) : '') + alat('hapus', 'trash', 'Hapus', v))).join('')}</ul>
           ${kini.kreator.length < 12 ? `<form id="video" class="kolom"><label for="f-video">Tautan video YouTube</label><div class="sebaris"><input id="f-video" inputmode="url" maxlength="300" placeholder="https://youtu.be/..." autocomplete="off" required><button class="alat" aria-label="Tambah video" title="Tambah video">${ikon('plus')}</button></div></form>` : ''}
-          <small>Video paling atas tampil di layar besar. Kalau daftarnya kosong, bagian ini tidak muncul di web.</small>`,
+          <small>Video paling atas tampil di layar besar.</small>
+          <h3>Ditemukan otomatis</h3>${sakelar('kreatorOtomatis', 'Langsung tampilkan video baru')}
+          ${t.siap ? `<div class="lagi"><button type="button" data-video="cari">${ikon('arrows-clockwise')}Cari sekarang</button><small>${t.galat ? aman(t.galat) : `Dicari tiap 3 jam, terakhir ${waktu(t.dicek)}.`}</small></div>
+          <ul class="video">${baru.map((v) => baris(v, (kini.kreator.length < 12 ? alat('pilih', 'caret-down', 'Pindahkan ke pilihan', v) : '') + (v.tolak ? alat('tampilkan', 'eye-slash', 'Tampilkan', v) : alat('tolak', 'eye', 'Sembunyikan', v)), v.tolak ? 'tertutup' : '')).join('')}</ul>
+          ${baru.length ? '' : '<small>Belum ada video lain.</small>'}`
+          : `<small>Butuh kunci gratis dari Google, sekali saja. Buka <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">Google Cloud</a>, aktifkan YouTube Data API v3, lalu buat Kunci API di menu Kredensial.</small>`}
+          <form id="kunci-video" class="kolom"><label for="f-kunci-video">Kunci YouTube</label><div class="sebaris"><input id="f-kunci-video" type="password" autocomplete="off" placeholder="${t.siap ? 'Tempel untuk mengganti' : 'Tempel di sini'}" required><button class="alat" aria-label="Simpan kunci YouTube" title="Simpan kunci YouTube">${ikon('floppy-disk')}</button></div></form>`;
+        },
         penalti: () => pilih('penalti.lapangan', 'Lapangan awal', [['arena', 'Arena'], ['gor', 'GOR'], ['gang', 'Gang sore'], ['gang_malam', 'Gang malam']]) + pilih('penalti.kiper', 'Kiper awal', [[0, 'Mudah'], [1, 'Normal'], [2, 'Sulit']]),
         seragam: () => pilihWarna('seragam.kaus', 'Kaus awal') + pilihWarna('seragam.celana', 'Celana awal') + pilihWarna('seragam.aksen', 'Aksen awal') + pilih('seragam.motif', 'Motif awal', [[0, 'Polos'], [1, 'Garis'], [2, 'Selempang'], [9, 'Kilat']]),
         kaki: () => SOSIAL.map(({ ikon: k, nama: n }) => `<div class="kolom"><div class="berikon">${ikon(k)}<input data-isi="sosial.${k}" aria-label="${n}" inputmode="url" maxlength="300" placeholder="Kosong: disembunyikan" autocomplete="off" value="${aman(kini.sosial[k])}"></div>${salahDi('sosial.' + k)}</div>`).join(''),
@@ -583,8 +593,21 @@
       return;
     }
     if (b.dataset.video) {
-      const i = kini.kreator.findIndex((v) => v.id === b.closest('li').dataset.id), [v] = kini.kreator.splice(i, 1);
-      if (b.dataset.video === 'naik') kini.kreator.splice(i - 1, 0, v);
+      const aksi = b.dataset.video, id = b.closest('li')?.dataset.id;
+      if (aksi === 'cari' || aksi === 'tolak' || aksi === 'tampilkan') {
+        b.setAttribute('aria-disabled', 'true');
+        const r = await panggil('/video', 'POST', aksi === 'cari' ? { aksi } : { aksi: 'tolak', id, tolak: aksi === 'tolak' });
+        b.removeAttribute('aria-disabled');
+        if (!r.ok) { if (r.sebab !== 'masuk') kabar(r.pesan, true); return; }
+        data.temuan = r.temuan;
+        kabar(aksi === 'cari' ? 'Daftarnya sudah terbaru' : aksi === 'tolak' ? 'Disembunyikan' : 'Ditampilkan');
+      } else if (aksi === 'pilih') {
+        const { judul, channel, tautan } = data.temuan.video.find((v) => v.id === id);
+        kini.kreator.push({ id, judul, channel, tautan });
+      } else {
+        const i = kini.kreator.findIndex((v) => v.id === id), [v] = kini.kreator.splice(i, 1);
+        if (aksi === 'naik') kini.kreator.splice(i - 1, 0, v);
+      }
       gambar();
       return;
     }
@@ -655,6 +678,13 @@
       gambar();
       $('#f-video')?.focus();
       kabar('Masuk daftar. Tekan Simpan supaya tayang.');
+    }
+    if (e.target.id === 'kunci-video') {
+      const r = await panggil('/video', 'POST', { aksi: 'kunci', kunci: $('#f-kunci-video').value });
+      if (!r.ok) { if (r.sebab !== 'masuk') kabar(r.pesan, true); return; }
+      data.temuan = r.temuan;
+      gambar();
+      kabar(`Kuncinya jalan. ${r.temuan.video.length} video ditemukan.`);
     }
     if (e.target.id === 'kunci') {
       const r = await panggil('/kunci', 'PUT', { kunci: $('#f-kunci').value });

@@ -44,3 +44,43 @@ test('halaman hanya membuka pintu ke YouTube, dan pemutarnya baru dimuat sesudah
   assert.match(baca('kreator.js'), /b\.onclick = \(\) => putar\(v\)/);
   assert.match(baca('.assetsignore'), /^!\/kreator\.js$/m);
 });
+
+// --- pencari otomatis
+import { BASI, gabungVideo, telusuri, tentangKita } from '../server/video.js';
+const isi = (id, title, lain = {}) => ({ id, snippet: { title, description: '', channelId: 'UCkreator', channelTitle: 'Kreator', publishedAt: '2026-12-28T00:00:00Z', ...lain.snippet }, statistics: { viewCount: '1200' }, status: { embeddable: true, privacyStatus: 'public', ...lain.status } });
+
+test('hanya video tentang game kita yang lolos', () => {
+  const v = (title, description = '', lain = {}) => tentangKita(isi(A, title, { snippet: { description, ...lain } }));
+  for (const x of BAWAAN.kreator) assert.ok(v(x.judul, 'Unduh di https://haqstudio.my.id'), x.judul);
+  assert.ok(v('KEREN❗GAME FUTSAL 27 ANDROID OFFLINE GAMEPLAY'));
+  assert.ok(v('𝐅𝐔𝐓𝐒𝐀𝐋 𝟐𝟕 𝐀𝐍𝐃𝐑𝐎𝐈𝐃'), 'huruf hias tetap terbaca');
+  assert.ok(v('Game futsal karya anak bangsa', 'Buatan Bilhaqtech'));
+  for (const [j, d] of [['FUTSAL 27 VS BUCIL FA U 17', 'Live streaming Eight Bola'], ['FUTSAL 27 MOD APK UNLIMITED COIN', 'haqstudio.my.id'], ['Futsal 27 Android', 'link mod apk di komentar'], ['FC BIH - KØBENHAVN FUTSAL- 27/09/2025', ''], ['Top 10 Game Futsal Offline Android 2025', '']]) assert.equal(v(j, d), false, j);
+  assert.equal(v('FUTSAL 27 Android', '', { channelId: 'UCJrKh_hZ2CrwQS8fNku3Rdw' }), false, 'channel sendiri bukan kreator lain');
+  assert.equal(tentangKita(isi(A, 'FUTSAL 27 Android', { status: { embeddable: false } })), false);
+});
+
+test('pencarian memakai kunci di kepala permintaan, membuang yang tertutup, dan menjelaskan kunci yang salah', async () => {
+  const minta = [];
+  const ambil = async (u, p) => { minta.push([u, p.headers]); return Response.json({ items: u.includes('/search?') ? [{ id: { videoId: A } }, { id: { videoId: 'baruuuuuuu1' } }] : [isi(A, 'Futsal 27 android'), isi('baruuuuuuu1', 'Lomba futsal RT'), isi('tertutup111', 'Futsal 27 android', { status: { privacyStatus: 'private' } })] }); };
+  const { video } = await telusuri('kunci-rahasia', ['tertutup111', A], ambil);
+  assert.deepEqual(video.map((v) => [v.id, v.cocok, v.tonton]), [[A, true, 1200], ['baruuuuuuu1', false, 1200]]);
+  assert.equal(minta.length, 2);
+  for (const [u, k] of minta) { assert.doesNotMatch(u, /rahasia/); assert.equal(k['X-Goog-Api-Key'], 'kunci-rahasia'); }
+  assert.equal(new URL(minta[1][0]).searchParams.get('id').split(',').length, 3, 'tidak menanyakan video yang sama dua kali');
+  const gagal = (reason, status = 400) => async () => Response.json({ error: { details: [{ reason }] } }, { status });
+  assert.match((await telusuri('x', [], gagal('API_KEY_INVALID'))).salah, /Kuncinya salah/);
+  assert.match((await telusuri('x', [], gagal('SERVICE_DISABLED', 403))).salah, /belum diaktifkan/);
+  assert.match((await telusuri('x', [], async () => { throw new Error('putus'); })).salah, /tidak menjawab/);
+});
+
+test('daftar tampil: pilihan dulu, temuan terbaru sesudahnya, yang disembunyikan atau hilang tidak ikut', () => {
+  const t = (id, tayang, cocok = true) => ({ id, judul: id, channel: 'K', tautan: '', tonton: 5, tayang, cocok });
+  const p = { id: 'pilihan0001', judul: 'P', channel: 'K', tautan: '' }, hilang = { ...p, id: 'hilang00001' }, kini = Date.now();
+  const temuan = { dicek: kini, tolak: ['ditolak0001'], video: [t('pilihan0001', '2026-12-01'), t('lama0000001', '2026-12-20'), t('baru0000001', '2026-12-30'), t('ditolak0001', '2026-12-31'), t('lain0000001', '2026-12-31', false)] };
+  assert.deepEqual(gabungVideo([p, hilang], temuan, true, kini).map((v) => v.id), ['pilihan0001', 'baru0000001', 'lama0000001']);
+  assert.deepEqual(gabungVideo([p, hilang], temuan, false, kini), [{ ...p, tonton: 5 }]);
+  assert.deepEqual(gabungVideo([p, hilang], { dicek: 0, video: [], tolak: [] }, true, kini), [p, hilang], 'belum pernah mencari');
+  assert.deepEqual(gabungVideo([p], { ...temuan, dicek: kini - BASI - 1 }, true, kini), [p], 'data lebih dari 30 hari tidak dipakai');
+  assert.equal(gabungVideo([], { dicek: kini, tolak: [], video: Array.from({ length: 40 }, (_, i) => t(`video-${String(i).padStart(5, '0')}`, '2026-12-30')) }, true, kini).length, 12);
+});

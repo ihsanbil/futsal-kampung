@@ -1,11 +1,12 @@
 // Setelan web yang bisa diubah dari panel admin: bentuk, nilai bawaan, dan penyaringnya.
+import { TAMPIL } from './video.js';
 export const BAGIAN = ['tempat', 'test', 'kreator', 'penalti', 'gocekan', 'mode', 'seragam', 'pasang', 'donatur', 'saran'];
 export const SOSIAL = { tiktok: ['tiktok.com'], instagram: ['instagram.com'], youtube: ['youtube.com', 'youtu.be'], github: ['github.com'] };
 const WARNA = /^[0-9a-f]{6}$/;
 
 export const BAWAAN = {
   pengumuman: { tampil: false, bentuk: 'modal', judul: '', teks: '', aksi: 'tutup', tautan: '', tombol: '' },
-  update: { terbaru: '', minimum: '', android: '', pc: '', catatan: '' },
+  update: { terbaru: '', android: '', pc: '', catatan: '' },
   bagian: Object.fromEntries(BAGIAN.map((b) => [b, true])),
   teks: {},
   sosial: { tiktok: 'https://www.tiktok.com/@haqstudioid', instagram: 'https://www.instagram.com/haqstudioid/', youtube: 'https://www.youtube.com/@haqstudioid', github: 'https://github.com/ihsanbil/futsal-kampung' },
@@ -17,6 +18,7 @@ export const BAWAAN = {
     { id: 'EQgl5OLb6js', judul: 'FUTSAL 27 MOBILE Android Mode Offline & Online', channel: 'OtakGamerz', tautan: 'https://www.youtube.com/@OtakGamerz' },
     { id: 'Y85u0mhNLEQ', judul: 'FUTSAL 27 ANDROID TERBARU! GAME FUTSAL 3D GRAFIK REALISTIS – SERU BANGET!', channel: 'Alexandria', tautan: 'https://www.youtube.com/@Morbiush' },
   ],
+  kreatorOtomatis: true,                        // video baru yang ditemukan di YouTube langsung tampil
   unduh: '',                                    // kosong: rilis terbaru di GitHub
   pc: true,                                     // unduhan versi PC dan cara pasangnya
   hitungan: true,                               // jumlah unduhan tampil di halaman
@@ -42,13 +44,21 @@ const alamat = (v, rumah) => {
 const angka = (v) => String(v ?? '').split('-')[0].split('.').map((n) => Number.parseInt(n, 10) || 0);
 /** Urutan dua versi, sama aturannya dengan banding_versi di game: buntut "-test" diabaikan. */
 export const banding = (a, b) => { const x = angka(a), y = angka(b); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0); return 0; };
-/** Isian update di panel yang masih milik rilis lama diganti nilai rilis ini, supaya pemain tidak
- * diarahkan ke versi lama. Begitu panel diisi untuk rilis ini, isian panel yang dipakai. */
-export const updateRilis = (u, { terbaru, minimum, catatan }) => (banding(u?.terbaru, terbaru) >= 0 ? u
-  : { terbaru, minimum: banding(u?.minimum, minimum) > 0 ? u.minimum : minimum, android: '', pc: '', catatan });
+/** Kabar versi untuk game. Yang wajib selalu versi terbaru (permintaan pemilik 31 Des 2026), jadi `minimum` ikut
+ * rilis ini dan tidak bisa diisi. Tautan dan catatan dari panel dipakai selama diisi untuk rilis ini juga.
+ * `play`: versi yang sudah tayang di Google Play; tinjauan Google bisa makan hari, jadi pemain dari sana
+ * tidak boleh dikunci menunggu versi yang belum bisa mereka pasang. */
+export const updateRilis = (u, { terbaru, catatan, play = '' }) => {
+  const milikIni = u?.terbaru && banding(u.terbaru, terbaru) === 0;
+  return { terbaru, minimum: terbaru, android: (milikIni && u.android) || '', pc: (milikIni && u.pc) || '', catatan: (milikIni && u.catatan) || catatan, play: { terbaru: play, minimum: play } };
+};
 /** Pengumuman rilis yang judulnya menyebut versi lama diganti kabar rilis ini. Pengumuman lain (donasi,
  * event, dan sebagainya) serta pilihan tampil atau tidaknya tetap milik panel. */
-export const umumRilis = (p, terbaru, kabar) => { const v = /\d+\.\d+\.\d+/.exec(p?.judul ?? '')?.[0]; return v && banding(v, terbaru) < 0 ? { ...p, ...kabar, aksi: 'unduh', tautan: '' } : p; };
+export const umumRilis = (p, terbaru, kabar) => { const v = /\d+\.\d+\.\d+/.exec(p?.judul ?? '')?.[0];
+  if (v && banding(v, terbaru) < 0) return { ...p, ...kabar, aksi: 'unduh', tautan: '' };
+  return p?.teks ? { ...p, teks: p.teks.replace(/Versi di bawah [\d.]+ wajib update untuk main Online dan Ranked\./, WAJIB_TERBARU) } : p; };
+/** Kalimat aturan versi di pengumuman rilis. */
+export const WAJIB_TERBARU = 'Online dan Ranked wajib memakai versi terbaru.';
 const satuDari = (v, daftar, asal) => (daftar.includes(v) ? v : asal);
 const ya = (v, asal) => (typeof v === 'boolean' ? v : asal);
 /** Kiriman panel bisa berbentuk apa saja; bagian yang bukan objek polos
@@ -76,10 +86,11 @@ export function saring(k) {
   const kreator = [];
   for (const v of Array.isArray(k.kreator) ? k.kreator : BAWAAN.kreator   /* setelan lama belum punya daftar ini */) {
     const { id, judul, channel, tautan: t } = objek(v), nama = kalimat(judul, 100), oleh = kalimat(channel, 60);
-    if (kreator.length < 12 && /^[\w-]{11}$/.test(id) && nama && oleh && !kreator.some((x) => x.id === id)) kreator.push({ id, judul: nama, channel: oleh, tautan: alamat(t, SOSIAL.youtube) });
+    if (kreator.length < TAMPIL && /^[\w-]{11}$/.test(id) && nama && oleh && !kreator.some((x) => x.id === id)) kreator.push({ id, judul: nama, channel: oleh, tautan: alamat(t, SOSIAL.youtube) });
   }
   const atur = {
     kreator,
+    kreatorOtomatis: ya(k.kreatorOtomatis, true),
     pengumuman: {
       tampil: ya(pengumuman.tampil, false),
       bentuk: satuDari(pengumuman.bentuk, ['modal', 'baris'], 'modal'),
@@ -91,7 +102,6 @@ export function saring(k) {
     },
     update: {
       terbaru: kalimat(update.terbaru, 24).replace(/[^0-9A-Za-z.-]/g, ''),
-      minimum: kalimat(update.minimum, 24).replace(/[^0-9A-Za-z.-]/g, ''),
       android: tautan('update.android', update.android, null, 'Tautannya harus diawali https://'),
       pc: tautan('update.pc', update.pc, null, 'Tautannya harus diawali https://'),
       catatan: paragraf(update.catatan, 400),

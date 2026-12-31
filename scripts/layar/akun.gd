@@ -380,7 +380,7 @@ func _kirim_masuk() -> void:
 
 func _daftar() -> void:
 	var v := _panel_form("Daftar akun", "tambah", UI.DAUN,
-		"Dengan mendaftar kamu setuju dengan kebijakan privasi. Di bawah 13 tahun, minta izin orang tua dulu.")
+		"Dengan mendaftar kamu setuju dengan kebijakan privasi dan berumur 13 tahun ke atas.")
 	_isian(v, "username", "Username", String(app._akun.get("username", "")), 24, false,
 		LineEdit.KEYBOARD_TYPE_DEFAULT, "bebas, contoh: Ihsan Bilhaq")
 	_isian(v, "email", "Email, kode verifikasi dikirim ke sini", String(app._akun.get("email", "")), 254, false,

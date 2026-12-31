@@ -4,8 +4,10 @@ extends "res://scripts/layar/dasar.gd"
 ## Daftar blokir di bagian Keamanan memakai API server yang sama dengan
 ## chat, jadi blokir bisa dibuka lagi dari sini.
 
-const TAB := ["Cara main", "Online", "Keamanan", "Privasi", "Kredit"]
+const Laporan = preload("res://scripts/laporan.gd")
+const TAB := ["Cara main", "Online", "Keamanan", "Privasi", "Laporan", "Kredit"]
 static var _kini := 0
+static var _catatan := ""
 var _daftar_blokir: VBoxContainer
 
 func isi() -> void:
@@ -25,7 +27,8 @@ func isi() -> void:
 		1: _online(isi_v)
 		2: _keamanan(isi_v)
 		3: _privasi(isi_v)
-		4: _kredit(isi_v)
+		4: _laporan(isi_v)
+		5: _kredit(isi_v)
 	petunjuk([["A", "Pilih"], ["LB", "Bagian lain"], ["B", "Kembali"]])
 
 var _kartu_kini: VBoxContainer
@@ -130,10 +133,44 @@ func _privasi(v: VBoxContainer) -> void:
 	_teks(v, "Email hanya dipakai untuk akun dan pemulihan PIN, tidak tampil ke pemain lain dan tidak untuk promosi. PIN disimpan sebagai hash, bukan teks asli. Save awan, poin ranked, teman, dan daftar blokir tersimpan di server supaya ikut akunmu.")
 	_judul(v, "chat", "Chat")
 	_teks(v, "Riwayat chat global hanya pesan terakhir di memori server. Laporan moderasi disimpan terbatas untuk ditinjau pengelola. Jangan pernah menulis nomor HP, alamat, atau nama sekolahmu di chat.")
+	_judul(v, "lapor", "Laporan kelancaran")
+	_teks(v, "Hanya terkirim kalau kamu menekan Kirim laporan: tipe HP, setelan gambar, fps, dan keluhan yang kamu tulis. Disimpan paling lama 90 hari.")
 	_judul(v, "sampah", "Hapus akun")
 	_teks(v, "Hapus akun ada di menu Akun. Akun, email, sesi, dan save di server dihapus permanen. Save di perangkat ini tetap ada untuk Mode Offline.")
 	_judul(v, "aturan", "Tentang")
 	_teks(v, "FUTSAL 27 versi %s, buatan HAQ Studio. Dari gang ke arena nasional. Akun sosmed resmi @haqstudioid." % ProjectSettings.get_setting("application/config/version", ""))
+
+## Laporan kelancaran untuk pembuat game. Isinya diperlihatkan dulu, dan hanya terkirim kalau tombolnya ditekan.
+static func buka_laporan(app_) -> void:
+	_kini = 4
+	app_.show_screen("bantuan")
+
+func _laporan(v: VBoxContainer) -> void:
+	_judul(v, "lapor", "Laga terasa berat?")
+	_teks(v, "Kirim laporan ini supaya game bisa dibuat lebih ringan di HP sepertimu. Yang terkirim hanya isi di bawah, tanpa nama, email, atau lokasi.")
+	_judul(v, "kamera", "Yang dikirim")
+	_teks(v, Laporan.bacaan(Laporan.isi()))
+	var e := LineEdit.new()
+	e.placeholder_text = "Keluhanmu, misalnya: patah saat hujan (boleh kosong)"
+	e.max_length = 300
+	e.text = _catatan
+	e.custom_minimum_size = Vector2(0, 56)
+	UI.isian(e, 20)
+	e.text_changed.connect(func(t: String) -> void: _catatan = t)
+	_kartu_kini.add_child(e)
+	var b := UI.button("Kirim laporan", UI.CABAI, Vector2(260, 58), 20)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.pressed.connect(func() -> void:
+		b.disabled = true
+		b.text = "Mengirim..."
+		var salah: String = await Laporan.kirim(app, Laporan.isi(_catatan))
+		app.toast("Laporan terkirim. Makasih, ini sangat membantu." if salah == "" else salah)
+		if salah == "":
+			_catatan = ""
+		if is_instance_valid(b):
+			b.text = "Terkirim" if salah == "" else "Kirim laporan"
+			b.disabled = salah == "")
+	_kartu_kini.add_child(b)
 
 ## Penyumbang aset dan ketentuan pemakaian. Dua kalimat Unreal Engine ditulis persis seperti yang diminta lisensinya.
 func _kredit(v: VBoxContainer) -> void:

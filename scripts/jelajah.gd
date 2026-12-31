@@ -18,6 +18,7 @@ const Rumah = preload("res://scripts/rumah.gd")
 const Hampar = preload("res://scripts/hampar.gd")
 const Bayang = preload("res://scripts/bayang.gd")
 const Lancar = preload("res://scripts/lancar.gd")
+const Laporan = preload("res://scripts/laporan.gd")
 const Legenda = preload("res://scripts/legenda.gd")
 const Skuad = preload("res://scripts/skuad.gd")
 const Hud = preload("res://scripts/hud_jelajah.gd")
@@ -494,6 +495,7 @@ func _bereskan() -> void:
 	Engine.time_scale = 1.0
 	preload("res://scripts/barang.gd").lupakan()
 	preload("res://scripts/kampung3d.gd").lupakan()
+	Laporan.simpan()
 	Lancar.menu(get_viewport())
 	Settings.pasang_fps(false)
 
@@ -1814,6 +1816,7 @@ func _process(dt: float) -> void:
 	_deru.langkah(("motor" if me.visible and (me.naik is Motor or tumpangan.jenis == "ojol") else ("" if me.visible else "mobil")) if me.naik != null else "", laju_pemain(), dt)
 	_cek_tampak()
 	_lancar.langkah(dt / maxf(0.05, Engine.time_scale))
+	Laporan.bingkai("jelajah", dt / maxf(0.05, Engine.time_scale))
 
 ## Tidak ada apa-apa: menatap lurus ke depan, dan saat membelok kepala lebih dulu menoleh ke arah yang dituju.
 func _lihat_ke(dt: float) -> Vector3:

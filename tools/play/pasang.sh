@@ -22,7 +22,12 @@ sleep 60; foto a; sleep 60; foto b
 adb shell input tap 1200 540; sleep 15; foto c
 adb shell input keyevent BACK; sleep 12; foto d
 [ -n "$(hidup)" ] && echo "PLAY hidup sesudah tombol kembali" || echo "PLAY tertutup sesudah tombol kembali"
-adb logcat -d > hasil/log.txt; grep -E "godot|FATAL|AndroidRuntime" hasil/log.txt | grep -iE "error|fatal|exception|crash" | cut -c1-220 | sort | uniq -c | sort -rn | head -20
+adb logcat -d > hasil/log.txt
+if [ -z "$(hidup)" ]; then      # sebab matinya, berurutan
+  echo "PLAY --- pesan Godot"; grep -E " godot  *:| Godot  *:" hasil/log.txt | cut -c1-260 | head -60
+  echo "PLAY --- yang mematikan"; grep -E "F DEBUG|F libc|lowmemorykiller|lmkd|am_proc_died|has died|Process .*exited|Fatal signal" hasil/log.txt | cut -c1-200 | head -50
+fi
+grep -E "godot|FATAL|AndroidRuntime" hasil/log.txt | grep -iE "error|fatal|exception|crash" | cut -c1-220 | sort | uniq -c | sort -rn | head -20
 grep -iE "Godot Engine|OpenGL API|GLES|Vulkan" hasil/log.txt | cut -c1-200 | head -5
 D=""
 for f in hasil/$API-*.png; do

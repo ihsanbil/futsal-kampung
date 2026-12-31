@@ -26,6 +26,7 @@ var otomatis := true     # turun naik sendiri mengikuti kesanggupan HP (lancar.g
 var hemat_baterai := false      # menu cukup 30 fps
 const PAD_AWAL := {"oper": "A", "umpan": "B", "tembak": "X", "terobos": "Y", "lari": "RB", "gocek": "RT", "ganti": "LB", "jurus": "R3", "power": "LT"}
 var pad_tombol: Dictionary = PAD_AWAL.duplicate()
+var kenal_tombol := {}           # petunjuk tombol laga pertama yang sudah dipahami (kenal_tombol.gd)
 var petunjuk_tombol := false      # gambar tombol stik atau huruf papan ketik di layar laga
 var getar_pad := true     # hanya di komputer
 var gambar_pad := 0       # 0 menurut nama stiknya, 1 Xbox, 2 PlayStation
@@ -153,6 +154,8 @@ func load_settings(path := PATH) -> bool:
 			if v.x >= 0.0:
 				letak[n] = Vector2(clampf(v.x, 0.0, 1.0), clampf(v.y, 0.0, 1.0))
 	petunjuk_tombol = _benar(c.get_value("main", "petunjuk_tombol", false), false)
+	var kt = c.get_value("main", "kenal_tombol", {})
+	kenal_tombol = kt if kt is Dictionary else {}
 	getar_pad = _benar(c.get_value("main", "getar_pad", true), true)
 	gambar_pad = _angka(c.get_value("main", "gambar_pad", 0), 0, 0, 2)
 	var sk = c.get_value("main", "stik_kenal", {})
@@ -250,7 +253,7 @@ func save_settings(path := PATH) -> bool:
 		var p: Vector2 = letak.get(n, Vector2(-1, -1))
 		c.set_value("tombol", n, Vector3(p.x, p.y, besar.get(n, 1.0)))
 	c.set_value("main", "ganti_otomatis", ganti_otomatis)
-	for k in ["vs", "petunjuk_tombol", "getar_pad", "gambar_pad", "stik_kenal", "stik_diam", "tembus", "peka", "pad_tombol", "keras_musik", "keras_efek", "keras_penonton"]:
+	for k in ["vs", "kenal_tombol", "petunjuk_tombol", "getar_pad", "gambar_pad", "stik_kenal", "stik_diam", "tembus", "peka", "pad_tombol", "keras_musik", "keras_efek", "keras_penonton"]:
 		c.set_value("main", k, get(k))
 	for k in KUNCI_GRAFIS:
 		c.set_value("grafis", k, get(k))

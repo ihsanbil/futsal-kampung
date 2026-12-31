@@ -25,6 +25,7 @@ const Kiper = preload("res://scripts/kiper.gd")
 const Jenjang = preload("res://scripts/jenjang.gd")
 const Bayang = preload("res://scripts/bayang.gd")
 const Lancar = preload("res://scripts/lancar.gd")
+const Laporan = preload("res://scripts/laporan.gd")
 const Kamera = preload("res://scripts/kamera.gd")
 const PanelKamera = preload("res://scripts/panel_kamera.gd")
 const TataTombol = preload("res://scripts/tata_tombol.gd")
@@ -3865,6 +3866,7 @@ func _process(dt: float) -> void:
 		add_child(_cap)
 	_cap.langkah(dt)
 	lancar.langkah(dt / maxf(0.05, Engine.time_scale))
+	Laporan.bingkai("laga", dt / maxf(0.05, Engine.time_scale))
 
 ## Merekam laga, atau memutar rekamannya selama keadaan "ulang". Tamu mabar mengikuti keadaan kiriman tuan rumah.
 func _langkah_ulangan(dt: float) -> void:
@@ -4261,6 +4263,7 @@ func _exit_tree() -> void:
 	if _generasi != 0:
 		_generasi_tempo += 1      # timer gerak lambat yang masih menunggu tidak berlaku lagi
 	Mabar.siaran = false
+	Laporan.simpan()
 	Lancar.menu(get_viewport())
 	Settings.pasang_fps(false)
 	if not auto:

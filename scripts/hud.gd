@@ -13,6 +13,7 @@ const Ikon = preload("res://scripts/icons.gd")
 const Logo = preload("res://scripts/logo.gd")
 const Potret = preload("res://scripts/potret.gd")
 const UI = preload("res://scripts/ui.gd")
+const KenalTombol = preload("res://scripts/kenal_tombol.gd")
 const ROLE_NAMES := ["Kiper", "Fixo", "Ala kiri", "Ala kanan", "Pivo"]
 
 var game = null
@@ -70,6 +71,9 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	pad1.bawa = ada_gocek
+	aksi_tekan.connect(func(n: String) -> void:
+		if _kenal != null and game != null and game.human != null:
+			_kenal.ditekan(n, game.ball.holder == game.human))
 	pad1.tekan.connect(func(n: String) -> void: aksi_tekan.emit(n))
 	pad1.lepas.connect(func(n: String, lama: float) -> void: aksi_lepas.emit(n, lama))
 
@@ -600,6 +604,15 @@ func _perbarui_lapis(dt: float) -> void:
 					_pemain(kk))
 	_papan_t += dt
 	_tombol_t += dt
+	if _main() and not pakai_pad() and not pakai_ketik():
+		_pudar_t += dt
+		if _pudar_t > 0.05:
+			_hitung_pudar(_pudar_t)
+			_pudar_t = 0.0
+		if _kenal == null and KenalTombol.perlu(game.mode):
+			_kenal = KenalTombol.new()
+		if _kenal != null:
+			_kenal.langkah(dt, game)
 	_tombol_l.modulate.a = Settings.tembus
 	_stik_l.modulate.a = Settings.tembus
 	var papan := [game.state, size, Settings.button_scale, game.score.duplicate(), int(game.clock)]
@@ -856,11 +869,12 @@ func _stik(kk: float) -> void:
 	_cincin(kp, 40.0 * kk, Color(1, 1, 1, 0.7), 2.0)
 
 ## Tombol kaca: dasar gelap kebiruan, kilau di atas, tepi terang; warna tombol hanya tipis di dalamnya.
-func _kaca_bulat(o: Vector2, r: float, kk: float, col: Color, isi: float, mati := false) -> void:
-	_bulat(o, r, Color(0.16, 0.24, 0.34, 0.50).lerp(Color(col, 0.92), isi))
-	_bulat(o - Vector2(0, r * 0.10), r * 0.84, Color(1, 1, 1, 0.10 if not mati else 0.03))
-	_cincin(o, r - 1.5 * kk, Color(1, 1, 1, 0.62 if not mati else 0.25), 2.6 * kk)
-	_cincin(o, r - 6.0 * kk, Color(1, 1, 1, 0.16), 1.5 * kk)
+func _kaca_bulat(o: Vector2, r: float, kk: float, col: Color, isi: float, mati := false, tampak := 1.0) -> void:
+	var dasar := Color(0.16, 0.24, 0.34, 0.50).lerp(Color(col, 0.92), isi)
+	_bulat(o, r, Color(dasar, dasar.a * tampak))
+	_bulat(o - Vector2(0, r * 0.10), r * 0.84, Color(1, 1, 1, (0.10 if not mati else 0.03) * tampak))
+	_cincin(o, r - 1.5 * kk, Color(1, 1, 1, (0.62 if not mati else 0.25) * tampak), 2.6 * kk)
+	_cincin(o, r - 6.0 * kk, Color(1, 1, 1, 0.16 * tampak), 1.5 * kk)
 
 ## Ikon besar dengan nama kecil di bawahnya; nama panjang dikecilkan supaya tidak keluar lingkaran.
 func _isi_tombol(ikon: String, teks: String, c: Vector2, r: float, fg: Color) -> void:
@@ -891,6 +905,48 @@ func _petunjuk_pad(kk: float) -> void:
 			teks = paduan[f]
 			geledek = false
 		_tengah("GELEDEK" if geledek else teks, c + Vector2(0, 27.0 * sk), int(12.0 * sk), UI.CABAI if geledek else (UI.KUNYIT if paduan.has(f) else Color(1, 1, 1, 0.85)))
+
+## Tombol yang sedang menutupi bola atau pemain dibuat tembus supaya permainannya tetap kelihatan.
+const PUDAR := 0.26           # bola dan pemain yang dikendalikan
+const PUDAR_LAIN := 0.5       # pemain lain
+var _pudar := {}
+var _pudar_t := 0.0
+var _kenal = null
+
+func _hitung_pudar(dt: float) -> void:
+	var tempat := []      # [titik di layar, seterang apa tombolnya kalau menutupinya]
+	tempat.append([game.screen_pos(game.ball.global_position), PUDAR])
+	for p in game.semua:
+		var utama: bool = p == game.human or p == game.ball.holder
+		for tinggi in [0.1, 0.9, 1.6]:
+			tempat.append([game.screen_pos(p.global_position + Vector3(0, tinggi, 0)), PUDAR if utama else PUDAR_LAIN])
+	for n in BTN:
+		var c := btn_center(n)
+		var r := btn_radius(n) * 1.05
+		var tuju := 1.0
+		if not is_down(n):
+			for t in tempat:
+				if t[1] < tuju and c.distance_squared_to(t[0]) < r * r:
+					tuju = t[1]
+		_pudar[n] = move_toward(float(_pudar.get(n, 1.0)), tuju, dt / 0.18)
+
+## Kalimat petunjuk di atas kumpulan tombol, dengan cincin berdenyut di tombol yang dimaksud.
+func _petunjuk_kenal(kk: float) -> void:
+	var p: Array = KenalTombol.ISI[_kenal.kini]
+	var masuk := clampf(minf(_kenal.umur / 0.25, (KenalTombol.LAMA - _kenal.umur) / 0.25), 0.0, 1.0)
+	var c := btn_center(p[0])
+	var denyut := 0.5 + 0.5 * sin(_clock * 6.0)
+	_cincin(c, btn_radius(p[0]) + (7.0 + denyut * 7.0) * kk, Color(UI.KUNYIT, masuk * (0.55 + 0.45 * denyut)), 4.5 * kk)
+	var sz := int(22.0 * kk)
+	var lebar := UI.badan(700).get_string_size(p[2], HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x + 74.0 * kk
+	var atas := size.y
+	for n in BTN:
+		if (n not in ["gocek", "jurus"] or ada_gocek()) and (n != "power" or ada_power()):
+			atas = minf(atas, btn_center(n).y - btn_radius(n))
+	var r := Rect2(size.x - lebar - 26.0 * kk, maxf(atas - 74.0 * kk, 96.0 * kk), lebar, 50.0 * kk)
+	_kaca(r, 14.0 * kk, Color(0.05, 0.08, 0.13, 0.82 * masuk))
+	Ikon.draw(_ci, p[1], Vector2(r.position.x + 30.0 * kk, r.get_center().y), 30.0 * kk, Color(UI.KUNYIT, masuk))
+	_tengah(p[2], Vector2(r.position.x + 56.0 * kk + (lebar - 74.0 * kk) * 0.5, r.get_center().y), sz, Color(1, 1, 1, masuk))
 
 func _tombol(kk: float) -> void:
 	var ketik := pakai_ketik()
@@ -973,11 +1029,15 @@ func _tombol(kk: float) -> void:
 			_tuts(TUTS[n][0], size - TUTS[n][1] * sk, sk, teks, col, nyala, tekan, mati)
 			continue
 		var turun := Vector2(0, 5 * kk) if tekan else Vector2.ZERO
-		_kaca_bulat(c + turun * 0.4, r, kk, col, maxf(nyala, 0.75 if tekan and not mati else 0.14), mati)
+		var tampak: float = _pudar.get(n, 1.0)
+		fg.a *= tampak
+		_kaca_bulat(c + turun * 0.4, r, kk, col, maxf(nyala, 0.75 if tekan and not mati else 0.14), mati, tampak)
 		_isi_tombol(String(BERTAHAN[n][0]) if bertahan and BERTAHAN.has(n) else String(b["icon"]), teks, c + turun * 0.4, r, fg)
 		if game.wants_action_hint() and not mati and (n == "oper" or n == "tendang"):
 			var pulse := 0.5 + 0.5 * sin(_clock * 6.0)
 			_cincin(c, r + 8 * kk + pulse * 6 * kk, Color(UI.KAIN, 0.5 + 0.4 * pulse), 4.0)
+	if _kenal != null and _kenal.kini != "" and not ketik:
+		_petunjuk_kenal(kk)
 	# semangat warga mengelilingi tombol tembak
 	var ct := btn_center("tendang")
 	var rt := btn_radius("tendang") + 11 * kk

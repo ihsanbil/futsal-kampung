@@ -49,6 +49,9 @@ func isi() -> void:
 	b.pressed.connect(_uji)
 	k.add_child(b)
 	k.add_child(paragraf("Kalau laga berat, gambar otomatis diringankan sebentar lalu dinaikkan lagi.", 16))
+	var l := UI.button("Masih berat? Kirim laporan", Color.WHITE, Vector2(0, 52), 18)
+	l.pressed.connect(func() -> void: preload("res://scripts/layar/bantuan.gd").buka_laporan(app))
+	k.add_child(l)
 	petunjuk([["A", "Pilih"], ["B", "Kembali"]])
 	_tulis(0.0)
 

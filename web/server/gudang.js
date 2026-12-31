@@ -5,6 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { BAWAAN, saring, umumRilis, updateRilis } from './atur.js';
 import { papan } from './donasi.js';
 import { SEHALAMAN } from './komentar.js';
+import { perHp, SEMUA_SEHARI, SEORANG_SEHARI, SIMPAN, UMUR } from './laporan.js';
 import { CATATAN, DARI_GITHUB, KABAR_RILIS, TEST, UMUR_KUE, WAJIB } from './unduhan.js';
 import { createHash, randomBytes } from 'node:crypto';
 
@@ -30,6 +31,7 @@ export class Gudang extends DurableObject {
       CREATE TABLE IF NOT EXISTS komentar (
         id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT NOT NULL, isi TEXT NOT NULL, jenis TEXT NOT NULL CHECK (jenis IN ('saran', 'kritik')), waktu TEXT NOT NULL,
         balasan TEXT NOT NULL DEFAULT '', sembunyi INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS laporan (id INTEGER PRIMARY KEY AUTOINCREMENT, waktu INTEGER NOT NULL, alamat TEXT, isi TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS laju (sidik TEXT NOT NULL, waktu INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS perangkat (kue TEXT PRIMARY KEY, hp TEXT, alamat TEXT, waktu INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS perangkat_hp ON perangkat (hp) WHERE hp IS NOT NULL;
@@ -201,6 +203,24 @@ export class Gudang extends DurableObject {
     if (ada) this.siarkan({ jenis: 'hapus', id });
     return ada;
   }
+
+  // --- laporan kelancaran dari game
+  /** Paling banyak SIMPAN baris, jadi membacanya semua tetap murah. Sidik alamat hanya untuk membatasi kiriman, dilupakan sesudah sehari. */
+  kirimLaporan(laporan, ip, sekarang) {
+    this.jalankan('UPDATE laporan SET alamat = NULL WHERE alamat IS NOT NULL AND waktu <= ?', sekarang - SEHARI);
+    this.jalankan('DELETE FROM laporan WHERE waktu <= ?', sekarang - UMUR);
+    const alamat = this.sidik(ip);
+    const [l] = this.jalankan('SELECT COUNT(alamat) AS semua, COUNT(CASE WHEN alamat = ? THEN 1 END) AS sendiri FROM laporan', alamat);
+    if (l.sendiri >= SEORANG_SEHARI || l.semua >= SEMUA_SEHARI) return false;
+    this.jalankan('INSERT INTO laporan (waktu, alamat, isi) VALUES (?, ?, ?)', sekarang, alamat, JSON.stringify(laporan));
+    this.jalankan('DELETE FROM laporan WHERE id <= (SELECT id FROM laporan ORDER BY id DESC LIMIT 1 OFFSET ?)', SIMPAN);
+    return true;
+  }
+  laporanPanel() {
+    const l = this.jalankan('SELECT id, waktu, isi FROM laporan ORDER BY id DESC').map((x) => ({ id: x.id, waktu: x.waktu, ...JSON.parse(x.isi) }));
+    return { laporan: l, perHp: perHp(l) };
+  }
+  hapusLaporan(id) { return this.jalankan('DELETE FROM laporan WHERE id = ? RETURNING id', id).length === 1; }
 
   // --- sambungan langsung ke halaman yang sedang terbuka
   kabarAwal() { return { jenis: 'awal', papan: this.halaman().papan, pengumuman: this.halaman().atur.pengumuman, update: this.halaman().atur.update, unduhan: this.unduhan(), ...this.komentar() }; }

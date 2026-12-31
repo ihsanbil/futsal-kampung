@@ -30,10 +30,19 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      # Isi game dan perakitnya sama persis dengan yang sudah pernah dirakit: berkasnya dipakai lagi, hanya pemasangannya diulang
+      - name: Berkas yang sudah pernah dirakit
+        id: jadi
+        uses: actions/cache@v4
+        with:
+          path: build/futsal-27.aab
+          key: aab-${{ hashFiles('project.godot', 'export_presets.cfg', 'scripts/**', 'shaders/**', 'assets/**', 'scenes/**', '*.tscn', 'android/**', 'native/**', 'addons/**', 'tools/play/aab.sh', 'tools/kepala/**') }}
       - name: Lapangkan cakram
+        if: steps.jadi.outputs.cache-hit != 'true'
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/share/swift; df -h / | tail -1
       - name: Simpan Godot di cache
         id: cache
+        if: steps.jadi.outputs.cache-hit != 'true'
         uses: actions/cache@v4
         with:
           path: |
@@ -41,7 +50,7 @@ jobs:
             ~/.local/share/godot/export_templates
           key: godot-play-${{ env.GODOT_TAG }}
       - name: Pasang Godot dan rangka Android
-        if: steps.cache.outputs.cache-hit != 'true'
+        if: steps.jadi.outputs.cache-hit != 'true' && steps.cache.outputs.cache-hit != 'true'
         run: |
           set -e
           mkdir -p ~/godot && cd ~/godot
@@ -55,6 +64,7 @@ jobs:
           unzip -q -j templates.tpz templates/version.txt 'templates/android_*' -d "$tpl"
           rm templates.tpz
       - name: Atur Android SDK
+        if: steps.jadi.outputs.cache-hit != 'true'
         run: |
           set -e
           echo "$HOME/godot" >> $GITHUB_PATH
@@ -68,19 +78,23 @@ jobs:
           ls "${ANDROID_SDK_ROOT}/platforms" "${ANDROID_SDK_ROOT}/build-tools"
           curl -fsSL -o "$BUNDLETOOL" "$BUNDLETOOL_URL"
       - name: Cek kunci dan buka berkas wajah
+        if: steps.jadi.outputs.cache-hit != 'true'
         env:
           KUNCI_RILIS: ${{ secrets.KUNCI_RILIS }}
           KUNCI_RILIS_SANDI: ${{ secrets.KUNCI_RILIS_SANDI }}
         run: android/tandatangan.sh --cek && tools/kepala/kunci.sh buka
       - name: Impor aset
+        if: steps.jadi.outputs.cache-hit != 'true'
         run: |
           godot --headless --path . --import 2>&1 | tail -n 3 || true
       - name: Rakit AAB
+        if: steps.jadi.outputs.cache-hit != 'true'
         env:
           KUNCI_RILIS: ${{ secrets.KUNCI_RILIS }}
           KUNCI_RILIS_SANDI: ${{ secrets.KUNCI_RILIS_SANDI }}
         run: bash tools/play/aab.sh
       - name: Periksa syarat Play
+        if: steps.jadi.outputs.cache-hit != 'true'
         run: bash tools/play/periksa.sh build/futsal-27.aab
       - uses: actions/upload-artifact@v4
         if: always()
@@ -100,7 +114,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 34, 36]
+        api: [30, 31, 34, 36]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -122,4 +136,4 @@ jobs:
       - name: Pasang seperti dari Play dan buka gamenya
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash tools/play/pasang.sh ${{ matrix.api }}
+        run: pip install --quiet --break-system-packages pillow && bash tools/play/pasang.sh ${{ matrix.api }}

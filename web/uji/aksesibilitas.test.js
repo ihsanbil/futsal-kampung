@@ -179,7 +179,7 @@ test('panel keluar membersihkan isi dan data game lama, panggilan berbatas waktu
   const panel = baca('admin/panel.js');
   assert.match(panel, /AbortSignal\.timeout\(20_000\)/);
   assert.match(panel, /\$\('#isi'\)\.innerHTML = '';/);
-  assert.match(panel, /game = null; gameGalat = ''; laporanGalat = ''; balas = null;/);
+  assert.match(panel, /game = null; gameGalat = ''; laporanGalat = ''; balas = null; laporanHp = null;/);
   assert.match(panel, /if \(tab === 'game'\) muatGame\(\);/);
   assert.match(panel, /const kunciInput = \$\('#f-kunci'\); if \(kunciInput\) kunciInput\.value = '';/);
   // jawaban yang datang sesudah keluar tidak boleh menggambar panel lagi

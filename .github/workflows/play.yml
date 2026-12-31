@@ -116,7 +116,8 @@ jobs:
       matrix:
         # API 30 ke bawah tidak bisa dipakai: penerjemah ARM di HP tiruannya (ndk_translation 0.2.2) tidak mengenal perintah
         # fcvtzs 0x5ea1b842 yang ada di semua prosesor ARM 64-bit, jadi game mati di sana walau di HP asli tidak
-        api: [31, 33, 34, 36]
+        # API 33 juga tidak: HP tiruannya sama sekali tidak menerima aplikasi ARM
+        api: [31, 34, 36]
     steps:
       - uses: actions/checkout@v4
         with:

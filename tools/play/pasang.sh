@@ -16,6 +16,7 @@ unzip -l set.apks | grep apk
 $BT get-size total --apks=set.apks | tr '\n' ' ' | sed 's/^/PLAY ukuran unduhan (bita): /'; echo
 $BT install-apks --apks=set.apks --adb="$SDK/platform-tools/adb" && echo "PLAY terpasang di API $API: $(adb shell dumpsys package $PAKET | grep -m1 versionName | tr -d ' \r')" || { echo "PLAY GAGAL pasang"; exit 1; }
 adb shell settings put secure immersive_mode_confirmations confirmed      # pesan "layar penuh" Android menutupi gamenya
+adb shell settings put global hide_error_dialogs 1      # "Pixel Launcher isn't responding" milik HP tiruannya menutupi layar
 adb logcat -G 8M; adb logcat -c; adb shell monkey -p $PAKET -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
 foto() { adb exec-out screencap -p > "hasil/$API-$1.png"; }
 hidup() { adb shell pidof $PAKET | tr -d '\r'; }
@@ -32,11 +33,16 @@ sleep 20
 # seperti pemain baru: Main offline, buat tim, buat pemain, Belajar main (lapangan dan pemain 3D). Letaknya bagian dari lebar dan tinggi layar
 read -r L P <<< "$(adb shell wm size | tail -1 | tr -d '\r' | sed 's/.*: //; s/x/ /')"; [ "$L" -lt "$P" ] && { X=$P; Y=$L; } || { X=$L; Y=$P; }
 ketuk() { adb shell input tap $((X * $1 / 1000)) $((Y * $2 / 1000)); sleep ${3:-6}; }
-ketuk 255 860 10; foto b
+# bagian layar yang berubah sesudah diketuk, dan bagian yang berwarna lantai kayu lapangan (dalam persen)
+beda() { python3 -c "from PIL import Image, ImageChops; import sys; a, b = [Image.open('hasil/$API-' + x + '.png').convert('L').resize((160, 90)) for x in sys.argv[1:]]; print(sum(v > 24 for v in ImageChops.difference(a, b).getdata()) // 144)" "$1" "$2" 2>/dev/null || echo 0; }
+kayu() { python3 -c "from PIL import Image; import sys; d = list(Image.open('hasil/$API-' + sys.argv[1] + '.png').convert('RGB').resize((160, 90)).getdata()); print(sum(r > 150 and 90 < g < 200 and b < 140 and r - b > 50 for r, g, b in d) // 144)" "$1" 2>/dev/null || echo 0; }
+foto a
+for i in 1 2 3 4 5; do ketuk 255 860 12; foto b; [ "$(beda a b)" -ge 12 ] && break; done; echo "PLAY layar buat tim: berubah $(beda a b)% pada ketukan ke-$i"
 ketuk 200 312; adb shell input text Uji; sleep 3; ketuk 863 917; ketuk 863 917
 ketuk 200 312; adb shell input text Asep; sleep 3; ketuk 863 917; ketuk 863 917; foto c
-ketuk 863 917 60; foto d; echo "PLAY warna layar laga: $(warna d)"
-selamat=0; [ -n "$(hidup)" ] && { selamat=1; echo "PLAY hidup di laga"; } || echo "PLAY GAGAL mati"
+ketuk 863 917 60; foto d; lantai=$(kayu d); echo "PLAY lantai lapangan di layar: $lantai%"
+[ "$lantai" -ge 15 ] && echo "PLAY masuk laga" || echo "PLAY GAGAL tidak sampai laga"
+selamat=0; [ -n "$(hidup)" ] && { selamat=1; echo "PLAY hidup"; } || echo "PLAY GAGAL mati"
 adb shell input keyevent BACK; sleep 8; foto e
 adb logcat -d > hasil/log.txt
 echo "PLAY --- pesan Godot"; grep -E " godot  *:| Godot  *:" hasil/log.txt | cut -c32-300 | awk '!ada[$0]++' | head -90
@@ -50,4 +56,4 @@ for f in hasil/$API-*.png; do
   D="$D $(basename "$f" .png)=$(gh api "repos/$GITHUB_REPOSITORY/git/blobs" --input k.json --jq .sha)"
 done
 echo "PLAY foto$D"
-[ $selamat = 1 ] && [ $tampil = 1 ]
+[ $selamat = 1 ] && [ $tampil = 1 ] && [ "$lantai" -ge 15 ]

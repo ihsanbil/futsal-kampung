@@ -13,6 +13,11 @@ var _isi := PackedFloat32Array()
 var _arah := Vector3(0, -1, 0)
 var _tetap := 0            # banyaknya ruas gawang, tidak pernah berubah
 var _gedung := false
+# Matahari sore, Sedang ke atas: tiap badan satu petak, siluetnya dirangkai kartu grafis (bayang_utuh.gdshader)
+const BADAN := 72          # sama dengan bayang_utuh.gdshader: dua gawang, orang, bola
+const JANGKAU := 42.0      # orang yang lebih jauh dari kamera tidak dihitung
+var _utuh: ShaderMaterial
+var _garis := PackedVector4Array()
 var _lewat := false       # banyak lampu: letak bayangannya dihitung kartu grafis (bayang_lampu dan bayang_sorot.gdshader)
 
 static func perlu() -> bool:
@@ -53,6 +58,9 @@ func siapkan(model: Array, bola: Node3D, venue: String, tiang := []) -> void:
 				st.add_vertex(Vector3(v.x, 0, v.y))
 		st.set_material(mat)
 		multimesh.mesh = st.commit()
+	elif Settings.quality > 0:
+		_siap_utuh(mat)
+		return
 	else:
 		var petak := PlaneMesh.new()
 		petak.size = Vector2(2, 2)
@@ -74,6 +82,116 @@ func siapkan(model: Array, bola: Node3D, venue: String, tiang := []) -> void:
 		_ruas(Vector3(x, 0, 1.5), Vector3(x, 2, 1.5), 0.04)
 		_ruas(Vector3(x, 2, -1.5), Vector3(x, 2, 1.5), 0.04)
 	_tetap = _n
+
+func _siap_utuh(mat: ShaderMaterial) -> void:
+	_utuh = mat
+	mat.shader = preload("res://shaders/bayang_utuh.gdshader")
+	var datar := Vector2(_arah.x, _arah.z)
+	mat.set_shader_parameter("arah", datar.normalized())
+	mat.set_shader_parameter("landai", -_arah.y / datar.length())
+	var petak := PlaneMesh.new()
+	petak.size = Vector2(2, 2)
+	petak.subdivide_width = 5
+	petak.subdivide_depth = 1
+	petak.material = mat
+	multimesh.use_custom_data = false
+	multimesh.mesh = petak
+	multimesh.instance_count = BADAN
+	custom_aabb = AABB(Vector3(-24, -1, -14), Vector3(48, 4, 28))
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_isi.resize(BADAN * 12)
+	_garis.resize(BADAN * RUAS.size())
+	for i in 2:
+		var x := -20.0 + 40.0 * i
+		var kiri := Vector2(x, -1.5)
+		var kanan := Vector2(x, 1.5)
+		var naik := datar * (2.0 / -_arah.y)
+		for k in RUAS.size():
+			var s: Array = [[kiri, kiri + naik], [kanan, kanan + naik], [kiri + naik, kanan + naik]][mini(k, 2)]
+			_garis[i * RUAS.size() + k] = Vector4(s[0].x, s[0].y, s[1].x, s[1].y)
+		_petak(i, 2, 1.0, kiri, 0.0, [])
+
+## jenis: 0 badan, 1 bola, 2 gawang. tetangga: nomor badan yang bayangannya mungkin bertumpuk dan digambar lebih dulu.
+func _petak(i: int, jenis: int, kuat: float, kaki: Vector2, dasar: float, tetangga: Array) -> void:
+	var k := i * 12
+	_isi[k] = i
+	_isi[k + 4] = tetangga[0] if tetangga.size() > 0 else -1
+	_isi[k + 8] = tetangga[1] if tetangga.size() > 1 else -1
+	_isi[k + 1] = tetangga[2] if tetangga.size() > 2 else -1
+	_isi[k + 5] = kuat
+	_isi[k + 9] = jenis
+	_isi[k + 2] = kaki.x
+	_isi[k + 10] = kaki.y
+	_isi[k + 7] = dasar
+
+func _gambar_utuh() -> void:
+	var kam := get_viewport().get_camera_3d()
+	var mata := kam.global_position if kam != null else Vector3.ZERO
+	var datar := Vector2(_arah.x, _arah.z)
+	var rebah := datar / -_arah.y      # geseran bayangan tiap meter tinggi
+	var lurus := datar.normalized()
+	var u := PackedVector3Array()
+	u.resize(TITIK.size())
+	var d := PackedVector2Array()
+	d.resize(TITIK.size())
+	var letak := PackedVector2Array()      # kaki tiap badan, searah dan melintang bayangan
+	var n := 2
+	for it in _sk:
+		var sk: Skeleton3D = it[0]
+		if n >= BADAN - 1:
+			break
+		if not sk.is_visible_in_tree():
+			continue
+		var g := sk.get_global_transform_interpolated()
+		if Vector2(g.origin.x - mata.x, g.origin.z - mata.z).length_squared() > JANGKAU * JANGKAU:
+			continue
+		var dasar: float = (it[2] as Node3D).position.y
+		g.origin.y -= dasar
+		for i in TITIK.size():
+			u[i] = g * sk.get_bone_global_pose(it[1][i]).origin
+		u[2] += (u[2] - u[1]).normalized() * 0.09      # tulang kepala ada di pangkal tengkorak
+		u[5].y = maxf(u[5].y - 0.075, 0.0)
+		u[8].y = maxf(u[8].y - 0.075, 0.0)
+		for i in TITIK.size():
+			d[i] = Vector2(u[i].x, u[i].z) + rebah * maxf(u[i].y, 0.0)
+		var j := n * RUAS.size()
+		for r in RUAS:
+			var a := d[r[0]]
+			var b := d[r[1]]
+			if r[0] == r[1]:      # kepala: lonjong menurut miringnya cahaya
+				a -= rebah * 0.07
+				b += rebah * 0.05
+			_garis[j] = Vector4(a.x, a.y, b.x, b.y)
+			j += 1
+		var injak := u[5] if u[5].y < u[8].y else u[8]
+		var kaki := Vector2(injak.x, injak.z)
+		_petak(n, 0, 1.0, kaki, dasar, _dekat(letak, Vector2(kaki.dot(lurus), kaki.cross(lurus))))
+		n += 1
+	if _bola.visible:
+		var alas: float = _bola.get("alas") if "alas" in _bola else 0.0
+		var b: Vector3 = _bola.get_global_transform_interpolated().origin
+		var q := Vector2(b.x, b.z)
+		var p := q + rebah * maxf(b.y, 0.0)
+		for k in RUAS.size():
+			_garis[n * RUAS.size() + k] = Vector4(p.x - rebah.x * 0.09, p.y - rebah.y * 0.09, p.x + rebah.x * 0.05, p.y + rebah.y * 0.05)
+		_petak(n, 1, clampf(1.0 - b.y * 0.1, 0.0, 1.0), q, alas, _dekat(letak, Vector2(p.dot(lurus), p.cross(lurus))))
+		n += 1
+	multimesh.visible_instance_count = n
+	multimesh.buffer = _isi
+	_utuh.set_shader_parameter("ruas", _garis)
+
+## Paling banyak tiga badan yang sudah digambar dan bayangannya bisa bertumpuk dengan badan di s, yang paling rapat dulu.
+func _dekat(letak: PackedVector2Array, s: Vector2) -> Array:
+	var l := []
+	for i in letak.size():
+		var g := (letak[i] - s).abs()
+		if g.y < 1.5 and g.x < 4.4:
+			l.append([g.y * 2.0 + g.x, i + 2])
+	letak.append(s)
+	if l.size() > 1:
+		l.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	return l.slice(0, 3).map(func(x: Array) -> int: return x[1])
 
 ## Malam: tiap tiang sorot satu lapis bayangan.
 func _empat_tiang(l: Array) -> void:
@@ -145,6 +263,9 @@ func _process(_dt: float) -> void:
 	# gerak pemainnya sendiri tetap per bingkai dan tidak patah.
 	_lewat = not _lewat
 	if _lewat and Rupa.hemat_cpu:
+		return
+	if _utuh != null:
+		_gambar_utuh()
 		return
 	_n = _tetap
 	var u := PackedVector3Array()

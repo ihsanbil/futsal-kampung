@@ -94,6 +94,14 @@ const TENANG = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (film.paused || film.muted) { film.muted = false; film.currentTime = 0; film.play(); } else film.muted = true;
     tulis();
   };
+  // layar penuh: videonya utuh, mulai dari awal dengan suara. iPhone hanya mengenal cara kedua.
+  $('#penuh').onclick = () => {
+    film.muted = false; film.currentTime = 0; film.play().catch(() => {});
+    if (film.requestFullscreen) film.requestFullscreen().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+    else film.webkitEnterFullscreen?.();
+  };
+  document.addEventListener('fullscreenchange', () => { film.controls = document.fullscreenElement === film; if (!film.controls) film.muted = true; });
+  film.addEventListener('webkitendfullscreen', () => { film.muted = true; });
   ['play', 'pause', 'volumechange'].forEach((k) => film.addEventListener(k, tulis));
   tulis();
   if (!hemat) new IntersectionObserver(([e]) => { if (e.isIntersecting) film.play().catch(() => {}); else film.pause(); }, { threshold: 0.15 }).observe(film);

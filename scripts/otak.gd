@@ -294,6 +294,9 @@ func _serang(p) -> Vector3:
 		return _lari[p][1]
 	var b: Vector3 = m.ball.global_position
 	var bx := b.x * s
+	var gk = m.ball.holder
+	if p.role != 0 and gk != null and gk.role == 0 and gk.team == p.team and bx < -10.0:
+		return _keluar_dari_kiper(p, s, bx)
 	if p.role != 0:
 		var bantu := _bantu_pembawa(p)
 		if bantu != Vector3.INF:
@@ -354,6 +357,24 @@ func _serang(p) -> Vector3:
 	x += sin(m._t * 0.7 + p.role * 2.1 + p.team) * 0.9
 	z += sin(m._t * 0.55 + p.role * 1.3 + p.team * 2.0) * 0.8
 	var dasar := Vector3(clampf(x, -17.0, 18.0) * s, 0, clampf(z, -8.7, 8.7))
+	return dasar + _cari_ruang(p, dasar)
+
+## Bola di kiper sendiri: menyebar supaya ada tiga pilihan operan, tidak ada yang berdiri di depan hidungnya. Bek menjemput di satu sudut,
+## sayap menepi, pivot menunggu di tengah lapangan pada sisi seberangnya.
+func _keluar_dari_kiper(p, s: float, bx: float) -> Vector3:
+	var bek = m.role_of(p.team, 1)
+	var sudut := 1.0 if bek == null or bek.global_position.z >= 0.0 else -1.0
+	var q: Vector2
+	match p.role:
+		1:
+			q = Vector2(bx + 5.6, sudut * 5.2)
+		4:
+			q = Vector2(bx + 17.0, -sudut * 2.4)
+		_:
+			var sisi := -1.0 if p.role == 2 else 1.0
+			q = Vector2(bx + (11.5 if sisi == sudut else 8.0), sisi * 7.3)
+	q += Vector2(sin(m._t * 0.7 + p.role * 2.1 + p.team) * 0.8, sin(m._t * 0.55 + p.role * 1.3 + p.team * 2.0) * 0.7)
+	var dasar := Vector3(clampf(q.x, -15.5, 18.0) * s, 0, clampf(q.y, -8.7, 8.7))
 	return dasar + _cari_ruang(p, dasar)
 
 ## Pembawa bola terjepit: kawan terdekat mendekat dan membuka diri untuk dioper.

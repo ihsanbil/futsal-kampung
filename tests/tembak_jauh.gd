@@ -79,6 +79,9 @@ func _ready() -> void:
 						var ke_bola: Vector3 = m.ball.global_position - gk.global_position
 						var laju: float = m.ball.linear_velocity.x * s
 						var gk_sentuh: bool = m.ball.last_touch == gk
+						# yang lewat di luar tiang bukan tembakan lagi: kiper menjemput bola liar, menghadap bolanya
+						var bv: Vector3 = m.ball.linear_velocity
+						var luar: bool = laju > 0.5 and absf(m.ball.global_position.z + bv.z * (20.0 - m.ball.global_position.x * s) / laju) > m.GOAL_HW + 0.35
 						ke_bola.y = 0
 						await get_tree().physics_frame
 						if i % 5 == 0:
@@ -97,8 +100,8 @@ func _ready() -> void:
 							break
 						if m.ball.holder == gk:
 							akhir = "tangkap"
-							# tembakan langsung: dada ke arah penendang. Bola muntah boleh dijemput ke samping, asal menghadap bolanya
-							if laju < 4.0 or gk_sentuh:
+							# tembakan langsung: dada ke arah penendang. Bola muntah atau melenceng boleh dijemput ke samping, asal menghadap bolanya
+							if laju < 4.0 or gk_sentuh or luar:
 								c = gk.facing.dot(ke_bola.normalized()) if ke_bola.length() > 0.7 else 1.0
 							hadap.append([c, "tangkap " + ket])
 							if c < 0.35 and OS.get_environment("JEJAK") != "":

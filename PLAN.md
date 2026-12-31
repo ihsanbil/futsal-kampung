@@ -201,6 +201,10 @@ Lengkapnya di `docs/JELAJAH.md`. Yang sudah jadi:
 - Berkas: `scripts/jelajah.gd`, `roda_tas.gd`, `hud_jelajah.gd`, `tetangga.gd`, `warga.gd`, `kampung.gd`, `perjalanan.gd`, `ujian.gd`, `ribut.gd`, `tas.gd`. Tesnya `tests/jelajah.tscn`, bisa per bagian dengan `BAGIAN=jalan|ujian|ribut|laga`.
 - Berikutnya: dicoba pemilik di tablet dan laptop, baru tahap 2.
 
+## 1.3.0 (kode 41, 31 Des 2026): dirilis dengan izin pemilik ("Gass rilis")
+Isinya: karier bebas sampai punya klub, kendaraan milik sendiri, peta awal Kampung 27, penantang dan misi tiap kecamatan, toko olahraga komplit, aset chalidade, gerak lari yang lebih menapak, dan perbaikan bug (daftar di bawah dan `docs/RILIS.md`).
+Sesudah rilis pemilik perlu redeploy sekali di Altare supaya simpanan akun online yang memuat Jelajah diterima lagi.
+
 ## 1.2.0 (kode 40, 30 Des 2026): dirilis dengan izin pemilik ("Gass peta Karawang sama Humanoit, rilis 1.2 tunggu wajahnya jadi")
 Isi: wajah baru, peta kecamatan asli, transportasi, bangunan dan warga kampung, Rumahku, gambar lebih ringan. Nomornya wajib tiga angka karena tautan unduh di web (`alamatApk`) memeriksanya. Unduhan peta dari dalam game sudah dicoba ke situs yang tayang.
 
@@ -277,7 +281,7 @@ Satu dompet dan angka Nama untuk semua peran. Rencana, keputusan pemilik, dan da
 - [x] Tahap 4: pemilik klub (`klubku.gd`, `markas.gd`, `layar/klubku.gd`): beli klub gang, karcis, sponsor, pelatih bayaran, lapangan yang berubah, naik dan turun liga
 - [ ] Lanjutan: jalan kota dan mobil, klub bersama teman online
 
-### Bug di 1.2.0 yang sudah dibetulkan di cabang (menunggu izin rilis)
+### Bug di 1.2.0 yang dibetulkan di 1.3.0
 - [x] Rumahku dan kecamatan pilihan lupa sesudah game ditutup (`rumah.gd` menyimpan sendiri di perangkat).
 - [x] Simpanan akun online ditolak server sejak ada Jelajah: kuncinya belum dikenal server. Butuh `server-online/` ke main lalu pemilik menekan redeploy di Altare.
 - [x] Peta kecil hilang selagi naik kendaraan.

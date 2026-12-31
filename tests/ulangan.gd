@@ -51,6 +51,8 @@ func _sampai(keadaan: String, detik: float) -> bool:
 
 func _gol(aku) -> void:
 	_t_pindah.append(m.ulangan._jam)
+	for o in m.team_players[1]:      # jauh dari pembawa bola: pelanggaran dan kartu merah di sini membatalkan golnya
+		o.taruh(Vector3(-4.0 - o.role, 0, 6.0))
 	aku.taruh(Vector3(7.0, 0, -3.0), Vector3(1, 0, 0))
 	m.ball.place(Vector3(7.5, 0, -3.0))
 	m._give(aku)

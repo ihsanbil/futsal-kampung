@@ -49,6 +49,8 @@ var _tutup: Button
 var _lihat: Control             # peta kecil
 var _lukis: Peta.Lukisan
 var _peta = null                # Daerah yang sedang dilihat
+var _dicek := ""                # sudah dicoba diperbarui
+var _segar_dari := ""
 var _tunggu := -1.0             # jeda sesudah mengetik
 var _teks := ""
 var _kosong := false
@@ -161,12 +163,19 @@ func _atur_lukisan() -> void:
 	if _peta == null:
 		return
 	_lukis.dari = _peta
-	var k: Rect2 = _peta.kotak
-	# seluas mungkin: kotaknya memenuhi bingkai, kampung di tengahnya
-	var sk := maxf(_lihat.size.x / k.size.x, _lihat.size.y / k.size.y)
+	# seluas mungkin: kecamatannya memenuhi bingkai, utara di atas seperti peta di HP
+	var s: PackedVector2Array = _peta.batas
+	var r := Rect2(s[0].rotated(_peta.miring), Vector2.ZERO)
+	for p in s:
+		r = r.expand(p.rotated(_peta.miring))
+	var sk := maxf(_lihat.size.x / r.size.x, _lihat.size.y / r.size.y)
+	var L := _lihat.size.length() / sk
 	_lukis.sk = sk
-	_lukis.di = Rect2(k.get_center() - _lihat.size * 0.5 / sk, _lihat.size / sk)
-	_lukis.size = _lihat.size
+	_lukis.di = Rect2((_peta.kotak as Rect2).get_center() - Vector2(L, L) * 0.5, Vector2(L, L))
+	_lukis.size = Vector2(L, L) * sk
+	_lukis.pivot_offset = _lukis.size * 0.5
+	_lukis.rotation = _peta.miring
+	_lukis.position = (_lihat.size - _lukis.size) * 0.5
 	_lukis.queue_redraw()
 
 func _isi_daftar() -> void:
@@ -197,6 +206,9 @@ func pilih(k: String) -> void:
 	if k != kode and unduh.sedang == "":
 		unduh.galat = ""
 	kode = k
+	if unduh.sedang == "" and _dicek != k and Unduh.usang(k):      # peta yang sudah diperbaiki di situs diambil sendiri
+		_dicek = k
+		unduh.unduh(k)
 	_peta = (Daerah.aktif if Daerah.aktif != null and Daerah.aktif.kode == k else Daerah.buka(k)) if Daerah.ada(k) else null
 	_atur_lukisan()
 	_segar()
@@ -205,7 +217,8 @@ func _segar() -> void:
 	if not is_inside_tree() or _tombol == null:
 		return
 	punya = Unduh.punya()
-	if _peta == null and Daerah.ada(kode) and unduh.sedang == "":      # baru selesai diunduh
+	if (_peta == null or _dicek == kode and _peta != Daerah.aktif) and Daerah.ada(kode) and unduh.sedang == "" and _segar_dari != Unduh.sidik(kode):      # baru selesai diunduh
+		_segar_dari = Unduh.sidik(kode)
 		pilih(kode)
 		return
 	var main_di: bool = Daerah.aktif != null and Daerah.aktif.kode == kode

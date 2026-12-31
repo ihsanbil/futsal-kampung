@@ -151,6 +151,8 @@ func _ready() -> void:
 		hampar = Hampar.new()
 		add_child(hampar)
 		hampar.siap(Daerah.aktif)
+		if Daerah.aktif.kode != Daerah.BAWAAN:
+			_perbarui_peta.call_deferred()
 		if Perjalanan.kabar.is_empty() and not rumahku().is_empty():
 			hampar.siapkan(rumahku()[1])
 		else:
@@ -886,6 +888,8 @@ func sesudah_pindah() -> void:
 	if lalin != null:
 		lalin.segarkan()
 
+var _rumahku := []
+var _rumahku_dari := []
 ## Rumah pilihan pemain di daerah ini: [tengah, titik di depan pintu, arah keluar], atau kosong. Hanya tersimpan di perangkatnya.
 func rumahku() -> Array:
 	if Daerah.aktif == null:
@@ -893,7 +897,15 @@ func rumahku() -> Array:
 	var s: Array = Rumah.di(Daerah.aktif.kode)
 	if s.size() < 6:
 		return []
-	return [Vector2(s[0], s[1]), Vector2(s[2], s[3]), Vector2(s[4], s[5])]
+	if _rumahku_dari != s:      # peta yang diperbarui bisa menggeser rumahnya sedikit: tetap rumah yang sama
+		_rumahku_dari = s.duplicate()
+		var t := Vector2(s[0], s[1])
+		_rumahku = [t, Vector2(s[2], s[3]), Vector2(s[4], s[5])]
+		var h: Array = Daerah.aktif.rumah_dekat(t, 8.0)
+		if not h.is_empty() and (h[0] as Vector2).distance_to(t) > 0.3:
+			var d: Array = Daerah.aktif.depan(h)
+			_rumahku = [h[0], d[0], d[1]]
+	return _rumahku
 
 func pilih_rumahku(h: Array) -> void:
 	if h.is_empty():
@@ -949,7 +961,9 @@ func _tekan(n: String) -> void:
 			tumpangan.lewati()
 		return
 	if me.naik != null:
-		if n == "bicara":
+		if n == "tas" and ditunggu() != null:
+			turun()
+		elif n == "bicara":
 			var t = ditunggu()
 			if t != null:
 				bicara_dengan(t)
@@ -1669,6 +1683,16 @@ func _batas_pandang() -> void:
 			continue
 		var sisi := (x.global_transform * x.get_aabb()).get_longest_axis_size()
 		x.visibility_range_end = 60.0 + 30.0 * sisi if sisi < 5.0 else 260.0 + minf(sisi, 80.0) * 0.5
+
+## Peta yang diunduh diperbarui diam-diam kalau di situs sudah ada yang lebih baru; terpakai mulai masuk berikutnya.
+func _perbarui_peta() -> void:
+	const Unduh = preload("res://scripts/unduh_daerah.gd")
+	var u := Unduh.new()
+	add_child(u)
+	await u.segarkan()
+	if Daerah.aktif != null and Unduh.usang(Daerah.aktif.kode):
+		await u.unduh(Daerah.aktif.kode)
+	u.queue_free()
 
 func ganti_daerah(kode: String) -> void:
 	if _pergi != null:

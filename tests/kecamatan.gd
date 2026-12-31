@@ -102,6 +102,13 @@ func _ready() -> void:
 	l._jalankan()
 	await _sampai(func() -> bool: return l.unduh.sedang == "")
 	_cek(Daerah.ada(TUJUAN) and l.unduh.galat == "", "terunduh %s" % l.unduh.galat)
+	var f := FileAccess.open(Daerah.berkas(TUJUAN), FileAccess.READ_WRITE)
+	f.seek_end()
+	f.store_8(0)
+	f.close()
+	_cek(Unduh.usang(TUJUAN), "peta lama yang sudah ada penggantinya dikenali")
+	await l.unduh.unduh(TUJUAN)
+	_cek(not Unduh.usang(TUJUAN) and l.unduh.galat == "", "dan diganti dengan yang baru")
 	await l.unduh.unduh(RUSAK)
 	_cek(not Daerah.ada(RUSAK) and l.unduh.galat != "", "berkas yang rusak ditolak: %s" % l.unduh.galat)
 	await l.unduh.unduh("11.01.01")
@@ -124,6 +131,13 @@ func _ready() -> void:
 		rm = d.rumah(d.sel_di(Vector2(x * 40.0, 300)))
 		if not rm.is_empty():
 			break
+	var utara: Array = d.kepala["utara"]
+	j.hud.peta._tengah = Vector2.ZERO
+	var atas: Vector2 = j.hud.peta._di_layar(Vector2(utara[0], utara[1]) * 100.0) - j.hud.peta._di_layar(Vector2.ZERO)
+	_cek(absf(atas.x) < 0.5 and atas.y < -10.0, "utara di atas di peta besar, sama dengan peta di HP")
+	_cek(j.hud.peta._di_dunia(j.hud.peta._di_layar(Vector2(310, -95))).distance_to(Vector2(310, -95)) < 0.1, "ketukan di peta yang diputar jatuh di tempat yang benar")
+	var halang := _rumah_di_jalan(d)      # isinya salinan peta bawaan
+	_cek(halang[0] == 0 and halang[1] > 3000, "tidak ada rumah di badan jalan (%d dari %d rumah)" % [halang[0], halang[1]])
 	j.buka_peta()
 	j.hud.peta.pasang(rm[0][0] + Vector2(1, 1), "Penanda")
 	_cek(j.hud.peta._rumah_penanda().size() == 3, "rumah yang diketuk dikenali")
@@ -160,3 +174,31 @@ func _ready() -> void:
 	_cek(Jelajah.Rumah.di(TUJUAN).size() == 6 and Jelajah.Rumah.daerah() == TUJUAN and not Data.jelajah.has("rumahku") and not Data.jelajah.has("daerah"), "rumah dari 1.2.0 ikut dipindahkan")
 	print("SELESAI gagal=%d" % gagal)
 	get_tree().quit(int(gagal > 0))
+
+## Rumah yang temboknya masuk ke badan jalan lebih dari 30 cm: [banyaknya, yang diperiksa]. Tiap sel keempat saja supaya cepat.
+func _rumah_di_jalan(d) -> Array:
+	var kena := 0
+	var n := 0
+	var sel: Array = d._isi.keys().filter(func(s) -> bool: return not d._isi[s]["jalan"].is_empty())
+	sel.sort()
+	for i in range(0, sel.size(), 4):
+		for h in d.rumah(sel[i]):
+			n += 1
+			var ax := Vector2(cos(h[3]), -sin(h[3]))
+			var ay := Vector2(sin(h[3]), cos(h[3]))
+			var dalam := 0.0
+			for k in d.isi(sel[i])["jalan"]:
+				var jl: Dictionary = d.jalan[k]
+				var t: PackedVector2Array = jl["titik"]
+				for s in t.size() - 1:
+					if t[s].distance_to(t[s + 1]) < 0.05:
+						continue
+					var u := (t[s + 1] - t[s]).normalized()
+					var v := Vector2(-u.y, u.x)
+					var c: Vector2 = h[0] - (t[s] + t[s + 1]) * 0.5
+					var o := 99.0
+					for x in [u, v, ax, ay]:
+						o = minf(o, absf(ax.dot(x)) * h[1] * 0.5 + absf(ay.dot(x)) * h[2] * 0.5 + absf(u.dot(x)) * t[s].distance_to(t[s + 1]) * 0.5 + absf(v.dot(x)) * float(jl["lebar"]) * 0.5 - absf(c.dot(x)))
+					dalam = maxf(dalam, o)
+			kena += int(dalam > 0.3)
+	return [kena, n]

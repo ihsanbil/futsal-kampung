@@ -159,6 +159,7 @@ func _pesanan() -> void:
 		j._tekan("bicara")
 		await _tunggu(func() -> bool: return T.menumpang(), 4.0)
 		_cek(T.menumpang(), "%s dinaiki" % jns)
+		_cek(j.hud.radar_tampil(), "%s: peta kecil tetap tampil" % jns)
 		var luar := 0
 		var puncak := 0.0
 		for i in 60 * 10:

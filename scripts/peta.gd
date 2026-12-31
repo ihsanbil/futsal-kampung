@@ -65,11 +65,17 @@ class Lukisan extends Control:
 		draw_rect(Rect2(_ke(Daerah.GANG.position), Daerah.GANG.size * sk), TANAH)
 		# di luar kecamatan: gelap, supaya kali dan jalannya tidak tampak terputus sembarangan
 		var gelap := Color("202622")
-		var k := Rect2(_ke(seluas.position), seluas.size * sk)
-		var u := di.size * sk
-		for q in [Rect2(0, 0, u.x, k.position.y), Rect2(0, k.end.y, u.x, u.y - k.end.y), Rect2(0, 0, k.position.x, u.y), Rect2(k.end.x, 0, u.x - k.end.x, u.y)]:
-			if q.size.x > 0.0 and q.size.y > 0.0:
-				draw_rect(q, gelap)
+		var bt: PackedVector2Array = d.batas
+		var tgh := (bt[0] + bt[2]) * 0.5
+		for i in bt.size():
+			var p := bt[i]
+			var q := bt[(i + 1) % bt.size()]
+			var e := (q - p).normalized()
+			var n := Vector2(-e.y, e.x)
+			if n.dot(tgh - p) > 0.0:
+				n = -n
+			var L := 40000.0
+			draw_colored_polygon(PackedVector2Array([_ke(p - e * L), _ke(q + e * L), _ke(q + e * L + n * L), _ke(p - e * L + n * L)]), gelap)
 
 	func _garis(t: PackedVector2Array, l: float, w: Color) -> void:
 		var q := PackedVector2Array()
@@ -421,7 +427,8 @@ func _radar() -> void:
 	draw_colored_polygon(PackedVector2Array([Vector2(0, -10), Vector2(7.5, 8), Vector2(0, 4), Vector2(-7.5, 8)]), Color(0, 0, 0, 0.5 * a))
 	draw_colored_polygon(PackedVector2Array([Vector2(0, -8.5), Vector2(6, 6.5), Vector2(0, 3), Vector2(-6, 6.5)]), Color(1, 1, 1, a))
 	draw_set_transform(Vector2.ZERO)
-	var ut := _jepit(_kaki + Vector2(0, -900).rotated(-Vector2(0, -1).angle_to(_maju)), r.grow(-9 * kk))
+	var u_ := Vector2(0, -1).rotated(-_miring())
+	var ut := _jepit(_kaki + Vector2(u_.dot(_kanan), -u_.dot(_maju)) * 900.0, r.grow(-9 * kk))
 	draw_circle(ut, 8.5 * kk, Color(0.05, 0.07, 0.09, 0.85 * a), true, -1, true)
 	hud.teks_tengah(self, "U", ut, int(12 * kk), Color(1, 1, 1, a))
 	tepi.append(tepi[0])
@@ -545,10 +552,27 @@ func _px() -> float:
 	return size.y / 150.0 * _zum
 
 func _di_layar(p: Vector2) -> Vector2:
-	return bidang().get_center() + (p - _tengah) * _px()
+	return bidang().get_center() + (p - _tengah).rotated(_miring()) * _px()
 
 func _di_dunia(q: Vector2) -> Vector2:
-	return _tengah + (q - bidang().get_center()) / _px()
+	return _tengah + (q - bidang().get_center()).rotated(-_miring()) / _px()
+
+## Peta besar diputar supaya utara yang sebenarnya di atas, sama dengan peta di HP; dunianya sendiri mengikuti Jalan Raya Gang 27.
+func _miring() -> float:
+	return Daerah.aktif.miring if Denah.luas() else 0.0
+
+## Bagian dunia yang masuk layar peta besar.
+func _terlihat() -> Rect2:
+	var bd := bidang()
+	var r := Rect2(_di_dunia(bd.position), Vector2.ZERO)
+	for q in [bd.end, Vector2(bd.end.x, bd.position.y), Vector2(bd.position.x, bd.end.y)]:
+		r = r.expand(_di_dunia(q))
+	return r
+
+## Sudut tulisan supaya tidak pernah terbalik.
+static func _tegak(a: float) -> float:
+	a = wrapf(a, -PI, PI)
+	return a if absf(a) <= PI * 0.5 + 0.02 else a + PI
 
 func _gerak_besar(dt: float) -> void:
 	var g := Vector2.ZERO
@@ -561,7 +585,7 @@ func _gerak_besar(dt: float) -> void:
 		g = Vector2(float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)),
 			float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
 	if g != Vector2.ZERO:
-		_tengah += g * dt * 90.0 / _zum
+		_tengah += g.rotated(-_miring()) * dt * 90.0 / _zum
 		_pilih = ""
 	zum(1.0 + z * dt * 1.6)
 	if _jari.is_empty():
@@ -727,10 +751,10 @@ func masukan(e: InputEvent) -> bool:
 			var d0: float = maxf(20.0, (_jari[e.index] as Vector2).distance_to(lain))
 			zum(maxf(20.0, e.position.distance_to(lain)) / d0)
 			_zum = _zum_ke
-			_tengah -= e.relative * 0.5 / _px()
+			_tengah -= e.relative.rotated(-_miring()) * 0.5 / _px()
 		else:
-			_tengah -= e.relative / _px()
-			_laju = _laju.lerp(-e.velocity / _px(), 0.5)
+			_tengah -= e.relative.rotated(-_miring()) / _px()
+			_laju = _laju.lerp(-e.velocity.rotated(-_miring()) / _px(), 0.5)
 		_jari[e.index] = e.position
 	return true
 
@@ -771,7 +795,7 @@ func _gambar_besar() -> void:
 			var a: Vector2 = j[1]
 			var b: Vector2 = j[2]
 			var c := _di_layar(a.lerp(b, 0.5) if j[4] != "aspal" else Vector2(30, 52))
-			draw_set_transform(c, -PI * 0.5 if absf(b.y - a.y) > absf(b.x - a.x) else 0.0)
+			draw_set_transform(c, _tegak((b - a).angle() + _miring()))
 			hud.teks_tengah(self, j[0], Vector2.ZERO, int(clampf(float(j[3]) * _px() * 0.62, 10.0 * kk, 19.0 * kk)), Color(0.1, 0.13, 0.12, 0.85 * u), false)
 		draw_set_transform(Vector2.ZERO)
 	if Denah.luas():
@@ -804,7 +828,7 @@ func _gambar_besar() -> void:
 	var hd: Vector3 = game.badan_arah()
 	var d := _di_layar(p2(game.me.global_position))
 	draw_circle(d, (15 + 5 * fposmod(_clock * 0.8, 1.0)) * kk, Color(1, 1, 1, 0.35 * u * (1.0 - fposmod(_clock * 0.8, 1.0))), true, -1, true)
-	draw_set_transform(d, Vector2(0, -1).angle_to(Vector2(hd.x, hd.z)), Vector2.ONE * 1.5 * kk)
+	draw_set_transform(d, Vector2(0, -1).angle_to(Vector2(hd.x, hd.z)) + _miring(), Vector2.ONE * 1.5 * kk)
 	draw_colored_polygon(PackedVector2Array([Vector2(0, -10), Vector2(7.5, 8), Vector2(0, 4), Vector2(-7.5, 8)]), Color(0, 0, 0, 0.6 * u))
 	draw_colored_polygon(PackedVector2Array([Vector2(0, -8.5), Vector2(6, 6.5), Vector2(0, 3), Vector2(-6, 6.5)]), Color(1, 1, 1, u))
 	draw_set_transform(Vector2.ZERO)
@@ -819,15 +843,16 @@ func _gambar_besar() -> void:
 ## Peta daerah digeser dan dibesarkan dari lukisan yang sudah jadi; dilukis ulang hanya kalau keluar dari tepinya atau skalanya jauh berubah.
 func _atur_dasar(bd: Rect2, besarnya: float, u: float) -> void:
 	var px := _px()
-	var lihat := Rect2(_di_dunia(bd.position), bd.size / px)
+	var lihat := _terlihat()
 	var perlu := _dasar.sk <= 0.0 or not _dasar.di.encloses(lihat.intersection(Daerah.aktif.kotak.grow(200.0))) or px / _dasar.sk > 1.5 or px / _dasar.sk < 0.66
 	if perlu:
-		_dasar.di = lihat.grow(maxf(lihat.size.x, lihat.size.y) * 0.3)
+		_dasar.di = lihat.grow(maxf(lihat.size.x, lihat.size.y) * (0.3 if absf(sin(_miring() * 2.0)) < 0.3 else 0.12))
 		_dasar.sk = px
 		_dasar.size = _dasar.di.size * px
 		_dasar.queue_redraw()
 	var sk := px / _dasar.sk * besarnya
 	_dasar.scale = Vector2.ONE * sk
+	_dasar.rotation = _miring()
 	_dasar.position = bd.get_center() * (1.0 - besarnya) + _di_layar(_dasar.di.position) * besarnya
 	_dasar.modulate.a = u
 
@@ -841,7 +866,7 @@ func _nama_daerah(kk: float, u: float) -> void:
 				hud.teks_tengah(self, String(t[0]).to_upper(), p, int((17.0 if px > 0.1 else 13.0) * kk), Color(1, 1, 1, 0.82 * u))
 	if px < 0.45:
 		return
-	var lihat := Rect2(_di_dunia(bd.position), bd.size / px).grow(-40.0 / px)
+	var lihat := _terlihat().grow(-40.0 / px)
 	var sudah := {}
 	for j in Daerah.aktif.jalan:
 		var n: String = j["nama"]
@@ -854,7 +879,7 @@ func _nama_daerah(kk: float, u: float) -> void:
 			continue
 		sudah[n] = c
 		var a := (t[k] - t[k - 1]).angle()
-		draw_set_transform(_di_layar(c), a if absf(a) < PI * 0.5 else a + PI)
+		draw_set_transform(_di_layar(c), _tegak(a + _miring()))
 		hud.teks_tengah(self, n, Vector2.ZERO, int(13.0 * kk), Color(0.96, 0.95, 0.88, 0.95 * u))
 	draw_set_transform(Vector2.ZERO)
 

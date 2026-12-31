@@ -96,6 +96,17 @@ static func punya() -> Array:
 static func paket(kode: String) -> Array:
 	return (_paket.get(kode.left(5), {}) as Dictionary).get(kode, [])
 
+## Peta yang sudah diunduh tetapi di situs sudah ada yang lebih baru.
+static func usang(kode: String) -> bool:
+	var k := paket(kode)
+	var p := SIMPAN + kode + ".f27"
+	if k.is_empty() or kode == Daerah.BAWAAN or not FileAccess.file_exists(p):
+		return false
+	return not sidik(kode).begins_with(str(k[1]))
+
+static func sidik(kode: String) -> String:
+	return FileAccess.get_sha256(Daerah.berkas(kode)) if Daerah.ada(kode) else ""
+
 static func daftar_siap() -> bool:
 	return not _paket.is_empty()
 
@@ -142,7 +153,8 @@ func _ambil(alamat: String) -> PackedByteArray:
 ## Benar kalau petanya sudah tersimpan dan terbaca.
 func unduh(kode: String) -> bool:
 	galat = ""
-	if Daerah.ada(kode):
+	var perbarui := usang(kode)
+	if Daerah.ada(kode) and not perbarui:
 		return true
 	var k := paket(kode)
 	if k.is_empty() or int(k[0]) <= 0 or int(k[0]) > PALING_BESAR:
@@ -166,6 +178,8 @@ func unduh(kode: String) -> bool:
 		_paket = {}
 		segarkan()
 		galat = "Berkasnya rusak di jalan. Coba unduh lagi."
+	if perbarui and galat != "":      # peta lamanya masih bisa dipakai
+		galat = ""
 	berubah.emit()
 	return galat == ""
 

@@ -6,7 +6,8 @@ Jelajah memakai peta sungguhan. Satu kecamatan jadi satu paket `.f27` (sekitar 1
 |---|---|
 | `ambil_data.py` | mengambil bangunan, jalan, air, lahan, dan tempat umum dari Overture Maps untuk satu kotak wilayah |
 | `bikin_paket.py` | mengubah data itu jadi paket yang dibaca `scripts/daerah.gd` |
-| `kabupaten.py` | menjalankan keduanya untuk semua kecamatan satu kabupaten |
+| `minggir.py` | menggeser, memotong, atau membuang rumah yang menutup badan jalan, langsung di paket yang sudah jadi |
+| `kabupaten.py` | menjalankan ketiganya untuk semua kecamatan satu kabupaten |
 | `satukan.py` | menulis daftar paket yang sudah tersedia, dibaca game sebelum mengunduh |
 | `daftar.py` | menulis daftar nama kecamatan yang bisa dicari di dalam game |
 

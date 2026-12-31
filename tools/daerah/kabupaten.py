@@ -25,6 +25,7 @@ def satu(k):
     for j, t in tabel.items(): pq.write_table(ad.di_kotak(t, *b), f'{d}/{j}.parquet')
     json.dump([p for p in titik if b[0] < p[2] < b[2] and b[1] < p[1] < b[3]], open(f'{d}/desa.json', 'w'))
     p = subprocess.run([sys.executable, '-I', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bikin_paket.py'), d, r['district'], r['city'], f'{d}/{k}.f27', *map(str, b), f'{d}/desa.json'], capture_output=True, text=True, timeout=900)
+    if p.returncode == 0: p = subprocess.run([sys.executable, '-I', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'minggir.py'), f'{d}/{k}.f27'], capture_output=True, text=True)
     print(k, r['district'], (p.stdout.strip().split('\n') or [''])[-1] if p.returncode == 0 else 'GAGAL: ' + p.stderr.strip().split('\n')[-1], flush=True)
     return k, p.returncode == 0
 with cf.ThreadPoolExecutor(os.cpu_count() or 2) as t: hasil = dict(t.map(satu, letak))

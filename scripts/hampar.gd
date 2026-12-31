@@ -525,6 +525,8 @@ func _kali(tk: Tukang, air, j: Dictionary, r: Rect2, o: Vector3, tingkat: int, h
 					var tj: Vector2 = Vector2(-uj.y, uj.x) * sj * (float(q[2]) + 0.12)
 					var pj := (l + 1.0) / maxf(absf(uj.cross(u)), 0.35)
 					var c: Vector2 = x + tj
+					if _di_jalan(c - uj * pj, c + uj * pj, -0.05):      # pertigaan tepat di atas kali: jangan melintang di jalan sebelahnya
+						continue
 					var bs := Basis(Vector3.UP, atan2(-uj.y, uj.x))
 					tk.kotak(Vector3(pj * 2.0, 0.7, 0.18), Vector3(c.x, 0.35, c.y) - o, Color("d8d2c2"), bs, 0.7)
 					tk.kotak(Vector3(pj * 2.0 + 0.1, 0.1, 0.28), Vector3(c.x, 0.72, c.y) - o, Color("b8322c") if int(x.x) % 2 == 0 else Color("2f62a8"), bs)
@@ -579,6 +581,22 @@ static func _dekat_ruas(p: Vector2, ruas: Array, sela: float) -> bool:
 	for q in ruas:
 		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, q[0], q[1])) < float(q[2]) + sela:
 			return true
+	return false
+
+## Pagar atau tiang yang akan dipasang di garis a-b ini berdiri di badan jalan? Dilihat ke peta, bukan ke ruas petak ini saja,
+## karena jalan di petak sebelah juga bisa mepet.
+func _di_jalan(a: Vector2, b: Vector2, sela := 0.2) -> bool:
+	var n := maxi(1, ceili(a.distance_to(b) / 1.2))
+	for i in n + 1:
+		var p := a.lerp(b, float(i) / n)
+		for k in d.isi(d.sel_di(p))["jalan"]:
+			var j: Dictionary = d.jalan[k]
+			if j["kelas"] > 5:
+				continue
+			var t: PackedVector2Array = j["titik"]
+			for s in t.size() - 1:
+				if p.distance_to(Geometry2D.get_closest_point_to_segment(p, t[s], t[s + 1])) < float(j["lebar"]) * 0.5 + sela:
+					return true
 	return false
 
 func _rumah(b, tk: Tukang, q: Array, o: Vector3, tingkat: int, h: Dictionary, ruas: Array, kotak_rumah: Array, rng: RandomNumberGenerator) -> void:
@@ -661,6 +679,10 @@ func _rumah(b, tk: Tukang, q: Array, o: Vector3, tingkat: int, h: Dictionary, ru
 		for s in [-1.0, 1.0]:
 			var lb := (w - 1.6) * 0.5 + 0.4
 			var c := Vector3(s * (0.8 + lb * 0.5), 0.45, z)
+			var u0: Vector3 = t * Vector3(s * 0.7, 0, z) + o
+			var u1: Vector3 = t * Vector3(s * (0.8 + lb), 0, z) + o
+			if _di_jalan(Vector2(u0.x, u0.z), Vector2(u1.x, u1.z)):
+				continue
 			tk.kotak(Vector3(lb, 0.9, 0.14), t * c, tembok.darkened(0.1), bs)
 			tk.benda(Lapangan.SEMEN, Vector3(lb + 0.06, 0.07, 0.22), t * (c + Vector3(0, 0.47, 0)), Color("8d877b"), bs)
 			tk.kotak(Vector3(0.28, 1.25, 0.28), t * Vector3(s * 0.8, 0.62, z), bawah, bs)
@@ -711,6 +733,9 @@ static func _cetakan(b, h: Dictionary, c: Array, t: Transform3D, w: float, dl: f
 static func _besar(b, t: Transform3D, w: float, dl: float, tembok: Color, bawah: Color, seng: Color, deret: bool) -> float:
 	var p := Bentuk.Pemilah.new()
 	var tinggi := 3.4 if deret else clampf(minf(w, dl) * 0.32, 4.2, 7.5)
+	if deret and dl > 5.5:      # selasarnya di dalam denah, tidak menjorok ke jalan
+		dl -= 1.8
+		t = t * Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.9))
 	var f := dl * 0.5
 	p.kotak(Vector3(w, tinggi, dl), Vector3(0, tinggi * 0.5, 0), tembok)
 	p.kotak(Vector3(w + 0.04, 1.0, dl + 0.04), Vector3(0, 0.5, 0), bawah)

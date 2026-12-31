@@ -22,6 +22,7 @@ var desa := []                  # [nama, Vector2]
 var batas := PackedVector2Array()
 var kotak := Rect2()
 var gambar_petak: Image
+var miring := 0.0               # diputar sekian supaya utara yang sebenarnya di atas; dunianya mengikuti Jalan Raya Gang 27
 var _petak := PackedByteArray()
 var _rumah := PackedByteArray()
 var _awal := PackedInt32Array()      # nomor rumah pertama tiap sel
@@ -67,6 +68,8 @@ func baca(b: PackedByteArray) -> bool:
 		return false
 	kepala = j
 	nama = String(j["nama"])
+	var u: Array = j.get("utara", [0, -1])
+	miring = Vector2(u[0], u[1]).angle_to(Vector2(0, -1))
 	var bagian: Array = j["bagian"]
 	var o := 4 + pj
 	var potong := []

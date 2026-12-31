@@ -276,6 +276,7 @@ func _uji_sepeda() -> void:
 	await _tunggu(40)
 	_cek(j.me.naik == b and j.sikap() == "naik", "naik sepeda")
 	_cek(j.hud.rupa_tombol("bicara")[1] == "TURUN" and not j.hud.ada("tas"), "tombolnya jadi TURUN, tas ditutup")
+	_cek(j.hud.radar_tampil(), "peta kecil tetap tampil selagi naik")
 	var awal: float = j.me.global_position.x
 	var cepat := 0.0
 	var lompat := 0.0
@@ -304,6 +305,13 @@ func _uji_sepeda() -> void:
 		await _setir(Vector3(j.me.global_position.x, 0, -4.0))
 	_cek(j.me.global_position.z > 2.6, "sepeda tidak menembus rumah (z %.1f)" % j.me.global_position.z)
 	j.hud.joy = Vector2.ZERO
+	var ada: Array = j.orang.filter(func(q) -> bool: return q.visible and j.menunggu(q))
+	_cek(not ada.is_empty(), "ada yang menunggu diajak bicara")
+	if not ada.is_empty():
+		var asal: Vector3 = ada[0].global_position
+		ada[0].global_position = j.me.global_position + Vector3(1.6, 0, 0)
+		_cek(j.hud.rupa_tombol("bicara")[1] == "BICARA" and j.hud.ada("tas") and j.hud.rupa_tombol("tas")[1] == "TURUN", "di dekat orang, TURUN tetap ada di sebelah BICARA")
+		ada[0].global_position = asal
 	j._tekan("bicara")
 	await _tunggu(30)
 	_cek(j.me.naik == null and b.orang == null and j.me.global_position.distance_to(b.global_position) < 1.4, "turun, sepedanya berdiri di samping")

@@ -99,12 +99,16 @@ func pause_rect() -> Rect2:
 func is_down(n: String) -> bool:
 	return _down.get(n, false)
 
+## Peta kecil hanya ditutup saat berantem, ujian, atau ada papan lain; selagi naik kendaraan justru paling dibutuhkan.
+func radar_tampil() -> bool:
+	return _papan == null and game.sikap() in ["jalan", "naik", "tumpang"]
+
 func ada(n: String) -> bool:
 	match game.sikap():
 		"ribut":
 			return n != "tas"
 		"naik":
-			return n != "tas"
+			return n != "tas" or game.ditunggu() != null      # tombol TURUN pindah ke sini selama ada yang bisa diajak bicara
 		"tumpang":
 			return n == "bicara" or n == "lari" and game.tumpangan.jenis != "angkot" and game.tumpangan.sisa() > 160.0
 		"ujian":
@@ -119,6 +123,8 @@ func ada(n: String) -> bool:
 
 ## Ikon, tulisan, dan warna satu tombol menurut keadaan.
 func rupa_tombol(n: String) -> Array:
+	if n == "tas" and game.sikap() == "naik" and game.ditunggu() != null:
+		return ["kembali", "TURUN", HIJAU]
 	if n == "tas":      # masih digambar sebentar selagi mengecil, juga saat naik sepeda atau berantem
 		return ["tas", "TAS", Color("5b4a8c")]
 	if game.sikap() == "ribut":
@@ -251,7 +257,7 @@ func _process(dt: float) -> void:
 	_ayun("judul", 1.0 if _judul_t > 0.45 else 0.0, dt, 260.0, 21.0)
 	_ayun("angka", 1.0, dt, 520.0, 20.0)
 	_ayun("koin", 1.0, dt, 480.0, 20.0)
-	_ayun("kartu", 1.0 if _papan == null and game.sikap() in ["jalan", "naik", "tumpang"] else 0.0, dt, 300.0, 26.0)
+	_ayun("kartu", 1.0 if radar_tampil() else 0.0, dt, 300.0, 26.0)
 	if _koin_tampil < 0.0:
 		_koin_tampil = Data.koin
 	if roundi(_koin_tampil) != Data.koin:
@@ -353,7 +359,7 @@ func _input(e: InputEvent) -> void:
 				roda.sentuh(e.position, true)
 				_btn_touch[e.index] = "roda"
 				return
-			if not roda.terbuka and peta.kotak_radar().grow(6).has_point(e.position) and game.sikap() in ["jalan", "naik", "tumpang"]:
+			if not roda.terbuka and peta.kotak_radar().grow(6).has_point(e.position) and radar_tampil():
 				game.buka_peta()
 				return
 			for n in LETAK:

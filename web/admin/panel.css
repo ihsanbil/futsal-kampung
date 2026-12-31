@@ -111,6 +111,14 @@ main>section{display:grid;gap:16px;padding:24px 26px 28px;background:var(--kain)
 .tambah label:first-child:not(.sembunyi){grid-column:1/-1}
 .tambah .alat{width:50px;height:48px;background:var(--merah);color:#fff}
 
+/* laporan HP */
+.gulir{overflow-x:auto}
+.hp-berat{width:100%;border-collapse:collapse;font-size:16px}
+.hp-berat :is(th,td){padding:10px 12px 10px 0;text-align:left;border-top:2px solid #1d181426;vertical-align:top}
+.hp-berat small{display:block;font-size:14px;font-weight:500}
+:is(.berat,.sedang,.lancar){font-size:1.15em}
+.berat{color:#b3261e}.sedang{color:#8a5a00}.lancar{color:#1f6b36}
+
 /* komentar */
 .komentar li{display:grid;gap:8px;padding:12px 0 16px;border-top:2px solid #1d181426;overflow-wrap:anywhere}
 .kepala-komentar{display:flex;align-items:center;gap:12px}

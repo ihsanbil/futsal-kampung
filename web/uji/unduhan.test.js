@@ -116,6 +116,7 @@ test('versi resmi punya berkas sendiri, tombol utama tetap yang stabil', async (
   const awal = await jumlah(), r = await ambil('?berkas=windows', '10.6.0.1');
   assert.equal(r.headers.get('location'), BERKAS_TEST.windows);
   assert.equal((await ambil('?berkas=test', '10.6.0.1', { cookie: kueDari(r) })).headers.get('location'), BERKAS_TEST.test);
+  assert.equal((await ambil('?berkas=iphone', '10.6.0.1', { cookie: kueDari(r) })).headers.get('location'), BERKAS_TEST.iphone);
   assert.equal(await jumlah(), awal + 1);                                          // tetap satu perangkat sekali
   const atur = structuredClone(BAWAAN);
   atur.unduh = 'https://contoh.uji/game.apk';                                      // tautan dari panel hanya untuk yang stabil

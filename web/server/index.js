@@ -2,6 +2,7 @@
 import { ambilKunci, saring } from './atur.js';
 import { catatan, rapikan, sah } from './donasi.js';
 import { balasan, periksa } from './komentar.js';
+import { periksaLaporan } from './laporan.js';
 import { asalSama, bacaTerbatas, dariSini, isi, jaga, jawab, keluar, masuk } from './pintu.js';
 import { golongan } from './galat.js';
 import { kendaliGame } from './game.js';
@@ -151,6 +152,22 @@ async function bacaKomentarPanel(req, env, gudang) {
   return jawab(200, await gudang.komentarPanel(sebelum));
 }
 
+/** Tombol "Kirim laporan" di game. Datangnya dari game, bukan dari halaman web, jadi asalnya tidak dicek. */
+async function kirimLaporan(req, env, gudang) {
+  const d = await isi(req);
+  if (!d) return jawab(400, { pesan: 'Kirimannya rusak' });
+  const { laporan, salah } = periksaLaporan(d);
+  if (salah) return jawab(422, { pesan: salah });
+  if (!(await gudang.kirimLaporan(laporan, req.headers.get('cf-connecting-ip') ?? '-', Date.now()))) return jawab(429, { pesan: 'Laporan hari ini sudah cukup. Makasih, kirim lagi besok ya.' });
+  console.log(JSON.stringify({ kejadian: 'laporan', hp: laporan.hp, laga: laporan.laga?.fps ?? null, jelajah: laporan.jelajah?.fps ?? null }));
+  return jawab(201, { pesan: 'Terkirim' });
+}
+async function urusLaporan(req, env, gudang) {
+  const d = await isi(req);
+  if (d?.aksi !== 'hapus') return jawab(422, { pesan: 'Perintahnya tidak dikenal' });
+  return (await gudang.hapusLaporan(nomor(d.id))) ? jawab(200, await gudang.laporanPanel()) : jawab(422, { pesan: 'Laporannya sudah tidak ada' });
+}
+
 const nomor = (v) => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? n : 0; };
 
 const TERBUKA = {
@@ -161,6 +178,7 @@ const TERBUKA = {
   'GET /api/unduh': unduh,
   'GET /api/komentar': bacaKomentar,
   'POST /api/komentar': kirimKomentar,
+  'POST /api/laporan': kirimLaporan,
   'POST /api/admin/masuk': masuk,
 };
 const DIJAGA = {
@@ -171,6 +189,8 @@ const DIJAGA = {
   'GET /api/admin/donatur': bacaDonatur,
   'GET /api/admin/komentar': bacaKomentarPanel,
   'POST /api/admin/komentar': urusKomentar,
+  'GET /api/admin/laporan': async (req, env, gudang) => jawab(200, await gudang.laporanPanel()),
+  'POST /api/admin/laporan': urusLaporan,
   'DELETE /api/admin/masuk': keluar,
 };
 

@@ -107,7 +107,7 @@
     // tertinggal di DOM tersembunyi, dan tab Game jangan menampilkan data
     // sesi lama sesudah masuk lagi.
     $('#isi').innerHTML = '';
-    game = null; gameGalat = ''; laporanGalat = ''; balas = null; tambah = { nama: '', jumlah: '' }; terbuka.clear();
+    game = null; gameGalat = ''; laporanGalat = ''; balas = null; laporanHp = null; tambah = { nama: '', jumlah: '' }; terbuka.clear();
     bingkai?.remove(); bingkai = null; tutupIntip();
     tampilMasuk();
   };
@@ -147,6 +147,7 @@
     if (!teksSiap) kabar('Panel terbuka, tapi teks halaman belum termuat. Buka tab Halaman untuk mencoba lagi.', true);
     if (dariFormMasuk) $('nav [aria-current]')?.focus();
     dengarkan();
+    if (tab === 'laporan') muatLaporan();
     if (tab === 'game') muatGame();   // sesudah keluar-masuk, jangan tampilkan data game lama
   }
 
@@ -345,6 +346,17 @@
               : k.balasan ? `<p class="kata balasan"><b>Haq Studio</b>\n${aman(k.balasan)}</p>` : ''}</li>`).join('')}</ul>${data.kursorKomentar ? `<p class="lagi"><button data-komentar-lagi="1">Tampilkan yang lebih lama</button><small>Yang tampil ${data.komentar.length} dari ${aman(data.jumlahKomentar)}.</small></p>` : ''}`
           : '<p>Belum ada komentar. Yang baru langsung muncul di sini.</p>'}</section>`;
     },
+    laporan() {
+      if (!laporanHp) return '<section><h1>Laporan HP</h1><p>Memuat laporan...</p></section>';
+      const waktu = (w) => new Date(w).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      const fps = (n) => (n ? `<b class="${n < 28 ? 'berat' : n < 45 ? 'sedang' : 'lancar'}">${n}</b> fps` : 'belum ada');
+      const ukur = (nama, u) => (u ? `${nama} ${fps(u.fps)}, saat berat ${u.berat} fps` : '');
+      const mutu = ['Rendah', 'Sedang', 'Tinggi', 'Ultra'];
+      return `<section><h1>Laporan HP</h1><p>Dikirim pemain lewat tombol Kirim laporan di game. Tidak ada nama atau alamatnya.</p>
+          ${laporanHp.perHp.length ? `<div class="gulir"><table class="hp-berat"><thead><tr><th>Tipe HP</th><th>RAM</th><th>Laga</th><th>Jelajah</th><th>Laporan</th></tr></thead><tbody>${laporanHp.perHp.map((x) => `<tr><td>${aman(x.hp)}<small>${aman(x.gpu)}</small></td><td>${aman(x.ram)} GB</td><td>${fps(x.laga)}</td><td>${fps(x.jelajah)}</td><td>${aman(x.kali)}</td></tr>`).join('')}</tbody></table></div>` : '<p>Belum ada laporan.</p>'}</section>
+        ${laporanHp.laporan.length ? `<section><h2>Satu per satu</h2><ul class="komentar">${laporanHp.laporan.map((l) => `<li data-id="${l.id}"><div class="kepala-komentar">${ikon('device-mobile')}<span class="nama"><b>${aman(l.hp)}</b><small>${waktu(l.waktu)}, versi ${aman(l.versi)}</small></span><span class="aksi"><button class="alat" data-laporan-hapus="${l.id}" aria-label="Hapus laporan ${aman(l.hp)}" title="Hapus">${ikon('trash')}</button></span></div>
+            <p class="kata">${[ukur('Laga', l.laga), ukur('Jelajah', l.jelajah)].filter(Boolean).join('. ')}</p><p class="kata"><small>${aman([l.os, l.gpu, l.ram ? l.ram + ' GB' : '', l.layar, 'grafis ' + mutu[l.mutu], 'batas ' + l.batas].filter(Boolean).join(', '))}</small></p>${l.catatan ? `<p class="kata balasan">${aman(l.catatan)}</p>` : ''}</li>`).join('')}</ul></section>` : ''}`;
+    },
     pengumuman() {
       kini.update ??= { terbaru: '', minimum: '', android: '', pc: '', catatan: '' }; const u = kini.pengumuman;
       return `<section class="umum-atur"><div class="baris-kepala"><h1>Pengumuman</h1><input type="checkbox" class="sakelar" data-isi="pengumuman.tampil" aria-label="Tampilkan pengumuman" ${u.tampil ? 'checked' : ''}></div>
@@ -447,6 +459,7 @@
         : aktif.dataset.game ? `[data-game="${aktif.dataset.game}"]${aktif.dataset.id ? `[data-id="${CSS.escape(aktif.dataset.id)}"]` : aktif.dataset.nama ? `[data-nama="${CSS.escape(aktif.dataset.nama)}"]` : ''}`
         : aktif.dataset.donasiLagi ? '[data-donasi-lagi]'
         : aktif.dataset.komentarLagi ? '[data-komentar-lagi]'
+        : aktif.dataset.laporanHapus ? `[data-laporan-hapus="${aktif.dataset.laporanHapus}"]`
         : aktif.dataset.asal ? `[data-asal="${aktif.dataset.asal}"]`
         : aktif.getAttribute('aria-label') ? `[aria-label="${CSS.escape(aktif.getAttribute('aria-label'))}"]` : null;
       if (li && (aktif.dataset.komentar || aktif.dataset.aksi)) kunci = `li[data-id="${CSS.escape(li)}"] ${kunci}`;
@@ -467,9 +480,17 @@
     else { game = null; gameGalat = r.pesan || 'Kendali game belum tersambung.'; }
     if (tab === 'game') gambar();
   };
+  let laporanHp = null;
+  const muatLaporan = async () => {
+    const r = await panggil('/laporan');
+    if (!data || $('#panel').hidden) return;
+    if (r.ok) laporanHp = r; else if (r.sebab !== 'masuk') kabar(r.pesan, true);
+    if (tab === 'laporan') gambar();
+  };
   const buka = (t, cobaTeks = false) => {
     tab = t; gambar(); scrollTo(0, 0);
     if (t === 'game') muatGame();
+    if (t === 'laporan') muatLaporan();
     if (t === 'halaman' && cobaTeks && !teksAsal.length)
       muatTeks().then((siap) => { if (tab !== 'halaman') return; gambar(); if (!siap) kabar('Teks halaman belum termuat. Cek internetmu, lalu buka tab ini lagi.', true); });
   };
@@ -549,6 +570,11 @@
         kabar(`Menampilkan ${data.komentar.length} dari ${aman(data.jumlahKomentar)} komentar`);
       }
       b.removeAttribute('aria-disabled');
+      return;
+    }
+    if (b.dataset.laporanHapus) {
+      const r = await panggil('/laporan', 'POST', { aksi: 'hapus', id: Number(b.dataset.laporanHapus) });
+      if (r.ok) { laporanHp = r; gambar(); kabar('Dihapus'); } else if (r.sebab !== 'masuk') kabar(r.pesan, true);
       return;
     }
     if (b.dataset.keTab) { buka(b.dataset.keTab); $('nav [aria-current]')?.focus(); }

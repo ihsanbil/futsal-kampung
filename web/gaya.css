@@ -203,6 +203,16 @@ legend{padding:0;margin-bottom:8px;font-weight:700}
 .pasang li span{grid-column:2;align-self:start}
 .pasang .unduh + .fakta{margin-top:20px}
 .di-pc{display:flex;align-items:center;gap:12px;margin-top:46px}
+/* iPhone lewat laptop: enam langkah berurutan, selebar bagian ini */
+.di-iphone{grid-column:1/-1;padding-top:40px;border-top:2px solid #1d181440;scroll-margin-top:90px}
+.di-iphone .di-pc{margin-top:0}
+.di-iphone>p{margin-top:12px;max-width:62ch}
+.pasang .di-iphone ol{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 36px;margin:28px 0 34px}
+.di-iphone li{align-items:start;align-content:start;grid-template-rows:auto 1fr}
+.di-iphone .versi{justify-content:flex-start;align-items:center}
+.di-iphone .biasa{display:inline-flex;align-items:center;gap:10px;min-height:48px;text-decoration:none}
+.di-iphone .biasa .ik{width:24px;height:24px}
+.di-iphone .fakta{margin-top:20px}
 .pasang .di-pc + ol{margin:22px 0 0}
 .syarat{display:grid;gap:14px;align-content:start}
 .syarat h3{margin-top:10px}

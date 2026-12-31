@@ -34,32 +34,21 @@ func isi() -> void:
 		b.add_child(t)
 		for i in 2:
 			var l := tulisan(Stik.FUNGSI[f][1 + i], 18)
-			l.custom_minimum_size.x = [290, 270][i]
-			b.add_child(l)
+			if i == 0 and Stik.FUNGSI[f][2] == "":
+				l.custom_minimum_size.x = 570      # kalimat panjang tanpa pasangan memakai dua kolom
+				b.add_child(l)
+				break
+			b.add_child(pas(l, [290, 270][i]))
 		v.add_child(b)
 	v.add_child(garis())
 	var kaki := baris(10)
-	kaki.add_child(paragraf("Stik kiri lari. Stik kanan gocek, atau ganti pemain ke arah itu saat bertahan. Tombol jurus: ketuk Sodok Lewat, tahan Congkel Putar.", 16))
+	kaki.add_child(paragraf("Stik kiri lari. Stik kanan gocek, atau ganti pemain ke arah itu saat bertahan.", 16))
 	var ba := UI.button("Kembalikan awal", Color.WHITE, Vector2(170, 44), 17)
 	ba.pressed.connect(func() -> void:
 		Settings.pad_tombol = Stik.awal()
 		_simpan())
 	kaki.add_child(ba)
 	v.add_child(kaki)
-	var kb := GridContainer.new()      # kombinasi, sama dengan PES
-	kb.columns = 3
-	kb.add_theme_constant_override("h_separation", 26)
-	kb.add_theme_constant_override("v_separation", 2)
-	for it in Stik.KOMBINASI:
-		var g := baris(4)
-		for n in [it[0], it[1]]:
-			var lb := Lambang.new()
-			lb.tombol = Settings.pad_tombol[n]
-			lb.custom_minimum_size = Vector2(26, 26)
-			g.add_child(lb)
-		g.add_child(tulisan(it[2], 16))
-		kb.add_child(g)
-	v.add_child(kb)
 	var x := TEPI + 806.0
 	var k := panel(Rect2(x, 140, minf(w - TEPI - x, 420), 0), "Stik", {}, 10)
 	var nama := ""
@@ -85,6 +74,22 @@ func isi() -> void:
 	var c := UI.button("Coba di lapangan", UI.CABAI, Vector2(0, 54), 19)
 	c.pressed.connect(func() -> void: app.coba_kontrol("stik"))
 	k.add_child(c)
+	var kb := GridContainer.new()      # kombinasi, sama dengan PES
+	kb.columns = 2
+	kb.add_theme_constant_override("h_separation", 16)
+	kb.add_theme_constant_override("v_separation", 4)
+	for it in Stik.KOMBINASI:
+		var g := baris(4)
+		for n in [it[0], it[1]]:
+			var lb := Lambang.new()
+			lb.tombol = Settings.pad_tombol[n]
+			lb.custom_minimum_size = Vector2(26, 26)
+			g.add_child(lb)
+		g.add_child(tulisan(it[2], 16))
+		kb.add_child(g)
+	k.add_child(garis())
+	k.add_child(tulisan("Kombinasi", 17, UI.SAMAR))
+	k.add_child(kb)
 	petunjuk([["A", "Ganti tombol"], ["LB", "Bagian lain"], ["B", "Kembali"]])
 
 func _tunggu(f: String) -> void:

@@ -69,7 +69,51 @@ func menu() -> Array:
 	var atas: Node = lapis[lapis.size() - 1]
 	return isi.filter(func(c: Control) -> bool: return atas.is_ancestor_of(c))
 
+## Jempol jarang jatuh tepat di tombol kecil. Sentuhan yang meleset sedikit digeser ke tombol terdekat, jadi
+## tombol setinggi 44 satuan terasa 88 (48 dp di HP 6,7 inci) tanpa mengubah tata letak menunya.
+const JANGKAU := 22.0
+const GESERAN := -7            # tanda sentuhan yang sudah digeser, jangan digeser lagi
+var _geser := Vector2.ZERO
+
+func _magnet(e: InputEventMouse) -> void:
+	var tekan := e as InputEventMouseButton
+	if tekan != null and tekan.pressed and tekan.button_index == MOUSE_BUTTON_LEFT:
+		_geser = geser_ke_tombol(e.position)
+	if _geser != Vector2.ZERO:      # sampai jarinya diangkat, supaya tombolnya tidak batal sendiri
+		var g: InputEventMouse = e.duplicate()
+		g.position += _geser
+		g.global_position += _geser
+		g.device = GESERAN
+		get_viewport().push_input(g, true)
+		get_viewport().set_input_as_handled()
+	if tekan != null and not tekan.pressed:
+		_geser = Vector2.ZERO
+
+func geser_ke_tombol(p: Vector2) -> Vector2:
+	var dekat := JANGKAU
+	var hasil := Vector2.ZERO
+	for c: Control in menu():
+		var r := c.get_global_rect()
+		var o := c.get_parent()
+		while o is Control:      # daftar yang digulir: bagian yang tidak kelihatan tidak ikut
+			if o.clip_contents:
+				r = r.intersection(o.get_global_rect())
+			o = o.get_parent()
+		if not r.has_area():
+			continue
+		if r.has_point(p):
+			return Vector2.ZERO
+		if c is BaseButton:
+			var ke := p.clamp(r.position + Vector2.ONE, r.end - Vector2.ONE) - p
+			if ke.length() < dekat:
+				dekat = ke.length()
+				hasil = ke
+	return hasil
+
 func _input(e: InputEvent) -> void:
+	if e is InputEventMouse and e.device == InputEvent.DEVICE_ID_EMULATION:
+		_magnet(e)
+		return
 	if e is InputEventJoypadButton or e is InputEventJoypadMotion:
 		alat_terakhir = e.device
 		if kenal != null:

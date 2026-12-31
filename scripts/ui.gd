@@ -36,11 +36,19 @@ static func badan(tebal := 600) -> Font:
 static func skala_huruf() -> float:
 	return [1.0, 1.12, 1.25][clampi(Settings.huruf_besar, 0, 2)]
 
+## Ukuran huruf jadi: setelan pemain, lalu batas bawah supaya terbaca di layar HP (21 satuan kira-kira 12 sp di HP 6,7 inci).
+static var huruf_min := -1.0
+static func ukuran(s: float) -> int:
+	if huruf_min < 0.0:
+		var tinggi := DisplayServer.screen_get_size().y / maxf(1.0, DisplayServer.screen_get_dpi())      # inci, layar rebah
+		huruf_min = 21.0 if OS.has_feature("mobile") and tinggi < 3.6 else 0.0
+	return int(round(maxf(s * skala_huruf(), huruf_min)))
+
 static func label(t: String, size := 24, col := TINTA, outline := true) -> Label:
 	var l := Label.new()
 	l.text = t
 	l.add_theme_font_override("font", badan())
-	l.add_theme_font_size_override("font_size", int(round(size * skala_huruf())))
+	l.add_theme_font_size_override("font_size", ukuran(size))
 	if Settings.kontras_tinggi and col == SAMAR:
 		col = KAIN
 	l.add_theme_color_override("font_color", terang(col))
@@ -152,7 +160,7 @@ static func button(t: String, col: Color, size := Vector2(180, 64), font := 24) 
 	b.add_to_group("pilihan")
 	b.custom_minimum_size = size
 	b.add_theme_font_override("font", badan(700))
-	b.add_theme_font_size_override("font_size", int(round(font * skala_huruf())))
+	b.add_theme_font_size_override("font_size", ukuran(font))
 	for k in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, KAIN if col != REDUP else SAMAR)
 	b.add_theme_color_override("font_disabled_color", Color(KAIN, 0.4))
@@ -172,7 +180,7 @@ static func button(t: String, col: Color, size := Vector2(180, 64), font := 24) 
 		var ic := IconDraw.new()
 		ic.kind = kind
 		ic.ikut_teks = true
-		ic.huruf = int(round(font * skala_huruf()))
+		ic.huruf = ukuran(font)
 		ic.font_tombol = badan(700)
 		ic.pemeta = ikon_untuk
 		ic.col = KAIN if col != REDUP else SAMAR
@@ -193,7 +201,7 @@ static func button(t: String, col: Color, size := Vector2(180, 64), font := 24) 
 			if bb.alignment != HORIZONTAL_ALIGNMENT_CENTER:
 				ii.position = Vector2(12, maxf(4.0, (bb.size.y - uk) * 0.5))
 				return
-			var lebar_teks := badan(700).get_string_size(bb.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(round(font * skala_huruf()))).x
+			var lebar_teks := badan(700).get_string_size(bb.text, HORIZONTAL_ALIGNMENT_LEFT, -1, ukuran(font)).x
 			ii.position = Vector2(maxf(12.0, (bb.size.x - lebar_teks) * 0.5 - uk - 12.0), maxf(4.0, (bb.size.y - uk) * 0.5))
 		b.resized.connect(atur_ikon)
 		atur_ikon.call_deferred()
@@ -237,7 +245,7 @@ static func isian(e: LineEdit, size := 24) -> void:
 	e.add_theme_color_override("font_color", KAIN)
 	e.add_theme_color_override("caret_color", NYALA)
 	e.add_theme_font_override("font", badan())
-	e.add_theme_font_size_override("font_size", int(round(size * skala_huruf())))
+	e.add_theme_font_size_override("font_size", ukuran(size))
 	e.add_to_group("pilihan")
 
 class CoinIcon extends Control:

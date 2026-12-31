@@ -175,7 +175,7 @@ func _kartu(j: String, r: Rect2) -> void:
 	b.add_child(l)
 	var t1 := tulisan("Rekor", 14, UI.SAMAR)
 	var t2 := tulisan(_ribu(int(c.get("poin", 0))) if c.has("poin") else "Belum main", 21, UI.KAIN, true)
-	t1.position = Vector2(18, r.size.y - 58)
+	t1.position = Vector2(18, r.size.y - 44 - UI.ukuran(14))
 	t2.position = Vector2(18, r.size.y - 40)
 	b.add_child(t1)
 	b.add_child(t2)

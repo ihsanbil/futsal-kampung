@@ -122,7 +122,7 @@ func _kaca(r: Rect2) -> void:
 		taruh(t, r.position + Vector2(r.size.x * x[s] - lb * 0.5 + 4, dasar + 12), Vector2(lb - 8, 40))
 		var q := tulisan("x%d" % n if n > 0 else "Belum", 22 if s == 2 else 16, UI.EMAS if n > 0 else UI.SAMAR, true)
 		q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		taruh(q, r.position + Vector2(r.size.x * x[s] - lb * 0.5, minf(r.size.y - 56, dasar + (62 if s == 2 else 56))), Vector2(lb, 28))
+		taruh(q, r.position + Vector2(r.size.x * x[s] - lb * 0.5, minf(r.size.y - 56, dasar + (62.0 if s == 2 else maxf(56.0, 14.0 + 2.5 * UI.ukuran(14))))), Vector2(lb, 28))
 		if s != 2:
 			var b := Button.new()
 			b.flat = true

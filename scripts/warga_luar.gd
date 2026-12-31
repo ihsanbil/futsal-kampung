@@ -36,7 +36,7 @@ const OBROLAN := {
 }
 
 static func panggilan() -> Array:
-	var kode := String(Data.jelajah.get("daerah", "32")).substr(0, 2)
+	var kode := (preload("res://scripts/rumah.gd").daerah() + "32").substr(0, 2)
 	return DAERAH.get(kode, LAIN)
 
 ## Data untuk satu orang; peran: jalan, petani, rumah, motor, anak.

@@ -1181,8 +1181,8 @@ func muat(path := "") -> bool:
 	klub = _rapikan_klub(d.get("klub", {}))
 	legenda = _rapikan_legenda(d.get("legenda", {}))
 	jelajah = preload("res://scripts/perjalanan.gd").rapikan(d.get("jelajah", {}))
-	if d.get("jelajah") is Dictionary and d["jelajah"].has("rumahku"):
-		preload("res://scripts/rumah.gd").pindahkan(d["jelajah"]["rumahku"])
+	if d.get("jelajah") is Dictionary:
+		preload("res://scripts/rumah.gd").pindahkan(d["jelajah"])
 	if not legenda.is_empty():
 		preload("res://scripts/legenda.gd").perbaiki()
 	bintang = {}

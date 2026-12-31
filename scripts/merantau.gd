@@ -229,7 +229,7 @@ func _process(dt: float) -> void:
 	_papan.queue_redraw()
 	if _t >= float(LAMA[jenis]) + 0.45 and not _sudah:
 		_sudah = true
-		Data.jelajah["daerah"] = kode
+		preload("res://scripts/rumah.gd").atur_daerah(kode)
 		Data.jelajah["tiba"] = jenis
 		Data.simpan()
 		g.keluar.emit("pindah_daerah")

@@ -111,13 +111,13 @@ func _ready() -> void:
 	l.pilih(TUJUAN)
 	l._jalankan()
 	await _sampai(func() -> bool: return pindah[0] != "", 40.0)
-	_cek(pindah[0] == "pindah_daerah" and Data.jelajah.get("daerah") == TUJUAN and not get_tree().paused, "berangkat ke sana")
+	_cek(pindah[0] == "pindah_daerah" and Jelajah.Rumah.daerah() == TUJUAN and not get_tree().paused, "berangkat ke sana")
 	j.queue_free()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	j = Jelajah.new()
 	add_child(j)
-	_cek(Data.jelajah.get("daerah") == TUJUAN and j.rumahku().is_empty(), "main di kecamatan yang baru, belum punya rumah")
+	_cek(Jelajah.Rumah.daerah() == TUJUAN and j.rumahku().is_empty(), "main di kecamatan yang baru, belum punya rumah")
 	var d = Daerah.aktif
 	var rm: Array = []
 	for x in range(5, 60):
@@ -141,7 +141,7 @@ func _ready() -> void:
 	j.queue_free()
 	await get_tree().process_frame
 	await get_tree().process_frame
-	_cek(not JSON.stringify(Data.isi_simpan()).contains("rumahku"), "letak rumah tidak ikut simpanan yang dikirim ke server")
+	_cek(not JSON.stringify(Data.isi_simpan()).contains(TUJUAN), "letak rumah dan kecamatan tidak ikut simpanan yang dikirim ke server")
 	Data.simpan()
 	Data.jelajah = {}
 	Jelajah.Rumah.lupa()
@@ -151,10 +151,12 @@ func _ready() -> void:
 	_cek(Daerah.aktif.kode == TUJUAN and j.rumahku() == rk, "sesudah game dibuka lagi masih di kecamatan dan rumah yang sama")
 	# simpanan 1.2.0 menaruh rumahnya di simpanan utama
 	Data.jelajah["rumahku"] = {TUJUAN: [1.0, 2.0, 3.0, 4.0, 1.0, 0.0], "ngawur": 5}
+	Data.jelajah["daerah"] = TUJUAN
 	Data.simpan()
 	Jelajah.Rumah.atur(TUJUAN, [])
+	Jelajah.Rumah.atur_daerah("")
 	Jelajah.Rumah.lupa()
 	Data.muat()
-	_cek(Jelajah.Rumah.di(TUJUAN).size() == 6 and not Data.jelajah.has("rumahku"), "rumah dari 1.2.0 ikut dipindahkan")
+	_cek(Jelajah.Rumah.di(TUJUAN).size() == 6 and Jelajah.Rumah.daerah() == TUJUAN and not Data.jelajah.has("rumahku") and not Data.jelajah.has("daerah"), "rumah dari 1.2.0 ikut dipindahkan")
 	print("SELESAI gagal=%d" % gagal)
 	get_tree().quit(int(gagal > 0))

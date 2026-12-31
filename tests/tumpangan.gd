@@ -130,7 +130,7 @@ func _berangkat() -> void:
 		j.keluar.connect(func(t: String) -> void: kabar[0] = t)
 		j.ganti_daerah(ke)
 		var t: float = await _tunggu(func() -> bool: return kabar[0] != "", 14.0)
-		_cek(kabar[0] == "pindah_daerah" and Data.jelajah.get("daerah") == ke, "adegan %s selesai %.0f detik" % [j._pergi.jenis, t])
+		_cek(kabar[0] == "pindah_daerah" and preload("res://scripts/rumah.gd").daerah() == ke, "adegan %s selesai %.0f detik" % [j._pergi.jenis, t])
 	await _baru({"tiba": "bus"})
 	_cek(j.me.visible and not Data.jelajah.has("tiba") and _p(j.me.global_position).distance_to(Vector2(-23, 49.8)) < 5.0, "turun dari bus di pangkalan Jalan Raya")
 	await _tunggu(func() -> bool: return j.lalin.mobil.all(func(m) -> bool: return not m.sewa), 8.0)

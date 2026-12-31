@@ -137,9 +137,9 @@ func _ready() -> void:
 		tim = Data.tim_laga(Data.tim)
 	Lapangan.warna_rumah = tim["jersey"]
 	Pemain.Rupa.cermin = false
-	Daerah.aktif = Daerah.buka(String(Data.jelajah.get("daerah", Daerah.BAWAAN)))
+	Daerah.aktif = Daerah.buka(Rumah.daerah() if Rumah.daerah() != "" else Daerah.BAWAAN)
 	if Daerah.aktif == null:      # paketnya terhapus atau rusak: pulang ke yang ikut di dalam game
-		Data.jelajah.erase("daerah")
+		Rumah.atur_daerah("")
 		Daerah.aktif = Daerah.buka(Daerah.BAWAAN)
 	Lapangan.build(self, Settings.quality, "gang", true)
 	_kampung = Kampung.bangun(self)

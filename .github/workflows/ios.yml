@@ -1,0 +1,113 @@
+name: Bangun iPhone
+
+# Merakit berkas .ipa tanpa tanda tangan (ditandatangani pemakai sendiri dengan Apple ID lewat Sideloadly, lihat docs/IOS.md)
+# dan membukanya di iPhone tiruan. Tidak menerbitkan apa pun.
+on:
+  push:
+    branches: ["claude/**"]
+    paths: [".github/workflows/ios.yml", "tools/ios/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_TAG: "4.5.1-stable"
+
+jobs:
+  proyek:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Simpan Godot di cache
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-ios-${{ env.GODOT_TAG }}
+      - name: Pasang Godot dan template iOS
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          mkdir -p ~/godot && cd ~/godot
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_TAG}"
+          curl -fsSL -o godot.zip "${base}/Godot_v${GODOT_TAG}_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip
+          mv Godot_v${GODOT_TAG}_linux.x86_64 godot
+          curl -fsSL -o templates.tpz "${base}/Godot_v${GODOT_TAG}_export_templates.tpz"
+          tpl=~/.local/share/godot/export_templates/${GODOT_TAG/-/.}
+          mkdir -p "$tpl"
+          unzip -q -j templates.tpz templates/version.txt templates/ios.zip -d "$tpl"
+          rm templates.tpz
+      - name: Buka berkas wajah
+        env:
+          KUNCI_RILIS: ${{ secrets.KUNCI_RILIS }}
+        run: tools/kepala/kunci.sh buka
+      - name: Buat proyek Xcode
+        run: |
+          set -e
+          export PATH="$HOME/godot:$PATH"
+          godot --headless --path . --import 2>&1 | tail -n 3 || true
+          mkdir -p build/ios
+          godot --headless --path . --export-release iOS build/ios/futsal-27.zip 2>&1 | grep -iE "error|warning|DONE" | sort | uniq -c | tail -n 20 || true
+          ls -la build/ios
+          test -d build/ios/futsal-27.xcodeproj
+          test "$(stat -c %s build/ios/futsal-27.pck)" -gt 200000000
+          grep -aq 'imported/kepala.glb-' build/ios/futsal-27.pck      # wajah baru wajib ikut
+          tar -C build/ios -cf - . | zstd -3 -T0 -o proyek.tar.zst
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proyek-xcode
+          path: proyek.tar.zst
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+
+  bangun:
+    needs: proyek
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/ios
+      - uses: actions/download-artifact@v4
+        with:
+          name: proyek-xcode
+      - name: Bangun untuk iPhone, tanpa tanda tangan
+        run: bash tools/ios/ipa.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FUTSAL-27-iPhone
+          path: "*.ipa"
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
+
+  tiruan:
+    needs: proyek
+    permissions:
+      contents: write      # hanya untuk menaruh foto sebagai objek git lepas
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/ios
+      - uses: actions/download-artifact@v4
+        with:
+          name: proyek-xcode
+      - name: Buka di iPhone tiruan dan foto layarnya
+        run: bash tools/ios/tiruan.sh foto
+      - name: Kirim foto
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/ios/kirim.sh foto

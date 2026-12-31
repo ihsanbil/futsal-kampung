@@ -228,7 +228,7 @@ Batasnya: progres PC dan HP terpisah (belum ada akun). Pemasang tanpa sertifikat
 - [x] Rilis 1.1.8 (kode 38), izin pemilik 30 Des 2026
 - [x] Rilis 1.1.9 (kode 39), izin pemilik 30 Des 2026: Jelajah Kampung dan gerakan baru
 - [x] Rilis 1.3.0 (kode 41), izin pemilik 31 Des 2026: karier bebas, kendaraan, Kampung 27, penantang kecamatan, toko komplit
-- [ ] Rilis 1.3.1 (kode 42): isinya selesai di cabang kerja (rinciannya di `PLAN.md`), menunggu izin pemilik
+- [x] Rilis 1.3.1 (kode 42), izin pemilik 31 Des 2026: isinya di `PLAN.md`
 - [ ] Google Play: berkas AAB, gambar, dan teks toko (`docs/PLAYSTORE.md`)
 - [x] Web: video kreator YouTube, bisa mencari sendiri; versi wajib selalu yang terbaru
 - [x] Rilis 1.2.0 (kode 40), izin pemilik 30 Des 2026: wajah baru dan peta kecamatan asli

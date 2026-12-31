@@ -2,7 +2,7 @@
 # pasang_android.sh API : memasang APK terbitan di Android tiruan, lalu mencatat jawaban Android apa adanya.
 # Yang dicoba: pasang bersih, menimpa versi lama, berkas yang rusak satu bita, dan berkas yang terpotong.
 set -u
-API=$1; BARU=${BARU:-1.3.0}; LAMA=${LAMA:-1.0.2}
+API=$1; BARU=${BARU:-1.3.1}; LAMA=${LAMA:-1.0.2}
 SDK=${ANDROID_HOME:?}; ALAT=$SDK/cmdline-tools/latest/bin; CITRA="system-images;android-$API;google_apis;x86_64"
 RILIS=https://github.com/ihsanbil/futsal-kampung/releases/download
 export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p hasil apk $ANDROID_AVD_HOME; HASIL=hasil/hasil.txt; : > $HASIL

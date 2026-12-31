@@ -99,7 +99,7 @@ Suara Gilang dibuat dengan akun ElevenLabs gratis (nonkomersial). Pemilik sudah 
 
 Hasil di `docs/AUDIT-ANDROID.md`. Kelima perbaikannya disetujui pemilik ("Gasss") dan jadi 1.3.1 di bawah. iPhone ditunda dulu.
 
-## 1.3.1 (kode 42): di cabang kerja, BELUM dirilis, menunggu izin pemilik
+## 1.3.1 (kode 42, 31 Des 2026): dirilis dengan izin pemilik ("Gass lanjut")
 
 - [x] Pencarian langkah pemain memakai pohon pencari (`scripts/padan.gd`): 83 jadi 23 mikrodetik per bingkai, satu pencarian biasa tiap bingkai
 - [x] HUD dan peta kecil Jelajah hanya menggambar yang berubah
@@ -108,7 +108,7 @@ Hasil di `docs/AUDIT-ANDROID.md`. Kelima perbaikannya disetujui pemilik ("Gasss"
 - [x] Tombol laga memudar saat menutupi pemain, petunjuk tombol di laga pertama
 - [x] Kirim laporan (tipe HP dan fps, atas persetujuan pemain); dibaca di panel, tab "Laporan HP"
 - [x] Cungkilan dari dekat (6 m) tidak lagi kena mistar: hambatan udara ikut dihitung di `match.gd`. Bug ini ada sejak 1.3.0 (`tests/stik`)
-- [ ] Rilis: tunggu izin pemilik
+- [x] Bayangan pemain sore hari satu bentuk utuh (`shaders/bayang_utuh.gdshader`), tanpa garis sambungan dan segitiga hitam, 0,17 jadi 0,11 ms di Jelajah
 
 ## Google Play (game pertama pemilik di Play Console)
 

@@ -303,6 +303,15 @@ Pemilik: empat tombol kotak "Sapa, Ajak tanding, Berteman, Tutup" jelek dan tera
 - [x] `scripts/jeda_jelajah.gd`: layar jeda dengan bahasa gambar yang sama, enam bab sebagai jalan dari atas ke bawah.
 - Pilihan baru wajib diberi ikon di `obrolan.gd` `IKON`; `tests/jelajah.gd` memeriksanya.
 
+### Toko olahraga komplit (31 Des, belum dirilis)
+
+- [x] `scripts/toko.gd` `BARANG`: sepatu 12, baju 13, celana 8, kaus kaki 8, topi 12, sarung tangan 5, aksesori 3, tas 8, bola 11, jejak 6, perayaan gol 4. Semua rancangan sendiri, tanpa merek asli.
+- [x] `busana()` memakaikan barang ke satu pemain untuk Jelajah dan layar toko tanpa mengubah timnya; `jadi_seragam()` menjadikannya seragam tim. Baju cerita tetap bisa dipilih lagi dari tas (`pakai.ganti`).
+- [x] `scripts/toko_olahraga.gd`: toko Ko Hendra. Dunianya tidak dijeda, pemain diputar dengan geseran, kamera mendekat ke bagian badan yang sedang dilihat.
+- [x] Corak kain baru di `shaders/kain.gdshaderinc` (kawung, mega mendung, catur, api, bintang, garis halus) dan enam corak sepatu; terbuka di layar tim sesudah barangnya dibeli.
+- [x] Topi dijahit dari ukuran kepala yang sebenarnya (`scripts/topi.gd`), jadi pas dan tidak tembus.
+- [x] Gambar rak dipotret dari benda 3D yang sama: `tools/bake_toko.tscn` ke `assets/toko/rak.png`. **Jalankan lagi setiap menambah barang**; `tests/belanja.gd` menolak kalau gambarnya tidak cocok.
+
 ### 16 alat 3D usulan pemilik (30 Des, sebagian sudah dicoba)
 
 - **Dipakai:** Asia 3D Assets (rumah, ruko, masjid, joglo, pos ronda, saung, pom, angkot, bus, bebek, becak, gerobak, helm) dan peta Overture sebagai ganti Blosm, karena datanya bisa dipaketkan per kecamatan.

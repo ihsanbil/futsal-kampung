@@ -59,5 +59,8 @@ TB=np.clip(gores(np.clip(tebal*2.2,0,1)*(1-alis*.4),3000,15,lambda a,b:(np.sign(
 print('goresan',time.time()-t0)
 def simpan(a,n,mode): Image.fromarray((np.clip(a,0,1)*255).round().astype(np.uint8),mode).save('gambar/'+n+'.png')
 for g in (K,J,C): g[1700:]=0      # daun telinga tidak berbulu
+from scipy.ndimage import distance_transform_edt, binary_erosion
+_m=binary_erosion(m,iterations=2);_d,_i=distance_transform_edt(~_m,return_indices=True);_s=(~_m)&(_d<=40)      # dilebarkan melewati tepi sambungan, supaya tidak ada garis kulit di belakang kepala cepak
+for g in (K,J,C,CP): g[_s]=g[_i[0][_s],_i[1][_s]]
 simpan(np.stack([K,J,C,CP],-1),'bulu_muka','RGBA');np.save('alis.npy',alis.astype(np.float32))
 simpan(np.stack([alis,np.clip(lip,0,1),TB],-1),'alis_muka','RGB')

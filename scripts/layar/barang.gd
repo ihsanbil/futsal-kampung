@@ -1,17 +1,22 @@
 extends Control
-## Gambar satu barang toko: bola, jejak, perayaan gol, sepatu, kartu kemampuan, atau koin.
+## Gambar satu barang toko. Pakaian, sepatu, topi, dan tas dari potret 3D di assets/toko/rak.png (tools/bake_toko.gd);
+## bola, jejak, perayaan gol, kartu kemampuan, dan koin digambar di sini.
 
 const UI = preload("res://scripts/ui.gd")
 const Ikon = preload("res://scripts/icons.gd")
 const Toko = preload("res://scripts/toko.gd")
-const Rupa = preload("res://scripts/rupa.gd")
 const IKON := preload("res://assets/bola/ikon.png")
 const IKON_MAMPU := {"lari": "lari", "tembak": "bola", "oper": "oper", "gocek": "gocek", "tahan": "sapu"}
+const PETAK := 176
+const KOLOM := 10
+const DIPOTRET := ["sepatu", "baju", "celana", "kaus", "topi", "sarung", "alat", "tas"]      # urutan di rak.png
+static var _rak: Texture2D = null
 var id = 0      # angka berarti koin
 
 func _init(barang = 0) -> void:
 	id = barang
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 static func warna_jejak(n: int, u: float) -> Color:
 	var c: Array = Toko.JEJAK[n % Toko.JEJAK.size()]
@@ -22,28 +27,20 @@ static func warna_jejak(n: int, u: float) -> Color:
 func _bola(n: int, c: Vector2, r: float) -> void:
 	draw_texture_rect_region(IKON, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), Rect2(160 * (n % 5), 160 * (n / 5), 160, 160))
 
-func _isi(c: Vector2, r: float, titik: Array, col: Color) -> void:
-	var k := Curve2D.new()
-	for i in titik.size() + 1:
-		var a: Vector2 = titik[(i - 1 + titik.size()) % titik.size()]
-		var b: Vector2 = titik[(i + 1) % titik.size()]
-		k.add_point(titik[i % titik.size()], (a - b) * 0.14, (b - a) * 0.14)
-	var q := PackedVector2Array()
-	for t in k.tessellate(4, 6):
-		q.append(c + t * r)
-	q.remove_at(q.size() - 1)
-	draw_colored_polygon(q, col)
-	q.append(q[0])
-	draw_polyline(q, col.darkened(0.25), 1.2, true)
-
-func _sepatu(c: Vector2, r: float, col: Color) -> void:
-	_isi(c, r, [Vector2(-0.96, 0.36), Vector2(-0.98, 0.56), Vector2(-0.3, 0.62), Vector2(0.6, 0.62), Vector2(0.99, 0.5), Vector2(0.98, 0.34), Vector2(0.0, 0.4)], Color("f1f3f6"))      # sol
-	_isi(c, r, [Vector2(-0.94, 0.40), Vector2(-0.94, 0.02), Vector2(-0.86, -0.42), Vector2(-0.62, -0.34), Vector2(-0.26, -0.44), Vector2(-0.02, -0.18), Vector2(0.38, 0.04), Vector2(0.82, 0.14), Vector2(0.97, 0.38), Vector2(0.4, 0.46), Vector2(-0.3, 0.44)], col)
-	_isi(c, r, [Vector2(-0.82, -0.36), Vector2(-0.6, -0.27), Vector2(-0.3, -0.38), Vector2(-0.46, -0.16), Vector2(-0.74, -0.18)], col.darkened(0.6))      # lubang kaki
-	_isi(c, r, [Vector2(-0.62, 0.34), Vector2(-0.18, 0.26), Vector2(0.18, -0.02), Vector2(0.30, 0.04), Vector2(-0.02, 0.34), Vector2(-0.4, 0.42)], Color(1, 1, 1, 0.75))
-	for i in 4:      # tali
-		var a := c + Vector2(-0.2 + i * 0.15, -0.36 + i * 0.115) * r
-		draw_line(a, a + Vector2(-0.12, 0.17) * r, Color.WHITE, maxf(1.5, r * 0.06), true)
+## Potret barang ke-n dari jenis j. Pilihan "ikut baju" dan "tanpa topi" memakai ikonnya saja.
+func _potret(j: String, n: int, c: Vector2, r: float) -> void:
+	if int(Toko.BARANG[j][n][1]) == 0 and j != "tas":
+		Ikon.draw(self, Toko.IKON[j], c, r * 1.2, Color(UI.KAIN, 0.5))
+		return
+	if _rak == null and ResourceLoader.exists("res://assets/toko/rak.png"):
+		_rak = load("res://assets/toko/rak.png")
+	if _rak == null:
+		return
+	for k in DIPOTRET:
+		if k == j:
+			break
+		n += Toko.BARANG[k].size()
+	draw_texture_rect_region(_rak, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), Rect2(Vector2(n % KOLOM, n / KOLOM) * PETAK, Vector2(PETAK, PETAK)))
 
 func _draw() -> void:
 	var c := size * 0.5
@@ -81,8 +78,8 @@ func _draw() -> void:
 				else:
 					var e := Vector2.from_angle(g.randf() * TAU) * r * 0.10
 					draw_colored_polygon(PackedVector2Array([p - e, p + e.orthogonal() * 0.55, p + e, p - e.orthogonal() * 0.55]), w[i % 3])
-		"sepatu":
-			_sepatu(c, r, Rupa.WARNA_SEPATU[Toko.SEPATU_AWAL + n])
+		"sepatu", "baju", "celana", "kaus", "topi", "sarung", "alat", "tas":
+			_potret(j, n, c, r * 1.06)
 		"mampu":
 			var k := Rect2(c - Vector2(r * 0.62, r * 0.92), Vector2(r * 1.24, r * 1.84))
 			var sb := StyleBoxFlat.new()

@@ -26,6 +26,7 @@ const Perjalanan = preload("res://scripts/perjalanan.gd")
 const Ujian = preload("res://scripts/ujian.gd")
 const Ribut = preload("res://scripts/ribut.gd")
 const Tas = preload("res://scripts/tas.gd")
+const Toko = preload("res://scripts/toko.gd")
 const Warga = preload("res://scripts/warga.gd")
 const Ramai = preload("res://scripts/ramai.gd")
 const LaluLintas = preload("res://scripts/lalu_lintas.gd")
@@ -182,7 +183,7 @@ func _ready() -> void:
 	add_child(me)
 	me.setup(self, 0, 4, _baju(), _benih())
 	me.set_nama(namaku(), int(tim["pemain"][nomor].get("nomor", 10)))
-	Tas.pasang(me.model)
+	Tas.pasang(me.model, int(me.kit["Tampil"].get("tas", 0)))
 	me.batas = Vector2(1e5, 1e5) if hampar != null else Vector2(200, 200)
 	me.pakai_luwes()
 	me.collision_mask = Kampung.LAPIS
@@ -269,13 +270,19 @@ func pasang_bayang() -> void:
 	_bayang.custom_aabb = AABB(Vector3(-2e4, -1, -2e4), Vector3(4e4, 4, 4e4))
 	_bayang.visible = laga == null
 
-func _baju() -> Dictionary:
-	return Pemain.Rupa.seragam(Perjalanan.berbaju(tim, Perjalanan.baju()), nomor)
+## coba: barang yang sedang dicoba di toko olahraga, belum tentu milikmu.
+func _baju(coba := {}) -> Dictionary:
+	return Pemain.Rupa.seragam(Toko.busana(Perjalanan.berbaju(tim, Perjalanan.baju()), nomor, coba), nomor)
+
+func coba_baju(coba: Dictionary) -> void:
+	me.kit = _baju(coba)
+	Pemain.dandani(me.model, me.kit, _benih())
+	Tas.lepas(me.model)
+	Tas.pasang(me.model, int(me.kit["Tampil"].get("tas", 0)))
 
 ## Ganti baju di tempat, dari tas atau sesudah satu bab tamat.
 func ganti_baju() -> void:
-	me.kit = _baju()
-	Pemain.dandani(me.model, me.kit, _benih())
+	coba_baju({})
 	me.set_nama(namaku(), int(tim["pemain"][nomor].get("nomor", 10)))
 	set_darah(darah_muka)
 	online.rupa_berubah()
@@ -374,8 +381,11 @@ func pakai(apa: String) -> void:
 			karier.panggil(b[1])
 		"baju":
 			var i := int(b[1])
-			if i <= Perjalanan.bab() and i != Perjalanan.baju():
-				Data.jelajah["pakai"] = i
+			var toko: bool = b[1] == "toko"
+			if toko and Toko.pakai("ganti") != 1 or not toko and i <= Perjalanan.bab() and (i != Perjalanan.baju() or Toko.pakai("ganti") == 1):
+				Toko.rapikan()["pakai"]["ganti"] = int(toko)
+				if not toko:
+					Data.jelajah["pakai"] = i
 				Data.simpan()
 				_taruh_gelas()
 				_baju_t = 0.42
@@ -674,6 +684,13 @@ func _tepi_daerah() -> void:
 	_tepi_t = maxf(0.0, _tepi_t - get_physics_process_delta_time())
 
 func _aku(dt: float) -> void:
+	var etalase = hud.toko_olahraga()
+	if etalase != null:      # mencoba barang: berdiri di tempat, berputar pelan dengan langkah kaki
+		me.move_dir = Vector3.ZERO
+		me.sprinting = false
+		me.siap = false
+		me.hadap = me.global_position + etalase.hadap() * 3.0
+		return
 	var diam: bool = ngobrol != null or misi != null and misi.diam() or _simpan_t >= 0.0 and _simpan_t < 0.55 or _gaya_t > 0.0 or _baju_t >= 0.0 or _juggling_t > 0.0 or ujian != null and (ujian.jenis == "juggling" or ujian.membidik())
 	var v: Vector2 = Vector2.ZERO if diam else hud.joy
 	var maju := Vector3(-sin(_putar), 0, -cos(_putar))
@@ -953,6 +970,8 @@ func _panggil_bola() -> void:
 
 # ------------------------------------------------------------------ tombol
 func _tekan(n: String) -> void:
+	if karier.toko != "":
+		return
 	if laga != null or get_tree().paused:
 		return
 	if ngobrol != null or misi != null and misi.diam():
@@ -1795,6 +1814,8 @@ func putar_kamera(d: Vector2) -> void:
 	_bebas_t = 0.0
 
 func _kamera(dt: float) -> void:
+	if hud.toko_olahraga() != null:
+		return      # kameranya dipegang toko_olahraga.gd
 	_bebas_t += dt
 	var p: Vector3 = me.get_global_transform_interpolated().origin if me.is_inside_tree() else me.position
 	var laju: float = me.flat_speed()

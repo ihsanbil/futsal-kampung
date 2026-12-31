@@ -22,7 +22,7 @@ func siap_online(g, kit_: Dictionary, benih_: int) -> void:
 	jenis = "online"
 	setup(g, 0, 4, kit_, benih_)
 	set_nama(String(kit_["Nama"]), int(kit_["Nomor"]))
-	Tas.pasang(model)
+	Tas.pasang(model, int(kit_["Tampil"].get("tas", 0)))
 	pakai_luwes()
 	boneka = true
 	batas = Vector2(200, 200)
@@ -33,6 +33,8 @@ func berganti(kit_: Dictionary, benih_: int) -> void:
 	kit = kit_
 	benih = benih_
 	dandani(model, kit, benih)
+	Tas.lepas(model)
+	Tas.pasang(model, int(kit["Tampil"].get("tas", 0)))
 	set_nama(String(kit["Nama"]), int(kit["Nomor"]))
 
 func terima(s: Array) -> void:

@@ -3,6 +3,7 @@ extends Node
 ## dari badan. Dipakai di laga dan di menu; satu simpul per model, dipasang oleh dandani().
 
 const Otot = preload("res://scripts/otot.gd")
+const Topi := preload("res://scripts/topi.gd")
 const KAIN := preload("res://shaders/kain.gdshader")
 const KULIT := preload("res://shaders/kulit.gdshader")
 const HELAI := preload("res://shaders/rambut.gdshader")
@@ -40,7 +41,7 @@ const KULIT_NADA := [0.2, 0.32, 0.45, 0.58, 0.68, 0.8, 0.92, 1.0]
 const WARNA_SEPATU := [Color("f4f4f4"), Color("ff7a00"), Color("22c0d6"), Color("ffd21f"), Color("e83e8c"),      # lima pertama bawaan
 	Color("20222a"), Color("c8102e"), Color("1f5fd1"), Color("2fb457"), Color("7b2fd0"), Color("b8f02c"), Color("c9a24a"),
 	Color("00f5c8"), Color("ff2d95"), Color("c4ccd8"), Color("ff3a10")]      # empat terakhir dari toko
-const POLA_SEPATU := ["Polos", "Dua warna", "Gradasi", "Belang"]
+const POLA_SEPATU := ["Polos", "Dua warna", "Gradasi", "Belang", "Petir", "Sisik", "Karbon", "Cipratan", "Kawung"]      # empat pertama bebas dipilih, sisanya milik sepatu di toko
 # benih -> [bentuk wajah, kadarnya] ; yang pertama wajah bawaan
 const WAJAH := [["mata", 0.15, "tebal", 0.3], ["wajah1", 0.9, "mata", 0.3, "bibir", 0.5, "tebal", 0.5, "kx", 1.03], ["wajah2", 1.0, "mata", -0.38, "sudut", 0.7, "lipat", -0.9, "kx", 1.05, "ky", 0.97],
 	["wajah3", 1.0, "lipat", 0.9, "mata", 0.1, "tebal", 0.8, "ky", 1.04], ["wajah4", 1.0, "telinga", 0.9, "sudut", -0.6, "kx", 0.97], ["wajah1", 0.5, "wajah4", 0.6, "mata", 0.45, "panjang", -0.7, "rahang", -0.5],
@@ -235,6 +236,7 @@ static func seragam(t: Dictionary, r: int, gk := false) -> Dictionary:
 	var orang: Dictionary = pemain[r] if r < pemain.size() else {}
 	return {"Jersey": t["gk"] if gk else t["jersey"], "Kaos kaki": t.get("gk_kaos", t["gk"]) if gk else t["kaos"], "Celana": t.get("gk_celana", (t["gk"] as Color).darkened(0.35)) if gk else t["celana"],
 		"Aksen": t.get("aksen", t.get("logo_warna", Color.WHITE)), "Motif": int(t.get("gk_motif" if gk else "motif", 0)), "Tampil": tampil[r] if r < tampil.size() else {},
+		"Aksen celana": (t.get("hias_warna", {}) as Dictionary).get("Celana"), "Aksen kaus": (t.get("hias_warna", {}) as Dictionary).get("Kaos kaki"),      # hanya baju dari toko di Jelajah
 		"Hias celana": int(h.get("celana", 0)), "Hias kaus": int(h.get("kaus", 0)), "Kilap": int(h.get("kilap", 0)), "Huruf": int(h.get("huruf", 0)), "Teks": String(h.get("teks", "")),
 		"Logo": {"logo_bentuk": t.get("logo_bentuk", 0), "logo_isi": t.get("logo_isi", 0), "logo_warna": t.get("logo_warna", Color.WHITE), "jersey": t["jersey"], "kode": t.get("kode", "")} if int(h.get("logo", 1)) == 1 else {},
 		"Nomor": int(orang.get("nomor", 0)), "Nama": String(orang.get("nama", "")), "Polos": int(t.get("polos", 0))}
@@ -252,8 +254,8 @@ static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
 	var gaya: String = GAYA_RAMBUT[(benih * 3) % GAYA_RAMBUT.size()]
 	if int(tampil.get("rambut", -1)) >= 0:
 		gaya = RAMBUT_PILIHAN[int(tampil["rambut"]) % RAMBUT_PILIHAN.size()]
-	if int(tampil.get("bandana", 0)) > 0:
-		gaya = ""          # bandana dipasang rapat di kepala cepak
+	if int(tampil.get("bandana", 0)) > 0 or int(tampil.get("topi", 0)) > 0:
+		gaya = ""          # bandana dan topi dipasang rapat di kepala cepak
 	_pasang_alat(root, tampil)
 	var kb := kepala_baru()
 	if not kb.is_empty():
@@ -284,9 +286,9 @@ static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
 				"Jersey":
 					out = kain(jersey, aksen, 0, w.get("Motif", 0), kilap)
 				"Celana":
-					out = kain(w.get("Celana", Color("f4f4f4")), aksen, 1, w.get("Hias celana", 0), kilap)
+					out = kain(w.get("Celana", Color("f4f4f4")), aksen if w.get("Aksen celana") == null else w["Aksen celana"], 1, w.get("Hias celana", 0), kilap)
 				"Kaos kaki":
-					out = kain(w.get("Kaos kaki", jersey), aksen, 2, w.get("Hias kaus", 0))
+					out = kain(w.get("Kaos kaki", jersey), aksen if w.get("Aksen kaus") == null else w["Aksen kaus"], 2, w.get("Hias kaus", 0))
 				"Muka":
 					out = _bahan("muka%.2f%s%s%.1f" % [nada, bulu, warna_rambut.to_html(), alis], MUKA, {"alis": kb["alis_muka"], "tebal": alis, "bulu_muka": kb["bulu_muka"], "bulu": Vector3(bulu) / 9.0, "warna_bulu": warna_rambut, "terang": kb["muka_a"], "gelap": kb["muka_b"], "pori": kb["muka_n"], "nada": nada, "rona": Color(1.0, 0.94, 0.86)})
 				"Mata baru":
@@ -305,7 +307,8 @@ static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
 				"Lutut":
 					out = kain(HITAM, Color("3b3f4d"), 3, 1)
 				"Sarung":
-					out = kain(aksen if aksen.get_luminance() < 0.8 else jersey, Color("e9e4d6"), 3, 2)
+					var sr: Array = _toko("sarung")[clampi(int(tampil.get("sarung", 1)) - 1, 0, _toko("sarung").size() - 1)]
+					out = kain(aksen if aksen.get_luminance() < 0.8 else jersey, Color("e9e4d6"), 3, 2) if sr.size() < 3 else kain(Color(sr[2]), Color(sr[3]), 3, 2)
 				"Gelang":
 					out = kain(jersey, aksen, 3, 0)
 				"Lengan":
@@ -315,7 +318,8 @@ static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
 				"Perban":
 					out = kain(Color("e9e2d2"), aksen, 3, 3)
 				"Bandana":
-					out = kain(Color("2b303c"), Color("c9ced8"), 3, 4)
+					var ik: Array = _toko("topi")[clampi(int(tampil.get("topi", 0)), 0, _toko("topi").size() - 1)]
+					out = kain(Color("2b303c"), Color("c9ced8"), 3, 4) if ik.size() < 3 else kain(Color(ik[3]), Color(ik[4]), 3, 4)
 				"Sandal":
 					out = kain(Color("2f6fd6"), Color("f4f4f4"), 3, 5)
 				"Handuk":
@@ -339,6 +343,7 @@ static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
 			m3.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var sk: Skeleton3D = root.find_children("*", "Skeleton3D", true, false)[0]
 	_pasang_rambut(sk, gaya, warna_rambut)
+	Topi.pakaikan(root, sk, _toko("topi")[clampi(int(tampil.get("topi", 0)), 0, _toko("topi").size() - 1)])
 	if not sk.has_node("Otot"):
 		var o := Otot.new()
 		o.name = "Otot"
@@ -350,6 +355,10 @@ static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
 		root.add_child(r)
 	r._siapkan(root, benih, tampil)
 	r.tulisi(w)
+
+## Barang toko menurut jenisnya; dimuat saat perlu karena toko.gd sendiri memakai data tim.
+static func _toko(j: String) -> Array:
+	return load("res://scripts/toko.gd").BARANG[j]
 
 ## Pemain acak: kebanyakan bersih, sebagian berkumis atau brewok tipis.
 static func jambang_asal(benih: int) -> int:
@@ -387,6 +396,8 @@ static func _pasang_alat(root: Node, t: Dictionary) -> void:
 	for it in [["lutut", "Lutut" + u], ["gelang", "Gelang" + u], ["handuk", "Handuk" + u], ["bandana", "Bandana"]]:
 		if int(t.get(it[0], 0)) > 0:
 			pakai.append(it[1])
+	if int(t.get("topi", 0)) > 0 and _toko("topi")[clampi(int(t["topi"]), 0, _toko("topi").size() - 1)][2] == "ikat":
+		pakai.append("Bandana")
 	if int(t.get("sarung", 0)) > 0:
 		pakai.append_array(["Sarung", "Lengan" + u])
 	var induk := badan.get_parent()

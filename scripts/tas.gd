@@ -10,7 +10,11 @@ const RUSUK := 1.13
 
 static var _mesh := {}
 
-static func pasang(model: Node3D, warna := Color("24364f"), aksen := Color("e07a2c")) -> Node3D:
+## n: nomor tas di toko.gd BARANG["tas"].
+static func pasang(model: Node3D, n := 0) -> Node3D:
+	var macam: Array = load("res://scripts/toko.gd").BARANG["tas"]
+	var warna := Color(macam[clampi(n, 0, macam.size() - 1)][2])
+	var aksen := Color(macam[clampi(n, 0, macam.size() - 1)][3])
 	var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 	var b := BoneAttachment3D.new()
 	b.name = "Tas"
@@ -19,7 +23,8 @@ static func pasang(model: Node3D, warna := Color("24364f"), aksen := Color("e07a
 	var badan := (model.find_child("Badan", true, false) as MeshInstance3D).mesh
 	var kunci := "%s%s%d" % [warna.to_html(), aksen.to_html(), badan.get_instance_id()]
 	if not _mesh.has(kunci):
-		_mesh.clear()
+		if _mesh.size() > 9:
+			_mesh.clear()
 		_mesh[kunci] = _buat(warna, aksen, badan)
 	var mi := MeshInstance3D.new()
 	mi.mesh = _mesh[kunci]

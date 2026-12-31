@@ -48,6 +48,10 @@ Permintaan pemilik: mulai dari baju paling dasar supaya kemajuannya kelihatan, p
 - **Tas** (`scripts/roda_tas.gd`). Bola di dalam tas sampai dikeluarkan. Isinya dipilih lewat roda ala GTA V: tombol TAS ditahan, waktu melambat, arahkan, lepas. Diketuk: rodanya tetap terbuka dan pilihannya tinggal disentuh. Enam pilihan: bola, es teh, gaya (enam gaya, warga di dekatnya menanggapi), perjalanan, baju, dan juggling. Yang dipilih selalu digerakkan badannya: bola dipungut lalu masuk lewat bahu, es diminum dari gelas, kaus ditarik lalu berganti.
 - **Berantem** (`scripts/ribut.gd`). Dua preman menghadang jalan ke lapangan sekali tiap bab. Pukul, tendang, tangkis; tanda kuning ditangkis, merah dihindari. Asal pencet kalah mulai bab 3. Hanya preman yang bisa dilawan, dan yang kalah hanya terduduk pusing. Darah di muka bisa dimatikan dari menu jeda atau Pengaturan.
 
+## Toko Olahraga Bintang
+
+Di depan Jalan Raya, penjualnya Ko Hendra. Bicara, pilih "Lihat barang": pemainmu berdiri di depan toko dan setiap barang langsung terpasang di badannya sebelum dibeli. Geser untuk memutar badan, L1/R1 atau Q/E ganti jenis barang. Yang dibeli langsung dipakai dan ikut terlihat oleh pemain lain di kampung online. Baju cerita dipilih lagi lewat tas.
+
 ## Kendali
 - HP: stik kiri untuk jalan. Tombol kanan empat: lari, bola, tas, dan satu tombol yang berubah menurut keadaan (ngobrol, tantang, hadapi). Saat berantem jadi tiga: pukul, tendang, tangkis. Letak dan ukurannya bisa diubah dari jeda, Letak tombol (`tata_jelajah.gd`), terpisah dari tombol laga.
 - Stik, seperti GTA V: kiri jalan, silang atau R1 lari, segitiga bicara dan naik sepeda, kotak, lingkaran, atau R2 bola dan pukul, L2 tangkis, L1 roda tas, R3 kamera ke belakang badan, Select peta.

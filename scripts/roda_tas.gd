@@ -4,6 +4,7 @@ extends Control
 
 const Ikon = preload("res://scripts/icons.gd")
 const UI = preload("res://scripts/ui.gd")
+const Toko = preload("res://scripts/toko.gd")
 const Perjalanan = preload("res://scripts/perjalanan.gd")
 const Hidup = preload("res://scripts/hidup.gd")
 const KUNING := Color("ffc21a")
@@ -75,7 +76,7 @@ func _isi_tas() -> Array:
 			"ket": "Habis. Beli di Bu Ratna" if es <= 0 else ("Tenagamu masih penuh" if game.tenaga >= 99.5 else "Tenaga tambah 50")},
 		{"id": "gaya", "ikon": "g_joget", "label": "Gaya", "nama": "Gaya", "ket": "Joget, salto, lambai", "buka": true},
 		{"id": "jalan", "ikon": "piala", "label": "Perjalanan", "nama": Perjalanan.nama_bab(), "ket": game.tujuan() if game != null else Perjalanan.tujuan()},
-		{"id": "baju", "ikon": "baju", "label": "Baju", "nama": "Baju", "ket": Perjalanan.BAJU[Perjalanan.baju()], "buka": true, "warna": _warna_baju(Perjalanan.baju())},
+		{"id": "baju", "ikon": "baju", "label": "Baju", "nama": "Baju", "ket": "Baju dari toko" if Toko.pakai("ganti") == 1 else Perjalanan.BAJU[Perjalanan.baju()], "buka": true, "warna": _warna_baju(Perjalanan.baju())},
 		{"id": "juggling", "ikon": "g_juggling", "label": "Juggling", "nama": "Berhenti juggling" if main else "Juggling", "ket": "Tahan bola di udara"},
 	] + ([{"id": "kendaraan", "ikon": "motor" if punya.any(func(x: Array) -> bool: return not Hidup.roda_dua(x[0])) else "sepeda", "label": "Kendaraan", "nama": "Kendaraan", "ket": "Panggil ke sini", "buka": true}] if not punya.is_empty() else []) \
 		+ ([{"id": "ucap", "ikon": "chat", "label": "Sapa", "nama": "Sapa pemain", "ket": "%d pemain online di sini" % game.online.banyak(), "buka": true}] if game.online.tersambung and game.online.banyak() > 0 else [])
@@ -91,8 +92,12 @@ func _isi_baju() -> Array:
 	var o := []
 	for i in Perjalanan.BAJU.size():
 		var ada: bool = i <= Perjalanan.bab()
-		o.append({"id": "baju:%d" % i, "ikon": "baju" if ada else "kunci", "label": Perjalanan.BAJU[i], "nama": Perjalanan.BAJU[i], "bisa": ada and i != Perjalanan.baju(),
-			"ket": "Tamatkan bab %d dulu" % i if not ada else ("Sedang dipakai" if i == Perjalanan.baju() else "Ganti sekarang"), "warna": _warna_baju(i) if ada else Color.WHITE})
+		var dipakai: bool = i == Perjalanan.baju() and Toko.pakai("ganti") != 1
+		o.append({"id": "baju:%d" % i, "ikon": "baju" if ada else "kunci", "label": Perjalanan.BAJU[i], "nama": Perjalanan.BAJU[i], "bisa": ada and not dipakai,
+			"ket": "Tamatkan bab %d dulu" % i if not ada else ("Sedang dipakai" if dipakai else "Ganti sekarang"), "warna": _warna_baju(i) if ada else Color.WHITE})
+	if Toko.punya_baju():
+		var pakai: bool = Toko.pakai("ganti") == 1
+		o.append({"id": "baju:toko", "ikon": "belanja", "label": "Dari toko", "nama": "Baju dari toko", "bisa": not pakai, "ket": "Sedang dipakai" if pakai else "Beli di Ko Hendra, pakai di sini"})
 	return o
 
 func _isi_kendaraan() -> Array:

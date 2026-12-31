@@ -43,7 +43,8 @@ const GAYA := {
 	"jauh": {"nama": "Tembak jauh", "saran": "Menembak dari mana saja. Tekan sejak tengah lapangan."},
 	"rapat": {"nama": "Bertahan rapat", "saran": "Menumpuk di depan gawang. Pancing dengan umpan pendek."},
 }
-const MOTIF_NAMA := ["Polos", "Garis", "Selempang", "Belah dua", "Garis dada", "Rompi", "Ombak", "Pecahan", "Loreng", "Kilat"]
+const MOTIF_NAMA := ["Polos", "Garis", "Selempang", "Belah dua", "Garis dada", "Rompi", "Ombak", "Pecahan", "Loreng", "Kilat", "Kawung", "Mega mendung", "Catur", "Api", "Bintang", "Garis halus"]
+const MOTIF_GRATIS := 10      # sisanya milik baju di toko (toko.gd): muncul di layar Tim sesudah bajunya dibeli
 
 ## Latihan tim: koin menaikkan kemampuan, 5 tingkat tiap jenis.
 const LATIH := {
@@ -821,7 +822,7 @@ func _rapikan_tim(t) -> Dictionary:
 		out["logo_isi"] = _angka(out["logo_isi"], 0, 0, 8)
 	out["motif"] = _angka(out.get("motif"), 0, 0, MOTIF_NAMA.size() - 1)
 	if out.has("kiper_motif"):
-		out["kiper_motif"] = _angka(out["kiper_motif"], 0, 0, 9)
+		out["kiper_motif"] = _angka(out["kiper_motif"], 0, 0, MOTIF_NAMA.size() - 1)
 	if out.has("benih"):
 		out["benih"] = _angka(out["benih"], 0, 0, 99999)
 	if out.has("kekuatan"):
@@ -836,7 +837,7 @@ func _rapikan_tim(t) -> Dictionary:
 	if out.get("hias") is Dictionary:
 		var hias := {}
 		for k in out["hias"]:
-			hias[String(k)] = _teks(out["hias"][k], "", 24) if out["hias"][k] is String else _angka(out["hias"][k], 0, 0, 2)
+			hias[String(k)] = _teks(out["hias"][k], "", 24) if out["hias"][k] is String else _angka(out["hias"][k], 0, 0, 5)
 		out["hias"] = hias
 	else:
 		out.erase("hias")
@@ -1256,7 +1257,7 @@ func tampil_tim(t: Dictionary) -> Array:
 		for k in daftar[r].get("tampil", {}):
 			d[k] = int(daftar[r]["tampil"][k])
 		if r == 0:
-			d["sarung"] = 1
+			d["sarung"] = maxi(1, int(d.get("sarung", 1)))      # lebih dari 1: sarung tangan dari toko
 			d["gelang"] = 0
 			if int(d.get("kaki", 0)) > 1:
 				d["kaki"] = 1

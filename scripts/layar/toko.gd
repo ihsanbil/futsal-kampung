@@ -31,10 +31,12 @@ func isi() -> void:
 func _peraga(id: String, x: float) -> void:
 	pemain_di_sini()
 	var t := Data.tim_laga(Data.tim)
-	if id.begins_with("sepatu/"):
-		t["tampil"][4]["sepatu"] = Toko.SEPATU_AWAL + Toko.nomor(id)
-		t["tampil"][4]["kaki"] = 0
-	app.pajang(0, t, 4, Vector2(x, h - 128), minf(h - 262.0 - (112.0 if _kini == 0 else 40.0), 440.0), -10.0)
+	var j := id.get_slice("/", 0)
+	if j in Toko.DI_BADAN or j == "tas":
+		t = Toko.busana(t, 4, {"alat%d" % Toko.nomor(id): 1} if j == "alat" else {j: Toko.nomor(id) + int(j == "sepatu")})
+		if j != "tas":
+			t["tampil"][4].erase("tas")
+	app.pajang(0, t, 4, Vector2(x, h - 128), minf(h - 262.0 - (112.0 if _kini == 0 else 40.0) - (60.0 if _kini == 1 and _seragam(id) else 0.0), 440.0), 152.0 if j == "tas" else -10.0)
 	app._bg_bola.material_override = Bola.bahan(Toko.nomor(id) if id.begins_with("bola/") else Toko.pakai("bola"))
 
 # ------------------------------------------------------------------ jalur
@@ -188,28 +190,43 @@ func _paket(i: int, r: Rect2) -> void:
 			ulang()))
 
 # ------------------------------------------------------------------ perlengkapan
+func _seragam(id: String) -> bool:
+	return id.get_slice("/", 0) in ["baju", "celana", "kaus"] and Toko.nomor(id) > 0 and Toko.punya(id)
+
 func _rak() -> void:
 	var lk := 336.0
-	var lb := w - TEPI * 2.0 - lk - 14.0
+	var lj := 168.0
+	var lb := w - TEPI * 2.0 - lk - lj - 28.0
 	var d: Array = Toko.BARANG[_jenis]
 	if not _pilih.begins_with(_jenis + "/"):
-		_pilih = "%s/%d" % [_jenis, Toko.pakai(_jenis)]
-	var a := baris(8)
-	for j in Toko.BARANG:
-		var b := UI.button(Toko.NAMA[j], UI.KUNYIT if j == _jenis else Color.WHITE, Vector2(0, 50), 19)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_pilih = "%s/%d" % [_jenis, 0 if _jenis == "alat" else maxi(0, Toko.pakai(_jenis) - int(_jenis == "sepatu"))]
+	var a := kolom(6)
+	for j: String in Toko.RAK + ["jejak", "gol"]:
+		var b := UI.button("", UI.KUNYIT if j == _jenis else Color.WHITE, Vector2(lj, 0), 18)
+		b.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var br := baris(10)
+		br.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
+		br.offset_left = 14
+		br.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var ik := UI.icon(Toko.IKON[j], 24, UI.KAIN)
+		ik.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ik.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		br.add_child(ik)
+		var tx := tulisan(Toko.NAMA[j], 17)
+		tx.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		br.add_child(tx)
+		b.add_child(br)
 		b.pressed.connect(func() -> void:
 			_jenis = j
 			_pilih = ""
 			ulang())
 		a.add_child(b)
-	taruh(a, Vector2(TEPI, 150), Vector2(lb, 50))
-	var kl := 5 if d.size() > 6 else (3 if d.size() > 4 else 2)
+	taruh(a, Vector2(TEPI, 150), Vector2(lj, h - 150 - 24))
 	var g := GridContainer.new()
-	g.columns = kl
+	g.columns = 4 if d.size() > 6 else 3 if d.size() != 4 else 2
 	g.add_theme_constant_override("h_separation", 10)
 	g.add_theme_constant_override("v_separation", 10)
-	taruh(g, Vector2(TEPI, 210), Vector2(lb, h - 210 - 24))
+	taruh(g, Vector2(TEPI + lj + 14.0, 150), Vector2(lb, h - 150 - 24))
 	var dis := Toko.diskon()
 	for i in d.size():
 		g.add_child(_kotak("%s/%d" % [_jenis, i], dis))
@@ -219,22 +236,35 @@ func _rak() -> void:
 	var nm := tulisan(Toko.nama(_pilih), 25, UI.KAIN, true)
 	taruh(nm, Vector2(x + 18, 164))
 	var ada := Toko.punya(_pilih)
-	var terpasang := ada and _jenis != "sepatu" and Toko.pakai(_jenis) == Toko.nomor(_pilih)
+	var terpasang := ada and Toko.terpasang(_pilih)
+	var lepas := terpasang and _jenis == "alat"
 	var hg := Toko.harga(_pilih) if not ada else 0
 	if not ada:
 		var k: Control = UI.coin_row(hg, 22, UI.EMAS if Data.koin >= hg else UI.SAMAR)
 		taruh(k, Vector2(x + 18, 200))
 	elif _jenis == "sepatu":
 		taruh(tulisan("Ada juga di Ubah penampilan", 16, UI.SAMAR), Vector2(x + 18, 200))
-	var bisa := not terpasang and (ada or Data.koin >= hg)
-	var u := utama("Terpasang" if terpasang else (("Pakai semua" if _jenis == "sepatu" else "Pakai") if ada else ("Beli" if Data.koin >= hg else "Kurang %d" % (hg - Data.koin))), "", func() -> void:
-		if ada:
+	elif _jenis in Toko.DI_BADAN or _jenis == "tas":
+		taruh(tulisan("Dipakai di Jelajah" if _jenis != "sarung" else "Dipakai kiper dan di Jelajah", 16, UI.SAMAR), Vector2(x + 18, 200))
+	var bisa := lepas or not terpasang and (ada or Data.koin >= hg)
+	var u := utama("Lepas" if lepas else "Terpasang" if terpasang else (("Pakai semua" if _jenis == "sepatu" else "Pakai") if ada else ("Beli" if Data.koin >= hg else "Kurang %d" % (hg - Data.koin))), "", func() -> void:
+		if lepas:
+			Toko.copot(_pilih)
+		elif ada:
 			Toko.pasang(_pilih)
 		elif Toko.beli(_pilih):
 			Suara.main("koin", 0.8)
 		ulang(), Rect2(x + 14, h - 100, lk - 28, 62))
 	u.disabled = not bisa
 	u.modulate.a = 1.0 if bisa else 0.55
+	if _seragam(_pilih):
+		var st := UI.button("Jadikan seragam tim", Color.WHITE, Vector2(lk - 28, 52), 19)
+		st.pressed.connect(func() -> void:
+			Toko.jadi_seragam({_jenis: Toko.nomor(_pilih)})
+			Suara.main("naik", 0.6)
+			app.toast("Seragam timmu sudah diganti")
+			ulang())
+		taruh(st, Vector2(x + 14, h - 160), Vector2(lk - 28, 52))
 	if _pilih == "bola/%d" % Toko.PANDA:
 		var ket := paragraf("Menggelinding meninggalkan cap kaki panda di lantai.", 16, UI.SAMAR)
 		taruh(ket, Vector2(x + 18, 232), Vector2(lk - 36, 48))
@@ -259,7 +289,7 @@ func _kotak(id: String, dis: String) -> Button:
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(n)
 	if ada:
-		var kini: bool = _jenis != "sepatu" and Toko.pakai(_jenis) == Toko.nomor(id)
+		var kini := Toko.terpasang(id)
 		var s := tulisan("Terpasang" if kini else "Punya", 15, UI.DAUN if kini else UI.SAMAR)
 		s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(s)

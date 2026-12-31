@@ -5,7 +5,6 @@ const Rupa = preload("res://scripts/rupa.gd")
 const Potret = preload("res://scripts/potret.gd")
 const Selebrasi = preload("res://scripts/selebrasi.gd")
 const TAB_ORANG := ["Wajah", "Rambut", "Badan", "Perlengkapan", "Selebrasi"]
-const Toko = preload("res://scripts/toko.gd")
 const Legenda = preload("res://scripts/legenda.gd")
 const KAKI := ["Sepatu", "Kaus pendek", "Nyeker", "Sandal jepit"]
 
@@ -210,13 +209,15 @@ func _rambut(kiri: Node, kanan: Node) -> void:
 	kanan.add_child(g)
 
 # ------------------------------------------------------------------ badan dan perlengkapan
-func _tombol_baris(v: Node, nama: Array, kini: int, kunci: String, kolom_ := 2, tinggi := 60) -> void:
+func _tombol_baris(v: Node, nama: Array, kini: int, kunci: String, kolom_ := 2, tinggi := 60, boleh := Callable()) -> void:
 	var g := GridContainer.new()
 	g.columns = kolom_
 	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	g.add_theme_constant_override("h_separation", 8)
 	g.add_theme_constant_override("v_separation", 8)
 	for i in nama.size():
+		if boleh.is_valid() and i != kini and not boleh.call(i):
+			continue
 		var b := _kotak_pilih(i == kini, Vector2(0, tinggi), func() -> void: _pakai(kunci, i))
 		b.text = nama[i]
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -254,7 +255,7 @@ func _alat(kiri: Node, kanan: Node) -> void:
 	_anak_judul(kiri, "Warna kedua")
 	_bulatan(kiri, Rupa.WARNA_SEPATU, _ambil("sepatu2"), func(i: int) -> void: _pakai("sepatu2", i), 8, _sepatu_kunci)
 	_anak_judul(kiri, "Corak")
-	_tombol_baris(kiri, Rupa.POLA_SEPATU, _ambil("pola"), "pola", 4, 50)
+	_tombol_baris(kiri, Rupa.POLA_SEPATU, _ambil("pola"), "pola", 4, 50, func(i: int) -> bool: return Toko.corak_terbuka("sepatu", i))
 	_badan_kanan(kanan)
 
 func _badan_kanan(kanan: Node) -> void:
@@ -329,7 +330,7 @@ func _acak_rupa() -> void:
 		3:
 			_t["sepatu"] = randi() % Toko.SEPATU_AWAL
 			_t["sepatu2"] = randi() % Toko.SEPATU_AWAL
-			_t["pola"] = randi() % Rupa.POLA_SEPATU.size()
+			_t["pola"] = randi() % 4
 		4:
 			if app.i_dandan() > 0:
 				_p["selebrasi"] = Selebrasi.DAFTAR.keys().pick_random()

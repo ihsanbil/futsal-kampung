@@ -869,12 +869,12 @@ static func bungkus_tim(b: StreamPeerBuffer, t: Dictionary) -> void:
 	_tulis_teks(b, String(t.get("kode", "TMN")), 4)
 	b.put_u8(clampi(int(t.get("logo_bentuk", 0)), 0, 9))
 	b.put_u8(clampi(int(t.get("logo_isi", 0)), 0, 8))
-	b.put_u8(clampi(int(t.get("motif", 0)), 0, 9))
+	b.put_u8(clampi(int(t.get("motif", 0)), 0, Data.MOTIF_NAMA.size() - 1))
 	b.put_u8(clampi(int(t.get("gk_motif", 0)), 0, 9))
 	b.put_u16(clampi(int(t.get("benih", 0)), 0, 9999))
 	var hias: Dictionary = t.get("hias", {}) if t.get("hias") is Dictionary else {}
 	for k in ["celana", "kaus", "kilap", "huruf", "logo"]:
-		b.put_u8(clampi(int(hias.get(k, int(k == "logo"))), 0, 2))
+		b.put_u8(clampi(int(hias.get(k, int(k == "logo"))), 0, 5))
 	_tulis_teks(b, String(hias.get("teks", "")), 14)
 	for k in ["jersey", "celana", "kaos", "gk", "logo_warna", "aksen", "gk_celana", "gk_kaos"]:
 		_tulis_warna(b, t.get(k))
@@ -1071,11 +1071,11 @@ static func corak_bola(v) -> int:
 
 static func rapikan(t: Dictionary) -> Dictionary:
 	var out := {"nama": _teks(t.get("nama"), "Tim teman", 20), "kode": _teks(t.get("kode"), "TMN", 4), "gaya": "", "latih": {}, "jurus": [],
-		"logo_bentuk": _angka(t.get("logo_bentuk"), 0, 9), "logo_isi": _angka(t.get("logo_isi"), 0, 8), "motif": _angka(t.get("motif"), 0, 9), "gk_motif": _angka(t.get("gk_motif"), 0, 9), "hias": {}, "benih": _angka(t.get("benih"), 0, 9999), "kekuatan": 0.7, "pemain": []}
+		"logo_bentuk": _angka(t.get("logo_bentuk"), 0, 9), "logo_isi": _angka(t.get("logo_isi"), 0, 8), "motif": _angka(t.get("motif"), 0, Data.MOTIF_NAMA.size() - 1), "gk_motif": _angka(t.get("gk_motif"), 0, 9), "hias": {}, "benih": _angka(t.get("benih"), 0, 9999), "kekuatan": 0.7, "pemain": []}
 	var hias = t.get("hias")
 	if hias is Dictionary:
 		for k in ["celana", "kaus", "kilap", "huruf", "logo"]:
-			out["hias"][k] = _angka(hias.get(k, int(k == "logo")), 0, 2)
+			out["hias"][k] = _angka(hias.get(k, int(k == "logo")), 0, 5)
 		out["hias"]["teks"] = _teks(hias.get("teks"), "", 14)
 	for k in ["jersey", "celana", "kaos", "gk", "logo_warna", "aksen", "gk_celana", "gk_kaos"]:
 		var c = t.get(k)

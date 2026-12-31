@@ -9,7 +9,7 @@ const Denah = preload("res://scripts/denah.gd")
 const Kampung = preload("res://scripts/kampung.gd")
 const Ojek = preload("res://scripts/ojek.gd")
 const PELATIH := "Pelatih Surya"
-const PENJUAL := {"Mas Bejo": ["Lihat kendaraan", "toko_bengkel"], "Mbak Rani": ["Lihat motor", "toko_dealer"]}
+const PENJUAL := {"Ko Hendra": ["Lihat barang", "toko_olahraga"], "Mas Bejo": ["Lihat kendaraan", "toko_bengkel"], "Mbak Rani": ["Lihat motor", "toko_dealer"]}
 const LAMA_COBA := 60.0
 const JAUH_COBA := 160.0        # lebih jauh dari ini kendaraannya diminta balik
 
@@ -119,14 +119,18 @@ func sambut(p, d: Dictionary) -> void:
 func buka_toko(k: String) -> void:
 	toko = k
 	g.turun()
-	g.get_tree().paused = true
+	g.get_tree().paused = k != "olahraga"      # di toko olahraga dunianya tetap jalan supaya pemainnya bernapas
 	g.hud.papan_toko(k)
 
 func tutup_toko() -> void:
 	if toko == "":
 		return
+	var tadi := toko
 	toko = ""
 	g.hud._tutup_papan(true)
+	if tadi == "olahraga":
+		g.ganti_baju()
+		g.arahkan_kamera(g.me.facing)
 	g.get_tree().paused = false
 	g._kamera(100.0)
 

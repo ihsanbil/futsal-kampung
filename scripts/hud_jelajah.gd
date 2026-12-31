@@ -9,6 +9,7 @@ const Sepeda = preload("res://scripts/sepeda.gd")
 const Obrolan = preload("res://scripts/obrolan.gd")
 const Jeda = preload("res://scripts/jeda_jelajah.gd")
 const Etalase = preload("res://scripts/etalase.gd")
+const TokoOlahraga = preload("res://scripts/toko_olahraga.gd")
 const KarierKampung = preload("res://scripts/karier_kampung.gd")
 const Hidup = preload("res://scripts/hidup.gd")
 const Kecamatan = preload("res://scripts/cari_daerah.gd")
@@ -484,8 +485,15 @@ func papan_kecamatan() -> void:
 
 func papan_toko(k: String) -> void:
 	_tutup_papan(true)
-	_pasang_papan(Etalase.new())
-	_papan.siap(self, k)
+	_pasang_papan(Etalase.new() if k != "olahraga" else TokoOlahraga.new())
+	if k == "olahraga":
+		_papan.siap(self)
+	else:
+		_papan.siap(self, k)
+
+## Layar toko olahraga yang sedang terbuka, atau null.
+func toko_olahraga():
+	return _papan if _papan is TokoOlahraga else null
 
 ## Menggeser dan mengubah ukuran tombol di atas permainannya.
 func menata_tombol() -> void:
@@ -535,7 +543,7 @@ func _draw() -> void:
 				_tanda_seru(p, kk)
 		if game.sikap() == "ribut":
 			_gambar_ribut(kk)
-	var bersih := mengobrol() or _papan is Jeda or _papan is Etalase
+	var bersih := mengobrol() or _papan is Jeda or _papan is Etalase or _papan is TokoOlahraga
 	var pr := pause_rect()
 	if not pakai_pad() and not menata and not bersih:
 		_kaca(pr, 10 * kk)

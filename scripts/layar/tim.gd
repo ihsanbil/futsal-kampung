@@ -1,6 +1,7 @@
 extends "res://scripts/layar/dasar.gd"
 ## Tim Saya: logo, seragam, pemain, latihan tim, jurus, gocekan, dan taktik.
 
+const Toko = preload("res://scripts/toko.gd")
 const Skuad = preload("res://scripts/skuad.gd")
 const Jenjang = preload("res://scripts/jenjang.gd")
 const Gaya = preload("res://scripts/gaya.gd")
@@ -213,6 +214,8 @@ func _tab_seragam() -> void:
 	g.add_theme_constant_override("v_separation", 6)
 	var kini := int(_isi_kit("motif"))
 	for i in Data.MOTIF_NAMA.size():
+		if i != kini and not Toko.corak_terbuka("baju", i):
+			continue
 		var b := _kotak_pilih(i == kini, Vector2(68, 82), func() -> void:
 			var t := _tempat("motif")
 			t[0][t[1]] = i
@@ -299,7 +302,7 @@ func _acak() -> void:
 		if i < Data.PALETTE_FREE or Data.warna_terbuka.has(i):
 			punya.append(Data.PALETTE[i])
 	punya.shuffle()
-	for it in [["utama", punya[0]], ["aksen", punya[1]], ["celana", punya[[0, 1, 2].pick_random()]], ["kaos", punya[[0, 0, 1].pick_random()]], ["motif", randi() % Data.MOTIF_NAMA.size()]]:
+	for it in [["utama", punya[0]], ["aksen", punya[1]], ["celana", punya[[0, 1, 2].pick_random()]], ["kaos", punya[[0, 0, 1].pick_random()]], ["motif", randi() % Data.MOTIF_GRATIS]]:
 		var t := _tempat(it[0])
 		t[0][t[1]] = it[1]
 	var hs := _hias()

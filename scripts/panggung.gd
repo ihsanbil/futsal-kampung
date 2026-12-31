@@ -2,6 +2,7 @@ extends SubViewport
 ## Panggung pemain 3D untuk semua layar menu: latarnya tembus pandang, jadi pemain bisa berdiri di depan panel.
 ## Letak pemain ditulis dalam ukuran layar (tempat kaki dan tinggi badan), bukan meter.
 
+const Tas = preload("res://scripts/tas.gd")
 const Pemain = preload("res://scripts/player.gd")
 const Bola = preload("res://scripts/ball.gd")
 const Tangan = preload("res://scripts/tangan.gd")
@@ -112,6 +113,9 @@ func pajang(i: int, kit: Dictionary, benih: int, kaki: Vector2, tinggi: float, y
 	if t["kunci"] != kunci:
 		t["kunci"] = kunci
 		Pemain.dandani(m, kit, benih)
+		Tas.lepas(m)
+		if (kit["Tampil"] as Dictionary).has("tas"):
+			Tas.pasang(m, int(kit["Tampil"]["tas"]))
 	m.get_node("Rupa").ekspresi = "ramah"
 	var tan_ := tan(deg_to_rad(FOV * 0.5))
 	var d := TINGGI_ORANG * _layar.y / (tinggi * 2.0 * tan_)

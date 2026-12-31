@@ -32,6 +32,10 @@ func _ready() -> void:
 			Chat._foto = false
 		if a.size() > 1 and App.LAYAR.has(a[0]) and "_kini" in App.LAYAR[a[0]]:
 			App.LAYAR[a[0]].set("_bab" if a[0] == "orang" else "_kini", int(a[1]))
+		if a.size() > 2 and a[0] == "toko":      # toko:1:baju/9
+			var Tk = App.LAYAR["toko"]
+			Tk._jenis = a[2].get_slice("/", 0)
+			Tk._pilih = a[2]
 		if a[0] == "legenda":      # legenda:0..4 halaman; :5 cadangan di pekan pertama, :6 akhir musim, :7 pensiun
 			_contoh_karier(int(a[1]) if a.size() > 1 else 0)
 		if a[0] == "vs":
@@ -209,7 +213,7 @@ func _ready() -> void:
 		for i in 2:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("%s/menu-%s.png" % [dir, l.replace(":", "")])
+		get_viewport().get_texture().get_image().save_png("%s/menu-%s.png" % [dir, l.replace(":", "").replace("/", "-")])
 		get_viewport().disable_3d = true
 	get_tree().quit()
 

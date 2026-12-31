@@ -214,6 +214,21 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 			_poly(ci, c, s, [Vector2(0.12, -0.35), Vector2(0.42, -0.15), Vector2(0.12, 0.05)], col)
 			_line(ci, c, s, [Vector2(0.36, 0.19), Vector2(-0.2, 0.19)], col, 0.11)
 			_poly(ci, c, s, [Vector2(-0.12, -0.01), Vector2(-0.42, 0.19), Vector2(-0.12, 0.39)], col)
+		"celana":
+			_poly(ci, c, s, [Vector2(-0.3, -0.36), Vector2(0.3, -0.36), Vector2(0.42, 0.34), Vector2(0.09, 0.38), Vector2(0.0, -0.02), Vector2(-0.09, 0.38), Vector2(-0.42, 0.34)], col)
+		"kaus_kaki":
+			_poly(ci, c, s, [Vector2(-0.24, -0.44), Vector2(0.1, -0.44), Vector2(0.1, 0.08), Vector2(0.36, 0.2), Vector2(0.4, 0.36), Vector2(0.26, 0.44), Vector2(-0.12, 0.42), Vector2(-0.24, 0.24)], col)
+			_line(ci, c, s, [Vector2(-0.24, -0.26), Vector2(0.1, -0.26)], Color(0, 0, 0, 0.5), 0.05)
+		"topi":
+			_poly(ci, c, s, [Vector2(-0.38, 0.14), Vector2(-0.36, -0.08), Vector2(-0.24, -0.26), Vector2(-0.04, -0.33), Vector2(0.14, -0.26), Vector2(0.24, -0.06), Vector2(0.25, 0.14)], col)
+			_poly(ci, c, s, [Vector2(-0.02, 0.18), Vector2(0.26, 0.17), Vector2(0.48, 0.25), Vector2(0.44, 0.32), Vector2(0.2, 0.27), Vector2(-0.02, 0.27)], col)
+		"sarung":
+			_poly(ci, c, s, [Vector2(-0.22, 0.42), Vector2(-0.24, 0.12), Vector2(-0.42, -0.06), Vector2(-0.34, -0.16), Vector2(-0.18, -0.06), Vector2(-0.2, -0.34), Vector2(-0.08, -0.38), Vector2(-0.03, -0.12), Vector2(0.0, -0.44), Vector2(0.12, -0.44), Vector2(0.12, -0.12), Vector2(0.2, -0.36), Vector2(0.32, -0.32), Vector2(0.26, 0.12), Vector2(0.22, 0.42)], col)
+			_line(ci, c, s, [Vector2(-0.22, 0.27), Vector2(0.22, 0.27)], Color(0, 0, 0, 0.5), 0.05)
+		"gelang":
+			ci.draw_arc(c, 0.31 * s, 0, TAU, 28, col, 0.15 * s, true)
+			for i in 6:
+				ci.draw_circle(c + Vector2.from_angle(TAU * i / 6.0) * 0.31 * s, 0.045 * s, Color(0, 0, 0, 0.45))
 		"baju":
 			_poly(ci, c, s, [Vector2(-0.16, -0.38), Vector2(0.16, -0.38), Vector2(0.46, -0.18), Vector2(0.34, 0.04), Vector2(0.24, -0.02), Vector2(0.24, 0.4), Vector2(-0.24, 0.4), Vector2(-0.24, -0.02), Vector2(-0.34, 0.04), Vector2(-0.46, -0.18)], col)
 		"oper":

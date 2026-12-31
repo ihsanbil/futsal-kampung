@@ -19,6 +19,32 @@ vec3 angkat_hitam(vec3 c) {
 	return c + 0.026 * (1.0 - smoothstep(0.0, 0.12, dot(c, vec3(0.3, 0.6, 0.1))));
 }
 
+// Corak yang dijual di toko, dipakai kaus, celana, dan kaus kaki. q: letak di kain dalam kotak satuan; hasilnya 0 dasar, 1 hias.
+float corak_kawung(vec2 q) {
+	vec2 r = abs(fract(q) - 0.5);
+	float d = length(vec2(r.x + r.y, (r.x - r.y) * 2.1) - vec2(0.46, 0.0));      // empat biji di tiap silang
+	return (1.0 - tepi(0.31, d)) * tepi(0.10, d) + (1.0 - tepi(0.07, length(r)));
+}
+
+float corak_awan(vec2 q) {
+	// mega mendung: awan bertumpuk, tiap lapis bergaris tepi
+	q.x += 0.5 * mod(floor(q.y), 2.0);
+	vec2 r = fract(q) - vec2(0.5, 0.18);
+	float d = min(length(r * vec2(1.0, 1.25)), min(length((r - vec2(0.27, -0.03)) * vec2(1.2, 1.5)), length((r + vec2(0.27, 0.03)) * vec2(1.2, 1.5))) + 0.09);
+	return garis_tepi(d * 6.0) * (1.0 - tepi(0.50, d));
+}
+
+float corak_kotak(vec2 q) {
+	return abs(garis_tepi(q.x * 0.5) - garis_tepi(q.y * 0.5));
+}
+
+float corak_bintang(vec2 q) {
+	q.x += 0.5 * mod(floor(q.y), 2.0);
+	vec2 r = fract(q) - 0.5;
+	float a = abs(fract(atan(r.x, -r.y) / 1.2566 + 0.5) - 0.5) * 1.2566;
+	return 1.0 - tepi(0.0, length(r) * (cos(a) + sin(a) * 1.9) - 0.30);
+}
+
 vec3 warna_kain(vec3 dasar, vec3 hias, int bagian, int motif, vec3 diam, float pola) {
 	vec3 c = mix(vec3(dot(dasar, vec3(0.3, 0.6, 0.1))), dasar, 0.9) * 0.88 + 0.012;     // kain tidak pernah semurni cat layar
 	c = angkat_hitam(c);
@@ -70,6 +96,22 @@ vec3 warna_kain(vec3 dasar, vec3 hias, int bagian, int motif, vec3 diam, float p
 			c = mix(c, hias, step(0.45, a) * smoothstep(-0.10, 0.10, ujung) * step(0.18, fract(s * 34.0)));
 		} else if (motif == 4) {
 			c = mix(c, hias, tepi(abs(diam.y - 1.27), 0.045) * badan);
+		} else if (motif == 10) {
+			c = mix(c, hias, corak_kawung(vec2(diam.x + diam.z * 0.35, diam.y) * 11.0) * 0.92);
+		} else if (motif == 11) {
+			c = mix(c, hias, corak_awan(vec2(diam.x + diam.z * 0.35, diam.y * 1.35) * 5.6) * mix(0.35, 0.95, smoothstep(1.42, 1.08, diam.y)));
+		} else if (motif == 12) {
+			c = mix(c, hias, corak_kotak(vec2(diam.x + 0.0375, diam.y) * 13.33) * badan);
+		} else if (motif == 13) {
+			// api naik dari bawah, dua lapis
+			float l = abs(fract(diam.x * 9.0 + diam.z * 2.0 + 0.07 * sin(diam.y * 40.0)) - 0.5);
+			float k = abs(fract(diam.x * 9.0 + diam.z * 2.0 + 0.5) - 0.5);
+			c = mix(c, hias, (1.0 - tepi(1.02 + 0.52 * l, diam.y)) * step(ax, 0.2));
+			c = mix(c, mix(hias, vec3(1.0, 0.72, 0.08), 0.75), (1.0 - tepi(0.96 + 0.40 * k, diam.y)) * step(ax, 0.2));
+		} else if (motif == 14) {
+			c = mix(c, hias, corak_bintang(vec2(diam.x + 0.05, diam.y) * 10.0) * 0.95);
+		} else if (motif == 15) {
+			c = mix(c, hias, tepi(0.84, fract(diam.x * 34.0 + 0.5)) * badan * 0.9);
 		}
 		if (motif != 5) {
 			c = mix(c, hias, max(tepi(0.327, ax), tepi(0.6, pola)));      // ujung lengan dan kerah
@@ -78,6 +120,15 @@ vec3 warna_kain(vec3 dasar, vec3 hias, int bagian, int motif, vec3 diam, float p
 	} else if (bagian == 1) {
 		if (motif == 0) {
 			c = mix(c, hias, tepi(0.12, ax) * tepi(abs(diam.z + 0.005), 0.016));
+		} else if (motif == 2) {      // potongan samping lebar
+			c = mix(c, hias, tepi(0.128, ax + 0.10 * (0.86 - diam.y)));
+		} else if (motif == 3) {
+			c = mix(c, hias, corak_kawung(vec2(diam.x + diam.z * 0.35, diam.y) * 11.0) * 0.92);
+		} else if (motif == 4) {
+			vec2 q = vec2(diam.x + diam.z * 0.4, diam.y) * 62.0;
+			c = mix(c, hias, step(0.56, acak2(floor(q / 4.0)) * 0.55 + acak2(floor(q / 2.0) + 9.0) * 0.30 + acak2(floor(q)) * 0.15) * 0.9);
+		} else if (motif == 5) {      // hanya pita di kelim
+			c = mix(c, hias, 1.0 - tepi(0.628, diam.y));
 		}
 		c *= 1.0 - 0.18 * tepi(diam.y, 0.708) * tepi(0.703, diam.y);     // jahitan kelim
 	} else if (bagian == 2) {
@@ -85,6 +136,11 @@ vec3 warna_kain(vec3 dasar, vec3 hias, int bagian, int motif, vec3 diam, float p
 			c = mix(c, hias, tepi(0.382, diam.y));
 		} else if (motif == 2) {
 			c = mix(c, hias, tepi(0.332, diam.y) * (1.0 - garis_tepi(diam.y * 36.0)));      // berlapis cincin
+		} else if (motif == 3) {
+			c = mix(c, hias, garis_tepi(diam.y * 13.0));
+		} else if (motif == 4) {      // zigzag
+			float s = diam.y * 16.0 + 1.1 * abs(fract(atan(diam.x - sign(diam.x) * 0.13, diam.z + 0.03) * 1.2732) - 0.5);
+			c = mix(c, hias, garis_tepi(s) * tepi(0.16, diam.y));
 		}
 	} else if (motif == 1) {
 		// penyangga lutut: cincin di tempurung, dan pita di tepi atas dan bawah
@@ -168,6 +224,25 @@ vec3 pola_sepatu(vec3 a, vec3 b, int pola, vec2 uv) {
 		return mix(a, b, smoothstep(0.15, 0.85, uv.y));
 	} else if (pola == 3) {
 		return mix(a, b, step(0.62, fract((uv.x + uv.y) * 7.0)));
+	} else if (pola == 4) {      // petir
+		float s = uv.y * 5.0 + 0.9 * abs(fract(uv.x * 5.0) - 0.5);
+		return mix(a, b, step(0.60, fract(s)));
+	} else if (pola == 5) {      // sisik
+		vec2 q = uv * vec2(13.0, 17.0);
+		q.x += 0.5 * mod(floor(q.y), 2.0);
+		float d = length(fract(q) - vec2(0.5, 0.0));
+		return mix(a, b, smoothstep(0.25, 0.75, d));
+	} else if (pola == 6) {      // karbon
+		vec2 q = floor(uv * 34.0);
+		return mix(a, b, 0.55 * step(0.5, fract((q.x + q.y) * 0.25)) + 0.12 * fract((uv.x - uv.y) * 34.0));
+	} else if (pola == 7) {      // cipratan cat
+		vec2 q = uv * 15.0;
+		float k = acak2(floor(q)) * 0.5;
+		return mix(a, b, 1.0 - smoothstep(k * 0.9, k * 0.9 + 0.05, length(fract(q) - 0.5 - 0.25 * (vec2(acak2(floor(q) + 3.0), acak2(floor(q) + 7.0)) - 0.5))));
+	} else if (pola == 8) {
+		vec2 r = abs(fract(uv * 12.0) - 0.5);
+		float d = length(vec2(r.x + r.y, (r.x - r.y) * 2.1) - vec2(0.46, 0.0));
+		return mix(a, b, smoothstep(0.33, 0.29, d) * smoothstep(0.08, 0.12, d) + smoothstep(0.08, 0.05, length(r)));
 	}
 	return a;
 }

@@ -18,7 +18,7 @@ const SEPEDA := [
 	[Vector3(60.6, 0, 9.5), 3.0, Color("2c8a78")], [Vector3(6.2, 0, -52.2), 0.4, Color("c22a2e")],
 ]
 ## Motor pinjaman: di depan rumah, dan di pangkalan ojek Jalan Raya.
-const MOTOR := [[Vector3(-60.6, 0, 9.0), 0.15, 0], [Vector3(-14.5, 0, 46.9), -1.2, 2]]
+const MOTOR := [[Vector3(-61.15, 0, 9.0), 0.15, 0], [Vector3(-14.5, 0, 46.9), -1.2, 2]]
 ## Andre berkeliling kampung lewat sisi kiri jalan.
 const KELILING := [Vector3(64.6, 0, -50.9), Vector3(67.0, 0, -48.0), Vector3(67.0, 0, 26.2), Vector3(64.8, 0, 28.8), Vector3(-78.4, 0, 28.8), Vector3(-81.0, 0, 26.4), Vector3(-81.0, 0, -48.4), Vector3(-78.8, 0, -50.9)]
 
@@ -65,7 +65,7 @@ func siap(jelajah) -> void:
 		pajangan.append(b)
 	for p in g.orang:
 		if p.has_meta("cat"):
-			var b = _sepeda(p.rumah + Vector3(0.75, 0, 0), 0.2, p.get_meta("cat"))
+			var b = _sepeda(p.rumah + Vector3(1.45, 0, 0.1), 0.2, p.get_meta("cat"))
 			_milik[p.nama] = b
 			sepeda.erase(b)      # punyanya sendiri, tidak dipinjamkan
 			if p.nama == "Andre":

@@ -43,7 +43,7 @@ static func daftar(nm: String) -> Array:
 		{"nama": "Mang Karta", "jenis": "tetangga", "urusan": "kebun", "di": Vector3(-51.0, 0, -7.4), "arah": Vector3(-1, 0, 0.1), "benih": 44,
 			"baju": {"baju": Color("6f6a4e"), "celana": Color("4a3d2c"), "pendek": true, "badan": 0, "rambut": 0, "tua": true},
 			"sapaan": ["Lihat ayam lewat, tidak?", "Awas, bayamnya jangan diinjak."], "obrolan": ["Ayam-ayam itu pintar cari celah pagar.", "Kebun ini punya Pak Darmo, aku yang jaga."]},
-		{"nama": "Pak Slamet", "jenis": "tetangga", "di": Vector3(6.8, 0, -82.7), "arah": Vector3(-1, 0, 0.3), "benih": 48,
+		{"nama": "Pak Slamet", "jenis": "tetangga", "di": Vector3(6.5, 0, -83.6), "arah": Vector3(-1, 0, 0.3), "benih": 48,
 			"baju": {"lengan": true, "baju": Color("3c5a4a"), "celana": Color("5a5142"), "badan": 0, "rambut": 0, "tua": true},
 			"sapaan": ["Jauh juga mainmu, Nak.", "Anginnya enak, ya."], "obrolan": ["Dua minggu lagi panen. Datang, ya, ada makan-makan.", "Konon ada kartu emas di dekat orang-orangan sawah."]},
 		{"nama": "Codet", "jenis": "jagoan", "urusan": "duel", "di": Vector3(38.6, 0, 26.9), "arah": Vector3(-1, 0, 0.3), "benih": 33, "teman": 1,

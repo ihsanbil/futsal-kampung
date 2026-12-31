@@ -158,7 +158,7 @@ export function bersihUsername(u) {
 const SAVE_KEYS = new Set([
   "versi", "tim", "koin", "karier", "misi", "rekor", "warna_terbuka",
   "tingkat_terbuka", "juara", "level", "xp", "runtun", "jurus", "bintang",
-  "klub", "legenda", "pengaturan", "liga", "koleksi", "awal",
+  "klub", "legenda", "jelajah", "pengaturan", "liga", "koleksi", "awal",
 ]);
 
 export function validUsername(u) {

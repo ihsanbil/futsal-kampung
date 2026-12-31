@@ -2,10 +2,10 @@
 // kenaikan progres antar kiriman dibatasi, bukan hanya koin.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createApp } from "../src/server.js";
+import { createApp, validateSave } from "../src/server.js";
 import { FileStore } from "../src/store-file.js";
 import { CaptureMailer } from "../src/mailer.js";
 
@@ -85,4 +85,24 @@ test("lonjakan progres antar kiriman ditolak, progres wajar diterima", async () 
     tingkat_terbuka: 2, juara: [1], bintang: { 0: 7 }, jurus: ["kilat"] });
   assert.equal(wajar.status, 200, JSON.stringify(wajar.json));
   assert.equal(wajar.json.version, 2);
+});
+
+// Kunci simpanan game bertambah dari waktu ke waktu (terakhir "jelajah").
+// Kalau server tidak ikut mengenalnya, setiap kiriman pemain yang masuk
+// akun ditolak 422 dan progresnya tidak pernah sampai ke awan.
+test("setiap kunci simpanan yang dikirim game dikenal server", async () => {
+  const gd = await readFile(new URL("../../scripts/data.gd", import.meta.url), "utf8");
+  const isi = gd.match(/func isi_simpan\(\) -> Dictionary:\n\treturn \{([\s\S]*?)\}\n/);
+  assert.ok(isi, "isi_simpan() ditemukan di scripts/data.gd");
+  const kunci = [...isi[1].matchAll(/"([a-z_]+)":/g)].map((m) => m[1]);
+  assert.ok(kunci.includes("tim") && kunci.includes("jelajah"));
+  for (const k of kunci) {
+    const galat = validateSave({ [k]: undefined, versi: 2 }, {});
+    assert.doesNotMatch(String(galat), /kunci tidak dikenal/, k);
+  }
+  const penuh = await simpan(2, { versi: 2, koin: 400, level: 3, xp: 50, tingkat_terbuka: 2, juara: [1], bintang: { 0: 7 },
+    jurus: ["kilat"], warna_terbuka: [], jelajah: { kali: 3, bab: 1, cerita: 2, ujian: ["oper"], kerja: { antar: 2 }, nama: 12, garasi: [["sepeda", 1]] } });
+  assert.equal(penuh.status, 200, JSON.stringify(penuh.json));
+  const balik = await api("/v1/save", { token });
+  assert.equal(balik.json.save.jelajah.bab, 1);
 });

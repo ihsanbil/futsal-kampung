@@ -63,6 +63,14 @@ const TEMPAT := [
 	["saung", "Saung Sawah", "sawah", Vector2(6.8, -84), Vector2(10.4, -87.4), Vector2(3.4, 3.4), 0],
 ]
 
+## Gerobak, pohon, dan perabot karya chalidade di gang utama: [nama, tengah tapaknya, hadap]. Letaknya sudah dicari yang kosong.
+const LAPAK := [
+	["bakso", Vector2(-29.0, 57.1), 2], ["gorengan", Vector2(13.0, 57.1), 2], ["sepeda_kopi", Vector2(-52.0, 57.1), 2], ["es_teh", Vector2(45.0, 0.0), 0], ["gorengan", Vector2(60.0, 2.0), 3],
+	["sepeda_kopi", Vector2(28.5, 11.4), 3], ["bakso", Vector2(37.0, 2.0), 1], ["bensin", Vector2(-38.0, 46.6), 0], ["angkringan", Vector2(-68.5, 0.0), 1], ["payung", Vector2(56.5, 0.0), 0],
+	["toren_menara", Vector2(-32.5, -38.7), 0], ["toren_menara", Vector2(44.5, -38.7), 0], ["toren_menara", Vector2(-40.0, 38.5), 0], ["toren", Vector2(9.5, 38.4), 0], ["sumur", Vector2(-66.0, -38.2), 0], ["sumur", Vector2(26.0, -38.7), 0],
+	["pohon_mangga", Vector2(51.5, 0.0), 0], ["pohon_nangka", Vector2(-67.5, -21.0), 1], ["pohon_pepaya", Vector2(-50.0, -4.5), 0], ["pohon_pepaya", Vector2(58.0, -10.0), 2],
+]
+
 static var _rumah := []
 static var _rumah_luas := false
 

@@ -192,12 +192,9 @@ func teras(tf: Transform3D, w: float, f: float, benih: int) -> void:
 ## Tiap tempat di denah punya barangnya sendiri; titik setempatnya sama dengan bangunannya di desa.gd.
 func tempat(kunci: String, tf: Transform3D) -> void:
 	match kunci:
-		"warung":      # meja makan di bawah terpal, dapur di sampingnya
-			for it in [["cabai", Vector3(2.0, 0.77, 0.75), 0.0], ["panci", Vector3(2.55, 0.77, 0.95), 0.4], ["rantang", Vector3(3.15, 0.77, 0.8), 0.0], ["kendi", Vector3(3.45, 0.77, 1.05), 0.5],
-					["bangku_merah", Vector3(1.75, 0.04, 2.3), 0.2], ["bangku_coklat", Vector3(3.3, 0.04, 2.4), 1.0], ["anglo", Vector3(2.0, 0.04, -0.75), 0.0], ["wajan", Vector3(2.0, 0.36, -0.75), 0.5],
-					["ceret", Vector3(2.55, 0.04, -0.85), 0.8], ["guci", Vector3(3.55, 0.04, -0.85), 0.0], ["krat_botol", Vector3(-3.55, 0.04, 1.1), 0.1], ["krat_botol", Vector3(-3.55, 0.36, 1.1), -0.08],
-					["krat_merah", Vector3(-3.6, 0.04, 1.75), 0.0], ["peti_jeruk", Vector3(-2.7, 0.04, 2.75), 0.15], ["galon", Vector3(-3.6, 0.04, 0.3), 0.0], ["tong_sampah", Vector3(3.9, 0.0, 3.5), 0.0],
-					["sapu_kayu", Vector3(3.9, 0.04, -0.4), 0.0]]:
+		"warung":      # warungnya sudah lengkap, ini yang di luar dindingnya
+			for it in [["krat_botol", Vector3(-3.75, 0.0, 1.1), 0.1], ["krat_botol", Vector3(-3.75, 0.32, 1.1), -0.08], ["krat_merah", Vector3(-3.8, 0.0, 1.75), 0.0], ["galon", Vector3(-3.75, 0.0, 0.3), 0.0],
+					["tong_sampah", Vector3(3.9, 0.0, 2.6), 0.0]]:
 				di(tf, it[0], it[1], it[2])
 		"pos":
 			for it in [["gitar", Vector3(-1.2, 0.0, 2.15), 0.3], ["bangku", Vector3(0.6, 0.0, 2.5), 0.1], ["bangku_kuning", Vector3(-0.4, 0.0, 2.7), 0.0], ["radio", Vector3(0.6, 0.28, 2.5), 0.2],
@@ -252,9 +249,9 @@ func tempat(kunci: String, tf: Transform3D) -> void:
 ## Lapak pasar: sayur dan buah di tampah, timbangan, peti, dan keranjang di bawahnya.
 func _pasar(tf: Transform3D) -> void:
 	var isi := ["tomat", "timun", "pisang", "terong", "mangga", "wortel", "jagung", "pare", "ubi"]
-	for i in 8:
+	for i in range(0, 8, 2):      # deret depan; deret belakangnya lapak jadi
 		var x := -10.4 + i * 2.97
-		var z := 1.9 if i % 2 == 0 else -1.6
+		var z := 1.9
 		for k in 4:
 			var c := Vector3(x - 0.78 + k * 0.52, 0.80 - 0.0, z + 0.05)
 			di(tf, "tampah", c, 0.7 * k, 0.5 / 0.45)
@@ -269,7 +266,7 @@ func _pasar(tf: Transform3D) -> void:
 				var a := TAU * m / 6.0
 				var o := Vector3(cos(a) * 0.1, 0.03, sin(a) * 0.1) if kecil and m < 6 else (Vector3(0, 0.03 + s.y * 0.7, 0) if kecil else Vector3(0, 0.03 + s.y * 0.35 * (m / 2), -0.07 + 0.07 * m if m < 3 else 0.0))
 				di(tf, apa, c + o, float(m * 5 + k) * (0.9 if kecil else 0.12))
-		match i % 4:
+		match i / 2:
 			0:
 				di(tf, "timbangan", Vector3(x + 0.95, 0.78, z - 0.35), 0.0)
 				di(tf, "peti_jeruk", Vector3(x - 0.5, 0.04, z + 0.95), 0.1)

@@ -472,6 +472,7 @@ func _bereskan() -> void:
 	Daerah.aktif = null
 	Engine.time_scale = 1.0
 	preload("res://scripts/barang.gd").lupakan()
+	preload("res://scripts/kampung3d.gd").lupakan()
 	Lancar.menu(get_viewport())
 	Settings.pasang_fps(false)
 

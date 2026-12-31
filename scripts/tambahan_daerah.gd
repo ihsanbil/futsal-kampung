@@ -4,9 +4,17 @@ extends RefCounted
 ## kecamatan, dan hanya di tanah yang benar-benar kosong. hampar.gd yang membangunnya.
 
 const Daerah = preload("res://scripts/daerah.gd")
+const Kampung3d = preload("res://scripts/kampung3d.gd")
 const SAWAH := Vector2(52.0, 26.0)
 ## jenis: [lebar, dalam, sela dari tepi jalan, jarak antarsesamanya, jarak bebas ke rumah]
-const UKURAN := {"pos_ronda": [3.0, 2.8, 0.9, 380.0, 0.8], "pom": [22.0, 15.0, 3.0, 2400.0, 2.5], "gerobak": [1.5, 1.0, 0.7, 460.0, 0.6], "becak": [2.7, 1.2, 0.5, 620.0, 0.6]}
+const UKURAN := {"pos_ronda": [3.0, 2.8, 0.9, 380.0, 0.8], "pom": [22.0, 15.0, 3.0, 2400.0, 2.5], "becak": [2.7, 1.2, 0.5, 620.0, 0.6]}
+## Karya chalidade: [sela dari tepi jalan, jarak antarsesamanya, jarak bebas ke rumah]. Ukurannya dari denah modelnya.
+const LAPAK := {"bakso": [0.6, 420.0, 0.5], "gorengan": [0.6, 420.0, 0.5], "es_teh": [0.6, 480.0, 0.5], "martabak": [0.6, 700.0, 0.5], "sate": [0.7, 700.0, 0.5], "angkringan": [0.9, 520.0, 0.6],
+	"pecel_lele": [1.0, 640.0, 0.8], "sepeda_kopi": [0.5, 520.0, 0.4], "tambal_ban": [0.6, 560.0, 0.5], "bensin": [0.6, 420.0, 0.5], "warung_madura": [1.0, 520.0, 0.8], "warung_kelontong": [1.0, 460.0, 0.8],
+	"warteg": [1.2, 760.0, 0.8], "cukur": [1.0, 760.0, 0.7], "bengkel_ban": [1.4, 900.0, 0.8], "halte": [0.5, 900.0, 0.6], "jemuran": [2.6, 170.0, 0.7], "sumur": [3.0, 420.0, 0.8], "toren_menara": [3.4, 260.0, 0.6],
+	"pohon_mangga": [2.0, 120.0, 0.2], "pohon_nangka": [2.4, 170.0, 0.2], "pohon_pisang": [2.0, 90.0, 0.1], "pohon_pepaya": [1.8, 130.0, 0.2]}
+const DI_JALAN_BESAR := ["warteg", "tambal_ban", "pecel_lele", "bensin", "warung_madura", "halte", "martabak", "bengkel_ban", "es_teh", "angkringan", "pohon_mangga", "bakso", "cukur", "sate"]
+const DI_JALAN_DESA := ["jemuran", "pohon_pisang", "warung_kelontong", "pohon_mangga", "gorengan", "toren_menara", "pohon_pepaya", "bakso", "jemuran", "sumur", "pohon_nangka", "bensin", "sepeda_kopi", "pohon_pisang", "angkringan", "warung_madura", "cukur", "es_teh"]
 const LAPANG := Vector2(28.0, 18.0)      # lapangan desa sampai pinggirannya; garisnya 24 x 14
 const BANYAK_LAPANG := 6
 ## Bagian yang padat di dalam pom bensin: [tengah, ukuran]
@@ -38,8 +46,56 @@ func susun(daerah, putar_sawah: float, acak: PackedByteArray) -> void:
 			var h := hash(Vector2i(i, kelas))
 			if kelas >= 2 and h % 3 == 0:
 				_susuri(penuh, "pos_ronda", j, 7.0, 1e9)
-			if kelas <= 3 and h % 4 == 1:
-				_susuri(penuh, "gerobak" if h % 8 < 4 else "becak", j, 22.0, 1e9)
+			if kelas <= 3 and h % 8 == 5:
+				_susuri(penuh, "becak", j, 22.0, 1e9)
+
+	_lapak(penuh)
+
+## Gerobak, warung, sumur, jemuran, dan pohon buah di sepanjang jalan yang ada rumahnya.
+func _lapak(penuh: Dictionary) -> void:
+	for i in d.jalan.size():
+		var j: Dictionary = d.jalan[i]
+		if int(j["kelas"]) > 3:
+			continue
+		var daftar: Array = DI_JALAN_BESAR if int(j["kelas"]) <= 1 else DI_JALAN_DESA
+		var t: PackedVector2Array = j["titik"]
+		var jarak: float = 8.0 + i % 11
+		var ke: int = i
+		for k in t.size() - 1:
+			var L := t[k].distance_to(t[k + 1])
+			var arah := (t[k + 1] - t[k]) / maxf(L, 0.001)
+			while jarak < L:
+				var p: Vector2 = t[k] + arah * jarak
+				ke += 1
+				jarak += 19.0 + hash(Vector2i(i, ke)) % 13
+				if d.banyak_rumah(d.sel_di(p)) < 4:
+					continue
+				var n: String = daftar[ke % daftar.size()]
+				var a: Array = LAPAK[n]
+				var petak := Vector2i((p / float(a[1])).floor())
+				if penuh.has([n, petak]):
+					continue
+				var u := Kampung3d.tapak(n).size
+				for sisi: float in [1.0, -1.0] if ke % 2 == 0 else [-1.0, 1.0]:
+					var m := Vector2(arah.y, -arah.x) * sisi
+					var q: Vector2 = p + m * (float(j["lebar"]) * 0.5 + float(a[0]) + u.y * 0.5)
+					var putar := atan2(-m.x, -m.y)
+					if _kena_lain(q, u) or not bebas(q, putar, u.x, u.y, a[2], float(a[0]) - 0.25):
+						continue
+					penuh[[n, petak]] = true
+					_masuk([n, q, putar, u.x, u.y, ke & 0xffff])
+					break
+			jarak -= L
+
+## Tidak menumpuk dengan tambahan lain.
+func _kena_lain(q: Vector2, u: Vector2) -> bool:
+	var s: Vector2i = d.sel_di(q)
+	for x in range(s.x - 1, s.x + 2):
+		for y in range(s.y - 1, s.y + 2):
+			for b in isi.get(Vector2i(x, y), []):
+				if (b[1] as Vector2).distance_to(q) < (u.length() + Vector2(b[3], b[4]).length()) * 0.5 + 0.6:
+					return true
+	return false
 
 ## Satu lapangan di tiap desa terdekat. Peta karangan sendiri sudah menyediakan tempatnya; di peta sungguhan dicari tanah kosong
 ## di tepi jalan, paling jauh satu setengah kilometer dari Gang 27 supaya masih terjangkau.

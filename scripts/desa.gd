@@ -7,6 +7,7 @@ extends RefCounted
 const Lapangan = preload("res://scripts/field.gd")
 const Tukang = Lapangan.Tukang
 const Kampung = preload("res://scripts/kampung.gd")
+const Kampung3d = preload("res://scripts/kampung3d.gd")
 const Denah = preload("res://scripts/denah.gd")
 const Barang = preload("res://scripts/barang.gd")
 const AIR := preload("res://shaders/air.gdshader")
@@ -50,6 +51,7 @@ func _semua() -> void:
 	_sawah()
 	_tanaman()
 	_perabot()
+	_lapak()
 	_pagar_batas()
 	_brg.akar = akar
 	_brg.jadi()
@@ -261,7 +263,8 @@ func _tempat() -> void:
 		var r := Tukang.new()
 		match t[0]:
 			"warung":
-				_warung(b, r, tf)
+				_taruh("warung_kayu", tf * Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.25)))
+				continue
 			"pos":
 				_pos(b, tf, "POS RONDA RT 27")
 			"bengkel":
@@ -277,6 +280,8 @@ func _tempat() -> void:
 				_label("MELATI MOTOR", tf, Vector3(-1.6, 4.02, 3.62), 0.66, Color("fdfaf4"))
 			"pasar":
 				_pasar(b, r)
+				for i in 4:      # deret belakang: lapak sayur dan ikan bergantian
+					_taruh(["lapak_sayur", "lapak_ikan"][i % 2], tf * Transform3D(Basis.IDENTITY, Vector3(-7.43 + i * 5.94, 0.035, -1.75)))
 				_label("PASAR MELATI", tf, Vector3(0, 4.02, 4.5), 0.62, Color("fff4dc"))
 			"sekolah":
 				_sekolah(b, r, tf)
@@ -470,30 +475,18 @@ static func rangka_sepeda(tk: Tukang, t: Transform3D, w: Color, depan: Tukang = 
 	tk.bahan = PLESTER
 	kd.bahan = PLESTER
 
-func _warung(b: Tukang, r: Tukang, tf: Transform3D) -> void:
-	Lapangan._warung(b, r, -1.2, 0.2)
-	b.kotak(Vector3(7.4, 0.08, 5.2), Vector3(0, 0.0, 0.6), Color("a39c90"), Basis.IDENTITY, 0.9)
-	# terpal samping dengan meja dan bangku panjang
-	b.bahan = KAIN
-	for i in 6:
-		var x0 := 1.4 + i * 0.42
-		var w := Color("2f62a8") if i % 2 == 0 else Color("f1ece0")
-		b.segi(Vector3(x0, 2.05, 3.0), Vector3(x0 + 0.42, 2.05, 3.0), Vector3(x0 + 0.42, 2.7, -1.2), Vector3(x0, 2.7, -1.2), w)
-	b.bahan = PLESTER
-	for x in [1.45, 3.88]:
-		b.benda(KAYU, Vector3(0.07, 2.05, 0.07), Vector3(x, 1.02, 2.95), Color("8a7355"))
-	b.kotak(Vector3(2.6, 2.6, 0.14), Vector3(2.65, 1.3, -1.25), Color("d9c9a4"), Basis.IDENTITY, 0.9)
-	r.benda(KAYU, Vector3(1.9, 0.06, 0.7), Vector3(2.65, 0.74, 0.9), Color("a9713f"))
-	for x in [-0.8, 0.8]:
-		r.benda(KAYU, Vector3(0.07, 0.72, 0.6), Vector3(2.65 + x, 0.36, 0.9), Color("7c4f2b"))
-	for z in [0.25, 1.55]:
-		r.benda(KAYU, Vector3(1.9, 0.05, 0.26), Vector3(2.65, 0.44, z), Color("99663a"))
-		for x in [-0.8, 0.8]:
-			r.benda(KAYU, Vector3(0.06, 0.42, 0.22), Vector3(2.65 + x, 0.21, z), Color("7c4f2b"))
-	for i in 4:      # gelas dan toples
-		r.tabung(Vector3(2.0 + i * 0.4, 0.77, 0.86 + 0.12 * (i % 2)), Vector3(2.0 + i * 0.4, 0.90, 0.86 + 0.12 * (i % 2)), 0.036, 0.042, [Color("c98a3c"), Color("d8b06a")][i % 2], 9)
-	b.kotak(Vector3(3.4, 0.62, 0.08), Vector3(-1.2, 3.02, 1.35), Color("1f7a4d"), Basis.IDENTITY, 0.95)
-	_label("WARUNG MAK YATI", tf, Vector3(-1.2, 3.02, 1.41), 0.27, Color("fff4dc"))
+## Barang karya chalidade: tengah tapaknya di `p`, dinaruh di tanah, dan padat sesuai denahnya.
+func _taruh(n: String, tf: Transform3D, skala := 1.0) -> void:
+	var t := tf * Transform3D(Basis.from_scale(Vector3.ONE * skala), Kampung3d.geser(n) * skala)
+	var mi := Kampung3d.simpul(n, t)
+	Lapangan._membayang(mi)
+	akar.add_child(mi)
+	for k in Kampung3d.padat(n, t.orthonormalized()):
+		_padat(k[1] * skala, t.origin + (k[0].origin - t.origin) * skala, t.basis.get_euler().y)
+
+func _lapak() -> void:
+	for l in Denah.LAPAK:
+		_taruh(l[0], _t(l[1], l[2]))
 
 func _pos(b: Tukang, tf: Transform3D, nama: String) -> void:
 	Lapangan._pos_ronda(akar, b, b, Vector3.ZERO)
@@ -515,9 +508,9 @@ func _pasar(b: Tukang, r: Tukang) -> void:
 	b.benda(SENG, Vector3(24.4, 0.06, 4.4), Vector3(0, 3.76, 2.9), Color("8f6049"), Basis(Vector3.RIGHT, 0.2))
 	b.kotak(Vector3(8.4, 0.86, 0.1), Vector3(0, 4.02, 4.42), Color("1f7a4d"), Basis.IDENTITY, 0.95)
 	b.kotak(Vector3(24.0, 2.4, 0.16), Vector3(0, 1.2, -3.6), Color("d9c9a4"), Basis.IDENTITY, 0.85)
-	for i in 8:
+	for i in range(0, 8, 2):
 		var x := -10.4 + i * 2.97
-		var z := 1.9 if i % 2 == 0 else -1.6
+		var z := 1.9
 		b.benda(KAYU, Vector3(2.2, 0.08, 1.2), Vector3(x, 0.72, z), Color("a9713f"), Basis(Vector3.RIGHT, 0.14))
 		for s in [-1.0, 1.0]:
 			b.benda(KAYU, Vector3(0.08, 0.72, 1.0), Vector3(x + s * 1.0, 0.36, z), Color("7c4f2b"))
@@ -870,7 +863,7 @@ func _tanaman() -> void:
 	for it in [[-66.6, -22.0, 1.25], [-67.4, -5.6, 1.0], [-37.6, 21.2, 0.9], [-60.0, 38.4, 1.0], [-46.0, 38.6, 1.05], [-22.0, 38.4, 1.0], [12.0, 38.3, 0.95], [27.0, 38.4, 1.0], [54.0, 38.3, 1.05], [38.6, -15.4, 1.05], [61.6, -15.2, 1.1], [61.8, 0.6, 0.95], [38.2, 0.8, 0.95]]:
 		_pohon(it[0], it[1], it[2])
 	for it in [[-69.0, -35.0, 2.6], [-65.0, -16.0, 2.4], [-38.4, -17.6, 2.6], [-45.6, -5.0, 2.5], [-37.6, -9.0, 2.4], [-70.0, 18.0, 2.6], [-52.0, 17.8, 2.5], [8.6, -56.0 + 1.2, 2.2], [57.0, 17.8, 2.6], [-28.0, -38.4, 2.4], [41.0, -38.4, 2.5]]:
-		Lapangan._pisang(_b(it[0], it[1]), Vector3(it[0], 0, it[1]), it[2], int(it[0] * 7.0 + it[1]))
+		_taruh("pohon_pisang", Transform3D(Basis(Vector3.UP, it[0] * 7.0 + it[1]), Vector3(it[0], 0, it[1])), float(it[2]) / 2.7)
 	# deretan pohon di seberang kali, di ujung sawah, dan menutup kaki langit
 	var x := -150.0
 	while x < 150.0:
@@ -983,7 +976,7 @@ func _perabot() -> void:
 		elif i % 5 == 1:
 			Lapangan._bangku_plastik(rc, tf * Vector3(-1.9, 0.05, f + 0.8), [Color("b8322c"), Color("2c8a78"), Color("2f62a8")][i % 3])
 	for it in [[-24.0, -38.8, 4.2], [8.6, -38.6, 4.4], [36.0, -38.8, 3.8], [-69.6, -26.6, 4.4], [-74.0, 38.4, 4.0], [18.0, 38.5, 4.2], [-58.0, 17.7, 3.4], [44.0, 17.8, 4.2]]:
-		Lapangan._jemuran(_rc(it[0], it[1]), Vector3(it[0], 0, it[1]), it[2], int(it[0]))
+		_taruh("jemuran", Transform3D(Basis(Vector3.UP, PI if int(it[0]) % 2 == 0 else 0.0), Vector3(it[0], 0, it[1])), float(it[2]) / 4.6)
 	# umbul-umbul melintang di jalan kampung
 	for it in [[Vector2(-40, -28), false], [Vector2(-18, -28), false], [Vector2(22, -28), false], [Vector2(48, -28), false], [Vector2(-60, 28), false], [Vector2(-28, 28), false], [Vector2(16, 28), false], [Vector2(44, 28), false], [Vector2(-54.9, -16), true], [Vector2(-54.9, -38), true], [Vector2(38, 7), false], [Vector2(57, 7), false], [Vector2(-80, 14), true], [Vector2(-80, -22), true], [Vector2(66, -12), true], [Vector2(66, 20), true], [Vector2(-4, 38), true], [Vector2(4, -40), true]]:
 		var c := Vector3(it[0].x, 0, it[0].y)
@@ -1004,8 +997,6 @@ func _pagar_batas() -> void:
 	_padat(Vector3(24.4, 2.4, 0.4), Vector3(23.0, 1.2, 38.2))
 	_padat(Vector3(12.0, 3.2, 5.0), Vector3(55.6, 1.6, 15.4))
 	_padat(Vector3(6.4, 3.2, 8.8), Vector3(-61.6, 1.6, -21.8))
-	_padat(Vector3(4.6, 2.6, 2.4), Vector3(-9.6, 1.3, 34.3))
-	_padat(Vector3(2.0, 0.8, 1.7), Vector3(-13.4, 0.4, 33.5))
 	if Denah.luas():      # keluar kampung bebas: lewat Jalan Raya, pinggir kali, atau pematang sawah
 		return
 	# samping dan ujung kampung

@@ -68,6 +68,13 @@ dari "Asia 3D Assets" karya Pandhu Wibowo dan para penyumbangnya, lisensi CC BY 
 Diubah dengan `tools/aset_asia.py`: bahan polos digabung, warna cat diganti, dan bangunannya memakai bahan tembok game ini. Rinciannya di `assets/LISENSI-Asia3D.txt`.
 Foto kayu dan genteng di dalamnya dari Poly Haven (CC0).
 
+## Gerobak, warung, pohon, dan perabot kampung (`assets/kampung/`)
+
+Aset 3D oleh chalidade, https://github.com/chalidade/character-3d
+
+Sudah diubah: disederhanakan, gambar bahannya digabung jadi satu lembar, dan tulisan papannya diganti, semua lewat `tools/aset_kampung.py`.
+Boleh dipakai dan dibagikan gratis termasuk di karya komersial asal kreditnya ikut; aset 3D-nya sendiri tidak boleh dijual. Teks lengkapnya di `assets/LISENSI-chalidade.txt`.
+
 ## Peta daerah (`assets/daerah/`)
 
 Letak jalan, rumah, sawah, kali, rel, dan tempat umum: Data peta (c) kontributor OpenStreetMap (ODbL, https://www.openstreetmap.org/copyright),

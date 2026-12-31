@@ -10,7 +10,8 @@ const Kampung = preload("res://scripts/kampung.gd")
 const Desa = preload("res://scripts/desa.gd")
 const Daerah = preload("res://scripts/daerah.gd")
 const Tambahan = preload("res://scripts/tambahan_daerah.gd")
-const MODEL := {"gerobak": "res://assets/asia/gerobak.gltf", "becak": "res://assets/asia/becak.gltf"}
+const Kampung3d = preload("res://scripts/kampung3d.gd")
+const MODEL := {"becak": "res://assets/asia/becak.gltf"}
 const Bentuk = preload("res://scripts/bentuk_daerah.gd")
 const HAMPARAN := preload("res://shaders/hamparan.gdshader")
 const PADI_SHADER := preload("res://shaders/padi.gdshader")
@@ -80,6 +81,7 @@ func siap(daerah) -> void:
 			d.tempat.append(["lapangan", "Lapangan " + l[2], l[0]])
 	for n in MODEL:
 		_model[n] = load(MODEL[n])
+	Kampung3d.siapkan(Tambahan.LAPAK.keys())
 
 static func _daun(g: Texture2D) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -319,6 +321,12 @@ func _pasang(k: Vector2i, h: Dictionary) -> Dictionary:
 			x.visibility_range_end = 55.0
 			x.visibility_range_end_margin = 3.0
 			x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for m in h["kampung"]:
+		var s := Kampung3d.simpul(m[0], m[1])
+		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if dekat:
+			Lapangan._membayang(s)
+		n.add_child(s)
 	for l in h["tulisan"]:
 		var t: Label3D = Lapangan.tulis(n, l[0], l[1].origin, l[2], l[3], l[4])
 		t.basis = l[1].basis
@@ -342,7 +350,7 @@ func _pasang(k: Vector2i, h: Dictionary) -> Dictionary:
 func _rakit_petak(k: Vector2i, tingkat: int) -> Dictionary:
 	var isi: Dictionary = d.isi(k)
 	var rumah: Array = d.rumah(k)
-	var h := {"tingkat": tingkat, "kosong": true, "badan": null, "daun": null, "pelepah": null, "air": null, "rinci": [], "tulisan": [], "padat": [], "model": []}
+	var h := {"tingkat": tingkat, "kosong": true, "badan": null, "daun": null, "pelepah": null, "air": null, "rinci": [], "tulisan": [], "padat": [], "model": [], "kampung": []}
 	if isi["jalan"].is_empty() and isi["air"].is_empty() and isi["rel"].is_empty() and isi["kolam"].is_empty() and rumah.is_empty() and tingkat == JAUH:
 		return h
 	var r: Rect2 = d.kotak_sel(k)
@@ -876,6 +884,13 @@ func _tambahan(b, tk: Tukang, q: Array, o: Vector3, tingkat: int, h: Dictionary)
 		if tingkat == DEKAT:
 			h["model"].append([q[0], t])
 			h["padat"].append([t * Transform3D(Basis.IDENTITY, Vector3(0, 0.6, 0)), Vector3(float(q[3]) * 0.9, 1.2, float(q[4]) * 0.8)])
+		return
+	if Tambahan.LAPAK.has(q[0]):
+		if tingkat >= SEDANG:
+			t = t * Transform3D(Basis.IDENTITY, Kampung3d.geser(q[0]))
+			h["kampung"].append([q[0], t])
+			if tingkat == DEKAT:
+				h["padat"].append_array(Kampung3d.padat(q[0], t))
 		return
 	if q[0] == "lapang":
 		_lapangan_desa(tk, t, tambahan.lapang[int(q[5])][2], int(q[5]), tingkat, h)

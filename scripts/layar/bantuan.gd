@@ -144,7 +144,7 @@ func _kredit(v: VBoxContainer) -> void:
 		_teks(v, "Unreal® Engine, Copyright 1998 - 2026, Epic Games, Inc. All rights reserved.")
 		_teks(v, "Bentuk wajah dari MetaHuman, disusun dengan Humanoit.")
 	_judul(v, "dunia", "Aset dan peta")
-	_teks(v, "Tubuh: MakeHuman (CC0). Barang: NVIDIA SimReady (CC BY 4.0). Kendaraan dan rumah: Asia 3D Assets, Pandhu Wibowo (CC BY 4.0). Gerak: CMU Motion Capture. Peta: kontributor OpenStreetMap (ODbL), Microsoft, Google, lewat Overture Maps. Daftar lengkapnya ada di halaman GitHub game ini.")
+	_teks(v, "Tubuh: MakeHuman (CC0). Barang: NVIDIA SimReady (CC BY 4.0). Kendaraan dan rumah: Asia 3D Assets, Pandhu Wibowo (CC BY 4.0). Gerobak, warung, dan pohon buah: Aset 3D oleh chalidade, https://github.com/chalidade/character-3d (diubah). Gerak: CMU Motion Capture. Peta: kontributor OpenStreetMap (ODbL), Microsoft, Google, lewat Overture Maps. Daftar lengkapnya ada di halaman GitHub game ini.")
 	_judul(v, "aturan", "Ketentuan pemakaian")
 	_teks(v, "Game ini boleh dimainkan gratis. Isinya, termasuk wajah pemain, tidak boleh dikeluarkan atau dipakai di luar game ini.")
 	_teks(v, "Game dan semua komponen pihak lain di dalamnya, termasuk teknologi Epic Games, diberikan apa adanya, tanpa pernyataan, jaminan, atau syarat apa pun, dan tanpa tanggung jawab dari pembuat maupun pemilik komponennya sejauh dibolehkan hukum.")

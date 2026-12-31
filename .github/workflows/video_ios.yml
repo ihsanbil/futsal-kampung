@@ -1,0 +1,27 @@
+name: Pembuat video iPhone
+
+# Merakit native/video.cpp untuk iPhone. Hasilnya ditaruh sebagai objek git lepas, lalu dimasukkan ke assets/video lewat cabang kerja.
+on:
+  push:
+    branches: ["claude/**"]
+    paths: [".github/workflows/video_ios.yml", "native/**"]
+  workflow_dispatch:
+
+jobs:
+  rakit:
+    permissions:
+      contents: write      # hanya untuk objek git lepas
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: native
+      - run: mkdir -p assets/video && bash native/bangun_ios.sh
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          tar -C assets/video -czf hasil.tgz perekam.xcframework; ls -la hasil.tgz
+          python3 -c "import base64,json; json.dump({'encoding':'base64','content':base64.b64encode(open('hasil.tgz','rb').read()).decode()}, open('k.json','w'))"
+          echo "::notice title=hasil::$(gh api "repos/$GITHUB_REPOSITORY/git/blobs" --input k.json --jq .sha)"

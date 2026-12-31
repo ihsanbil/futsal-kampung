@@ -112,5 +112,5 @@ Kategori: Sports. Kontak: `admin@haqstudio.my.id`, `https://haqstudio.my.id`.
 ## Merakit dan menguji
 
 Jalankan workflow "Bangun Google Play". Hasilnya `futsal-27.aab` yang sudah ditandatangani kunci rilis. Workflow itu juga
-memasang gamenya dengan cara yang sama seperti Google Play di Android 11, 12, 14, dan 16 tiruan, menunggu sampai gambarnya
-benar-benar tampil, lalu menekan tombol kembali. `version/code` harus naik di setiap unggahan.
+memasang gamenya dengan cara yang sama seperti Google Play di Android 12, 14, dan 16 tiruan, lalu bermain seperti pemain baru: Main offline, buat tim, buat pemain,
+Belajar main. Lulus hanya kalau lapangannya benar-benar tampil di layar. `version/code` harus naik di setiap unggahan.

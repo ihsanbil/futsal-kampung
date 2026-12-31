@@ -114,8 +114,9 @@ func pajang(i: int, kit: Dictionary, benih: int, kaki: Vector2, tinggi: float, y
 		t["kunci"] = kunci
 		Pemain.dandani(m, kit, benih)
 		Tas.lepas(m)
-		if (kit["Tampil"] as Dictionary).has("tas"):
-			Tas.pasang(m, int(kit["Tampil"]["tas"]))
+		var tampil: Dictionary = kit.get("Tampil", {})
+		if tampil.has("tas"):
+			Tas.pasang(m, int(tampil["tas"]))
 	m.get_node("Rupa").ekspresi = "ramah"
 	var tan_ := tan(deg_to_rad(FOV * 0.5))
 	var d := TINGGI_ORANG * _layar.y / (tinggi * 2.0 * tan_)

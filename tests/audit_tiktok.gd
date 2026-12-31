@@ -50,7 +50,7 @@ func _ready() -> void:
 	var rupa = m.get_node("Rupa")
 	rupa._ganti(true)
 	await get_tree().process_frame
-	var jauh = m.find_child("Jauh", true, false)
+	var jauh = rupa._jauh      # badannya; rambut punya simpul "Jauh" sendiri
 	_cek(jauh != null and jauh.visible, "mesh jauh tampil saat versi jauh")
 	if jauh != null:
 		print("  jauh aabb ", jauh.get_aabb(), " custom ", jauh.custom_aabb, " margin ", jauh.extra_cull_margin)

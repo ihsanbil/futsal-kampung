@@ -148,12 +148,14 @@ func _ready() -> void:
 		Rumah.atur_daerah("")
 		Daerah.aktif = Daerah.buka(Daerah.BAWAAN)
 	Lapangan.build(self, Settings.quality, "gang", true)
+	Lapangan.Medan.pakai_lapis(true)
 	_kampung = Kampung.bangun(self)
 	Desa.bangun(_kampung, _kampung.get_node("Dinding"))
 	if Daerah.aktif != null:
 		hampar = Hampar.new()
 		add_child(hampar)
 		hampar.siap(Daerah.aktif)
+		Lapangan.Medan.luar = hampar.alas
 		if not Daerah.aktif.kode in Daerah.IKUT:
 			_perbarui_peta.call_deferred()
 		tantangan.siap(self, Daerah.aktif, hampar.tambahan)

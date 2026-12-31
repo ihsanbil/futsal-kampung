@@ -11,7 +11,7 @@ uniform sampler2D kulit_a : source_color, filter_linear_mipmap;
 uniform sampler2D kulit_b : source_color, filter_linear_mipmap;
 uniform sampler2D jambang : filter_linear_mipmap;      // kepala baru: empat gambar dalam satu (kulit terang, kulit gelap, kumis-jenggot-cambang, alis-cepak)
 uniform sampler2D alis : filter_linear_mipmap;
-uniform sampler2D sepatu : source_color, filter_linear_mipmap;
+uniform sampler2D sepatu : filter_linear_mipmap;
 uniform sampler2D mata : source_color, filter_linear_mipmap;
 uniform vec4 warna[16] : source_color;      // kulit: rona
 uniform vec4 aksen[16] : source_color;
@@ -44,7 +44,7 @@ void vertex() {
 			VERTEX -= NORMAL * pinggang_celana(diam.y);
 			tahan_celana(VERTEX, CUSTOM0.yzw);
 		}
-		VERTEX += ayun.xyz * bebas;      // berayun dulu, baru didorong paha
+		VERTEX += abs(ciri.y - 1.0) < 0.5 ? ayun_celana(ayun.xyz * bebas, CUSTOM0.yzw) : ayun.xyz * bebas;      // berayun dulu, baru didorong paha
 		if (ciri.y < 0.5) {
 			dorong_paha(VERTEX, NORMAL, CUSTOM0.yzw);
 		}
@@ -104,11 +104,9 @@ void fragment() {
 		float tepi = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 		EMISSION = c * tepi * COLOR.r * vec3(0.30, 0.34, 0.40);
 	} else if (jenis == 2) {
-		c = lurus4(texture(sepatu, UV)).rgb;
-		float t = dot(c, vec3(0.3, 0.6, 0.1));
-		c = mix(vec3(t) * 1.1, pola_sepatu(w, lurus4(aksen[i]).rgb, int(ciri.y + 0.5), UV) * clamp(t * 1.75, 0.0, 1.15), smoothstep(0.12, 0.3, t));
+		c = warna_sepatu(texture(sepatu, UV), w, lurus4(aksen[i]).rgb, int(ciri.y + 0.5), int(ciri.z + 0.5), UV);
 		AO = COLOR.r;
-		ROUGHNESS = 0.42;
+		ROUGHNESS = 0.50;
 		SPECULAR = 0.45;
 	} else if (jenis == 4) {
 		c = w * (FRONT_FACING ? 1.0 : 0.4);

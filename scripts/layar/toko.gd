@@ -4,6 +4,7 @@ extends "res://scripts/layar/dasar.gd"
 const Toko = preload("res://scripts/toko.gd")
 const Barang = preload("res://scripts/layar/barang.gd")
 const Bola = preload("res://scripts/ball.gd")
+const Rupa = preload("res://scripts/rupa.gd")
 const TAB := ["Jalur hadiah", "Perlengkapan", "Misi harian"]
 
 static var _kini := 0
@@ -223,12 +224,35 @@ func _rak() -> void:
 		a.add_child(b)
 	taruh(a, Vector2(TEPI, 150), Vector2(lj, h - 150 - 24))
 	var g := GridContainer.new()
-	g.columns = 4 if d.size() > 6 else 3 if d.size() != 4 else 2
+	g.columns = 4 if d.size() > 6 and _jenis != "sepatu" else 3 if d.size() not in [4, 40] else 2
 	g.add_theme_constant_override("h_separation", 10)
 	g.add_theme_constant_override("v_separation", 10)
-	taruh(g, Vector2(TEPI + lj + 14.0, 150), Vector2(lb, h - 150 - 24))
+	var turun := 254.0 if _jenis == "sepatu" else 0.0
+	taruh(g, Vector2(TEPI + lj + 14.0, 150 + turun), Vector2(lb, h - 150 - 24 - turun))
 	var dis := Toko.diskon()
-	for i in d.size():
+	var isi_rak: Array = range(d.size())
+	if _jenis == "sepatu":      # sepuluh bentuk dalam satu baris, empat warnanya di bawah
+		isi_rak = Toko.sebentuk(Toko.nomor(_pilih))
+		var lx := (lb - 8.0 * 4) / 5.0
+		for i in 10:
+			var n: int = Toko.wakil_bentuk()[i]
+			var kini := n in isi_rak
+			var b := UI.button("", UI.KUNYIT if kini else Color.WHITE, Vector2.ZERO)
+			var gb := Barang.new(_pilih if kini else "sepatu/%d" % n)
+			gb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+			gb.offset_bottom = -26
+			b.add_child(gb)
+			var tn := tulisan(Rupa.BENTUK_SEPATU[i], 15, UI.KAIN if kini else UI.SAMAR)
+			tn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			tn.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+			tn.offset_top = -28
+			tn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.add_child(tn)
+			b.pressed.connect(func() -> void:
+				_pilih = "sepatu/%d" % n
+				ulang())
+			taruh(b, Vector2(TEPI + lj + 14.0 + (lx + 8.0) * (i % 5), 150 + 122.0 * (i / 5)), Vector2(lx, 114))
+	for i in isi_rak:
 		g.add_child(_kotak("%s/%d" % [_jenis, i], dis))
 	var x := w - TEPI - lk
 	panel(Rect2(x, 150, lk, h - 150 - 24))

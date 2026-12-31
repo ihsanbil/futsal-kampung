@@ -27,6 +27,7 @@ const PUNTIR := Vector2(0.60, 0.90)     # paha terpuntir pada sumbunya: mulai di
 const RAPI := 0.10              # berdiri dengan kaki melenceng sejauh ini dirapikan dengan satu langkah kecil
 const LANGKAH_KECIL := 0.30     # detik
 
+var alas := 0.0                # lantai yang diinjak (gang, trotoar, teras) setinggi ini di atas tanah
 var tapak := true               # kunci telapak; dimatikan saat meluncur, terbang, atau grafis ringan
 ## Menggiring: kaki yang menyentuh bola dituntun sampai benar-benar kena, badan merendah dan berat pindah ke kaki tumpu.
 var membumi := false            # lari biasa: kedua kaki tidak boleh lepas dari lantai lebih tinggi daripada pelari sungguhan
@@ -412,6 +413,7 @@ func _tahan_lantai(sk: Skeleton3D) -> void:
 
 func _telapak(sk: Skeleton3D, dt: float) -> void:
 	var G := sk.get_global_transform_interpolated()
+	G.origin.y -= alas
 	var Gi := G.affine_inverse()
 	var tanah := []
 	var turun := 0.0

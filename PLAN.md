@@ -305,9 +305,12 @@ Pemilik: empat tombol kotak "Sapa, Ajak tanding, Berteman, Tutup" jelek dan tera
 
 ### Toko olahraga komplit (31 Des, belum dirilis)
 
-- [x] `scripts/toko.gd` `BARANG`: sepatu 12, baju 13, celana 8, kaus kaki 8, topi 12, sarung tangan 5, aksesori 3, tas 8, bola 11, jejak 6, perayaan gol 4. Semua rancangan sendiri, tanpa merek asli.
+- [x] `scripts/toko.gd` `BARANG`: sepatu 40 (10 bentuk), baju 13, celana 8, kaus kaki 8, topi 12, sarung tangan 5, aksesori 3, tas 8, bola 11, jejak 6, perayaan gol 4. Semua rancangan sendiri, tanpa merek asli.
 - [x] `busana()` memakaikan barang ke satu pemain untuk Jelajah dan layar toko tanpa mengubah timnya; `jadi_seragam()` menjadikannya seragam tim. Baju cerita tetap bisa dipilih lagi dari tas (`pakai.ganti`).
 - [x] `scripts/toko_olahraga.gd`: toko Ko Hendra. Dunianya tidak dijeda, pemain diputar dengan geseran, kamera mendekat ke bagian badan yang sedang dilihat.
+- [x] Sepuluh bentuk sepatu rancangan sendiri: Klasik, Rajut, Kilat, Kanvas, Kanvas tinggi, Lari, Basket, Selop, Kawung, Skate. Dibuat `tools/bikin_sepatu.py` (lidah, tali, jahitan, sol, tiga kerapatan) ke `assets/sepatu.glb` dan `assets/pemain/sepatu_isi.png` + `sepatu_lekuk.png`; digambar `shaders/sepatu.gdshader`. Bentuk, corak, dan sol disimpan di `tampil` lewat `Rupa.ciri_sepatu`, tanpa mengubah kiriman Mabar dan kampung online. Sesudah mengubah bentuk: jalankan `bikin_sepatu.py`, `--import`, `bake_jauh.tscn`, `bake_toko.tscn`, `--import`.
+- [x] Diperbaiki: ujung celana tertarik angin sampai paha menembusnya waktu lari (tampak sobek). Kain sekarang hanya boleh menjauh dari paha (`ayun_celana` di `shaders/kain.gdshaderinc`)
+- [x] Diperbaiki: di gang, trotoar, dan teras toko telapak semua orang tenggelam 2 sampai 5 cm dan bayangannya hilang. Tinggi lantai kampung dibaca `tools/bake_tanah.gd` ke `assets/kampung/tinggi.res`; orang, bola, ayam, sepeda, dan motor berdiri di atasnya (`medan.gd`). Jalankan lagi alatnya kalau lantai di `desa.gd` atau `kampung.gd` diubah
 - [x] Corak kain baru di `shaders/kain.gdshaderinc` (kawung, mega mendung, catur, api, bintang, garis halus) dan enam corak sepatu; terbuka di layar tim sesudah barangnya dibeli.
 - [x] Topi dijahit dari ukuran kepala yang sebenarnya (`scripts/topi.gd`), jadi pas dan tidak tembus.
 - [x] Gambar rak dipotret dari benda 3D yang sama: `tools/bake_toko.tscn` ke `assets/toko/rak.png`. **Jalankan lagi setiap menambah barang**; `tests/belanja.gd` menolak kalau gambarnya tidak cocok.

@@ -149,6 +149,7 @@ func _process(_dt: float) -> void:
 	var kencang := clampf((_laju - 1.5) / 2.0, 0.0, 1.0)
 	for i in 2:
 		(_kaki[i] as Node3D).rotation.x = sin(_fase + PI * i) * (0.55 + 0.35 * kencang) * jalan
+	position.y = preload("res://scripts/medan.gd").alas(position.x, position.z)
 	_badan.position.y = absf(sin(_fase)) * 0.018 * jalan
 	_badan.rotation = Vector3(0.22 * kencang, 0, sin(_fase) * 0.09 * jalan)
 	# kepala tersentak maju tiap langkah; waktu berdiri ia mematuk tanah

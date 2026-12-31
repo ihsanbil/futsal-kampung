@@ -237,7 +237,7 @@ vec3 pola_sepatu(vec3 a, vec3 b, int pola, vec2 uv) {
 		return mix(a, b, 0.55 * step(0.5, fract((q.x + q.y) * 0.25)) + 0.12 * fract((uv.x - uv.y) * 34.0));
 	} else if (pola == 7) {      // cipratan cat
 		vec2 q = uv * 15.0;
-		float k = acak2(floor(q)) * 0.5;
+		float k = acak2(floor(q)) * 0.4;
 		return mix(a, b, 1.0 - smoothstep(k * 0.9, k * 0.9 + 0.05, length(fract(q) - 0.5 - 0.25 * (vec2(acak2(floor(q) + 3.0), acak2(floor(q) + 7.0)) - 0.5))));
 	} else if (pola == 8) {
 		vec2 r = abs(fract(uv * 12.0) - 0.5);
@@ -245,6 +245,31 @@ vec3 pola_sepatu(vec3 a, vec3 b, int pola, vec2 uv) {
 		return mix(a, b, smoothstep(0.33, 0.29, d) * smoothstep(0.08, 0.12, d) + smoothstep(0.08, 0.05, length(r)));
 	}
 	return a;
+}
+
+// q: gambar sepatu_isi (terang, warna kedua, warna tetap, nadanya; dua yang tengah penuh berarti sol). sol: 0 putih, 1 hitam, 2 karet cokelat, 3 warna kedua.
+vec3 warna_sepatu(vec4 q, vec3 a, vec3 b, int pola, int sol, vec2 uv) {
+	vec2 p = fract(uv * vec2(2.0, 5.0)) * vec2(5.6, 2.05);      // satu petak per bentuk; dijadikan bujur sangkar di kulit sepatu
+	vec3 k = sol == 0 ? vec3(0.84, 0.83, 0.80) : (sol == 1 ? vec3(0.022) : (sol == 2 ? vec3(0.40, 0.19, 0.07) : b));
+	vec3 c = mix(pola_sepatu(a, b, pola, p), b, q.g);
+	return mix(c, mix(vec3(q.a * q.a), k, smoothstep(0.6, 0.9, q.g)), q.b) * q.r * 1.33;
+}
+
+// Ayunan ujung celana ditahan paha di dalamnya: kain hanya boleh menjauh dari paha, tidak menembusnya. s = ayunan, diam = letak saat diam.
+vec3 ayun_celana(vec3 s, vec3 diam) {
+	float sisi = diam.x > 0.0 ? 1.0 : -1.0;
+	int i = diam.x > 0.0 ? 0 : 2;
+	vec3 l = vec3(sisi, 0.0, 0.0);
+	vec3 u = vec3(0.0, 0.0, 1.0);
+	if (paha[0].w > 0.5) {
+		vec3 d = normalize(paha[i + 1].xyz - paha[i].xyz);
+		l = paha[4 + i / 2].xyz * sisi;
+		l = normalize(l - d * dot(l, d));
+		u = cross(d, l) * sisi;
+	}
+	vec2 e = normalize(vec2((diam.x * sisi - 0.0965) * 1.0, (diam.y - 0.895) * 0.0505 + diam.z) + 0.00001);
+	vec3 luar = l * e.x + u * e.y;
+	return s - luar * min(dot(s, luar) + 0.003, 0.0);
 }
 
 // Celana di balik ujung kaus ditahan di sebelah dalam bidang yang sama, jadi sudutnya tidak mengintip di atas kaus.

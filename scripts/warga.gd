@@ -92,7 +92,8 @@ static func dandani(m: Node3D, o: Dictionary) -> void:
 		tampil["kaki"] = o.get("kaki", 3)
 	elif tudung:
 		tampil["badan"] = 2
-	Pemain.dandani(m, {"Jersey": baju, "Aksen": o.get("aksen", baju.darkened(0.06)), "Celana": cl, "Kaos kaki": cl, "Motif": int(o.get("motif", 0)), "Tampil": tampil}, benih)
+	tampil["pola"] = 9 * (1 + [7, 3, 5, 9, 4][benih % 5])      # selop, kanvas, lari, skate, kanvas tinggi
+	Pemain.dandani(m, {"Jersey": baju, "Aksen": o.get("aksen", baju.darkened(0.06)), "Celana": cl, "Kaos kaki": cl, "Motif": int(o.get("motif", 0)), "Tampil": tampil, "Ringan": true}, benih)
 	var badan := m.find_child("Badan", true, false) as MeshInstance3D
 	var kaus := m.find_child("Kaus", true, false) as MeshInstance3D
 	var bahan := []
@@ -105,8 +106,9 @@ static func dandani(m: Node3D, o: Dictionary) -> void:
 		kaus.visible = false
 		var sepatu := m.find_child("Sepatu", true, false) as MeshInstance3D
 		if sepatu != null:
+			var ws: Color = o.get("sepatu", SEPATU[benih % SEPATU.size()])
 			for k in sepatu.mesh.get_surface_count():
-				sepatu.set_surface_override_material(k, kain_polos(o.get("sepatu", SEPATU[benih % SEPATU.size()])))
+				sepatu.set_surface_override_material(k, Rupa.bahan_sepatu(ws, ws.lightened(0.35), 0, [0, 1, 2][benih % 3]))
 	if tudung or o.get("lengan", false):
 		_pakai(badan, Rupa._alat["Lengan" + Rupa.UKURAN[int(tampil["badan"])]], Rupa.kain(baju, baju, 3, 0), "baju")
 	var sk: Skeleton3D = m.find_children("*", "Skeleton3D", true, false)[0]

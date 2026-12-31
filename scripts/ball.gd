@@ -51,7 +51,7 @@ func setup() -> void:
 	sh.radius = R
 	cs.shape = sh
 	add_child(cs)
-	var wujud := bentuk(corak)
+	wujud = bentuk(corak)
 	add_child(wujud)
 	if preload("res://scripts/rupa.gd").cermin:
 		var pm2 := ShaderMaterial.new()
@@ -149,7 +149,13 @@ func kick(vel: Vector3, by) -> void:
 func kecepatan() -> Vector3:
 	return laju if boneka else linear_velocity
 
+var wujud: MeshInstance3D
+var alas := 0.0      # Jelajah: gambarnya naik setinggi lantai yang dilewati, letaknya tetap di tanah
+
 func _physics_process(dt: float) -> void:
+	if Medan.berlapis():
+		alas = lerpf(alas, 0.0 if freeze else Medan.alas(global_position.x, global_position.z), 1.0 - exp(-dt * 16.0))
+		wujud.position = global_basis.inverse() * Vector3(0, alas, 0)
 	if boneka:
 		return
 	_t += dt

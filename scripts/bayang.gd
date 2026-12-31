@@ -30,7 +30,7 @@ func siapkan(model: Array, bola: Node3D, venue: String, tiang := []) -> void:
 		var id := PackedInt32Array()
 		for n in TITIK:
 			id.append(sk.find_bone(n))
-		_sk.append([sk, id])
+		_sk.append([sk, id, p])
 	var mat := ShaderMaterial.new()
 	mat.render_priority = -2
 	multimesh = MultiMesh.new()
@@ -98,6 +98,7 @@ func _empat_tiang(l: Array) -> void:
 		mi = null
 
 var _n := 0
+var _dasar := 0.0          # tinggi lantai yang diinjak pemilik ruas ini
 func _ruas(a: Vector3, b: Vector3, r: float) -> void:
 	if _gedung:
 		var k := _n * 16
@@ -130,7 +131,7 @@ func _ruas(a: Vector3, b: Vector3, r: float) -> void:
 	_isi[i + 2] = -u.y * r
 	_isi[i + 3] = t.x
 	_isi[i + 5] = 1.0
-	_isi[i + 7] = 0.022 - 0.0012 * float((_n - 6) % RUAS.size() if _n >= 6 else _n)      # ruas berikutnya sedikit di bawah, supaya tumpukannya tidak dobel gelap
+	_isi[i + 7] = _dasar + 0.022 - 0.0012 * float((_n - 6) % RUAS.size() if _n >= 6 else _n)      # ruas berikutnya sedikit di bawah, supaya tumpukannya tidak dobel gelap
 	_isi[i + 8] = u.y * s
 	_isi[i + 10] = u.x * r
 	_isi[i + 11] = t.y
@@ -156,6 +157,8 @@ func _process(_dt: float) -> void:
 				_n += 1
 			continue
 		var g := sk.get_global_transform_interpolated()
+		_dasar = (it[2] as Node3D).position.y
+		g.origin.y -= _dasar
 		for i in TITIK.size():
 			u[i] = g * sk.get_bone_global_pose(it[1][i]).origin
 		var leher := u[2] - u[1]
@@ -165,6 +168,7 @@ func _process(_dt: float) -> void:
 		u[8].y = maxf(u[8].y - 0.075, 0.0)
 		for r in RUAS:
 			_ruas(u[r[0]], u[r[1]], r[2])
+	_dasar = _bola.get("alas") if "alas" in _bola else 0.0
 	var b: Vector3 = _bola.get_global_transform_interpolated().origin
 	_ruas(b, b, 0.10)
 	if not _bola.visible:      # tersimpan di tas (Jelajah Kampung)

@@ -32,7 +32,7 @@ func _semua() -> Dictionary:
 		var n: Node = load(f).instantiate()
 		for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 			var nama := String(mi.name)
-			if nama == "Rinci" or mi.mesh.get_surface_count() == 0:
+			if nama in ["Rinci", "Sepatu"] or mi.mesh.get_surface_count() == 0:
 				continue
 			if nama == "Kepala":
 				for i in Rupa.WAJAH.size():
@@ -41,6 +41,13 @@ func _semua() -> Dictionary:
 			else:
 				hasil[nama] = _potong(mi.mesh, nama, [])
 		n.free()
+	var sp: Node = load("res://assets/sepatu.glb").instantiate()      # sudah dibuat dalam tiga kerapatan oleh tools/bikin_sepatu.py
+	var utuh := _penuh
+	_penuh = true
+	for i in Rupa.BENTUK_SEPATU.size():
+		hasil["Sepatu%d" % i] = _potong((sp.find_child("Sepatu%d_%s" % [i, "sedang" if utuh else "jauh"], true, false) as MeshInstance3D).mesh, "Sepatu", [])
+	_penuh = utuh
+	sp.free()
 	for k in hasil:
 		var s := ""
 		for p in hasil[k]:
@@ -94,7 +101,7 @@ func _potong(mesh: ArrayMesh, nama: String, wajah: Array) -> Array:
 		var letak = a[Mesh.ARRAY_CUSTOM0]      # hanya kaus dan celana: letak kain saat diam
 		a[Mesh.ARRAY_CUSTOM0] = null
 		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-		var besar := nama.begins_with("Badan") or nama.begins_with("Sepatu")
+		var besar := nama.begins_with("Badan")
 		var tuju: int = (RAPI if _rapi else PALING).get(nama, idx.size() / ((24 if _rapi else 54) if besar else (7 if _rapi and nama.get_slice("_", 0) not in ["Telapak", "Sarung", "Kaus", "Handuk"] else 9)))      # lapisan tipis tetap rapat supaya kulit tidak menembus
 		var bahan := mesh.surface_get_material(i).resource_name if mesh.surface_get_material(i) != null else nama
 		if bahan == "Celana":

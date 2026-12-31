@@ -246,7 +246,7 @@ Lengkapnya di `docs/JELAJAH.md`, denahnya `docs/jelajah.jpg`. Disetujui pemilik 
 - [x] Peta awal buatan sendiri (Kampung 27); tiap kecamatan tambahan membawa enam penantang, misi, dan final (`docs/DAERAH.md`)
 - [ ] Kecamatan se-Indonesia (butuh tempat yang lebih besar)
 - [x] Karier bebas tahap 1 dan 2 (`docs/KARIER-BEBAS.md`): Nama, gaji, liga dari kampung, beli motor dan sepeda, ngojek (menunggu dicoba pemilik)
-- [x] Toko olahraga komplit (menunggu dicoba pemilik): 11 jenis, 90 barang. Dibeli di menu Toko atau di Toko Olahraga Bintang di Jelajah, dicoba langsung di badan, dan baju bisa dijadikan seragam tim
+- [x] Toko olahraga komplit (menunggu dicoba pemilik): 11 jenis, 118 barang, dan 10 bentuk sepatu yang benar-benar beda (40 pasang). Dibeli di menu Toko atau di Toko Olahraga Bintang di Jelajah, dicoba langsung di badan, dan baju bisa dijadikan seragam tim
 - [x] Gerobak, warung, lapak, sumur, toren, dan pohon buah karya chalidade di Jelajah (kreditnya di `CREDITS.md`)
 - [x] Pemain tidak mematung saat bola mati, dan tim yang kebobolan berjalan pulang ke tempatnya
 - [ ] Karier bebas tahap 3: asisten dan pelatih, perintah dari pinggir lapangan

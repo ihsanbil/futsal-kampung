@@ -599,6 +599,21 @@ static func _dekat_ruas(p: Vector2, ruas: Array, sela: float) -> bool:
 
 ## Pagar atau tiang yang akan dipasang di garis a-b ini berdiri di badan jalan? Dilihat ke peta, bukan ke ruas petak ini saja,
 ## karena jalan di petak sebelah juga bisa mepet.
+## Tinggi jalan yang diinjak di titik itu; di luar jalan 0. Dipakai medan.gd.
+func alas(p: Vector2) -> float:
+	var y := 0.0
+	for k in d.isi(d.sel_di(p))["jalan"]:
+		var j: Dictionary = d.jalan[k]
+		if j["kelas"] > 5 or TINGGI_JALAN[j["kelas"]] <= y:
+			continue
+		var t: PackedVector2Array = j["titik"]
+		var l := float(j["lebar"]) * 0.5
+		for s in t.size() - 1:
+			if p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p, t[s], t[s + 1])) < l * l:
+				y = TINGGI_JALAN[j["kelas"]]
+				break
+	return y
+
 func _di_jalan(a: Vector2, b: Vector2, sela := 0.2) -> bool:
 	var n := maxi(1, ceili(a.distance_to(b) / 1.2))
 	for i in n + 1:

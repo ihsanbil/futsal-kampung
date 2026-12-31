@@ -29,6 +29,7 @@ const LINTAS := {
 	"cungkil": [[0.95, -0.05, 0.13, 0.50, 1.3]],
 }
 const Gaya = preload("res://scripts/gaya.gd")
+const Medan = preload("res://scripts/medan.gd")
 const LENGAN := ["clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "clavicle_r", "upperarm_r", "lowerarm_r", "hand_r"]
 
 # aksi: [klip, skala waktu, kekakuan pegas saat masuk (lembut.gd), lebur keluar, berapa detik badan terkunci]
@@ -1073,6 +1074,22 @@ func _condong(dt: float, a: Vector3) -> void:
 		sisa -= potong
 	model.rotation.x = -_lean.x
 	model.rotation.z = -_lean.y
+	if Medan.berlapis():
+		_pijak_lantai(dt)
+
+## Jelajah: badan naik setinggi lantai yang diinjak (gang semen, trotoar, teras). Letak dan tabrakannya tetap di tanah.
+var alas := 0.0
+var _alas_mau := 0.0
+var _alas_di := Vector3.INF
+func _pijak_lantai(dt: float) -> void:
+	var p := global_position
+	var geser := absf(p.x - _alas_di.x) + absf(p.z - _alas_di.z)
+	if geser > 0.08:
+		_alas_mau = maxf(0.0, Medan.alas(p.x, p.z) - p.y)
+		_alas_di = p
+	alas = _alas_mau if geser > 1.5 else lerpf(alas, _alas_mau, 1.0 - exp(-dt * 16.0))
+	model.position.y = alas
+	lembut.alas = alas
 
 ## Sepatu berdecit saat berbelok tajam atau berhenti mendadak dari lari.
 ## Dipisah sebagai fungsi murni supaya ambangnya bisa diuji tanpa laga.

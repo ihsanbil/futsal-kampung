@@ -4,6 +4,7 @@ extends "res://scripts/layar/tim.gd"
 const Rupa = preload("res://scripts/rupa.gd")
 const Potret = preload("res://scripts/potret.gd")
 const Selebrasi = preload("res://scripts/selebrasi.gd")
+const Barang = preload("res://scripts/layar/barang.gd")
 const TAB_ORANG := ["Wajah", "Rambut", "Badan", "Perlengkapan", "Selebrasi"]
 const Legenda = preload("res://scripts/legenda.gd")
 const KAKI := ["Sepatu", "Kaus pendek", "Nyeker", "Sandal jepit"]
@@ -209,7 +210,7 @@ func _rambut(kiri: Node, kanan: Node) -> void:
 	kanan.add_child(g)
 
 # ------------------------------------------------------------------ badan dan perlengkapan
-func _tombol_baris(v: Node, nama: Array, kini: int, kunci: String, kolom_ := 2, tinggi := 60, boleh := Callable()) -> void:
+func _tombol_baris(v: Node, nama: Array, kini: int, kunci: String, kolom_ := 2, tinggi := 60, boleh := Callable(), nilai := Callable()) -> void:
 	var g := GridContainer.new()
 	g.columns = kolom_
 	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -218,7 +219,7 @@ func _tombol_baris(v: Node, nama: Array, kini: int, kunci: String, kolom_ := 2, 
 	for i in nama.size():
 		if boleh.is_valid() and i != kini and not boleh.call(i):
 			continue
-		var b := _kotak_pilih(i == kini, Vector2(0, tinggi), func() -> void: _pakai(kunci, i))
+		var b := _kotak_pilih(i == kini, Vector2(0, tinggi), func() -> void: _pakai(kunci, nilai.call(i) if nilai.is_valid() else i))
 		b.text = nama[i]
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size", 18)
@@ -247,16 +248,48 @@ func _badan(kiri: Node, kanan: Node) -> void:
 		_saklar(kanan, it[0], it[1])
 
 func _sepatu_kunci(i: int) -> bool:
-	return i >= Toko.SEPATU_AWAL and not Toko.punya("sepatu/%d" % (i - Toko.SEPATU_AWAL))
+	return not Toko.warna_terbuka(i)
 
 func _alat(kiri: Node, kanan: Node) -> void:
-	_anak_judul(kiri, "Warna sepatu")
-	_bulatan(kiri, Rupa.WARNA_SEPATU, _ambil("sepatu"), func(i: int) -> void: _pakai("sepatu", i), 8, _sepatu_kunci)
+	var c := Rupa.ciri_sepatu(_t, _benih_kini())
+	_anak_judul(kiri, "Sepatu")
+	var g := GridContainer.new()
+	g.columns = 5
+	for k in ["h_separation", "v_separation"]:
+		g.add_theme_constant_override(k, 8)
+	var wakil := Toko.wakil_bentuk()
+	for i in wakil.size():
+		var terbuka := Toko.bentuk_terbuka(i + 1)
+		var b := _kotak_pilih(i == int(c["bentuk"]), Vector2(0, 66), func() -> void:
+			if terbuka:
+				_pakai("pola", (i + 1) * 9 + int(c["pola"]))
+			else:
+				app.toast("%s ada di Toko" % Rupa.BENTUK_SEPATU[i]))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var gb := Barang.new("sepatu/%d" % wakil[i])
+		gb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 3)
+		gb.modulate.a = 1.0 if terbuka else 0.45
+		b.add_child(gb)
+		if not terbuka:
+			var kn: Control = UI.icon("kunci", 20, Color.WHITE)
+			kn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			kn.position = Vector2(6, 6)
+			b.add_child(kn)
+		g.add_child(b)
+	kiri.add_child(g)
+	_anak_judul(kiri, "Warna")
+	_bulatan(kiri, Rupa.WARNA_SEPATU, _ambil("sepatu"), func(i: int) -> void: _pakai("sepatu", i), 10, _sepatu_kunci)
 	_anak_judul(kiri, "Warna kedua")
-	_bulatan(kiri, Rupa.WARNA_SEPATU, _ambil("sepatu2"), func(i: int) -> void: _pakai("sepatu2", i), 8, _sepatu_kunci)
-	_anak_judul(kiri, "Corak")
-	_tombol_baris(kiri, Rupa.POLA_SEPATU, _ambil("pola"), "pola", 4, 50, func(i: int) -> bool: return Toko.corak_terbuka("sepatu", i))
+	_bulatan(kiri, Rupa.WARNA_SEPATU, int(c["warna2"]), func(i: int) -> void: _pakai("sepatu2", int(c["sol"]) * 20 + i), 10, _sepatu_kunci)
 	_badan_kanan(kanan)
+	_anak_judul(kanan, "Sol")
+	_tombol_baris(kanan, Rupa.SOL_SEPATU, int(c["sol"]), "sepatu2", 2, 46, Callable(), func(i: int) -> int: return i * 20 + maxi(0, int(c["warna2"])))
+	_anak_judul(kanan, "Corak sepatu")
+	_tombol_baris(kanan, Rupa.POLA_SEPATU, int(c["pola"]), "pola", 3, 46, func(i: int) -> bool: return Toko.corak_terbuka("sepatu", i), func(i: int) -> int: return (int(c["bentuk"]) + 1) * 9 + i)
+
+## Benih pemain yang sedang didandani; bentuk sepatu yang belum dipilih mengikutinya.
+func _benih_kini() -> int:
+	return app.benih_orang(Data.tim_laga(app.tim_dandan()), app.i_dandan())
 
 func _badan_kanan(kanan: Node) -> void:
 	_anak_judul(kanan, "Nomor punggung")
@@ -329,8 +362,8 @@ func _acak_rupa() -> void:
 				_t[k] = int(randf() < 0.3)
 		3:
 			_t["sepatu"] = randi() % Toko.SEPATU_AWAL
-			_t["sepatu2"] = randi() % Toko.SEPATU_AWAL
-			_t["pola"] = randi() % 4
+			_t["sepatu2"] = randi() % 4 * 20 + randi() % Toko.SEPATU_AWAL
+			_t["pola"] = range(1, 11).filter(Toko.bentuk_terbuka).pick_random() * 9 + randi() % 4
 		4:
 			if app.i_dandan() > 0:
 				_p["selebrasi"] = Selebrasi.DAFTAR.keys().pick_random()

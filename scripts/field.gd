@@ -324,6 +324,7 @@ static func build(root: Node3D, light_quality := 1, venue := "arena", jalan := f
 	if malam:
 		venue = "gang"
 	Medan.aktif = venue == "gang"
+	Medan.pakai_lapis(false)      # Jelajah menyalakannya sendiri
 	Efek.warna_debu = Color(0.80, 0.66, 0.50) if venue == "gang" else Color(0.9, 0.92, 0.96)
 	_jaring_mat = [null, null]
 	_cahaya_warga = (Color("b39c86") if malam else Color("fbd3a6")) if venue == "gang" else Color("9aa0ac")

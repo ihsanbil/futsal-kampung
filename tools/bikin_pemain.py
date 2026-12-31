@@ -819,21 +819,7 @@ for f, n_ in (("skin_young_asian_male.jpg", "kulit_a"), ("skin_young_african_mal
 rng = np.random.default_rng(4); pori = nd.gaussian_filter(rng.normal(size=(L_, L_)), .9, mode="wrap"); pori = -np.clip(pori / pori.std() - .6, 0, 2.5)
 h = (nd.gaussian_filter(lum, .8) - nd.gaussian_filter(lum, 9)) * 15 + pori * .17; h = nd.gaussian_filter(h, .5) * (1 - .7 * nd.gaussian_filter(nd.binary_dilation(d_kaki, iterations=10).astype("f"), 3)) * nd.gaussian_filter(pakai.astype("f"), 3)
 gx, gy = nd.sobel(h, 1) / 8, nd.sobel(h, 0) / 8; nn = N(np.dstack([-gx, gy, np.ones_like(h)])); Image.fromarray(((nn * .5 + .5) * 255 + .5).astype("u1")).save(T_ + "kulit_n.png")
-# sepatu futsal rancangan sendiri, dilukis menurut letak titiknya di sepatu (bukan foto merek). Yang terang ikut warna pilihan pemain, yang gelap tetap karet.
-hs = hasil["Sepatu"]; ks = hs["P"][:, 0] > 0; Pk = hs["P"].copy(); Pk[:, 0] = np.abs(Pk[:, 0]); zb = np.linspace(Pk[:, 2].min(), Pk[:, 2].max(), 24)
-xt = np.array([(lambda q: (q.min() + q.max()) / 2)(Pk[np.abs(Pk[:, 2] - z_) < .012][:, 0]) for z_ in zb]); Pk[:, 0] -= np.interp(Pk[:, 2], zb, xt)
-rs, ads = raster(hs, np.c_[Pk, N(hs["N"])], L_); ax, y, z, ny = rs[..., 0], rs[..., 1], rs[..., 2], rs[..., 4]; halus_ = lambda a, b, x: hl(a, b, x)
-rng2 = np.random.default_rng(9); serat = nd.gaussian_filter(rng2.normal(size=(L_, L_)), 1.1); serat /= serat.std(); anyam = .5 + .5 * np.sin(z * 2600) * np.sin((y + ax) * 2600)
-c_ = .80 + .035 * serat + .05 * anyam * halus_(.035, .055, y)
-ujung_ = halus_(.128, .134, z - .35 * np.clip(y - .03, 0, 1)); tumit_ = 1 - halus_(-.052, -.046, z + .30 * (y - .05)); c_ = c_ * (1 - .16 * ujung_) * (1 - .30 * tumit_)      # pelindung ujung dan tumit
-for g_ in (z - .35 * np.clip(y - .03, 0, 1) - .131, z + .30 * (y - .05) + .049): c_ = c_ * (1 - .45 * np.exp(-(g_ / .0011) ** 2)) * (1 - .22 * np.exp(-((np.abs(g_) - .0042) / .0006) ** 2) * (np.sin(y * 3200 + ax * 3200) > -.2))      # sambungan dan jahitan
-sg_ = (y - .026) / .058; lb_ = .017 * (1 - .75 * np.clip(sg_, 0, 1)); gs_ = np.abs(z - (.004 + .050 * sg_ + .010 * np.where(sg_ > .5, 1, -1) * (1 - 2 * np.abs(np.mod(sg_, 1) - .5)))) - lb_; kilat_ = (1 - halus_(-.0006, .0006, gs_)) * (np.abs(ax) > .020) * halus_(.024, .026, y) * (1 - halus_(.082, .085, y))
-c_ = c_ * (1 - kilat_) + .085 * kilat_
-lidah = (1 - halus_(.0165, .0185, np.abs(ax))) * halus_(.030, .036, z) * (1 - halus_(.108, .114, z)) * (ny > .2); tali_ = np.clip(np.cos((z - .037) * 2 * np.pi / .0135) * 1.6, 0, 1) * (np.abs(ax) < .0165); c_ = c_ * (1 - lidah) + lidah * (.10 + tali_ * (.86 + .06 * np.sin((ax + z) * 5200)))
-kerah_ = halus_(.088, .092, y) * (z < .055); c_ = c_ * (1 - kerah_) + kerah_ * (.105 + .012 * serat)
-sol = 1 - halus_(.0205, .0220, y); garis_ = np.exp(-((y - .0245) / .0011) ** 2); alur = (np.abs(np.mod(z * 95 + 1.6 * np.abs(ax) * 40, 1) - .5) < .16) * (ny < -.5); c_ = c_ * (1 - sol) + sol * (.095 + .015 * serat * .5 - .05 * alur); c_ = c_ * (1 - .5 * garis_)
-c_ = np.clip(c_ * (.86 + .14 * halus_(.02, .06, y)), .02, 1); _, tdk = nd.distance_transform_edt(~ads, return_indices=True); c_ = c_[tdk[0], tdk[1]]
-Image.fromarray((np.clip(np.dstack([c_, c_, c_]), 0, 1) ** (1 / 2.2) * 255).astype("u1")).save(T_ + "sepatu.jpg", quality=93); 
+# gambar sepatu dibuat tools/bikin_sepatu.py
 # mata: iris cokelat tua (aslinya merah), bagian bawahnya lebih terang seperti cahaya yang masuk lewat kornea, dan bayangan kelopak di atas
 e_ = np.asarray(gambar("eyes_brown.png", "RGB", 1024), "f") / 255; yy, xx = np.mgrid[:1024, :1024] / 1024
 for cx, cy in ((.7083, .298), (.2917, .709)):

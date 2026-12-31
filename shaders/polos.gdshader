@@ -1,14 +1,10 @@
 shader_type spatial;
-// Mata, gigi, dan sepatu bertekstur. Bagian putih sepatu diwarnai; bagian gelap (sol, jaring) tetap gelap.
+// Mata dan gigi bertekstur.
 render_mode specular_schlick_ggx;
 #include "res://shaders/warna.gdshaderinc"
-#include "res://shaders/kain.gdshaderinc"
 
 uniform sampler2D gambar : source_color, filter_linear_mipmap;
-uniform vec3 warna : source_color = vec3(1.0);
-uniform vec3 aksen : source_color = vec3(1.0);
-uniform int pola = 0;           // sepatu: 0 polos, 1 dua warna, 2 gradasi, 3 belang
-uniform int jenis = 0;          // 0 mata, 1 gigi, 2 sepatu, 3 gigi, gusi, dan lidah kepala baru, 4 mata berdampingan (kiri di separuh kiri gambar)
+uniform int jenis = 0;          // 0 mata, 1 gigi, 3 gigi, gusi, dan lidah kepala baru, 4 mata berdampingan (kiri di separuh kiri gambar)
 
 void fragment() {
 	vec3 c = lurus4(texture(gambar, UV)).rgb;
@@ -40,16 +36,9 @@ void fragment() {
 		NORMAL = normalize(NORMAL + (TANGENT * dari.x - BINORMAL * dari.y) * 2.2 * iris);
 		vec3 r = reflect(-VIEW, NORMAL);
 		EMISSION = vec3(0.85, 0.90, 1.0) * (0.8 * smoothstep(0.955, 0.985, dot(r, normalize(vec3(0.34, 0.34, 0.87)))) + 0.025 * smoothstep(0.0, 0.8, r.y));
-	} else if (jenis == 1) {
+	} else {
 		ALBEDO = c * 0.8;
 		ROUGHNESS = 0.25;
-	} else {
-		float t = dot(c, vec3(0.3, 0.6, 0.1));
-		ALBEDO = mix(vec3(t) * 1.1, pola_sepatu(lurus(warna), lurus(aksen), pola, UV) * clamp(t * 1.75, 0.0, 1.15), smoothstep(0.12, 0.3, t));
-		ROUGHNESS = 0.42;
-		SPECULAR = 0.45;
-		AO = COLOR.r;
-		AO_LIGHT_AFFECT = 0.4;
 	}
 	ALBEDO = balik(ALBEDO);
 	EMISSION = balik(EMISSION);

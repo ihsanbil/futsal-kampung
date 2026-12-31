@@ -23,7 +23,9 @@ var jenis := "sepatu"
 var pilih := 0
 var _tempat := Vector3.ZERO
 var _luar := Vector3.BACK
-var _rak := []                # tombol isi rak
+var _rak := []                # tombol isi rak; nomor barangnya di _isi
+var _isi := []
+var _bentuk := []             # sepatu: satu tombol tiap bentuk di atas raknya
 var _bab := []                # tombol jenis barang
 var _tombol := []             # [kapsul, perintah]
 var _putar := 0.0             # geseran jari, radian
@@ -117,12 +119,13 @@ func _coba() -> void:
 
 func _susun() -> void:
 	var fokus := ""
-	for b in _rak + _bab + _tombol.map(func(x: Array) -> Button: return x[0]):
+	for b in _rak + _bentuk + _bab + _tombol.map(func(x: Array) -> Button: return x[0]):
 		if b.has_focus():
 			fokus = String(b.name)
 		remove_child(b)
 		b.queue_free()
 	_rak = []
+	_bentuk = []
 	_bab = []
 	_tombol = []
 	var s := skala()
@@ -148,16 +151,30 @@ func _susun() -> void:
 		_kapsul("Jadikan seragam tim", "teman", "", "tim")
 	_kapsul("Selesai", "kembali", "", "tutup")
 	var sisi := (lb - 8.0 * s * (KOLOM - 1)) / KOLOM
-	var n: int = Toko.BARANG[jenis].size()
 	var y0 := 112.0 * s
+	_isi = Toko.sebentuk(pilih) if jenis == "sepatu" else range(Toko.BARANG[jenis].size())
+	if jenis == "sepatu":      # pilih bentuknya dulu, lalu warnanya di rak
+		var kecil := (lb - 7.0 * s * 4) / 5.0
+		var tb2 := minf(kecil, (size.y - y0 - (84.0 + 60.0 * _tombol.size()) * s - sisi) * 0.5 - 14.0 * s)
+		var w := Toko.wakil_bentuk()
+		for i in w.size():
+			var b := Bentuk.new()
+			b.name = "bentuk%d" % i
+			b.induk = self
+			b.kini = w[i] in _isi
+			b.gambar = Barang.new("sepatu/%d" % (pilih if b.kini else w[i]))
+			_pasang(b, Vector2(x + (kecil + 7.0 * s) * (i % 5), y0 + (tb2 + 7.0 * s) * (i / 5)), Vector2(kecil, tb2), _pilih.bind(w[i]))
+			_bentuk.append(b)
+		y0 += (tb2 + 7.0 * s) * 2.0 + 10.0 * s
+	var n := _isi.size()
 	var tinggi := minf(sisi, (size.y - y0 - (84.0 + 60.0 * _tombol.size()) * s) / ceili(n / float(KOLOM)) - 8.0 * s)
 	for i in n:
 		var b := Petak.new()
 		b.name = "rak%d" % i
 		b.induk = self
-		b.id = "%s/%d" % [jenis, i]
-		b.kini = i == pilih
-		_pasang(b, Vector2(x + (sisi + 8.0 * s) * (i % KOLOM), y0 + (tinggi + 8.0 * s) * (i / KOLOM)), Vector2(sisi, tinggi), _pilih.bind(i))
+		b.id = "%s/%d" % [jenis, _isi[i]]
+		b.kini = _isi[i] == pilih
+		_pasang(b, Vector2(x + (sisi + 8.0 * s) * (i % KOLOM), y0 + (tinggi + 8.0 * s) * (i / KOLOM)), Vector2(sisi, tinggi), _pilih.bind(_isi[i]))
 		_rak.append(b)
 	var y := size.y - 34.0 * s - 60.0 * s * _tombol.size()
 	for i in _tombol.size():
@@ -165,7 +182,7 @@ func _susun() -> void:
 		_tombol[i][0].position = Vector2(x, y + 60.0 * s * i)
 	if Pad.aktif or Pad.papan:
 		var f := get_node_or_null(fokus) if fokus != "" else null
-		(f if f != null else _rak[pilih]).grab_focus()
+		(f if f != null else _rak[maxi(0, _isi.find(pilih))]).grab_focus()
 	queue_redraw()
 
 func _pasang(b: Button, p: Vector2, u: Vector2, perintah: Callable) -> void:
@@ -312,6 +329,27 @@ class Laci extends Button:
 		if has_focus() and (Pad.aktif or Pad.papan):
 			draw_circle(c, r + 4.0 * s, Obrolan.EMAS, false, 2.6 * s, true)
 		Ikon.draw(self, ikon, c, r * 1.12, Obrolan.ARANG if kini else Obrolan.KRIM)
+
+## Satu bentuk sepatu di atas rak.
+class Bentuk extends Button:
+	var induk
+	var gambar: Control
+	var kini := false
+	func _ready() -> void:
+		gambar.position = size * 0.06
+		gambar.size = size * 0.88
+		add_child(gambar)
+	func _draw() -> void:
+		var s: float = induk.skala()
+		var sorot := has_focus() and (Pad.aktif or Pad.papan)
+		var sb := StyleBoxFlat.new()
+		sb.set_corner_radius_all(int(10 * s))
+		sb.anti_aliasing_size = 1.2
+		sb.bg_color = Color(Obrolan.KRIM, 0.94) if kini else Color(0.13, 0.16, 0.21, 0.62)
+		if sorot:
+			sb.border_color = Obrolan.EMAS
+			sb.set_border_width_all(maxi(2, int(2.4 * s)))
+		draw_style_box(sb, Rect2(Vector2.ZERO, size))
 
 ## Satu barang di rak: gambarnya, dan harganya atau tanda sudah punya.
 class Petak extends Button:

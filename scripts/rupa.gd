@@ -26,7 +26,9 @@ const T_ALIS := preload("res://assets/pemain/alis.png")
 const T_PORI := preload("res://assets/pemain/kulit_n.png")
 const T_MATA := preload("res://assets/pemain/mata.jpg")
 const T_GIGI := preload("res://assets/pemain/gigi.jpg")
-const T_SEPATU := preload("res://assets/pemain/sepatu.jpg")
+const T_SEPATU := preload("res://assets/pemain/sepatu_isi.png")
+const SEPATU := preload("res://shaders/sepatu.gdshader")
+const SEPATU_3D := preload("res://assets/sepatu.glb")
 const T_BULU := preload("res://assets/pemain/bulu.png")
 const T_RAMBUT := {"short01": preload("res://assets/pemain/rambut_short01.png"), "short02": preload("res://assets/pemain/rambut_short02.png"),
 	"short03": preload("res://assets/pemain/rambut_short03.png"), "short04": preload("res://assets/pemain/rambut_short04.png"), "afro01": preload("res://assets/pemain/rambut_afro01.png"),
@@ -40,8 +42,14 @@ const RAMBUT_WARNA := [Color("14110f"), Color("261810"), Color("3d2414"), Color(
 const KULIT_NADA := [0.2, 0.32, 0.45, 0.58, 0.68, 0.8, 0.92, 1.0]
 const WARNA_SEPATU := [Color("f4f4f4"), Color("ff7a00"), Color("22c0d6"), Color("ffd21f"), Color("e83e8c"),      # lima pertama bawaan
 	Color("20222a"), Color("c8102e"), Color("1f5fd1"), Color("2fb457"), Color("7b2fd0"), Color("b8f02c"), Color("c9a24a"),
-	Color("00f5c8"), Color("ff2d95"), Color("c4ccd8"), Color("ff3a10")]      # empat terakhir dari toko
+	Color("00f5c8"), Color("ff2d95"), Color("c4ccd8"), Color("ff3a10"),      # mulai yang ini terbuka sesudah membeli sepatunya di toko
+	Color("e6d8bc"), Color("6b4526"), Color("1b2b54"), Color("6e1423")]
 const POLA_SEPATU := ["Polos", "Dua warna", "Gradasi", "Belang", "Petir", "Sisik", "Karbon", "Cipratan", "Kawung"]      # empat pertama bebas dipilih, sisanya milik sepatu di toko
+## Bentuk di assets/sepatu.glb (tools/bikin_sepatu.py), berurutan.
+const BENTUK_SEPATU := ["Klasik", "Rajut", "Kilat", "Kanvas", "Kanvas tinggi", "Lari", "Basket", "Selop", "Kawung", "Skate"]
+const SOL_SEPATU := ["Putih", "Hitam", "Karet", "Warna kedua"]
+const SOL_BAWAAN := [2, 0, 1, 0, 0, 0, 0, 0, 1, 2]
+const SEPATU_LAGA := [0, 2, 8, 1, 2, 0, 8, 2]      # bentuk pemain yang belum memilih, menurut benihnya
 # benih -> [bentuk wajah, kadarnya] ; yang pertama wajah bawaan
 const WAJAH := [["mata", 0.15, "tebal", 0.3], ["wajah1", 0.9, "mata", 0.3, "bibir", 0.5, "tebal", 0.5, "kx", 1.03], ["wajah2", 1.0, "mata", -0.38, "sudut", 0.7, "lipat", -0.9, "kx", 1.05, "ky", 0.97],
 	["wajah3", 1.0, "lipat", 0.9, "mata", 0.1, "tebal", 0.8, "ky", 1.04], ["wajah4", 1.0, "telinga", 0.9, "sudut", -0.6, "kx", 0.97], ["wajah1", 0.5, "wajah4", 0.6, "mata", 0.45, "panjang", -0.7, "rahang", -0.5],
@@ -256,7 +264,7 @@ static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
 		gaya = RAMBUT_PILIHAN[int(tampil["rambut"]) % RAMBUT_PILIHAN.size()]
 	if int(tampil.get("bandana", 0)) > 0 or int(tampil.get("topi", 0)) > 0:
 		gaya = ""          # bandana dan topi dipasang rapat di kepala cepak
-	_pasang_alat(root, tampil)
+	_pasang_alat(root, tampil, benih, w.get("Ringan", false))
 	var kb := kepala_baru()
 	if not kb.is_empty():
 		(root.find_child("Kepala", true, false) as MeshInstance3D).mesh = kb["Kepala"]
@@ -265,10 +273,9 @@ static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
 		if mt != null:      # bola matanya sudah menyatu di kepala
 			mt.free()
 	var ws := int(tampil.get("sepatu", -1))
-	var ws2 := int(tampil.get("sepatu2", -1))
+	var cs := ciri_sepatu(tampil, benih)
 	var sepatu: Color = WARNA_SEPATU[(benih * 3 + 1) % 5 if ws < 0 else ws % WARNA_SEPATU.size()]
-	var sepatu2: Color = aksen if ws2 < 0 else WARNA_SEPATU[ws2 % WARNA_SEPATU.size()]
-	var pola := int(tampil.get("pola", 0))
+	var sepatu2: Color = aksen if cs["warna2"] < 0 else WARNA_SEPATU[cs["warna2"] % WARNA_SEPATU.size()]
 	var kilap := float(w.get("Kilap", 0))
 	var wr := int(tampil.get("warna_rambut", -1))
 	var warna_rambut: Color = WARNA_RAMBUT[(benih * 2) % WARNA_RAMBUT.size()] if wr < 0 else RAMBUT_WARNA[wr % RAMBUT_WARNA.size()]
@@ -303,7 +310,7 @@ static func dandani(root: Node, w: Dictionary, benih := 0) -> void:
 					else:
 						out = _bahan("kulit%.2f%s%s%.1f" % [nada, bulu, warna_rambut.to_html(), alis], KULIT, {"alis": T_ALIS, "tebal": alis, "jambang": T_JAMBANG, "bulu": Vector3(bulu) / 9.0, "warna_bulu": warna_rambut, "terang": T_KULIT_A, "gelap": T_KULIT_B, "pori": T_PORI, "nada": nada, "rona": Color(1.0, 0.94, 0.86)})
 				"Sepatu":
-					out = _bahan("sepatu%s%s%d" % [sepatu.to_html(), sepatu2.to_html(), pola], POLOS, {"gambar": T_SEPATU, "warna": sepatu, "aksen": sepatu2, "pola": pola, "jenis": 2})
+					out = bahan_sepatu(sepatu, sepatu2, cs["pola"], cs["sol"])
 				"Lutut":
 					out = kain(HITAM, Color("3b3f4d"), 3, 1)
 				"Sarung":
@@ -364,13 +371,25 @@ static func _toko(j: String) -> Array:
 static func jambang_asal(benih: int) -> int:
 	return [0, 0, 3, 0, 1, 0, 6, 0, 0, 2, 0, 5, 0][(benih * 7 + 3) % 13]
 
+## Isi "tampil" yang menyangkut sepatu. "pola" menyimpan bentuk * 9 + corak (bentuk 0: menurut benih), "sepatu2" menyimpan sol * 20 + warna kedua;
+## keduanya tetap di bawah 100 karena Mabar mengirimnya satu bita, dan simpanan lama tetap terbaca.
+static func ciri_sepatu(t: Dictionary, benih := 0) -> Dictionary:
+	var p := maxi(0, int(t.get("pola", 0)))
+	var d := int(t.get("sepatu2", -1))
+	var bentuk: int = SEPATU_LAGA[absi(benih * 5 + 3) % SEPATU_LAGA.size()] if p < 9 else mini(p / 9 - 1, BENTUK_SEPATU.size() - 1)
+	return {"bentuk": bentuk, "pilih": mini(p / 9, BENTUK_SEPATU.size()), "pola": p % 9, "sol": SOL_BAWAAN[bentuk] if d < 0 else mini(d / 20, 3), "warna2": -1 if d < 0 else d % 20}
+
+static func bahan_sepatu(warna: Color, aksen: Color, pola: int, sol: int) -> ShaderMaterial:
+	var lekuk := Settings.grafis >= 1
+	return _bahan("sepatu%s%s%d %d %s" % [warna.to_html(), aksen.to_html(), pola, sol, lekuk], SEPATU, {"isi": T_SEPATU, "lekuk": load("res://assets/pemain/sepatu_lekuk.png") if lekuk else null, "ada_lekuk": float(lekuk), "warna": warna, "aksen": aksen, "pola": pola, "sol": sol})
+
 ## Ganti bentuk badan dan pasang perlengkapan; semuanya memakai kerangka dan bobot tulang yang sama dengan badan.
-static func _pasang_alat(root: Node, t: Dictionary) -> void:
+static func _pasang_alat(root: Node, t: Dictionary, benih := 0, ringan := false) -> void:
 	if _alat.is_empty():
-		var a := ALAT_3D.instantiate()
-		for mi in a.find_children("*", "MeshInstance3D", true, false):
-			_alat[String(mi.name)] = (mi as MeshInstance3D).mesh
-		a.free()
+		for a: Node in [ALAT_3D.instantiate(), SEPATU_3D.instantiate()]:
+			for mi in a.find_children("*", "MeshInstance3D", true, false):
+				_alat[String(mi.name)] = (mi as MeshInstance3D).mesh
+			a.free()
 	var badan := root.find_child("Badan", true, false) as MeshInstance3D
 	var kaus := root.find_child("Kaus", true, false) as MeshInstance3D
 	var sepatu := root.find_child("Sepatu", true, false) as MeshInstance3D
@@ -383,6 +402,8 @@ static func _pasang_alat(root: Node, t: Dictionary) -> void:
 	var kaki := int(t.get("kaki", 0))
 	kaus.visible = kaki == 0
 	sepatu.visible = kaki <= 1
+	sepatu.mesh = _alat["Sepatu%d%s" % [ciri_sepatu(t, benih)["bentuk"], "" if Settings.grafis >= 2 and not ringan else "_sedang"]]
+	sepatu.set_meta("bentuk", ciri_sepatu(t, benih)["bentuk"])
 	var pakai := []
 	if kaki > 0:
 		pakai.append("Betis" + u)
@@ -493,6 +514,8 @@ func _siapkan(root: Node, benih: int, tampil := {}) -> void:
 			n = "KepalaGempal" if badan == 1 and int(tampil.get("muka", -1)) < 0 else "Kepala%d" % w
 		elif n in ["Badan", "Kaus"]:
 			n += u
+		elif n == "Sepatu":
+			n = "Sepatu%d" % int(c.get_meta("bentuk", 0))
 		_nama_bagian.append(n)
 	# ayunan kain dan rambut berbeda tiap pemain, jadi bahannya tidak dipakai bersama. Bukan "instance uniform": OpenGL hanya
 	# menyediakannya untuk 16 benda, sisanya membaca memori acak dan rambut melar ke mana-mana.
@@ -741,7 +764,7 @@ func _gabung() -> MeshInstance3D:
 		var w := Color.WHITE
 		var a := Color.WHITE
 		var c := Vector4.ZERO
-		if b == null or b.shader not in [KAIN, KULIT, POLOS, MUKA]:      # kain polos warga: celana, rok, kerudung
+		if b == null or b.shader not in [KAIN, KULIT, POLOS, MUKA, SEPATU]:      # kain polos warga: celana, rok, kerudung
 			w = q.albedo_color if b == null else b.get_shader_parameter("warna")
 			c = Vector4(4, 0, 0, 0)
 		elif b.shader == KAIN:
@@ -753,10 +776,10 @@ func _gabung() -> MeshInstance3D:
 			a = b.get_shader_parameter("warna_bulu")
 			var bl: Vector3 = b.get_shader_parameter("bulu") * 9.0
 			c = Vector4(5 if b.shader == MUKA else 0, roundf(bl.x) * 100.0 + roundf(bl.y) * 10.0 + roundf(bl.z), b.get_shader_parameter("tebal"), b.get_shader_parameter("nada"))
-		elif int(b.get_shader_parameter("jenis")) == 2:
+		elif b.shader == SEPATU:
 			w = b.get_shader_parameter("warna")
 			a = b.get_shader_parameter("aksen")
-			c = Vector4(2, b.get_shader_parameter("pola"), 0, 0)
+			c = Vector4(2, b.get_shader_parameter("pola"), b.get_shader_parameter("sol"), 0)
 		else:
 			c = Vector4(3, 0, 0, 0)
 		warna.append(w)

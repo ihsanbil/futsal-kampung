@@ -2,6 +2,7 @@ extends Node3D
 ## Sepeda kampung yang bisa dinaiki. Ruang modelnya: x depan, y atas, z kanan.
 ## Selama dinaiki ia menempel di badan penunggangnya; begitu turun ia berdiri di tempat dengan standar.
 
+const Medan = preload("res://scripts/medan.gd")
 const Lapangan = preload("res://scripts/field.gd")
 const Desa = preload("res://scripts/desa.gd")
 const Naik = preload("res://scripts/naik.gd")
@@ -71,6 +72,15 @@ static func _isi(w: Color) -> Array:
 	return _bentuk[kunci]
 
 ## Sepeda gunung: Asia 3D Assets, Pandhu Wibowo (CC BY 4.0), lewat tools/aset_asia.py. Pedalnya tetap rata.
+## Yang diparkir berdiri di atas lantainya, bukan tenggelam di trotoar atau semen gang.
+func _enter_tree() -> void:
+	_di_lantai.call_deferred()
+
+func _di_lantai() -> void:
+	if orang == null and is_inside_tree() and absf(global_position.y) < 0.01:
+		global_position.y = Medan.alas(global_position.x, global_position.z)
+		reset_physics_interpolation()
+
 func siap_gunung() -> void:
 	gunung = true
 	warna = Color("b3161c")
@@ -235,13 +245,13 @@ func turuni() -> void:
 	miring = 0.0
 	laju = 0.0
 	_gerak_bagian()
-	global_transform = Transform3D(Basis(Vector3.UP, atan2(-maju.z, maju.x)) * Basis(Vector3.RIGHT, -0.12), Vector3(ada.origin.x, 0, ada.origin.z))
+	global_transform = Transform3D(Basis(Vector3.UP, atan2(-maju.z, maju.x)) * Basis(Vector3.RIGHT, -0.12), Vector3(ada.origin.x, Medan.alas(ada.origin.x, ada.origin.z), ada.origin.z))
 	reset_physics_interpolation()
 	p.taruh(p.global_position + p.kiri() * 0.62, maju)
 
 func _letak() -> void:
 	orang.model.rotation = Vector3(0, PI, miring)
-	transform = Transform3D(Basis.from_euler(Vector3(0, PI, miring)) * Basis(Vector3.UP, -PI * 0.5), Vector3.ZERO)
+	transform = Transform3D(Basis.from_euler(Vector3(0, PI, miring)) * Basis(Vector3.UP, -PI * 0.5), Vector3(0, orang.alas, 0))
 
 # ------------------------------------------------------------------ jalan
 const SIFAT := {"santai": SANTAI, "ngebut": NGEBUT, "tarikan": 3.4, "belok": 8.5, "lihat": 0.35, "moncong": 0.92}

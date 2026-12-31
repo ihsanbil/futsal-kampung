@@ -11,10 +11,17 @@ const BARANG := {
 	"bola": [["Klasik", 0], ["Merah Putih", 350], ["Neon", 500], ["Api", 700], ["Emas", 1200], ["Batik", 600], ["Galaksi", 900], ["Daun", 400], ["Karbon", 800], ["Es", 600], ["Panda", 700]],
 	"jejak": [["Biru", 0], ["Api", 300], ["Hijau", 300], ["Emas", 500], ["Merah Putih", 400], ["Pelangi", 900]],
 	"gol": [["Kertas", 0], ["Semburan api", 500], ["Merah Putih", 400], ["Hujan emas", 900]],
-	# [nama, harga, warna, warna kedua, corak]: nomor di rupa.gd WARNA_SEPATU dan POLA_SEPATU
-	"sepatu": [["Toska neon", 350, 12, -1, 0], ["Pink neon", 350, 13, -1, 0], ["Perak", 500, 14, -1, 0], ["Lava", 600, 15, -1, 0],
-		["Gang Klasik", 250, 0, 6, 1], ["Daun Muda", 400, 8, 10, 4], ["Petir Merah", 450, 6, 11, 4], ["Karbon", 500, 5, 14, 6],
-		["Sisik Biru", 500, 7, 12, 5], ["Senja", 550, 9, 15, 2], ["Cipratan Cat", 650, 0, 13, 7], ["Kawung Emas", 800, 5, 11, 8]],
+	# [nama, harga, warna, warna kedua, corak, bentuk mulai 1, sol]: nomor di rupa.gd WARNA_SEPATU, POLA_SEPATU, BENTUK_SEPATU, SOL_SEPATU. Tiap bentuk empat warna.
+	"sepatu": [["Kilat Toska", 350, 12, 5, 0, 3, 1], ["Rajut Pink", 350, 13, 5, 0, 2, 0], ["Lari Perak", 500, 14, 1, 0, 6, 0], ["Kilat Lava", 600, 15, 5, 2, 3, 1],
+		["Klasik Putih Merah", 150, 0, 6, 0, 1, 2], ["Klasik Hitam Putih", 150, 5, 0, 0, 1, 2], ["Klasik Biru Kuning", 220, 7, 3, 0, 1, 2], ["Klasik Marun Emas", 450, 19, 11, 0, 1, 2],
+		["Rajut Hitam Limau", 400, 5, 10, 0, 2, 1], ["Rajut Ungu Toska", 450, 9, 12, 2, 2, 0], ["Rajut Merah Putih", 450, 6, 0, 0, 2, 0], ["Kilat Limau", 400, 10, 5, 0, 3, 1],
+		["Kilat Petir", 550, 6, 3, 4, 3, 1], ["Kanvas Hitam", 120, 5, 6, 0, 4, 0], ["Kanvas Merah", 120, 6, 0, 0, 4, 0], ["Kanvas Krem", 150, 16, 17, 0, 4, 2],
+		["Kanvas Hijau", 150, 8, 16, 0, 4, 0], ["Kanvas Tinggi Hitam", 180, 5, 6, 0, 5, 0], ["Kanvas Tinggi Merah", 180, 6, 5, 0, 5, 0], ["Kanvas Tinggi Biru", 200, 18, 16, 0, 5, 0],
+		["Kanvas Tinggi Kuning", 200, 3, 5, 0, 5, 0], ["Lari Biru Tua", 300, 18, 16, 0, 6, 0], ["Lari Pink", 320, 4, 0, 0, 6, 0], ["Lari Hijau", 320, 8, 3, 0, 6, 0],
+		["Basket Putih Biru", 400, 0, 7, 0, 7, 3], ["Basket Merah Hitam", 400, 6, 5, 0, 7, 0], ["Basket Ungu Kuning", 450, 9, 3, 0, 7, 3], ["Basket Hitam Emas", 750, 5, 11, 0, 7, 3],
+		["Selop Hitam", 100, 5, 0, 0, 8, 0], ["Selop Hijau", 120, 8, 16, 0, 8, 2], ["Selop Kawung", 350, 17, 16, 8, 8, 2], ["Selop Sisik", 320, 7, 12, 5, 8, 0],
+		["Kawung Kuning", 250, 3, 5, 0, 9, 1], ["Kawung Putih Hijau", 250, 0, 8, 0, 9, 2], ["Kawung Karbon", 550, 5, 14, 6, 9, 1], ["Kawung Cat", 600, 0, 13, 7, 9, 0],
+		["Skate Cokelat", 250, 17, 16, 0, 10, 2], ["Skate Hitam", 250, 5, 0, 0, 10, 0], ["Skate Biru Tua", 280, 18, 3, 0, 10, 2], ["Skate Marun", 280, 19, 16, 0, 10, 0]],
 	# [nama, harga, kaus, corak kedua, celana, kaus kaki, motif, mengilap]: motif menurut data.gd MOTIF_NAMA
 	"baju": [["Baju cerita", 0], ["Merah Putih", 250, "c8102e", "ffffff", "ffffff", "c8102e", 4], ["Garis Halus", 300, "0f3d2e", "e9e4d6", "0f3d2e", "e9e4d6", 15],
 		["Kuning Jalak", 300, "ffc21a", "16181d", "16181d", "ffc21a", 2], ["Catur", 350, "f4f4f4", "16181d", "16181d", "f4f4f4", 12], ["Kilat Toska", 350, "0d8f94", "f4f4f4", "0a5b60", "0d8f94", 9],
@@ -140,7 +147,7 @@ static func terpasang(id: String) -> bool:
 	var n := nomor(id) + int(j in ["sepatu", "alat"])
 	if j in DI_BADAN and n > 0 and pakai("ganti") != 1:
 		return false      # sedang memakai baju cerita; yang dari toko tersimpan di tas
-	if j == "sepatu" and not (Data.tim["pemain"] as Array).all(func(p: Dictionary) -> bool: return p.get("tampil", {}).get("sepatu") == BARANG["sepatu"][nomor(id)][2]):
+	if j == "sepatu" and not (Data.tim["pemain"] as Array).all(func(p: Dictionary) -> bool: return _bersepatu(p.get("tampil", {}), nomor(id))):
 		return false      # sudah diganti lagi di Ubah penampilan
 	return pakai(_kunci(id)) == n
 
@@ -159,7 +166,26 @@ static func copot(id: String) -> void:
 
 static func _tampil_sepatu(n: int) -> Dictionary:
 	var s: Array = BARANG["sepatu"][n]
-	return {"kaki": 0, "sepatu": s[2], "sepatu2": s[3], "pola": s[4]}
+	return {"kaki": 0, "sepatu": s[2], "sepatu2": s[6] * 20 + s[3], "pola": s[5] * 9 + s[4]}
+
+static func _bersepatu(t: Dictionary, n: int) -> bool:
+	var s := _tampil_sepatu(n)
+	return s.keys().all(func(k: String) -> bool: return k == "kaki" or int(t.get(k, -9)) == s[k])
+
+## Nomor barang sepatu yang bentuknya sama dengan barang ke-n, dan satu wakil tiap bentuk untuk baris pilihan di atas rak.
+static func sebentuk(n: int) -> Array:
+	return range(BARANG["sepatu"].size()).filter(func(i: int) -> bool: return BARANG["sepatu"][i][5] == BARANG["sepatu"][n][5])
+
+static func wakil_bentuk() -> Array:
+	return range(1, 11).map(func(b: int) -> int: return range(BARANG["sepatu"].size()).filter(func(i: int) -> bool: return BARANG["sepatu"][i][5] == b)[0])
+
+const BENTUK_GRATIS := [0, 1, 2, 3, 4, 9]      # menurut benih, Klasik, Rajut, Kilat, Kanvas, Kawung
+
+static func bentuk_terbuka(b: int) -> bool:
+	return b in BENTUK_GRATIS or range(BARANG["sepatu"].size()).any(func(i: int) -> bool: return BARANG["sepatu"][i][5] == b and punya("sepatu/%d" % i))
+
+static func warna_terbuka(w: int) -> bool:
+	return w < SEPATU_AWAL or range(BARANG["sepatu"].size()).any(func(i: int) -> bool: return w in BARANG["sepatu"][i].slice(2, 4) and punya("sepatu/%d" % i))
 
 ## Ada yang bisa dipakai selain baju cerita.
 static func punya_baju() -> bool:

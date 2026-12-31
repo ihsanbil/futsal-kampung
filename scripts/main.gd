@@ -169,6 +169,8 @@ func _ready() -> void:
 	_cek_update()
 	if Jaga.pesan != "":
 		toast(Jaga.pesan)
+	if OS.has_environment("UJI_BUKA"):      # hanya dari tools/ios/tiruan.sh
+		load("res://scripts/uji_buka.gd").jalan(self)
 
 ## Tombol kembali Android: jeda saat main, kembali ke beranda di layar lain, keluar dari beranda.
 func _notification(what: int) -> void:

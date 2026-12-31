@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Layar pembuka: bahan game dimuat satu per satu supaya bilahnya sesuai kemajuan yang sebenarnya, lalu menu muncul.
 
+const Poni = preload("res://scripts/poni.gd")
 const UI = preload("res://scripts/ui.gd")
 const GAMBAR := preload("res://assets/menu/muat.jpg")
 const LOGO_HAQ := preload("res://assets/menu/haq.svg")
@@ -31,10 +32,11 @@ class Papan extends Control:
 		draw_texture_rect(GAMBAR, r, false)
 		# logo studio di kiri bawah dan penanda mesin di kanan bawah, di atas tulisan kaki
 		var skala := clampf(s.y / 800.0, 0.6, 1.4)
+		var tepi := Vector2(28, 28) + Poni.tepi(s)
 		var haq := Vector2(300.0, 300.0 * LOGO_HAQ.get_size().y / LOGO_HAQ.get_size().x) * skala
-		draw_texture_rect(LOGO_HAQ, Rect2(Vector2(28, s.y - 44.0 - haq.y), haq), false)
+		draw_texture_rect(LOGO_HAQ, Rect2(Vector2(tepi.x, s.y - 44.0 - haq.y), haq), false)
 		var godot := Vector2(190.0, 190.0 * LOGO_GODOT.get_size().y / LOGO_GODOT.get_size().x) * skala
-		draw_texture_rect(LOGO_GODOT, Rect2(Vector2(s.x - 28.0 - godot.x, s.y - 44.0 - godot.y), godot), false)
+		draw_texture_rect(LOGO_GODOT, Rect2(Vector2(s.x - tepi.y - godot.x, s.y - 44.0 - godot.y), godot), false)
 		var p := Rect2((s.x - 560.0) * 0.5, s.y - 120.0, 560, 76)
 		var kotak := StyleBoxFlat.new()
 		kotak.bg_color = Color(0.13, 0.19, 0.26, 0.62)
@@ -81,9 +83,9 @@ class Papan extends Control:
 					var u := fposmod(t * 1.7 + i * 0.37, 1.0)
 					draw_circle(uj + Vector2(-6.0 + 20.0 * u, sin(i * 2.4) * 20.0 * u), 2.2 * (1.0 - u), Color(1.0, 0.8, 0.45, 1.0 - u), true, -1.0, true)
 		var fk := UI.badan(600)
-		draw_string(fk, Vector2(28, s.y - 16), "Versi %s" % ProjectSettings.get_setting("application/config/version", ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(UI.KAIN, 0.75))
+		draw_string(fk, Vector2(tepi.x, s.y - 16), "Versi %s" % ProjectSettings.get_setting("application/config/version", ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(UI.KAIN, 0.75))
 		draw_string(fk, Vector2(0, s.y - 16), "Dibuat oleh Bilhaqtech", HORIZONTAL_ALIGNMENT_CENTER, s.x, 16, Color(UI.KAIN, 0.75))
-		draw_string(fk, Vector2(0, s.y - 16), "@haqstudioid", HORIZONTAL_ALIGNMENT_RIGHT, s.x - 28.0, 16, Color(UI.KAIN, 0.75))
+		draw_string(fk, Vector2(0, s.y - 16), "@haqstudioid", HORIZONTAL_ALIGNMENT_RIGHT, s.x - tepi.y, 16, Color(UI.KAIN, 0.75))
 
 func _ready() -> void:
 	_papan = Papan.new()

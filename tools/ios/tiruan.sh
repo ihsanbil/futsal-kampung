@@ -12,10 +12,15 @@ p=[x for x in d if x['name'].endswith('Pro')] or d
 print(p[-1]['udid']); print(p[-1]['name'], file=sys.stderr)")
 xcrun simctl boot "$HP"; xcrun simctl bootstatus "$HP" -b | tail -n 1
 xcrun simctl install "$HP" "$APP"
-xcrun simctl launch --stdout="$PWD/game.log" --stderr="$PWD/galat.log" "$HP" "$ID"
-for t in 10 15 20 30; do
-  sleep "$t"; n=$((n + 1)); xcrun simctl io "$HP" screenshot --mask=black "$F/$n.png" > /dev/null 2>&1
-done
+foto(){ xcrun simctl io "$HP" screenshot --mask=black "$F/$1.png" > /dev/null 2>&1; }
+buka(){ SIMCTL_CHILD_UJI_BUKA=$1 xcrun simctl launch --terminate-running-process --stderr="$PWD/galat-${1:-awal}.log" "$HP" "$ID" > /dev/null; }
+xcrun simctl launch --stderr="$PWD/galat-awal.log" "$HP" "$ID"
+sleep 20; foto 1; sleep 15; foto 2
+buka beranda; sleep 35; foto 3
+buka laga; sleep 50; foto 4; sleep 20; foto 5
+buka jelajah; sleep 60; foto 6; sleep 15; foto 7
 xcrun simctl spawn "$HP" launchctl list | grep -i "$ID" && echo "MASIH JALAN" || echo "SUDAH MATI"
-echo "--- game"; tail -n 60 game.log; echo "--- galat"; tail -n 60 galat.log
+cat "$(xcrun simctl get_app_container "$HP" "$ID" data)/Documents/uji.txt" || true
+xcrun simctl shutdown "$HP"      # supaya GitHub tidak menunggu prosesnya
+for x in galat-*.log; do echo "--- $x"; tail -n 25 "$x"; done
 find ~/Library/Logs/DiagnosticReports -newer proyek.tar.zst -name "*.ips" 2>/dev/null | head -n 2 | while read -r x; do echo "== $x"; head -c 6000 "$x"; done

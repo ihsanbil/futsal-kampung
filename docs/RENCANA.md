@@ -228,6 +228,9 @@ Batasnya: progres PC dan HP terpisah (belum ada akun). Pemasang tanpa sertifikat
 - [x] Rilis 1.1.8 (kode 38), izin pemilik 30 Des 2026
 - [x] Rilis 1.1.9 (kode 39), izin pemilik 30 Des 2026: Jelajah Kampung dan gerakan baru
 - [x] Rilis 1.3.0 (kode 41), izin pemilik 31 Des 2026: karier bebas, kendaraan, Kampung 27, penantang kecamatan, toko komplit
+- [ ] Rilis 1.3.1 (kode 42): isinya selesai di cabang kerja (rinciannya di `PLAN.md`), menunggu izin pemilik
+- [ ] Google Play: berkas AAB, gambar, dan teks toko (`docs/PLAYSTORE.md`)
+- [x] Web: video kreator YouTube, bisa mencari sendiri; versi wajib selalu yang terbaru
 - [x] Rilis 1.2.0 (kode 40), izin pemilik 30 Des 2026: wajah baru dan peta kecamatan asli
 - [ ] Server: `server-online/` sudah di `main`, tinggal dipasang ulang pemilik di Altare, baru 2 lawan 2 online bisa dipakai
 - [ ] Dicoba di HP asli: menu bagikan Android dan lama membuat video. Di sini hanya bisa diuji prosesor tiruan

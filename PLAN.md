@@ -90,12 +90,31 @@ Kenapa di sini: paket gratis Vercel hanya untuk nonkomersial dan meminta donasi 
 
 Data ada di satu Durable Object (SQLite) bernama `utama`, dibuat sendiri saat pertama dipakai. Gudang Blob `futsal27-data` di Vercel kosong dan tidak dipakai.
 Mencoba di komputer sendiri: `cd web && npm install && npm run lokal`, buka `http://localhost:8127/admin`. Tes: `npm test`.
+Versi wajib Online dan Ranked selalu sama dengan rilis terbaru (`WAJIB_TERBARU` di `server/unduhan.js`), tidak ada lagi angka minimum yang diisi. Main Offline tetap bisa.
+Bagian "Dimainkan kreator" (`server/video.js`): pemilik menempel tautan di panel, atau web mencari sendiri tiap 3 jam lewat YouTube Data API sesudah pemilik mengisi kuncinya di panel. Video yang dibuang tidak masuk lagi.
 Teks baru di halaman: beri `data-teks="nama"`, otomatis muncul di panel. Bagian baru: `data-bagian`, daftarkan di `BAGIAN` pada `server/atur.js` dan `admin/panel.js`. Berkas baru di akar `web/` harus didaftar di `.assetsignore`.
 Suara Gilang dibuat dengan akun ElevenLabs gratis (nonkomersial). Pemilik sudah diberi tahu risikonya dan memilih tetap memakainya (24 Des 2026).
 
 ## Audit Android 31 Des 2026 (versi 1.3.0)
 
-Hasil dan urutan perbaikannya di `docs/AUDIT-ANDROID.md`. Belum dikerjakan, menunggu pilihan pemilik. iPhone ditunda dulu.
+Hasil di `docs/AUDIT-ANDROID.md`. Kelima perbaikannya disetujui pemilik ("Gasss") dan jadi 1.3.1 di bawah. iPhone ditunda dulu.
+
+## 1.3.1 (kode 42): di cabang kerja, BELUM dirilis, menunggu izin pemilik
+
+- [x] Pencarian langkah pemain memakai pohon pencari (`scripts/padan.gd`): 83 jadi 23 mikrodetik per bingkai, satu pencarian biasa tiap bingkai
+- [x] HUD dan peta kecil Jelajah hanya menggambar yang berubah
+- [x] Tombol dan tulisan menu dibesarkan, ada batas terkecil huruf (`UI.huruf_min`)
+- [x] Siku kiper saat mendarat (`_luwes_kiper`, `_engsel`, `_di_atas_lantai` di `scripts/raih.gd`): sentakan di atas 20 derajat turun dari 169 jadi 41 dalam 16 laga, jangkauan tangan tetap (`tests/terbang`)
+- [x] Tombol laga memudar saat menutupi pemain, petunjuk tombol di laga pertama
+- [x] Kirim laporan (tipe HP dan fps, atas persetujuan pemain); dibaca di panel, tab "Laporan HP"
+- [x] Cungkilan dari dekat (6 m) tidak lagi kena mistar: hambatan udara ikut dihitung di `match.gd`. Bug ini ada sejak 1.3.0 (`tests/stik`)
+- [ ] Rilis: tunggu izin pemilik
+
+## Google Play (game pertama pemilik di Play Console)
+
+Panduan, isi formulir, dan teks halaman tokonya di `docs/PLAYSTORE.md`, gambarnya di `docs/foto/play/`. Dirakit `.github/workflows/play.yml` jadi AAB.
+Versi pertama tanpa iklan dan tanpa jualan. Konsep penghasilan sesudahnya di `docs/PENGHASILAN.md` (untuk dibahas, belum disetujui).
+Sesudah tayang, isi `PLAY` di `web/server/unduhan.js`. Kunci masuk Play dilakukan pemilik; jangan minta atau mencetak sandi.
 
 ## Audit 29 Des 2026 (versi 1.1.3)
 

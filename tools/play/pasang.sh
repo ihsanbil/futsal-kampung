@@ -21,20 +21,26 @@ foto() { adb exec-out screencap -p > "hasil/$API-$1.png"; }
 hidup() { adb shell pidof $PAKET | tr -d '\r'; }
 # banyaknya warna di layar: hitam atau satu warna berarti belum ada gambar. Prosesor tiruannya lambat, jadi ditunggu sampai 6 menit
 warna() { python3 -c "from PIL import Image; import sys; print(len(set(Image.open(sys.argv[1]).convert('RGB').resize((160, 90)).getdata())))" "hasil/$API-$1.png" 2>/dev/null || echo 0; }
+for i in $(seq 20); do [ -n "$(hidup)" ] && break; sleep 1; done      # prosesnya baru lahir sesudah beberapa detik
 tampil=0; mulai=$SECONDS
 while [ $((SECONDS - mulai)) -lt 360 ] && [ -n "$(hidup)" ]; do
   sleep 15; foto a
   [ "$(warna a)" -gt 400 ] && { tampil=1; echo "PLAY gambar tampil sesudah $((SECONDS - mulai)) detik"; break; }
 done
 [ $tampil = 1 ] || echo "PLAY GAGAL layar tidak menampilkan game ($(warna a) warna)"
-sleep 45; foto b; echo "PLAY warna layar: $(warna b)"
-[ -n "$(hidup)" ] && echo "PLAY hidup" || echo "PLAY GAGAL mati"
-adb shell input tap 1200 540; sleep 15; foto c
-adb shell input keyevent BACK; sleep 12; foto d
-[ -n "$(hidup)" ] && echo "PLAY hidup sesudah tombol kembali" || echo "PLAY tertutup sesudah tombol kembali"
+sleep 20
+# seperti pemain baru: Main offline, buat tim, buat pemain, Belajar main (lapangan dan pemain 3D). Letaknya bagian dari lebar dan tinggi layar
+read -r L P <<< "$(adb shell wm size | tail -1 | tr -d '\r' | sed 's/.*: //; s/x/ /')"; [ "$L" -lt "$P" ] && { X=$P; Y=$L; } || { X=$L; Y=$P; }
+ketuk() { adb shell input tap $((X * $1 / 1000)) $((Y * $2 / 1000)); sleep ${3:-6}; }
+ketuk 255 860 10; foto b
+ketuk 200 312; adb shell input text Uji; sleep 3; ketuk 863 917; ketuk 863 917
+ketuk 200 312; adb shell input text Asep; sleep 3; ketuk 863 917; ketuk 863 917; foto c
+ketuk 863 917 60; foto d; echo "PLAY warna layar laga: $(warna d)"
+selamat=0; [ -n "$(hidup)" ] && { selamat=1; echo "PLAY hidup di laga"; } || echo "PLAY GAGAL mati"
+adb shell input keyevent BACK; sleep 8; foto e
 adb logcat -d > hasil/log.txt
 echo "PLAY --- pesan Godot"; grep -E " godot  *:| Godot  *:" hasil/log.txt | cut -c32-300 | awk '!ada[$0]++' | head -90
-if [ -z "$(hidup)" ]; then      # sebab matinya, berurutan
+if [ $selamat = 0 ]; then      # sebab matinya, berurutan
   echo "PLAY --- yang mematikan"; grep -E "F DEBUG|F libc|ndk_translation|berberis|lowmemorykiller|lmkd|am_proc_died|has died|Fatal signal" hasil/log.txt | cut -c1-200 | head -50
 fi
 D=""
@@ -44,4 +50,4 @@ for f in hasil/$API-*.png; do
   D="$D $(basename "$f" .png)=$(gh api "repos/$GITHUB_REPOSITORY/git/blobs" --input k.json --jq .sha)"
 done
 echo "PLAY foto$D"
-[ -n "$(hidup)" ] && [ $tampil = 1 ]
+[ $selamat = 1 ] && [ $tampil = 1 ]

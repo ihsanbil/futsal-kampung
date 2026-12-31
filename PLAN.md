@@ -93,6 +93,10 @@ Mencoba di komputer sendiri: `cd web && npm install && npm run lokal`, buka `htt
 Teks baru di halaman: beri `data-teks="nama"`, otomatis muncul di panel. Bagian baru: `data-bagian`, daftarkan di `BAGIAN` pada `server/atur.js` dan `admin/panel.js`. Berkas baru di akar `web/` harus didaftar di `.assetsignore`.
 Suara Gilang dibuat dengan akun ElevenLabs gratis (nonkomersial). Pemilik sudah diberi tahu risikonya dan memilih tetap memakainya (24 Des 2026).
 
+## Audit Android 31 Des 2026 (versi 1.3.0)
+
+Hasil dan urutan perbaikannya di `docs/AUDIT-ANDROID.md`. Belum dikerjakan, menunggu pilihan pemilik. iPhone ditunda dulu.
+
 ## Audit 29 Des 2026 (versi 1.1.3)
 
 Dikerjakan 29 Des 2026 atas izin pemilik. Yang di game baru sampai ke pemain lewat rilis berikutnya, yang di server sesudah Altare dipasang ulang.

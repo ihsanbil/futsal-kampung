@@ -16,10 +16,13 @@
     g.src = besar ? `https://i.ytimg.com/vi/${v.id}/maxresdefault.jpg` : biasa;
     return g;
   };
+  const ringkas = new Intl.NumberFormat('id-ID', { notation: 'compact', maximumFractionDigits: 1 });
+  const tonton = (v) => (v.tonton > 0 ? `${ringkas.format(v.tonton)} kali ditonton` : '');
   const keterangan = (v) => {
     $('#k-judul').textContent = v.judul;
     const c = $('#k-channel');
     c.querySelector('span').textContent = v.channel;
+    $('#k-tonton').textContent = tonton(v);
     c.href = v.tautan || `https://www.youtube.com/watch?v=${v.id}`;
   };
   const tandai = () => daftar.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === kini));
@@ -52,7 +55,7 @@
   document.addEventListener('atur', (e) => {
     video = e.detail.atur.kreator ?? [];
     bagian.hidden = !video.length || e.detail.atur.bagian.kreator === false;
-    const isi = JSON.stringify(video);
+    const isi = JSON.stringify(video.map(({ tonton: _, ...v }) => v));   // jumlah penonton yang berubah tidak perlu menggambar ulang
     if (bagian.hidden) { kain.replaceChildren(); tampil = ''; return; }
     if (isi === tampil) return;            // setelan yang sama datang dua kali: video yang sedang diputar jangan terputus
     tampil = isi;
@@ -61,7 +64,7 @@
       const li = document.createElement('li'), b = document.createElement('button'), t = document.createElement('span'), c = document.createElement('small');
       b.dataset.id = v.id;
       t.textContent = v.judul;
-      c.textContent = v.channel;
+      c.textContent = [v.channel, tonton(v)].filter(Boolean).join(', ');
       b.append(gambar(v), t, c);
       b.onclick = () => { putar(v); kain.scrollIntoView({ block: 'nearest', behavior: TENANG ? 'auto' : 'smooth' }); };
       li.append(b);

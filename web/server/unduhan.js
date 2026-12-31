@@ -2,6 +2,7 @@
 // Satu perangkat dihitung sekali. Penandanya kue di perangkat itu; kalau kuenya dihapus atau memakai jendela samaran, dikenali dari alamat internet dan tipe HP-nya.
 // Unduhannya sendiri tidak pernah dihalangi, yang ini hanya menentukan dihitung atau tidak.
 import { createHash, randomBytes } from 'node:crypto';
+import { WAJIB_TERBARU } from './atur.js';
 
 const REPO = 'https://github.com/ihsanbil/futsal-kampung/releases', KUE = '__Host-hp';
 /** Unduhan yang tercatat di GitHub untuk APK 0.7.1 sebelum hitungan ini ada (25 Des 2026). GitHub menghitung permintaan berkas, bukan perangkat, jadi di halaman tertulis "kali diunduh". */
@@ -15,13 +16,12 @@ const PUSAT_DATA = /amazon|aws|google (cloud|llc)|microsoft|digital ?ocean|ovh|h
 export const alamatApk = (versi) => (/^\d+\.\d+\.\d+$/.test(versi ?? '') ? `${REPO}/download/v${versi}/futsal-27-${versi}.apk` : TERBARU);
 /** Versi resmi PC dan Android. Tautan cadangannya di index.html harus sama. */
 export const TEST = '1.3.0';
-/** Versi terendah yang boleh main online. Naikkan hanya kalau versi lama memang harus dikunci:
- * di bawah ini game menampilkan "Wajib update" (permintaan pemilik 30 Des 2026, versi lama banyak bug). */
-export const WAJIB = '1.1.7';
+/** Versi yang SUDAH tayang di Google Play. Isi sesudah lolos tinjauan Google, bukan saat mengunggah. */
+export const PLAY = '';
 export const CATATAN = 'Karier bebas sampai punya klub, kendaraan sendiri, dan penantang di tiap kecamatan.';
 /** Menggantikan pengumuman di panel yang judulnya masih menyebut versi lama. Dibaca juga pemain yang sudah update. */
 export const KABAR_RILIS = { judul: `Versi ${TEST} sudah rilis`,
-  teks: `Karier sekarang bebas: jadi pemain, asisten, pelatih, sampai punya klub sendiri. Bisa beli sepeda dan motor, belanja di toko olahraga yang komplit, dan menantang tim futsal di tiap kecamatan.\n\nVersi di bawah ${WAJIB} wajib update untuk main Online dan Ranked.` };
+  teks: `Karier sekarang bebas: jadi pemain, asisten, pelatih, sampai punya klub sendiri. Bisa beli sepeda dan motor, belanja di toko olahraga yang komplit, dan menantang tim futsal di tiap kecamatan.\n\n${WAJIB_TERBARU}` };
 export const BERKAS_TEST = { windows: `${REPO}/download/v${TEST}/futsal-27-${TEST}-windows.zip`, test: `${REPO}/download/v${TEST}/futsal-27-${TEST}.apk`, iphone: `${REPO}/download/v${TEST}/futsal-27-${TEST}-iphone.ipa` };
 export const versiDari = (alamat) => /\/releases\/tag\/v(\d+\.\d+\.\d+)$/.exec(alamat ?? '')?.[1] ?? '';
 

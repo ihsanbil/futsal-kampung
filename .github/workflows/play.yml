@@ -1,0 +1,125 @@
+name: Bangun Google Play
+
+# Merakit berkas .aab untuk Play Console, memeriksa syaratnya, lalu memasangnya di Android tiruan.
+# Tidak mengunggah ke mana pun: berkasnya diambil dari halaman hasil lalu diunggah sendiri oleh pemilik akun (docs/PLAYSTORE.md).
+on:
+  push:
+    branches: ["claude/**"]
+    paths: [".github/workflows/play.yml", "tools/play/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_TAG: "4.5.1-stable"
+  BUNDLETOOL: /tmp/bundletool.jar
+  BUNDLETOOL_URL: https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+
+jobs:
+  rakit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Lapangkan cakram
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/share/swift; df -h / | tail -1
+      - name: Simpan Godot di cache
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-play-${{ env.GODOT_TAG }}
+      - name: Pasang Godot dan rangka Android
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          mkdir -p ~/godot && cd ~/godot
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_TAG}"
+          curl -fsSL -o godot.zip "${base}/Godot_v${GODOT_TAG}_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip
+          mv Godot_v${GODOT_TAG}_linux.x86_64 godot
+          curl -fsSL -o templates.tpz "${base}/Godot_v${GODOT_TAG}_export_templates.tpz"
+          tpl=~/.local/share/godot/export_templates/${GODOT_TAG/-/.}
+          mkdir -p "$tpl"
+          unzip -q -j templates.tpz templates/version.txt 'templates/android_*' -d "$tpl"
+          rm templates.tpz
+      - name: Atur Android SDK
+        run: |
+          set -e
+          echo "$HOME/godot" >> $GITHUB_PATH
+          mkdir -p ~/.config/godot
+          printf '%s\n' '[gd_resource type="EditorSettings" format=3]' '' '[resource]' \
+            "export/android/android_sdk_path = \"${ANDROID_SDK_ROOT}\"" "export/android/java_sdk_path = \"${JAVA_HOME}\"" \
+            "export/android/debug_keystore = \"${GITHUB_WORKSPACE}/android/debug.keystore\"" \
+            'export/android/debug_keystore_user = "androiddebugkey"' 'export/android/debug_keystore_pass = "android"' \
+            > ~/.config/godot/editor_settings-4.5.tres
+          yes | "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0" > /dev/null 2>&1 || true
+          ls "${ANDROID_SDK_ROOT}/platforms" "${ANDROID_SDK_ROOT}/build-tools"
+          curl -fsSL -o "$BUNDLETOOL" "$BUNDLETOOL_URL"
+      - name: Cek kunci dan buka berkas wajah
+        env:
+          KUNCI_RILIS: ${{ secrets.KUNCI_RILIS }}
+          KUNCI_RILIS_SANDI: ${{ secrets.KUNCI_RILIS_SANDI }}
+        run: android/tandatangan.sh --cek && tools/kepala/kunci.sh buka
+      - name: Impor aset
+        run: |
+          godot --headless --path . --import 2>&1 | tail -n 3 || true
+      - name: Rakit AAB
+        env:
+          KUNCI_RILIS: ${{ secrets.KUNCI_RILIS }}
+          KUNCI_RILIS_SANDI: ${{ secrets.KUNCI_RILIS_SANDI }}
+        run: bash tools/play/aab.sh
+      - name: Periksa syarat Play
+        run: bash tools/play/periksa.sh build/futsal-27.aab
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: FUTSAL-27-Google-Play
+          path: build/futsal-27.aab
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
+
+  coba:
+    needs: rakit
+    permissions:
+      contents: write      # hanya untuk menaruh foto sebagai objek git lepas
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 34, 36]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools/play
+            android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/download-artifact@v4
+        with:
+          name: FUTSAL-27-Google-Play
+      - name: Izinkan percepatan mesin
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          curl -fsSL -o "$BUNDLETOOL" "$BUNDLETOOL_URL"; cp android/debug.keystore uji.keystore
+      - name: Pasang seperti dari Play dan buka gamenya
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/play/pasang.sh ${{ matrix.api }}

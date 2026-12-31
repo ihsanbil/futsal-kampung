@@ -3,6 +3,7 @@ extends Node
 ##  tembus  : badan dua pemain saling menembus            silang  : betis kiri dan kanan bertabrakan
 ##  beku    : badan diam seperti patung                   putar   : badan berputar tidak wajar cepat
 ##  mundur  : lari kencang membelakangi arahnya           bungkuk : badan terlipat tanpa sedang beraksi
+##  terbang : lepas dari lantai terlalu lama dalam satu langkah
 ##  melayang: dua telapak lepas dari lantai               tenggelam: telapak masuk ke lantai
 ##  seret   : telapak yang menapak bergeser               kangkang: kaki terbuka terlalu lebar
 ##  puntir  : paha terpuntir melewati batas sendi pinggul
@@ -152,6 +153,10 @@ func _ukur(dt: float) -> void:
 		var tumit := minf(t["foot_l"].y - 0.07, t["foot_r"].y - 0.07)
 		if biasa and minf(rendah, tumit) > (0.17 if p.flat_speed() > 3.5 else 0.08):
 			_catat("melayang", p, minf(rendah, tumit), ket + " pindah %.2f dtk lalu, rasio %.2f, geser %.2f %.2f" % [p.padan._sejak, p.padan.rasio, (p.lembut._kaki[0][6] as Vector3).length(), (p.lembut._kaki[1][6] as Vector3).length()])
+		# pelari sungguhan lepas dari lantai paling lama sekitar 0,17 detik tiap langkah
+		L["udara"] = float(L.get("udara", 0.0)) + dt if biasa and minf(rendah, tumit) > 0.075 else 0.0
+		if L["udara"] > 0.22:
+			_catat("terbang", p, L["udara"], ket + " ajek %.2f" % p.siklus.w)
 		if rendah < -0.03:
 			_catat("tenggelam", p, -rendah, ket)
 		var buka: float = Vector2(t["foot_l"].x - t["foot_r"].x, t["foot_l"].z - t["foot_r"].z).length()

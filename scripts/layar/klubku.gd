@@ -8,7 +8,7 @@ const Skuad = preload("res://scripts/skuad.gd")
 const Ikon = preload("res://scripts/icons.gd")
 
 static var _kini := 0
-static var ke := "beranda"           # tombol kembali: beranda atau kampung
+static var ke := "beranda"           # tombol kembali: beranda atau jelajah
 static var _lapor := {}              # hasil laga yang dititipkan, ditampilkan sekali
 
 ## Denah lapangan dari samping: yang digambar persis yang sudah dibangun.

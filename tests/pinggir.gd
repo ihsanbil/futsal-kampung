@@ -157,10 +157,12 @@ func _asisten() -> void:
 	var p = m.pinggir
 	cek("pelatih kepala ada di samping asisten", p.kepala != null)
 	var mau := 0
+	# selalu dua belas usul: jeda gol dan bola mati ditunggu, tidak dihitung sebagai usul yang ditolak
 	for k in 12:
-		if not m.state in ["play", "ambil", "setpiece", "kickoff"]:
+		for tunggu in 60:
+			if m.state in ["play", "ambil", "setpiece", "kickoff"]:
+				break
 			await langkah(30)
-			continue
 		p.perintah = ""
 		p.teriak(["tekan", "sabar", "tembak"][k % 3])
 		await langkah(50)

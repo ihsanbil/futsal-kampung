@@ -16,6 +16,9 @@ const TINGGI_TAPAK := 0.062     # ujung kaki di bawah ini dianggap menapak
 const LANTAI := 0.040
 const LUNAK_LANTAI := 0.012     # makin besar makin empuk mendaratnya
 const LAYANG := Vector2(0.058, 0.115)      # ujung kaki terendah paling tinggi sekian meter: saat berjalan (selalu ada kaki di lantai), saat berlari
+const REDAM_PANTUL := 0.6        # bagian pantulan lari yang diredam, dan mulai setinggi mana ujung kaki terendahnya
+const BATAS_PANTUL := 0.070
+const LUNAK_PANTUL := 0.010
 const REM_TELAPAK := 28.0
 const ULUR := 0.3               # sejauh ini kaki boleh tertinggal sebelum dilepas
 const REBAH := {0: 0.10, 5: 0.10, 7: 0.095, 11: 0.095, 14: 0.09, 17: 0.09}      # tebal badan saat rebah: panggul, kepala, bahu, pinggul
@@ -439,9 +442,11 @@ func _telapak(sk: Skeleton3D, dt: float) -> void:
 		# titik terendah beberapa langkah terakhir: kalau kaki tumpu pun tidak pernah sampai lantai, seluruh badan diturunkan
 		_dasar = minf(rendah, _dasar + 0.06 * dt)
 		lebih = maxf(clampf(rendah - lerpf(LAYANG.x, LAYANG.y, smoothstep(2.2, 4.6, laju_badan)), 0.0, 0.22), clampf(_dasar - TAPAK_TUMPU - 0.006, 0.0, 0.08)) * (1.0 - ajek)
+		# langkah ajek hanya diredam: badan tidak memantul tinggi, tetapi tetap ada saat melayangnya
+		lebih += ajek * REDAM_PANTUL * LUNAK_PANTUL * log(1.0 + exp((minf(rendah, 0.3) - BATAS_PANTUL) / LUNAK_PANTUL))
 	else:
 		_dasar = TAPAK_TUMPU
-	_angkat = lerpf(_angkat, lebih, 1.0 - exp(-dt * (34.0 if lebih > _angkat else 14.0)))
+	_angkat = lerpf(_angkat, lebih, 1.0 - exp(-dt * (34.0 if lebih > _angkat else lerpf(14.0, 34.0, ajek))))
 	if _angkat > 0.002:
 		var pl := sk.get_bone_global_pose(_id[0])
 		pl.origin -= Gi.basis * Vector3(0, _angkat, 0)

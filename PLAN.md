@@ -111,6 +111,7 @@ Hasil di `docs/AUDIT-ANDROID.md`. Kelima perbaikannya disetujui pemilik ("Gasss"
 - [x] Bayangan pemain sore hari satu bentuk utuh (`shaders/bayang_utuh.gdshader`), tanpa garis sambungan dan segitiga hitam, 0,17 jadi 0,11 ms di Jelajah
 
 - [ ] Sisa kecil: `tests/foto.tscn` (skrip foto, bukan tes) masih memanggil `start_match` cara lama dan tertahan di lorong pemain; hentakan kaki di `langkah` 25-36 derajat masih sama dengan 1.3.0
+- [x] Uji pasang APK 1.3.1 (run 53002711966): Android 11, 12, 14, 15, 16 terpasang bersih dan bisa menimpa 1.0.2. Android 7, 9, 10, 13 tidak bisa dipastikan di HP tiruan (tiruannya tidak menjalankan ARM; yang 7 dan 9 macet sampai batas waktu), jadi hanya tanda tangannya yang dicocokkan dengan 1.3.0: sama. Perlu dicoba di HP asli
 
 ## Google Play (game pertama pemilik di Play Console)
 

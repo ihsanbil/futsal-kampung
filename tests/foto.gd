@@ -43,9 +43,18 @@ func _ready() -> void:
 	await _shot("06-atur")
 	# laga karier di lapangan gang
 	app._main_karier()
-	var m = app._match
 	await _wait(1.5)
 	await _shot("07-gang-kickoff")
+	while app._match == null:      # lorong pemain: tunggu laganya siap, lalu ketuk
+		var k := InputEventMouseButton.new()
+		k.button_index = MOUSE_BUTTON_LEFT
+		k.position = get_viewport().get_visible_rect().size * 0.5
+		for d in [true, false]:
+			k.pressed = d
+			Input.parse_input_event(k.duplicate())
+		await _wait(0.5)
+	var m = app._match
+	await _wait(1.5)
 	m._on_press("oper")
 	await _wait(5.0)
 	await _shot("08-gang-main")

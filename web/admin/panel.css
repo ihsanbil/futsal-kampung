@@ -96,6 +96,14 @@ main>section{display:grid;gap:16px;padding:24px 26px 28px;background:var(--kain)
 .jumlah{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 
 /* donatur */
+.video:empty{display:none}
+.video li{display:grid;grid-template-columns:96px minmax(0,1fr) auto;align-items:center;gap:4px 12px;padding:10px 0;border-top:2px solid #1d181426}
+.video img{width:96px;height:54px;object-fit:cover}
+.video span{min-width:0;overflow-wrap:anywhere}
+.video b{display:block;line-height:1.3}
+.video .aksi{display:flex}
+.video .alat{width:44px}
+.video [data-video=naik] .ik{rotate:180deg}
 .donatur li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:4px 14px;min-height:62px;border-top:2px solid #1d181426}
 .donatur .nama{display:grid;line-height:1.3}
 .donatur .nama b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

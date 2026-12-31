@@ -3,6 +3,7 @@ import { ambilKunci, saring } from './atur.js';
 import { catatan, rapikan, sah } from './donasi.js';
 import { balasan, periksa } from './komentar.js';
 import { periksaLaporan } from './laporan.js';
+import { cariVideo } from './video.js';
 import { asalSama, bacaTerbatas, dariSini, isi, jaga, jawab, keluar, masuk } from './pintu.js';
 import { golongan } from './galat.js';
 import { kendaliGame } from './game.js';
@@ -168,6 +169,12 @@ async function urusLaporan(req, env, gudang) {
   return (await gudang.hapusLaporan(nomor(d.id))) ? jawab(200, await gudang.laporanPanel()) : jawab(422, { pesan: 'Laporannya sudah tidak ada' });
 }
 
+/** Tautan YouTube dari panel diubah jadi judul dan nama channel. Belum tersimpan: itu urusan tombol Simpan. */
+async function cekVideo(req) {
+  const { video, salah } = await cariVideo((await isi(req))?.tautan);
+  return video ? jawab(200, { video }) : jawab(422, { pesan: salah });
+}
+
 const nomor = (v) => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? n : 0; };
 
 const TERBUKA = {
@@ -185,6 +192,7 @@ const DIJAGA = {
   'GET /api/admin': async (req, env, gudang) => jawab(200, await gudang.panel()),
   'PUT /api/admin': simpanAtur,
   'PUT /api/admin/kunci': simpanKunci,
+  'POST /api/admin/video': cekVideo,
   'POST /api/admin/donatur': urusDonatur,
   'GET /api/admin/donatur': bacaDonatur,
   'GET /api/admin/komentar': bacaKomentarPanel,

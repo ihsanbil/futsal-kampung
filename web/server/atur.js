@@ -1,5 +1,5 @@
 // Setelan web yang bisa diubah dari panel admin: bentuk, nilai bawaan, dan penyaringnya.
-export const BAGIAN = ['tempat', 'test', 'penalti', 'gocekan', 'mode', 'seragam', 'pasang', 'donatur', 'saran'];
+export const BAGIAN = ['tempat', 'test', 'kreator', 'penalti', 'gocekan', 'mode', 'seragam', 'pasang', 'donatur', 'saran'];
 export const SOSIAL = { tiktok: ['tiktok.com'], instagram: ['instagram.com'], youtube: ['youtube.com', 'youtu.be'], github: ['github.com'] };
 const WARNA = /^[0-9a-f]{6}$/;
 
@@ -9,6 +9,14 @@ export const BAWAAN = {
   bagian: Object.fromEntries(BAGIAN.map((b) => [b, true])),
   teks: {},
   sosial: { tiktok: 'https://www.tiktok.com/@haqstudioid', instagram: 'https://www.instagram.com/haqstudioid/', youtube: 'https://www.youtube.com/@haqstudioid', github: 'https://github.com/ihsanbil/futsal-kampung' },
+  // video YouTube buatan kreator (dicek satu-satu 31 Des 2026); yang pertama tampil di layar besar
+  kreator: [
+    { id: 'OzXLzbgOVgI', judul: '🔥 FUTSAL 27 APK GAME OFFLINE TERBARU! GRAFIS KEREN, MODE KARIER & MABAR WIFI! ⚽', channel: 'SUHU IDOFIE', tautan: 'https://www.youtube.com/@SUHUIDOFIE' },
+    { id: 'LpQRYN7jP5o', judul: 'KEREN❗GAME FUTSAL 27 ANDROID OFFLINE GAMEPLAY', channel: '𝐢𝐛𝐳𝐱𝐱𝟑', tautan: 'https://www.youtube.com/@Ibnu_gaming3' },
+    { id: 'NNoPeZ9glMA', judul: 'Rilis Game Futsal Dari Indonesia Coy! Wajib Main (Android Offline)', channel: 'adib bagus', tautan: 'https://www.youtube.com/@adib_bagus' },
+    { id: 'EQgl5OLb6js', judul: 'FUTSAL 27 MOBILE Android Mode Offline & Online', channel: 'OtakGamerz', tautan: 'https://www.youtube.com/@OtakGamerz' },
+    { id: 'Y85u0mhNLEQ', judul: 'FUTSAL 27 ANDROID TERBARU! GAME FUTSAL 3D GRAFIK REALISTIS – SERU BANGET!', channel: 'Alexandria', tautan: 'https://www.youtube.com/@Morbiush' },
+  ],
   unduh: '',                                    // kosong: rilis terbaru di GitHub
   pc: true,                                     // unduhan versi PC dan cara pasangnya
   hitungan: true,                               // jumlah unduhan tampil di halaman
@@ -65,7 +73,13 @@ export function saring(k) {
   const d = objek(k.donasi);
   const jumlah = Array.isArray(d.jumlah) ? [...new Set(d.jumlah.map(Number))].filter((n) => Number.isSafeInteger(n) && n >= 1000 && n <= 10_000_000).sort((a, b) => a - b).slice(0, 6) : [];
   if (Array.isArray(d.jumlah) && !jumlah.length) salah['donasi.jumlah'] = 'Isi minimal satu jumlah, dari Rp1.000 sampai Rp10.000.000.';
+  const kreator = [];
+  for (const v of Array.isArray(k.kreator) ? k.kreator : BAWAAN.kreator   /* setelan lama belum punya daftar ini */) {
+    const { id, judul, channel, tautan: t } = objek(v), nama = kalimat(judul, 100), oleh = kalimat(channel, 60);
+    if (kreator.length < 12 && /^[\w-]{11}$/.test(id) && nama && oleh && !kreator.some((x) => x.id === id)) kreator.push({ id, judul: nama, channel: oleh, tautan: alamat(t, SOSIAL.youtube) });
+  }
   const atur = {
+    kreator,
     pengumuman: {
       tampil: ya(pengumuman.tampil, false),
       bentuk: satuDari(pengumuman.bentuk, ['modal', 'baris'], 'modal'),

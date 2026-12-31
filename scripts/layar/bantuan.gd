@@ -57,7 +57,8 @@ func _cara_main(v: VBoxContainer) -> void:
 	_judul(v, "taktik", "Penalti dan tendangan bebas")
 	_teks(v, "Geser bidikan dengan stik, tahan TEMBAK untuk tenaga. Terlalu kencang ke pojok, bola melambung.")
 	_judul(v, "unduh", "Unduh dan update")
-	_teks(v, "Versi terbaru ada di haqstudio.my.id. Pasang langsung di atas versi lama, progresmu tetap ada.")
+	_teks(v, "Versi terbaru ada di Google Play. Perbarui dari sana, progresmu tetap ada." if Online.dari_play()
+		else "Versi terbaru ada di haqstudio.my.id. Pasang langsung di atas versi lama, progresmu tetap ada.")
 	_judul(v, "latihan", "Baru mulai dari mana")
 	_teks(v, "Mulai dari Perjalanan. Gocekan bisa dipelajari di Latihan, bagian Belajar. Semua koin didapat dari bermain, tidak ada yang dijual dengan uang.")
 

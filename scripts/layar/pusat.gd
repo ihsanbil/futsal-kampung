@@ -1076,7 +1076,7 @@ func _kartu_komunitas(k: Dictionary, milik_saya: bool, sudah_punya := false) -> 
 		baris_t.alignment = BoxContainer.ALIGNMENT_END
 		baris_t.add_child(b)
 		v.add_child(baris_t)
-	elif not milik_saya:
+	if not (milik_saya and peran == "ketua"):      # anggota juga boleh melapor
 		var v := kartu.get_child(0) as VBoxContainer
 		var b := UI.button("Lapor", Color.WHITE, Vector2(130, 48), 17)
 		b.pressed.connect(func() -> void: _aksi_komunitas("lapor", id_kom))

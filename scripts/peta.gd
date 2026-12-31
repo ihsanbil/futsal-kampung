@@ -6,6 +6,7 @@ extends Control
 const Denah = preload("res://scripts/denah.gd")
 const Daerah = preload("res://scripts/daerah.gd")
 const Ikon = preload("res://scripts/icons.gd")
+const Rupa = preload("res://scripts/rupa.gd")
 const Perjalanan = preload("res://scripts/perjalanan.gd")
 const TANAH := Color("3b453d")
 const RUMAH := Color("566159")
@@ -302,6 +303,7 @@ func _hitung() -> void:
 	rute = Denah.rute(p, tuju)
 	jarak = Denah.panjang(rute)
 
+var _gambar_t := 0.0
 func _process(dt: float) -> void:
 	dt = minf(dt / maxf(0.02, Engine.time_scale), 0.1)
 	_clock += dt
@@ -330,7 +332,11 @@ func _process(dt: float) -> void:
 	_buka = move_toward(_buka, 1.0 if besar else 0.0, dt * (5.5 if besar else 8.0)) if not Settings.kurangi_gerak else (1.0 if besar else 0.0)
 	if besar:
 		_gerak_besar(dt)
-	queue_redraw()
+	# HP yang berat di prosesor: peta kecil cukup 30 kali per detik
+	_gambar_t += dt
+	if not Rupa.hemat_cpu or _buka > 0.0 or _gambar_t > 0.03:
+		_gambar_t = 0.0
+		queue_redraw()
 
 # ------------------------------------------------------------------ radar
 func kotak_radar() -> Rect2:
@@ -417,7 +423,7 @@ func _radar() -> void:
 			if s.size() > 1:
 				draw_polyline(s, Color(RUTE, a), 5.0 * kk, true)
 	# tanda-tanda; yang penting menempel di tepi kalau di luar radar
-	for t in tanda():
+	for t in _tanda_radar():
 		_blip(t, r, kk, a)
 	if tuju != null:
 		_blip({"di": tuju, "ikon": "", "warna": RUTE, "lekat": true, "besar": 1.0}, r, kk, a)
@@ -481,6 +487,15 @@ func _tanda(p: Vector2, j: float, t: Dictionary, a: float) -> void:
 		draw_circle(p, j * 0.42, Color(1, 1, 1, a), true, -1, true)
 	else:
 		Ikon.draw(self, t["ikon"], p, j * 1.42, Color(t.get("tinta", Color.WHITE), a))
+
+## Tanda di peta kecil disusun ulang delapan kali per detik saja: orang berjalan belum bergeser selebar satu titik.
+var _tanda_ini := []
+var _tanda_jam := -1.0
+func _tanda_radar() -> Array:
+	if absf(_clock - _tanda_jam) > 0.12:
+		_tanda_ini = tanda()
+		_tanda_jam = _clock
+	return _tanda_ini
 
 ## Semua tanda di peta: tempat, orang yang punya urusan, dan misi.
 func tanda() -> Array:

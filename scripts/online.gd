@@ -257,7 +257,7 @@ static func pesan_galat(kode: String) -> String:
 		"laga_sudah_mulai":
 			return "Laga di ruang itu sudah mulai. Tunggu sampai selesai lalu coba lagi."
 		"versi_beda":
-			return "Versi game kalian berbeda. Samakan dulu, unduh yang terbaru di haqstudio.my.id."
+			return "Versi game kalian berbeda. Samakan dulu, versi terbaru ada di %s." % tempat_unduh()
 		"ruang_penuh":
 			return "Ruang sedang penuh. Coba lagi sebentar lagi."
 		"laga_berjalan":
@@ -962,6 +962,14 @@ func _unggah(base: int) -> void:
 ## Pengumuman satu sumber dari panel admin web haqstudio.my.id. Game
 ## hanya membaca endpoint publik web, secret panel tidak pernah ke game.
 const WEB := "https://haqstudio.my.id"
+## Rakitan Google Play (fitur "play" di export_presets.cfg). Play melarang game memperbarui diri dari
+## luar tokonya, jadi di sana semua ajakan update membuka halaman Play Store.
+const PLAY := "https://play.google.com/store/apps/details?id=com.ihsanbil.futsalkampung"
+static var play_uji := false
+static func dari_play() -> bool:
+	return play_uji or OS.has_feature("play")
+static func tempat_unduh() -> String:
+	return "Google Play" if dari_play() else "haqstudio.my.id"
 var pengumuman_web := {}
 var pengumuman_belum_dibaca := false
 var update_web := {}
@@ -1086,12 +1094,17 @@ static func banding_versi(a: String, b: String) -> int:
 	return 0
 
 func _segar_update() -> void:
-	var minimum := String(update_web.get("minimum", ""))
-	var terbaru := String(update_web.get("terbaru", ""))
+	# versi di Play menunggu pemeriksaan Google, jadi angkanya dipisah: "update.play" di jawaban web
+	var u = update_web.get("play", {}) if dari_play() else update_web
+	u = u if u is Dictionary else {}
+	var minimum := String(u.get("minimum", ""))
+	var terbaru := String(u.get("terbaru", ""))
 	wajib_update = minimum != "" and banding_versi(versi_game(), minimum) < 0
 	ada_update = terbaru != "" and banding_versi(versi_game(), terbaru) < 0
 
 func tautan_update() -> String:
+	if dari_play():
+		return PLAY
 	var t := String(update_web.get("pc" if platform() == "pc" else "android", ""))
 	return t if t.begins_with("https://") else WEB
 

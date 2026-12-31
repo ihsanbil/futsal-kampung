@@ -1624,7 +1624,7 @@ func _cek_update() -> void:
 		tampil_update(true)
 	elif Online.ada_update and not bool(_pusat.get("update_tampil", false)):
 		_pusat["update_tampil"] = true
-		toast("Ada versi baru. Unduh di haqstudio.my.id kapan sempat.")
+		toast("Ada versi baru di %s." % Online.tempat_unduh())
 
 ## Layar update berikon. Wajib: online terkunci, offline tetap bisa.
 ## Ada versi baru: tampil sekali, tombol nanti menutup.
@@ -1651,10 +1651,10 @@ func tampil_update(wajib: bool) -> void:
 	kepala.add_child(UI.judul("Wajib update" if wajib else "Ada versi baru", 42, UI.KAIN))
 	v.add_child(kepala)
 	v.add_child(UI.label("Versimu %s, versi terbaru %s.%s" % [Online.versi_game(),
-		String(u.get("terbaru", "")), "\n" + String(u.get("catatan", "")) if String(u.get("catatan", "")) != "" else ""], 20, UI.KAIN))
+		String(u.get("terbaru", "") if not Online.dari_play() else u.get("play", {}).get("terbaru", "")), "\n" + String(u.get("catatan", "")) if String(u.get("catatan", "")) != "" else ""], 20, UI.KAIN))
 	if wajib:
 		v.add_child(UI.label("Mode Online dan Ranked terkunci sampai update. Mode Offline tetap bisa main.", 19, UI.SAMAR))
-	var unduh := UI.button("Unduh di haqstudio.my.id", UI.EMAS, Vector2(0, 68), 23)
+	var unduh := UI.button("Buka Google Play" if Online.dari_play() else "Unduh di haqstudio.my.id", UI.EMAS, Vector2(0, 68), 23)
 	unduh.pressed.connect(func() -> void: OS.shell_open(Online.tautan_update()))
 	v.add_child(unduh)
 	var nanti := UI.button("Main Offline dulu" if wajib else "Nanti saja", Color.WHITE, Vector2(0, 52), 19)

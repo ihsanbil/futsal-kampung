@@ -534,12 +534,13 @@ func _draw() -> void:
 	var kk := k()
 	if _papan == null:
 		_susun_gelembung(kk)
+		var dekat = game.terdekat()
 		for p in game.semua_warga():
 			if game.sikap() == "ribut":
 				break
-			if (_gelembung.get(p, Vector2.ZERO) as Vector2).x > 0.02 or p.visible and (p == game.terdekat() or p.jenis == "online"):
+			if (_gelembung.get(p, Vector2.ZERO) as Vector2).x > 0.02 or p.visible and (p == dekat or p.jenis == "online"):
 				_ucapan(p, kk)
-			elif p.visible and game.sikap() in ["jalan", "naik"] and _penting(p):
+			elif p.visible and game.sikap() in ["jalan", "naik"] and penting(p):
 				_tanda_seru(p, kk)
 		if game.sikap() == "ribut":
 			_gambar_ribut(kk)
@@ -769,6 +770,17 @@ func _gambar_ujian(kk: float) -> void:
 		var w := clampf(u.sisa / float(u.soal["detik"]), 0.0, 1.0)
 		var r2 := Rect2(penuh.position + Vector2(0, 17 * kk), Vector2(penuh.size.x * w, 5 * kk))
 		draw_rect(r2, Color("ff5a4d") if w < 0.3 else Color(1, 1, 1, 0.75))
+
+## Jawaban _penting() yang diingat seperenam detik: dibaca lapis ini untuk semua warga tiap bingkai.
+var _ingat := {}
+var _ingat_jam := -1.0
+func penting(p) -> bool:
+	if absf(_clock - _ingat_jam) > 0.16:
+		_ingat.clear()
+		_ingat_jam = _clock
+	if not _ingat.has(p):
+		_ingat[p] = _penting(p)
+	return _ingat[p]
 
 ## Yang punya urusan denganmu: ujian yang belum lulus, lawan yang menunggu, atau preman yang menghadang.
 func _penting(p) -> bool:

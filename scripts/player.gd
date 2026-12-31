@@ -1013,16 +1013,9 @@ func _process(dt: float) -> void:
 		raih.segar = false
 	# rekaman ulangan memotret semua orang, juga yang sedang di luar kamera: kamera ulangan melihat dari sudut lain
 	if tampak or _tunda > 0.05 or game.ulangan != null and game.ulangan.memotret():
-		# Bingkai tersendat atau pemain baru masuk layar: pose dimajukan
-		# dalam potongan 60 Hz, bukan satu lompatan besar yang menyentak.
-		# Sentakan panjang tidak dikejar tanpa batas: maksimal tiga
-		# potongan animasi per bingkai, sisa waktu visual dibuang supaya
-		# beban CPU tidak melonjak sesudah sentakan.
-		var sisa := minf(_tunda, 3.0 / 60.0)
-		while sisa > 0.0:
-			var potong := minf(sisa, 1.0 / 60.0)
-			tree.advance(potong)
-			sisa -= potong
+		# Sekali maju, sepanjang apa pun bingkainya: dulu dipotong per 1/60 detik, jadi HP yang sudah berat malah
+		# menghitung pose dua sampai tiga kali tiap bingkai. Sentakan panjang tidak dikejar tanpa batas.
+		tree.advance(minf(_tunda, 3.0 / 60.0))
 		_tunda = 0.0
 	if tampak:
 		var t := _sikap_tangan()

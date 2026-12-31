@@ -43,6 +43,7 @@ func _ready() -> void:
 	await _tes_409_berbackoff()
 	_tes_polling_hash()
 	await _tes_server_produksi()
+	_uji_play()
 	print("ONLINE: SELESAI, salah %d" % salah)
 	get_tree().quit(1 if salah > 0 else 0)
 
@@ -355,3 +356,21 @@ func _tes_bungkus_biner() -> void:
 		"pesan galat akun dinonaktifkan dan pesan ditahan jelas")
 	_cek(MabarSkrip.buka_tim(StreamPeerBuffer.new()).is_empty(),
 		"kiriman tim kosong ditolak tanpa error")
+
+## Versi Google Play: update tidak boleh mengarah ke unduhan web, dan angka versinya terpisah.
+func _uji_play() -> void:
+	var o := KlienUji.new()
+	o.platform_uji = "mobile"
+	o.update_web = {"terbaru": "99.0.0", "minimum": "99.0.0", "android": "https://contoh.id/a.apk"}
+	o._segar_update()
+	_cek(o.wajib_update and o.tautan_update() == "https://contoh.id/a.apk", "versi web: update dari web")
+	OnlineSkrip.play_uji = true
+	o._segar_update()
+	_cek(not o.wajib_update and not o.ada_update, "versi Play: angka versi web tidak mengunci pemain Play")
+	_cek(o.tautan_update() == OnlineSkrip.PLAY and OnlineSkrip.tempat_unduh() == "Google Play", "versi Play: update membuka Play Store")
+	_cek(not "haqstudio" in OnlineSkrip.pesan_galat("versi_beda"), "versi Play: pesan beda versi tidak menyuruh unduh di web")
+	o.update_web["play"] = {"terbaru": "99.0.0", "minimum": "99.0.0"}
+	o._segar_update()
+	_cek(o.wajib_update and o.ada_update, "versi Play: wajib update lewat angka Play")
+	OnlineSkrip.play_uji = false
+	o.free()

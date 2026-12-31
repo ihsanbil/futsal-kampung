@@ -9,8 +9,8 @@ const JARAK := [0.2, 0.4, 0.7]            # detik ke depan, sama dengan 6, 12, 2
 const BOBOT := [Vector4(3.0, 3.0, 2.4, 2.4), Vector4(1.5, 1.5, 2.4, 2.6), Vector4(3.0, 3.0, 1.6, 2.4),
 	Vector4(12.0, 12.0, 12.0, 12.0), Vector4(1.1, 1.1, 14.0, 14.0)]
 const SELA := 0.12                         # paling cepat sekian detik sesudah pindah
-const KOTAK := 16                          # bingkai per kotak batas
-const BESAR := 4                           # kotak per kotak besar
+const LONGGAR := 0.85                      # cabang yang paling banter 15 persen lebih cocok tidak dibuka. Di bawah ini ayunan kaki mulai kasar (tests/ulangan)
+const DAUN := 8                            # bingkai per daun pohon pencari
 const BEDA_JENIS := 1.2                   # kuda-kuda dipilih saat bertahan, badan tegap saat menyerang
 const BEDA_FASE := 9.0                    # pindah ke langkah dengan kaki tumpu yang sama; beda jauh membuat kaki berpapasan di udara
 const BEDA_LEBAR := 16.0                   # kaki terbuka melebihi langkah wajar, atau dua-duanya lepas dari lantai, hanya dipilih kalau tidak ada yang lain
@@ -19,6 +19,7 @@ const LAYANG := 3.0                        # satu sentimeter melayang seburuk ti
 const LAJU_REKAM := 4.9                    # di atas ini gerak diputar lebih cepat
 
 static var _siap := false
+static var _bingkai_cari := -1
 static var _batas := PackedInt32Array()
 static var _laju := PackedVector3Array()
 static var _fase := PackedFloat32Array()
@@ -33,12 +34,25 @@ static var _lebar := PackedFloat32Array()    # tiap bingkai: kelebihan bukaan ka
 static var _rapat := PackedFloat32Array()    # tiap bingkai: jarak samping kedua kaki kurang atau lebih dari kuda-kuda yang wajar, meter
 static var _akhir := PackedInt32Array()    # tiap bingkai: bingkai terakhir yang masih boleh diputar dari sini
 static var _santai := PackedInt32Array()   # pasangan awal dan akhir rekaman orang berdiri tenang
-static var _kb0 := PackedVector4Array()    # batas bawah dan atas ciri 0 dan 1 tiap kotak
-static var _ka0 := PackedVector4Array()
-static var _kb1 := PackedVector4Array()
-static var _ka1 := PackedVector4Array()
-static var _bb0 := PackedVector4Array()
-static var _ba0 := PackedVector4Array()
+# pohon pencari, disusun menurut urutan dibuka: anak kiri selalu tepat sesudah induknya
+static var _p_lewat := PackedInt32Array()  # tiap cabang: cabang berikutnya kalau yang ini tidak dibuka
+static var _p_daun := PackedInt32Array()   # awal isinya di _urut, -1 kalau bukan daun
+static var _p_isi := PackedInt32Array()    # banyaknya
+static var _pb0 := PackedVector4Array()    # batas bawah dan atas ciri 0, 1, dan 3 di bawah cabang itu
+static var _pa0 := PackedVector4Array()
+static var _pb1 := PackedVector4Array()
+static var _pa1 := PackedVector4Array()
+static var _pb3 := PackedVector4Array()
+static var _pa3 := PackedVector4Array()
+static var _pt := [PackedFloat32Array(), PackedFloat32Array()]     # denda paling ringan di bawah cabang itu, untuk menyerang dan bertahan
+static var _urut := PackedInt32Array()     # bingkai menurut urutan daun, dan salinan cirinya supaya dibaca berurutan
+static var _u0 := PackedVector4Array()
+static var _u1 := PackedVector4Array()
+static var _u2 := PackedVector4Array()
+static var _u3 := PackedVector4Array()
+static var _u4 := PackedVector4Array()
+static var _ut := PackedFloat32Array()
+static var _uj := PackedByteArray()
 
 var f := 0.0                               # bingkai yang sedang tampil
 var rasio := 1.0                           # cepatnya diputar
@@ -115,36 +129,86 @@ static func siapkan(a: Animation) -> void:
 		for i in range(_batas[_klip_ke[buang_[q]]], buang_[q]):
 			_akhir[i] = mini(_akhir[i], buang_[q] - 1)
 	_cari_santai(n)
-	var tinggi := Vector4(INF, INF, INF, INF)
-	for q in range(0, n, KOTAK):
-		var b0 := tinggi
-		var a0 := -tinggi
-		var b1 := tinggi
-		var a1 := -tinggi
-		for i in range(q, mini(q + KOTAK, n), 2):
-			if _c0[i].x > 800.0:
-				continue
-			b0 = b0.min(_c0[i])
-			a0 = a0.max(_c0[i])
-			b1 = b1.min(_c1[i])
-			a1 = a1.max(_c1[i])
-		if a0.x < b0.x:
-			b0 = Vector4(900, 900, 900, 900)
-			a0 = b0
-			b1 = b0
-			a1 = b0
-		_kb0.append(b0)
-		_ka0.append(a0)
-		_kb1.append(b1)
-		_ka1.append(a1)
-	for q in range(0, _kb0.size(), BESAR):
-		var b0 := tinggi
-		var a0 := -tinggi
-		for i in range(q, mini(q + BESAR, _kb0.size())):
-			b0 = b0.min(_kb0[i])
-			a0 = a0.max(_ka0[i] if _ka0[i].x < 800.0 else _kb0[i])
-		_bb0.append(b0)
-		_ba0.append(a0)
+	_tanam(n)
+
+## Pohon pencari: bingkai yang ciri-cirinya mirip dikumpulkan sedaun, dan tiap cabang tahu batas ciri di bawahnya.
+## Cabang yang batasnya saja sudah kalah tidak perlu dibuka, jadi dari sepuluh ribu bingkai cukup puluhan yang dihitung.
+static func _tanam(n: int) -> void:
+	var isi := PackedInt32Array()
+	for i in range(0, n, 2):
+		if _c0[i].x < 800.0:
+			isi.append(i)
+	_belah(isi)
+
+static func _belah(isi: PackedInt32Array) -> void:
+	var m := isi.size()
+	var b0 := Vector4(INF, INF, INF, INF)
+	var a0 := -b0
+	var b1 := b0
+	var a1 := a0
+	var b3 := b0
+	var a3 := a0
+	var t0 := INF
+	var t1 := INF
+	for i in isi:
+		var t := _lebar[i] * BEDA_LEBAR
+		t0 = minf(t0, t + (BEDA_JENIS if _jenis[_klip_ke[i]] != 0 else 0.0))
+		t1 = minf(t1, t + (BEDA_JENIS if _jenis[_klip_ke[i]] != 1 else 0.0))
+		b0 = b0.min(_c0[i])
+		a0 = a0.max(_c0[i])
+		b1 = b1.min(_c1[i])
+		a1 = a1.max(_c1[i])
+		b3 = b3.min(_c3[i])
+		a3 = a3.max(_c3[i])
+	var ini := _p_lewat.size()
+	_p_lewat.append(0)
+	_p_daun.append(-1)
+	_pb0.append(b0)
+	_pa0.append(a0)
+	_pb1.append(b1)
+	_pa1.append(a1)
+	_pb3.append(b3)
+	_pa3.append(a3)
+	_pt[0].append(t0)
+	_pt[1].append(t1)
+	if m <= DAUN:
+		_p_daun[ini] = _urut.size()
+		for i in isi:
+			_urut.append(i)
+			_u0.append(_c0[i])
+			_u1.append(_c1[i])
+			_u2.append(_c2[i])
+			_u3.append(_c3[i])
+			_u4.append(_c4[i])
+			_ut.append(_lebar[i] * BEDA_LEBAR)
+			_uj.append(_jenis[_klip_ke[i]])
+		_p_lewat[ini] = _p_lewat.size()
+		_p_isi.resize(_p_lewat.size())
+		_p_isi[ini] = m
+		return
+	# dibelah di ciri yang paling melebar
+	var lebar := [a0 - b0, a1 - b1, a3 - b3]
+	var k := 0
+	for j in 3:
+		if lebar[j][lebar[j].max_axis_index()] > lebar[k][lebar[k].max_axis_index()]:
+			k = j
+	var sumbu: int = lebar[k].max_axis_index()
+	var sumber: PackedVector4Array = [_c0, _c1, _c3][k]
+	var u := PackedVector2Array()
+	for i in isi:
+		u.append(Vector2(sumber[i][sumbu], i))
+	u.sort()
+	var kiri := PackedInt32Array()
+	var kanan := PackedInt32Array()
+	for j in m:
+		if j < m / 2:
+			kiri.append(int(u[j].y))
+		else:
+			kanan.append(int(u[j].y))
+	_belah(kiri)
+	_belah(kanan)
+	_p_lewat[ini] = _p_lewat.size()
+	_p_isi.resize(_p_lewat.size())
 
 static func _cari_santai(n: int) -> void:
 	var mulai := -1
@@ -239,6 +303,11 @@ func langkah(dt: float, v: Vector2, niat: Vector2, yaw: float, putar: float, sia
 	var meleset := (s < 0.4 and lk > 0.8) or (s < 0.2 and niat.length() < 0.2 and lk > 0.32) or (s > 1.0 and absf(s / maxf(0.1, lk * rasio) - 1.0) > 0.45)
 	if not (habis or segar or _tunggu <= 0.0 or ((berubah or meleset) and _sejak > SELA) or siaga != _siaga):
 		return false
+	# satu pencarian biasa tiap bingkai: sepuluh pemain yang mencari berbarengan terasa sebagai sendatan
+	var b := Engine.get_process_frames()
+	if b == _bingkai_cari and not segar and not habis:
+		return false
+	_bingkai_cari = b
 	_tunggu = (0.28 if s > 0.5 or niat.length() > 0.5 else (0.4 if absf(putar) > 0.4 else 1.3)) * (1.8 if hemat else 1.0)
 	_niat = niat_l
 	_yaw = yaw + hadap
@@ -280,38 +349,67 @@ func _cari(v: Vector2, niat: Vector2, yaw: float, putar: float, paksa: bool, sia
 		fase_ini = _fase_tuju
 		bobot_fase = BEDA_FASE * 2.0
 		_fase_tuju = -1.0
-	var n := _c0.size()
 	if diam and (paksa or _selera.is_empty()):
 		_selera.resize(_jenis.size())
 		for k in _selera.size():
 			_selera[k] = randf() * 1.6
-	for bb in _bb0.size():
-		if (q0.clamp(_bb0[bb], _ba0[bb]) - q0).length_squared() >= terbaik:
-			continue
-		for k in range(bb * BESAR, mini((bb + 1) * BESAR, _kb0.size())):
-			var alas := (q0.clamp(_kb0[k], _ka0[k]) - q0).length_squared()
-			if alas >= terbaik or alas + (q1.clamp(_kb1[k], _ka1[k]) - q1).length_squared() >= terbaik:
+	# jalan pertama langsung turun ke daun terdekat, supaya sejak awal sudah ada yang bagus dan cabang lain cepat gugur
+	var pt: PackedFloat32Array = _pt[siaga]
+	var longgar := 0.5 if hemat else LONGGAR
+	var x := 0
+	var cabang := _p_lewat.size()
+	while _p_daun[x] < 0:
+		var y := _p_lewat[x + 1]
+		x = x + 1 if _jauh(x + 1, q0, q1, q3, kaki) <= _jauh(y, q0, q1, q3, kaki) else y
+	var dulu := x
+	var j := dulu
+	x = 0
+	while true:
+		if j < 0:
+			# cabang berikutnya yang masih mungkin menang
+			while x < cabang:
+				var alas := (q0.clamp(_pb0[x], _pa0[x]) - q0).length_squared() + pt[x]
+				if alas < terbaik * longgar:
+					alas += (q1.clamp(_pb1[x], _pa1[x]) - q1).length_squared()
+					if alas < terbaik * longgar and (kaki == 0.0 or alas + (q3.clamp(_pb3[x], _pa3[x]) - q3).length_squared() < terbaik * longgar):
+						if _p_daun[x] >= 0 and x != dulu:
+							break
+						x += 1
+						continue
+				x = _p_lewat[x]
+			if x >= cabang:
+				break
+			j = x
+			x += 1
+		for i in range(_p_daun[j], _p_daun[j] + _p_isi[j]):
+			var c := (_u0[i] - q0).length_squared() + _ut[i]
+			if c >= terbaik:
 				continue
-			for i in range(k * KOTAK, mini((k + 1) * KOTAK, n), 2):
-				var c := (_c0[i] - q0).length_squared()
+			c += (_u1[i] - q1).length_squared()
+			if c >= terbaik:
+				continue
+			c += (_u2[i] - q2).length_squared()
+			if kaki > 0.0:
 				if c >= terbaik:
 					continue
-				c += (_c1[i] - q1).length_squared()
-				if c >= terbaik:
-					continue
-				c += (_c2[i] - q2).length_squared() + ((_c3[i] - q3).length_squared() + (_c4[i] - q4).length_squared()) * kaki
-				if c >= terbaik:
-					continue
-				if bobot_fase > 0.0:
-					var bf := maxf(absf(wrapf(_fase[i] - fase_ini, -0.5, 0.5)) - 0.05, 0.0)
-					c += bf * bobot_fase
-				var kl := _klip_ke[i]
-				if _jenis[kl] != siaga:
-					c += BEDA_JENIS
-				c += _lebar[i] * BEDA_LEBAR + _rapat[i] * rapat
-				if diam:
-					c += _selera[kl]
-				if c < terbaik:
-					terbaik = c
-					hasil = i
+				c += (_u3[i] - q3).length_squared() + (_u4[i] - q4).length_squared()
+			if _uj[i] != siaga:
+				c += BEDA_JENIS
+			if c >= terbaik:
+				continue
+			var asli := _urut[i]
+			if bobot_fase > 0.0:
+				c += maxf(absf(wrapf(_fase[asli] - fase_ini, -0.5, 0.5)) - 0.05, 0.0) * bobot_fase
+			if rapat > 0.0:
+				c += _rapat[asli] * rapat
+			if diam:
+				c += _selera[_klip_ke[asli]]
+			if c < terbaik:
+				terbaik = c
+				hasil = asli
+		j = -1
 	return hasil
+
+static func _jauh(x: int, q0: Vector4, q1: Vector4, q3: Vector4, kaki: float) -> float:
+	return (q0.clamp(_pb0[x], _pa0[x]) - q0).length_squared() + (q1.clamp(_pb1[x], _pa1[x]) - q1).length_squared() \
+		+ (q3.clamp(_pb3[x], _pa3[x]) - q3).length_squared() * kaki

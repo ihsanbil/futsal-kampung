@@ -70,6 +70,8 @@ func _gol(aku) -> void:
 func _ready() -> void:
 	seed(4)
 	Settings.ulangan = true
+	var mutu := Settings.quality
+	Settings.quality = 0      # Ringan menyembunyikan yang di luar layar; kamera ulangan lain, jadi semuanya harus tampak lagi
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
 	m = Match.new({"mode": "laga", "lapangan": "gang", "tim": [Data.tim_laga(Data.tim), Data.tim_laga(Data.lawan(1, 2, rng))]})
@@ -87,7 +89,12 @@ func _ready() -> void:
 	_cek(await _sampai("goal", 4.0), "bola masuk")
 	_cek(m.celebrate_p == aku and m._gaya_rayakan == "lambai", "selebrasi pilihan dipakai: " + m._gaya_rayakan)
 	_cek(m.rapor.berapa(aku, "gol") == 1 and m.rapor.nilai(aku) >= 7.0, "nilai pencetak gol %.1f" % m.rapor.nilai(aku))
+	var hilang: int = m.semua.filter(func(p) -> bool: return not p.model.visible).size()
 	_cek(await _sampai("ulang", 9.0), "ulangan diputar")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_cek(m.semua.all(func(p) -> bool: return p.model.visible), "semua pemain tampak di ulangan (%d sempat di luar layar)" % hilang)
+	Settings.quality = mutu
 	var u = m.ulangan
 	# orang yang bergeser harus berganti pose di tiap foto, juga yang di luar kamera waktu itu
 	var diam := 0

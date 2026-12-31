@@ -129,9 +129,41 @@ func _salip() -> void:
 		_cek(tumpuk == 0, "jalan %.1f m: taksi tidak menembus motor (%d bingkai), %s, puncak %.0f km/jam" % [d.jalan[pilih]["lebar"], tumpuk, "menyalip" if lewat else "mengikuti", puncak * 3.6])
 		if lebar[0] > 0.0:
 			_cek(lewat, "taksi menyalip motor yang pelan di jalan lebar")
+	await _berhadapan(taksi, motor[0])
 	taksi.sewa = false
 	for m in motor:
 		m.set_meta("sewa", false)
+
+## Motor yang baru berputar arah masih melintang di lajur taksi: tidak boleh saling tunggu selamanya.
+func _berhadapan(taksi, m) -> void:
+	var d = Daerah.aktif
+	var J = preload("res://scripts/jalur.gd")
+	var jl: int = d.jalan_dekat(Vector2(-420, 80), 1200.0)["i"]
+	var pj: float = Daerah.panjang(d.jalan[jl]["titik"])
+	for w in [taksi, m]:
+		var ju = J.new(j.lalin._r)
+		ju.maks = 3
+		ju.mulai(d, jl, w == m, pj * 0.5 - (4.2 if w == m else 0.0))
+		ju.putar_balik = true
+		if w == taksi:
+			j.pindah((ju.di(0.0)[0] as Vector2) + J.kiri(ju.di(0.0)[1]) * 9.0, ju.di(0.0)[1])
+			w.jalur = ju
+			j.lalin._letakkan(w)
+		else:
+			w.jalur_kita = ju
+			w._geser = 0.0
+			w._santai = 0.8
+			var arah: Vector2 = ju.di(0.0)[1]
+			j.lalin._pindah(w, _p(taksi.global_position) + taksi.depan() * 4.2, (arah * 0.62 + J.kiri(arah) * 0.78).normalized())
+	taksi.laju = 0.0
+	m.naik.laju = 0.0
+	var asal: Array = [_p(taksi.global_position), _p(m.global_position)]
+	var tumpuk := 0
+	for i in 60 * 10:
+		await get_tree().physics_frame
+		tumpuk += int(_tindih(_kotak(taksi), _kotak(m)))
+	var jauh: Array = [_p(taksi.global_position).distance_to(asal[0]), _p(m.global_position).distance_to(asal[1])]
+	_cek(jauh.min() > 12.0 and tumpuk == 0, "motor yang habis berputar arah tidak buntu di depan taksi: taksi %.0f m, motor %.0f m, menembus %d bingkai" % (jauh + [tumpuk]))
 
 func _pesanan() -> void:
 	var d = Daerah.aktif

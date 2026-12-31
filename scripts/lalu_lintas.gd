@@ -231,7 +231,7 @@ func _lowong(w) -> bool:
 	return true
 
 # ------------------------------------------------------------------ berbagi jalan
-## Yang ada di jalan di sekitar w, dan cara menghadapinya: [geser ke kanan (meter), laju paling besar, terhalang pemain].
+## Yang ada di jalan di sekitar w, dan cara menghadapinya: [geser ke kanan (meter), laju paling besar, terhalang pemain, berhadapan].
 ## Yang lambat disalip dari kanan kalau jalannya cukup lebar dan lawan arahnya kosong; kalau tidak, diikuti dari belakang.
 func berbagi(w, p: Vector2, laju: float, ingin: float, jalur) -> Array:
 	var motor: bool = w is Tetangga
@@ -276,7 +276,7 @@ func berbagi(w, p: Vector2, laju: float, ingin: float, jalur) -> Array:
 			if m < 14.0 + (ingin + float(o[2])) * 3.4:
 				batas = minf(batas, geser - x - lb - 0.3)
 			if m > 0.0 and absf(x) < lb + 0.2:
-				di_depan.append([maxf(1.2 if geser > 0.3 and m > pj + 1.5 else 0.0, (m - pj - 2.0) * 0.9), o[0]])
+				di_depan.append([maxf(1.2 if geser > 0.3 and m > pj + 1.5 else 0.0, (m - pj - 2.0) * 0.9), o[0], true])
 			continue
 		if m > pj + 8.0 + ingin * 1.6 or absf(x - geser) > lb + 0.4:
 			continue
@@ -288,7 +288,7 @@ func berbagi(w, p: Vector2, laju: float, ingin: float, jalur) -> Array:
 			else:
 				perlu = maxf(perlu, lb + 0.4 - (x - geser))
 				samping = samping or m < pj and absf(x) > lb
-		var ikut := [maxf(0.0, float(o[2]) + (m - pj - 2.4) * 0.9), o[0]]
+		var ikut := [maxf(0.0, float(o[2]) + (m - pj - 2.4) * 0.9), o[0], false]
 		if m > 0.0 and absf(x) < lb + 0.15:
 			di_depan.append(ikut)
 		elif m > 0.0:
@@ -299,11 +299,13 @@ func berbagi(w, p: Vector2, laju: float, ingin: float, jalur) -> Array:
 		di_depan.append_array(nanti)
 	var paling := 99.0
 	var aku := false
+	var muka_lawan := false
 	for o in di_depan:
 		if o[0] < paling:
 			paling = o[0]
 			aku = o[1] == g.me
-	return [perlu if perlu > 0.0 else -kiri, paling, aku]
+			muka_lawan = o[2]
+	return [perlu if perlu > 0.0 else -kiri, paling, aku, muka_lawan and not aku]
 
 ## Jalan terkecil yang dilewati kendaraan itu: bus hanya di jalan besar.
 static func _kelas(m) -> int:

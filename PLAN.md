@@ -288,6 +288,9 @@ Satu dompet dan angka Nama untuk semua peran. Rencana, keputusan pemilik, dan da
 - [x] Laporan pemilik 31 Des: rumah menghalangi jalan (`tools/daerah/minggir.py`, paket baru sudah di web), jalan tidak sesuai peta (petanya sekarang utara di atas), dan tombol TURUN.
 - [x] Bola di kiper sendiri: kawan menyebar mencari ruang, tidak lagi berkerumun di depannya (`otak.gd` `_keluar_dari_kiper`)
 
+- [x] Ojol yang habis berputar arah lalu berhadapan dengan taksi: dua-duanya menunggu selamanya. Motornya sekarang menyelip ke lajurnya sendiri sesudah 1,2 detik (`tetangga.gd` `BUNTU`, ujiannya `tests/tumpangan` `_berhadapan`).
+- [x] Mutu Ringan: orang di belakang kamera tetap digambar penuh (pelatih yang berdiri di belakang pemain saja 63 ribu segitiga). Sekarang tidak digambar (`_cek_tampak` di `jelajah.gd` dan `match.gd`), dan di tayangan ulang semuanya tampak lagi (`tests/ulangan`). Gang utama 448 jadi sekitar 335 ribu segitiga. Meringankan badan jauh dengan memangkas separuh sudah dicoba dan DIBATALKAN: kaus dan celana jadi bolong.
+
 ### Aset NVIDIA SimReady (usul pemilik, 30 Des, dirilis di 1.1.9)
 - [x] Lisensi CC BY 4.0, boleh dipakai asal disebut (`CREDITS.md`, `assets/LISENSI-SimReady.txt`). Ukuran aslinya sekitar 107 GB, 3.285 barang; 95 yang cocok dipilih.
 - [x] Diringankan `tools/aset_simready.py`. Anyaman dan radio yang tetap berat (70 sampai 250 ribu segitiga) diganti bentuk sederhana dengan rincian dipanggang ke tekstur oleh `tools/aset_panggang.py` (300 sampai 1.900 segitiga). Semuanya 94 barang, 30 MB. Barang bermerek dibuat polos (`barang.gd` `POLOS`).

@@ -3847,6 +3847,10 @@ func _process(dt: float) -> void:
 	_update_camera(dt)
 	if state != "ulang":
 		_cek_tampak()
+	elif Settings.quality == 0:      # kameranya lain: jangan ada yang masih tersembunyi
+		for p in semua + (wasit.orang if wasit != null else []):
+			if p.model != null:
+				p.model.visible = true
 	_update_markers()
 	if pengamat != null:
 		pengamat.langkah(dt)
@@ -3904,6 +3908,8 @@ func _cek_tampak() -> void:
 		var q: Vector3 = ke * (p.global_position + Vector3(0, 0.9, 0))
 		p.jauh = -q.z * cam.fov / 40.0
 		p.tampak = q.z < 1.5 and absf(q.x) < -q.z * tx + 2.4 and absf(q.y) < -q.z * ty + 2.4
+		if p.model != null and (Settings.quality == 0 or not p.model.visible):
+			p.model.visible = Settings.quality > 0 or q.z < 1.5 and absf(q.x) < -q.z * tx + 5.0      # Ringan: yang jauh di luar layar tidak digambar
 
 ## Titik itu masuk layar, dengan sedikit ruang di tepinya.
 func terlihat(q: Vector3) -> bool:

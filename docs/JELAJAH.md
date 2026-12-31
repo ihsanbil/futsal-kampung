@@ -75,6 +75,7 @@ Di depan Jalan Raya, penjualnya Ko Hendra. Bicara, pilih "Lihat barang": pemainm
 - Sasaran: 30 gambar per detik di tablet pemilik (Mali-G57) dan tetap jalan di HP RAM 4 GB. Warga bergerak penuh paling banyak 8 di dekat pemain, sisanya versi ringan.
 - `player.gd` bergantung pada `match.gd` (bola, keadaan laga). Paling aman: mode baru di `match.gd` seperti latihan "santai", isinya di berkas sendiri (`jelajah.gd`), bukan menyalin pemain.
 - Laga, ranked, dan mabar yang sekarang tidak boleh berubah. Tes lama harus tetap lulus.
+- Warga di belakang kamera tidak digambar, kecuali yang bayangannya masih bisa jatuh ke layar (`jelajah.gd` `_cek_tampak`). Badan versi jauh jangan dipangkas otomatis lagi: jahitan kaus dan celananya bolong.
 
 ## Risiko
 - Kamera dekat membuat badan dan rumah terlihat jelas. Kalau gambarnya kurang bagus, langsung terasa burik. Karena itu tahap 1 kecil tapi harus rapi.

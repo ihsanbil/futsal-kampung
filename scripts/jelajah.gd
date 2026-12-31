@@ -1933,6 +1933,8 @@ func _cek_tampak() -> void:
 		var q: Vector3 = inv * (p.global_position + Vector3(0, 0.9, 0))
 		p.jauh = -q.z * cam.fov / 40.0
 		p.tampak = q.z < 1.5 and absf(q.x) < -q.z * tx + 2.4 and absf(q.y) < -q.z * ty + 2.4
+		if p != me and p.model != null:      # yang di belakang kamera dibuang utuh, kecuali bayangannya masih bisa jatuh ke layar
+			p.model.visible = p.tampak or q.length_squared() < 196.0 and (Settings.quality > 0 or q.z < 1.5 and absf(q.x) < -q.z * tx + 5.0)
 		if p != me:      # di ujung gang yang lain: tidak digambar dan tidak dihitung sampai didatangi
 			var sampai: float = p.jauh_tampak if p.jauh_tampak > 0.0 else JAUH_WARGA[Settings.quality]
 			var ada: bool = p.hadir and p.global_position.distance_squared_to(me.global_position) < sampai * sampai

@@ -791,6 +791,8 @@ func _penting(p) -> bool:
 		return m.is_empty() and not Perjalanan.dihadang() and not Perjalanan.terkunci()
 	if p.nama == KarierKampung.PELATIH:
 		return KarierKampung.pelatih_menunggu()
+	if p.nama == KarierKampung.PEMILIK and KarierKampung.haji_menunggu():
+		return true
 	if p.nama == KarierKampung.PAK_RT and KarierKampung.rt_menunggu() or p.has_meta("kecewa"):
 		return true
 	return p.ujian != "" and not Perjalanan.tamat() and not Perjalanan.ujian().has(p.ujian) and not (p.ujian in ["tembok", "giring"] and Perjalanan.dihadang())

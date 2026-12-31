@@ -9,6 +9,7 @@ const Denah = preload("res://scripts/denah.gd")
 const Kampung = preload("res://scripts/kampung.gd")
 const Ojek = preload("res://scripts/ojek.gd")
 const Melatih = preload("res://scripts/melatih.gd")
+const Klubku = preload("res://scripts/klubku.gd")
 const PELATIH := "Pelatih Surya"
 const PAK_RT := "Pak RT Broto"
 const PENJUAL := {"Ko Hendra": ["Lihat barang", "toko_olahraga"], "Mas Bejo": ["Lihat kendaraan", "toko_bengkel"], "Mbak Rani": ["Lihat motor", "toko_dealer"]}
@@ -72,6 +73,9 @@ func pilih(p: String) -> bool:
 			panggil(motor[0][0])
 		ojek.mulai()
 		return true
+	if p.begins_with("klub_"):
+		_pilih_klub(p.substr(5))
+		return true
 	if p.begins_with("latih_"):
 		_pilih_latih(p.substr(6))
 		return true
@@ -96,6 +100,101 @@ func pilih(p: String) -> bool:
 		_:
 			_gabung(int(p.trim_prefix("liga_gabung")))
 	return true
+
+# ------------------------------------------------------------------ jadi pemilik klub
+const PEMILIK := "Pak Haji Darmo"
+
+## Pak Haji menyampaikan kabar klub: ada laga, atau musimnya selesai.
+static func haji_menunggu() -> bool:
+	return Klubku.ada() or Klubku.alasan_tidak_beli() == "" and Hidup.nama() >= 10
+
+func pilihan_klub(nama: String) -> Array:
+	if nama == PEMILIK:
+		return [["Klubku" if Klubku.ada() else "Soal klub gang", "klub_tanya"]]
+	if Klubku.ada() and Klubku.sponsor_dari(nama) != "":
+		return [["Spanduk di lapangan", "klub_sponsor"]]
+	return []
+
+func _pilih_klub(p: String) -> void:
+	var k := Klubku.sponsor_dari(g.ngobrol.nama) if g.ngobrol != null else ""
+	match p:
+		"tanya":
+			_bicara_klub()
+		"beli":
+			var kurang := Klubku.alasan_tidak_beli()
+			if not Klubku.beli():
+				g._ucap("%s. Kumpulkan dulu, klubnya tidak ke mana-mana." % kurang, [["Siap", "tutup"]])
+				return
+			Data.simpan()
+			Suara.main("naik", 1.0)
+			g.ngobrol.aksi("angguk", 1.2)
+			g._ucap("Sah! Tunggakannya Bapak bereskan. Mulai hari ini lapangan itu rumah %s." % Data.tim["nama"], [["Kantor klub", "klub_kantor"], ["Terima kasih, Pak Haji", "tutup"]])
+		"main":
+			_pergi("klubku_main")
+		"pinggir":
+			_pergi("klubku_pinggir")
+		"kantor":
+			_pergi("klubku_layar")
+		"sponsor":
+			_bicara_sponsor(k)
+		"pasang":
+			if Klubku.ajak_sponsor(k):
+				Data.simpan()
+				Suara.main("koin", 0.9)
+				g.ngobrol.aksi("angguk", 1.2)
+				g._ucap("Setuju! Spanduknya Ibu jahit malam ini." if g.ngobrol.nama in ["Bu Ratna", "Mak Yati"] else "Setuju! Spanduknya dipasang sore ini.", [["Terima kasih", "tutup"]])
+			else:
+				g.selesai_bicara()
+
+func _bicara_klub() -> void:
+	if not Klubku.ada():
+		g._ucap("Klub gang ini Bapak urus dari dulu. Sekarang iurannya menunggak, lapangannya retak. Kalau ada yang mau meneruskan, %s koin saja." % preload("res://scripts/ui.gd").ribuan(Klubku.HARGA_KLUB),
+			[["Beli klubnya", "klub_beli"], ["Nanti dulu", "tutup"]])
+	elif Klubku.d()["fase"] == "akhir":
+		g._ucap("Musim selesai di peringkat %d. Bapak bangga lihat lapangan ini hidup lagi." % int(Klubku.d()["akhir"]), [["Kantor klub", "klub_kantor"], ["Nanti dulu", "tutup"]])
+	else:
+		g._ucap("Pekan %d %s lawan %s.%s" % [Klubku.pekan(), "di kandang" if Klubku.kandang() else "tandang", Klubku.lawan_berikut()["nama"], " %d orang sudah tanya karcis." % Klubku.penonton() if Klubku.kandang() else ""],
+			[["Main sendiri", "klub_main"], ["Dari pinggir lapangan", "klub_pinggir"], ["Kantor klub", "klub_kantor"], ["Nanti dulu", "tutup"]])
+
+func _bicara_sponsor(k: String) -> void:
+	if k == "":
+		g.selesai_bicara()
+		return
+	var s: Dictionary = Klubku.SPONSOR[k]
+	if Klubku.bersponsor(k):
+		var z: Dictionary = Klubku.d()["sponsor"][k]
+		var kurang := int(s["menang"]) - int(z["menang"])
+		g._ucap("Spanduknya sudah kulihat, bagus! %s" % ("Menang %d kali lagi, bonusnya cair." % kurang if kurang > 0 else "Bonusnya sudah pasti kamu dapat."), [["Siap", "tutup"]])
+		return
+	var tidak := Klubku.alasan_tidak_sponsor(k)
+	if tidak.begins_with("Nama"):
+		g._ucap("Aku belum banyak dengar soal klubmu. Kalau Namamu sudah %d, kita bicara lagi." % int(s["syarat"]), [["Siap", "tutup"]])
+	elif tidak != "":
+		g._ucap("Mau pasang di mana? Pagarnya sudah penuh spanduk. Tribunnya diperbesar dulu.", [["Siap", "tutup"]])
+	else:
+		g._ucap("%d koin tiap laga untuk satu spanduk. Kalau menang %d dari %d laga, kutambah %d." % [int(s["bayar"]), int(s["menang"]), Klubku.KONTRAK, int(s["bonus"])], [["Pasang spanduknya", "klub_pasang"], ["Nanti dulu", "tutup"]])
+
+## Baru pulang dari laga klub sendiri: Pak Haji yang menyambut.
+func sambut_klub(p, o: Dictionary) -> void:
+	p._sapa_t = 30.0
+	var menang: bool = o["skor"][0] > o["skor"][1]
+	var kata: String
+	if int(o.get("musim", 0)) == 1:
+		kata = "JUARA! Dulu lapangan ini mau dijadikan parkiran, lho."
+	elif o.has("musim"):
+		kata = "Musim selesai di peringkat %d. Kita bangun lagi pelan-pelan." % int(o["musim"])
+	elif o.get("nunggak", false):
+		kata = "Upah anak-anak belum lunas. Cari sponsor dulu, ya."
+	elif not (o["pergi"] as Array).is_empty():
+		kata = "%s menurunkan spanduknya. Kita kurang menang." % Klubku.SPONSOR[o["pergi"][0]]["orang"]
+	elif menang:
+		kata = "Menang di rumah sendiri, rasanya lain!" if o["kandang"] else "Menang di kandang orang. Mantap!"
+	else:
+		kata = "Kalah menang biasa. Yang penting lapangannya ramai."
+	p.kata(kata, 4.2)
+	p.aksi("sorak" if menang else "obrol_b", 1.6)
+	var naik := int(o.get("nama", 0))
+	g.hud.pesan("Kas %+d koin" % int(o["bersih"]), "%s%s" % ["%d penonton, " % int(o["penonton"]) if o["kandang"] else "", "Nama %+d" % naik if naik != 0 else "Nama tetap"])
 
 # ------------------------------------------------------------------ jadi pelatih atau asisten
 func _pilih_latih(p: String) -> void:

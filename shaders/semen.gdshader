@@ -19,6 +19,10 @@ uniform float kelupasan : hint_range(0.0, 1.0) = 0.75;
 uniform float cat_aus : hint_range(0.0, 1.0) = 0.42;           // paint wear: 0 cat baru, 1 hampir hilang
 uniform float karet : hint_range(0.0, 1.0) = 0.55;             // jejak ban dan sol sepatu
 uniform float lumut : hint_range(0.0, 1.0) = 0.8;
+group_uniforms interlok;                                       // kandang klub sendiri: petak karet yang saling mengunci
+uniform float interlok = 0.0;
+uniform vec3 petak_dalam : source_color = vec3(0.15, 0.40, 0.55);
+uniform vec3 petak_luar : source_color = vec3(0.11, 0.25, 0.39);
 group_uniforms air;
 uniform float genangan : hint_range(0.0, 1.0) = 0.42;          // puddle depth: tinggi muka air
 uniform float tepi_air : hint_range(0.01, 0.4) = 0.10;         // lebar peralihan basah
@@ -125,6 +129,37 @@ void fragment() {
 		kasar = mix(kasar, 0.96, max(tanah, debu * 0.5));
 	}
 
+	vec2 lk = vec2(0.0);      // miring tepi petak
+	if (interlok > 0.5) {
+		float ti = max(abs(p.x) - 22.2, abs(p.y) - 11.7);
+		float aa = fwidth(ti) + 0.001;
+		float ada = smoothstep(aa, -aa, ti);
+		if (ada > 0.0) {
+			const float U = 0.305;
+			vec2 q = p / U;
+			vec2 f = fract(q) - 0.5;
+			vec2 kaki = fwidth(q);
+			float jauh = smoothstep(0.05, 0.22, max(kaki.x, kaki.y));                         // dari jauh kisinya melebur, tidak berkedip
+			vec2 s = smoothstep(vec2(0.5) - 0.018 - kaki, vec2(0.5) - 0.006, abs(f));
+			float sela = max(s.x, s.y) * (1.0 - jauh);
+			vec2 g = abs(fract(q * 6.0) - 0.5);                                              // lubang kecil di tiap petak
+			float lubang = smoothstep(0.30, 0.22, max(g.x, g.y)) * (1.0 - smoothstep(0.03, 0.11, max(kaki.x, kaki.y)));
+			float acak = fract(sin(dot(floor(q), vec2(12.9898, 78.233))) * 43758.5453);
+			vec2 dq = vec2(20.0 - abs(p.x), max(0.0, abs(p.y) - 1.58));
+			float kotak = di * smoothstep(6.0 + aa, 6.0 - aa, length(dq));
+			vec3 w = mix(lurus(petak_luar), lurus(petak_dalam), di * (1.0 - kotak * 0.75));
+			w *= 0.95 + 0.10 * acak;
+			w *= 1.0 - 0.10 * pt.b;                                                           // bekas sol tipis
+			w = mix(w, vec3(0.80, 0.79, 0.74), garis_lapangan(di));
+			w *= (1.0 - 0.42 * sela) * (1.0 - 0.34 * lubang) * mix(1.0, 0.94, jauh);
+			c = mix(c, w, ada);
+			kasar = mix(kasar, 0.52 + 0.2 * lubang + 0.05 * acak, ada);
+			rongga = mix(rongga, 1.0 - 0.5 * max(sela, lubang), ada);
+			n1.rg = mix(n1.rg, vec2(0.5), ada * 0.85);
+			lk = sign(f) * s * 0.35 * (1.0 - jauh) * ada;
+		}
+	}
+
 	// air: peta menyimpan tinggi cekungan; muka air naik turun lewat 'genangan'
 	float muka = 1.0 - genangan;
 	float dalam_air = pt.r - muka - (1.0 - n1.a) * 0.02;
@@ -136,7 +171,7 @@ void fragment() {
 	// normal: butir halus + retakan, lalu rata di bawah muka air
 	vec2 nx = (n1.rg - 0.5) * 2.0 * kuat_normal * (1.0 - 0.6 * cat) * (1.0 - 0.45 * tb);
 	nx += (texture(retak_n, p / 11.0).rg - 0.5) * 2.0 * kuat_retak * (1.0 - tb) * (1.0 - tanah);
-	nx = (nx + lereng * 1.6) * (1.0 - basah);
+	nx = (nx + lk + lereng * 1.6) * (1.0 - basah);
 	vec2 rk2 = vec2(0.0);
 	if (basah > 0.003) rk2 = vec2(sin(p.x * 23.0 + TIME * 2.1) + sin(p.y * 31.0 - TIME * 1.7), cos(p.y * 27.0 + TIME * 1.9) + cos(p.x * 19.0 + TIME * 1.3)) * 0.006 * riak;
 	vec3 nd = normalize(vec3(nx.x + rk2.x * basah, 1.0, nx.y + rk2.y * basah));

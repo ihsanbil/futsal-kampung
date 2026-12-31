@@ -1,5 +1,5 @@
 # Bebas jadi apa saja
-Ide pemilik 30 Des 2026: bisa beli kendaraan, dan pemain bebas memilih hidupnya: pemain, asisten pelatih, pelatih, punya klub. Makin tinggi kariernya, makin banyak yang kebeli. **Status 31 Des 2026: tahap 1 sampai 3 jadi di cabang kerja, menunggu dicoba pemilik. Berikutnya tahap 4.**
+Ide pemilik 30 Des 2026: bisa beli kendaraan, dan pemain bebas memilih hidupnya: pemain, asisten pelatih, pelatih, punya klub. Makin tinggi kariernya, makin banyak yang kebeli. **Status 31 Des 2026: tahap 1 sampai 4 jadi di cabang kerja, menunggu dicoba pemilik. Sisanya jalan kota dan mobil.**
 
 ## Intinya
 Satu orang, satu dompet, satu kampung. Pagi di kampung, siang bekerja menurut peranmu, lalu laga, lalu gajian dan belanja.
@@ -144,3 +144,22 @@ Tahap 1 harus duluan. Tanpa itu, kendaraan dan klub akan punya dompet dan cerita
 - **Hati pemain**: yang duduk terus turun, lalu ia mendatangimu. Janji main yang diingkari merusak satu tim. Tiap pemain punya watak (rajin, gengsi, setia), jadi jawaban yang mempan berbeda.
 - Kedua tim digerakkan otak yang sama dengan ukuran lari yang sama. Yang membedakan kemampuan pemain, latihan, dan perintahmu.
 - Ujinya `tests/pinggir.gd` (laga penuh pelatih dan asisten, satu musim, simpanan rusak) dan `tests/karier_kampung.gd` (jalur di kampung).
+
+## Yang sudah jadi (tahap 4: pemilik klub)
+| Bagian | Berkas |
+| --- | --- |
+| Klub, liga grup C, karcis, upah, sponsor, pelatih bayaran, bangunan, naik dan turun liga | `klubku.gd` |
+| Bangunan di lapangan gang: lantai, tribun, lampu, papan skor hidup, spanduk sponsor, nama klub | `markas.gd` (dipanggil `field.gd`), lantai interlok di `shaders/semen.gdshader` |
+| Kantor klub: laga, lapangan, uang, klasemen, akhir musim | `layar/klubku.gd` |
+| Beli dari Pak Haji Darmo, sponsor lewat pemilik usahanya, sambutan sepulang laga | `karier_kampung.gd` |
+
+- **Klubmu adalah Tim Saya.** Transfer, seragam, logo, dan latihan yang sudah ada langsung berlaku. Harganya 5.200 koin.
+- **Tiga cara menjalani laga:** main sendiri, dari pinggir lapangan (duduk di samping pelatihmu kalau sudah punya), atau dititipkan ke pelatih dan hasilnya langsung ada.
+- **Uang per laga, bukan per jam.** Karcis hanya di kandang (empat dari tujuh pekan). Jumlah penonton menurut Nama, suasana kampung, tingkat liga, bangunan, dan harga karcis. Karcis mahal menjauhkan warga pelan-pelan.
+- **Sponsor** didatangi satu per satu di kampung: Bu Ratna, Mak Yati, Mas Bejo, Ko Hendra, Mbak Rani. Kontraknya lima laga dengan sasaran menang. Tercapai: bonus dan diperpanjang. Tidak: spanduknya turun.
+- **Upah nunggak** tidak membuat koin minus, tetapi Nama dan suasana kampung turun.
+- **Semua yang dibangun terlihat** di laga kandang dan saat berjalan di kampung, dan tribunnya padat.
+- Laju uang diuji robot pemilik seratus laga: bangunan pertama sekitar laga ke-10, semuanya lengkap sesudah laga ke-80.
+- Ujinya `tests/klubku.gd` (aturan, uang, seratus laga, simpanan rusak, dua laga penuh) dan `tests/karier_kampung.gd`.
+
+Belum: mobil dan jalan kota (keputusan pemilik: sepeda dan motor dulu), minibus klub, klub bersama teman online.

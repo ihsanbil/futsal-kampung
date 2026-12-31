@@ -229,6 +229,7 @@ func _ready() -> void:
 	if not cfg.has("dunia"):      # tantangan di Jelajah Kampung: lapangannya sudah berdiri
 		if teams.size() > 0:
 			Lapangan.warna_rumah = teams[0]["jersey"]
+		Lapangan.markas = cfg.get("markas", {})
 		Lapangan.build(self, Settings.quality, String(cfg.get("lapangan", "arena")))
 	Suara.gema(String(cfg.get("lapangan", "arena")) in ["gor", "arena"])
 	Pemain.Rupa.cermin = Settings.pantulan and (Settings.pc or Settings.grafis >= 2) and not Lapangan.Medan.aktif
@@ -2066,7 +2067,7 @@ func _finish() -> void:
 	if mode == "laga":
 		var menang: bool = score[0] > score[1] or (res["pen"] != null and pen[0] > pen[1])
 		var j := juara() if jar != "" else (0 if menang else -1)
-		if j >= 0 and human != null:
+		if j >= 0 and (human != null or pinggir != null):
 			var w = role_atau(j, 4)
 			if w != null:
 				celebrate_p = w
@@ -3835,6 +3836,8 @@ var _garis = null
 var _cap = null
 func _process(dt: float) -> void:
 	_langkah_bidik(dt)
+	if not Lapangan.markas.is_empty() and mode == "laga":
+		Lapangan.Markas.skor([teams[0].get("kode", ""), teams[1].get("kode", "")], score, "%02d:%02d" % [int(clock) / 60, int(clock) % 60])
 	_riuh = move_toward(_riuh, clampf(maxf(semangat[0], semangat[1]) * 0.35, 0.0, 0.35), dt * 0.35)
 	Lapangan.set_riuh(_riuh)
 	Lapangan.langkah_jaring(dt)

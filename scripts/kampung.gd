@@ -104,6 +104,8 @@ static func _jalan(petak: Array) -> void:
 		x -= p
 
 static func _pinggir_lapangan(d: Node3D) -> void:
+	for it in Lapangan.Markas.padat(Lapangan.markas):
+		_padat(d, it[0], it[1])
 	var lx := 24.4
 	for s in [-1.0, 1.0]:
 		_padat(d, Vector3(lx * 2.0, 1.2, 0.2), Vector3(0, 0.6, s * 12.5))

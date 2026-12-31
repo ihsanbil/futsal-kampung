@@ -6,6 +6,7 @@ const Hidup = preload("res://scripts/hidup.gd")
 const Legenda = preload("res://scripts/legenda.gd")
 const Perjalanan = preload("res://scripts/perjalanan.gd")
 const Melatih = preload("res://scripts/melatih.gd")
+const Klubku = preload("res://scripts/klubku.gd")
 const Motor = preload("res://scripts/motor.gd")
 var gagal := 0
 var j
@@ -43,6 +44,7 @@ func _ready() -> void:
 	await _baru({"nama": 5})
 	await _pelatih()
 	await _melatih()
+	await _klub()
 	await _toko()
 	await _panggil()
 	await _ngojek()
@@ -153,6 +155,54 @@ func _melatih() -> void:
 	_cek(Melatih.asisten() and int(Melatih.d()["klub"]) == Melatih.SURYA, "jadi asisten Pelatih Surya")
 	j.selesai_bicara()
 	Data.jelajah.erase("melatih")
+	await _baru({"nama": 5})
+
+## Beli klub gang dari Pak Haji Darmo, cari sponsor, lalu berangkat main di kandang.
+func _klub() -> void:
+	Data.koin = 7000
+	await _baru({"nama": 16})
+	var h = j.cari("Pak Haji Darmo")
+	_cek(j.hud._penting(h), "Pak Haji mencari penerus klub")
+	j.bicara_dengan(h)
+	_cek(_isi("klub_tanya"), "Pak Haji bisa ditanya soal klub gang")
+	j.pilih("klub_tanya")
+	_cek(_isi("klub_beli"), "klubnya ditawarkan")
+	j.pilih("klub_beli")
+	_cek(Klubku.ada() and Data.koin == 7000 - Klubku.HARGA_KLUB and _isi("klub_kantor"), "klub terbeli")
+	j.selesai_bicara()
+	for it in [["Bu Ratna", "es"], ["Mak Yati", "warung"]]:
+		var p = j.cari(it[0])
+		j.bicara_dengan(p)
+		_cek(_isi("klub_sponsor"), "%s bisa diajak bicara soal spanduk" % it[0])
+		j.pilih("klub_sponsor")
+		j.pilih("klub_pasang")
+		_cek(Klubku.bersponsor(it[1]), "%s memasang spanduk" % it[0])
+		j.selesai_bicara()
+	var e = j.cari("Ko Hendra")
+	j.bicara_dengan(e)
+	j.pilih("klub_sponsor")
+	_cek(not _isi("klub_pasang"), "Ko Hendra menunggu Namamu naik")
+	j.selesai_bicara()
+	var ke := [""]
+	j.keluar.connect(func(t: String) -> void: ke[0] = t)
+	j.bicara_dengan(h)
+	j.pilih("klub_tanya")
+	_cek(_isi("klub_main") and _isi("klub_pinggir"), "bisa main sendiri atau dari pinggir lapangan")
+	j.pilih("klub_main")
+	await _tunggu(func() -> bool: return ke[0] != "", 3.0)
+	_cek(ke[0] == "klubku_main", "berangkat main di kandang")
+	# pulang: Pak Haji menyambut, tribun yang baru dibangun berdiri dan padat
+	Klubku.d()["bangun"]["tribun"] = 3
+	Perjalanan.kabar = {"klubku": Klubku.catat([3, 1])}
+	await _baru(Data.jelajah)
+	h = j.cari("Pak Haji Darmo")
+	_cek(j.flat_dist(j.me.global_position, h.global_position) < 4.0 and h.bicara != "", "pulang dari laga: Pak Haji menyambut")
+	var padat := 0
+	for d in j.find_children("*", "StaticBody3D", true, false):
+		if absf(d.global_position.x + 17.5) < 0.2 and d.global_position.z < -13.0 and d.global_position.z > -17.0:
+			padat += 1
+	_cek(padat == 1, "tribunnya tidak bisa ditembus")
+	Data.jelajah.erase("klubku")
 	await _baru({"nama": 5})
 
 func _toko() -> void:

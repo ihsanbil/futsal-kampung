@@ -173,6 +173,46 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 		"cepat":
 			for x in [-0.36, 0.04]:
 				_poly(ci, c, s, [Vector2(x, -0.32), Vector2(x + 0.38, 0), Vector2(x, 0.32)], col)
+		"koin":
+			ci.draw_circle(c, s * 0.42, col, false, s * 0.09, true)
+			ci.draw_circle(c, s * 0.27, col, true, -1.0, true)
+		"penonton":
+			var r := s * 0.46
+			for i in 3:
+				var o := c + Vector2((i - 1) * r * 0.62, r * (0.10 if i != 1 else -0.18))
+				ci.draw_circle(o + Vector2(0, -r * 0.30), r * 0.22, col, true, -1.0, true)
+				ci.draw_colored_polygon(PackedVector2Array([o + Vector2(-r * 0.30, r * 0.52), o + Vector2(-r * 0.24, r * 0.06), o + Vector2(0, -r * 0.04), o + Vector2(r * 0.24, r * 0.06), o + Vector2(r * 0.30, r * 0.52)]), col)
+		"spanduk":
+			var r := s * 0.46
+			for k in [-1.0, 1.0]:
+				ci.draw_line(c + Vector2(k * r * 0.86, -r * 0.78), c + Vector2(k * r * 0.86, r * 0.86), col, r * 0.13, true)
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.86, -r * 0.58), c + Vector2(r * 0.86, -r * 0.58), c + Vector2(r * 0.86, r * 0.16), c + Vector2(0, r * 0.28), c + Vector2(-r * 0.86, r * 0.16)]), col)
+		"tribun":
+			var r := s * 0.46
+			for i in 3:
+				var y := r * (0.62 - i * 0.42)
+				ci.draw_line(c + Vector2(-r * 0.86 + i * r * 0.36, y), c + Vector2(r * 0.86, y), col, r * 0.17, true)
+			ci.draw_line(c + Vector2(r * 0.80, r * 0.62), c + Vector2(r * 0.80, -r * 0.80), col, r * 0.12, true)
+			ci.draw_line(c + Vector2(-r * 0.30, -r * 0.62), c + Vector2(r * 0.90, -r * 0.84), col, r * 0.15, true)
+		"lantai":
+			var r := s * 0.46
+			for i in 2:
+				for j in 2:
+					ci.draw_rect(Rect2(c + Vector2((i - 1) * r * 0.80 + r * 0.05, (j - 1) * r * 0.80 + r * 0.05), Vector2.ONE * r * 0.70), col, (i + j) % 2 == 0, -1.0 if (i + j) % 2 == 0 else r * 0.10)
+		"lampu":
+			var r := s * 0.46
+			ci.draw_line(c + Vector2(0, -r * 0.2), c + Vector2(0, r * 0.90), col, r * 0.14, true)
+			for i in 3:
+				ci.draw_rect(Rect2(c + Vector2((i - 1) * r * 0.56 - r * 0.22, -r * 0.62), Vector2(r * 0.44, r * 0.44)), col)
+			for i in 3:
+				ci.draw_line(c + Vector2((i - 1) * r * 0.62, -r * 0.74), c + Vector2((i - 1) * r * 0.82, -r * 0.98), col, r * 0.09, true)
+		"skor":
+			var r := s * 0.46
+			ci.draw_rect(Rect2(c + Vector2(-r * 0.92, -r * 0.62), Vector2(r * 1.84, r * 1.0)), col, false, r * 0.13)
+			ci.draw_line(c + Vector2(0, -r * 0.5), c + Vector2(0, r * 0.28), col, r * 0.08, true)
+			for k in [-1.0, 1.0]:
+				ci.draw_line(c + Vector2(k * r * 0.46, -r * 0.38), c + Vector2(k * r * 0.46, r * 0.16), col, r * 0.17, true)
+				ci.draw_line(c + Vector2(k * r * 0.62, r * 0.4), c + Vector2(k * r * 0.62, r * 0.9), col, r * 0.11, true)
 		"papan":
 			ci.draw_rect(Rect2(c + Vector2(-0.32, -0.34) * s, Vector2(0.64, 0.78) * s), col, false, 0.08 * s)
 			ci.draw_rect(Rect2(c + Vector2(-0.14, -0.46) * s, Vector2(0.28, 0.18) * s), col)

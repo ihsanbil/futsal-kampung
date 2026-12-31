@@ -116,8 +116,9 @@ jobs:
           timeout 120 godot --headless --path . res://tests/kecamatan.tscn 2>&1 | tee kecamatan.log
           timeout 120 godot --headless --fixed-fps 60 --path . res://tests/karier_kampung.tscn 2>&1 | tee karier_kampung.log
           timeout 240 godot --headless --fixed-fps 60 --path . res://tests/pinggir.tscn 2>&1 | tee pinggir.log
+          timeout 240 godot --headless --fixed-fps 60 --path . res://tests/klubku.tscn 2>&1 | tee klubku.log
           timeout 300 godot --headless --fixed-fps 60 --path . res://tests/tantangan.tscn 2>&1 | tee tantangan.log
-          if grep -E "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|Invalid get|Invalid set|Cannot call|Nonexistent function" tes.log aturan.log ulangan.log komentar.log atur.log jaga.log jauh.log otak.log berdua.log latihan.log bursa.log belanja.log pembuka.log jalan.log legenda.log macet.log keluar.log bagikan.log tembak_jauh.log tumpangan.log kecamatan.log karier_kampung.log pinggir.log tantangan.log; then
+          if grep -E "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|Invalid get|Invalid set|Cannot call|Nonexistent function" tes.log aturan.log ulangan.log komentar.log atur.log jaga.log jauh.log otak.log berdua.log latihan.log bursa.log belanja.log pembuka.log jalan.log legenda.log macet.log keluar.log bagikan.log tembak_jauh.log tumpangan.log kecamatan.log karier_kampung.log pinggir.log klubku.log tantangan.log; then
             echo "Ada kesalahan skrip"; exit 1
           fi
           grep -q "TES: SELESAI" tes.log
@@ -136,6 +137,7 @@ jobs:
           grep -q "SELESAI gagal=0" kecamatan.log
           grep -q "SELESAI gagal=0" karier_kampung.log
           grep -q "SELESAI salah=0" pinggir.log
+          grep -q "SELESAI salah=0" klubku.log
           grep -q "SELESAI gagal=0" tantangan.log
           grep -q "BAGIKAN OK" bagikan.log
           grep -q "JAUH OK" tembak_jauh.log

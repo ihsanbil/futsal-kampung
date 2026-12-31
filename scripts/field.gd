@@ -44,6 +44,8 @@ static func _membayang(mi: GeometryInstance3D) -> void:
 	if bayangan_dunia():
 		mi.add_to_group("pembayang")
 
+const Markas = preload("res://scripts/markas.gd")
+static var markas := {}      # kandang klub sendiri (klubku.gd rupa()); kosong: lapangan gang apa adanya
 static var _jaring_mat := [null, null]
 static var _jaring_umur := 9.0
 static var _cahaya_warga := Color.WHITE
@@ -379,6 +381,7 @@ static func _lantai_semen(parent: Node, malam: bool, jalan := false) -> void:
 		m.set_shader_parameter("genangan", 0.32)
 		m.set_shader_parameter("sorot", 1.0)
 		m.set_shader_parameter("lampu", PackedVector3Array(lampu_malam().map(func(l: Array) -> Vector3: return l[0])))
+	Markas.lantai(m, markas)
 	var petak := [[Vector2(48, 28), Vector3.ZERO, 48, 28], [Vector2(1000, 486), Vector3(0, 0, 257), 0, 0], [Vector2(476, 28), Vector3(-262, 0, 0), 0, 0], [Vector2(476, 28), Vector3(262, 0, 0), 0, 0]]
 	if jalan and Daerah.aktif != null:      # di luar kampung lantainya hampar.gd
 		var k: Rect2 = Daerah.GANG
@@ -990,8 +993,9 @@ static func _kampung(parent: Node, q: int, malam := false, jalan := false) -> vo
 	_warung(tk, nyala, 9.6, -(HZ + 9.2))
 	tk.benda(KAIN, Vector3(4.6, 1.0, 0.04), Vector3(9.6, 3.35, -(HZ + 6.6)), Color("f1ece0"), Basis.IDENTITY, 0.94)
 	tk.benda(KAIN, Vector3(4.6, 0.16, 0.05), Vector3(9.6, 2.87, -(HZ + 6.6)), Color("c23a2c"), Basis.IDENTITY, 1.0)
-	tulis(parent, "TURNAMEN FUTSAL", Vector3(9.6, 3.58, -(HZ + 6.56)), 0.36, Color("9e2a20"))
-	tulis(parent, "ANTAR RT", Vector3(9.6, 3.18, -(HZ + 6.56)), 0.36, Color("1f3f6e"))
+	var judul: Array = ["TURNAMEN FUTSAL", "ANTAR RT"] if markas.is_empty() else ["KANDANG", String(markas["nama"]).to_upper()]
+	for i in 2:
+		tulis(parent, judul[i], Vector3(9.6, 3.58 - 0.4 * i, -(HZ + 6.56)), minf(0.36, 4.3 / maxf(String(judul[i]).length() * 0.6, 1.0)), Color("9e2a20") if i == 0 else Color("1f3f6e"))
 	for k in [-1.0, 1.0]:
 		tk.tabung(Vector3(9.6 + k * 2.35, 0, -(HZ + 6.6)), Vector3(9.6 + k * 2.35, 3.95, -(HZ + 6.6)), 0.045, 0.04, Color("b08f50"), 6)
 	# spanduk sosial media pembuat, diikat di pagar bambu dan di kawat belakang gawang
@@ -1002,11 +1006,14 @@ static func _kampung(parent: Node, q: int, malam := false, jalan := false) -> vo
 	# motor warga diparkir serong
 	for i in 3:
 		_motor(tk, Vector3(3.6 + i * 1.05, 0, -(HZ + 5.4)), [Color("a81f24"), Color("202226"), Color("bfc3c6")][i], 1.05)
-	_motor(tk, Vector3(-21.5, 0, -(HZ + 6.2)), Color("2c5a94"), 0.4)
+	var tribun := int(markas.get("tribun", 0))
+	if tribun == 0:
+		_motor(tk, Vector3(-21.5, 0, -(HZ + 6.2)), Color("2c5a94"), 0.4)
 	_motor(tk, Vector3(HX + 6.6, 0, 11.0 if jalan else 7.6), Color("a81f24"), 1.9)
 	# jemuran
-	_jemuran(tk, Vector3(-11.4, 0, -(HZ + 7.2)), 5.6, 3)
-	_jemuran(tk, Vector3(14.6, 0, -(HZ + 7.4)), 6.4, 8)
+	if tribun < 2:
+		_jemuran(tk, Vector3(-11.4, 0, -(HZ + 7.2)), 5.6, 3)
+		_jemuran(tk, Vector3(14.6, 0, -(HZ + 7.4)), 6.4, 8)
 	# pagar bambu, putus-putus seperti di kampung sungguhan
 	for it in [[-22.0, -13.2], [-10.6, -4.6], [12.4, 21.6]]:
 		_pagar_bambu(tk, Vector3(it[0], 0, -(HZ + 2.5)), Vector3(it[1], 0, -(HZ + 2.5)), int(it[0]))
@@ -1078,7 +1085,10 @@ static func _kampung(parent: Node, q: int, malam := false, jalan := false) -> vo
 	var berdiri := []
 	var duduk := []
 	var bangku := []
+	var kursi := Markas.bangun(parent, tk, load("res://scripts/field.gd"), markas) if not markas.is_empty() else []
 	for it in [[-21.6, -13.4, 0.62], [-10.4, -4.8, 0.66], [12.6, 21.4, 0.6]]:
+		if tribun > 0 and absf(it[0]) > 11.0:
+			continue
 		berdiri.append_array(_barisan(it[0], it[1], 0.0, -(HZ + 3.1), it[2]))
 		if q > 0:
 			berdiri.append_array(_barisan(it[0] + 0.4, it[1] - 0.4, 0.0, -(HZ + 3.9), it[2] * 1.3))
@@ -1096,12 +1106,19 @@ static func _kampung(parent: Node, q: int, malam := false, jalan := false) -> vo
 	_jadi_daun(parent, _daun, G_DAUN)
 	_jadi_daun(parent, _pelepah, G_PELEPAH)
 	if malam:
-		_tiang_sorot(parent, tk, nyala, q)
+		_tiang_sorot(parent, tk, nyala, q, int(markas.get("lampu", 0)) > 0)
 	else:
 		_berkas_sore(parent, q)
 	_warga(parent, berdiri, q, 5, false, [], 0.16)
 	_warga(parent, duduk, 1, 8, true)
 	_warga(parent, bangku, 1, 9, true, [], 0.8)
+	if not kursi.is_empty():      # tribun terisi menurut banyaknya karcis yang laku
+		for i in range(kursi.size() - 1, 0, -1):
+			var j := rng.randi_range(0, i)
+			var tukar = kursi[i]
+			kursi[i] = kursi[j]
+			kursi[j] = tukar
+		_warga(parent, kursi.slice(0, ceili(kursi.size() * float(markas.get("isi", 1.0)))), 1, 12, true)
 	_warga(sisi, _barisan(-20.5, 20.5, 0.0, HZ + 3.3, 0.8), q, 6, false, [], 0.16)
 	_membayang(tk.jadi(parent))
 	_membayang(tk2.jadi(sisi))
@@ -1421,22 +1438,24 @@ static func lampu_malam() -> Array:
 	return out
 
 ## Turnamen malam: empat tiang bambu dengan dua lampu sorot, kerucut cahaya berdebu, dan silau lembut di lampunya.
-static func _tiang_sorot(parent: Node, tk: Tukang, nyala: Tukang, q: int) -> void:
+static func _tiang_sorot(parent: Node, tk: Tukang, nyala: Tukang, q: int, besi := false) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for x in [-1.0, 1.0]:
 		for z in [-1.0, 1.0]:
 			var p := Vector3(x * (HX - 3.5), 0, z * (HZ + 2.0 + (1.2 if z > 0.0 else 0.0)))
 			var atas := p + Vector3(0, 7.6, 0)
-			tk.tabung(p, atas + Vector3(0, 0.4, 0), 0.075, 0.055, Color("b08f50"), 7)
-			for y in [1.6, 3.4, 5.2]:
-				tk.tabung(p + Vector3(0, y, 0), p + Vector3(0, y + 0.05, 0), 0.085, 0.085, Color("7d6238"), 7)
-			tk.benda(KAYU, Vector3(1.7, 0.09, 0.09), atas, Color("8a6a45"))
+			if not besi:      # yang besi sudah didirikan markas.gd
+				tk.tabung(p, atas + Vector3(0, 0.4, 0), 0.075, 0.055, Color("b08f50"), 7)
+				for y in [1.6, 3.4, 5.2]:
+					tk.tabung(p + Vector3(0, y, 0), p + Vector3(0, y + 0.05, 0), 0.085, 0.085, Color("7d6238"), 7)
+				tk.benda(KAYU, Vector3(1.7, 0.09, 0.09), atas, Color("8a6a45"))
 			var bidik := Vector3(x * 6.5, 0.0, -z * 1.5)
 			for dx in [-0.55, 0.55]:
 				var l := atas + Vector3(dx, 0.2, -z * 0.12)
 				var b := Basis.looking_at(bidik - l, Vector3.UP)
-				tk.benda(BESI, Vector3(0.46, 0.34, 0.16), l, Color("3a3d42"), b)
+				if not besi:
+					tk.benda(BESI, Vector3(0.46, 0.34, 0.16), l, Color("3a3d42"), b)
 				nyala.kotak(Vector3(0.40, 0.28, 0.02), l + b * Vector3(0, 0, -0.095), Color(1.0, 0.95, 0.84), b, 1.0)
 			var s := SpotLight3D.new()
 			s.light_color = Color("ffe6c2")         # kira-kira 4700 K

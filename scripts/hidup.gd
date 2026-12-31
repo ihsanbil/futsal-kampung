@@ -196,3 +196,6 @@ static func rapikan(d: Dictionary, o: Dictionary) -> void:
 	var m: Dictionary = load("res://scripts/melatih.gd").rapikan(d.get("melatih"))
 	if not m.is_empty():
 		o["melatih"] = m
+	m = load("res://scripts/klubku.gd").rapikan(d.get("klubku"))
+	if not m.is_empty():
+		o["klubku"] = m

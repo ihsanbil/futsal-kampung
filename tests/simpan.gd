@@ -234,7 +234,7 @@ func _tes_data_rusak_sebagian() -> void:
 		"koin salah tipe jadi 0, tingkat dijepit 5, juara dan warna disaring: %d %d %s %s" % [Data.koin, Data.tingkat_terbuka, str(Data.juara), str(Data.warna_terbuka)])
 	_cek(Data.level == 40 and Data.xp == 0 and Data.runtun == 0 and Data.jurus == ["kilat"],
 		"level dijepit, xp dan runtun aman, jurus disaring: %d %d %d %s" % [Data.level, Data.xp, Data.runtun, str(Data.jurus)])
-	_cek(Data.tim["nama"] == "Tim" and Data.tim["jersey"] == "c8102e" and Data.tim["motif"] == 9
+	_cek(Data.tim["nama"] == "Tim" and Data.tim["jersey"] == "c8102e" and Data.tim["motif"] == Data.MOTIF_NAMA.size() - 1
 		and Data.tim["latih"] == {"lari": 5, "tembak": 0} and Data.tim["pemain"][1]["nomor"] == 99
 		and Data.tim["pemain"][1]["mampu"]["lari"] == 99 and Data.tim["pemain"][1]["mampu"]["oper"] == 60,
 		"isi tim rusak sebagian dirapikan: %s" % str(Data.tim["latih"]))

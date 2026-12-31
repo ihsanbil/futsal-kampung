@@ -274,8 +274,8 @@ Satu dompet dan angka Nama untuk semua peran. Rencana, keputusan pemilik, dan da
 - [x] Tahap 1: Nama dan gaji (`hidup.gd`), laga liga berangkat dari kampung lewat Pelatih Surya (`karier_kampung.gd`).
 - [x] Tahap 2: beli, coba, cat, jual, dan panggil sepeda serta motor (`etalase.gd`, `ramai.gd`), dealer Melati Motor, ngojek (`ojek.gd`), kendaraan terlihat pemain online. Tes `tests/karier_kampung`.
 - [x] Tahap 3: pelatih dan asisten (`melatih.gd`, `pinggir.gd`, `papan_pinggir.gd`, `layar/melatih.gd`): teriak, ganti pemain sambil jalan, time-out, latihan pekanan, hati pemain, intai lawan, dipecat atau naik tingkat
-- [ ] Tahap 3: asisten dan pelatih, perintah dari pinggir lapangan.
-- [ ] Tahap 4: pemilik klub.
+- [x] Tahap 4: pemilik klub (`klubku.gd`, `markas.gd`, `layar/klubku.gd`): beli klub gang, karcis, sponsor, pelatih bayaran, lapangan yang berubah, naik dan turun liga
+- [ ] Lanjutan: jalan kota dan mobil, klub bersama teman online
 
 ### Bug di 1.2.0 yang sudah dibetulkan di cabang (menunggu izin rilis)
 - [x] Rumahku dan kecamatan pilihan lupa sesudah game ditutup (`rumah.gd` menyimpan sendiri di perangkat).

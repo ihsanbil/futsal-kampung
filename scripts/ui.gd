@@ -128,7 +128,7 @@ static func ikon_untuk(t: String) -> String:
 		["pindah", "ganti"], ["latih", "latihan"], ["incar", "bintang"],
 		["tawar", "ganti"], ["jual", "ganti"], ["beli", "tambah"],
 		["cap jejak", "bola"], ["jalur baru", "tambah"], ["kenal", "atur"],
-		["berangkat", "lari"], ["intai", "cari"], ["klasemen", "piala"], ["laga", "bola"], ["ke kampung", "gocek"], ["pegang klub", "papan"], ["naik tingkat", "bintang"],
+		["berangkat", "lari"], ["pinggir lapangan", "papan"], ["titip ke", "teman"], ["musim baru", "ulang"], ["bangun", "tribun"], ["main sendiri", "bola"], ["lapangan", "tribun"], ["uang", "koin"], ["intai", "cari"], ["klasemen", "piala"], ["laga", "bola"], ["ke kampung", "gocek"], ["pegang klub", "papan"], ["naik tingkat", "bintang"],
 		["lewati", "terobos"], ["lanjut", "terobos"], ["kick off", "bola"],
 		["permainan", "main"], ["tombol", "susun"], ["stik", "gocek"], ["grafis", "kamera"],
 		["suara", "lonceng"], ["aksesibilitas", "mata"], ["tantangan", "bintang"],

@@ -61,25 +61,29 @@ static func nama_liga(t := -1) -> String:
 static var _simpan := {}
 
 static func tim(tingkat: int, i: int) -> Dictionary:
-	var k := tingkat * 10 + i
+	return buat_tim("gb", tingkat, i, KLUB[tingkat - 1][i], 0)
+
+## Satu klub karangan yang selalu sama untuk grup, tingkat, dan nomor yang sama. geser: supaya warna dan mukanya lain antar grup.
+static func buat_tim(grup: String, tingkat: int, i: int, nama: String, geser: int) -> Dictionary:
+	var k := "%s%d_%d" % [grup, tingkat, i]
 	if not _simpan.has(k):
+		var n := tingkat * 10 + i + geser
 		var rng := RandomNumberGenerator.new()
-		rng.seed = 9000 + k
+		rng.seed = 9000 + n
 		var t: Dictionary = Data.lawan(tingkat, i, rng)
-		var n: String = KLUB[tingkat - 1][i]
-		var w := (i * 5 + tingkat * 3) % WARNA.size()
-		t["id"] = "gb%d_%d" % [tingkat, i]
-		t["nama"] = n
-		t["kode"] = Data.kode_dari(n)
+		var w := (i * 5 + tingkat * 3 + geser) % WARNA.size()
+		t["id"] = k
+		t["nama"] = nama
+		t["kode"] = Data.kode_dari(nama)
 		t["jersey"] = WARNA[w]
 		t["kaos"] = WARNA[w]
 		t["celana"] = "f4f4f4" if WARNA[w] in ["1b1b20", "1f5fd1", "7b2fd0", "c8102e"] else "1b1b20"
 		t["kiper"] = "ea6a1f" if WARNA[w] in ["1fa34a", "0f9d9a", "1b1b20"] else "1fa34a"
-		t["logo_bentuk"] = (i * 5 + tingkat) % 6
-		t["logo_isi"] = (i * 4 + tingkat) % 9
+		t["logo_bentuk"] = (i * 5 + tingkat + geser) % 6
+		t["logo_isi"] = (i * 4 + tingkat + geser) % 9
 		t["logo_warna"] = WARNA[(w + 3) % WARNA.size()]
-		t["benih"] = 300 + k * 11
-		t["gaya"] = ["keras", "oper", "jauh", "rapat"][(i * 3 + tingkat) % 4]
+		t["benih"] = 300 + n * 11
+		t["gaya"] = ["keras", "oper", "jauh", "rapat"][(i * 3 + tingkat + geser) % 4]
 		t["kekuatan"] = Legenda.kuat_tim(tingkat, i)
 		t["pemain"] = []
 		var nomor := [1, 5, 8, 14, 9]

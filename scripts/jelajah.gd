@@ -5,6 +5,7 @@ extends Node3D
 
 signal keluar(tujuan: String)
 
+const Klubku = preload("res://scripts/klubku.gd")
 const Pemain = preload("res://scripts/player.gd")
 const Tetangga = preload("res://scripts/tetangga.gd")
 const Bola = preload("res://scripts/ball.gd")
@@ -147,6 +148,7 @@ func _ready() -> void:
 	if Daerah.aktif == null:      # paketnya terhapus atau rusak: pulang ke yang ikut di dalam game
 		Rumah.atur_daerah("")
 		Daerah.aktif = Daerah.buka(Daerah.BAWAAN)
+	Lapangan.markas = Klubku.rupa()
 	Lapangan.build(self, Settings.quality, "gang", true)
 	Lapangan.Medan.pakai_lapis(true)
 	_kampung = Kampung.bangun(self)
@@ -229,8 +231,8 @@ func _ready() -> void:
 	if not Perjalanan.kabar.is_empty():      # baru pulang dari GOR atau arena
 		_kabar = Perjalanan.kabar
 		Perjalanan.kabar = {}
-		var latih: bool = _kabar.has("melatih")
-		var p = cari(KarierKampung.PELATIH if _kabar.has("liga") or latih and KarierKampung.Melatih.asisten() else KarierKampung.PAK_RT if latih else (tantangan.isi["tim"][int(_kabar["kapten"])]["kapten"] if _kabar.has("kapten") else "Bang Ujang"))
+		var latih: bool = _kabar.has("melatih") or _kabar.has("klubku")
+		var p = cari(KarierKampung.PEMILIK if _kabar.has("klubku") else KarierKampung.PELATIH if _kabar.has("liga") or latih and KarierKampung.Melatih.asisten() else KarierKampung.PAK_RT if latih else (tantangan.isi["tim"][int(_kabar["kapten"])]["kapten"] if _kabar.has("kapten") else "Bang Ujang"))
 		var di: Vector3 = p.global_position + (p.arah_rumah * 2.0 if latih or _kabar.has("liga") or _kabar.has("kapten") else Vector3(-2.2, 0, -1.4))
 		var ke: Vector3 = ((p.global_position - di) * Vector3(1, 0, 1)).normalized()
 		me.taruh(di, ke)
@@ -238,7 +240,10 @@ func _ready() -> void:
 		_kamera(100.0)
 		if latih:
 			sesudah_pindah()
-			karier.sambut_melatih(p, _kabar["melatih"])
+			if _kabar.has("klubku"):
+				karier.sambut_klub(p, _kabar["klubku"])
+			else:
+				karier.sambut_melatih(p, _kabar["melatih"])
 		elif _kabar.has("liga"):
 			karier.sambut(p, _kabar["liga"])
 		elif _kabar.has("kapten"):
@@ -1153,6 +1158,8 @@ func _pilihan_biasa(p) -> Array:
 		o.push_front(KarierKampung.PENJUAL[p.nama])
 	if p.nama == KarierKampung.PAK_RT and misi == null:
 		o.push_front(["Tim yang kulatih" if KarierKampung.rt_menunggu() else "Jadi pelatih", "latih_tanya"])
+	if misi == null:
+		o = karier.pilihan_klub(p.nama) + o
 	if p.nama == "Bang Togar" and misi == null and not karier.ojek.jalan():
 		o.append(["Kerja: ngojek", "ojek_mulai"])
 	if p.nama == "Bang Togar" and int(Data.jelajah.get("angkot", 0)) > 0 and not (misi != null and misi.genting()):
@@ -1166,7 +1173,7 @@ func _tawar_ujian(p) -> void:
 	var s: Dictionary = Perjalanan.soal(p.ujian)
 	var t: String = {"juggling": "Coba juggling %d kali. Ketuk pas bolanya kena kaki.", "oper": "Bang, oper-operan %d kali tanpa kelamaan. Berani?",
 		"tembok": "Lihat tembok gambar itu? Kenai sasarannya %d kali.", "giring": "Antar bolanya ke lapangan lewat %d lingkaran. Awas direbut anak-anak!"}[p.ujian] % int(s["n"])
-	_ucap(t, [["Mulai", "ujian"], ["Ngobrol", "lanjut"], ["Dadah", "dadah"]])
+	_ucap(t, [["Mulai", "ujian"]] + (karier.pilihan_klub(p.nama) if misi == null else []) + [["Ngobrol", "lanjut"], ["Dadah", "dadah"]])
 
 func _tawar_laga() -> void:
 	var l: Dictionary = Perjalanan.lawan()

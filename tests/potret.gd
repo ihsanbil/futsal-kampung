@@ -8,6 +8,10 @@ func _ready() -> void:
 	rng.seed = 3
 	var v := OS.get_environment("LAPANGAN")
 	var cfg := {"mode": "laga", "auto": true, "lapangan": v if v != "" else "gang", "tim": [Data.tim_laga(Data.tim), Data.tim_laga(Data.lawan(2, 1, rng))]}
+	if OS.get_environment("MARKAS") != "":      # lantai,tribun,lampu,papan
+		var n := OS.get_environment("MARKAS").split(",")
+		cfg["markas"] = {"lantai": int(n[0]), "tribun": int(n[1]), "lampu": int(n[2]), "papan": int(n[3]), "nama": "Garuda Gang 27", "warna": "c8102e", "isi": 0.8,
+			"spanduk": [["Es Teh Bu Ratna", "f3e6c8", "8a3b12"], ["Warung Mak Yati", "1f6b4a", "fff3c4"], ["Bengkel Jaya", "1d2a4d", "ffb52e"], ["Toko Bintang", "b3202b", "ffffff"], ["Melati Motor", "f2f4f6", "17365f"]].slice(0, 2 + int(n[1]))}
 	if OS.get_environment("BABAK") != "":
 		cfg["babak"] = int(OS.get_environment("BABAK"))
 		cfg["hasil_cb"] = func(_r: Dictionary) -> Dictionary:

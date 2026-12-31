@@ -586,6 +586,8 @@ func _hadiah(r: Rect2) -> Control:
 		_kepercayaan(v, info["legenda"])
 	if info.has("melatih"):
 		_pengurus(v, info["melatih"])
+	if info.has("klubku"):
+		_kas(v, info["klubku"])
 	if int(info.get("koin", 0)) > 0:
 		var b := baris(10)
 		var kn := UI.coin_row(0, 30, UI.EMAS)
@@ -701,6 +703,38 @@ func _pengurus(v: Control, x: Dictionary) -> void:
 		v.add_child(tulisan("Pengurus mencari pelatih lain", 19, UI.CABAI))
 	elif x.has("musim"):
 		v.add_child(tulisan("Juara %s!" % x["liga"] if x["juara"] else "Musim selesai di peringkat %d" % int(x["musim"]), 20, UI.EMAS, true))
+
+## Laga klub sendiri: penonton, uang masuk, uang keluar.
+func _kas(v: Control, x: Dictionary) -> void:
+	var isi_ := []
+	if x["kandang"]:
+		isi_.append(["penonton", "%d penonton" % int(x["penonton"]), int(x["karcis"])])
+	if int(x["sponsor"]) > 0:
+		isi_.append(["spanduk", "Sponsor", int(x["sponsor"]) + int(x["bonus"])])
+	if int(x["hadiah"]) > 0:
+		isi_.append(["piala", "Hadiah peringkat %d" % int(x["musim"]), int(x["hadiah"])])
+	isi_.append(["baju", "Upah tim", -int(x["upah"]) - int(x["pelatih"])])
+	for d in isi_:
+		var c := baris(10)
+		c.add_child(lambang(d[0], 22, UI.SAMAR))
+		c.add_child(tulisan(d[1], 18, UI.KAIN))
+		c.add_child(sela())
+		c.add_child(tulisan("%+d" % d[2], 20, UI.DAUN if d[2] > 0 else UI.CABAI, true))
+		v.add_child(c)
+	v.add_child(garis())
+	var b := baris(10)
+	b.add_child(tulisan("Kas klub", 18, UI.SAMAR))
+	b.add_child(sela())
+	var n := tulisan("+0", 28, UI.KUNYIT if int(x["bersih"]) >= 0 else UI.CABAI, true)
+	b.add_child(n)
+	v.add_child(b)
+	_hitung.append([func(u: float) -> void: n.text = "%+d koin" % roundi(int(x["bersih"]) * u), 0.4, 1.2])
+	if x.has("musim"):
+		v.add_child(tulisan("Juara %s!" % x["liga"] if int(x["musim"]) == 1 else "Musim selesai di peringkat %d" % int(x["musim"]), 20, UI.EMAS, true))
+	elif not (x["pergi"] as Array).is_empty():
+		v.add_child(tulisan("Spanduk %s diturunkan" % preload("res://scripts/klubku.gd").SPONSOR[x["pergi"][0]]["nama"], 17, UI.CABAI))
+	elif x.get("nunggak", false):
+		v.add_child(tulisan("Upah belum lunas. Warga mulai membicarakan.", 17, UI.CABAI))
 
 func _xp(v: Control, x: Dictionary) -> void:
 	var naik: bool = int(x["level1"]) > int(x["level0"])

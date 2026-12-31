@@ -250,7 +250,7 @@ Lengkapnya di `docs/JELAJAH.md`, denahnya `docs/jelajah.jpg`. Disetujui pemilik 
 - [x] Gerobak, warung, lapak, sumur, toren, dan pohon buah karya chalidade di Jelajah (kreditnya di `CREDITS.md`)
 - [x] Pemain tidak mematung saat bola mati, dan tim yang kebobolan berjalan pulang ke tempatnya
 - [x] Karier bebas tahap 3: asisten dan pelatih, perintah dari pinggir lapangan (menunggu dicoba pemilik)
-- [ ] Karier bebas tahap 4: punya klub
+- [x] Karier bebas tahap 4: punya klub, lapangannya berubah (menunggu dicoba pemilik)
 
 ## Trailer baru (versi ringkas sudah tayang 25 Des 2026)
 - [x] Versi ringkas 26 detik di web: garis jadi asli lewat cincin, gang, GOR, arena, laptop, HP, web, logo. Disusun `tools/film/susun_ringkas.py` dari potongan trailer lama ditambah rekaman baru mode PC

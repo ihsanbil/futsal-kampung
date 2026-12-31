@@ -40,7 +40,7 @@ class Bonceng extends RefCounted:
 	func ke_kerangka() -> Transform3D:
 		return motor.ke_kerangka()
 	func tempat_duduk() -> Vector3:
-		return motor.tempat_duduk() + Vector3(-0.34, 0.045, 0)
+		return motor.tempat_bonceng()
 	func condong() -> float:
 		return 0.10 + 0.05 * clampf(laju / 12.0, 0.0, 1.0)
 	func gagang(sisi: float) -> Vector3:

@@ -8,11 +8,22 @@ const JENIS := {
 	"skuter": {"setang": Vector3(0.416, 0.88, 0), "poros": Vector3(-0.352, 0.936, 0), "depan": Vector3(0.710, 0.209, 0), "roda": 0.205,
 		"duduk": Vector3(-0.17, 0.80, 0), "gagang": Vector3(0.265, 0.965, 0.30), "pijak": Vector3(0.20, 0.335, 0.13)},
 	"bebek": {"setang": Vector3(0.44, 0.66, 0), "poros": Vector3(-0.43, 0.903, 0), "depan": Vector3(0.62, 0.283, 0), "belakang": Vector3(-0.62, 0.288, 0), "roda": 0.285,
-		"duduk": Vector3(-0.20, 0.79, 0), "gagang": Vector3(0.300, 1.045, 0.30), "pijak": Vector3(0.0, 0.31, 0.19)}}
-## Warna bebek dari papan warna yang tersedia.
-const CAT_BEBEK := ["", "k_bebek_hitam_warna.png", "k_bebek_biru_warna.png", "k_bebek_perak_warna.png"]
+		"duduk": Vector3(-0.20, 0.79, 0), "gagang": Vector3(0.300, 1.045, 0.30), "pijak": Vector3(0.0, 0.31, 0.19)},
+	"skuter_besar": {"setang": Vector3(0.485, 0.62, 0), "poros": Vector3(-0.43, 0.903, 0), "depan": Vector3(0.67, 0.243, 0), "belakang": Vector3(-0.67, 0.256, 0), "roda": 0.25,
+		"duduk": Vector3(-0.17, 0.80, 0), "gagang": Vector3(0.324, 1.054, 0.30), "pijak": Vector3(0.17, 0.322, 0.165), "bonceng": Vector3(-0.53, 0.905, 0)},
+	"skuter_mewah": {"setang": Vector3(0.485, 0.62, 0), "poros": Vector3(-0.43, 0.903, 0), "depan": Vector3(0.665, 0.254, 0), "belakang": Vector3(-0.65, 0.256, 0), "roda": 0.255,
+		"duduk": Vector3(-0.17, 0.79, 0), "gagang": Vector3(0.324, 1.054, 0.30), "pijak": Vector3(0.17, 0.310, 0.165), "bonceng": Vector3(-0.53, 0.875, 0)}}
+## Cat motor Asia 3D Assets: [papan warna, warnanya].
+const CAT := {
+	"bebek": [["", Color("b0111a")], ["k_bebek_hitam_warna.png", Color("1a1c1f")], ["k_bebek_biru_warna.png", Color("1d4f91")], ["k_bebek_perak_warna.png", Color("a9aeb2")]],
+	"skuter_besar": [["", Color("1f3f8e")], ["k_skuter_besar_hitam_warna.png", Color("15171a")], ["k_skuter_besar_merah_warna.png", Color("9c1418")], ["k_skuter_besar_hijau_warna.png", Color("1f6b4a")]],
+	"skuter_mewah": [["", Color("dcd8d0")], ["k_skuter_mewah_biru_warna.png", Color("20344f")], ["k_skuter_mewah_marun_warna.png", Color("5a1a22")]]}
 const LOD := 2.0
-const SIFAT_MOTOR := {"santai": 8.0, "ngebut": 14.5, "tarikan": 4.6, "belok": 9.5, "lihat": 0.75, "moncong": 1.02}
+const SIFAT_MOTOR := {
+	"bebek": {"santai": 8.0, "ngebut": 14.5, "tarikan": 4.6, "belok": 9.5, "lihat": 0.75, "moncong": 1.02},
+	"skuter": {"santai": 8.0, "ngebut": 15.0, "tarikan": 5.0, "belok": 9.8, "lihat": 0.75, "moncong": 1.02},
+	"skuter_mewah": {"santai": 8.8, "ngebut": 16.6, "tarikan": 5.3, "belok": 9.8, "lihat": 0.80, "moncong": 1.06},
+	"skuter_besar": {"santai": 9.2, "ngebut": 18.0, "tarikan": 6.2, "belok": 10.2, "lihat": 0.85, "moncong": 1.06}}
 
 static var _bahan := {}         # warna -> bahan bodi
 
@@ -30,15 +41,19 @@ static func _cat_bodi(asal: Material, w: Color) -> Material:
 		_bahan[k] = m
 	return _bahan[k]
 
-## Motor bebek dengan salah satu CAT_BEBEK.
 func siap_bebek(cat: int) -> void:
-	jenis = "bebek"
+	siap_asia("bebek", cat)
+
+## Motor Asia 3D Assets dengan salah satu CAT-nya.
+func siap_asia(jns: String, cat: int) -> void:
+	jenis = jns
 	_j = JENIS[jenis]
-	warna = [Color("b0111a"), Color("1a1c1f"), Color("1d4f91"), Color("a9aeb2")][cat % 4]
+	var ct: Array = CAT[jns][cat % (CAT[jns] as Array).size()]
+	warna = ct[1]
 	_badan = Node3D.new()
 	add_child(_badan)
-	var papan: String = CAT_BEBEK[cat % 4]
-	var s: Node = (load("res://assets/asia/bebek.gltf") as PackedScene).instantiate()
+	var papan: String = ct[0]
+	var s: Node = (load("res://assets/asia/%s.gltf" % jns) as PackedScene).instantiate()
 	var putar := Basis(Vector3.UP, PI * 0.5)
 	_kemudi = Node3D.new()
 	_kemudi.position = _j["setang"]
@@ -101,10 +116,14 @@ func siap(w: Color) -> void:
 	_gerak_bagian()
 
 func sifat() -> Dictionary:
-	return SIFAT_MOTOR
+	return SIFAT_MOTOR[jenis]
 
 func tempat_duduk() -> Vector3:
 	return _j["duduk"]
+
+## Tempat duduk yang dibonceng.
+func tempat_bonceng() -> Vector3:
+	return _j.get("bonceng", _j["duduk"] + Vector3(-0.34, 0.045, 0))
 
 func condong() -> float:
 	return 0.06 + 0.10 * clampf(laju / 14.0, 0.0, 1.0)

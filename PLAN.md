@@ -269,8 +269,20 @@ Versi ringkas 26 detik sudah tayang. Versi penuh satu gerakan drone: lihat "Trai
 - [x] Tayangan ulang direkam 60 kali per detik.
 - [x] Lengan tidak meloncat lagi saat berhenti lari (`siklus.gd`, laju dihaluskan sampai klipnya hilang).
 
-### Bebas jadi apa saja (ide pemilik, 30 Des, masih rencana)
-Pemain, asisten pelatih, pelatih, atau pemilik klub, dengan satu dompet dan angka Nama; kendaraan, rumah, usaha, dan klub bisa dibeli. Rencana lengkap, enam tahap, dan keputusan pemilik: `docs/KARIER-BEBAS.md`. Dikerjakan sesudah 1.1.9, dan tunggu pemilik bilang mulai.
+### Bebas jadi apa saja (ide pemilik, 30 Des; tahap 1 dan 2 jadi 31 Des, belum dirilis)
+Satu dompet dan angka Nama untuk semua peran. Rencana, keputusan pemilik, dan daftar berkasnya: `docs/KARIER-BEBAS.md`.
+- [x] Tahap 1: Nama dan gaji (`hidup.gd`), laga liga berangkat dari kampung lewat Pelatih Surya (`karier_kampung.gd`).
+- [x] Tahap 2: beli, coba, cat, jual, dan panggil sepeda serta motor (`etalase.gd`, `ramai.gd`), dealer Melati Motor, ngojek (`ojek.gd`), kendaraan terlihat pemain online. Tes `tests/karier_kampung`.
+- [ ] Tahap 3: asisten dan pelatih, perintah dari pinggir lapangan.
+- [ ] Tahap 4: pemilik klub.
+
+### Bug di 1.2.0 yang sudah dibetulkan di cabang (menunggu izin rilis)
+- [x] Rumahku dan kecamatan pilihan lupa sesudah game ditutup (`rumah.gd` menyimpan sendiri di perangkat).
+- [x] Simpanan akun online ditolak server sejak ada Jelajah: kuncinya belum dikenal server. Butuh `server-online/` ke main lalu pemilik menekan redeploy di Altare.
+- [x] Peta kecil hilang selagi naik kendaraan.
+- [x] Laporan pemilik 31 Des: warga luar gang dan motornya menumpuk di tengah lapangan. Kalau mulai dari dalam gang mereka belum dapat tempat dan tertinggal di titik nol; sekarang belum hadir sampai ada tempatnya (`lalu_lintas.gd` `_tempatkan`).
+- [x] Laporan pemilik 31 Des: taksi menembus motor. Mobil dan motor sekarang saling melihat: menyalip dari kanan kalau lega, mengikuti kalau tidak (`lalu_lintas.gd` `berbagi`, ujiannya `tests/tumpangan` `_salip`).
+- [x] Garis cokelat di cakrawala: gambar langit disambung halus ke tanah (`tools/langit_kaki.py`).
 
 ### Aset NVIDIA SimReady (usul pemilik, 30 Des, dirilis di 1.1.9)
 - [x] Lisensi CC BY 4.0, boleh dipakai asal disebut (`CREDITS.md`, `assets/LISENSI-SimReady.txt`). Ukuran aslinya sekitar 107 GB, 3.285 barang; 95 yang cocok dipilih.

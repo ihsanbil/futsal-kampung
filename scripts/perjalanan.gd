@@ -6,6 +6,7 @@ extends RefCounted
 
 const Jenjang = preload("res://scripts/jenjang.gd")
 const Cerita = preload("res://scripts/cerita.gd")
+const Hidup = preload("res://scripts/hidup.gd")
 
 const BAJU := ["Kaos polos", "Kaos tim", "Jersey bernomor", "Jersey lengkap", "Jersey juara", "Jersey kota", "Jersey nasional"]
 const UJIAN := ["juggling", "oper", "tembok", "giring"]
@@ -121,6 +122,8 @@ static func lolos(l: Dictionary, skor: Array, st: Dictionary) -> bool:
 ## Mencatat hasil satu laga. Kembaliannya: {"koin", "bab" (tamat satu bab), "mundur"}.
 static func catat_laga(menang: bool) -> Dictionary:
 	var d: Dictionary = Data.jelajah
+	if menang:
+		Hidup.tambah(5 if bos() else 2)
 	if tamat():
 		return {"koin": 40 if menang else 5, "bab": false, "mundur": false}
 	var b := bab()
@@ -146,6 +149,7 @@ static func catat_ujian(jenis: String) -> int:
 	if tamat() or ujian().has(jenis):
 		return 5
 	Data.jelajah["ujian"] = ujian() + [jenis]
+	Hidup.tambah(1)
 	return 20 + 15 * bab()
 
 ## Simpanan yang rusak atau dari versi lain dibersihkan.
@@ -173,6 +177,7 @@ static func rapikan(d) -> Dictionary:
 		o["kartu"] = ada
 	if d.get("tiba") in ["angkot", "bus", "kereta", "pesawat"]:
 		o["tiba"] = d["tiba"]
+	Hidup.rapikan(d, o)
 	return o
 
 ## Preman bab ini belum dikalahkan: jalan ke lapangan masih dihadang.

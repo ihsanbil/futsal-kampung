@@ -36,6 +36,8 @@ var rem := false                 # penumpangnya minta turun
 var jalur_kita = null           # jalur.gd: jalan yang sedang disusuri
 var jauh_tampak := 0.0          # digambar sampai sejauh ini; 0 = ikut aturan warga gang
 var _klakson_t := 0.0
+var _bagi := [0.0, 99.0, false]      # lalu_lintas.berbagi
+var _geser := 0.0
 var _santai := 0.8              # kebiasaan lajunya
 var teman = null                # lawan bicaranya sehari-hari
 var sapaan := ["Halo!"]
@@ -271,8 +273,13 @@ func _berkendara(dt: float, d: float) -> void:
 	var p := Vector2(global_position.x, global_position.z)
 	jalur_kita.ikut(p)
 	var laju: float = naik.laju
-	var ke: Vector2 = jalur_kita.lajur(3.0 + laju * 0.6, 0.7) - p
 	var muka := Vector2(facing.x, facing.z)
+	var puncak: float = naik.sifat()["ngebut" if jalur_kita.tetap else "santai"]
+	if game.lalin != null:
+		if (Engine.get_physics_frames() + get_index()) % 4 == 0:
+			_bagi = game.lalin.berbagi(self, p, laju, puncak * _santai, jalur_kita)
+		_geser = move_toward(_geser, _bagi[0], dt * clampf(laju * 0.4, 0.3, 2.4))
+	var ke: Vector2 = jalur_kita.lajur(3.0 + laju * 0.6, 0.7, _geser) - p
 	var tikung := absf(muka.angle_to(jalur_kita.di(4.0 + laju * 1.4)[1]))
 	var gas := _santai * lerpf(1.0, 0.36, clampf((tikung - 0.15) / 1.0, 0.0, 1.0))
 	var mau := Vector3(ke.x, 0, ke.y).normalized()
@@ -286,8 +293,8 @@ func _berkendara(dt: float, d: float) -> void:
 		var s: Vector3 = facing.cross(Vector3.UP)
 		mau = (mau - s * (0.5 if s.dot(aku) >= 0.0 else -0.5)).normalized()
 		gas = minf(gas, 0.18 if d < 3.0 else 0.5)
+	gas = minf(gas, float(_bagi[1]) / puncak)
 	if jalur_kita.tetap:      # mengantar penumpang: lebih laju, dan berhenti halus di tujuannya
-		var puncak: float = naik.sifat()["ngebut"]
 		gas = minf(minf(gas * 0.92, 0.80), sqrt(maxf(0.0, 3.4 * (jalur_kita.sisa() - 0.4))) / puncak)
 		naik.kayuh(mau * (0.11 if rem and laju > 1.2 else (0.0 if rem or gas < 0.05 else maxf(gas, 0.11))), true, dt)
 		return

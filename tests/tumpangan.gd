@@ -38,6 +38,9 @@ func _ready() -> void:
 	Data.awal_selesai = true
 	Data.koin = 200
 	await _baru()
+	await _warga_luar()
+	await _salip()
+	await _baru()
 	await _pesanan()
 	await _angkot()
 	await _motor()
@@ -45,6 +48,90 @@ func _ready() -> void:
 	await _berangkat()
 	print("SELESAI gagal=%d" % gagal)
 	get_tree().quit(1 if gagal > 0 else 0)
+
+## Mulai dari dalam gang: warga luar belum punya tempat. Mereka tidak boleh menumpuk di titik nol, yaitu tengah lapangan.
+func _warga_luar() -> void:
+	var L = j.lalin
+	j.pindah(Vector2(3, 2), Vector2(1, 0))
+	for i in 90:
+		await get_tree().physics_frame
+	_cek(not L.orang.any(func(p) -> bool: return p.visible and _p(p.global_position).length() < 20.0), "tidak ada warga luar yang menumpuk di tengah lapangan")
+	var r: Dictionary = Daerah.aktif.jalan_dekat(Vector2(-420, 80), 1200.0)
+	j.pindah(r["titik"] + Vector2(1, 0), r["arah"])
+	for i in 60 * 6:
+		await get_tree().physics_frame
+	var ada: Array = L.orang.filter(func(p) -> bool: return p.hadir)
+	_cek(L.orang.all(func(p) -> bool: return p.hadir or p.jenis in ["tetangga", "petani", "anak"] and not p.visible), "di luar gang yang di jalan dapat tempat, %d dari %d orang; yang rumahnya belum ada tidak tampak" % [ada.size(), L.orang.size()])
+	var rapat := 0
+	for a in ada:
+		for b in ada:
+			rapat += int(a != b and _p(a.global_position).distance_to(_p(b.global_position)) < 0.6)
+	_cek(rapat == 0, "tidak ada dua orang di satu titik")
+
+## Kotak badan dua kendaraan bertumpuk? [tengah, hadap, setengah panjang, setengah lebar]
+func _tindih(a: Array, b: Array) -> bool:
+	for u: Vector2 in [a[1], (a[1] as Vector2).orthogonal(), b[1], (b[1] as Vector2).orthogonal()]:
+		var jarak := absf(((b[0] as Vector2) - a[0]).dot(u))
+		var ra := absf((a[1] as Vector2).dot(u)) * float(a[2]) + absf((a[1] as Vector2).orthogonal().dot(u)) * float(a[3])
+		var rb := absf((b[1] as Vector2).dot(u)) * float(b[2]) + absf((b[1] as Vector2).orthogonal().dot(u)) * float(b[3])
+		if jarak > ra + rb:
+			return false
+	return true
+
+func _kotak(w) -> Array:
+	if w.has_method("depan"):
+		return [_p(w.global_position), w.depan(), w.panjang * 0.5, w.lebar * 0.5]
+	return [_p(w.global_position), _p(w.facing).normalized(), 0.95, 0.3]
+
+## Taksi di belakang motor yang lebih pelan: menyalip di jalan lebar, mengikuti di jalan sempit, tidak pernah menembus.
+func _salip() -> void:
+	var L = j.lalin
+	var d = Daerah.aktif
+	var taksi = L.mobil.filter(func(m) -> bool: return m.jenis == "taksi")[0]
+	var motor: Array = L.orang.filter(func(p) -> bool: return p.jenis == "motor")
+	for lebar in [[6.5, 20.0], [0.0, 5.0]]:
+		var pilih := -1
+		for i in d.jalan.size():
+			if int(d.jalan[i]["kelas"]) <= 3 and float(d.jalan[i]["lebar"]) >= lebar[0] and float(d.jalan[i]["lebar"]) <= lebar[1] and Daerah.panjang(d.jalan[i]["titik"]) > (320.0 if pilih < 0 else Daerah.panjang(d.jalan[pilih]["titik"])):
+				pilih = i
+		if pilih < 0:
+			print("lewat: tidak ada jalan selebar ", lebar)
+			continue
+		var J = preload("res://scripts/jalur.gd")
+		for w in [taksi] + motor:
+			var ju = J.new(L._r)
+			ju.maks = 3
+			ju.mulai(d, pilih, false, 40.0 if w == taksi else 62.0 + 16.0 * motor.find(w))
+			ju.putar_balik = true
+			var a: Array = ju.di(0.0)
+			if w == taksi:
+				j.pindah((a[0] as Vector2) + J.kiri(a[1]) * 9.0, a[1])
+				w.sewa = true
+				w.jalur = ju
+				L._letakkan(w)
+			else:
+				w.set_meta("sewa", true)
+				w.jalur_kita = ju
+				L._pindah(w, ju.lajur(0.0, 0.7), a[1])
+				w.jauh_tampak = 400.0
+				w._santai = 0.6
+		var tumpuk := 0
+		var lewat := false
+		var puncak := 0.0
+		for i in 60 * 22:
+			await get_tree().physics_frame
+			if i % 60 == 0:
+				j.me.taruh(taksi.global_position + Vector3(0, 0, 14), Vector3.RIGHT)
+			for m in motor:
+				tumpuk += int(_tindih(_kotak(taksi), _kotak(m)))
+			puncak = maxf(puncak, taksi.laju)
+			lewat = lewat or (_p(motor[0].global_position) - _p(taksi.global_position)).dot(taksi.depan()) < -4.0
+		_cek(tumpuk == 0, "jalan %.1f m: taksi tidak menembus motor (%d bingkai), %s, puncak %.0f km/jam" % [d.jalan[pilih]["lebar"], tumpuk, "menyalip" if lewat else "mengikuti", puncak * 3.6])
+		if lebar[0] > 0.0:
+			_cek(lewat, "taksi menyalip motor yang pelan di jalan lebar")
+	taksi.sewa = false
+	for m in motor:
+		m.set_meta("sewa", false)
 
 func _pesanan() -> void:
 	var d = Daerah.aktif

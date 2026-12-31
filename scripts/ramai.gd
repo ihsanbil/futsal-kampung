@@ -7,6 +7,9 @@ const Motor = preload("res://scripts/motor.gd")
 const Kendaraan = preload("res://scripts/kendaraan.gd")
 const Ayam = preload("res://scripts/ayam.gd")
 const Penghuni = preload("res://scripts/penghuni.gd")
+const Hidup = preload("res://scripts/hidup.gd")
+const Denah = preload("res://scripts/denah.gd")
+const Desa = preload("res://scripts/desa.gd")
 const JANGKAU := 1.7
 ## [tempat, arah hadap, warna]
 const SEPEDA := [
@@ -24,7 +27,10 @@ var akar: Node3D
 var sepeda := []
 var motor := []
 var ayam := []
+var pajangan := []              # motor di ruang pamer Melati Motor
+var milik := {}                 # kendaraan pemain sendiri yang sedang ada di kampung: id -> simpulnya
 var _milik := {}                # nama orang -> sepedanya sendiri
+var _garasi := [[SEPEDA[0][0], SEPEDA[0][1]], [MOTOR[0][0], MOTOR[0][1]]]      # tempat parkir sepeda dan motor di depan rumah
 
 ## Data orang untuk jelajah.gd; mulai = nomor orang pertamanya, supaya "teman" menunjuk orang yang benar.
 static func orang(nm: String, mulai: int) -> Array:
@@ -41,12 +47,22 @@ func siap(jelajah) -> void:
 	g.add_child(akar)
 	for s in SEPEDA:
 		_sepeda(s[0], s[1], s[2])
+	sepeda[0].set_meta("rumah", true)
 	for m in MOTOR:
 		var b = Motor.new()
 		akar.add_child(b)
 		b.siap_bebek(m[2])
 		b.transform = Transform3D(Basis(Vector3.UP, m[1]) * Basis(Vector3.RIGHT, -0.09), m[0])
 		motor.append(b)
+	motor[0].set_meta("rumah", true)
+	var toko := Denah.tempat("dealer")
+	for i in 3:      # dipajang di ruang pamer; hanya untuk dilihat
+		var id: String = ["skuter", "skuter_mewah", "skuter_besar"][i]
+		var b = Hidup.buat(id, [1, 0, 1][i])
+		akar.add_child(b)
+		b.transform = Transform3D(Basis(Vector3.UP, Desa.PAJANG[i]) * Basis(Vector3.RIGHT, -0.09), Vector3(toko[4].x - 4.9 + i * 2.9, 0.07, toko[4].y + 1.0))
+		b.process_mode = Node.PROCESS_MODE_DISABLED
+		pajangan.append(b)
 	for p in g.orang:
 		if p.has_meta("cat"):
 			var b = _sepeda(p.rumah + Vector3(0.75, 0, 0), 0.2, p.get_meta("cat"))
@@ -65,6 +81,60 @@ func siap(jelajah) -> void:
 		a.siap(g, i, i == 0)
 		ayam.append(a)
 
+## Sepeda dan motor pemain sendiri menunggu di depan rumahnya; yang pinjaman di tempat itu tidak perlu lagi.
+func siapkan_milik() -> void:
+	for motor_ in [false, true]:
+		for x in Hidup.garasi():
+			if Hidup.roda_dua(x[0]) != motor_:
+				if not milik.has(x[0]):
+					_pasang_milik(x[0])
+				break
+
+func _pasang_milik(id: String, di = null, putar := 0.0) -> Node3D:
+	var motor_: bool = not Hidup.roda_dua(id)
+	for lain in milik.keys():      # satu motor dan satu sepeda saja yang ada di luar garasi
+		if lain != id and Hidup.roda_dua(lain) != motor_ and milik[lain].orang == null:
+			milik[lain].queue_free()
+			milik.erase(lain)
+	var daftar: Array = motor if motor_ else sepeda
+	if not daftar.is_empty() and daftar[0].has_meta("rumah"):
+		if daftar[0].orang == null:
+			daftar[0].queue_free()
+			daftar.pop_front()
+	var b
+	if milik.has(id):
+		b = milik[id]
+	else:
+		b = Hidup.buat(id, int(Hidup.garasi()[Hidup.punya(id)][1]))
+		b.set_meta("milik", true)
+		akar.add_child(b)
+		milik[id] = b
+	var t: Array = _garasi[int(motor_)] if di == null else [di, putar]
+	b.transform = Transform3D(Basis(Vector3.UP, t[1]) * Basis(Vector3.RIGHT, -0.09 if motor_ else -0.12), t[0])
+	b.reset_physics_interpolation()
+	return b
+
+## Kendaraan milik pemain dibawa ke titik itu.
+func bawa(id: String, di: Vector3, putar: float) -> Node3D:
+	return _pasang_milik(id, di, putar)
+
+func lepas_milik(id: String) -> void:
+	if milik.has(id):
+		if milik[id].orang != null:
+			g.turun()
+		milik[id].queue_free()
+		milik.erase(id)
+
+func segarkan_milik(id: String) -> void:
+	if milik.has(id) and milik[id].orang == null:
+		var t: Transform3D = milik[id].transform
+		lepas_milik(id)
+		_pasang_milik(id).transform = t
+
+## Kendaraan yang diparkir maupun yang lewat, untuk disembunyikan sebentar oleh etalase.
+func semua_benda() -> Array:
+	return sepeda + motor + milik.values() + (g.lalin.mobil if g.lalin != null else akar.get_children().filter(func(n) -> bool: return n is Kendaraan))
+
 func _sepeda(di: Vector3, putar: float, w: Color):
 	var b = Sepeda.new()
 	akar.add_child(b)
@@ -76,8 +146,11 @@ func _sepeda(di: Vector3, putar: float, w: Color):
 func sepeda_milik(p):
 	return _milik.get(p.nama, null)
 
-## Sepeda untuk balapan: yang kosong dan paling jauh dipindahkan ke garis mulai.
+## Sepeda untuk balapan: punya sendiri kalau ada, atau yang kosong dan paling jauh, dipindahkan ke garis mulai.
 func pinjam(di: Vector3, hadap: Vector3):
+	for x in Hidup.garasi():
+		if Hidup.roda_dua(x[0]) and (not milik.has(x[0]) or milik[x[0]].orang == null):
+			return bawa(x[0], di, atan2(-hadap.z, hadap.x))
 	var pilih = null
 	for b in sepeda:
 		if b.orang == null and (pilih == null or b.global_position.distance_to(g.me.global_position) > pilih.global_position.distance_to(g.me.global_position)):
@@ -87,14 +160,24 @@ func pinjam(di: Vector3, hadap: Vector3):
 
 ## Motor pertama menunggu di halaman rumah pilihan pemain.
 func parkir(p: Vector2, hadap: Vector2) -> void:
-	if motor[0].orang == null:
-		motor[0].transform = Transform3D(Basis(Vector3.UP, atan2(-hadap.y, hadap.x)) * Basis(Vector3.RIGHT, -0.09), Vector3(p.x, 0, p.y))
+	var putar := atan2(-hadap.y, hadap.x)
+	var luar := Vector2(-hadap.y, hadap.x)      # menjauhi pintu
+	_garasi = [[Vector3(p.x - luar.x * 0.75, 0, p.y - luar.y * 0.75), putar], [Vector3(p.x, 0, p.y), putar]]
+	for daftar in [sepeda, motor]:
+		if not daftar.is_empty() and daftar[0].has_meta("rumah") and daftar[0].orang == null and (daftar == motor or g.rumahku().size() > 0):
+			var t: Array = _garasi[int(daftar == motor)]
+			daftar[0].transform = Transform3D(Basis(Vector3.UP, t[1]) * Basis(Vector3.RIGHT, -0.09), t[0])
+	for id in milik:
+		if milik[id].orang == null:
+			_pasang_milik(id)
 
-## Sepeda atau motor kosong yang terjangkau tangan. Selagi bermisi motornya ditinggal.
+## Sepeda atau motor kosong yang terjangkau tangan, punya sendiri didahulukan. Selagi bermisi motornya ditinggal.
 func dekat():
 	var pilih = null
 	var jarak := JANGKAU
-	for b in sepeda + (motor if g.misi == null else []):
+	for b in milik.values() + sepeda + motor:
+		if b is Motor and g.misi != null:
+			continue
 		var j: float = g.flat_dist(b.global_position, g.me.global_position) if b.orang == null else 99.0
 		if j < jarak:
 			jarak = j

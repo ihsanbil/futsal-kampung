@@ -5,6 +5,8 @@ extends Node
 const Jenjang = preload("res://scripts/jenjang.gd")
 const Klub = preload("res://scripts/klub.gd")
 const Legenda = preload("res://scripts/legenda.gd")
+const Hidup = preload("res://scripts/hidup.gd")
+const Perjalanan = preload("res://scripts/perjalanan.gd")
 const Match = preload("res://scripts/match.gd")
 const Masuk = preload("res://scripts/masuk.gd")
 const Pemain = preload("res://scripts/player.gd")
@@ -797,7 +799,8 @@ func _hasil_babak(res: Dictionary, i: int) -> Dictionary:
 func buka_legenda() -> void:
 	show_screen("legenda" if Legenda.ada() else "legenda_baru")
 
-func main_legenda() -> void:
+## kembali: layar sesudah laganya, "legenda" atau "jelajah" kalau berangkatnya dari kampung.
+func main_legenda(kembali := "legenda") -> void:
 	var l := Legenda.berikut()
 	if l.is_empty() or Legenda.diskors():
 		return
@@ -812,7 +815,7 @@ func main_legenda() -> void:
 	if not awal:
 		satu.merge(Legenda.babak_satu(me, opp))
 	start_match({"mode": "laga", "tim": [me, opp], "lapangan": Legenda.lapangan(), "gugur": tn or l["fase"] != "liga", "karier": true, "langsung": not awal, "satu": satu,
-		"judul": "%s, %s" % ["Timnas" if tn else Legenda.nama_liga(int(Data.legenda["tingkat"])), Legenda.nama_fase(l).to_lower()], "hasil_cb": _hasil_legenda, "kembali": "legenda"})
+		"judul": "%s, %s" % ["Timnas" if tn else Legenda.nama_liga(int(Data.legenda["tingkat"])), Legenda.nama_fase(l).to_lower()], "hasil_cb": _hasil_legenda, "kembali": kembali})
 
 func _hasil_legenda(res: Dictionary) -> Dictionary:
 	var st: Dictionary = res["stats"]
@@ -823,10 +826,17 @@ func _hasil_legenda(res: Dictionary) -> Dictionary:
 	if menang:
 		Data.catat("menang", 1)
 	var a: Dictionary = res["aku"]
+	var tingkat := int(Data.legenda["tingkat"])
+	var piala := (Data.legenda["piala"] as Array).size()
+	var timnas := Legenda.di_timnas()
 	var naik := Legenda.catat(res)
+	naik.merge(Hidup.sesudah_liga(res, naik, 5 if timnas else tingkat, (Data.legenda["piala"] as Array).size() > piala))
 	var xp := Data.tambah_xp(roundi(Jenjang.xp_laga(menang, s, st, float(_match.teams[1].get("kekuatan", 0.3)), 0) * 0.8) + 25 * int(a["terbaik"]))
 	var koin := 15 + 10 * int(a["gol"]) + 10 * int(a["umpan"]) + maxi(0, roundi((float(a["nilai"]) - 6.0) * 12.0)) + (25 if menang else 0)
+	koin += int(naik["gaji"])
 	Data.koin += koin
+	if String(_last_cfg.get("kembali", "")) == "jelajah":      # pelatihnya menyambut di kampung
+		Perjalanan.kabar = {"liga": {"menang": menang, "juara": (Data.legenda["piala"] as Array).size() > piala, "nilai": a["nilai"], "gaji": naik["gaji"], "nama": naik["nama"]}}
 	koin += int(naik.get("bonus", 0))      # bonus akhir musim sudah ditambahkan legenda.gd, ini hanya untuk papan hasil
 	Data.simpan()
 	return {"judul": _judul(res), "baris": [""], "koin": koin, "xp": xp, "legenda": naik}
@@ -1414,6 +1424,12 @@ func _on_keluar(tujuan: String) -> void:
 		return
 	if tujuan == "pindah_daerah":
 		buka_jelajah()
+		return
+	if tujuan == "liga":      # diajak pelatih di kampung
+		main_legenda("jelajah")
+		return
+	if tujuan == "liga_layar":
+		buka_legenda()
 		return
 	if tujuan == "tanding":      # diajak atau mengajak pemain online di kampung
 		_tanding_kampung(_match.tanding)

@@ -215,6 +215,10 @@ func tempat(kunci: String, tf: Transform3D) -> void:
 					["kardus_buah", Vector3(2.5, 0.40, -1.7), 0.3], ["botol", Vector3(-0.4, 1.01, 1.6), 0.0], ["botol", Vector3(-0.28, 1.01, 1.55), 1.0], ["botol", Vector3(-0.16, 1.01, 1.62), 2.0],
 					["kipas", Vector3(0.2, 1.01, 1.4), 0.4], ["kursi", Vector3(0.9, 0.07, 0.6), 2.6], ["pot_daun", Vector3(3.3, 0.05, 3.3), 0.0], ["jam", Vector3(0.0, 2.25, -2.47), 0.0]]:
 				di(tf, it[0], it[1], it[2])
+		"dealer":
+			for it in [["pot_pachira", Vector3(-6.2, 0.05, 3.7), 0.0], ["pot_pachira", Vector3(6.2, 0.05, 3.7), 1.0], ["kursi", Vector3(4.6, 0.07, -1.9), 0.0], ["kursi", Vector3(4.3, 0.07, 0.3), 2.9],
+					["kursi", Vector3(5.3, 0.07, 0.3), 3.3], ["kipas", Vector3(-6.1, 0.05, -2.3), 0.7], ["pohon_pot", Vector3(2.0, 0.05, -2.6), 0.0], ["tong_sampah", Vector3(6.3, 0.05, 1.6), 0.0]]:
+				di(tf, it[0], it[1], it[2])
 		"pasar":
 			_pasar(tf)
 		"sekolah":

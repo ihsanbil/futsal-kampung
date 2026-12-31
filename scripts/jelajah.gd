@@ -34,6 +34,8 @@ const Topi = preload("res://scripts/topi.gd")
 const Misi = preload("res://scripts/misi.gd")
 const Cerita = preload("res://scripts/cerita.gd")
 const Merantau = preload("res://scripts/merantau.gd")
+const Hidup = preload("res://scripts/hidup.gd")
+const KarierKampung = preload("res://scripts/karier_kampung.gd")
 const Tumpangan = preload("res://scripts/tumpangan.gd")
 const KartuEmas = preload("res://scripts/kartu_emas.gd")
 const KampungOnline = preload("res://scripts/kampung_online.gd")
@@ -83,6 +85,7 @@ var hampar = null               # hampar.gd: daerah sungguhan di luar kampung
 var _pergi = null               # merantau.gd: sedang berangkat ke kecamatan lain
 var _deru: AudioStreamPlayer = null
 var tumpangan = null            # tumpangan.gd: ojol, taksi, angkot
+var karier = KarierKampung.new()      # pelatih liga, toko, dan kendaraan sendiri
 var ramai = null                # ramai.gd: sepeda, angkot, ayam
 var di_tas := true              # bolanya di dalam tas
 var tenaga := 100.0             # untuk berantem; pulih sendiri pelan-pelan, atau minum es teh
@@ -191,6 +194,7 @@ func _ready() -> void:
 	tumpangan = Tumpangan.new()
 	add_child(tumpangan)
 	tumpangan.siap(self)
+	karier.siap(self)
 	kartu = KartuEmas.new()
 	add_child(kartu)
 	kartu.siap(self)
@@ -215,16 +219,22 @@ func _ready() -> void:
 	if not Perjalanan.kabar.is_empty():      # baru pulang dari GOR atau arena
 		_kabar = Perjalanan.kabar
 		Perjalanan.kabar = {}
-		var p = cari("Bang Ujang")
-		me.taruh(p.global_position + Vector3(-2.2, 0, -1.4), Vector3(1, 0, 0.5))
-		arahkan_kamera(Vector3(1, 0, 0.6))
+		var p = cari(KarierKampung.PELATIH if _kabar.has("liga") else "Bang Ujang")
+		var di: Vector3 = p.global_position + (p.arah_rumah * 2.0 if _kabar.has("liga") else Vector3(-2.2, 0, -1.4))
+		var ke: Vector3 = ((p.global_position - di) * Vector3(1, 0, 1)).normalized()
+		me.taruh(di, ke)
+		arahkan_kamera(ke.rotated(Vector3.UP, 0.12))
 		_kamera(100.0)
-		_sambut(p)
+		if _kabar.has("liga"):
+			karier.sambut(p, _kabar["liga"])
+		else:
+			_sambut(p)
 	elif not rumahku().is_empty():
 		var rk := rumahku()
 		pindah(rk[1], rk[2])
 		_kamera(100.0)
 	_papan_rumahku()
+	ramai.siapkan_milik()
 	_deru = preload("res://scripts/deru.gd").new()
 	add_child(_deru)
 	var naik := String(Data.jelajah.get("tiba", ""))
@@ -350,6 +360,8 @@ func pakai(apa: String) -> void:
 			bergaya(b[1])
 		"ucap":
 			online.ucap(int(b[1]))
+		"kendaraan":
+			karier.panggil(b[1])
 		"baju":
 			var i := int(b[1])
 			if i <= Perjalanan.bab() and i != Perjalanan.baju():
@@ -498,6 +510,9 @@ func _isi_warga() -> void:
 			"baju": {"baju": Color("6d1f22"), "aksen": Color("1b1c20"), "motif": 4, "celana": Color("23262d"), "badan": 1, "rambut": 7, "muka": 13},
 			"sapaan": ["Bayar dulu kalau mau lewat!"], "obrolan": ["Pukulanmu boleh juga.", "Santai, Bos. Kita teman sekarang."]},
 	]
+	daftar.append({"nama": KarierKampung.PELATIH, "jenis": "tetangga", "di": Vector3(-53.4, 0, 8.7), "arah": Vector3(-0.25, 0, -1), "benih": 27,
+			"baju": {"baju": Color("17365f"), "aksen": Color("f2c230"), "motif": 4, "celana": Color("15171c"), "badan": 1, "rambut": 2, "tua": true},
+			"sapaan": ["%s! Sini sebentar." % nm, "Sudah latihan hari ini?"], "obrolan": ["Disiplin dulu, baru bakat."]})
 	daftar.append_array(Ramai.orang(nm, daftar.size()))
 	for o in daftar:
 		var p = Tetangga.new()
@@ -607,6 +622,7 @@ func _physics_process(dt: float) -> void:
 		if p.visible:
 			p.langkah_warga(dt)
 	tumpangan.langkah(dt)
+	karier.langkah(dt)
 	if ribut != null:
 		var h: String = ribut.langkah(dt)
 		if h != "":
@@ -742,6 +758,7 @@ func _bersepeda(arah: Vector3, dt: float) -> void:
 	ball.global_position = me.global_position + Vector3(0, 0.12, 0)
 	if me.naik.kayuh(arah, hud.is_down("lari"), dt):
 		guncang = 0.8
+		karier.ojek.benturan()
 		Suara.main("tekel", 0.8, 0.8, me.global_position)
 		hud.sentil("Aduh!")
 
@@ -1049,6 +1066,8 @@ func bicara_dengan(p) -> void:
 	Suara.main("klik", 0.5)
 	if p.jenis == "penantang":
 		_tawar_laga()
+	elif p.nama == KarierKampung.PELATIH:
+		karier.bicara_pelatih()
 	elif p.jenis == "preman" and Perjalanan.dihadang():
 		_ucap(["Bayar dulu kalau mau lewat!", "Ini gang kami. Putar balik!", "Berani juga kau ke sini.", "Kali ini kami tidak main-main."][mini(Perjalanan.bab(), 3)],
 			[["Lawan", "ribut"], ["Mundur", "mundur"]])
@@ -1067,6 +1086,10 @@ func _pilihan_biasa(p) -> Array:
 		for k in Cerita.KERJA:
 			if Cerita.KERJA[k][1] == p.nama:
 				o.append(["Kerja: %s" % String(Cerita.KERJA[k][0]).to_lower(), "kerja_" + k])
+	if KarierKampung.PENJUAL.has(p.nama) and misi == null:
+		o.push_front(KarierKampung.PENJUAL[p.nama])
+	if p.nama == "Bang Togar" and misi == null and not karier.ojek.jalan():
+		o.append(["Kerja: ngojek", "ojek_mulai"])
 	if p.nama == "Bang Togar" and int(Data.jelajah.get("angkot", 0)) > 0 and not (misi != null and misi.genting()):
 		o.append(["Naik, 5 koin", "angkot"])
 	return o + [["Dadah", "dadah"]]
@@ -1126,10 +1149,12 @@ func pilih(perintah: String) -> void:
 		else:
 			online.pilih(perintah, ngobrol)
 		return
-	if perintah in ["lanjut", "tantang", "ujian", "es", "tutup"]:
+	if perintah in ["lanjut", "tantang", "ujian", "es", "tutup"] or perintah.begins_with("liga_"):
 		me.aksi("angguk")
 	elif perintah == "mundur":
 		me.aksi("geleng")
+	if karier.pilih(perintah):
+		return
 	match perintah:
 		"lanjut":
 			_ucap(ngobrol.jawab(), _pilihan_biasa(ngobrol))
@@ -1228,6 +1253,7 @@ func _akhir_misi() -> void:
 		Data.jelajah["kerja"] = kr
 	else:
 		Perjalanan.catat_cerita()
+		Hidup.tambah(1)
 		if m.misi.has("buka"):
 			Data.jelajah[m.misi["buka"]] = 1
 	Data.koin += koin
@@ -1243,7 +1269,7 @@ func _arahkan(dt: float) -> void:
 	if _arah_t > 0.0:
 		return
 	_arah_t = 0.25
-	var t: Array = misi.tujuan() if misi != null else []
+	var t: Array = misi.tujuan() if misi != null else karier.ojek.tujuan()
 	if t.is_empty():
 		if hud.peta.tuju_misi:
 			hud.peta.hapus()
@@ -1585,6 +1611,9 @@ func toggle_pause() -> void:
 	if hud.peta.besar:
 		tutup_peta()
 		return
+	if karier.toko != "":
+		karier.tutup_toko()
+		return
 	if ngobrol != null:
 		pilih("mundur" if ngobrol.jenis == "preman" and Perjalanan.dihadang() else "tutup")
 		return
@@ -1720,7 +1749,7 @@ func _kamera(dt: float) -> void:
 	if me.naik != null:
 		jauh = 4.6 + 1.1 * smoothstep(2.0, 8.0, laju)
 		ke.y += 0.15
-		if not me.visible:      # di dalam mobil: seluruh mobilnya kelihatan
+		if not me.visible and tumpangan.menumpang():      # di dalam mobil: seluruh mobilnya kelihatan
 			jauh += 0.6 * tumpangan.wahana.panjang
 			ke.y += 0.35
 	var putar := _putar

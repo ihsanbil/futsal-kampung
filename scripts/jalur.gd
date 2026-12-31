@@ -107,11 +107,15 @@ func di(jarak: float) -> Array:
 		i += 1
 	return []
 
-## Titik di lajur kirinya.
-func lajur(jarak: float, lebar_badan := 1.7) -> Vector2:
+## Titik di lajur kirinya. kanan: sekian meter ke kanan dari lajurnya, sedang menyalip.
+func lajur(jarak: float, lebar_badan := 1.7, kanan := 0.0) -> Vector2:
 	var a := di(jarak)
-	var geser := clampf(float(a[2]) * KIRI, 0.0, maxf(0.0, float(a[2]) * 0.5 - lebar_badan * 0.5 - 0.15))
-	return a[0] + kiri(a[1]) * geser
+	return a[0] + kiri(a[1]) * (tengah_lajur(a[2], lebar_badan) - kanan)
+
+## Jarak lajur itu dari garis tengah jalan. Motor di jalan lebar lebih ke tepi, supaya mobil bisa lewat.
+static func tengah_lajur(lebar_jalan: float, lebar_badan: float) -> float:
+	var bagian := 0.36 if lebar_badan < 1.0 and lebar_jalan > 5.0 else KIRI
+	return clampf(lebar_jalan * bagian, 0.0, maxf(0.0, lebar_jalan * 0.5 - lebar_badan * 0.5 - 0.15))
 
 static func kiri(arah: Vector2) -> Vector2:
 	return Vector2(arah.y, -arah.x)

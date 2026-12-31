@@ -4,12 +4,13 @@ extends Node
 
 const VERSI := 1               # naik kalau paketnya berubah: yang berbeda tidak dicampur
 const Denah = preload("res://scripts/denah.gd")
+const Hidup = preload("res://scripts/hidup.gd")
 const OrangOnline = preload("res://scripts/orang_online.gd")
 const UCAP := ["Halo!", "Main yuk!", "Ikut aku!", "Tunggu!", "Mantap!", "Makasih!", "Maaf!", "Dadah!"]
 const GAYA := ["lambai", "joget", "samba", "salto", "bangga", "tinju", "sorak", "bungkuk"]
 const NAIK := 1
 const BAWA := 2
-const SEMBUNYI := 4            # sedang laga atau adegan
+const SEMBUNYI := 4            # sedang laga atau adegan; lima bit di atasnya: kendaraan dan catnya (Hidup.NOMOR)
 const JEDA := 0.1
 const JEDA_DIAM := 1.0
 
@@ -186,7 +187,8 @@ func _lapor(dt: float) -> void:
 	b.encode_s16(2, clampi(roundi(p.z * 100.0), -14000, 14000))
 	b[4] = posmod(roundi(atan2(-m.facing.x, -m.facing.z) / TAU * 256.0), 256)
 	b[5] = clampi(roundi(game.laju_pemain() * 10.0), 0, 255)
-	b[6] = (NAIK if m.naik != null else 0) | (BAWA if game.ball.holder == m else 0) | (SEMBUNYI if sembunyi else 0)
+	var roda: int = Hidup.nomor(m.naik.get_meta("id", ""), m.naik.get_meta("cat", 0)) if m.naik != null else 0
+	b[6] = roda << 3 | (NAIK if m.naik != null else 0) | (BAWA if game.ball.holder == m else 0) | (SEMBUNYI if sembunyi else 0)
 	if b == _lalu and _kirim_t < JEDA_DIAM:
 		return
 	_kirim_t = 0.0

@@ -2,7 +2,9 @@ extends "res://scripts/tetangga.gd"
 ## Badan pemain lain di kampung. Letaknya datang dari jaringan sepuluh kali per detik dan ditampilkan sedikit terlambat,
 ## lalu dihaluskan, jadi langkahnya tetap mulus. Geraknya memakai padan gerak yang sama dengan pemain sendiri.
 
-const Sepeda = preload("res://scripts/sepeda.gd")
+const Hidup = preload("res://scripts/hidup.gd")
+const Motor = preload("res://scripts/motor.gd")
+const Topi = preload("res://scripts/topi.gd")
 const Tas = preload("res://scripts/tas.gd")
 const BolaBentuk = preload("res://scripts/ball.gd")
 const TUNDA := 0.16            # detik di belakang kabar terakhir
@@ -13,6 +15,7 @@ var _kabar := []               # [detik, letak, hadap, laju, keadaan]
 var _laju := Vector3.ZERO
 var _yaw := 0.0
 var _roda = null
+var _jenis_roda := -1          # nomor kendaraannya, -1 jalan kaki
 var _bola: MeshInstance3D = null
 
 func siap_online(g, kit_: Dictionary, benih_: int) -> void:
@@ -65,7 +68,7 @@ func ikuti_kabar(dt: float) -> void:
 	var ke: Vector3 = (a[1] as Vector3).lerp(b[1], u)
 	var keadaan: int = b[4] if u > 0.5 else a[4]
 	hadir = keadaan & 4 == 0
-	_naik_turun(keadaan & 1 != 0 and hadir)
+	_naik_turun(keadaan >> 3 if keadaan & 1 != 0 and hadir else -1)
 	var p := global_position
 	if p.distance_to(ke) > 4.0:      # menumpang angkot atau baru pulang laga
 		_laju = Vector3.ZERO
@@ -89,20 +92,25 @@ func langkah_warga(_dt: float) -> void:
 	var aku: Vector3 = game.me.global_position
 	tatap = aku + Vector3(0, 1.62, 0) if global_position.distance_to(aku) < 4.0 and flat_speed() < 1.0 else null
 
-func _naik_turun(ya: bool) -> void:
-	if ya == (_roda != null):
+func _naik_turun(no: int) -> void:
+	if no == _jenis_roda:
 		return
-	if ya:
-		_roda = Sepeda.new()
-		game.add_child(_roda)
-		_roda.siap(Color("2f74c0"))
-		_roda.global_transform = Transform3D(Basis(Vector3.UP, _yaw + PI * 0.5), global_position)
-		_roda.naiki(self)
-	else:
+	if _roda != null:
 		var r = _roda
 		_roda = null
+		if r is Motor:
+			Topi.lepas(model)
 		r.turuni()
 		r.queue_free()
+	_jenis_roda = no
+	if no >= 0:
+		var x: Array = Hidup.dari_nomor(no)
+		_roda = Hidup.buat(x[0], x[1])
+		game.add_child(_roda)
+		_roda.global_transform = Transform3D(Basis(Vector3.UP, _yaw + PI * 0.5), global_position)
+		_roda.naiki(self)
+		if _roda is Motor:
+			Topi.helm(model, "hitam")
 
 func _atur_bola(ya: bool, dt: float) -> void:
 	if ya and _bola == null:
@@ -123,7 +131,7 @@ func _atur_bola(ya: bool, dt: float) -> void:
 
 func pulang() -> void:
 	if _roda != null:
-		_naik_turun(false)
+		_naik_turun(-1)
 	queue_free()
 
 # warga biasa menanggapi pemain di sini; pemain lain mengatur dirinya sendiri

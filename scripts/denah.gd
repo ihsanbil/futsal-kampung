@@ -54,6 +54,7 @@ const TEMPAT := [
 	["bengkel", "Bengkel Sepeda Jaya", "sepeda", Vector2(-10.8, 46.2), Vector2(-10.8, 42.6), Vector2(7.8, 5.4), 0],
 	["toko", "Toko Olahraga Bintang", "sepatu", Vector2(2.9, 46.2), Vector2(2.9, 42.6), Vector2(7.8, 5.4), 0],
 	["pasar", "Pasar Melati", "belanja", Vector2(23.0, 46.4), Vector2(23.0, 41.8), Vector2(24.0, 8.0), 0],
+	["dealer", "Melati Motor", "motor", Vector2(46.0, 46.4), Vector2(46.0, 42.0), Vector2(14.0, 6.6), 0],
 	["sekolah", "SDN 27", "buku", Vector2(50.0, 4.0), Vector2(50.0, -20.4), Vector2(24.0, 6.6), 0],
 	["balai", "Balai Warga", "piala", Vector2(55.6, 9.8), Vector2(55.6, 14.6), Vector2(12.0, 6.6), 2],
 	["musholla", "Musholla Al-Ikhlas", "kubah", Vector2(-56.6, -21.8), Vector2(-61.6, -21.8), Vector2(8.6, 7.6), 1],

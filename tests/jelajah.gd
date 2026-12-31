@@ -3,6 +3,7 @@ extends Node
 ## obrolan, tantangan yang membuka laga di lapangan yang sama, lalu kembali jalan-jalan dengan hadiahnya tersimpan.
 const Jelajah = preload("res://scripts/jelajah.gd")
 const Kampung = preload("res://scripts/kampung.gd")
+var _ribut_ke := 0
 var gagal := 0
 var j
 
@@ -338,7 +339,7 @@ func _uji_jalan() -> void:
 	for badan in 3:
 		var bolong := _celana_bolong(badan)
 		_cek(bolong == 0, "celana panjang badan %d utuh (%d kain terbuang)" % [badan, bolong])
-	_cek(j.orang.size() == 35, "tiga puluh lima warga (%d)" % j.orang.size())
+	_cek(j.orang.size() == 37, "tiga puluh tujuh warga (%d)" % j.orang.size())
 	_cek(j.orang.filter(func(p) -> bool: return p.jenis == "anak" and p.ukuran < 0.8).size() == 5, "lima anak, badannya badan anak")
 	var muka := {}
 	for p in j.orang:
@@ -670,6 +671,8 @@ func _berantem(pintar: bool, bab: int) -> String:
 		q.taruh(q.rumah_asal, q.arah_rumah)
 	j.me.taruh(_orang("Gepeng").global_position + Vector3(-1.4, 0, 0), Vector3(1, 0, 0))
 	j.mulai_ribut(_orang("Gepeng"))
+	_ribut_ke += 1
+	j.ribut._r.seed = 400 + _ribut_ke      # hasilnya sama tiap kali dijalankan
 	var hasil := ""
 	for i in 7200:
 		if j.ribut == null:

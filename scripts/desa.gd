@@ -272,6 +272,9 @@ func _tempat() -> void:
 				_toko(b, r, Color("a5262c"), Color("f4f1ea"))
 				_isi_toko(r)
 				_label("BINTANG OLAHRAGA", tf, Vector3(0, 3.18, 3.02), 0.46, Color("a5262c"))
+			"dealer":
+				_dealer(b, r)
+				_label("MELATI MOTOR", tf, Vector3(-1.6, 4.02, 3.62), 0.66, Color("fdfaf4"))
 			"pasar":
 				_pasar(b, r)
 				_label("PASAR MELATI", tf, Vector3(0, 4.02, 4.5), 0.62, Color("fff4dc"))
@@ -335,6 +338,58 @@ static func _isi_toko(r: Tukang) -> void:
 	r.benda(BESI, Vector3(3.42, 0.06, 0.74), Vector3(-1.2, 0.98, 1.5), Color("7f8a90"))
 	for i in 5:
 		r.bola(Vector3(1.6 + (i % 3) * 0.26, 0.19 + 0.2 * (i / 3), 2.0 + 0.1 * (i % 2)), Vector3.ONE * 0.12, Color("f4f2ea") if i % 2 == 0 else Color("e8a020"), 9, 7)
+
+## Ruang pamer motor: lantai keramik mengilap, depannya terbuka lebar, papan nama merah menyala di atasnya.
+static func _dealer(b: Tukang, r: Tukang) -> void:
+	var w := 13.8
+	var d := 6.4
+	var f := d * 0.5
+	var putih := Color("f3f1ea")
+	var merah := Color("b81f28")
+	var gelap := Color("1d2026")
+	b.rapi = 1.0
+	r.rapi = 1.0
+	b.kotak(Vector3(w, 0.10, d + 1.6), Vector3(0, 0.0, 0.8), Color("d9d7d0"), Basis.IDENTITY, 0.98)
+	for i in 9:      # garis keramik
+		b.kotak(Vector3(0.02, 0.012, d + 1.5), Vector3(-w * 0.5 + (i + 1) * w / 10.0, 0.052, 0.8), Color("b7b4ab"), Basis.IDENTITY, 1.0)
+	for i in 5:
+		b.kotak(Vector3(w - 0.1, 0.012, 0.02), Vector3(0, 0.052, -f + 1.0 + i * 1.4), Color("b7b4ab"), Basis.IDENTITY, 1.0)
+	b.kotak(Vector3(w, 4.4, 0.2), Vector3(0, 2.2, -f + 0.1), putih, Basis.IDENTITY, 0.9)
+	for s in [-1.0, 1.0]:
+		b.kotak(Vector3(0.24, 4.4, d), Vector3(s * (w * 0.5 - 0.12), 2.2, 0), putih, Basis.IDENTITY, 0.9)
+		b.kotak(Vector3(0.6, 3.5, 0.34), Vector3(s * (w * 0.5 - 0.3), 1.75, f - 0.1), gelap, Basis.IDENTITY, 0.9)
+	for s in [-1.0, 1.0]:
+		b.benda(BESI, Vector3(0.14, 3.4, 0.14), Vector3(s * 2.35, 1.7, f - 0.16), Color("aeb3b6"))
+	b.kotak(Vector3(w - 0.4, 0.06, d - 0.2), Vector3(0, 3.42, 0), Color("e6e4dc"), Basis.IDENTITY, 0.95)
+	for i in 4:      # lampu plafon
+		b.kotak(Vector3(2.2, 0.04, 0.16), Vector3(-5.1 + i * 3.4, 3.37, 0.4), Color("fffdf4"), Basis.IDENTITY, 1.0)
+	b.kotak(Vector3(w + 0.16, 1.24, d + 0.5), Vector3(0, 4.04, 0.12), merah, Basis.IDENTITY, 0.92)
+	b.kotak(Vector3(w + 0.2, 0.10, d + 0.56), Vector3(0, 3.40, 0.13), Color("fdfaf4"), Basis.IDENTITY, 1.0)
+	b.kotak(Vector3(w + 0.2, 0.07, d + 0.56), Vector3(0, 4.69, 0.13), gelap, Basis.IDENTITY, 0.95)
+	# dinding belakang: garis merah, poster, dan rak helm
+	r.kotak(Vector3(w - 0.6, 0.34, 0.04), Vector3(0, 1.0, -f + 0.22), merah, Basis.IDENTITY, 1.0)
+	for i in 3:
+		r.kotak(Vector3(1.5, 0.95, 0.04), Vector3(-5.2 + i * 1.95, 2.15, -f + 0.22), [Color("23395c"), Color("2b2d33"), Color("7a1f24")][i], Basis.IDENTITY, 0.85)
+		r.kotak(Vector3(0.9, 0.10, 0.05), Vector3(-5.4 + i * 1.95, 1.86, -f + 0.23), Color("f2c230"), Basis.IDENTITY, 1.0)
+	for y in 2:
+		r.benda(BESI, Vector3(3.4, 0.04, 0.42), Vector3(4.5, 1.55 + y * 0.58, -f + 0.40), Color("9aa0a3"))
+		for i in 7:
+			var h: Color = [Color("1c1d22"), Color("c22a2e"), Color("f0ede4"), Color("2f62a8")][(i * 3 + y) % 4]
+			r.bola(Vector3(3.05 + i * 0.48, 1.72 + y * 0.58, -f + 0.42), Vector3(0.135, 0.14, 0.155), h, 12, 9)
+			r.kotak(Vector3(0.19, 0.09, 0.05), Vector3(3.05 + i * 0.48, 1.72 + y * 0.58, -f + 0.56), Color("0d0e11"), Basis.IDENTITY, 0.9)
+	# meja penjual
+	r.kotak(Vector3(1.9, 0.94, 0.62), Vector3(4.9, 0.52, -0.9), putih)
+	r.benda(KAYU, Vector3(2.02, 0.06, 0.74), Vector3(4.9, 1.02, -0.9), Color("8a5f3c"))
+	r.kotak(Vector3(1.92, 0.16, 0.64), Vector3(4.9, 0.62, -0.89), merah)
+	r.kotak(Vector3(0.44, 0.30, 0.03), Vector3(5.2, 1.24, -1.0), gelap, Basis(Vector3.UP, 0.2))
+	# keset motor yang dipajang
+	for i in 3:
+		r.benda(KAIN, Vector3(2.3, 0.015, 1.1), Vector3(-4.9 + i * 2.9, 0.062, 1.0), Color("2a2c31"), Basis(Vector3.UP, PAJANG[i]))
+	b.rapi = 0.0
+	r.rapi = 0.0
+
+## Arah tiap motor yang dipajang di Melati Motor; motornya sendiri dipasang ramai.gd.
+const PAJANG := [0.55, 0.55, 0.55]
 
 static func _isi_bengkel(r: Tukang) -> void:
 	for i in 7:      # ban dan pelek digantung di dinding

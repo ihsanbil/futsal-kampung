@@ -104,6 +104,17 @@ func _ready() -> void:
 		j.turun()
 	await _sampai(func() -> bool: return _dia().naik == null and j.me.naik == null, "turun lagi", 8.0)
 	await _tahap("turun")
+	# motor sendiri: jenis dan catnya sama di layar lain
+	if aku == 1:
+		Data.jelajah["garasi"] = [["skuter", 3]]
+		j.naiki(j.ramai.bawa("skuter", j.me.global_position + Vector3(0, 0, 0.8), 0.0))
+	else:
+		await _sampai(func() -> bool: return _dia()._roda != null and _dia()._roda.get_meta("id") == "skuter" and _dia()._roda.get_meta("cat") == 3, "motornya skuter dengan cat yang sama", 8.0)
+	await _tahap("motor")
+	if aku == 1:
+		j.turun()
+	await _sampai(func() -> bool: return _dia().naik == null and j.me.naik == null, "turun dari motor", 8.0)
+	await _tahap("turun2")
 	# sapaan dan gaya
 	if aku == 1:
 		j.me.taruh(_dia().global_position + Vector3(1.4, 0, 0), Vector3(-1, 0, 0))

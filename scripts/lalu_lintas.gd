@@ -92,6 +92,7 @@ func _orang(peran: String, i: int) -> void:
 		else:
 			m.siap_bebek(i + 1)
 		m.naiki(p)
+	p.hadir = false            # belum punya tempat, lihat _tempatkan
 	p.visible = false
 	p.process_mode = Node.PROCESS_MODE_DISABLED
 	orang.append(p)
@@ -121,7 +122,7 @@ func _process(dt: float) -> void:
 	if not orang.is_empty():
 		var p = orang[_giliran % orang.size()]
 		var j := _dua(p.global_position).distance_to(aku)
-		if (not dalam or p.jenis == "motor") and (j > float(p.jauh_tampak) + 18.0 or p.jalur_kita != null and p.jalur_kita.habis and j > float(p.jauh_tampak) + 2.0) and not p.diajak and p.get_meta("sewa", false) == false:
+		if (not dalam or p.jenis == "motor") and (not p.hadir or j > float(p.jauh_tampak) + 18.0 or p.jalur_kita != null and p.jalur_kita.habis and j > float(p.jauh_tampak) + 2.0) and not p.diajak and p.get_meta("sewa", false) == false:
 			_tempatkan(p)
 	if not mobil.is_empty():
 		var m = mobil[_giliran % mobil.size()]
@@ -206,14 +207,103 @@ func _jalur_di(r: Array, maks: int) -> RefCounted:
 	return j
 
 func _tempatkan_mobil(m, dekat := 156.0) -> void:
-	if d.ada_inti() and Daerah.GANG.grow(30.0).has_point(pemain()) and _r.randf() < 0.8:
-		_masuk_inti(m, dekat, _r.randf() < 0.5)
-		return
-	var r := cari_jalan(dekat, 320.0, _kelas(m))
-	if r.is_empty():
-		return
-	m.jalur = _jalur_di(r, _kelas(m))
-	_letakkan(m)
+	for n in 5:      # jangan ditaruh di atas kendaraan lain
+		if d.ada_inti() and Daerah.GANG.grow(30.0).has_point(pemain()) and _r.randf() < 0.8:
+			_masuk_inti(m, dekat + n * 12.0, _r.randf() < 0.5)
+		else:
+			var r := cari_jalan(dekat, 320.0, _kelas(m), n)
+			if r.is_empty():
+				return
+			m.jalur = _jalur_di(r, _kelas(m))
+			_letakkan(m)
+		if _lowong(m):
+			return
+
+## Tidak ada kendaraan lain yang menempel di tempatnya sekarang.
+func _lowong(w) -> bool:
+	var p := _dua(w.global_position)
+	for m in mobil:
+		if m != w and _dua(m.global_position).distance_to(p) < 13.0:
+			return false
+	for o in orang:
+		if o != w and o.hadir and o.naik != null and _dua(o.global_position).distance_to(p) < 9.0:
+			return false
+	return true
+
+# ------------------------------------------------------------------ berbagi jalan
+## Yang ada di jalan di sekitar w, dan cara menghadapinya: [geser ke kanan (meter), laju paling besar, terhalang pemain].
+## Yang lambat disalip dari kanan kalau jalannya cukup lebar dan lawan arahnya kosong; kalau tidak, diikuti dari belakang.
+func berbagi(w, p: Vector2, laju: float, ingin: float, jalur) -> Array:
+	var motor: bool = w is Tetangga
+	var sl: float = 0.35 if motor else w.lebar * 0.5
+	var sp: float = 1.0 if motor else w.panjang * 0.5
+	var a: Array = jalur.di(0.0)
+	var muka: Vector2 = a[1]
+	var tengah: float = Jalur.tengah_lajur(a[2], 0.7 if motor else w.lebar + 0.15)
+	var geser: float = tengah - (p - (a[0] as Vector2)).dot(Jalur.kiri(muka))      # sekarang sudah sekian meter di kanan lajurnya
+	var batas: float = tengah + float(a[2]) * 0.5 - sl - 0.3
+	if absf(muka.angle_to(jalur.di(18.0)[1])) > 0.45:      # tidak menyalip di tikungan
+		batas = 0.0
+	var isi := []      # [node, hadapnya, lajunya, setengah lebar, setengah panjang]
+	for m in mobil:
+		if m != w and m.visible:
+			isi.append([m, m.depan(), m.laju, m.lebar * 0.5, m.panjang * 0.5])
+	for o in orang:
+		if o == w or not o.visible:
+			continue
+		if o.naik != null:
+			isi.append([o, _dua(o.facing), o.naik.laju, 0.4, 1.0])
+		elif o.jenis == "susur":
+			isi.append([o, _dua(o.facing), 1.0, 0.3, 0.3])
+	if g.me.naik != null and not g.tumpangan.menumpang():
+		isi.append([g.me, _dua(g.me.facing), g.me.naik.laju, 0.4, 1.0])
+	var perlu := 0.0
+	var kiri := 0.0             # yang menghalangi ada di sebelah kanan: cukup menepi sedikit
+	var ruang: float = float(a[2]) * 0.5 - tengah - sl - 0.1
+	var samping := false
+	var di_depan := []
+	var nanti := []             # sudah dilewati dari samping, tapi masih di depan
+	var sela := 99.0
+	for o in isi:
+		var q: Vector2 = _dua(o[0].global_position) - p
+		var m := q.dot(muka)
+		var pj: float = sp + float(o[4])
+		if m < -pj - 0.8 or m > 80.0:
+			continue
+		var x := q.cross(muka)      # kiri positif
+		var lb: float = sl + float(o[3])
+		if (o[1] as Vector2).dot(muka) < -0.3:
+			if m < 14.0 + (ingin + float(o[2])) * 3.4:
+				batas = minf(batas, geser - x - lb - 0.3)
+			if m > 0.0 and absf(x) < lb + 0.2:
+				di_depan.append([maxf(1.2 if geser > 0.3 and m > pj + 1.5 else 0.0, (m - pj - 2.0) * 0.9), o[0]])
+			continue
+		if m > pj + 8.0 + ingin * 1.6 or absf(x - geser) > lb + 0.4:
+			continue
+		if not motor and o[0].has_method("depan") and float(o[2]) > 0.5:      # mobil di belakang mobil: urusan kendaraan.gd
+			continue
+		if float(o[2]) < (laju if m < pj else ingin * 0.8):
+			if x - geser < -0.3 and lb + 0.25 + x - geser <= ruang:
+				kiri = maxf(kiri, lb + 0.25 + x - geser)
+			else:
+				perlu = maxf(perlu, lb + 0.4 - (x - geser))
+				samping = samping or m < pj and absf(x) > lb
+		var ikut := [maxf(0.0, float(o[2]) + (m - pj - 2.4) * 0.9), o[0]]
+		if m > 0.0 and absf(x) < lb + 0.15:
+			di_depan.append(ikut)
+		elif m > 0.0:
+			nanti.append(ikut)
+			sela = minf(sela, m - pj)
+	if perlu > batas and not samping:      # tidak jadi menyalip: mundur ke belakangnya dulu, baru kembali ke lajur
+		perlu = geser if sela < 2.0 and geser > 0.3 else 0.0
+		di_depan.append_array(nanti)
+	var paling := 99.0
+	var aku := false
+	for o in di_depan:
+		if o[0] < paling:
+			paling = o[0]
+			aku = o[1] == g.me
+	return [perlu if perlu > 0.0 else -kiri, paling, aku]
 
 ## Jalan terkecil yang dilewati kendaraan itu: bus hanya di jalan besar.
 static func _kelas(m) -> int:
@@ -225,6 +315,7 @@ func sewa(jns: String):
 		for p in orang:
 			if p.has_meta("ojol") and not p.diajak:
 				p.set_meta("sewa", true)
+				p.hadir = true
 				p.jauh_tampak = 420.0      # yang tidak tampak tidak bergerak
 				return p
 	else:
@@ -297,7 +388,7 @@ func _masuk_inti(m, dekat: float, timur: bool) -> void:
 	luar.mulai(d, -1, timur)
 	var inti: int = luar.titik.size()
 	var L: float = luar.sisa()
-	var n := L + maxf(6.0, dekat - 85.0 + _r.randf_range(0.0, 60.0))
+	var n := L + maxf(6.0, dekat - 85.0) + _r.randf_range(0.0, 60.0)
 	luar.di(n)
 	var t := PackedVector2Array()
 	var l := PackedFloat32Array()
@@ -324,6 +415,7 @@ func _masuk_inti(m, dekat: float, timur: bool) -> void:
 	_letakkan(m)
 
 ## Memindahkan satu orang ke tempat baru di luar pandangan pemain. awal: boleh lebih dekat, layarnya masih tertutup.
+## Tidak ketemu tempat: yang sudah ada tetap di tempatnya, yang belum pernah ditaruh tetap tidak hadir.
 func _tempatkan(p, awal := false) -> void:
 	var peran: String = p.get_meta("peran")
 	var jt: float = p.jauh_tampak
@@ -423,7 +515,9 @@ func _berdiri(p, q: Vector2, hadap: Vector2) -> void:
 	_pindah(p, q, hadap)
 
 func _pindah(p, q: Vector2, hadap: Vector2) -> void:
+	p.hadir = true
 	p.taruh(Vector3(q.x, 0, q.y), Vector3(hadap.x, 0, hadap.y))
 	p._sapa_t = 0.0
 	p.bicara = ""
+	p._geser = 0.0
 	p.reset_physics_interpolation()

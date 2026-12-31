@@ -5,6 +5,7 @@ extends Control
 const Ikon = preload("res://scripts/icons.gd")
 const UI = preload("res://scripts/ui.gd")
 const Perjalanan = preload("res://scripts/perjalanan.gd")
+const Hidup = preload("res://scripts/hidup.gd")
 const KUNING := Color("ffc21a")
 const DALAM := 98.0             # jari-jari petak, dikali hud.k()
 const LUAR := 226.0
@@ -17,7 +18,7 @@ var terbuka := false
 var tahan := false              # tombolnya masih ditahan
 var isi := []                   # [{id, ikon, nama, ket, bisa, warna, jumlah, buka}]
 var pilih := -1
-var cabang := ""                # "" isi tas, "gaya", "baju"
+var cabang := ""                # "" isi tas, "gaya", "baju", "ucap", "kendaraan"
 var _lama := 0.0
 var _buka := Vector2.ZERO       # [nilai, laju] pegas
 var _petak := []                # pegas munculnya tiap petak
@@ -53,7 +54,7 @@ func tutup() -> void:
 
 func _ganti_isi(c: String) -> void:
 	cabang = c
-	isi = {"": _isi_tas, "gaya": _isi_gaya, "baju": _isi_baju, "ucap": _isi_ucap}[c].call()
+	isi = {"": _isi_tas, "gaya": _isi_gaya, "baju": _isi_baju, "ucap": _isi_ucap, "kendaraan": _isi_kendaraan}[c].call()
 	pilih = -1
 	_kilat = -1
 	_jarum_ke = Vector2.ZERO
@@ -67,6 +68,7 @@ func _ganti_isi(c: String) -> void:
 func _isi_tas() -> Array:
 	var es := int(Data.jelajah.get("es", 0))
 	var main: bool = game.me.lintas in ["angkat", "juggling"]
+	var punya := Hidup.garasi()
 	return [
 		{"id": "bola", "ikon": "bola", "label": "Bola", "nama": "Keluarkan bola" if game.di_tas else "Simpan bola", "ket": "Ada di dalam tas" if game.di_tas else "Masukkan lagi ke tas"},
 		{"id": "es", "ikon": "es", "label": "Es teh", "nama": "Es teh", "jumlah": es, "bisa": es > 0 and game.tenaga < 99.5,
@@ -75,7 +77,8 @@ func _isi_tas() -> Array:
 		{"id": "jalan", "ikon": "piala", "label": "Perjalanan", "nama": Perjalanan.nama_bab(), "ket": Perjalanan.tujuan()},
 		{"id": "baju", "ikon": "baju", "label": "Baju", "nama": "Baju", "ket": Perjalanan.BAJU[Perjalanan.baju()], "buka": true, "warna": _warna_baju(Perjalanan.baju())},
 		{"id": "juggling", "ikon": "g_juggling", "label": "Juggling", "nama": "Berhenti juggling" if main else "Juggling", "ket": "Tahan bola di udara"},
-	] + ([{"id": "ucap", "ikon": "chat", "label": "Sapa", "nama": "Sapa pemain", "ket": "%d pemain online di sini" % game.online.banyak(), "buka": true}] if game.online.tersambung and game.online.banyak() > 0 else [])
+	] + ([{"id": "kendaraan", "ikon": "motor" if punya.any(func(x: Array) -> bool: return not Hidup.roda_dua(x[0])) else "sepeda", "label": "Kendaraan", "nama": "Kendaraan", "ket": "Panggil ke sini", "buka": true}] if not punya.is_empty() else []) \
+		+ ([{"id": "ucap", "ikon": "chat", "label": "Sapa", "nama": "Sapa pemain", "ket": "%d pemain online di sini" % game.online.banyak(), "buka": true}] if game.online.tersambung and game.online.banyak() > 0 else [])
 
 func _isi_ucap() -> Array:
 	var u: Array = game.online.UCAP
@@ -91,6 +94,11 @@ func _isi_baju() -> Array:
 		o.append({"id": "baju:%d" % i, "ikon": "baju" if ada else "kunci", "label": Perjalanan.BAJU[i], "nama": Perjalanan.BAJU[i], "bisa": ada and i != Perjalanan.baju(),
 			"ket": "Tamatkan bab %d dulu" % i if not ada else ("Sedang dipakai" if i == Perjalanan.baju() else "Ganti sekarang"), "warna": _warna_baju(i) if ada else Color.WHITE})
 	return o
+
+func _isi_kendaraan() -> Array:
+	return Hidup.garasi().map(func(x: Array) -> Dictionary:
+		var k: Dictionary = Hidup.KENDARAAN[x[0]]
+		return {"id": "kendaraan:" + x[0], "ikon": k["ikon"], "label": k["nama"], "nama": k["nama"], "ket": "Panggil ke sini", "warna": Hidup.warna(x[0], x[1]).lerp(Color.WHITE, 0.2)})
 
 func _warna_baju(i: int) -> Color:
 	return Color(Perjalanan.berbaju(game.tim, i)["jersey"]).lerp(Color.WHITE, 0.15)
@@ -292,7 +300,7 @@ func _gambar_pusat(c: Vector2, kk: float, b: float, a: float) -> void:
 		var s := Vector2(-d.y, d.x)
 		draw_colored_polygon(PackedVector2Array([g + d * 9 * kk, g + s * 9 * kk - d * 5 * kk, g - s * 9 * kk - d * 5 * kk]), Color(KUNING, a * clampf(_jarum.length() * 1.4, 0.0, 1.0)))
 	if pilih < 0:
-		Ikon.draw(self, "tas" if cabang == "" else {"gaya": "g_joget", "baju": "baju"}[cabang], c + Vector2(0, -8 * kk), 54 * kk, Color(1, 1, 1, 0.9 * a))
+		Ikon.draw(self, "tas" if cabang == "" else {"gaya": "g_joget", "baju": "baju", "kendaraan": "motor"}.get(cabang, "chat"), c + Vector2(0, -8 * kk), 54 * kk, Color(1, 1, 1, 0.9 * a))
 		if _buka_kali <= 4 or not tahan:
 			_tengah("Geser, lalu lepas" if tahan else ("Pilih satu" if cabang == "" else "Ketuk untuk kembali"), c + Vector2(0, 40 * kk), int(14 * kk), Color(1, 1, 1, 0.66 * a), 600)
 		return

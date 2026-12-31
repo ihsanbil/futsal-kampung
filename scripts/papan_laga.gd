@@ -665,6 +665,14 @@ func _kepercayaan(v: Control, x: Dictionary) -> void:
 	c.add_child(sela())
 	c.add_child(tulisan("+%d" % int(x["poin"]), 24, UI.KUNYIT, true))
 	v.add_child(c)
+	if x.has("gaji"):
+		var d := baris(6)
+		d.add_child(tulisan("Gaji", 17, UI.SAMAR))
+		d.add_child(sela())
+		d.add_child(tulisan("+%d koin" % int(x["gaji"]), 21, UI.KUNYIT, true))
+		if int(x.get("nama", 0)) != 0:
+			d.add_child(tulisan("   Nama %+d" % int(x["nama"]), 21, UI.DAUN if int(x["nama"]) > 0 else UI.CABAI, true))
+		v.add_child(d)
 
 func _xp(v: Control, x: Dictionary) -> void:
 	var naik: bool = int(x["level1"]) > int(x["level0"])

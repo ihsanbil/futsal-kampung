@@ -8,6 +8,9 @@ const Peta = preload("res://scripts/peta.gd")
 const Sepeda = preload("res://scripts/sepeda.gd")
 const Obrolan = preload("res://scripts/obrolan.gd")
 const Jeda = preload("res://scripts/jeda_jelajah.gd")
+const Etalase = preload("res://scripts/etalase.gd")
+const KarierKampung = preload("res://scripts/karier_kampung.gd")
+const Hidup = preload("res://scripts/hidup.gd")
 const Kecamatan = preload("res://scripts/cari_daerah.gd")
 const Motor = preload("res://scripts/motor.gd")
 const Kendaraan = preload("res://scripts/kendaraan.gd")
@@ -248,7 +251,7 @@ func _process(dt: float) -> void:
 	_ayun("judul", 1.0 if _judul_t > 0.45 else 0.0, dt, 260.0, 21.0)
 	_ayun("angka", 1.0, dt, 520.0, 20.0)
 	_ayun("koin", 1.0, dt, 480.0, 20.0)
-	_ayun("kartu", 1.0 if _papan == null and game.sikap() == "jalan" else 0.0, dt, 300.0, 26.0)
+	_ayun("kartu", 1.0 if _papan == null and game.sikap() in ["jalan", "naik", "tumpang"] else 0.0, dt, 300.0, 26.0)
 	if _koin_tampil < 0.0:
 		_koin_tampil = Data.koin
 	if roundi(_koin_tampil) != Data.koin:
@@ -350,7 +353,7 @@ func _input(e: InputEvent) -> void:
 				roda.sentuh(e.position, true)
 				_btn_touch[e.index] = "roda"
 				return
-			if not roda.terbuka and peta.kotak_radar().grow(6).has_point(e.position) and game.sikap() == "jalan":
+			if not roda.terbuka and peta.kotak_radar().grow(6).has_point(e.position) and game.sikap() in ["jalan", "naik", "tumpang"]:
 				game.buka_peta()
 				return
 			for n in LETAK:
@@ -471,6 +474,11 @@ func papan_kecamatan() -> void:
 	_pasang_papan(Kecamatan.new())
 	_papan.siap(self)
 
+func papan_toko(k: String) -> void:
+	_tutup_papan(true)
+	_pasang_papan(Etalase.new())
+	_papan.siap(self, k)
+
 ## Menggeser dan mengubah ukuran tombol di atas permainannya.
 func menata_tombol() -> void:
 	if menata or _papan == null:
@@ -515,11 +523,11 @@ func _draw() -> void:
 				break
 			if (_gelembung.get(p, Vector2.ZERO) as Vector2).x > 0.02 or p.visible and (p == game.terdekat() or p.jenis == "online"):
 				_ucapan(p, kk)
-			elif p.visible and game.sikap() == "jalan" and _penting(p):
+			elif p.visible and game.sikap() in ["jalan", "naik"] and _penting(p):
 				_tanda_seru(p, kk)
 		if game.sikap() == "ribut":
 			_gambar_ribut(kk)
-	var bersih := mengobrol() or _papan is Jeda
+	var bersih := mengobrol() or _papan is Jeda or _papan is Etalase
 	var pr := pause_rect()
 	if not pakai_pad() and not menata and not bersih:
 		_kaca(pr, 10 * kk)
@@ -532,7 +540,11 @@ func _draw() -> void:
 	if game.misi != null and _papan == null and game.sikap() in ["jalan", "naik"]:
 		_gambar_misi(kk)
 	elif game.tumpangan.tahap != "" and _papan == null and game.sikap() in ["jalan", "tumpang"]:
-		_gambar_tumpangan(kk)
+		_gambar_kabar(game.tumpangan.teks(), game.tumpangan.ikon(), kk)
+	elif game.karier.ojek.jalan() and _papan == null and game.sikap() in ["jalan", "naik"]:
+		_gambar_kabar(game.karier.ojek.teks(), "motor", kk)
+	elif not game.karier.coba.is_empty() and _papan == null:
+		_gambar_kabar(game.karier.teks_coba(), Hidup.KENDARAAN[game.karier.coba["id"]]["ikon"], kk)
 	if _papan == null and not Pad.aktif and not Settings.pc and game.sikap() != "tumpang":
 		_stik(kk)
 	if pakai_pad() and _papan == null:
@@ -570,6 +582,13 @@ func _koin(kk: float) -> void:
 	_bulat(o + Vector2(22, 21) * kk, 12 * kk * m, KUNING)
 	_cincin(o + Vector2(22, 21) * kk, 8 * kk * m, Color("a86d00"), 2 * kk)
 	_text(t, o + Vector2(41, 28) * kk, int(20 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1.0, false)
+	# Nama: seberapa terkenal, di sebelah koinnya
+	var n := str(Hidup.nama())
+	var ln := UI.badan(800).get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * kk)).x + 52 * kk
+	var q := o - Vector2(ln + 8 * kk, 0)
+	_kaca(Rect2(q, Vector2(ln, 42 * kk)), 21 * kk)
+	Ikon.draw(self, "bintang", q + Vector2(22, 21) * kk, 25 * kk, KUNING)
+	_text(n, q + Vector2(39, 28) * kk, int(20 * kk), Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1.0, false)
 
 ## Dengan stik dan papan ketik layarnya bersih: hanya tulisan kecil di kanan bawah untuk yang bisa dilakukan sekarang.
 ## Yang selalu ada (bola, tas, lari) hanya ditunjukkan di awal.
@@ -612,7 +631,7 @@ func ajakan() -> String:
 		if p == null:
 			return _ajakan_lalu if _nilai("ada_bicara") > 0.02 and _papan == null else ""
 		if p is Sepeda:
-			_ajakan_lalu = "Naik motor" if p is Motor else "Naik sepeda"
+			_ajakan_lalu = ("Motormu" if p is Motor else "Sepedamu") if p.has_meta("milik") else ("Naik motor" if p is Motor else "Naik sepeda")
 		elif p is Kendaraan or p == game.tumpangan.wahana:
 			_ajakan_lalu = game.tumpangan.ajakan(p)[1]
 		else:
@@ -677,13 +696,12 @@ func _tombol3(kk: float) -> void:
 			Pad.lambang(self, LAMBANG_PAD[n], c + Vector2(-r * 0.78, -r * 0.78), 17.0 * kk)
 
 ## Kendaraan pesanan: di mana sekarang, atau sisa jalan ke tujuan.
-func _gambar_tumpangan(kk: float) -> void:
-	var t: String = game.tumpangan.teks()
+func _gambar_kabar(t: String, ikon: String, kk: float) -> void:
 	var sz := int(20 * kk)
 	var lb := UI.badan(700).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x + 70 * kk
 	var a := Rect2((size.x - lb) * 0.5, size.y - 62 * kk, lb, 42 * kk)
 	_kaca(a, 21 * kk)
-	Ikon.draw(self, game.tumpangan.ikon(), a.position + Vector2(29, 21) * kk, 27 * kk, KUNING)
+	Ikon.draw(self, ikon, a.position + Vector2(29, 21) * kk, 27 * kk, KUNING)
 	_text(t, a.position + Vector2(52, 28) * kk, sz, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1.0, false)
 
 ## Tujuan misi di bawah tengah, seperti teks tujuan di GTA: satu kalimat, hitungannya, dan sisa waktu.
@@ -742,6 +760,8 @@ func _penting(p) -> bool:
 		return false
 	if game.misi != null:
 		return game.misi.menunggu(p)
+	if game.karier.ojek.jalan():      # selagi ngojek hanya penumpangnya yang ditandai
+		return p == game.karier.ojek.orang
 	var m := Perjalanan.misi()
 	if not m.is_empty() and m["dari"] == p.nama:
 		return p.hadir
@@ -749,6 +769,8 @@ func _penting(p) -> bool:
 		return Perjalanan.dihadang()
 	if p.jenis == "penantang":
 		return m.is_empty() and not Perjalanan.dihadang() and not Perjalanan.terkunci()
+	if p.nama == KarierKampung.PELATIH:
+		return KarierKampung.pelatih_menunggu()
 	return p.ujian != "" and not Perjalanan.tamat() and not Perjalanan.ujian().has(p.ujian) and not (p.ujian in ["tembok", "giring"] and Perjalanan.dihadang())
 
 func _tanda_seru(p, kk: float) -> void:

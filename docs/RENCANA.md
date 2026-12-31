@@ -244,6 +244,9 @@ Lengkapnya di `docs/JELAJAH.md`, denahnya `docs/jelajah.jpg`. Disetujui pemilik 
 - [x] Wajah semua orang dari Humanoit (dirilis di 1.2.0, lihat `PLAN.md`)
 - [x] Paket 30 kecamatan Karawang ditaruh di situs sendiri
 - [ ] Kecamatan se-Indonesia (butuh tempat yang lebih besar)
+- [x] Karier bebas tahap 1 dan 2 (`docs/KARIER-BEBAS.md`): Nama, gaji, liga dari kampung, beli motor dan sepeda, ngojek (menunggu dicoba pemilik)
+- [ ] Karier bebas tahap 3: asisten dan pelatih, perintah dari pinggir lapangan
+- [ ] Karier bebas tahap 4: punya klub
 
 ## Trailer baru (versi ringkas sudah tayang 25 Des 2026)
 - [x] Versi ringkas 26 detik di web: garis jadi asli lewat cincin, gang, GOR, arena, laptop, HP, web, logo. Disusun `tools/film/susun_ringkas.py` dari potongan trailer lama ditambah rekaman baru mode PC

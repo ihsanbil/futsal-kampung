@@ -23,6 +23,14 @@ var tenaga_kayuh := 0.0                          # 0 meluncur, 1 mengayuh
 var berdiri := 0.0
 var miring := 0.0
 var warna := Color("c22a2e")
+var gunung := false                              # sepeda gunung: model sendiri, lebih kencang
+var _poros := POROS
+var _sumbu := SUMBU
+var _jari := JARI
+var _tengah := TENGAH
+var _pijak := 0.125                              # jarak pedal dari tengah
+var _genggam := Vector3(0.15, 1.032, 0.265)
+var _sadel := Vector3(-0.255, 0.925, 0.0)
 var _w := 0.0
 var _badan: Node3D
 var _kemudi: Node3D
@@ -61,6 +69,59 @@ static func _isi(w: Color) -> Array:
 			t.st.index()
 			return t.st.commit())
 	return _bentuk[kunci]
+
+## Sepeda gunung: Asia 3D Assets, Pandhu Wibowo (CC BY 4.0), lewat tools/aset_asia.py. Pedalnya tetap rata.
+func siap_gunung() -> void:
+	gunung = true
+	warna = Color("b3161c")
+	_poros = Vector3(0.287, 0.899, 0)
+	_sumbu = Vector3(-0.448, 0.894, 0)
+	_jari = 0.350
+	_tengah = Vector3(-0.163, 0.362, 0)
+	_pijak = 0.15
+	_genggam = Vector3(0.224, 1.070, 0.33)
+	_sadel = Vector3(-0.24, 0.950, 0.0)
+	_badan = Node3D.new()
+	add_child(_badan)
+	_kemudi = Node3D.new()
+	_kemudi.position = _poros
+	_badan.add_child(_kemudi)
+	_engkol = Node3D.new()
+	_engkol.position = _tengah
+	_badan.add_child(_engkol)
+	var s: Node = (load("res://assets/asia/gunung.gltf") as PackedScene).instantiate()
+	for mi: MeshInstance3D in s.find_children("*", "MeshInstance3D", true, false):
+		var n := String(mi.name)
+		var induk := _badan
+		mi.owner = null
+		mi.get_parent().remove_child(mi)
+		mi.visibility_range_end = 70.0
+		match n:
+			"steering":
+				induk = _kemudi
+			"cranks":
+				induk = _engkol
+			"wheel_front", "wheel_rear":
+				induk = Node3D.new()
+				induk.position = Vector3(0.612, 0.354, 0) - _poros if n == "wheel_front" else Vector3(-0.612, 0.354, 0)
+				(_kemudi if n == "wheel_front" else _badan).add_child(induk)
+				_roda.append(induk)
+			"pedal":
+				for sisi in [-1.0, 1.0]:
+					var p := Node3D.new()
+					p.name = "Pedal%d" % int(sisi + 1.0)
+					_badan.add_child(p)
+					var m := MeshInstance3D.new()
+					m.mesh = mi.mesh
+					m.visibility_range_end = 40.0
+					m.basis = Basis(Vector3.UP, PI * (0.5 if sisi < 0.0 else -0.5))
+					p.add_child(m)
+				mi.free()
+				continue
+		induk.add_child(mi)
+		mi.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
+	s.free()
+	_gerak_bagian()
 
 func _mesh(m: ArrayMesh, induk: Node3D) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -101,14 +162,14 @@ func siap(w: Color) -> void:
 
 ## Titik pedal: sisi 1 kanan, -1 kiri.
 func pedal(sisi: float) -> Vector3:
-	return TENGAH + Vector3(cos(engkol), -sin(engkol), 0) * ENGKOL * sisi + Vector3(0, 0, sisi * 0.125)
+	return _tengah + Vector3(cos(engkol), -sin(engkol), 0) * ENGKOL * sisi + Vector3(0, 0, sisi * _pijak)
 
 func gagang(sisi: float) -> Vector3:
-	return _putar_setang(Vector3(0.15, 1.032, sisi * 0.265))
+	return _putar_setang(_genggam * Vector3(1, 1, sisi))
 
 ## Letak panggul di sadel, dan condong badannya: dipakai naik.gd.
 func tempat_duduk() -> Vector3:
-	return Vector3(-0.255, 0.925, 0.0)
+	return _sadel
 
 func condong() -> float:
 	return 0.30 + 0.10 * clampf(laju / 8.0, 0.0, 1.0)
@@ -121,13 +182,13 @@ func berpedal() -> bool:
 	return true
 
 func _putar_setang(p: Vector3) -> Vector3:
-	return POROS + Basis(SUMBU, stang) * (p - POROS)
+	return _poros + Basis(_sumbu, stang) * (p - _poros)
 
 func ke_kerangka() -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, -PI * 0.5).scaled(Vector3.ONE / orang.model.scale.y), Vector3.ZERO)
 
 func _gerak_bagian() -> void:
-	_kemudi.basis = Basis(SUMBU, stang)
+	_kemudi.basis = Basis(_sumbu, stang)
 	_engkol.basis = Basis(Vector3.BACK, -engkol)
 	_badan.get_node("Pedal0").position = pedal(-1.0)
 	_badan.get_node("Pedal2").position = pedal(1.0)
@@ -184,8 +245,9 @@ func _letak() -> void:
 
 # ------------------------------------------------------------------ jalan
 const SIFAT := {"santai": SANTAI, "ngebut": NGEBUT, "tarikan": 3.4, "belok": 8.5, "lihat": 0.35, "moncong": 0.92}
+const SIFAT_GUNUNG := {"santai": 5.9, "ngebut": 10.6, "tarikan": 4.3, "belok": 9.6, "lihat": 0.42, "moncong": 0.97}
 func sifat() -> Dictionary:
-	return SIFAT
+	return SIFAT_GUNUNG if gunung else SIFAT
 
 ## Satu langkah fisika. mau = arah stik di dunia (panjang 0..1). Mengembalikan benar kalau menabrak.
 func kayuh(mau: Vector3, ngebut: bool, dt: float) -> bool:
@@ -256,7 +318,7 @@ func _tampilkan(mengayuh: bool, ngebut: bool, dt: float) -> void:
 	tenaga_kayuh = move_toward(tenaga_kayuh, 1.0 if mengayuh else 0.0, dt * 4.0)
 	berdiri = 1.0 if ngebut and mengayuh and laju > 3.5 else 0.0
 	for r in _roda:
-		r.rotate_object_local(Vector3.BACK, -laju / JARI * dt)
-	engkol = wrapf(engkol + laju / JARI / 2.7 * tenaga_kayuh * dt, 0.0, TAU)
+		r.rotate_object_local(Vector3.BACK, -laju / _jari * dt)
+	engkol = wrapf(engkol + laju / _jari / 2.7 * tenaga_kayuh * dt, 0.0, TAU)
 	_gerak_bagian()
 	_letak()

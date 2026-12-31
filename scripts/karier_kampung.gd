@@ -1,0 +1,223 @@
+extends RefCounted
+## Karier bebas di dalam Jelajah Kampung: laga liga lewat pelatih, toko kendaraan, mencoba, dan memanggil kendaraan sendiri.
+## Aturan dan angkanya di hidup.gd; tokonya digambar etalase.gd.
+
+const Hidup = preload("res://scripts/hidup.gd")
+const Legenda = preload("res://scripts/legenda.gd")
+const Etalase = preload("res://scripts/etalase.gd")
+const Denah = preload("res://scripts/denah.gd")
+const Kampung = preload("res://scripts/kampung.gd")
+const Ojek = preload("res://scripts/ojek.gd")
+const PELATIH := "Pelatih Surya"
+const PENJUAL := {"Mas Bejo": ["Lihat kendaraan", "toko_bengkel"], "Mbak Rani": ["Lihat motor", "toko_dealer"]}
+const LAMA_COBA := 60.0
+const JAUH_COBA := 160.0        # lebih jauh dari ini kendaraannya diminta balik
+
+var g                           # jelajah.gd
+var toko := ""                  # etalase yang sedang terbuka
+var coba := {}                  # {"b": kendaraan, "id", "cat", "toko", "t": sisa detik}
+var ojek = Ojek.new()
+var _klub := []                 # klub yang ditawarkan pelatih
+
+func siap(jelajah) -> void:
+	g = jelajah
+	ojek.siap(jelajah)
+
+# ------------------------------------------------------------------ pelatih
+## Ada yang perlu disampaikan pelatih: tanda seru di atas kepalanya.
+static func pelatih_menunggu() -> bool:
+	return not Legenda.ada() or not Legenda.berikut().is_empty()
+
+func bicara_pelatih() -> void:
+	if g.misi != null:
+		g._ucap("Selesaikan dulu urusanmu. Liga tidak lari.", [["Siap", "tutup"]])
+	elif not Legenda.ada():
+		g._ucap("Aku lihat kakimu bagus. Mau main di liga? Digaji tiap laga, dan namamu mulai dikenal.", [["Mau", "liga_klub"], ["Nanti dulu", "tutup"]])
+	elif Data.legenda["fase"] == "pensiun":
+		g._ucap("Dulu aku yang teriak dari pinggir lapangan. Sekarang orang teriak minta fotomu.", [["Dadah", "dadah"]])
+	elif Legenda.berikut().is_empty():
+		g._ucap("Musim sudah selesai. Ada klub yang menunggu jawabanmu.", [["Lihat tawaran", "liga_tawaran"], ["Nanti dulu", "tutup"]])
+	elif Legenda.diskors():
+		g._ucap("Kartu merahmu masih dihitung. Laga ini kamu duduk di tribun.", [["Tonton", "liga_tonton"], ["Nanti dulu", "tutup"]])
+	else:
+		var l := Legenda.berikut()
+		var apa := Legenda.nama_fase(l).to_lower()
+		var masuk := "Kamu main sejak awal." if Legenda.sejak_awal() else "Kamu masuk di babak kedua."
+		g._ucap("%s, lawan %s. %s" % [apa.left(1).to_upper() + apa.substr(1), Legenda.lawan_berikut()["nama"], masuk], [["Berangkat", "liga_main"], ["Kabar karierku", "liga_layar"], ["Nanti dulu", "tutup"]])
+
+## Mengembalikan true kalau perintahnya memang untuk bagian ini.
+func pilih(p: String) -> bool:
+	if p.begins_with("toko_"):
+		g.selesai_bicara()
+		buka_toko(p.substr(5))
+		return true
+	if p == "ojek_mulai":
+		var motor := Hidup.garasi().filter(func(x: Array) -> bool: return not Hidup.roda_dua(x[0]))
+		if motor.is_empty():
+			g._ucap("Pakai motor siapa? Beli dulu di Mas Bejo atau di Melati Motor.", [["Siap", "tutup"]])
+			return true
+		g.selesai_bicara()
+		if not g.ramai.milik.has(motor[0][0]) or g.flat_dist(g.ramai.milik[motor[0][0]].global_position, g.me.global_position) > 30.0:
+			panggil(motor[0][0])
+		ojek.mulai()
+		return true
+	if not p.begins_with("liga_"):
+		return false
+	match p:
+		"liga_klub":
+			if _klub.is_empty():
+				_klub = range(8)
+				_klub.shuffle()
+				_klub.resize(3)
+			g._ucap("Tiga klub Liga Gang cari pemain muda. Pilih yang kamu suka.",
+				_klub.map(func(i: int) -> Array: return [Legenda.tim(1, i)["nama"], "liga_gabung%d" % i]) + [["Nanti dulu", "tutup"]])
+		"liga_main":
+			_pergi("liga")
+		"liga_layar", "liga_tawaran":
+			_pergi("liga_layar")
+		"liga_tonton":
+			var s: Array = Legenda.lewati()["skor"]
+			Data.simpan()
+			g._ucap("Selesai %d - %d. Lain kali jaga emosi, ya." % [s[0], s[1]], [["Siap", "tutup"]])
+		_:
+			_gabung(int(p.trim_prefix("liga_gabung")))
+	return true
+
+func _gabung(klub: int) -> void:
+	var p: Dictionary = (g.tim["pemain"][g.nomor] as Dictionary).duplicate(true)
+	var t: Dictionary = p.get("tampil", {}) if p.get("tampil") is Dictionary else {}
+	Hidup.nama()      # dihitung dari perjalanan di kampung sebelum kariernya dimulai
+	Legenda.baru({"nama": g.namaku(), "nomor": clampi(int(p.get("nomor", 10)), 1, 99), "posisi": clampi(g.nomor, 1, 4), "tampil": t}, klub)
+	Data.simpan()
+	Suara.main("naik", 0.9)
+	g._ucap("Selamat datang di %s! Pekan pertama sudah menunggu." % Legenda.tim(1, klub)["nama"], [["Berangkat", "liga_main"], ["Nanti dulu", "tutup"]])
+
+func _pergi(ke: String) -> void:
+	g.selesai_bicara()
+	g.state = "pergi"
+	g.hud.gelap(func() -> void: g.keluar.emit(ke))
+
+## Baru pulang dari laga liga: pelatihnya langsung menanggapi.
+func sambut(p, d: Dictionary) -> void:
+	p._sapa_t = 30.0
+	var nilai := float(d.get("nilai", 6.0))
+	var kata: String
+	if d.get("juara", false):
+		kata = "JUARA! Malam ini kamu yang ditraktir."
+	elif d.get("menang", false):
+		kata = "Main begitu terus, sebentar lagi klub besar datang." if nilai >= 7.5 else "Menang. Tapi kamu masih bisa lebih baik."
+	elif nilai >= 7.0:
+		kata = "Kalah, tapi kamu yang terbaik di lapangan."
+	else:
+		kata = "Lupakan yang tadi. Pekan depan kita balas."
+	p.kata(kata, 4.2)
+	p.aksi("sorak" if d.get("menang", false) else "obrol_b", 1.6)
+	var naik := int(d.get("nama", 0))
+	g.hud.pesan("Gaji %s koin" % preload("res://scripts/ui.gd").ribuan(int(d.get("gaji", 0))), "%s, Nama %s" % [Hidup.sebutan(), ("naik %d" % naik) if naik > 0 else (("turun %d" % -naik) if naik < 0 else "tetap")])
+
+# ------------------------------------------------------------------ toko
+func buka_toko(k: String) -> void:
+	toko = k
+	g.turun()
+	g.get_tree().paused = true
+	g.hud.papan_toko(k)
+
+func tutup_toko() -> void:
+	if toko == "":
+		return
+	toko = ""
+	g.hud._tutup_papan(true)
+	g.get_tree().paused = false
+	g._kamera(100.0)
+
+## Kendaraan yang baru dibeli atau dipilih menunggu di depan toko, dan langsung dinaiki.
+func terima(id: String, di: Vector3, luar: Vector3) -> void:
+	tutup_toko()
+	var b = g.ramai.bawa(id, di + luar * 0.4, atan2(-luar.z, luar.x))
+	g.me.taruh(di + luar * 0.4 + luar.cross(Vector3.UP) * 0.8, luar)
+	g.me.reset_physics_interpolation()
+	g.naiki(b)
+	g.arahkan_kamera(luar)
+	g.sesudah_pindah()
+	g._kamera(100.0)
+	g.hud.pesan(Hidup.KENDARAAN[id]["nama"], "Milikmu. Panggil lewat tas kapan saja")
+
+func mulai_coba(id: String, cat: int, k: String) -> void:
+	tutup_toko()
+	var t := Etalase.tempat(k)
+	var luar: Vector3 = t[1]
+	var b = Hidup.buat(id, cat)
+	g.ramai.akar.add_child(b)
+	b.transform = Transform3D(Basis(Vector3.UP, atan2(-luar.z, luar.x)), t[0] + luar * 0.4)
+	b.reset_physics_interpolation()
+	g.me.taruh(b.position + luar.cross(Vector3.UP) * 0.8, luar)
+	g.me.reset_physics_interpolation()
+	coba = {"b": b, "id": id, "cat": cat, "toko": k, "t": LAMA_COBA, "dari": t[0]}
+	g.naiki(b)
+	g.arahkan_kamera(luar)
+	g.sesudah_pindah()
+	g._kamera(100.0)
+
+func langkah(dt: float) -> void:
+	ojek.langkah(dt)
+	if coba.is_empty() or coba.get("selesai", false):
+		return
+	coba["t"] = float(coba["t"]) - dt
+	if float(coba["t"]) <= 0.0 or g.me.naik != coba["b"] or g.me.global_position.distance_to(coba["dari"]) > JAUH_COBA:
+		akhiri_coba()
+
+## Waktunya habis atau turun: kembali ke etalase, kendaraan yang sama masih dipajang.
+func akhiri_coba() -> void:
+	coba["selesai"] = true
+	g.hud.gelap(func() -> void:
+		var c := coba
+		coba = {}
+		if g.me.naik != null:
+			g.turun()
+		c["b"].queue_free()
+		var d: Array = Denah.tempat(c["toko"])
+		var luar: Vector3 = Etalase.tempat(c["toko"])[1]
+		g.pindah(d[3] + Vector2(luar.x, luar.z) * 0.6, -Vector2(luar.x, luar.z))
+		buka_toko(c["toko"])
+		g.hud._papan.pajang(c["id"], c["cat"])
+		g.hud.terang())
+
+func teks_coba() -> String:
+	return "%s, %d detik lagi" % [Hidup.KENDARAAN[coba["id"]]["nama"], ceili(maxf(0.0, float(coba["t"])))]
+
+# ------------------------------------------------------------------ memanggil
+## Kendaraan sendiri datang ke dekat pemain, di luar pandangan kamera, di tanah yang lega.
+func panggil(id: String) -> void:
+	if Hidup.punya(id) < 0:
+		return
+	if g.misi != null and not Hidup.roda_dua(id):
+		g.hud.sentil("Selagi bermisi, motornya ditinggal")
+		return
+	if g.ramai.milik.has(id) and g.flat_dist(g.ramai.milik[id].global_position, g.me.global_position) < 6.0:
+		g.hud.sentil("Sudah di dekatmu")
+		return
+	Hidup.pilih(id)
+	Data.simpan()
+	var t := _tempat_lega()
+	var b = g.ramai.bawa(id, t[0], atan2(-t[1].z, t[1].x))
+	Suara.main("bel" if Hidup.roda_dua(id) else "klakson", 0.8, 1.0 if Hidup.roda_dua(id) else 1.3, b.global_position)
+	g.hud.sentil("%s ada di belakangmu" % Hidup.KENDARAAN[id]["nama"])
+
+func _tempat_lega() -> Array:
+	var p: Vector3 = g.me.global_position
+	var ruang: PhysicsDirectSpaceState3D = g.get_world_3d().direct_space_state
+	for jauh in [5.4, 4.4, 3.2]:
+		for belok in [0.0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.5, -1.5]:
+			var a: float = g._putar + belok
+			var d := Vector3(sin(a), 0, cos(a))
+			var bisa := true
+			for sisi in [-0.45, 0.45]:
+				var s := d.cross(Vector3.UP) * float(sisi)
+				var q := PhysicsRayQueryParameters3D.create(p + s + Vector3(0, 0.6, 0), p + s + d * (jauh + 1.1) + Vector3(0, 0.6, 0), Kampung.LAPIS)
+				if not ruang.intersect_ray(q).is_empty():
+					bisa = false
+			var ke := p + d * float(jauh)
+			var dua := Vector2(ke.x, ke.z)
+			if bisa and not Denah.kali().grow(0.6).has_point(dua) and (g.lalin == null or not g.lalin._basah(dua, 0.8)):
+				return [ke, -d]
+	return [p + g.me.facing.cross(Vector3.UP) * 0.9, g.me.facing]

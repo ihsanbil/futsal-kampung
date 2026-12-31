@@ -48,6 +48,20 @@ class Glb:
                 isi.append((v, s.larik(a['NORMAL']), uv, s.larik(p['indices']).astype(np.uint32).reshape(-1, 3), p['material']))
             yield n['name'], np.array(n.get('translation', [0, 0, 0]), np.float32), isi
 
+def gabung(g, peta):
+    """Simpul bertingkat dan berputar diratakan, lalu digabung menurut GABUNG. Putaran simpul porosnya dibuang."""
+    induk = {a: i for i, n in enumerate(g.j['nodes']) for a in n.get('children', [])}; no = {n['name']: i for i, n in enumerate(g.j['nodes'])}; isi = {n: x for n, _, x in g.bagian()}
+    def dunia(i):
+        n = g.j['nodes'][i]; x, y, z, w = n.get('rotation', [0, 0, 0, 1]); M = np.eye(4)
+        M[:3, :3] = [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]
+        M[:3, 3] = n.get('translation', [0, 0, 0]); return dunia(induk[i]) @ M if i in induk else M
+    for baru, (poros, dari) in peta.items():
+        o = np.zeros(3) if poros is None else dunia(no[poros])[:3, 3]; q = []
+        for n in dari:
+            M = dunia(no[n])
+            for v, nr, uv, t, m in (bulatkan(n, isi[n], g) if n in BULAT else isi[n]): q.append(((v @ M[:3, :3].T + M[:3, 3] - o).astype(np.float32), (nr @ M[:3, :3].T).astype(np.float32), uv, t, m))
+        yield baru, o.astype(np.float32), q
+
 class Gltf:
     def __init__(s, nama): s.nama = nama; s.b = bytearray(); s.j = {'asset': {'version': '2.0', 'copyright': 'Asia 3D Assets, Pandhu Wibowo, CC BY 4.0'}, 'scene': 0, 'scenes': [{'nodes': []}], 'nodes': [], 'meshes': [], 'materials': [], 'textures': [], 'images': [], 'accessors': [], 'bufferViews': []}
     def taruh(s, x, target):
@@ -64,17 +78,53 @@ def srgb(w): w = np.clip(w, 0, 1); return np.where(w <= 0.0031308, w * 12.92, 1.
 
 # nama keluaran, sumber, putar gambar bodinya (derajat rona, atau None)
 KENDARAAN = [('angkot', 'vehicles/angkot/angkot', None), ('angkot_b', 'vehicles/angkot/angkot', 22), ('pikap', 'vehicles/pickup_truck/pickup_truck', None), ('bebek', 'vehicles/underbone_motorcycle/underbone_motorcycle_lod1', None),
+             ('skuter_besar', 'vehicles/maxi_scooter_sport/maxi_scooter_sport_lod1', None), ('skuter_mewah', 'vehicles/maxi_scooter_elegant/maxi_scooter_elegant_lod1', None),
+             ('gunung', 'vehicles/downhill_bike/downhill_bike_lod2', None),
              ('mobil', 'vehicles/luxury_mpv/luxury_mpv_lod2', None), ('bus', 'vehicles/intercity_bus/intercity_bus_lod1', None), ('becak', 'vehicles/becak/becak', None), ('gerobak', 'vehicles/bakso_cart/bakso_cart_lod1', None), ('helm', 'gear/ojol_helmet/ojol_helmet_lod1', None), ('tas_antar', 'gear/delivery_bag/delivery_bag_lod1', None)]
+# bagian yang bergerak bersama jadi satu simpul: {nama: {simpul baru: (poros, [simpul asal])}}
+GABUNG = {'gunung': {'bodywork': (None, ['frame', 'link', 'shock', 'swingarm', 'chain']), 'steering': ('steering', ['steering', 'lowers']), 'wheel_front': ('wheel_front', ['wheel_front', 'rim_front', 'tyre_front']),
+                     'wheel_rear': ('wheel_rear', ['wheel_rear', 'rim_rear', 'tyre_rear']), 'cranks': ('cranks', ['cranks']), 'pedal': ('pedal_left', ['pedal_left'])},}
+# ban dan pelek yang aslinya bersegi 8 dibuat bulat: {bagian: (jari-jari tengah, setengah tinggi, setengah lebar)}
+BULAT = {'tyre_front': (0.322, 0.0245, 0.030), 'tyre_rear': (0.322, 0.0245, 0.030), 'rim_front': (0.287, 0.0125, 0.0175), 'rim_rear': (0.287, 0.0125, 0.0175)}
+def bulatkan(nama, isi, g):
+    """Badan ban atau pelek (potongan yang besar) diganti cincin 44 segi; kembangan dan pentilnya tetap dari modelnya."""
+    R, tr, tx = BULAT[nama]; keluar = []; badan = None
+    for v, nr, uv, t, m in isi:
+        nm = g.bahan(m)[0]
+        if nm in ('rim_label', 'tyre_print'): continue
+        _, satu = np.unique(np.round(v, 5), axis=0, return_inverse=True); ku = np.arange(satu.max() + 1)
+        while True:      # potongan yang bersambung
+            k = ku[satu[t]]; kecil = k.min(1); baru = ku.copy()
+            for i in range(3): np.minimum.at(baru, satu[t[:, i]], kecil)
+            baru = baru[baru]
+            if (baru == ku).all(): break
+            ku = baru
+        k = ku[satu[t[:, 0]]]; besar = [c for c in np.unique(k) if np.ptp(v[t[k == c].ravel()], axis=0).max() > 0.4]
+        if besar: badan = m
+        t = t[~np.isin(k, besar)]
+        if len(t): keluar.append((v, nr, uv, t, m))
+    N = 44; P = 10 if 'tyre' in nama else 8; a = np.linspace(0, 2 * np.pi, N, endpoint=False); b = np.linspace(0, 2 * np.pi, P, endpoint=False) + np.pi / P
+    e = 0.55 if 'rim' in nama else 1.0; cb, sb = [np.sign(x) * np.abs(x) ** e for x in (np.cos(b), np.sin(b))]
+    A, r, x = np.repeat(a, P), np.tile(R + tr * cb, N), np.tile(tx * sb, N); v = np.stack([x, r * np.sin(A), r * np.cos(A)], 1)
+    nr = np.stack([np.tile(np.sin(b) / tx, N), np.tile(np.cos(b) / tr, N) * np.sin(A), np.tile(np.cos(b) / tr, N) * np.cos(A)], 1); nr /= np.linalg.norm(nr, axis=1)[:, None]
+    i, j = np.meshgrid(np.arange(N), np.arange(P), indexing='ij'); q = [((i + da) % N) * P + (j + db) % P for da, db in ((0, 0), (1, 0), (1, 1), (0, 1))]
+    t = np.concatenate([np.stack([q[0], q[1], q[2]], -1).reshape(-1, 3), np.stack([q[0], q[2], q[3]], -1).reshape(-1, 3)])
+    f = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); balik = (f * nr[t[:, 0]]).sum(1) < 0; t[balik] = t[balik][:, ::-1]
+    return keluar + [(v.astype(np.float32), nr.astype(np.float32), np.zeros((len(v), 2), np.float32), t.astype(np.uint32), badan)]
+
+LABEL_KECIL = ('caliper_label', 'crank_label', 'derailleur_label', 'lever_label', 'shifter_label', 'shock_label', 'stanchion_label')      # terlalu kecil untuk terbaca: jadi warna polos
 TANPA_KABIN = ('mobil', 'bus')      # kacanya gelap, isinya tidak pernah terlihat
 # cat lain untuk model yang sama: papan warna kedua, (nama keluaran, dari, {bahan: warna})
-CAT_LAIN = [('mobil_taksi', 'mobil', {'paint': 'e3a51c'}), ('mobil_hitam', 'mobil', {'paint': '16181b'}), ('mobil_perak', 'mobil', {'paint': '9ea4a8'}), ('mobil_merah', 'mobil', {'paint': '7a1318'}),
+CAT_LAIN = [('skuter_besar_hitam', 'skuter_besar', {'paint': '15171a', 'orange': 'c9a227'}), ('skuter_besar_merah', 'skuter_besar', {'paint': '9c1418'}), ('skuter_besar_hijau', 'skuter_besar', {'paint': '1f6b4a'}),
+            ('skuter_mewah_biru', 'skuter_mewah', {'paint': '20344f'}), ('skuter_mewah_marun', 'skuter_mewah', {'paint': '5a1a22'}),
+            ('mobil_taksi', 'mobil', {'paint': 'e3a51c'}), ('mobil_hitam', 'mobil', {'paint': '16181b'}), ('mobil_perak', 'mobil', {'paint': '9ea4a8'}), ('mobil_merah', 'mobil', {'paint': '7a1318'}),
             ('helm', 'helm', {'paint': '9c1f24'}), ('helm_hitam', 'helm', {'paint': '17181b'}), ('helm_putih', 'helm', {'paint': 'dcdad2', 'reflective': '3a3d42'}), ('helm_biru', 'helm', {'paint': '23538f'}), ('helm_ojol', 'helm', {'paint': '0f7f86', 'reflective': 'f0c02a'}),
             ('tas_antar', 'tas_antar', {'fabric_colored': '0f7f86', 'reflective': 'f0c02a'}), ('bebek_hitam', 'bebek', {'paint': '1a1c1f', 'paint2': '8d1a1e'}), ('bebek_biru', 'bebek', {'paint': '1d4f91'}), ('angkot_b', 'angkot_b', {'bus_roof': 'e8e4da'}), ('bebek_perak', 'bebek', {'paint': 'a9aeb2'})]
 def kendaraan(repo, keluar):
     os.makedirs(keluar, exist_ok=True)
     for nama, asal, rona in KENDARAAN:
         g = Glb(f'{repo}/assets/{asal}.glb'); o = Gltf(nama); polos = []; bergambar = {}; papan = None
-        bagian = list(g.bagian())
+        bagian = list(g.bagian()) if nama not in GABUNG else gabung(g, GABUNG[nama])
         if nama == 'helm': bagian = [('helm', np.zeros(3, np.float32), [(v + l, *sisa) for _, l, isi in bagian for v, *sisa in isi])]
         for n, letak, isi in bagian:
             if n == 'cabin' and nama in TANPA_KABIN: continue
@@ -82,7 +132,7 @@ def kendaraan(repo, keluar):
             for v, nr, uv, t, m in isi:
                 b = g.bahan(m); nm = b[0]
                 if nm == 'glass_clear': kunci = 'bening'
-                elif b[4] is None:
+                elif b[4] is None or nm in LABEL_KECIL:
                     if m not in polos: polos.append(m)
                     k = polos.index(m); uv = np.tile(np.float32([(k % 8 + 0.5) / 8, (k // 8 + 0.5) / 8]), (len(v), 1)); kunci = 'papan'
                 else: kunci = m
@@ -109,7 +159,7 @@ def kendaraan(repo, keluar):
             o.j['meshes'].append({'name': n, 'primitives': prim}); o.j['nodes'].append({'name': n, 'mesh': len(o.j['meshes']) - 1, 'translation': letak.tolist()}); o.j['scenes'][0]['nodes'].append(len(o.j['nodes']) - 1)
         w, r = Image.new('RGB', (64, 64)), Image.new('RGB', (64, 64)); assert len(polos) <= 64
         for k, m in enumerate(polos):
-            nm, c, ks, lg, _ = g.bahan(m)
+            nm, _, ks, lg, _ = g.bahan(m); c = g.warna(m)
             if 'glass' in nm and 'lamp' not in nm: c, ks, lg = np.array([0.012, 0.017, 0.02]), 0.06, 0.0
             kotak = (k % 8 * 8, k // 8 * 8, k % 8 * 8 + 8, k // 8 * 8 + 8); w.paste(tuple(int(x * 255 + 0.5) for x in srgb(c)), kotak); r.paste((255, int(max(ks, 0.05) * 255), int(lg * 255)), kotak)
         for lain, dari, cat in CAT_LAIN:

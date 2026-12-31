@@ -493,6 +493,11 @@ func tanda() -> Array:
 		o.append({"di": tp.di(), "ikon": tp.ikon(), "warna": UTAMA, "tinta": Color("16202b"), "nama": tp.teks(), "kunci": "o_tumpangan", "lekat": true, "denyut": true, "besar": 1.05})
 	for t in Denah.TEMPAT:
 		o.append({"di": t[3], "ikon": t[2], "warna": Color("5a6570"), "nama": "Rumah di Gang 27" if t[0] == "rumah" and not rk.is_empty() else t[1], "kunci": t[0], "besar": 0.92})
+	for id in game.ramai.milik:
+		var b = game.ramai.milik[id]
+		if b.orang == null:
+			var k: Dictionary = hud.Hidup.KENDARAAN[id]
+			o.append({"di": p2(b.global_position), "ikon": k["ikon"], "warna": Color("2f74c0"), "nama": k["nama"] + " milikmu", "kunci": "m_" + id, "besar": 0.95})
 	for p in game.orang:
 		if p.jenis == "online" and p.hadir:
 			o.append({"di": p2(p.global_position), "ikon": "", "huruf": p.nama.left(1).to_upper(), "warna": hud.ONLINE, "tinta": Color("16202b"), "nama": p.nama, "kunci": "ol_" + p.nama, "besar": 0.85})
@@ -504,6 +509,8 @@ func tanda() -> Array:
 			o.append({"di": p2(p.global_position), "ikon": "kepal", "warna": MERAH, "nama": p.nama, "kunci": "o_" + p.nama, "lekat": game.me.global_position.distance_to(p.global_position) < 60.0})
 		elif p.jenis == "penantang":
 			o.append({"di": p2(p.global_position), "ikon": "main", "warna": UTAMA, "tinta": Color("16202b"), "nama": "Laga: " + String(Perjalanan.lawan()["nama"]), "kunci": "o_" + p.nama, "lekat": true, "denyut": true, "besar": 1.12})
+		elif p.ujian == "":      # pelatih liga
+			o.append({"di": p2(p.global_position), "ikon": "karier", "warna": Color("7a4fb5"), "nama": "Laga liga: " + p.nama, "kunci": "o_" + p.nama, "besar": 1.05})
 		else:
 			o.append({"di": p2(p.global_position), "ikon": hud.IKON_UJIAN[p.ujian], "warna": HIJAU, "nama": "Ujian " + Perjalanan.NAMA_UJIAN[p.ujian].to_lower(), "kunci": "o_" + p.nama, "besar": 1.05})
 	if game.has_method("tanda_misi"):

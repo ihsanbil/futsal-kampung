@@ -58,6 +58,7 @@ static var _bising: ImageTexture = null
 class Tukang:
 	var st := SurfaceTool.new()
 	var bahan := 0
+	var rapi := 0.0      # 1: cat minyak, keramik, plastik; tidak kusam (bangunan.gdshader)
 
 	func _init() -> void:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -67,7 +68,7 @@ class Tukang:
 		var k := w2 if w2.a > 0.0 else w1
 		for it in [[a, w1], [b, w1], [c, k], [a, w1], [c, k], [d, k]]:
 			st.set_normal(n)
-			st.set_uv(Vector2(bahan, 0))
+			st.set_uv(Vector2(bahan, rapi))
 			st.set_color((it[1] as Color).srgb_to_linear())
 			st.add_vertex(it[0])
 
@@ -75,7 +76,7 @@ class Tukang:
 		var n := (c - a).cross(b - a).normalized()
 		for v in [a, b, c]:
 			st.set_normal(n)
-			st.set_uv(Vector2(bahan, 0))
+			st.set_uv(Vector2(bahan, rapi))
 			st.set_color(w.srgb_to_linear())
 			st.add_vertex(v)
 

@@ -6,6 +6,7 @@ const UI = preload("res://scripts/ui.gd")
 const Daerah = preload("res://scripts/daerah.gd")
 const Obrolan = preload("res://scripts/obrolan.gd")
 const Perjalanan = preload("res://scripts/perjalanan.gd")
+const Hidup = preload("res://scripts/hidup.gd")
 const PEKA := [["pelan", 0.6], ["sedang", 1.0], ["cepat", 1.6]]
 
 var hud
@@ -116,6 +117,9 @@ func _draw() -> void:
 	var krim: Color = Obrolan.KRIM
 	draw_texture_rect(_gelap, Rect2(Vector2.ZERO, size), false)
 	_tulis(Vector2(size.x * 0.055, 72.0 * s), "Jeda", 38 * s, krim, 800)
+	var xn := size.x * 0.055 + UI.badan(800).get_string_size("Jeda", HORIZONTAL_ALIGNMENT_LEFT, -1, int(38 * s)).x + 34.0 * s
+	Ikon.draw(self, "bintang", Vector2(xn, 62.0 * s), 24.0 * s, emas)
+	_tulis(Vector2(xn + 18.0 * s, 70.0 * s), "Nama %d, %s" % [Hidup.nama(), Hidup.sebutan().to_lower()], 19 * s, krim, 700)
 	var x := size.x * 0.55
 	var lb := size.x * 0.945 - x
 	var kini := Perjalanan.bab()

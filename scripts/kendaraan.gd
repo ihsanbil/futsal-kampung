@@ -24,6 +24,8 @@ var _setir := []                # poros kedua roda depan
 var _belok := 0.0
 var _yaw := 0.0
 var _goyang := 0.0
+var _bagi := [0.0, 99.0, false]      # lalu_lintas.berbagi: geser ke kanan, laju paling besar, terhalang pemain
+var _geser := 0.0               # sedang bergeser ke kanan sekian meter untuk menyalip
 var _badan: Node3D
 var tubuh: PhysicsBody3D
 
@@ -119,6 +121,8 @@ func taruh(p: Vector2, hadap: Vector2) -> void:
 	_yaw = atan2(-hadap.y, hadap.x)
 	rotation.y = _yaw
 	_belok = 0.0
+	_geser = 0.0
+	_bagi = [0.0, 99.0, false]
 	jalur.ikut(p)
 	reset_physics_interpolation()
 
@@ -132,9 +136,13 @@ func _physics_process(dt: float) -> void:
 	var p := Vector2(position.x, position.z)
 	jalur.ikut(p)
 	var L := clampf(3.4 + laju * 0.55, 3.8, 10.0) + (sumbu - 1.2) * 1.4
-	var ke: Vector2 = jalur.lajur(L, lebar + 0.15)
 	var muka := depan()
 	var mau: float = cepat if float(jalur.di(0.0)[2]) > 4.5 else cepat * 0.62
+	if g.lalin != null:
+		if (Engine.get_physics_frames() + get_index()) % 4 == 0:
+			_bagi = g.lalin.berbagi(self, p, laju, mau, jalur)
+		_geser = move_toward(_geser, _bagi[0], dt * clampf(laju * 0.3, 0.3, 2.0))
+	var ke: Vector2 = jalur.lajur(L, lebar + 0.15, _geser)
 	# tikungan di depan: makin tajam makin pelan
 	var tikung := maxf(absf(muka.angle_to(jalur.di(L + laju * 0.8)[1])), absf(muka.angle_to(ke - p)) * 1.2)
 	mau = minf(mau, lerpf(cepat, 2.6, clampf((tikung - 0.10) / 0.95, 0.0, 1.0)))
@@ -160,12 +168,17 @@ func _physics_process(dt: float) -> void:
 	var aku: Vector3 = g.badan().global_position
 	var j := Vector2(aku.x, aku.z) - p
 	var maju := j.dot(muka)
-	if absf(j.cross(muka)) < lebar * 0.5 + 0.55 and maju > 1.0 and maju < 12.0 + panjang * 0.5:
+	if g.me.naik == null and absf(j.cross(muka)) < lebar * 0.5 + 0.55 and maju > 1.0 and maju < 12.0 + panjang * 0.5:
 		mau = minf(mau, maxf(0.0, (maju - 2.0 - panjang * 0.5) * 1.3))
 		if maju < 6.0 + panjang * 0.5 and _klakson_t <= 0.0:
 			_klakson_t = _acak()
 			Suara.main("klakson", 0.9, 1.0 if singgah else 0.86, global_position)
 	terobos = maxf(0.0, terobos - dt)
+	if terobos <= 0.0 or _bagi[2]:
+		mau = minf(mau, _bagi[1])
+	if _bagi[2] and float(_bagi[1]) < 3.0 and _klakson_t <= 0.0:
+		_klakson_t = _acak()
+		Suara.main("klakson", 0.9, 1.0 if singgah else 0.86, global_position)
 	for o in lain if terobos <= 0.0 else []:
 		if o != self and o.visible:
 			var q: Vector2 = Vector2(o.global_position.x, o.global_position.z) - p

@@ -1,5 +1,5 @@
 # Bebas jadi apa saja
-Ide pemilik 30 Des 2026: bisa beli kendaraan, dan pemain bebas memilih hidupnya: pemain, asisten pelatih, pelatih, punya klub. Makin tinggi kariernya, makin banyak yang kebeli. **Status: rencana sudah diputuskan, belum dikerjakan. Mulai sesudah 1.1.9.**
+Ide pemilik 30 Des 2026: bisa beli kendaraan, dan pemain bebas memilih hidupnya: pemain, asisten pelatih, pelatih, punya klub. Makin tinggi kariernya, makin banyak yang kebeli. **Status 31 Des 2026: tahap 1 dan 2 jadi di cabang kerja, menunggu dicoba pemilik. Berikutnya tahap 3.**
 
 ## Intinya
 Satu orang, satu dompet, satu kampung. Pagi di kampung, siang bekerja menurut peranmu, lalu laga, lalu gajian dan belanja.
@@ -87,6 +87,21 @@ Gaji naik menurut tingkat, jadi laga ke-100 memberi jauh lebih banyak dari laga 
 | Misi, percakapan, tempat, pemain online | `misi.gd`, `cerita.gd`, `denah.gd`, `kampung_online.gd` |
 
 Yang benar-benar baru: motor dan mobil yang bisa dikendarai, angka Nama, pelatih di pinggir lapangan, keuangan klub, dan jalan yang lebih panjang supaya kendaraan ada gunanya.
+
+## Yang sudah jadi (tahap 1 dan 2)
+| Bagian | Berkas |
+| --- | --- |
+| Nama 0 sampai 100, sebutannya, puncak tiap liga, gaji, katalog kendaraan, harga, syarat | `hidup.gd` |
+| Pelatih Surya di Gang 27: pilih klub, berangkat laga liga, disambut sepulangnya | `karier_kampung.gd`, `main.gd` (`_hasil_legenda`) |
+| Bengkel Jaya (sepeda, sepeda gunung, bebek bekas) dan Melati Motor di Jalan Raya (tiga skuter) | `denah.gd`, `desa.gd` (`_dealer`), `ramai.gd` |
+| Etalase: dilihat dari dekat, cepat/tarikan/lincah, cat, coba satu menit, beli, jual 60 persen, cat ulang | `etalase.gd` |
+| Kendaraan sendiri: menunggu di rumah, dipanggil lewat roda tas, tampil di peta | `ramai.gd` (`milik`), `roda_tas.gd`, `peta.gd` |
+| Ngojek dengan motor sendiri, mulai dari Bang Togar: jemput, bonceng, ongkos menurut jarak, tip kalau halus | `ojek.gd` |
+| Pemain online melihat jenis dan cat kendaraanmu | `kampung_online.gd` (lima bit di keadaan), `orang_online.gd` |
+
+Nama naik: menang +2, terbaik +1, tugas pelatih +1, nilai 7,5 ke atas +1, juara +6. Turun: kartu merah -2, kalah tiga kali beruntun -2. Dari kampung saja paling tinggi 25. Umur mengikuti karier liga; yang belum berkarier dianggap 17. Ujiannya `tests/karier_kampung`.
+
+Belum: membonceng teman online, sepeda balap tingkat atas, mobil dan pikap (tahap 4; model SUV ada di koleksi Asia 3D Assets).
 
 ## Tahap
 Tiap tahap bisa dimainkan sendiri dan dirilis sendiri.

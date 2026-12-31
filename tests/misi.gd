@@ -267,7 +267,7 @@ func _langkah_robot(m, i: int) -> void:
 				if m._lawan != null and m.maju == m.perlu - 1 and i % 40 == 0:
 					print("ok    .. balap %s: lawan di titik %d dari %d, jaraknya %.0f m" % [L["o"], m._lawan.tugas["n"], m.perlu, j.flat_dist(m._lawan.global_position, j.me.global_position)])
 				# menikung di tikungannya, tidak memotong lewat rumah
-				var jl: Array = Cerita.JALUR[L["jalur"]]
+				var jl: Array = m._jalur()
 				var t: Vector3 = m.v3(jl[_tikung])
 				if j.flat_dist(t, j.me.global_position) < 2.0 or _tikung < m.maju - 1:
 					_tikung += 1

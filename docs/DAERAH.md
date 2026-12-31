@@ -1,9 +1,23 @@
 # Kampung sungguhan: peta kecamatan, transportasi, bangunan
 
 Ide pemilik 30 Des 2026: kampungnya memakai peta daerah asli, pemain bebas mencari dan mengunduh kecamatannya sendiri, lalu
-"sejauh apa pun, pasti pulang kampung". Tirtamulya (Karawang) ikut di dalam game, kecamatan lain diunduh.
+"sejauh apa pun, pasti pulang kampung". Keputusan 31 Des 2026: peta awalnya buatan sendiri (Kampung 27), kecamatan asli
+hanya tambahan, dan tiap kecamatan membawa penantang futsal serta misinya sendiri. Tirtamulya ikut di dalam game, sisanya diunduh.
 
-## Peta
+## Peta awal: Kampung 27
+- [x] `tools/daerah/rancang.py` menggambar petanya: 3 x 2,4 km, 14 desa, sungai, rel, danau, 52 km jalan, 5.235 rumah. Tidak memakai data peta asli.
+- [x] Bentuk berkasnya sama dengan paket kecamatan, jadi semua yang jalan di kecamatan juga jalan di sini (angkot, ojol, Rumahku, dan lainnya).
+
+## Kecamatan tambahan: penantang dan misi
+- [x] Lapangan semen di enam desa terdekat (`tambahan_daerah.gd` mencari tanah kosongnya, `hampar.gd` membangunnya)
+- [x] Tiap lapangan ada kaptennya. Urutannya: lapor ke Pak Lurah, laga desa pertama, misi dan laga berselang-seling, antar undangan, final di GOR
+- [x] 11 macam misi (`cerita_daerah.gd`), dipilih dan diacak dari kode kecamatannya, tempatnya dari jalan, sekolah, dan balai di peta itu
+- [x] Makin banyak kecamatan yang ditaklukkan, lawannya makin kuat. Piala dan tahapnya tampil di layar pilih kecamatan
+- [x] Kemajuannya hanya di perangkat (`user://tantangan.json`), karena kecamatan pilihan bisa menunjuk tempat tinggal
+- [x] Di Kampung 27 hanya ada laga antar desa; misinya sudah ada di cerita utama
+- [x] `tests/tantangan.gd`: semua 31 peta diperiksa susunannya, dan robot memainkan satu kecamatan dari tamu sampai juara
+
+## Peta kecamatan
 - Sumber: Overture Maps (OpenStreetMap, Microsoft, Google). Nama wilayah dari paket `geografis`. Kredit di `CREDITS.md`.
 - Alatnya `tools/daerah/`. Hasilnya satu berkas `.f27` per kecamatan di `web/daerah/`, diunduh game dari haqstudio.my.id/daerah/. `web/uji/daerah.test.js` memeriksa daftar dan sidiknya.
 - `daerah.gd` membaca, `hampar.gd` membangun petak 64 m di sekitar pemain (tiga tingkat rincian, dirakit di benang lain).
@@ -14,6 +28,9 @@ Ide pemilik 30 Des 2026: kampungnya memakai peta daerah asli, pemain bebas menca
 - [x] Tempat umum: situs sendiri (dipilih pemilik 30 Des 2026). Batas Cloudflare 25 MB per berkas dan 20.000 berkas; se-Indonesia perlu tempat lain karena ukurannya
 - [ ] Kecamatan lain se-Indonesia (perkiraan 3 sampai 3,5 GB, dibuat bertahap)
 - [x] Kredit peta tampil di pojok peta besar
+- [x] Utara di atas, seperti peta di HP (peta aslinya diputar supaya pas dengan Gang 27)
+- [x] Tidak ada rumah atau pagar di badan jalan (`tools/daerah/minggir.py`); 31 peta dipindai
+- [x] Paket yang sudah diunduh diperbarui sendiri kalau di web ada yang baru
 - [x] `tests/kecamatan.gd`: cari, unduh, batal, berkas rusak, pindah, dan Rumahku, dengan pelayan kecil di dalam tesnya
 
 ## Transportasi

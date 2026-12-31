@@ -190,7 +190,7 @@ func teks_coba() -> String:
 func panggil(id: String) -> void:
 	if Hidup.punya(id) < 0:
 		return
-	if g.misi != null and not Hidup.roda_dua(id):
+	if g.misi != null and not g.misi.misi.has("daerah") and not Hidup.roda_dua(id):
 		g.hud.sentil("Selagi bermisi, motornya ditinggal")
 		return
 	if g.ramai.milik.has(id) and g.flat_dist(g.ramai.milik[id].global_position, g.me.global_position) < 6.0:

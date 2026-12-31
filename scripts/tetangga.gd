@@ -423,7 +423,7 @@ func _gerak_bicara(dt: float) -> void:
 		var g: Array = {"anak": ["sorak", "obrol_b", "obrol_a"], "preman": ["obrol_c", "geleng", "tunjuk_ka"], "penantang": ["obrol_c", "obrol_a", "bangga"]}.get(jenis, ["obrol_a", "obrol_b", "obrol_c"])
 		_gerak_ke = (_gerak_ke + 1 + _r.randi_range(0, 1)) % 3
 		aksi(g[_gerak_ke], 1.3 if g[_gerak_ke] in ["sorak", "bangga", "tunjuk_ka"] else -1.0, _r.randf_range(0.92, 1.08))
-	if jenis in ["penantang", "preman"] and action_t <= 0.0:
+	if jenis in ["penantang", "preman", "kapten"] and action_t <= 0.0:
 		lapis_lengan = "pinggang"
 
 func _di_tempat(dt: float, d: float, aku: Vector3) -> void:
@@ -439,7 +439,7 @@ func _di_tempat(dt: float, d: float, aku: Vector3) -> void:
 	else:
 		hadap = global_position + arah_rumah * 3.0
 	_ganti_t -= dt
-	if jenis in ["penantang", "preman"] and action_t <= 0.0:
+	if jenis in ["penantang", "preman", "kapten"] and action_t <= 0.0:
 		lapis_lengan = "pinggang"
 	if _ganti_t <= 0.0 and action_t <= 0.0:
 		_ganti_t = _r.randf_range(4.0, 10.0)

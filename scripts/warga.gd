@@ -89,7 +89,7 @@ static func dandani(m: Node3D, o: Dictionary) -> void:
 	if o.has("kulit"):
 		tampil["kulit"] = o["kulit"]
 	if pendek:
-		tampil["kaki"] = 3
+		tampil["kaki"] = o.get("kaki", 3)
 	elif tudung:
 		tampil["badan"] = 2
 	Pemain.dandani(m, {"Jersey": baju, "Aksen": o.get("aksen", baju.darkened(0.06)), "Celana": cl, "Kaos kaki": cl, "Motif": int(o.get("motif", 0)), "Tampil": tampil}, benih)

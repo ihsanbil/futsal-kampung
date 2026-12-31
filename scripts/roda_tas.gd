@@ -74,7 +74,7 @@ func _isi_tas() -> Array:
 		{"id": "es", "ikon": "es", "label": "Es teh", "nama": "Es teh", "jumlah": es, "bisa": es > 0 and game.tenaga < 99.5,
 			"ket": "Habis. Beli di Bu Ratna" if es <= 0 else ("Tenagamu masih penuh" if game.tenaga >= 99.5 else "Tenaga tambah 50")},
 		{"id": "gaya", "ikon": "g_joget", "label": "Gaya", "nama": "Gaya", "ket": "Joget, salto, lambai", "buka": true},
-		{"id": "jalan", "ikon": "piala", "label": "Perjalanan", "nama": Perjalanan.nama_bab(), "ket": Perjalanan.tujuan()},
+		{"id": "jalan", "ikon": "piala", "label": "Perjalanan", "nama": Perjalanan.nama_bab(), "ket": game.tujuan() if game != null else Perjalanan.tujuan()},
 		{"id": "baju", "ikon": "baju", "label": "Baju", "nama": "Baju", "ket": Perjalanan.BAJU[Perjalanan.baju()], "buka": true, "warna": _warna_baju(Perjalanan.baju())},
 		{"id": "juggling", "ikon": "g_juggling", "label": "Juggling", "nama": "Berhenti juggling" if main else "Juggling", "ket": "Tahan bola di udara"},
 	] + ([{"id": "kendaraan", "ikon": "motor" if punya.any(func(x: Array) -> bool: return not Hidup.roda_dua(x[0])) else "sepeda", "label": "Kendaraan", "nama": "Kendaraan", "ket": "Panggil ke sini", "buka": true}] if not punya.is_empty() else []) \

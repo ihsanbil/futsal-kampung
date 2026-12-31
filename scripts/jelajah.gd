@@ -33,6 +33,7 @@ const Motor = preload("res://scripts/motor.gd")
 const Topi = preload("res://scripts/topi.gd")
 const Misi = preload("res://scripts/misi.gd")
 const Cerita = preload("res://scripts/cerita.gd")
+const Tantangan = preload("res://scripts/tantangan.gd")
 const Merantau = preload("res://scripts/merantau.gd")
 const Hidup = preload("res://scripts/hidup.gd")
 const KarierKampung = preload("res://scripts/karier_kampung.gd")
@@ -75,6 +76,7 @@ var ujian = null                # ujian.gd yang sedang berjalan
 var ribut = null                # ribut.gd yang sedang berjalan
 var misi = null                 # misi.gd yang sedang berjalan
 var kartu = null                # kartu_emas.gd
+var tantangan := Tantangan.new()      # tim desa dan misi kecamatan ini
 var laga_luar := {}             # laga di GOR atau arena, dijalankan main.gd
 var _naskah := []               # kata-kata adegan yang belum diucapkan
 var _naskah_cb := Callable()
@@ -151,9 +153,12 @@ func _ready() -> void:
 		hampar = Hampar.new()
 		add_child(hampar)
 		hampar.siap(Daerah.aktif)
-		if Daerah.aktif.kode != Daerah.BAWAAN:
+		if not Daerah.aktif.kode in Daerah.IKUT:
 			_perbarui_peta.call_deferred()
-		if Perjalanan.kabar.is_empty() and not rumahku().is_empty():
+		tantangan.siap(self, Daerah.aktif, hampar.tambahan)
+		if Perjalanan.kabar.has("kapten"):
+			hampar.siapkan(tantangan.isi["tim"][int(Perjalanan.kabar["kapten"])]["di"])
+		elif Perjalanan.kabar.is_empty() and not rumahku().is_empty():
 			hampar.siapkan(rumahku()[1])
 		else:
 			hampar.siapkan(Vector2(Kampung.RUMAH.x, Kampung.RUMAH.z))
@@ -217,18 +222,21 @@ func _ready() -> void:
 	_titik = me.global_position + Vector3(0, TINGGI_KAMERA, 0)
 	_kamera(100.0)
 	Suara.musik("")
-	hud.pesan(Perjalanan.nama_bab(), Perjalanan.tujuan())
+	hud.pesan(Perjalanan.nama_bab() if tantangan.isi["warga"].is_empty() else tantangan.nama, tujuan())
 	if not Perjalanan.kabar.is_empty():      # baru pulang dari GOR atau arena
 		_kabar = Perjalanan.kabar
 		Perjalanan.kabar = {}
-		var p = cari(KarierKampung.PELATIH if _kabar.has("liga") else "Bang Ujang")
-		var di: Vector3 = p.global_position + (p.arah_rumah * 2.0 if _kabar.has("liga") else Vector3(-2.2, 0, -1.4))
+		var p = cari(KarierKampung.PELATIH if _kabar.has("liga") else (tantangan.isi["tim"][int(_kabar["kapten"])]["kapten"] if _kabar.has("kapten") else "Bang Ujang"))
+		var di: Vector3 = p.global_position + (p.arah_rumah * 2.0 if _kabar.has("liga") or _kabar.has("kapten") else Vector3(-2.2, 0, -1.4))
 		var ke: Vector3 = ((p.global_position - di) * Vector3(1, 0, 1)).normalized()
 		me.taruh(di, ke)
 		arahkan_kamera(ke.rotated(Vector3.UP, 0.12))
 		_kamera(100.0)
 		if _kabar.has("liga"):
 			karier.sambut(p, _kabar["liga"])
+		elif _kabar.has("kapten"):
+			sesudah_pindah()
+			tantangan.sambut(p, _kabar)
 		else:
 			_sambut(p)
 	elif not rumahku().is_empty():
@@ -516,10 +524,12 @@ func _isi_warga() -> void:
 			"baju": {"baju": Color("17365f"), "aksen": Color("f2c230"), "motif": 4, "celana": Color("15171c"), "badan": 1, "rambut": 2, "tua": true},
 			"sapaan": ["%s! Sini sebentar." % nm, "Sudah latihan hari ini?"], "obrolan": ["Disiplin dulu, baru bakat."]})
 	daftar.append_array(Ramai.orang(nm, daftar.size()))
+	daftar.append_array(tantangan.orang(nm))
 	for o in daftar:
 		var p = Tetangga.new()
 		add_child(p)
 		p.siap_warga(self, o["baju"], int(o["benih"]))
+		p.batas = me.batas
 		p.nama = o["nama"]
 		p.jenis = o["jenis"]
 		p.rumah = o["di"]
@@ -533,6 +543,8 @@ func _isi_warga() -> void:
 		p.set_meta("sejak", int(o.get("sejak", 0)))
 		p.hadir = Perjalanan.bab() >= int(o.get("sejak", 0))
 		_nama[p.nama] = p
+		if o.has("kapten"):
+			p.set_meta("kapten", o["kapten"])
 		if o.has("cat"):
 			p.set_meta("cat", o["cat"])
 		p.taruh(p.rumah, p.arah_rumah)
@@ -548,7 +560,7 @@ func cari(n: String):
 # ---- pertanyaan dari tetangga.gd
 ## Orang ini sedang dicari cerita: ia berhenti kalau didekati, dan tombol bicara mendahulukannya.
 func menunggu(p) -> bool:
-	return misi.menunggu(p) if misi != null else Perjalanan.misi().get("dari", "") == p.nama
+	return misi.menunggu(p) if misi != null else tantangan.menunggu(p) or Perjalanan.misi().get("dari", "") == p.nama
 
 ## Supaya tidak semua orang menyapa bersamaan.
 func boleh_sapa(_p) -> bool:
@@ -1071,6 +1083,8 @@ func bicara_dengan(p) -> void:
 	elif Perjalanan.misi().get("dari", "") == p.nama:
 		mulai_misi(Perjalanan.misi())
 		return
+	elif tantangan.bicara(p):
+		return
 	turun()
 	henti_gaya()
 	ngobrol = p
@@ -1080,6 +1094,8 @@ func bicara_dengan(p) -> void:
 	Suara.main("klik", 0.5)
 	if p.jenis == "penantang":
 		_tawar_laga()
+	elif p.jenis == "kapten" and misi == null:
+		tantangan.ucap_kapten(p)
 	elif p.nama == KarierKampung.PELATIH:
 		karier.bicara_pelatih()
 	elif p.jenis == "preman" and Perjalanan.dihadang():
@@ -1163,11 +1179,11 @@ func pilih(perintah: String) -> void:
 		else:
 			online.pilih(perintah, ngobrol)
 		return
-	if perintah in ["lanjut", "tantang", "ujian", "es", "tutup"] or perintah.begins_with("liga_"):
+	if perintah in ["lanjut", "tantang", "daerah_laga", "ujian", "es", "tutup"] or perintah.begins_with("liga_"):
 		me.aksi("angguk")
 	elif perintah == "mundur":
 		me.aksi("geleng")
-	if karier.pilih(perintah):
+	if karier.pilih(perintah) or tantangan.pilih(perintah):
 		return
 	match perintah:
 		"lanjut":
@@ -1242,12 +1258,12 @@ func ke_tanding(isi: Dictionary) -> void:
 
 # ------------------------------------------------------------------ misi
 func mulai_misi(isi: Dictionary) -> void:
-	if me.naik is Motor:      # misi dirancang untuk kaki dan sepeda
+	if me.naik is Motor and not isi.has("daerah"):      # misi dirancang untuk kaki dan sepeda
 		turun()
 	if ngobrol != null:
 		selesai_bicara()
 	misi = Misi.new()
-	hud.pesan(isi["judul"], "Tingkat %d" % (int(isi["tingkat"]) + 1) if isi.has("kerja") else "Cerita %d dari 5" % (Perjalanan.cerita() + 1))
+	hud.pesan(isi["judul"], "Tingkat %d" % (int(isi["tingkat"]) + 1) if isi.has("kerja") else ("%s, tahap %d dari %d" % ([tantangan.nama, tantangan.langkah_ke()[0] + 1, tantangan.langkah_ke()[1]]) if isi.has("daerah") else "Cerita %d dari 5" % (Perjalanan.cerita() + 1)))
 	Suara.main("naik", 0.5, 1.2)
 	misi.mulai(self, isi)
 
@@ -1265,6 +1281,8 @@ func _akhir_misi() -> void:
 		koin = 12 + 6 * mini(int(m.misi["tingkat"]), 9)
 		kr[m.misi["kerja"]] = int(m.misi["tingkat"]) + 1
 		Data.jelajah["kerja"] = kr
+	elif m.misi.has("daerah"):
+		koin = tantangan.misi_selesai()
 	else:
 		Perjalanan.catat_cerita()
 		Hidup.tambah(1)
@@ -1275,7 +1293,7 @@ func _akhir_misi() -> void:
 	Suara.main("naik", 0.9)
 	if me.naik == null and ngobrol == null:
 		me.aksi("tinju")
-	hud.pesan("Misi selesai", "%d koin. %s" % [koin, Perjalanan.tujuan()])
+	hud.pesan("Misi selesai", "%d koin. %s" % [koin, tantangan.tujuan() if m.misi.has("daerah") else tujuan()])
 
 ## Radar mengikuti tujuan misi, juga yang bergerak.
 func _arahkan(dt: float) -> void:
@@ -1480,10 +1498,17 @@ func sikap() -> String:
 
 # ------------------------------------------------------------------ laga
 func tim_gang() -> Dictionary:
-	var l: Dictionary = Perjalanan.lawan()
+	return tim_lawan(Perjalanan.lawan(), 1 + mini(Perjalanan.bab(), 4), Perjalanan.laga(), Perjalanan.bos() or Perjalanan.bab() >= 2)
+
+## Tujuan yang ditulis di layar: urusan kecamatan ini kalau ada, kalau tidak cerita Gang 27.
+func tujuan() -> String:
+	return Perjalanan.tujuan() if tantangan.isi["warga"].is_empty() or tantangan.kini().is_empty() else tantangan.tujuan()
+
+## Tim lawan dari satu baris perjalanan.gd atau tantangan.gd.
+func tim_lawan(l: Dictionary, tingkat: int, nomor_: int, sulit: bool) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = String(l["nama"]).hash()
-	var t: Dictionary = Skuad.lengkap(Data.lawan(1 + mini(Perjalanan.bab(), 4), Perjalanan.laga(), rng).duplicate(true))
+	var t: Dictionary = Skuad.lengkap(Data.lawan(tingkat, nomor_, rng).duplicate(true))
 	t["id"] = "gang_" + String(l["nama"]).to_snake_case()
 	t["nama"] = l["nama"]
 	t["kode"] = String(l["nama"]).replace("RT ", "RT").replace(" ", "").left(3).to_upper()
@@ -1498,7 +1523,7 @@ func tim_gang() -> Dictionary:
 	t["kekuatan"] = l["kuat"]
 	t["gaya"] = l["gaya"]
 	var o: Dictionary = Data.tim_laga(t)
-	o["sulit"] = Perjalanan.bos() or Perjalanan.bab() >= 2
+	o["sulit"] = sulit
 	return o
 
 func arahkan_kamera(a: Vector3) -> void:
@@ -1510,6 +1535,10 @@ func mulai_laga(p) -> void:
 	hud.gelap(func() -> void: _buka_laga(p))
 
 func _buka_laga(p) -> void:
+	if p.jenis == "kapten":
+		laga_luar = tantangan.cfg_laga(int(p.get_meta("kapten")))
+		keluar.emit("laga_luar")
+		return
 	var l: Dictionary = Perjalanan.lawan()
 	if Perjalanan.lapangan() != "gang":      # GOR dan arena terlalu besar untuk dimuat bersama kampungnya
 		laga_luar = {"mode": "laga", "lapangan": Perjalanan.lapangan(), "babak": -1, "babak_isi": l, "babak_detik": float(l["detik"]), "kembali": "jelajah",

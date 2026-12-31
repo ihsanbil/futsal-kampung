@@ -7,12 +7,12 @@ const UI = preload("res://scripts/ui.gd")
 const EMAS := Color("ffcc5c")
 const KRIM := Color("ece5d8")
 const ARANG := Color("2b3240")
-const IKON := {"lanjut": "chat", "ujian": "latihan", "es": "es", "dadah": "g_lambai", "tutup": "kembali", "tantang": "bola", "ribut": "kepal", "mundur": "kembali", "misi_ulang": "ulang", "misi_batal": "keluar", "angkot": "angkot",
+const IKON := {"lanjut": "chat", "ujian": "latihan", "es": "es", "dadah": "g_lambai", "tutup": "kembali", "tantang": "bola", "daerah_laga": "bola", "ribut": "kepal", "mundur": "kembali", "misi_ulang": "ulang", "misi_batal": "keluar", "angkot": "angkot",
 	"ol_sapa": "g_lambai", "ol_tanding": "bola", "ol_teman": "teman", "ol_kembali": "kembali", "ol_terima": "bola", "ol_tolak": "silang", "ol_ucap0": "g_lambai", "ol_ucap1": "bola", "ol_ucap2": "lari", "ol_ucap5": "g_bangga",
 	"kerja_antar": "kotak_antar", "kerja_balap": "sepeda", "kerja_ayam": "ayam", "kerja_ngamen": "g_juggling", "kerja_ronda": "perisai", "kerja_duel": "kepal",
 	"ojek_mulai": "motor", "toko_bengkel": "sepeda", "toko_dealer": "motor", "liga_klub": "piala", "liga_main": "bola", "liga_layar": "karier", "liga_tawaran": "karier", "liga_tonton": "chat"}
 ## Yang memulai sesuatu diberi ikon emas, sisanya obrolan biasa.
-const PENTING := ["ujian", "tantang", "ribut", "misi_ulang", "ol_tanding", "ol_terima", "kerja_antar", "kerja_balap", "kerja_ayam", "kerja_ngamen", "kerja_ronda", "kerja_duel", "ojek_mulai", "toko_bengkel", "toko_dealer", "liga_klub", "liga_main", "liga_tawaran"]
+const PENTING := ["ujian", "tantang", "daerah_laga", "ribut", "misi_ulang", "ol_tanding", "ol_terima", "kerja_antar", "kerja_balap", "kerja_ayam", "kerja_ngamen", "kerja_ronda", "kerja_duel", "ojek_mulai", "toko_bengkel", "toko_dealer", "liga_klub", "liga_main", "liga_tawaran"]
 const PERAN := {"Bang Ujang": "Kapten anak gang", "Bu Tini": "Ketua arisan Gang 27", "Bu Ratna": "Es teh terbaik sekampung", "Pak Haji Darmo": "Sesepuh kampung", "Kang Asep": "Keliling biar sehat", "Dodo": "Penggemar nomor satu",
 	"Gepeng": "Preman gang", "Jabrik": "Preman gang", "Mak Yati": "Pemilik warung", "Mas Bejo": "Bengkel Sepeda Jaya", "Ko Hendra": "Toko Olahraga Bintang", "Bu Lastri": "Penjual ikan Pasar Melati", "Mang Karta": "Penjaga kebun",
 	"Hansip Udin": "Pos ronda", "Pak RT Broto": "Ketua RT", "Pak Guru Wahyu": "Guru SDN 27", "Bang Togar": "Sopir Angkot 27", "Pak Slamet": "Petani", "Juragan Tohir": "Juragan tanah", "Pelatih Rahmat": "Pelatih tim kota", "Codet": "Jagoan Gang Melati",

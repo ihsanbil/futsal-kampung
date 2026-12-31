@@ -45,11 +45,13 @@ static func jumlah() -> int:
 
 static func nama(kode: String) -> String:
 	_muat_nama()
-	return _nama.get(kode, kode)
+	return "Kampung 27" if kode == Daerah.BAWAAN else _nama.get(kode, kode)
 
 ## "Kabupaten Karawang, Jawa Barat"
 static func di_mana(kode: String) -> String:
 	_muat_nama()
+	if kode == Daerah.BAWAAN:
+		return "Peta utama"
 	return "%s, %s" % [_nama.get(kode.left(5), ""), _nama.get(kode.left(2), "")]
 
 ## Kecamatan yang cocok dengan ketikan. Boleh dicampur nama kabupatennya: "tirtamulya karawang".
@@ -86,7 +88,7 @@ static func cari(teks: String, banyak := 30) -> Array:
 	return o.slice(0, banyak).map(func(a: Array) -> String: return a[2])
 
 static func punya() -> Array:
-	var o := [Daerah.BAWAAN]
+	var o := Daerah.IKUT.duplicate()
 	for f in (DirAccess.get_files_at(SIMPAN) if DirAccess.dir_exists_absolute(SIMPAN) else PackedStringArray()):
 		if f.ends_with(".f27") and not f.get_basename() in o:
 			o.append(f.get_basename())
@@ -100,7 +102,7 @@ static func paket(kode: String) -> Array:
 static func usang(kode: String) -> bool:
 	var k := paket(kode)
 	var p := SIMPAN + kode + ".f27"
-	if k.is_empty() or kode == Daerah.BAWAAN or not FileAccess.file_exists(p):
+	if k.is_empty() or kode in Daerah.IKUT or not FileAccess.file_exists(p):
 		return false
 	return not sidik(kode).begins_with(str(k[1]))
 

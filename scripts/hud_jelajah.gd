@@ -149,6 +149,8 @@ func rupa_tombol(n: String) -> Array:
 		return ["motor" if p is Motor else "sepeda", "NAIK", HIJAU]
 	if p != null and (p is Kendaraan or p == game.tumpangan.wahana):
 		return [game.tumpangan.ajakan(p)[0], "NAIK", HIJAU]
+	if p != null and p.jenis == "kapten" and game.misi == null and game.tantangan.menunggu(p):
+		return ["main", "TANTANG", HIJAU]
 	if p != null and game.menunggu(p):
 		return ["chat", "BICARA", KUNING]
 	if p != null and p.jenis == "online":
@@ -768,6 +770,10 @@ func _penting(p) -> bool:
 		return game.misi.menunggu(p)
 	if game.karier.ojek.jalan():      # selagi ngojek hanya penumpangnya yang ditandai
 		return p == game.karier.ojek.orang
+	if game.tantangan.menunggu(p):
+		return true
+	if p.jenis == "kapten":
+		return false
 	var m := Perjalanan.misi()
 	if not m.is_empty() and m["dari"] == p.nama:
 		return p.hadir

@@ -512,6 +512,9 @@ func tanda() -> Array:
 			continue
 		if game.misi != null or Perjalanan.misi().get("dari", "") == p.nama:
 			o.append({"di": p2(p.global_position), "ikon": "", "huruf": "C", "warna": UTAMA, "tinta": Color("16202b"), "nama": game.misi.teks() if game.misi != null else "Cerita: " + String(Perjalanan.misi()["judul"]), "kunci": "o_" + p.nama, "lekat": true, "denyut": true, "besar": 1.12})
+		elif game.tantangan.menunggu(p):
+			var laga: bool = p.jenis == "kapten"
+			o.append({"di": p2(p.global_position), "ikon": "", "huruf": "L" if laga else "M", "warna": game.tantangan.WARNA, "tinta": Color("0d1f1a"), "nama": game.tantangan.singkat(), "kunci": "o_" + p.nama, "lekat": game.tantangan.isi["warga"].size() > 0 or besar, "denyut": true, "besar": 1.08})
 		elif p.jenis == "preman":
 			o.append({"di": p2(p.global_position), "ikon": "kepal", "warna": MERAH, "nama": p.nama, "kunci": "o_" + p.nama, "lekat": game.me.global_position.distance_to(p.global_position) < 60.0})
 		elif p.jenis == "penantang":
@@ -836,7 +839,7 @@ func _gambar_besar() -> void:
 		var c := bd.get_center()
 		for v in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 			draw_line(c + v * 7 * kk, c + v * 17 * kk, Color(1, 1, 1, 0.9 * u), 2.5 * kk, true)
-	if Denah.luas():      # syarat lisensi datanya: sumbernya terlihat di peta
+	if Denah.luas() and String(Daerah.aktif.kepala.get("hak", "")) != "":      # syarat lisensi datanya: sumbernya terlihat di peta
 		hud.teks_di(self, "Peta © kontributor OpenStreetMap, Microsoft, Google, lewat Overture Maps", Vector2(0, bd.end.y - 9 * kk), int(12 * kk), Color(1, 1, 1, 0.62 * u), bd.end.x - 12 * kk, HORIZONTAL_ALIGNMENT_RIGHT)
 	_daftar(kk, u)
 

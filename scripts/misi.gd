@@ -463,11 +463,15 @@ func _mulai_ribut() -> void:
 	_sibuk = true
 
 # ------------------------------------------------------------------ balapan
+## Lintasan balapnya: dari cerita.gd, atau titik jalan desa dari cerita_daerah.gd.
+func _jalur() -> Array:
+	return L["titik"] if L.has("titik") else Cerita.JALUR[L["jalur"]]
+
 func _garis_mulai() -> void:
 	g.turun()
 	if not g.di_tas:
 		g.simpan_bola()
-	var j: Array = Cerita.JALUR[L["jalur"]]
+	var j: Array = _jalur()
 	var a := v3(j[0])
 	var d := (v3(j[1]) - a).normalized()
 	var s := d.cross(Vector3.UP)
@@ -482,7 +486,10 @@ func _garis_mulai() -> void:
 		_lawan.visible = true
 		_lawan.process_mode = Node.PROCESS_MODE_INHERIT
 		if _lawan.naik == null:
-			g.ramai.sepeda_milik(_lawan).naiki(_lawan)
+			var s2 = g.ramai.sepeda_milik(_lawan)
+			if s2 == null:
+				s2 = g.ramai.sepeda_kosong(_sp, a + s * 0.9, d)
+			s2.naiki(_lawan)
 		_lawan.taruh(a + s * 0.9, d)
 		_lawan.naik.laju = 0.0
 		_lawan.tugas = {"j": "balap", "jalur": j.map(v3), "n": 1, "kuat": float(L["kuat"]), "jalan": false}
@@ -507,7 +514,7 @@ func _aba(dt: float) -> void:
 			_lawan.tugas["jalan"] = true
 
 func _balapan() -> void:
-	var j: Array = Cerita.JALUR[L["jalur"]]
+	var j: Array = _jalur()
 	if g.me.naik == null:
 		_jauh_t += 1.0 / 60.0
 		if _jauh_t > 8.0:
@@ -531,6 +538,8 @@ func _balapan() -> void:
 
 func _usai_balap() -> void:
 	if _lawan != null:
+		if _lawan.naik != null and g.ramai.sepeda_milik(_lawan) == null:      # sepedanya pinjaman
+			_lawan.naik.turuni()
 		_lawan.tugas = {}
 		_lawan = null
 
@@ -541,7 +550,7 @@ func urutan() -> int:
 	var n: int = _lawan.tugas.get("n", 0)
 	if n != maju:
 		return 1 if maju > n else 2
-	var t := v3(Cerita.JALUR[L["jalur"]][mini(maju, perlu - 1)])
+	var t := v3(_jalur()[mini(maju, perlu - 1)])
 	return 1 if g.flat_dist(g.me.global_position, t) <= g.flat_dist(_lawan.global_position, t) else 2
 
 # ------------------------------------------------------------------ gagal dan beres-beres
@@ -680,7 +689,7 @@ func tujuan() -> Array:
 		"keliling":
 			a = [v3(L["titik"][mini(maju, perlu - 1)])]
 		"balap":
-			a = [v3(Cerita.JALUR[L["jalur"]][mini(maju, perlu - 1)])] if perlu > 0 else []
+			a = [v3(_jalur()[mini(maju, perlu - 1)])] if perlu > 0 else []
 		"ambil":
 			for i in _benda.size():
 				if not _benda[i][2] and (not L.get("urut", false) or i == maju):

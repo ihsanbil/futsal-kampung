@@ -75,6 +75,15 @@ static func benda(apa: String) -> Node3D:
 			t.kotak(Vector3(0.21, 0.008, 0.29), Vector3(0, 0.02, 0), Color("efe3bd"))
 			for i in 5:
 				t.kotak(Vector3(0.15, 0.003, 0.008), Vector3(0, 0.026, -0.1 + 0.05 * i), Color("5c5140"))
+		"bola":
+			t.bola(Vector3(0, 0.11, 0), Vector3.ONE * 0.11, Color("f2efe6"), 18, 12)
+			for i in 5:
+				var u := Vector3(cos(TAU * i / 5.0), 0.35 * (-1.0 if i % 2 == 0 else 1.0), sin(TAU * i / 5.0)).normalized()
+				t.bola(Vector3(0, 0.11, 0) + u * 0.082, Vector3.ONE * 0.034, Color("22252c"), 8, 6)
+		"bungkus":
+			t.kotak(Vector3(0.34, 0.13, 0.26), Vector3(0, 0.065, 0), Color("b98a55"))
+			t.kotak(Vector3(0.345, 0.135, 0.03), Vector3(0, 0.066, 0), Color("d43a32"))
+			t.kotak(Vector3(0.03, 0.135, 0.265), Vector3(0, 0.066, 0), Color("d43a32"))
 		"kunci":
 			t.tabung(Vector3(-0.08, 0.03, 0), Vector3(0.05, 0.03, 0), 0.012, 0.012, Color("b9bec4"), 8)
 			t.tabung(Vector3(0.05, 0.03, 0), Vector3(0.10, 0.03, 0), 0.028, 0.028, Color("d8b04c"), 10)

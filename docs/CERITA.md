@@ -45,3 +45,8 @@ Antar pesanan (Mak Yati), balap sepeda (Mas Bejo), tangkap ayam (Mang Karta), ng
 
 ## Pemain online
 Satu kampung diisi sampai 16 pemain. Misi tetap milik masing-masing: yang lain melihat pemainnya, bukan misinya. Lihat bagian Pemain online di `docs/JELAJAH.md`.
+
+## Kecamatan tambahan
+Tiap kecamatan yang diunduh punya cerita pendeknya sendiri, dua belas tahap, disusun dari petanya (`cerita_daerah.gd`, dijalankan `tantangan.gd`).
+Tokohnya tetap: Bu Wati, Pak Lurah Hadi, Pak Guru Hendra, Lilis, Kakek Min, dan enam kapten desa. Cerita Gang 27 tidak ikut maju di sini.
+Penandanya di peta hijau toska: M untuk misi, L untuk laga.

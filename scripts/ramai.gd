@@ -146,6 +146,14 @@ func _sepeda(di: Vector3, putar: float, w: Color):
 func sepeda_milik(p):
 	return _milik.get(p.nama, null)
 
+## Sepeda pinjaman untuk lawan balap yang tidak punya sendiri.
+func sepeda_kosong(kecuali, di: Vector3, hadap: Vector3):
+	for b in sepeda:
+		if b.orang == null and b != kecuali:
+			b.global_transform = Transform3D(Basis(Vector3.UP, atan2(-hadap.z, hadap.x)), di)
+			return b
+	return pinjam(di, hadap)
+
 ## Sepeda untuk balapan: punya sendiri kalau ada, atau yang kosong dan paling jauh, dipindahkan ke garis mulai.
 func pinjam(di: Vector3, hadap: Vector3):
 	for x in Hidup.garasi():

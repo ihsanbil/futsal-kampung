@@ -347,7 +347,8 @@ func _uji_jalan() -> void:
 	for badan in 3:
 		var bolong := _celana_bolong(badan)
 		_cek(bolong == 0, "celana panjang badan %d utuh (%d kain terbuang)" % [badan, bolong])
-	_cek(j.orang.size() == 37, "tiga puluh tujuh warga (%d)" % j.orang.size())
+	var kapten: int = j.orang.filter(func(p) -> bool: return p.jenis == "kapten").size()
+	_cek(j.orang.size() - kapten == 37 and kapten == 6, "tiga puluh tujuh warga dan enam kapten desa (%d, %d)" % [j.orang.size() - kapten, kapten])
 	_cek(j.orang.filter(func(p) -> bool: return p.jenis == "anak" and p.ukuran < 0.8).size() == 5, "lima anak, badannya badan anak")
 	var muka := {}
 	for p in j.orang:

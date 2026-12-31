@@ -243,6 +243,7 @@ Lengkapnya di `docs/JELAJAH.md`, denahnya `docs/jelajah.jpg`. Disetujui pemilik 
 - [x] Kampung sungguhan: peta Tirtamulya, transportasi, bangunan, warga (`docs/DAERAH.md`), dirilis di 1.2.0
 - [x] Wajah semua orang dari Humanoit (dirilis di 1.2.0, lihat `PLAN.md`)
 - [x] Paket 30 kecamatan Karawang ditaruh di situs sendiri
+- [x] Peta awal buatan sendiri (Kampung 27); tiap kecamatan tambahan membawa enam penantang, misi, dan final (`docs/DAERAH.md`)
 - [ ] Kecamatan se-Indonesia (butuh tempat yang lebih besar)
 - [x] Karier bebas tahap 1 dan 2 (`docs/KARIER-BEBAS.md`): Nama, gaji, liga dari kampung, beli motor dan sepeda, ngojek (menunggu dicoba pemilik)
 - [ ] Karier bebas tahap 3: asisten dan pelatih, perintah dari pinggir lapangan

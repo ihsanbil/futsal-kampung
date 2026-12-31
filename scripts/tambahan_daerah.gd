@@ -7,12 +7,15 @@ const Daerah = preload("res://scripts/daerah.gd")
 const SAWAH := Vector2(52.0, 26.0)
 ## jenis: [lebar, dalam, sela dari tepi jalan, jarak antarsesamanya, jarak bebas ke rumah]
 const UKURAN := {"pos_ronda": [3.0, 2.8, 0.9, 380.0, 0.8], "pom": [22.0, 15.0, 3.0, 2400.0, 2.5], "gerobak": [1.5, 1.0, 0.7, 460.0, 0.6], "becak": [2.7, 1.2, 0.5, 620.0, 0.6]}
+const LAPANG := Vector2(28.0, 18.0)      # lapangan desa sampai pinggirannya; garisnya 24 x 14
+const BANYAK_LAPANG := 6
 ## Bagian yang padat di dalam pom bensin: [tengah, ukuran]
 const PADAT_POM := [[Vector3(-4.25, 0.8, 0), Vector3(1.1, 1.6, 4.6)], [Vector3(4.25, 0.8, 0), Vector3(1.1, 1.6, 4.6)], [Vector3(7.0, 1.5, -5.5), Vector3(4.2, 3.0, 3.2)], [Vector3(-9.4, 1.5, 6.25), Vector3(1.9, 3.0, 0.7)]]
 
 var d
 var isi := {}                  # sel 64 m -> [[jenis, tengah, putaran, lebar, dalam, nomor]]
 var pom := []                  # titik pom bensin, untuk peta
+var lapang := []               # lapangan desa, dari yang paling dekat ke Gang 27: [tengah, putaran (muka +z ke jalan), nama desa]
 var _c := 1.0
 var _s := 0.0
 var _acak: PackedByteArray
@@ -22,6 +25,7 @@ func susun(daerah, putar_sawah: float, acak: PackedByteArray) -> void:
 	_c = cos(putar_sawah)
 	_s = sin(putar_sawah)
 	_acak = acak
+	_lapangan_desa()
 	var penuh := {}
 	# dari jalan terbesar dulu, supaya pom bensin tidak keduluan di jalan kecil
 	for kelas in [0, 1, 2, 3]:
@@ -36,6 +40,74 @@ func susun(daerah, putar_sawah: float, acak: PackedByteArray) -> void:
 				_susuri(penuh, "pos_ronda", j, 7.0, 1e9)
 			if kelas <= 3 and h % 4 == 1:
 				_susuri(penuh, "gerobak" if h % 8 < 4 else "becak", j, 22.0, 1e9)
+
+## Satu lapangan di tiap desa terdekat. Peta karangan sendiri sudah menyediakan tempatnya; di peta sungguhan dicari tanah kosong
+## di tepi jalan, paling jauh satu setengah kilometer dari Gang 27 supaya masih terjangkau.
+func _lapangan_desa() -> void:
+	var desa: Array = d.desa.duplicate()
+	desa.sort_custom(func(a: Array, b: Array) -> bool: return (a[1] as Vector2).length_squared() < (b[1] as Vector2).length_squared())
+	if d.kepala.has("lapang"):
+		for q in d.kepala["lapang"]:
+			var p := Vector2(q[0], q[1])
+			lapang.append([p, float(q[2]), d.desa_di(p)])
+		lapang.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Vector2).length_squared() < (b[0] as Vector2).length_squared())
+	else:
+		for t in desa:
+			if lapang.size() >= BANYAK_LAPANG:
+				break
+			var c: Vector2 = t[1]
+			var q := _cari_lapang(c.normalized() * clampf(c.length(), 350.0, 1500.0))
+			if not q.is_empty():
+				lapang.append(q + [t[0]])
+	for i in lapang.size():
+		_masuk(["lapang", lapang[i][0], lapang[i][1], LAPANG.x, LAPANG.y, i])
+
+func _cari_lapang(c: Vector2) -> Array:
+	var calon := []
+	var s: Vector2i = d.sel_di(c)
+	var sudah := {}
+	for x in range(s.x - 6, s.x + 7):
+		for y in range(s.y - 6, s.y + 7):
+			for i in d.isi(Vector2i(x, y))["jalan"]:
+				var j: Dictionary = d.jalan[i]
+				if sudah.has(i) or int(j["kelas"]) < 1 or int(j["kelas"]) > 3:
+					continue
+				sudah[i] = true
+				var t: PackedVector2Array = j["titik"]
+				for k in t.size() - 1:
+					var L := t[k].distance_to(t[k + 1])
+					if L < 8.0:
+						continue
+					var arah := (t[k + 1] - t[k]) / L
+					for n in int(L / 16.0) + 1:
+						var p := t[k] + arah * minf(8.0 + n * 16.0, L * 0.5 if L < 16.0 else L - 4.0)
+						calon.append([p.distance_squared_to(c), p, arah, float(j["lebar"])])
+	calon.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for q in calon.slice(0, 500):
+		for sisi: float in [1.0, -1.0]:
+			var n := Vector2(q[2].y, -q[2].x) * sisi
+			var p: Vector2 = q[1] + n * (float(q[3]) * 0.5 + 1.8 + LAPANG.y * 0.5)
+			if lapang.any(func(x: Array) -> bool: return (x[0] as Vector2).distance_to(p) < 330.0):
+				continue
+			var putar := atan2(-n.x, -n.y)
+			if bebas(p, putar, LAPANG.x, LAPANG.y, 0.8, 1.2) and not _kena_pabrik(p, putar):
+				return [p, putar]
+	return []
+
+## Bangunan raksasa titik tengahnya bisa beberapa petak jauhnya, di luar yang diperiksa bebas().
+func _kena_pabrik(p: Vector2, putar: float) -> bool:
+	var s: Vector2i = d.sel_di(p)
+	for x in range(s.x - 3, s.x + 4):
+		for y in range(s.y - 3, s.y + 4):
+			for h in d.rumah(Vector2i(x, y)):
+				if maxf(h[1], h[2]) < 30.0:
+					continue
+				for a in 7:
+					for b in 5:
+						var q := p + Vector2(LAPANG.x * (a / 6.0 - 0.5), LAPANG.y * (b / 4.0 - 0.5)).rotated(-putar)
+						if Daerah._luar(h, q) < 1.0:
+							return true
+	return false
 
 ## Mencoba menaruh satu bangunan di sepanjang jalan, tiap `langkah` meter mulai dari `mulai`.
 func _susuri(penuh: Dictionary, jenis: String, j: Dictionary, mulai: float, langkah: float) -> void:
@@ -77,6 +149,9 @@ func _masuk(b: Array) -> void:
 func bebas(p: Vector2, putar: float, w: float, dl: float, sela: float, sela_jalan: float) -> bool:
 	if Daerah.GANG.grow(maxf(w, dl) + 8.0).has_point(p) or not d.di_dalam(p, 30.0):
 		return false
+	for l in lapang:
+		if (l[0] as Vector2).distance_to(p) < Vector2(w, dl).length() * 0.5 + 9.0 or Rect2(-LAPANG * 0.5, LAPANG).grow(maxf(w, dl) * 0.5 + 0.4).has_point((p - (l[0] as Vector2)).rotated(float(l[1]))):
+			return false
 	var x := Vector2(cos(putar), -sin(putar))
 	var z := Vector2(sin(putar), cos(putar))
 	var jauh := Vector2(w, dl).length() * 0.5 + sela

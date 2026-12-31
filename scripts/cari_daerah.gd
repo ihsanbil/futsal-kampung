@@ -6,6 +6,7 @@ const UI = preload("res://scripts/ui.gd")
 const Obrolan = preload("res://scripts/obrolan.gd")
 const Daerah = preload("res://scripts/daerah.gd")
 const Unduh = preload("res://scripts/unduh_daerah.gd")
+const Tantangan = preload("res://scripts/tantangan.gd")
 const Merantau = preload("res://scripts/merantau.gd")
 const Peta = preload("res://scripts/peta.gd")
 const EMAS := Obrolan.EMAS
@@ -316,6 +317,10 @@ func _draw() -> void:
 	if _peta != null:
 		isi.append(["bendera", "%d desa" % _peta.desa.size()])
 		isi.append(["buku", "%d sekolah" % _peta.tempat.filter(func(t: Array) -> bool: return t[0] == "sekolah").size()])
+	if Tantangan.juara(kode):
+		isi.append(["piala", "Juara"])
+	elif Tantangan.maju(kode) > 0:
+		isi.append(["piala", "Tahap %d" % (Tantangan.maju(kode) + 1)])
 	var xi := x
 	for it in isi:
 		Ikon.draw(self, it[0], Vector2(xi + 11 * s, y + 100 * s), 21 * s, EMAS)

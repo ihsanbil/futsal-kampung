@@ -123,7 +123,7 @@ func _draw() -> void:
 	var x := size.x * 0.55
 	var lb := size.x * 0.945 - x
 	var kini := Perjalanan.bab()
-	_tulis(Vector2(x, 72.0 * s), Perjalanan.tujuan(), 21 * s, emas, 700, lb)
+	_tulis(Vector2(x, 72.0 * s), hud.game.tujuan(), 21 * s, emas, 700, lb)
 	# enam bab sebagai jalan dari atas ke bawah: yang lewat menyala, yang sekarang berdenyut
 	var n: int = Perjalanan.BAB.size()
 	var y := 128.0 * s

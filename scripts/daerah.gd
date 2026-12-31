@@ -5,7 +5,8 @@ extends RefCounted
 ##
 ## Berkas ini cuma membaca dan menjawab pertanyaan. Yang membangun bentuknya hampar.gd, yang mengunduh unduh_daerah.gd.
 
-const BAWAAN := "32.15.16"      # Tirtamulya, Karawang: ikut di dalam game
+const BAWAAN := "00.00.27"      # Kampung 27: peta karangan sendiri (tools/daerah/rancang.py), tempat cerita utama
+const IKUT := [BAWAAN, "32.15.16"]      # yang ada di dalam game tanpa mengunduh; selebihnya kecamatan tambahan
 const GANG := Rect2(-92, -112, 172, 178)      # kampung cerita; di sini peta dibiarkan kosong
 const S := 0.25                 # satuan simpanan: seperempat meter
 const PER_RUMAH := 9

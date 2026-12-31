@@ -4,6 +4,7 @@ const Jelajah = preload("res://scripts/jelajah.gd")
 const Daerah = preload("res://scripts/daerah.gd")
 const Unduh = preload("res://scripts/unduh_daerah.gd")
 const PORT := 18765
+const SUNGGUHAN := "32.15.16"      # kecamatan yang ikut di dalam game
 const TUJUAN := "32.15.01"      # Karawang Barat; isinya di tes ini salinan peta bawaan
 const RUSAK := "32.15.06"
 var gagal := 0
@@ -26,7 +27,7 @@ func _kempis(t: String) -> PackedByteArray:
 	return o
 
 func _siapkan_berkas() -> void:
-	var isi := FileAccess.get_file_as_bytes(Daerah.berkas(Daerah.BAWAAN))
+	var isi := FileAccess.get_file_as_bytes(Daerah.berkas(SUNGGUHAN))
 	var h := HashingContext.new()
 	h.start(HashingContext.HASH_SHA256)
 	h.update(isi)
@@ -79,8 +80,9 @@ func _ready() -> void:
 	_cek(_pelayan.listen(PORT, "127.0.0.1") == OK, "pelayan tes menyala")
 	Unduh.sumber = "http://127.0.0.1:%d/" % PORT
 	_cek(Unduh.jumlah() > 7000, "nama %d kecamatan ada di dalam game" % Unduh.jumlah())
-	_cek(Unduh.cari("tirtamulya")[0] == Daerah.BAWAAN, "mencari Tirtamulya")
-	_cek(Unduh.cari("karawang barat")[0] == TUJUAN and Unduh.cari("tirtamulya karawang")[0] == Daerah.BAWAAN, "mencari dicampur nama kabupaten")
+	_cek(Daerah.BAWAAN == "00.00.27" and Unduh.nama(Daerah.BAWAAN) == "Kampung 27" and Unduh.punya().slice(0, 2) == Daerah.IKUT, "peta awalnya buatan sendiri, kecamatan jadi tambahan")
+	_cek(Unduh.cari("tirtamulya")[0] == SUNGGUHAN, "mencari Tirtamulya")
+	_cek(Unduh.cari("karawang barat")[0] == TUJUAN and Unduh.cari("tirtamulya karawang")[0] == SUNGGUHAN, "mencari dicampur nama kabupaten")
 	_cek(Unduh.cari("zzzz").is_empty(), "nama ngawur: kosong")
 	var j = Jelajah.new()
 	add_child(j)
@@ -136,7 +138,7 @@ func _ready() -> void:
 	var atas: Vector2 = j.hud.peta._di_layar(Vector2(utara[0], utara[1]) * 100.0) - j.hud.peta._di_layar(Vector2.ZERO)
 	_cek(absf(atas.x) < 0.5 and atas.y < -10.0, "utara di atas di peta besar, sama dengan peta di HP")
 	_cek(j.hud.peta._di_dunia(j.hud.peta._di_layar(Vector2(310, -95))).distance_to(Vector2(310, -95)) < 0.1, "ketukan di peta yang diputar jatuh di tempat yang benar")
-	var halang := _rumah_di_jalan(d)      # isinya salinan peta bawaan
+	var halang := _rumah_di_jalan(d)      # isinya salinan paket Tirtamulya
 	_cek(halang[0] == 0 and halang[1] > 3000, "tidak ada rumah di badan jalan (%d dari %d rumah)" % [halang[0], halang[1]])
 	j.buka_peta()
 	j.hud.peta.pasang(rm[0][0] + Vector2(1, 1), "Penanda")

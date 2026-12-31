@@ -31,6 +31,8 @@ var _bidik := Vector3.ZERO
 
 ## Kendaraan yang masuk akal dari satu kecamatan ke kecamatan lain, dari nomor wilayahnya.
 static func moda(dari: String, ke: String) -> String:
+	if dari.left(2) == "00" or ke.left(2) == "00":      # dari dan ke peta utama selalu naik bus
+		return "bus"
 	if dari.left(5) == ke.left(5):
 		return "angkot"
 	if _pulau(dari) != _pulau(ke):

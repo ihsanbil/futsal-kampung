@@ -283,6 +283,8 @@ Satu dompet dan angka Nama untuk semua peran. Rencana, keputusan pemilik, dan da
 - [x] Laporan pemilik 31 Des: warga luar gang dan motornya menumpuk di tengah lapangan. Kalau mulai dari dalam gang mereka belum dapat tempat dan tertinggal di titik nol; sekarang belum hadir sampai ada tempatnya (`lalu_lintas.gd` `_tempatkan`).
 - [x] Laporan pemilik 31 Des: taksi menembus motor. Mobil dan motor sekarang saling melihat: menyalip dari kanan kalau lega, mengikuti kalau tidak (`lalu_lintas.gd` `berbagi`, ujiannya `tests/tumpangan` `_salip`).
 - [x] Garis cokelat di cakrawala: gambar langit disambung halus ke tanah (`tools/langit_kaki.py`).
+- [x] Permintaan pemilik 31 Des: peta awal buatan sendiri (Kampung 27, `tools/daerah/rancang.py`), kecamatan asli jadi tambahan yang membawa enam penantang futsal, misi, dan final kecamatan (`tantangan.gd`, `cerita_daerah.gd`, `docs/DAERAH.md`).
+- [x] Laporan pemilik 31 Des: rumah menghalangi jalan (`tools/daerah/minggir.py`, paket baru sudah di web), jalan tidak sesuai peta (petanya sekarang utara di atas), dan tombol TURUN.
 
 ### Aset NVIDIA SimReady (usul pemilik, 30 Des, dirilis di 1.1.9)
 - [x] Lisensi CC BY 4.0, boleh dipakai asal disebut (`CREDITS.md`, `assets/LISENSI-SimReady.txt`). Ukuran aslinya sekitar 107 GB, 3.285 barang; 95 yang cocok dipilih.

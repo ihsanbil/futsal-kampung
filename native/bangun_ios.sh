@@ -13,21 +13,24 @@ H="$K/h264/codec"; A="$K/aac"
 P="$H/processing/src"
 INC="-I$H/api/wels -I$H/common/inc -I$H/encoder/core/inc -I$H/encoder/plus/inc -I$H/processing/interface -I$P/common -I$P/adaptivequantization -I$P/downsample -I$P/scrolldetection -I$P/vaacalc"
 IAC="-I$A/aacenc/inc -I$A/aacenc/basic_op -I$A/common/include"      # terpisah: openh264 juga punya typedefs.h
-rakit(){      # rakit <sdk> <sasaran>
-	local o="$K/obj-$1" c; mkdir -p "$o"
-	c="$(xcrun --sdk "$1" --find clang) -isysroot $(xcrun --sdk "$1" --show-sdk-path) -target $2 -O3 -fvisibility=hidden -DNDEBUG -DHAVE_NEON_AARCH64"
+rakit(){      # rakit <sdk> <sasaran> <hasil>
+	local o="$K/obj-$3" c neon=""; mkdir -p "$o"; case $2 in arm64*) neon=-DHAVE_NEON_AARCH64;; esac
+	c="$(xcrun --sdk "$1" --find clang) -isysroot $(xcrun --sdk "$1" --show-sdk-path) -target $2 -O3 -fvisibility=hidden -DNDEBUG $neon"
 	{
 		find "$H/common/src" "$H/encoder/core/src" "$H/encoder/plus/src" "$P" -name '*.cpp' | grep -v 'DllEntry.cpp\|common/src/utils_' | while read -r f; do echo "$c -std=c++11 $INC -w -c $f -o $o/$(echo "${f#"$H"/}" | tr / _).o"; done
 		for f in "$A"/common/cmnMemory.c "$A"/aacenc/basic_op/*.c "$A"/aacenc/src/*.c; do echo "$c $IAC -w -c $f -o $o/aac_$(basename "$f").o"; done
-		for f in "$H"/common/arm64/*.S "$H"/encoder/core/arm64/*.S "$P"/arm64/*.S; do case $f in *common_macro.S) ;; *) echo "$c -I$H/common/arm64 -c $f -o $o/$(echo "${f#"$H"/}" | tr / _).o";; esac; done
+		[ -z "$neon" ] || for f in "$H"/common/arm64/*.S "$H"/encoder/core/arm64/*.S "$P"/arm64/*.S; do case $f in *common_macro.S) ;; *) echo "$c -I$H/common/arm64 -c $f -o $o/$(echo "${f#"$H"/}" | tr / _).o";; esac; done
 		echo "$c -std=c++17 $INC $IAC -I$SINI -Wall -Wno-parentheses -c $SINI/video.cpp -o $o/video.o"
-	} > "$K/perintah-$1"
-	split -l 40 "$K/perintah-$1" "$K/bagian-$1-"; for b in "$K/bagian-$1-"*; do bash -e "$b" & done; for p in $(jobs -p); do wait "$p"; done
-	xcrun --sdk "$1" libtool -static -no_warning_for_no_symbols -o "$K/$1/libperekam.a" "$o"/*.o
+	} > "$K/perintah-$3"
+	split -l 40 "$K/perintah-$3" "$K/bagian-$3-"; for b in "$K/bagian-$3-"*; do bash -e "$b" & done; for p in $(jobs -p); do wait "$p"; done
+	xcrun --sdk "$1" libtool -static -no_warning_for_no_symbols -o "$K/$3.a" "$o"/*.o
 }
 mkdir -p "$K/iphoneos" "$K/iphonesimulator"
-rakit iphoneos arm64-apple-ios14.0
-rakit iphonesimulator arm64-apple-ios14.0-simulator
+rakit iphoneos arm64-apple-ios14.0 hp
+rakit iphonesimulator arm64-apple-ios14.0-simulator tiruan-arm
+rakit iphonesimulator x86_64-apple-ios14.0-simulator tiruan-intel
+cp "$K/hp.a" "$K/iphoneos/libperekam.a"
+lipo -create "$K/tiruan-arm.a" "$K/tiruan-intel.a" -output "$K/iphonesimulator/libperekam.a"
 rm -rf "$TUJUAN"
 xcodebuild -create-xcframework -library "$K/iphoneos/libperekam.a" -library "$K/iphonesimulator/libperekam.a" -output "$TUJUAN"
 nm -gU "$K/iphoneos/libperekam.a" 2> /dev/null | grep perekam_video_mulai; du -sh "$TUJUAN"

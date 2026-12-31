@@ -3,7 +3,7 @@
 set -e -o pipefail
 F=$1; mkdir -p "$F"
 source tools/ios/buka.sh
-bangun iphonesimulator "generic/platform=iOS Simulator"
+bangun iphonesimulator "generic/platform=iOS Simulator" ONLY_ACTIVE_ARCH=NO ARCHS="$(uname -m)"
 ID=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$APP/Info.plist")
 HP=$(xcrun simctl list devices available -j | python3 -c "
 import json,sys
@@ -14,7 +14,7 @@ xcrun simctl boot "$HP"; xcrun simctl bootstatus "$HP" -b | tail -n 1
 xcrun simctl install "$HP" "$APP"
 xcrun simctl launch --stdout="$PWD/game.log" --stderr="$PWD/galat.log" "$HP" "$ID"
 for t in 10 15 20 30; do
-  sleep "$t"; n=$((n + 1)); xcrun simctl io "$HP" screenshot "$F/$n.png" > /dev/null 2>&1
+  sleep "$t"; n=$((n + 1)); xcrun simctl io "$HP" screenshot --mask=black "$F/$n.png" > /dev/null 2>&1
 done
 xcrun simctl spawn "$HP" launchctl list | grep -i "$ID" && echo "MASIH JALAN" || echo "SUDAH MATI"
 echo "--- game"; tail -n 60 game.log; echo "--- galat"; tail -n 60 galat.log

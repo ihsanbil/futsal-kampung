@@ -134,7 +134,7 @@ func _susun() -> void:
 	add_child(v)
 	v.add_child(Dasar.tulisan("Bagikan golmu" if not _pilihan.is_empty() else "Bagikan skormu", 38, UI.KAIN, true))
 	var hp := OS.has_feature("android")
-	v.add_child(Dasar.paragraf("Kirim ke WhatsApp, TikTok, atau aplikasi lain." if hp else "Hasilnya disimpan di komputermu, siap diunggah.", 18))
+	v.add_child(Dasar.paragraf("Kirim ke WhatsApp, TikTok, atau aplikasi lain." if hp else ("Hasilnya disimpan di aplikasi File, siap dibagikan." if OS.has_feature("ios") else "Hasilnya disimpan di komputermu, siap diunggah."), 18))
 	v.add_child(Dasar.sela(0, 6))
 	_tombol = Dasar.kolom(12)
 	v.add_child(_tombol)
@@ -328,6 +328,10 @@ static func map_hasil(jenis: OS.SystemDir) -> String:
 			if f.begins_with("FUTSAL27_") and FileAccess.get_modified_time(dalam.path_join(f)) < Time.get_unix_time_from_system() - 1800.0:
 				DirAccess.remove_absolute(dalam.path_join(f))
 		return dalam
+	if OS.has_feature("ios"):      # folder Dokumen game, terlihat di aplikasi File (accessible_from_files_app di preset)
+		var berkas := OS.get_user_data_dir().path_join("Bagikan")
+		DirAccess.make_dir_recursive_absolute(berkas)
+		return berkas
 	var map := OS.get_system_dir(jenis)
 	if map == "":
 		map = OS.get_user_data_dir()
@@ -338,6 +342,8 @@ static func map_hasil(jenis: OS.SystemDir) -> String:
 static func _antar(jalur: String, jenis: String, teks: String, map: String) -> String:
 	if OS.has_feature("android"):
 		return "" if _menu_android(jalur, jenis, teks) else "Menu bagikan tidak terbuka di HP ini."
+	if OS.has_feature("ios"):
+		return "Tersimpan. Buka aplikasi File, pilih Di iPhone Saya, FUTSAL 27, Bagikan."
 	if DisplayServer.get_name() != "headless":
 		OS.shell_show_in_file_manager(jalur)
 	return "Tersimpan di folder %s, FUTSAL 27." % map

@@ -2,6 +2,7 @@ extends Node
 ## Aplikasi: beranda, karier, tanding cepat, latihan, tim saya, atur, lalu pertandingan.
 ## Konsep: "Dari Gang ke Arena Nasional", bawa tim kampung dari Piala antar-RT sampai Piala nasional.
 
+const Poni = preload("res://scripts/poni.gd")
 const Jenjang = preload("res://scripts/jenjang.gd")
 const Klub = preload("res://scripts/klub.gd")
 const Legenda = preload("res://scripts/legenda.gd")
@@ -256,8 +257,14 @@ func _process(dt: float) -> void:
 				var s := "genggam" if _contoh != "" and i == 0 else "santai"
 				_panggung.tokoh[i]["jari"].langkah(dt, s, s, Settings.grafis == 0 and not Settings.pc)
 
-func _vs() -> Vector2:
+func _penuh() -> Vector2:
 	return get_viewport().get_visible_rect().size
+
+## Ruang menu: seluruh layar, dikurangi lubang kamera iPhone di kiri kanan.
+func _vs() -> Vector2:
+	var p := _penuh()
+	var t := Poni.tepi(p)
+	return Vector2(p.x - t.x - t.y, p.y)
 
 ## Keyboard HP mengubah ukuran layar. Menata ulang layar saat itu akan membuang kolom yang sedang diketik,
 ## jadi ditunda sampai selesai mengetik.
@@ -297,7 +304,7 @@ func _ensure_bg() -> void:
 		_panggung = Panggung.new()
 		add_child(_panggung)
 		Lancar.menu(get_viewport())
-	_panggung.ukur(_vs(), Vector2(get_window().size))
+	_panggung.ukur(_penuh(), Vector2(get_window().size))
 	_panggung.kosongkan()
 
 func _buka_lapangan(buka: bool) -> void:
@@ -326,7 +333,7 @@ func _atur_kamera() -> void:
 
 ## Pemain r dari tim t (hasil Data.tim_laga) di titik layar `kaki`, setinggi `tinggi`.
 func pajang(i: int, t: Dictionary, r: int, kaki: Vector2, tinggi: float, yaw := -14.0, klip := "g/injak", bola := true) -> void:
-	var m: Node3D = _panggung.pajang(i, _kit(t, r), benih_orang(t, r), kaki, tinggi, yaw, klip, bola)
+	var m: Node3D = _panggung.pajang(i, _kit(t, r), benih_orang(t, r), kaki + Vector2(Poni.tepi(_penuh()).x, 0), tinggi, yaw, klip, bola)
 	if i == 0:
 		_bg_model = m
 		_bg_bola = _panggung.tokoh[0]["bola"]
@@ -346,6 +353,7 @@ func _clear_screen() -> void:
 	if _layer != null:
 		_layer.queue_free()
 	_layer = CanvasLayer.new()
+	_layer.offset.x = Poni.tepi(_penuh()).x
 	add_child(_layer)
 	_screen = Control.new()
 	_screen.size = _vs()
@@ -356,6 +364,7 @@ func _clear_screen() -> void:
 		lt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		lt.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		lt.size = _vs()
+		Poni.lebarkan(lt, _penuh())
 		lt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		lt.set_meta("diam", true)
 		_screen.add_child(lt)
@@ -363,6 +372,7 @@ func _clear_screen() -> void:
 		_gambar3d.texture = _panggung.get_texture()
 		_gambar3d.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_gambar3d.size = _vs()
+		Poni.lebarkan(_gambar3d, _penuh())
 		_gambar3d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_gambar3d.set_meta("diam", true)
 		_screen.add_child(_gambar3d)
@@ -1629,6 +1639,7 @@ func tampil_update(wajib: bool) -> void:
 	var g := ColorRect.new()
 	g.color = Color(0, 0, 0, 0.72)
 	g.size = _vs()
+	Poni.lebarkan(g, _penuh())
 	tutup.add_child(g)
 	var p := UI.panel(UI.EMAS if wajib else UI.KUNYIT, 16, 24)
 	var v := _kolom(12)

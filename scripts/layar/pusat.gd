@@ -33,6 +33,7 @@ func isi() -> void:
 	gelap.color = Color(0.01, 0.03, 0.06, 0.38)
 	gelap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	taruh(gelap, Vector2.ZERO, Vector2(w, h))
+	Poni.lebarkan(gelap, app._penuh())
 	_koin = koin()
 	kepala(Bahasa.t(TAB[_kini]), "", _koin,
 		String(app._pusat.get("asal", "beranda")))
@@ -884,6 +885,7 @@ func _lihat_kartu(x: Dictionary, ada: bool, dari: Control = null) -> void:
 	var gelap := ColorRect.new()
 	gelap.color = Color(0.008, 0.022, 0.045, 0.985)
 	gelap.size = Vector2(w, h)
+	Poni.lebarkan(gelap, app._penuh())
 	lapis.add_child(gelap)
 	var t := minf(h - 100.0, 600.0)
 	var uk := Vector2(t / KartuPemain.RASIO, t)

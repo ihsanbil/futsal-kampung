@@ -6,6 +6,7 @@ const UI = preload("res://scripts/ui.gd")
 const Kaca = preload("res://scripts/kaca.gd")
 const IconButton = preload("res://scripts/icon_button.gd")
 const Logo = preload("res://scripts/logo.gd")
+const Poni = preload("res://scripts/poni.gd")
 const TEPI := 40.0
 
 var app                       # main.gd
@@ -303,6 +304,7 @@ func tanya(judul: String, teks: String, ya: String, panggil: Callable) -> void:
 	var g := ColorRect.new()
 	g.color = Color(0, 0, 0, 0.62)
 	g.size = Vector2(w, h)
+	Poni.lebarkan(g, app._penuh())
 	tutup.add_child(g)
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", Kaca.buat({"tepi": UI.KUNYIT, "tebal": 2.0, "sudut": [16.0, 16.0, 16.0, 16.0]}).isian(26, 22))

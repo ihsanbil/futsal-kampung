@@ -14,14 +14,14 @@ const PUSAT_DATA = /amazon|aws|google (cloud|llc)|microsoft|digital ?ocean|ovh|h
 /** Nama berkas APK mengikuti alur rilis di .github/workflows/apk.yml. */
 export const alamatApk = (versi) => (/^\d+\.\d+\.\d+$/.test(versi ?? '') ? `${REPO}/download/v${versi}/futsal-27-${versi}.apk` : TERBARU);
 /** Versi resmi PC dan Android. Tautan cadangannya di index.html harus sama. */
-export const TEST = '1.2.0';
+export const TEST = '1.3.0';
 /** Versi terendah yang boleh main online. Naikkan hanya kalau versi lama memang harus dikunci:
  * di bawah ini game menampilkan "Wajib update" (permintaan pemilik 30 Des 2026, versi lama banyak bug). */
 export const WAJIB = '1.1.7';
-export const CATATAN = 'Wajah baru untuk semua orang, dan Jelajah Kampung dengan peta asli.';
+export const CATATAN = 'Karier bebas sampai punya klub, kendaraan sendiri, dan penantang di tiap kecamatan.';
 /** Menggantikan pengumuman di panel yang judulnya masih menyebut versi lama. Dibaca juga pemain yang sudah update. */
 export const KABAR_RILIS = { judul: `Versi ${TEST} sudah rilis`,
-  teks: `Wajah semua pemain dan warga dibuat ulang. Jelajah Kampung sekarang memakai peta asli: cari kecamatanmu, unduh, lalu pulang ke sana. 30 kecamatan di Karawang sudah siap, daerah lain menyusul.\n\nVersi di bawah ${WAJIB} wajib update untuk main Online dan Ranked.` };
+  teks: `Karier sekarang bebas: jadi pemain, asisten, pelatih, sampai punya klub sendiri. Bisa beli sepeda dan motor, belanja di toko olahraga yang komplit, dan menantang tim futsal di tiap kecamatan.\n\nVersi di bawah ${WAJIB} wajib update untuk main Online dan Ranked.` };
 export const BERKAS_TEST = { windows: `${REPO}/download/v${TEST}/futsal-27-${TEST}-windows.zip`, test: `${REPO}/download/v${TEST}/futsal-27-${TEST}.apk` };
 export const versiDari = (alamat) => /\/releases\/tag\/v(\d+\.\d+\.\d+)$/.exec(alamat ?? '')?.[1] ?? '';
 

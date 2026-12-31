@@ -108,7 +108,7 @@ func _lapor() -> void:
 		print("  %-26s %6d %6.1f %6.1f %6.1f %6.1f" % [kk, a.size(), a[a.size() / 2], a[int(a.size() * 0.95)], a[int(a.size() * 0.99)], a[-1]])
 	kejadian.sort_custom(func(x, y) -> bool: return x[0] > y[0])
 	print("TERBURUK")
-	for k in kejadian.slice(0, 25):
+	for k in kejadian.slice(0, 400 if OS.has_environment("SEMUA") else 25):
 		print("  %5.1f %-11s %-22s peran%d t%.2f laju%.1f" % k)
 	print("SELIP telapak m/s: median p90")
 	for kk in selip:

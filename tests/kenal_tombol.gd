@@ -14,8 +14,12 @@ func _bingkai(n: int) -> void:
 		await get_tree().process_frame
 
 func _foto(n: String) -> void:
-	if OS.get_environment("FOTO") != "":
+	if OS.get_environment("FOTO") != "":      # hanya bingkai yang difoto yang digambar: jauh lebih cepat tanpa kartu grafis
+		RenderingServer.render_loop_enabled = true
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("FOTO") + "/" + n + ".png")
+		RenderingServer.render_loop_enabled = false
 
 ## Kamera laga diam; pemain ditaruh sehingga badannya di bawah tombol ini.
 func _taruh_di(p, tombol: String) -> void:
@@ -27,6 +31,7 @@ func _taruh_di(p, tombol: String) -> void:
 func _ready() -> void:
 	get_window().size = Vector2i(1600, 720)
 	seed(5)
+	RenderingServer.render_loop_enabled = OS.get_environment("FOTO") == ""
 	Settings.kenal_tombol = {}
 	Settings.nama_pemain = 0
 	Data.klub["catatan"]["main"] = 0

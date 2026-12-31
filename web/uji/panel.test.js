@@ -22,7 +22,7 @@ const minta = (cara, jalan, isi, { kue, asal = RUMAH, ip = `10.0.0.${++urut}`, j
 });
 const coba = (sandi, ip) => minta('POST', '/api/admin/masuk', { sandi }, { ip });
 const masukkan = async () => (await coba(SANDI)).headers.get('set-cookie').split(';')[0];
-const PINTU = [['GET', '/api/admin'], ['PUT', '/api/admin', {}], ['POST', '/api/admin/donatur', {}], ['GET', '/api/admin/donatur'], ['PUT', '/api/admin/kunci', {}], ['GET', '/api/admin/komentar'], ['POST', '/api/admin/komentar', {}], ['DELETE', '/api/admin/masuk']];
+const PINTU = [['GET', '/api/admin'], ['PUT', '/api/admin', {}], ['POST', '/api/admin/video', {}], ['POST', '/api/admin/donatur', {}], ['GET', '/api/admin/donatur'], ['PUT', '/api/admin/kunci', {}], ['GET', '/api/admin/komentar'], ['POST', '/api/admin/komentar', {}], ['DELETE', '/api/admin/masuk']];
 const DONASI = { version: '1', id: 'a1b2c3d4-0000-4000-8000-000000000001', type: 'donation', amount_raw: 25000, donator_name: 'Budi', donator_email: 'budi@example.com', created_at: '2027-01-02T03:04:05Z' };
 const cap = (d, k = 'kunci-saweria-uji') => createHmac('sha256', k).update(d.version + d.id + d.amount_raw + d.donator_name + d.donator_email).digest('hex');
 const kirim = (isi, tanda) => server.fetch(RUMAH + '/api/saweria', { method: 'POST', body: typeof isi === 'string' ? isi : JSON.stringify(isi), headers: tanda ? { 'Saweria-Callback-Signature': tanda } : {} });

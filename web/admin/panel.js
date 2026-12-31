@@ -17,6 +17,7 @@
     { id: 'pembuka', ikon: 'film-strip', nama: 'Pembuka', ke: '#atas' },
     { id: 'tempat', ikon: 'soccer-ball', nama: 'Empat lapangan', ke: '.tempat' },
     { id: 'test', ikon: 'desktop', nama: 'Versi resmi' },
+    { id: 'kreator', ikon: 'youtube', nama: 'Video kreator' },
     { id: 'penalti', ikon: 'game-controller', nama: 'Adu penalti' },
     { id: 'gocekan', ikon: 'person-simple-run', nama: 'Gocekan' },
     { id: 'mode', ikon: 'cards', nama: 'Yang bisa dimainkan' },
@@ -28,7 +29,7 @@
   ];
   const WARNA = [['c8102e', 'Merah'], ['1f5fd1', 'Biru'], ['f2b705', 'Kuning'], ['1fa34a', 'Hijau'], ['f4f4f4', 'Putih'], ['1b1b20', 'Hitam'], ['ff7a00', 'Jingga'], ['7b2fd0', 'Ungu'], ['0fb5c9', 'Toska'], ['e83e8c', 'Merah muda']];
   const SOSIAL = [{ ikon: 'tiktok', nama: 'TikTok' }, { ikon: 'instagram', nama: 'Instagram' }, { ikon: 'youtube', nama: 'YouTube' }, { ikon: 'github', nama: 'GitHub' }];
-  const KHUSUS = { janji: 'Kalimat pembuka', 'tombol-unduh': 'Tombol unduh', 'bekal-android': 'Android', 'bekal-ram': 'RAM', 'syarat-catatan': 'Catatan syarat HP', 'syarat-judul': 'Judul syarat HP', 'tombol-donasi': 'Tombol donasi', 'donasi-alasan': 'Alasan donasi', 'hitungan-kata': 'Kata setelah jumlah unduhan', 'unduh-android': 'Tombol unduh Android', 'unduh-pc': 'Tombol unduh PC', 'bekal-pc': 'Windows', pembuat: 'Pembuat' };
+  const KHUSUS = { janji: 'Kalimat pembuka', 'kreator-ajak': 'Ajakan untuk kreator', 'tombol-unduh': 'Tombol unduh', 'bekal-android': 'Android', 'bekal-ram': 'RAM', 'syarat-catatan': 'Catatan syarat HP', 'syarat-judul': 'Judul syarat HP', 'tombol-donasi': 'Tombol donasi', 'donasi-alasan': 'Alasan donasi', 'hitungan-kata': 'Kata setelah jumlah unduhan', 'unduh-android': 'Tombol unduh Android', 'unduh-pc': 'Tombol unduh PC', 'bekal-pc': 'Windows', pembuat: 'Pembuat' };
   const namaTeks = (k, asal) => KHUSUS[k] ?? (/^mode-(\w+)-isi$/.test(k) || /^langkah-\d-isi$/.test(k) ? 'Penjelasannya'
     : /^mode-/.test(k) ? `Mode ${asal}` : /^langkah-(\d)$/.test(k) ? `Langkah ${k.slice(-1)}` : /^tempat-/.test(k) ? `Lapangan ${k.slice(-1)}`
     : /-judul$/.test(k) ? 'Judul' : /-isi$/.test(k) ? 'Keterangan' : /-(minimal|lancar)$/.test(k) ? k.replace('ram', 'RAM').replace(/^\w/, (h) => h.toUpperCase()).replace('-', ' ') : k);
@@ -437,6 +438,10 @@
       }).join('');
       const lain = {
         pembuka: () => isian('unduh', 'Tautan unduh', 'inputmode="url" maxlength="300" placeholder="Kosong: rilis terbaru di GitHub" autocomplete="off"') + sakelar('hitungan', 'Tampilkan jumlah unduhan') + sakelar('pc', 'Tampilkan versi PC'),
+        kreator: () => `<ul class="video">${kini.kreator.map((v, i) => `<li data-id="${v.id}"><img src="https://i.ytimg.com/vi/${v.id}/default.jpg" alt="" width="96" height="54" loading="lazy" referrerpolicy="no-referrer"><span><b>${aman(v.judul)}</b><small>${aman(v.channel)}</small></span>
+            <span class="aksi">${i ? `<button type="button" class="alat" data-video="naik" aria-label="Naikkan ${aman(v.judul)}" title="Naikkan">${ikon('caret-down')}</button>` : ''}<button type="button" class="alat" data-video="hapus" aria-label="Hapus ${aman(v.judul)}" title="Hapus">${ikon('trash')}</button></span></li>`).join('')}</ul>
+          ${kini.kreator.length < 12 ? `<form id="video" class="kolom"><label for="f-video">Tautan video YouTube</label><div class="sebaris"><input id="f-video" inputmode="url" maxlength="300" placeholder="https://youtu.be/..." autocomplete="off" required><button class="alat" aria-label="Tambah video" title="Tambah video">${ikon('plus')}</button></div></form>` : ''}
+          <small>Video paling atas tampil di layar besar. Kalau daftarnya kosong, bagian ini tidak muncul di web.</small>`,
         penalti: () => pilih('penalti.lapangan', 'Lapangan awal', [['arena', 'Arena'], ['gor', 'GOR'], ['gang', 'Gang sore'], ['gang_malam', 'Gang malam']]) + pilih('penalti.kiper', 'Kiper awal', [[0, 'Mudah'], [1, 'Normal'], [2, 'Sulit']]),
         seragam: () => pilihWarna('seragam.kaus', 'Kaus awal') + pilihWarna('seragam.celana', 'Celana awal') + pilihWarna('seragam.aksen', 'Aksen awal') + pilih('seragam.motif', 'Motif awal', [[0, 'Polos'], [1, 'Garis'], [2, 'Selempang'], [9, 'Kilat']]),
         kaki: () => SOSIAL.map(({ ikon: k, nama: n }) => `<div class="kolom"><div class="berikon">${ikon(k)}<input data-isi="sosial.${k}" aria-label="${n}" inputmode="url" maxlength="300" placeholder="Kosong: disembunyikan" autocomplete="off" value="${aman(kini.sosial[k])}"></div>${salahDi('sosial.' + k)}</div>`).join(''),
@@ -577,6 +582,12 @@
       if (r.ok) { laporanHp = r; gambar(); kabar('Dihapus'); } else if (r.sebab !== 'masuk') kabar(r.pesan, true);
       return;
     }
+    if (b.dataset.video) {
+      const i = kini.kreator.findIndex((v) => v.id === b.closest('li').dataset.id), [v] = kini.kreator.splice(i, 1);
+      if (b.dataset.video === 'naik') kini.kreator.splice(i - 1, 0, v);
+      gambar();
+      return;
+    }
     if (b.dataset.keTab) { buka(b.dataset.keTab); $('nav [aria-current]')?.focus(); }
     if (b.dataset.asal) { const i = $(`[data-teks="${b.dataset.asal}"]`); i.value = teksAsal.find((t) => t.kunci === b.dataset.asal).asal; i.dispatchEvent(new Event('input', { bubbles: true })); i.focus(); }
     if (b.id === 'salin') { try { await navigator.clipboard.writeText(WEBHOOK); kabar('Tersalin'); } catch { $('#f-webhook').select(); } }
@@ -636,6 +647,15 @@
     }
     if (e.target.id === 'tambah') await urus({ aksi: 'tambah', nama: $('#t-nama').value, jumlah: Number($('#t-jumlah').value.replace(/\D/g, '')) }, 'Tercatat di papan', () => { tambah = { nama: '', jumlah: '' }; });
     if (e.target.id === 'balas') await urusKomentar({ aksi: 'balas', id: balas.id, isi: balas.isi }, balas.isi.trim() ? 'Balasannya tayang' : 'Balasannya dihapus');
+    if (e.target.id === 'video') {
+      const r = await panggil('/video', 'POST', { tautan: $('#f-video').value });
+      if (!r.ok) { if (r.sebab !== 'masuk') kabar(r.pesan, true); return; }
+      if (kini.kreator.some((v) => v.id === r.video.id)) { kabar('Video itu sudah ada di daftar.', true); return; }
+      kini.kreator.push(r.video);
+      gambar();
+      $('#f-video')?.focus();
+      kabar('Masuk daftar. Tekan Simpan supaya tayang.');
+    }
     if (e.target.id === 'kunci') {
       const r = await panggil('/kunci', 'PUT', { kunci: $('#f-kunci').value });
       if (!r.ok) { if (r.sebab !== 'masuk') kabar(r.pesan, true); return; }

@@ -110,7 +110,12 @@ Hasil di `docs/AUDIT-ANDROID.md`. Kelima perbaikannya disetujui pemilik ("Gasss"
 - [x] Cungkilan dari dekat (6 m) tidak lagi kena mistar: hambatan udara ikut dihitung di `match.gd`. Bug ini ada sejak 1.3.0 (`tests/stik`)
 - [x] Bayangan pemain sore hari satu bentuk utuh (`shaders/bayang_utuh.gdshader`), tanpa garis sambungan dan segitiga hitam, 0,17 jadi 0,11 ms di Jelajah
 
+- [ ] Sisa kecil: `tests/foto.tscn` (skrip foto, bukan tes) masih memanggil `start_match` cara lama dan tertahan di lorong pemain; hentakan kaki di `langkah` 25-36 derajat masih sama dengan 1.3.0
+
 ## Google Play (game pertama pemilik di Play Console)
+
+Uji di HP tiruan (31 Des 2026, `tools/play/pasang.sh`): Android 12, 14, dan 16 lulus sampai masuk lapangan. API 30 dan 33 tidak bisa dipakai karena HP tiruannya tidak menjalankan ARM dengan benar.
+AAB 1.3.1 ada di hasil workflow "Bangun Google Play" 52996730004. Menunggu `encryption_public_key.pem` dari pemilik untuk memasang kunci rilis yang lama.
 
 Panduan, isi formulir, dan teks halaman tokonya di `docs/PLAYSTORE.md`, gambarnya di `docs/foto/play/`. Dirakit `.github/workflows/play.yml` jadi AAB.
 Versi pertama tanpa iklan dan tanpa jualan. Konsep penghasilan sesudahnya di `docs/PENGHASILAN.md` (untuk dibahas, belum disetujui).

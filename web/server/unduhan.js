@@ -22,7 +22,7 @@ export const CATATAN = 'Karier bebas sampai punya klub, kendaraan sendiri, dan p
 /** Menggantikan pengumuman di panel yang judulnya masih menyebut versi lama. Dibaca juga pemain yang sudah update. */
 export const KABAR_RILIS = { judul: `Versi ${TEST} sudah rilis`,
   teks: `Karier sekarang bebas: jadi pemain, asisten, pelatih, sampai punya klub sendiri. Bisa beli sepeda dan motor, belanja di toko olahraga yang komplit, dan menantang tim futsal di tiap kecamatan.\n\nVersi di bawah ${WAJIB} wajib update untuk main Online dan Ranked.` };
-export const BERKAS_TEST = { windows: `${REPO}/download/v${TEST}/futsal-27-${TEST}-windows.zip`, test: `${REPO}/download/v${TEST}/futsal-27-${TEST}.apk` };
+export const BERKAS_TEST = { windows: `${REPO}/download/v${TEST}/futsal-27-${TEST}-windows.zip`, test: `${REPO}/download/v${TEST}/futsal-27-${TEST}.apk`, iphone: `${REPO}/download/v${TEST}/futsal-27-${TEST}-iphone.ipa` };
 export const versiDari = (alamat) => /\/releases\/tag\/v(\d+\.\d+\.\d+)$/.exec(alamat ?? '')?.[1] ?? '';
 
 /** Tipe HP, misalnya "SM-A155F". Peramban dalam aplikasi menulisnya di User-Agent, Chrome mengirimnya terpisah. */

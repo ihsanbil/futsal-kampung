@@ -15,13 +15,13 @@ const PUSAT_DATA = /amazon|aws|google (cloud|llc)|microsoft|digital ?ocean|ovh|h
 /** Nama berkas APK mengikuti alur rilis di .github/workflows/apk.yml. */
 export const alamatApk = (versi) => (/^\d+\.\d+\.\d+$/.test(versi ?? '') ? `${REPO}/download/v${versi}/futsal-27-${versi}.apk` : TERBARU);
 /** Versi resmi PC dan Android. Tautan cadangannya di index.html harus sama. */
-export const TEST = '1.3.0';
+export const TEST = '1.3.1';
 /** Versi yang SUDAH tayang di Google Play. Isi sesudah lolos tinjauan Google, bukan saat mengunggah. */
 export const PLAY = '';
-export const CATATAN = 'Karier bebas sampai punya klub, kendaraan sendiri, dan penantang di tiap kecamatan.';
+export const CATATAN = 'Lebih enteng di HP, tombol lebih besar, kiper lebih halus.';
 /** Menggantikan pengumuman di panel yang judulnya masih menyebut versi lama. Dibaca juga pemain yang sudah update. */
 export const KABAR_RILIS = { judul: `Versi ${TEST} sudah rilis`,
-  teks: `Karier sekarang bebas: jadi pemain, asisten, pelatih, sampai punya klub sendiri. Bisa beli sepeda dan motor, belanja di toko olahraga yang komplit, dan menantang tim futsal di tiap kecamatan.\n\n${WAJIB_TERBARU}` };
+  teks: `Lebih enteng di HP, tombol dan tulisan lebih besar, gerakan kiper lebih halus, dan tendangan cungkil sudah dibetulkan. Kalau masih lemot, tekan Kirim laporan di game.\n\n${WAJIB_TERBARU}` };
 export const BERKAS_TEST = { windows: `${REPO}/download/v${TEST}/futsal-27-${TEST}-windows.zip`, test: `${REPO}/download/v${TEST}/futsal-27-${TEST}.apk`, iphone: `${REPO}/download/v${TEST}/futsal-27-${TEST}-iphone.ipa` };
 export const versiDari = (alamat) => /\/releases\/tag\/v(\d+\.\d+\.\d+)$/.exec(alamat ?? '')?.[1] ?? '';
 

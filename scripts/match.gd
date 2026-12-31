@@ -2716,7 +2716,9 @@ func _lepas_tembak(p, power: float, tz: float, ai: bool, geledek: bool, bidik_ti
 		var luar := clampf(dist * 0.055, 0.3, 0.9) * signf(tz)
 		melengkung = Vector3(0, 0, -luar * redam / maxf(0.01, lama - (1.0 - exp(-lama * redam)) / redam))
 		dir = (dir * dist + Vector3(0, 0, luar)).normalized()
-	var vy := (tinggi - from.y + 4.9 * lama * lama) / maxf(0.05, (1.0 - exp(-lama * redam)) / redam)
+	# cungkilan melayang lama: hambatan udara ikut menahan jatuhnya, dan tanpa dihitung bolanya datang semeter terlalu tinggi
+	var jatuh := 9.8 * (lama - (1.0 - exp(-lama * redam)) / redam) / redam if cara == "cungkil" else 4.9 * lama * lama
+	var vy := (tinggi - from.y + jatuh) / maxf(0.05, (1.0 - exp(-lama * redam)) / redam)
 	vy = clampf(vy, -4.0 if salto else 0.2, 12.0)
 	muntah_t = muntah_t if muntah_tim == p.team else 0.0
 	_tembak_t = _t

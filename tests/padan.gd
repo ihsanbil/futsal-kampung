@@ -45,6 +45,7 @@ func _ready() -> void:
 				break
 		var f0: float = p.padan.f
 		p._physics_process(1.0 / 60.0)
+		p.padan._bingkai_cari = -1      # semua langkah ini jalan dalam satu bingkai mesin; di game tiap langkah punya bingkai sendiri
 		var us := Time.get_ticks_usec()
 		p.maju_fase(1.0 / 60.0)
 		lama += Time.get_ticks_usec() - us

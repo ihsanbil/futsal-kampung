@@ -6,7 +6,7 @@ Yang baru di 1.3.0:
 - Karier bebas. Jadi pemain, asisten, pelatih yang memerintah dari pinggir lapangan, sampai punya klub sendiri dengan sponsor, karcis, dan lapangan yang bisa dibangun.
 - Kendaraan sendiri. Beli sepeda atau motor di bengkel, cat, parkir di rumah, panggil dari mana saja, atau dipakai ngojek.
 - Kampung 27, peta awal baru buatan kami. Kecamatan asli tetap bisa diunduh, dan sekarang masing-masing membawa enam penantang futsal, misi, dan final kecamatan.
-- Toko olahraga komplit: 90 barang, 40 pasang sepatu, baju, topi, tas, dan bola. Semuanya bisa dicoba di badan dulu.
+- Toko olahraga komplit: 118 barang, termasuk 40 pasang sepatu, baju, topi, tas, dan bola. Semuanya bisa dicoba di badan dulu.
 - Warung, gerobak, lapak, dan pohon buah baru di kampung, karya chalidade.
 
 Diperbaiki di 1.3.0:

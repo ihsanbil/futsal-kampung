@@ -253,17 +253,11 @@ Lengkapnya di `docs/JELAJAH.md`, denahnya `docs/jelajah.jpg`. Disetujui pemilik 
 - [x] Karier bebas tahap 3: asisten dan pelatih, perintah dari pinggir lapangan (menunggu dicoba pemilik)
 - [x] Karier bebas tahap 4: punya klub, lapangannya berubah (menunggu dicoba pemilik)
 
-## Trailer baru (versi ringkas sudah tayang 25 Des 2026)
-- [x] Versi ringkas 26 detik di web: garis jadi asli lewat cincin, gang, GOR, arena, laptop, HP, web, logo. Disusun `tools/film/susun_ringkas.py` dari potongan trailer lama ditambah rekaman baru mode PC
-
-Versi penuh berikut ini belum dibuat:
-Mengganti `web/aset/cuplikan.mp4`. Mendatar, sekitar 60 detik, konsepnya sama dengan Video cerita di bawah.
-Alur: bola dilacak dari gang sore, gang malam, GOR, sampai arena (garis putih jadi asli lewat cincin) > "Ini bukan film. Ini game." kamera masuk ke sudut main dan HUD muncul, lalu mundur: ternyata layar laptop > gameplay PC > gameplay HP dengan tombol sentuh > web dan tombol Unduh PC > logo.
-- [x] `tools/film/joki.gd`: memainkan laga lewat tombol sungguhan (gocek, tembak, lari); `cari.tscn` mencari benih yang ada golnya
-- [x] Momen bagus: gang benih 2 bingkai 789-1099 dan benih 3 bingkai 1205-1426 (stepover+elastico+putar+panna); arena benih 32 bingkai 1186-1281 dan 33 bingkai 715-838 (fenomeno+raja+putar+gaucho)
-- [ ] `tools/film/rekam.tscn` (gambar + kedalaman): belum pernah selesai satu gambar pun, periksa dulu. Render Ultra di mesin tanpa kartu grafis 5-14 detik per gambar; matikan anisotropi dan MSAA untuk pratinjau
-- [ ] `susun.py`: garis dari kedalaman, cincin, kabur gerak, kotak pelacak, teks ketik, suara
-- [ ] Adegan laptop dan HP, rekaman web, pasang di web utama
+## Video cuplikan di web (1 menit, versi 1.3.0)
+- [x] Direkam dari game sungguhan: `tools/film/babak.tscn` (satu adegan sekali jalan, 30 gambar per detik), lalu disusun `tools/film/susun.py` tepat di ketukan musik menu
+- [x] Isinya: gol di gang sore, kiper di GOR, gol di arena, keliling kampung, naik motor, toko olahraga, cari kecamatan, jadi pelatih, lapangan klub berubah, main di PC dan HP, gang malam, lalu alamat web
+- [x] Adegan gol diambil dari rekaman tayangan ulang, jadi satu gol bisa dilihat dari beberapa sudut dan kameranya menghindari orang yang menghalangi
+- [ ] Versi satu gerakan drone tanpa putus (konsep pemilik) belum dibuat
 
 ## Video cerita (sesudah game beres)
 Konsep dari pemilik: satu gerak kamera drone tanpa putus; dunia kawat putih berubah jadi dunia asli lewat cincin yang melebar; tokoh diberi kotak dan nama; kalimat pendek; akhir yang mengejutkan. Ceritanya "Dari Gang ke Arena Nasional", dibuat dengan mesin game ini sendiri, tegak 1080 x 1920. Bahan ceritanya disimpan pemilik, bukan di repo ini.

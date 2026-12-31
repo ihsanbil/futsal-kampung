@@ -61,7 +61,7 @@ langsung 1.0 dan berisi layar-layar itu. Kalau gambarnya tidak ada di percakapan
 | Suara tendangan, operan, pantulan, tiang, jaring, sepatu, penonton, dan musik latar; volumenya diatur sendiri-sendiri | `scripts/suara.gd`, layar `scripts/layar/bunyi.gd`; dirakit `tools/bikin_suara.py` dan `tools/bikin_musik.py` dari rekaman CC0 (daftarnya di CREDITS) | selesai, tes `tests/suara`; belum didengar pemilik |
 | Dua komentator yang saling menyahut: nama pemain, gocekan, skor, waktu, arti gol, saran sesuai cara main | memilih kalimat: `scripts/pengamat.gd`; memutar: `scripts/komentar.gd`; naskah dan perekamnya `tools/komentar/` | selesai, tes `tests/komentar`; belum didengar pemilik |
 | Karier pemain: bikin satu orang, main hanya sebagai dia, minta bola, dinilai tiap laga, naik dari cadangan ke andalan, tawaran klub, musim, penghargaan, timnas, pensiun | aturan musimnya `scripts/legenda.gd`, laganya `scripts/satu_orang.gd` (dibuat bila cfg punya `satu`), layarnya `layar/legenda.gd` dan `legenda_baru.gd` | selesai, tes `tests/legenda`, difoto; belum dicoba pemilik |
-| Trailer 22 detik dari laga sungguhan, potongannya mengikuti ketukan musik | `web/aset/cuplikan.mp4`, sampulnya `cuplikan.jpg` | selesai, dikirim ke pemilik |
+| Video cuplikan 1 menit dari game sungguhan, potongannya mengikuti ketukan musik | `web/aset/cuplikan.mp4`, sampulnya `cuplikan.jpg` | selesai, dikirim ke pemilik |
 | Tayangan ulang: pemain yang tadinya di luar kamera terekam patah-patah; gerak lambat antarfoto kini melengkung mulus | `player.gd` (`_process`), `ulangan.gd` (`memotret`, `_pasang`) | dibetulkan, tes `tests/ulangan` |
 | Bawah nomor punggung kadang ikut tercetak di dada | `cetak.gd` (`BATAS`), `shaders/cetak.gdshaderinc` | dibetulkan, tes `tests/jauh` |
 | Web resmi FUTSAL 27, digambar sebagai lapangan semen kampung dari gamenya: trailer, empat lapangan, main penalti, 29 gocekan diperagakan, seragam, cara pasang | folder `web/`; lembar gocekan dan ubin semennya dari `tools/web/` | selesai, dicek di lebar 360 sampai 1920; proyek Vercel `futsal27`, tayang sendiri tiap `main` berubah |
@@ -257,8 +257,10 @@ tools/uji/mabar.sh 0      # selesai dulu, baru mabar.sh 1
 R=1920x864 tools/uji/menu.sh beranda vs susunan
 ```
 
-## Trailer baru di web (25 Des 2026)
-Versi ringkas 26 detik sudah tayang. Versi penuh satu gerakan drone: lihat "Trailer baru" di `docs/RENCANA.md`.
+## Video cuplikan di web (31 Des 2026)
+Satu menit, direkam dari versi 1.3.0. Rinciannya di "Video cuplikan di web" di `docs/RENCANA.md`.
+Cara membuat ulang: rekam tiap adegan dengan `tools/film/babak.tscn` (variabel `APA`, `N`, `KE`, ditulis di kepala `babak.gd`),
+lalu `python tools/film/susun.py FOLDER KELUAR.mp4`. Tanpa kartu grafis satu gambar butuh 0,1 sampai 0,4 detik.
 
 ### Gerakan pemain dirombak (30 Des, dirilis di 1.1.9)
 - [x] `siklus.gd`: jalan sampai sprint memakai putaran langkah utuh yang fase kakinya sama; tidak lagi menyambung potongan dari orang berbeda. Berlaku juga di laga.

@@ -29,7 +29,7 @@ while [ $((SECONDS - mulai)) -lt 360 ] && [ -n "$(hidup)" ]; do
   [ "$(warna a)" -gt 400 ] && { tampil=1; echo "PLAY gambar tampil sesudah $((SECONDS - mulai)) detik"; break; }
 done
 [ $tampil = 1 ] || echo "PLAY GAGAL layar tidak menampilkan game ($(warna a) warna)"
-sleep 20
+sleep 60      # layar pembuka masih memuat arena; ketukan yang datang terlalu cepat jatuh ke sana
 # seperti pemain baru: Main offline, buat tim, buat pemain, Belajar main (lapangan dan pemain 3D). Letaknya bagian dari lebar dan tinggi layar
 read -r L P <<< "$(adb shell wm size | tail -1 | tr -d '\r' | sed 's/.*: //; s/x/ /')"; [ "$L" -lt "$P" ] && { X=$P; Y=$L; } || { X=$L; Y=$P; }
 ketuk() { adb shell input tap $((X * $1 / 1000)) $((Y * $2 / 1000)); sleep ${3:-6}; }

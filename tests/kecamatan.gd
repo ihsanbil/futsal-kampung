@@ -136,5 +136,25 @@ func _ready() -> void:
 	j = Jelajah.new()
 	add_child(j)
 	_cek(Vector2(j.me.global_position.x, j.me.global_position.z).distance_to(j.rumahku()[1]) < 0.5, "berikutnya mulai dari depan Rumahku")
+	# game ditutup lalu dibuka lagi: semuanya dibaca ulang dari berkas
+	var rk: Array = j.rumahku()
+	j.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_cek(not JSON.stringify(Data.isi_simpan()).contains("rumahku"), "letak rumah tidak ikut simpanan yang dikirim ke server")
+	Data.simpan()
+	Data.jelajah = {}
+	Jelajah.Rumah.lupa()
+	Data.muat()
+	j = Jelajah.new()
+	add_child(j)
+	_cek(Daerah.aktif.kode == TUJUAN and j.rumahku() == rk, "sesudah game dibuka lagi masih di kecamatan dan rumah yang sama")
+	# simpanan 1.2.0 menaruh rumahnya di simpanan utama
+	Data.jelajah["rumahku"] = {TUJUAN: [1.0, 2.0, 3.0, 4.0, 1.0, 0.0], "ngawur": 5}
+	Data.simpan()
+	Jelajah.Rumah.atur(TUJUAN, [])
+	Jelajah.Rumah.lupa()
+	Data.muat()
+	_cek(Jelajah.Rumah.di(TUJUAN).size() == 6 and not Data.jelajah.has("rumahku"), "rumah dari 1.2.0 ikut dipindahkan")
 	print("SELESAI gagal=%d" % gagal)
 	get_tree().quit(int(gagal > 0))

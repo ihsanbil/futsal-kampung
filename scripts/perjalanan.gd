@@ -171,7 +171,15 @@ static func rapikan(d) -> Dictionary:
 			if typeof(n) in [TYPE_INT, TYPE_FLOAT] and int(n) >= 0 and int(n) < Cerita.KARTU.size() and not int(n) in ada:
 				ada.append(int(n))
 		o["kartu"] = ada
+	if _kode_sah(d.get("daerah")):
+		o["daerah"] = d["daerah"]
+	if d.get("tiba") in ["angkot", "bus", "kereta", "pesawat"]:
+		o["tiba"] = d["tiba"]
 	return o
+
+## Kode kecamatan: "32.15.16".
+static func _kode_sah(k) -> bool:
+	return k is String and k.length() == 8 and k[2] == "." and k[5] == "." and (k as String).replace(".", "").is_valid_int()
 
 ## Preman bab ini belum dikalahkan: jalan ke lapangan masih dihadang.
 static func dihadang() -> bool:

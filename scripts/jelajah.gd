@@ -13,6 +13,7 @@ const Kampung = preload("res://scripts/kampung.gd")
 const Desa = preload("res://scripts/desa.gd")
 const Denah = preload("res://scripts/denah.gd")
 const Daerah = preload("res://scripts/daerah.gd")
+const Rumah = preload("res://scripts/rumah.gd")
 const Hampar = preload("res://scripts/hampar.gd")
 const Bayang = preload("res://scripts/bayang.gd")
 const Lancar = preload("res://scripts/lancar.gd")
@@ -872,22 +873,20 @@ func sesudah_pindah() -> void:
 func rumahku() -> Array:
 	if Daerah.aktif == null:
 		return []
-	var s: Array = (Data.jelajah.get("rumahku", {}) as Dictionary).get(Daerah.aktif.kode, [])
+	var s: Array = Rumah.di(Daerah.aktif.kode)
 	if s.size() < 6:
 		return []
 	return [Vector2(s[0], s[1]), Vector2(s[2], s[3]), Vector2(s[4], s[5])]
 
 func pilih_rumahku(h: Array) -> void:
-	var semua_: Dictionary = Data.jelajah.get_or_add("rumahku", {})
 	if h.is_empty():
-		semua_.erase(Daerah.aktif.kode)
+		Rumah.atur(Daerah.aktif.kode, [])
 		hud.sentil("Rumahmu kembali di Gang 27")
 	else:
 		var d: Array = Daerah.aktif.depan(h)
-		semua_[Daerah.aktif.kode] = [h[0].x, h[0].y, d[0].x, d[0].y, d[1].x, d[1].y]
+		Rumah.atur(Daerah.aktif.kode, [h[0].x, h[0].y, d[0].x, d[0].y, d[1].x, d[1].y])
 		hud.sentil("Ini rumahmu sekarang. Main berikutnya mulai dari sini.")
 		Suara.main("koin", 0.7, 1.0)
-	Data.simpan()
 	_papan_rumahku()
 
 ## Papan nama keluarga di halaman rumah pilihan pemain.

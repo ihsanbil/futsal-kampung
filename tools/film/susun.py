@@ -47,7 +47,7 @@ class Potongan:
             s.ingat = {i: np.asarray(Image.open(s.f[i]).convert('RGB').resize((W, H), Image.LANCZOS))}
         return s.ingat[i]
 
-def judul(im, teks, t, sisa):
+def judul(im, teks, t, sisa, atas=0, gelap=150):
     """Tulisan besar di kiri bawah: naik sebentar, lalu diam."""
     if not teks: return im
     u = np.clip(t / .28, 0, 1); u = 1 - (1 - u) ** 3; a = u * np.clip(sisa / .18, 0, 1)
@@ -56,9 +56,12 @@ def judul(im, teks, t, sisa):
     y = 70 + int((1 - u) * 34)
     d.text((57, y + 4), teks, font=f, fill=(0, 0, 0, 150)); d.text((54, y), teks, font=f, fill=(255, 255, 255, 255))
     d.rectangle([56, y + 72, 56 + int(96 * u), y + 78], fill=KN + (255,))
-    g = np.zeros((190, W, 4), np.uint8); g[..., 3] = (np.linspace(0, 1, 190) ** 1.4 * 150 * a).astype(np.uint8)[:, None]
-    im.paste(Image.fromarray(g[..., :3]), (0, H - 190), Image.fromarray(g[..., 3]))
-    m = L.getchannel('A').point(lambda v: int(v * a)); im.paste(L.convert('RGB'), (0, H - 180), m)
+    g = np.zeros((190, W, 4), np.uint8); g[..., 3] = (np.linspace(0, 1, 190) ** 1.4 * gelap * a).astype(np.uint8)[:, None]
+    if gelap > 200: g[..., 3] = (np.clip(np.linspace(0, 2.6, 190), 0, 1) * gelap * a).astype(np.uint8)[:, None]      # layar berisi tulisan: alasnya hampir pekat
+    if atas: g = np.zeros((190, W, 4), np.uint8); g[..., 3] = (np.sin(np.linspace(0, np.pi, 190)) * 120 * a)[:, None] * np.clip(np.linspace(1.6, 0, W), 0, 1)
+    dasar = atas or H - 180
+    im.paste(Image.fromarray(g[..., :3]), (0, dasar - 10), Image.fromarray(g[..., 3]))
+    m = L.getchannel('A').point(lambda v: int(v * a)); im.paste(L.convert('RGB'), (0, dasar), m)
     return im
 
 def tanda(im, teks, t):
@@ -98,7 +101,7 @@ def ponsel(isi, z):
     im.paste(Image.fromarray(isi).resize((w, h), Image.LANCZOS), (x, y), m); return im
 
 tutup = [0]; sfx = []
-GOL_GANG, KIPER, MALAM = 133, 10, ((0, 22.5), (36, 23), (75, 24))      # gambar pertama tiap potongan di foldernya
+GOL_GANG, KIPER, GOL_PC, GOL_HP, MALAM = 133, 10, 3.42, 3.5, ((0, 22.5), (36, 23), (75, 24))      # gambar pertama tiap potongan di foldernya
 ff = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(F), '-i', '-', '-c:v', 'libx264', '-preset', 'slow' if SEMUA else 'veryfast', '-crf', '14', '-pix_fmt', 'yuv420p', KE + '.diam.mp4'], stdin=subprocess.PIPE)
 contoh = []
 def tulis(im):
@@ -111,7 +114,7 @@ def sampai(birama):      # banyak gambar dari sekarang sampai birama itu habis
 def jam(): return tutup[0] / F
 def biasa(x): return x.astype(np.float32) * vig
 
-def adegan(isi, akhir, teks='', dari=None, buka=20, tunda=0, bingkai=None):
+def adegan(isi, akhir, teks='', dari=None, buka=20, tunda=0, bingkai=None, atas=0, gelap=150):
     """isi: daftar (potongan, gambar pertama, laju, birama akhir). dari: 'garis' atau fungsi gambar lama untuk cincin."""
     n = sampai(akhir); mulai = jam(); lama = n / F; k = 0
     if dari == 'garis': tunda = 8
@@ -126,7 +129,7 @@ def adegan(isi, akhir, teks='', dari=None, buka=20, tunda=0, bingkai=None):
                     x = cincin(garis(asli) if dari == 'garis' else biasa(dari(k)), x, (k - tunda) / buka)
                     if mulai < .1 and k < 6: x = x * (k / 6)
             t = jam() - mulai; x = Image.fromarray(np.clip(x, 0, 255).astype(np.uint8))
-            tulis(tanda(x, teks, t) if bingkai else judul(x, teks, t - .15, lama - t)); k += 1
+            tulis(tanda(x, teks, t) if bingkai else judul(x, teks, t - .15, lama - t, atas, gelap)); k += 1
 
 def suara(nama, t, keras=1., mulai=0., lama=None):
     sfx.append((nama, t, keras, mulai, lama))
@@ -136,28 +139,28 @@ B = lambda n: n * BIRAMA
 
 # 1. dari gang
 adegan([(P['gang'], 0, 1, 2), (P['gang'], GOL_GANG, 1, 3)], 3, 'Berawal dari gang', dari='garis', buka=26)
-suara('komentar/mulai_2', .5); suara('komentar/gol_1', B(2) + 1.15); suara('suara/tendang_3', B(2) + .1, .5); suara('suara/sorak_2', B(2) + 1.1, .5, 0, 3)
+suara('komentar/rekan/sapa_gang_1', .35); suara('komentar/gila_1', B(2) + 1.3); suara('suara/tendang_3', B(2) + .55, .5); suara('suara/jaring_1', B(2) + 1.29, .6); suara('suara/sorak_2', B(2) + 1.3, .5, 0, 3)
 # 2. GOR
-adegan([(P['gor'], KIPER, 1, 4)], 4, 'Naik ke GOR'); suara('komentar/tepis_2', B(3) + .75); suara('suara/tepis_2', B(3) + .8, .7)
+adegan([(P['gor'], KIPER, 1, 4)], 4, 'Naik ke GOR'); suara('komentar/tepis_2', B(3) + 1.0); suara('suara/tepis_2', B(3) + .95, .7)
 # 3. arena
 adegan([(P['arena'], 0, 1, 5), (P['arena'], 67, 1, 6)], 6, 'Sampai arena nasional')
-suara('komentar/gila_1', B(4) + .5); suara('komentar/gol_3', B(5) + 1.1); suara('suara/sorak_4', B(5) + 1.05, .6, 0, 4)
+suara('komentar/kecele_2', B(4) + 1.1); suara('komentar/gol_1', B(5) + 1.35); suara('suara/jaring_2', B(5) + 1.29, .6); suara('suara/sorak_4', B(5) + 1.3, .6, 0, 4)
 # 4. kampung
 adegan([(P['kampung'], 0, 1, 8)], 8, 'Kampungnya bebas dijelajahi', dari='garis'); suara('suara/latar_1', B(6), .8, 3, 4.4); suara('suara/ayam_1', B(6) + 1.2, .25)
 adegan([(P['motor'], 0, 1, 10)], 10, 'Naik motor sendiri'); suara('suara/mesin_motor_1', B(8), .35, 0, 4.4); suara('suara/klakson_1', B(8) + 2.2, .3)
 adegan([(P['toko'], 0, 1, 12)], 12, 'Toko olahraga komplit')
 for i in range(8): suara('suara/klik_%d' % (i % 2 + 1), B(10 + i / 4) + .02, .5)
 # 5. karier
-adegan([(P['cari'], 0, 1, 13), (P['peta'], 0, 1, 14)], 14, 'Tantang tiap kecamatan')
-adegan([(P['pelatih'], 0, 1, 16)], 16, 'Jadi pelatih'); suara('suara/peluit_1', B(14) + .05, .35)
-adegan([(P['klub1'], 0, 1, 18)], 18, 'Bangun klub sendiri', dari=P['klub0'], buka=24, tunda=52); suara('suara/tepuk_1', B(16) + 2, .5, 0, 2.5)
+adegan([(P['cari'], 0, 1, 13), (P['peta'], 0, 1, 14)], 14, 'Tantang tiap kecamatan', gelap=250)
+adegan([(P['pelatih'], 0, 1, 16)], 16, 'Jadi pelatih', atas=78); suara('suara/peluit_1', B(14) + .05, .35); suara('komentar/rekan/saran_ganti_1', B(14) + 1.2)
+adegan([(P['klub1'], 0, 1, 18)], 18, 'Bangun klub sendiri', dari=P['klub0'], buka=24, tunda=52); suara('suara/tepuk_1', B(16) + 2, .5, 0, 2.5); suara('komentar/rekan/ramai_1', B(16) + 2.2)
 # 6. PC dan HP
 turun = lambda awal, lama: (lambda t: 1 - np.clip((t - awal) / lama, 0, 1))
 z = turun(.55, .7)
 adegan([(P['pc'], 0, 1, 20)], 20, 'Main di PC, bisa pakai stik', bingkai=lambda f, t: laptop(f, z(t))); sfx.append(('sapu', B(18) + .55))
-adegan([(P['hp'], 0, 1, 22)], 22, 'Main di HP, cukup jempol', bingkai=lambda f, t: ponsel(f, z(t))); sfx.append(('sapu', B(20) + .55)); suara('suara/sorak_3', B(20) + 3.1, .5, 0, 3)
+adegan([(P['hp'], 0, 1, 22)], 22, 'Main di HP, cukup jempol', bingkai=lambda f, t: ponsel(f, z(t))); sfx.append(('sapu', B(20) + .55)); suara('suara/sorak_3', B(20) + GOL_HP, .5, 0, 3); suara('komentar/gol_3', B(20) + GOL_HP + .1); suara('komentar/rekan/gol_gocek_1', B(18) + GOL_PC + .15); suara('suara/sorak_1', B(18) + GOL_PC, .45, 0, 2.5)
 # 7. gang malam
-adegan([(P['malam'], a, 1, b) for a, b in MALAM], 24, 'Main sampai malam'); suara('komentar/gol_geledek_1', B(23) + 1.0); suara('suara/sorak_5', B(23) + .95, .6, 0, 4)
+adegan([(P['malam'], a, 1, b) for a, b in MALAM], 24, 'Main sampai malam'); suara('komentar/gol_4', B(23) + 1.35); suara('suara/jaring_3', B(23) + 1.29, .6); suara('suara/sorak_5', B(23) + 1.3, .6, 0, 4)
 # 8. penutup
 akhir_l = biasa(P['malam'](len(P['malam']) - 1)); n = sampai(27); mulai = jam(); sfx.append(('sapu', mulai + .05))
 logo = Image.open(R + 'assets/menu/logo.png').convert('RGBA')
@@ -199,7 +202,11 @@ bicara *= 1.5
 p = np.abs(bicara).max(1); p = nd.maximum_filter1d(p, int(.18 * sr)); p = nd.uniform_filter1d(p, int(.12 * sr)); tekan = 1 - .62 * np.clip(p / .12, 0, 1)
 x = musik * .85 * tekan[:, None] + efek * .8 + bicara; x[-int(.6 * sr):] *= np.linspace(1, 0, int(.6 * sr))[:, None]
 x = np.tanh(x * 1.05) * .93; wavfile.write(KE + '.wav', sr, (x * 32767).astype(np.int16))
-subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', KE + '.diam.mp4', '-i', KE + '.wav', '-c:v', 'libx264', '-preset', 'slow', '-b:v', '1900k', '-maxrate', '3200k', '-bufsize', '6400k', '-pix_fmt', 'yuv420p', '-g', '60', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', KE], check=True)
+for putaran in (1, 2):      # dua putaran supaya adegan ramai dapat jatah lebih; hasilnya di bawah batas 25 MB per berkas Cloudflare
+    c = ['ffmpeg', '-v', 'error', '-y', '-i', KE + '.diam.mp4', '-i', KE + '.wav', '-c:v', 'libx264', '-preset', 'slow', '-b:v', '2600k', '-maxrate', '5000k', '-bufsize', '9000k', '-aq-mode', '3', '-pix_fmt', 'yuv420p', '-g', '90', '-pass', str(putaran), '-passlogfile', KE + '.catat']
+    subprocess.run(c + (['-an', '-f', 'null', '-'] if putaran == 1 else ['-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', KE]), check=True)
 L = Image.new('RGB', (2000, 225 * ((len(contoh) - 1) // 5 + 1)))
 for i, g in enumerate(contoh): L.paste(g, (i % 5 * 400, i // 5 * 225))
 L.save(KE + '.jpg', quality=86)
+if len([a for a in sys.argv[3:] if not a.startswith('--')]):
+    Image.fromarray(np.clip(biasa(P['gang'](30)), 0, 255).astype(np.uint8)).save(sys.argv[3], quality=84)

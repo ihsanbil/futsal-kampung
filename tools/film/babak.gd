@@ -297,33 +297,6 @@ func _gol() -> void:
 		await maju(2)
 		await rekam(n, jalan)
 
-## Berapa lama satu gambar dengan beberapa pilihan penghalus.
-func _ukur() -> void:
-	_buat_laga({"auto": true})
-	sudut = func(_dt: float) -> void:
-		m.hud.visible = false
-		cam.fov = 40.0
-		cam.global_position = m.ball.global_position + Vector3(2.1, 1.0, 3.6)
-		cam.look_at(m.ball.global_position + Vector3(0, 0.9, 0))
-	await maju(300)
-	var v := get_viewport()
-	var bayang: DirectionalLight3D = m.find_children("*", "DirectionalLight3D", true, false)[0]
-	for a in [["asli"], ["aniso0"], ["msaa2", "aniso0"], ["msaa0", "aniso0"], ["msaa0", "aniso0", "bayang"], ["msaa2", "aniso2"]]:
-		if "aniso0" in a: v.anisotropic_filtering_level = Viewport.ANISOTROPY_DISABLED
-		if "aniso2" in a: v.anisotropic_filtering_level = Viewport.ANISOTROPY_2X
-		if "msaa2" in a: v.msaa_3d = Viewport.MSAA_2X
-		if "msaa0" in a: v.msaa_3d = Viewport.MSAA_DISABLED
-		bayang.shadow_enabled = not "bayang" in a
-		RenderingServer.render_loop_enabled = true
-		await RenderingServer.frame_post_draw
-		await RenderingServer.frame_post_draw
-		var t := Time.get_ticks_msec()
-		for i in 2:
-			await RenderingServer.frame_post_draw
-		print("UJI ", a, " ms ", (Time.get_ticks_msec() - t) / 2, " skala ", v.scaling_3d_scale, " msaa ", v.msaa_3d, " aniso ", v.anisotropic_filtering_level)
-		get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [env("KE"), "_".join(a)], 0.95)
-		RenderingServer.render_loop_enabled = false
-
 func _main() -> void:
 	_buat_laga({"babak_detik": 180.0})
 	var joki = Joki.new(m)

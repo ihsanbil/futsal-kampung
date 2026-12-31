@@ -1,5 +1,5 @@
 // Server web Futsal 27 di Cloudflare. Berkas halaman dikirim langsung oleh Cloudflare; yang lewat sini hanya /api/.
-import { ambilKunci, saring } from './atur.js';
+import { ambilKunci, banding, saring } from './atur.js';
 import { catatan, rapikan, sah } from './donasi.js';
 import { balasan, periksa } from './komentar.js';
 import { periksaLaporan } from './laporan.js';
@@ -8,7 +8,7 @@ import { asalSama, bacaTerbatas, dariSini, isi, jaga, jawab, keluar, masuk } fro
 import { golongan } from './galat.js';
 import { kendaliGame } from './game.js';
 import { pemain } from './pemain.js';
-import { alamatApk, BERKAS_TEST, kueBaru, kueDari, layak, sidikKue, TERBARU, tipe, tulisKue, versiDari } from './unduhan.js';
+import { alamatApk, BERKAS_TEST, kueBaru, kueDari, layak, sidikKue, TERBARU, TEST, tipe, tulisKue, versiDari } from './unduhan.js';
 export { Gudang } from './gudang.js';
 
 /** Dipanggil Saweria setiap ada donasi. */
@@ -101,7 +101,9 @@ async function unduh(req, env, gudang) {
   try {
     if (!test) {
       const tujuan = await gudang.tujuan();
-      kepala.set('Location', tujuan.tautan || alamatApk(await versiTerbaru(gudang, tujuan)));
+      const versi = tujuan.tautan ? '' : await versiTerbaru(gudang, tujuan);
+      // simpanan bisa tertinggal 10 menit, padahal versi lama sudah terkunci dari Online begitu web ini tayang
+      kepala.set('Location', tujuan.tautan || alamatApk(versi && banding(versi, TEST) < 0 ? TEST : versi));
     }
     if (layak(req.headers, req.cf, new URL(req.url).host)) {
       const token = kueDari(req.headers) || kueBaru();

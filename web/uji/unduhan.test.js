@@ -105,6 +105,8 @@ test('tujuannya: tautan dari panel, versi terbaru, atau halaman rilis', async ()
   await gudang.simpanAtur(BAWAAN);
   await gudang.simpanVersi('', Date.now());
   assert.equal((await unduh('10.5.0.2')).headers.get('location'), TERBARU);
+  await gudang.simpanVersi('1.0.2', Date.now());                                   // baru rilis, simpanannya masih versi lama
+  assert.equal((await unduh('10.5.0.3')).headers.get('location'), BERKAS_TEST.test);
   await gudang.simpanVersi('9.8.7', Date.now());
   assert.equal(versiDari('https://github.com/ihsanbil/futsal-kampung/releases/tag/v1.0.2'), '1.0.2');
   for (const s of [null, '', 'https://github.com/login', 'https://github.com/a/b/releases/tag/v1.0.2/../x']) assert.equal(versiDari(s), '');

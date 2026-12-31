@@ -143,6 +143,7 @@ var _lintas_awal := Vector3.ZERO
 var _lintas_ke := Vector3.ZERO
 var siap := false         # sedang mengayun kaki, bola belum lepas
 var arah_tendang := Vector3.ZERO
+var waspada := false      # laga sedang jalan: saat berdiri pun lutut menekuk dan badan siap bergerak, bukan tegak seperti patung (match.gd)
 var tunggu := false       # sudah di posisi, jangan bergeser untuk selisih kecil
 var arah_ai := Vector3.ZERO
 var pikir_t := 0.0        # giliran berpikir komputer, beda tiap pemain
@@ -1101,7 +1102,7 @@ func maju_fase(dt: float) -> void:
 		padan.sambung(siklus.fase)
 	if siklus.penuh():
 		pass      # rekaman bebas tidak terlihat: tidak perlu dicari
-	elif padan.langkah(dt, vb, niat, yaw, _yaw_rate, _hadap_ada and tegang > 0.45, rotation.y) and lembut != null:
+	elif padan.langkah(dt, vb, niat, yaw, _yaw_rate, _hadap_ada and tegang > 0.45 or waspada and flat_speed() < 0.9 and game.ball.holder != self, rotation.y) and lembut != null:
 		lembut.picu(11.0)
 		if Suara.dalam_gedung and flat_speed() > 3.4 and dekat_bola():
 			Suara.main("decit", randf_range(0.4, 1.0), randf_range(0.9, 1.12), global_position)
@@ -1182,7 +1183,8 @@ func _update_anim(dt: float) -> void:
 	lembut.laju_badan = s
 	# lengan dan berat badan tetap hidup saat berhenti: penuh kalau membawa bola atau menjaga, setengah kalau hanya menunggu
 	var bebas := role != 0 and not wasit and not keluar and lapis_lengan == "" and lembut_boleh()
-	lembut.siaga = (1.0 - smoothstep(1.2, 3.2, s)) * (1.0 if game.ball.holder == self or _tegang_w > 0.4 else 0.55) if bebas else 0.0
+	lembut.siaga = (1.0 - smoothstep(1.2, 3.2, s)) * (1.0 if game.ball.holder == self or _tegang_w > 0.4 or waspada else 0.55) if bebas else 0.0
+	lembut.kuda = 1.0 - smoothstep(0.7, 2.0, s) if bebas and waspada and game.ball.holder != self else 0.0
 	lembut.laju_dunia = velocity
 	lembut.ajek = siklus.w
 	lembut.belok = _yaw_rate

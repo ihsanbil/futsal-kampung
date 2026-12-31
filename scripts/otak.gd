@@ -19,6 +19,7 @@ var _janji := {}                   # pemain -> [titik, terakhir dipakai, laju ge
 var _sabar := {}                   # pemain -> berapa lama bola sudah terbuka di depannya
 
 var _gilir_t := 0.0                # kapan kawan berikutnya diminta bergerak saat bola ditahan lama
+var _geser := {}                   # pemain -> [sisa detik, geseran, lari, terakhir dipakai]: lihat menunggu
 var _berdiri := {}                 # pemain -> berapa lama ia sudah berdiri
 
 const RUANG_BOLA := 3.2                   # meter
@@ -411,10 +412,10 @@ func pemain(p, berpikir: bool, urut: int) -> void:
 			bola_mati(p)
 		return
 	if m.state == "kickoff":
-		m.go_to(p, m.tempat_kickoff(p), 0.6)
+		menunggu(p, m.tempat_kickoff(p), 0.6)
 		return
 	if m.state == "setpiece":
-		m.go_to(p, _jauhi_kawan(p, m.tempat_mati(p)), 0.85)
+		menunggu(p, _jauhi_kawan(p, m.tempat_mati(p)), 0.85)
 		return
 	if ball.holder == p:
 		if not p.siap:
@@ -445,6 +446,49 @@ func pemain(p, berpikir: bool, urut: int) -> void:
 		lari = true
 	tuju = _menetap(p, _beri_ruang(p, tuju), m.get_physics_process_delta_time())
 	m.go_to(p, _jauhi_kawan(p, tuju), 0.95 if lari else 0.78, lari)
+
+## Menunggu bola mati bukan mematung: sesudah sampai di tempatnya tiap pemain bergeser satu dua langkah di waktunya sendiri,
+## dan kawan yang akan dioper sesekali lari pendek membuka diri.
+func menunggu(p, tuju: Vector3, cepat: float, lari := false) -> void:
+	var g = _geser.get(p)
+	if g == null or m._t - float(g[3]) > 0.4:
+		g = [m.rng.randf_range(0.1, 0.8), Vector3.ZERO, false, m._t]
+		_geser[p] = g
+	g[3] = m._t
+	var pagar: bool = m._jenis_mati == "bebas" and m.state != "kickoff" and p.team != m.setpiece_taker.team and p.role in [1, 4]      # pagar betis tetap rapat
+	if pagar or m.flat_dist(p.global_position, tuju) > 2.6 and g[1] == Vector3.ZERO:
+		m.go_to(p, tuju, cepat, lari)
+		return
+	g[0] -= m.get_physics_process_delta_time()
+	if g[0] <= 0.0:
+		var serang: bool = m.setpiece_taker != null and p.team == m.setpiece_taker.team
+		var baru := Vector3.ZERO
+		if g[1] == Vector3.ZERO or m.rng.randf() < 0.35:
+			g[2] = serang and m.state != "kickoff" and m.rng.randf() < 0.4
+			baru = Vector3.RIGHT.rotated(Vector3.UP, m.rng.randf() * TAU) * (m.rng.randf_range(1.8, 2.6) if g[2] else m.rng.randf_range(0.7, 1.15))
+			if not _boleh_geser(p, tuju + baru, serang):
+				baru = Vector3.ZERO
+		else:
+			g[2] = false
+		g[1] = baru
+		g[0] = m.rng.randf_range(0.7, 1.5)
+		if m.flat_dist(p.global_position, tuju + baru) > 0.35:
+			p.tunggu = false
+	m.go_to(p, tuju + g[1], 0.95 if g[2] else 0.55)
+
+func _boleh_geser(p, q: Vector3, serang: bool) -> bool:
+	if absf(q.x) > m.HX - 0.6 or absf(q.z) > m.HZ - 0.4:
+		return false
+	if m.state == "kickoff":
+		return q.x * m.attack_sign(p.team) < -0.5 and (serang or Vector2(q.x, q.z).length() > 3.4)
+	if m.flat_dist(q, m._tujuan_mati) < (2.2 if serang else 4.3):
+		return false
+	if m._jenis_mati in ["penalti", "sepuluh"] and (m._tujuan_mati.x - q.x) * m.attack_sign(m.setpiece_taker.team) < 0.8:
+		return false
+	for k in m.players:
+		if k != p and m.flat_dist(k.global_position, q) < 0.9:
+			return false
+	return true
 
 ## Rencana pemain tanpa bola tidak melompat-lompat. Titik tujuannya bergeser secepat orang berlari, dan perubahan kecil
 ## diabaikan; tanpa ini pembagian tugas yang berganti beberapa kali per detik membuat pemain mondar-mandir di tempat.

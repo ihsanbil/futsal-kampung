@@ -73,6 +73,8 @@ var _t := randf() * 9.0
 ## Berdiri atau berjalan pelan: berat badan berpindah dari kaki ke kaki, bahu ikut, lengan setengah tertekuk siap
 ## menjaga badan. Tanpa ini pemain yang berhenti membawa bola mematung dengan lengan lurus menggantung.
 var siaga := 0.0                # 0 sedang berlari atau beraksi, 1 siap penuh di tempat
+var kuda := 0.0                 # pemain laga yang menunggu: panggul turun, dada condong, berat badan berpindah lebih lebar
+var _kuda := 0.0
 var _siaga := 0.0
 var _siaga_v := 0.0
 var _th := randf() * 20.0
@@ -302,7 +304,9 @@ func _rendahkan(sk: Skeleton3D, dt: float) -> void:
 	if giring > 0.0 and colek.size() == 2:
 		tuju = Vector3(0.05 * (float(colek[1][0]) - float(colek[0][0])), -0.055 if merunduk else -0.02, 0.0) * giring
 	tuju.y -= 0.30 * jongkok
-	tuju += Vector3(0.026 * _ayun(0.62), -0.016 - 0.010 * _ayun(1.24), 0.0) * _siaga
+	_kuda = move_toward(_kuda, kuda, dt * 2.2)
+	var kd := smoothstep(0.0, 1.0, _kuda)
+	tuju += Vector3((0.026 + 0.024 * kd) * _ayun(0.62), -0.016 - 0.052 * kd - (0.010 + 0.010 * kd) * _ayun(1.24), 0.0) * _siaga
 	var w := 9.0
 	var x := _badan - tuju
 	var g := (_badan_v + x * w) * dt
@@ -321,7 +325,7 @@ func _rendahkan(sk: Skeleton3D, dt: float) -> void:
 	pg.origin += _badan
 	sk.set_bone_global_pose(_id[0], pg)
 	var sp := sk.get_bone_global_pose(_id[1])
-	sp.basis = Basis(Vector3.RIGHT, -_badan.y * 1.6 + 0.45 * jongkok) * Basis(Vector3.BACK, _badan.x * 1.7) * sp.basis
+	sp.basis = Basis(Vector3.RIGHT, -_badan.y * 1.6 + 0.45 * jongkok + 0.05 * kd * _siaga) * Basis(Vector3.BACK, _badan.x * 1.7) * sp.basis
 	sk.set_bone_global_pose(_id[1], sp)
 
 ## Titik yang dituju ujung kaki dan putaran telapaknya untuk tiap cara menyentuh bola. luar: arah ke sisi luar kaki.

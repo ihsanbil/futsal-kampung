@@ -1332,7 +1332,7 @@ func _goal(team: int) -> void:
 		p.sprinting = false
 		p.siap = false
 		if p.team != team:
-			var lama := rng.randf_range(2.4, 3.2)
+			var lama := rng.randf_range(1.3, 3.0)
 			var laju := rng.randf_range(0.85, 1.15)
 			if p.stun > 0.2:
 				p.aksi_nanti = ["kecewa", lama, laju]      # masih rebah: bangun dulu, baru menunduk
@@ -1526,6 +1526,29 @@ func _rayakan() -> void:
 				_langkah_rayakan(p, hadap)
 			elif p.action_t <= 0.0:
 				p.aksi("sorak", 3.0)
+	_murung(1 - c.team)
+
+## Tim yang kebobolan: sesudah menunduk mereka berjalan pelan ke setengah lapangannya sendiri, dan seorang di antaranya menyemangati kawan.
+func _murung(t: int) -> void:
+	for p in team_players[t]:
+		if p.action_t > 0.0 or p.stun > 0.0 or p.slide_t > 0.0 or not p.aksi_nanti.is_empty():
+			p.move_dir = Vector3.ZERO
+			continue
+		if p.role == 0:
+			p.move_dir = Vector3.ZERO
+			p.aksi("tepuk_sarung" if rng.randf() < 0.5 else "atur_kawan")
+			continue
+		var tuju: Vector2 = tempat_mulai(t, p.role)
+		var d: Vector3 = Vector3(tuju.x * attack_sign(t), 0, tuju.y) - p.global_position
+		d.y = 0
+		if p.role == 1 and state_t > 2.6 and state_t < 2.7:
+			p.aksi("atur_kawan")
+		elif d.length() > 0.6:
+			p.sprinting = false
+			p.move_dir = p.move_dir.lerp(d.normalized() * [0.0, 0.30, 0.25, 0.33, 0.27][p.role], 0.12)
+		else:
+			p.move_dir = Vector3.ZERO
+			p.face_toward(ball.global_position)
 
 var _rayakan_t := -1.0       # kapan gerakan utama dimulai; negatif: belum
 var _rayakan_akhir := 0.0
@@ -1607,7 +1630,7 @@ func _ambil_bola_mati() -> void:
 	for o in players:
 		if o == p or o.role == 0:
 			continue
-		go_to(o, tempat_mati(o), 0.9, _jenis_mati in ["bebas", "penalti", "sepuluh"])
+		otak.menunggu(o, tempat_mati(o), 0.9, _jenis_mati in ["bebas", "penalti", "sepuluh"])
 	# bola yang keluar digantikan bola dari pinggir setelah sesaat. Tendangan gawang juga: dulu kiper
 	# diberi bola yang masih tergeletak di belakang jaring, dan begitu main lagi itu terhitung gol.
 	if state_t > 0.55 and flat_dist(ball.global_position, _tujuan_mati) > 0.1:
@@ -3628,6 +3651,9 @@ func _watch_kick() -> void:
 # ------------------------------------------------------------------ putaran utama
 func _physics_process(dt: float) -> void:
 	_t += dt
+	var jalan_: bool = state in ["play", "ambil", "setpiece", "kickoff"] and mode == "laga"
+	for p in players:
+		p.waspada = jalan_ and p.role != 0 and p != celebrate_p
 	if jar == "tamu":
 		_tamu_langkah(dt)
 		return

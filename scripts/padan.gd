@@ -14,6 +14,7 @@ const BESAR := 4                           # kotak per kotak besar
 const BEDA_JENIS := 1.2                   # kuda-kuda dipilih saat bertahan, badan tegap saat menyerang
 const BEDA_FASE := 9.0                    # pindah ke langkah dengan kaki tumpu yang sama; beda jauh membuat kaki berpapasan di udara
 const BEDA_LEBAR := 16.0                   # kaki terbuka melebihi langkah wajar, atau dua-duanya lepas dari lantai, hanya dipilih kalau tidak ada yang lain
+const RAPAT := 9.0                         # kuda-kuda di tempat: kaki lebih rapat dari selebar bahu dihindari
 const LAYANG := 3.0                        # satu sentimeter melayang seburuk tiga sentimeter kelewat lebar
 const LAJU_REKAM := 4.9                    # di atas ini gerak diputar lebih cepat
 
@@ -29,6 +30,7 @@ static var _c4 := PackedVector4Array()
 static var _jenis := PackedByteArray()     # tiap potongan: 1 = kuda-kuda bertahan
 static var _klip_ke := PackedInt32Array()
 static var _lebar := PackedFloat32Array()    # tiap bingkai: kelebihan bukaan kaki dan tinggi melayangnya sepertiga detik ke depan, meter
+static var _rapat := PackedFloat32Array()    # tiap bingkai: jarak samping kedua kaki kurang atau lebih dari kuda-kuda yang wajar, meter
 static var _akhir := PackedInt32Array()    # tiap bingkai: bingkai terakhir yang masih boleh diputar dari sini
 static var _santai := PackedInt32Array()   # pasangan awal dan akhir rekaman orang berdiri tenang
 static var _kb0 := PackedVector4Array()    # batas bawah dan atas ciri 0 dan 1 tiap kotak
@@ -65,6 +67,7 @@ static func siapkan(a: Animation) -> void:
 	var letak: PackedVector4Array = c[3]
 	var tinggi_: PackedVector4Array = c[4]
 	_lebar.resize(letak.size())
+	_rapat.resize(letak.size())
 	for i in letak.size():
 		var lebih := 0.0
 		var layang := 0.0
@@ -74,6 +77,8 @@ static func siapkan(a: Animation) -> void:
 			var lj := Vector2(_laju[j].x, _laju[j].y).length()
 			lebih = maxf(lebih, Vector2(k3.x - k3.z, k3.y - k3.w).length() - 0.70 - 0.09 * lj)
 			layang += maxf(0.0, minf(tinggi_[j].z, tinggi_[j].w) - lerpf(0.052, 0.10, smoothstep(2.2, 4.6, lj)))
+		var buka := absf(letak[i].x - letak[i].z)
+		_rapat[i] = maxf(0.0, 0.38 - buka) + maxf(0.0, buka - 0.62)
 		_lebar[i] = lebih + LAYANG * layang / float(akhir - i)
 	var isi := []
 	for k in 5:
@@ -259,6 +264,8 @@ func _cari(v: Vector2, niat: Vector2, yaw: float, putar: float, paksa: bool, sia
 	var q1: Vector4 = Vector4(v.x / r, v.y / r, h[1].z, h[2].z) * BOBOT[1]
 	var q2: Vector4 = Vector4(h[0].x, h[0].y, h[0].z, clampf(putar / r, -4.0, 4.0) * 0.1) * BOBOT[2]
 	var ini := int(f)
+	var diam := v.length() < 0.25 and niat.length() < 0.25
+	var rapat := RAPAT if diam and siaga == 1 else 0.0
 	var q3 := _c3[ini]
 	var q4 := _c4[ini]
 	var kaki := 0.0 if segar else 1.0
@@ -266,7 +273,7 @@ func _cari(v: Vector2, niat: Vector2, yaw: float, putar: float, paksa: bool, sia
 	var hasil := -1
 	if not segar and not paksa and _c0[ini].x < 800.0:
 		# tetap di potongan sekarang kecuali yang lain jelas lebih cocok
-		terbaik = ((_c0[ini] - q0).length_squared() + (_c1[ini] - q1).length_squared() + (_c2[ini] - q2).length_squared()) * 0.6 - 0.2 + (BEDA_JENIS if _jenis[_klip_ke[ini]] != siaga else 0.0) + _lebar[ini] * BEDA_LEBAR
+		terbaik = ((_c0[ini] - q0).length_squared() + (_c1[ini] - q1).length_squared() + (_c2[ini] - q2).length_squared()) * 0.6 - 0.2 + (BEDA_JENIS if _jenis[_klip_ke[ini]] != siaga else 0.0) + _lebar[ini] * BEDA_LEBAR + _rapat[ini] * rapat
 	var fase_ini := _fase[ini]
 	var bobot_fase := 0.0 if segar else BEDA_FASE * smoothstep(0.8, 2.0, v.length())
 	if _fase_tuju >= 0.0:
@@ -274,7 +281,6 @@ func _cari(v: Vector2, niat: Vector2, yaw: float, putar: float, paksa: bool, sia
 		bobot_fase = BEDA_FASE * 2.0
 		_fase_tuju = -1.0
 	var n := _c0.size()
-	var diam := v.length() < 0.25 and niat.length() < 0.25
 	if diam and (paksa or _selera.is_empty()):
 		_selera.resize(_jenis.size())
 		for k in _selera.size():
@@ -302,7 +308,7 @@ func _cari(v: Vector2, niat: Vector2, yaw: float, putar: float, paksa: bool, sia
 				var kl := _klip_ke[i]
 				if _jenis[kl] != siaga:
 					c += BEDA_JENIS
-				c += _lebar[i] * BEDA_LEBAR
+				c += _lebar[i] * BEDA_LEBAR + _rapat[i] * rapat
 				if diam:
 					c += _selera[kl]
 				if c < terbaik:

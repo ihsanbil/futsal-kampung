@@ -5,6 +5,7 @@ const Jelajah = preload("res://scripts/jelajah.gd")
 const Hidup = preload("res://scripts/hidup.gd")
 const Legenda = preload("res://scripts/legenda.gd")
 const Perjalanan = preload("res://scripts/perjalanan.gd")
+const Melatih = preload("res://scripts/melatih.gd")
 const Motor = preload("res://scripts/motor.gd")
 var gagal := 0
 var j
@@ -41,6 +42,7 @@ func _ready() -> void:
 	_nomor()
 	await _baru({"nama": 5})
 	await _pelatih()
+	await _melatih()
 	await _toko()
 	await _panggil()
 	await _ngojek()
@@ -95,6 +97,63 @@ func _pelatih() -> void:
 	s = j.cari("Pelatih Surya")
 	_cek(j.flat_dist(j.me.global_position, s.global_position) < 4.0 and s.bicara != "", "pulang laga: pelatih menyambut")
 	_cek(Perjalanan.kabar.is_empty(), "sambutannya sekali saja")
+
+func _isi(p: String) -> bool:
+	return j.pilihan.any(func(x: Array) -> bool: return x[1] == p)
+
+func _melatih() -> void:
+	# lewat Pak RT: tiga klub gang, lalu berangkat
+	await _baru({"nama": 12})
+	var rt = j.cari("Pak RT Broto")
+	_cek(rt != null and not j.hud._penting(rt), "Pak RT ada, belum ada urusan melatih")
+	j.pindah(Vector2(rt.global_position.x, rt.global_position.z) + Vector2(0, -1.6), Vector2(0, 1))
+	await _tunggu(func() -> bool: return j.sasaran() == rt, 1.0)
+	j.bicara_dengan(rt)
+	_cek(_isi("latih_tanya"), "Pak RT menawarkan jadi pelatih")
+	j.pilih("latih_tanya")
+	_cek(j.pilihan.size() == 4 and String(j.pilihan[0][1]).begins_with("latih_gabung1"), "tiga klub Liga Gang mencari pelatih")
+	j.pilih(j.pilihan[1][1])
+	_cek(Melatih.ada() and not Melatih.asisten() and _isi("latih_main"), "jadi pelatih %s" % Melatih.timku()["nama"])
+	var ke := [""]
+	j.keluar.connect(func(t: String) -> void: ke[0] = t)
+	j.pilih("latih_main")
+	await _tunggu(func() -> bool: return ke[0] != "", 3.0)
+	_cek(ke[0] == "melatih", "berangkat melatih")
+	# pulang: Pak RT menyambut, pemain yang duduk terus mau bicara
+	var isi: Dictionary = Data.jelajah
+	for w in 3:
+		Perjalanan.kabar = {"melatih": Melatih.catat({"skor": [2, 1]}, {0: 1.0, 1: 1.0, 2: 1.0, 3: 1.0, 4: 1.0}, -1, 0)}
+	await _baru(isi)
+	rt = j.cari("Pak RT Broto")
+	_cek(j.flat_dist(j.me.global_position, rt.global_position) < 4.0 and rt.bicara != "", "pulang melatih: Pak RT menyambut")
+	_cek(j.hud._penting(rt), "Pak RT menandai laga berikutnya")
+	var orang: Array = j.orang.filter(func(x) -> bool: return x.has_meta("kecewa"))
+	_cek(orang.size() == 1 and j.flat_dist(orang[0].global_position, rt.global_position) < 6.0, "pemain yang kecewa menunggu di dekat balai")
+	if orang.size() == 1:
+		var i := int(orang[0].get_meta("kecewa"))
+		var h := Melatih.hati(i)
+		j.selesai_bicara()
+		j.bicara_dengan(orang[0])
+		_cek(_isi("latih_janji") and _isi("latih_bukti") and _isi("latih_tim"), "tiga cara menjawabnya")
+		j.pilih("latih_janji")
+		_cek(Melatih.hati(i) > h + 15.0 and Melatih.mau_bicara() != i, "dijanjikan main: hatinya naik")
+		j.selesai_bicara()
+	# asisten lewat Pelatih Surya
+	j.bicara_dengan(rt)
+	j.pilih("latih_tanya")
+	j.pilih("latih_stop")
+	j.pilih("latih_yakin")
+	_cek(not Melatih.ada(), "berhenti melatih")
+	j.selesai_bicara()
+	var s = j.cari("Pelatih Surya")
+	j.bicara_dengan(s)
+	_cek(_isi("latih_tanya"), "Pelatih Surya butuh asisten")
+	j.pilih("latih_tanya")
+	j.pilih("latih_asisten")
+	_cek(Melatih.asisten() and int(Melatih.d()["klub"]) == Melatih.SURYA, "jadi asisten Pelatih Surya")
+	j.selesai_bicara()
+	Data.jelajah.erase("melatih")
+	await _baru({"nama": 5})
 
 func _toko() -> void:
 	Data.legenda = {}

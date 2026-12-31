@@ -229,13 +229,17 @@ func _ready() -> void:
 	if not Perjalanan.kabar.is_empty():      # baru pulang dari GOR atau arena
 		_kabar = Perjalanan.kabar
 		Perjalanan.kabar = {}
-		var p = cari(KarierKampung.PELATIH if _kabar.has("liga") else (tantangan.isi["tim"][int(_kabar["kapten"])]["kapten"] if _kabar.has("kapten") else "Bang Ujang"))
-		var di: Vector3 = p.global_position + (p.arah_rumah * 2.0 if _kabar.has("liga") or _kabar.has("kapten") else Vector3(-2.2, 0, -1.4))
+		var latih: bool = _kabar.has("melatih")
+		var p = cari(KarierKampung.PELATIH if _kabar.has("liga") or latih and KarierKampung.Melatih.asisten() else KarierKampung.PAK_RT if latih else (tantangan.isi["tim"][int(_kabar["kapten"])]["kapten"] if _kabar.has("kapten") else "Bang Ujang"))
+		var di: Vector3 = p.global_position + (p.arah_rumah * 2.0 if latih or _kabar.has("liga") or _kabar.has("kapten") else Vector3(-2.2, 0, -1.4))
 		var ke: Vector3 = ((p.global_position - di) * Vector3(1, 0, 1)).normalized()
 		me.taruh(di, ke)
 		arahkan_kamera(ke.rotated(Vector3.UP, 0.12))
 		_kamera(100.0)
-		if _kabar.has("liga"):
+		if latih:
+			sesudah_pindah()
+			karier.sambut_melatih(p, _kabar["melatih"])
+		elif _kabar.has("liga"):
 			karier.sambut(p, _kabar["liga"])
 		elif _kabar.has("kapten"):
 			sesudah_pindah()
@@ -536,6 +540,9 @@ func _isi_warga() -> void:
 	daftar.append({"nama": KarierKampung.PELATIH, "jenis": "tetangga", "di": Vector3(-53.4, 0, 8.7), "arah": Vector3(-0.25, 0, -1), "benih": 27,
 			"baju": {"baju": Color("17365f"), "aksen": Color("f2c230"), "motif": 4, "celana": Color("15171c"), "badan": 1, "rambut": 2, "tua": true},
 			"sapaan": ["%s! Sini sebentar." % nm, "Sudah latihan hari ini?"], "obrolan": ["Disiplin dulu, baru bakat."]})
+	var kecewa := KarierKampung.pemain_kecewa()
+	if not kecewa.is_empty():
+		daftar.append(kecewa)
 	daftar.append_array(Ramai.orang(nm, daftar.size()))
 	daftar.append_array(tantangan.orang(nm))
 	for o in daftar:
@@ -558,6 +565,8 @@ func _isi_warga() -> void:
 		_nama[p.nama] = p
 		if o.has("kapten"):
 			p.set_meta("kapten", o["kapten"])
+		if o.has("kecewa"):
+			p.set_meta("kecewa", o["kecewa"])
 		if o.has("cat"):
 			p.set_meta("cat", o["cat"])
 		p.taruh(p.rumah, p.arah_rumah)
@@ -1120,6 +1129,8 @@ func bicara_dengan(p) -> void:
 		tantangan.ucap_kapten(p)
 	elif p.nama == KarierKampung.PELATIH:
 		karier.bicara_pelatih()
+	elif p.has_meta("kecewa") and misi == null:
+		karier.bicara_kecewa(p)
 	elif p.jenis == "preman" and Perjalanan.dihadang():
 		_ucap(["Bayar dulu kalau mau lewat!", "Ini gang kami. Putar balik!", "Berani juga kau ke sini.", "Kali ini kami tidak main-main."][mini(Perjalanan.bab(), 3)],
 			[["Lawan", "ribut"], ["Mundur", "mundur"]])
@@ -1140,6 +1151,8 @@ func _pilihan_biasa(p) -> Array:
 				o.append(["Kerja: %s" % String(Cerita.KERJA[k][0]).to_lower(), "kerja_" + k])
 	if KarierKampung.PENJUAL.has(p.nama) and misi == null:
 		o.push_front(KarierKampung.PENJUAL[p.nama])
+	if p.nama == KarierKampung.PAK_RT and misi == null:
+		o.push_front(["Tim yang kulatih" if KarierKampung.rt_menunggu() else "Jadi pelatih", "latih_tanya"])
 	if p.nama == "Bang Togar" and misi == null and not karier.ojek.jalan():
 		o.append(["Kerja: ngojek", "ojek_mulai"])
 	if p.nama == "Bang Togar" and int(Data.jelajah.get("angkot", 0)) > 0 and not (misi != null and misi.genting()):

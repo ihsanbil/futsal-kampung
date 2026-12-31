@@ -62,7 +62,7 @@ func titik_power(t: int) -> Vector3:
 
 ## Tim ini dipegang komputer, bukan orang di HP ini atau teman mabar.
 func _tim_ai(t: int) -> bool:
-	return m.auto or (t != m.timku and t != m.tim2)
+	return m.auto or (t != m.timku and t != m.tim2) or t == 0 and m.pinggir != null and m.pinggir.asisten
 
 ## AI memakai powerplay seperti tim futsal sungguhan: saat tertinggal,
 ## atau akhir babak kedua belum unggul. Tidak saat sudah unggul, tidak

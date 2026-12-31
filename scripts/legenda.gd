@@ -383,10 +383,13 @@ static func _majukan(rng: RandomNumberGenerator) -> void:
 				return
 
 static func klasemen() -> Array:
+	return klasemen_dari(_laga_fase("liga"))
+
+static func klasemen_dari(laga: Array) -> Array:
 	var out := []
 	for i in 8:
 		out.append({"i": i, "main": 0, "menang": 0, "seri": 0, "kalah": 0, "gm": 0, "gk": 0, "poin": 0})
-	for l in _laga_fase("liga"):
+	for l in laga:
 		if l["skor"] == null:
 			continue
 		for s in 2:

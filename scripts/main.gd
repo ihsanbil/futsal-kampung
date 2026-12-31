@@ -25,6 +25,8 @@ const IconButton = preload("res://scripts/icon_button.gd")
 const Logo = preload("res://scripts/logo.gd")
 const UI = preload("res://scripts/ui.gd")
 const Taktik = preload("res://scripts/taktik.gd")
+const Melatih = preload("res://scripts/melatih.gd")
+const Latihan = preload("res://scripts/latihan.gd")
 const PapanTaktik = preload("res://scripts/papan_taktik.gd")
 
 const PERAN := ["Kiper", "Fixo", "Ala kiri", "Ala kanan", "Pivo"]
@@ -35,7 +37,7 @@ const LATAR := preload("res://assets/menu/latar.jpg")
 const Panggung = preload("res://scripts/panggung.gd")
 const Skuad = preload("res://scripts/skuad.gd")
 const LAYAR := {"awal": preload("res://scripts/layar/awal.gd"), "jalan": preload("res://scripts/layar/jalan.gd"), "beranda": preload("res://scripts/layar/beranda.gd"), "vs": preload("res://scripts/layar/vs.gd"), "susunan": preload("res://scripts/layar/susunan.gd"),
-	"karier": preload("res://scripts/layar/turnamen.gd"), "latihan": preload("res://scripts/layar/latihan.gd"), "transfer": preload("res://scripts/layar/transfer.gd"), "toko": preload("res://scripts/layar/toko.gd"), "mabar": preload("res://scripts/layar/mabar.gd"), "ranked": preload("res://scripts/layar/ranked.gd"), "akun": preload("res://scripts/layar/akun.gd"), "lemari": preload("res://scripts/layar/lemari.gd"), "legenda": preload("res://scripts/layar/legenda.gd"), "legenda_baru": preload("res://scripts/layar/legenda_baru.gd"), "tim": preload("res://scripts/layar/tim.gd"), "orang": preload("res://scripts/layar/orang.gd"),
+	"karier": preload("res://scripts/layar/turnamen.gd"), "latihan": preload("res://scripts/layar/latihan.gd"), "transfer": preload("res://scripts/layar/transfer.gd"), "toko": preload("res://scripts/layar/toko.gd"), "mabar": preload("res://scripts/layar/mabar.gd"), "ranked": preload("res://scripts/layar/ranked.gd"), "akun": preload("res://scripts/layar/akun.gd"), "lemari": preload("res://scripts/layar/lemari.gd"), "legenda": preload("res://scripts/layar/legenda.gd"), "legenda_baru": preload("res://scripts/layar/legenda_baru.gd"), "melatih": preload("res://scripts/layar/melatih.gd"), "tim": preload("res://scripts/layar/tim.gd"), "orang": preload("res://scripts/layar/orang.gd"),
 	"atur": preload("res://scripts/layar/atur.gd"), "kontrol": preload("res://scripts/layar/kontrol.gd"),
 	"stik": preload("res://scripts/layar/stik.gd"), "kenal": preload("res://scripts/layar/kenal.gd"), "grafis": preload("res://scripts/layar/grafis.gd"), "bunyi": preload("res://scripts/layar/bunyi.gd"), "bantuan": preload("res://scripts/layar/bantuan.gd"), "pusat": preload("res://scripts/layar/pusat.gd"), "akses": preload("res://scripts/layar/akses.gd"), "mulai": preload("res://scripts/layar/mulai.gd")}
 const TAB_ATUR := ["Permainan", "Tombol", "Stik", "Grafis", "Suara", "Bantuan", "Aksesibilitas"]
@@ -501,6 +503,9 @@ func batal_antre() -> void:
 				Online.keluar_antre_ranked()
 
 func show_screen(n: String) -> void:
+	if n == "jelajah":
+		buka_jelajah()
+		return
 	if mode == "online" and not Online.sudah_masuk() and n not in ["akun", "awal"]:
 		_akun["kembali"] = "awal"
 		if String(_akun.get("langkah", "masuk")) == "profil":
@@ -840,6 +845,81 @@ func _hasil_legenda(res: Dictionary) -> Dictionary:
 	koin += int(naik.get("bonus", 0))      # bonus akhir musim sudah ditambahkan legenda.gd, ini hanya untuk papan hasil
 	Data.simpan()
 	return {"judul": _judul(res), "baris": [""], "koin": koin, "xp": xp, "legenda": naik}
+
+# ------------------------------------------------------------------ pelatih dan asisten
+func buka_melatih(ke := "beranda") -> void:
+	LAYAR["melatih"].ke = ke
+	show_screen("melatih")
+
+## Laga dari pinggir lapangan. kembali: layar sesudahnya, "melatih" atau "jelajah" kalau berangkatnya dari kampung.
+func main_melatih(kembali := "melatih") -> void:
+	if not Melatih.ada() or Melatih.berikut().is_empty():
+		return
+	if Melatih.asisten() and not Melatih.sudah_latihan():      # pelatih kepala yang memilih latihannya
+		Melatih.latih(["lari", "tembak", "rebut", "kiper", "santai"][Melatih.pekan() % 5])
+	var me := Data.tim_laga(Melatih.timku())
+	var asli := Melatih.lawan_berikut()
+	var opp := Data.tim_laga(asli)
+	if _beda_warna(me["jersey"], opp["jersey"]) < 0.55:
+		opp = _siapkan_lawan(me, Data.tim_laga(Data.berseragam(asli, 1)))
+	var aku := _aku_kampung()
+	start_match({"mode": "laga", "tim": [me, opp], "lapangan": Melatih.lapangan(), "karier": true, "judul": "%s, pekan %d" % [Melatih.nama_liga(), Melatih.pekan()], "hasil_cb": _hasil_melatih, "kembali": "melatih" if kembali != "jelajah" else kembali,
+		"pinggir": {"peran": Melatih.peran(), "percaya": float(Melatih.d()["percaya"]), "segar": float(Melatih.d()["segar"]), "tahu": Melatih.tahu_lawan(), "tampil": aku.get("tampil", {}), "wajah": int(aku.get("wajah", 27)),
+			"baju": {"Jersey": Color("1c2430"), "Aksen": me["jersey"], "Motif": 5, "Celana": Color("15181d"), "Kaos kaki": Color("15181d")}}})
+
+## Orang yang sama dengan yang berjalan di kampung.
+func _aku_kampung() -> Dictionary:
+	return Legenda.aku() if Legenda.ada() else (Data.tim["pemain"][4] as Dictionary)
+
+func _hasil_melatih(res: Dictionary) -> Dictionary:
+	var h: Dictionary = res["melatih"]
+	var s: Array = res["skor"]
+	var menang: bool = s[0] > s[1]
+	var naik := Melatih.catat(res, h["main"], int(h["terbaik"]), int(h["jitu"]))
+	var xp := Data.tambah_xp(roundi(Jenjang.xp_laga(menang, s, res["stats"], float(_match.teams[1].get("kekuatan", 0.3)), 0) * 0.5))
+	var koin := int(naik["gaji"]) + int(naik.get("bonus", 0))
+	Data.koin += koin
+	if String(_last_cfg.get("kembali", "")) == "jelajah":
+		Perjalanan.kabar = {"melatih": naik}
+	Data.simpan()
+	return {"judul": _judul(res), "baris": [""], "koin": koin, "xp": xp, "melatih": naik}
+
+## Latihan pendek yang dipimpin asisten: ketiga pemainnya sendiri yang mengerjakannya.
+func dril_melatih(jenis: String, siapa: Array) -> void:
+	var t := Melatih.timku()
+	var p: Array = t["pemain"]
+	for i in siapa.size():
+		var di := -1
+		for k in p.size():
+			if int(p[k]["i"]) == int(siapa[i]):
+				di = k
+		var x: Dictionary = p[4 - i]
+		p[4 - i] = p[di]
+		p[di] = x
+	var gk := _siapkan_lawan(Data.tim_laga(t), Data.tim_laga(Melatih.lawan_berikut()))
+	gk["kekuatan"] = 0.35
+	start_match({"mode": jenis, "tim": [Data.tim_laga(t), gk], "lapangan": "gor", "kembali": "melatih", "hasil_cb": func(res: Dictionary) -> Dictionary:
+		var h: String = Latihan.huruf(jenis, Latihan.poin(int(res["skor_latihan"]), 0))
+		var b := clampi(Latihan.HURUF.find(h) + 1, 0, 3)
+		Melatih.dril(siapa, jenis, b)
+		Data.simpan()
+		return {"judul": "Selesai", "koin": 0, "huruf": h, "poin": Latihan.poin(int(res["skor_latihan"]), 0), "baris": ["Ketiganya naik %d" % b if b > 0 else "Belum ada yang naik. Pekan depan coba lagi"]}})
+
+## Mengintai lawan pekan ini: menonton mereka main sebentar, lalu menebak gayanya.
+func intai_melatih() -> void:
+	var lw := Data.tim_laga(Melatih.lawan_berikut())
+	var lain := (int(Melatih.d()["klub"]) + 1) % 8
+	while Melatih.tim(int(Melatih.d()["tingkat"]), lain)["id"] == Melatih.lawan_berikut()["id"]:
+		lain = (lain + 1) % 8
+	var b := _siapkan_lawan(lw, Data.tim_laga(Melatih.tim(int(Melatih.d()["tingkat"]), lain)))
+	var cfg := {"mode": "laga", "auto": true, "langsung": true, "tonton": true, "babak_detik": 300.0, "tim": [lw, b], "lapangan": Melatih.lapangan(), "kembali": "melatih"}
+	start_match(cfg)
+	_match.hud.show_msg("PERHATIKAN %s" % String(lw["nama"]).to_upper(), Color("ffd23a"), 2.4)
+	var ini = _match
+	get_tree().create_timer(38.0, false).timeout.connect(func() -> void:
+		if is_instance_valid(ini) and _match == ini and _last_cfg == cfg:
+			LAYAR["melatih"].menebak = true
+			_on_keluar("lanjut"))
 
 # ------------------------------------------------------------------ tanding cepat
 # ------------------------------------------------------------------ layar VS
@@ -1427,6 +1507,12 @@ func _on_keluar(tujuan: String) -> void:
 		return
 	if tujuan == "liga":      # diajak pelatih di kampung
 		main_legenda("jelajah")
+		return
+	if tujuan == "melatih":      # dari Pak RT atau Pelatih Surya di kampung
+		main_melatih("jelajah")
+		return
+	if tujuan == "melatih_layar":
+		buka_melatih("jelajah")
 		return
 	if tujuan == "liga_layar":
 		buka_legenda()

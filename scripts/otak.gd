@@ -721,6 +721,8 @@ func pembawa(p) -> void:
 		ambang += 0.04
 	if m.geledek_siap(t):
 		ambang -= 0.12
+	if m.pinggir != null and t == 0:
+		ambang += m.pinggir.ambang()
 	# mengoper
 	var best = null
 	var jenis := "biasa"

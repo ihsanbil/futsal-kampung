@@ -249,7 +249,7 @@ Lengkapnya di `docs/JELAJAH.md`, denahnya `docs/jelajah.jpg`. Disetujui pemilik 
 - [x] Toko olahraga komplit (menunggu dicoba pemilik): 11 jenis, 118 barang, dan 10 bentuk sepatu yang benar-benar beda (40 pasang). Dibeli di menu Toko atau di Toko Olahraga Bintang di Jelajah, dicoba langsung di badan, dan baju bisa dijadikan seragam tim
 - [x] Gerobak, warung, lapak, sumur, toren, dan pohon buah karya chalidade di Jelajah (kreditnya di `CREDITS.md`)
 - [x] Pemain tidak mematung saat bola mati, dan tim yang kebobolan berjalan pulang ke tempatnya
-- [ ] Karier bebas tahap 3: asisten dan pelatih, perintah dari pinggir lapangan
+- [x] Karier bebas tahap 3: asisten dan pelatih, perintah dari pinggir lapangan (menunggu dicoba pemilik)
 - [ ] Karier bebas tahap 4: punya klub
 
 ## Trailer baru (versi ringkas sudah tayang 25 Des 2026)

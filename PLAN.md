@@ -269,10 +269,11 @@ Versi ringkas 26 detik sudah tayang. Versi penuh satu gerakan drone: lihat "Trai
 - [x] Tayangan ulang direkam 60 kali per detik.
 - [x] Lengan tidak meloncat lagi saat berhenti lari (`siklus.gd`, laju dihaluskan sampai klipnya hilang).
 
-### Bebas jadi apa saja (ide pemilik, 30 Des; tahap 1 dan 2 jadi 31 Des, belum dirilis)
+### Bebas jadi apa saja (ide pemilik, 30 Des; tahap 1 sampai 3 jadi 31 Des, belum dirilis)
 Satu dompet dan angka Nama untuk semua peran. Rencana, keputusan pemilik, dan daftar berkasnya: `docs/KARIER-BEBAS.md`.
 - [x] Tahap 1: Nama dan gaji (`hidup.gd`), laga liga berangkat dari kampung lewat Pelatih Surya (`karier_kampung.gd`).
 - [x] Tahap 2: beli, coba, cat, jual, dan panggil sepeda serta motor (`etalase.gd`, `ramai.gd`), dealer Melati Motor, ngojek (`ojek.gd`), kendaraan terlihat pemain online. Tes `tests/karier_kampung`.
+- [x] Tahap 3: pelatih dan asisten (`melatih.gd`, `pinggir.gd`, `papan_pinggir.gd`, `layar/melatih.gd`): teriak, ganti pemain sambil jalan, time-out, latihan pekanan, hati pemain, intai lawan, dipecat atau naik tingkat
 - [ ] Tahap 3: asisten dan pelatih, perintah dari pinggir lapangan.
 - [ ] Tahap 4: pemilik klub.
 
@@ -285,6 +286,7 @@ Satu dompet dan angka Nama untuk semua peran. Rencana, keputusan pemilik, dan da
 - [x] Garis cokelat di cakrawala: gambar langit disambung halus ke tanah (`tools/langit_kaki.py`).
 - [x] Permintaan pemilik 31 Des: peta awal buatan sendiri (Kampung 27, `tools/daerah/rancang.py`), kecamatan asli jadi tambahan yang membawa enam penantang futsal, misi, dan final kecamatan (`tantangan.gd`, `cerita_daerah.gd`, `docs/DAERAH.md`).
 - [x] Laporan pemilik 31 Des: rumah menghalangi jalan (`tools/daerah/minggir.py`, paket baru sudah di web), jalan tidak sesuai peta (petanya sekarang utara di atas), dan tombol TURUN.
+- [x] Bola di kiper sendiri: kawan menyebar mencari ruang, tidak lagi berkerumun di depannya (`otak.gd` `_keluar_dari_kiper`)
 
 ### Aset NVIDIA SimReady (usul pemilik, 30 Des, dirilis di 1.1.9)
 - [x] Lisensi CC BY 4.0, boleh dipakai asal disebut (`CREDITS.md`, `assets/LISENSI-SimReady.txt`). Ukuran aslinya sekitar 107 GB, 3.285 barang; 95 yang cocok dipilih.

@@ -415,7 +415,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventScreenTouch:
 		var e: InputEventScreenTouch = event
-		if pakai_ketik() and e.device == InputEvent.DEVICE_ID_EMULATION and not (e.pressed and (pause_rect().grow(10).has_point(e.position) or kamera_rect().grow(10).has_point(e.position) or (game != null and game.state in ["ulang", "kartu"]))):
+		if pakai_ketik() and e.device == InputEvent.DEVICE_ID_EMULATION and (game == null or game.pinggir == null) and not (e.pressed and (pause_rect().grow(10).has_point(e.position) or kamera_rect().grow(10).has_point(e.position) or (game != null and game.state in ["ulang", "kartu"]))):
 			return      # klik tetikus bukan jempol
 		if e.pressed:
 			if pause_rect().grow(10).has_point(e.position):
@@ -432,7 +432,10 @@ func _input(event: InputEvent) -> void:
 				_lewati()
 				get_viewport().set_input_as_handled()
 				return
-			var n := tombol_di(e.position)
+			var melatih: bool = game != null and game.pinggir != null
+			if melatih and game.pinggir.papan.sentuh(e.position):
+				return
+			var n := tombol_di(e.position) if not melatih else ""
 			if n == "gocek":
 				_mulai_gocek(e.index, e.position)
 				return
@@ -575,7 +578,7 @@ func _lapis(isi: Callable) -> Control:
 	return l
 
 func _main() -> bool:
-	return not game.state in ["goal", "end", "ulang", "kartu"] and not menata
+	return not game.state in ["goal", "end", "ulang", "kartu", "timeout"] and not menata
 
 func _perbarui_lapis(dt: float) -> void:
 	if game == null:
@@ -589,7 +592,7 @@ func _perbarui_lapis(dt: float) -> void:
 			if _main() and not pakai_pad() and not pakai_ketik():
 				_stik(kk * besar("stik")))
 		_tombol_l = _lapis(func(kk: float) -> void:
-			if _main():
+			if _main() and game.pinggir == null:
 				_tombol(kk)
 				if game.kiperku_dijajal() and game.state != "play":
 					_petunjuk_kiper(kk)

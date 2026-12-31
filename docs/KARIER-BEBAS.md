@@ -1,5 +1,5 @@
 # Bebas jadi apa saja
-Ide pemilik 30 Des 2026: bisa beli kendaraan, dan pemain bebas memilih hidupnya: pemain, asisten pelatih, pelatih, punya klub. Makin tinggi kariernya, makin banyak yang kebeli. **Status 31 Des 2026: tahap 1 dan 2 jadi di cabang kerja, menunggu dicoba pemilik. Berikutnya tahap 3.**
+Ide pemilik 30 Des 2026: bisa beli kendaraan, dan pemain bebas memilih hidupnya: pemain, asisten pelatih, pelatih, punya klub. Makin tinggi kariernya, makin banyak yang kebeli. **Status 31 Des 2026: tahap 1 sampai 3 jadi di cabang kerja, menunggu dicoba pemilik. Berikutnya tahap 4.**
 
 ## Intinya
 Satu orang, satu dompet, satu kampung. Pagi di kampung, siang bekerja menurut peranmu, lalu laga, lalu gajian dan belanja.
@@ -127,3 +127,20 @@ Tahap 1 harus duluan. Tanpa itu, kendaraan dan klub akan punya dompet dan cerita
 2. **Sepeda dan motor dulu.** Mobil menyusul bersama jalan kota.
 3. **Pelatih memberi perintah dari pinggir lapangan**, tidak mengambil alih pemain.
 4. **Satu kota kecil** yang disambung jalan dari kampung: dealer, GOR, stadion klub, perumahan.
+
+## Yang sudah jadi (tahap 3: pelatih dan asisten)
+| Bagian | Berkas |
+| --- | --- |
+| Klub, jadwal tujuh pekan, latihan, hati pemain, kepercayaan, dipecat, tawaran akhir musim. Kompetisinya grup B, jadi boleh sambil jadi pemain | `melatih.gd` |
+| Laga dari pinggir lapangan: badan pelatih yang berjalan, empat teriakan, ganti pemain sambil bola jalan, time-out, pertanyaan singkat, maju cepat 2x | `pinggir.gd` |
+| Tombol di layar, foto lima pemain dengan tenaga dan hatinya | `papan_pinggir.gd` |
+| Ruang pelatih: susunan, latihan pekan ini, lawan, hati pemain, klasemen, tawaran | `layar/melatih.gd` |
+| Pak RT Broto memberi klub, Pelatih Surya mengajak jadi asisten, pemain yang kecewa menunggu di kampung | `karier_kampung.gd` |
+
+- **Teriakan** berlaku 15 detik lalu pudar. Diteriaki terus, pemain makin tidak mendengar.
+- **Ganti pemain** seperti futsal: yang keluar berlari dulu ke zona pergantian, baru yang masuk melangkah. Tidak menunggu bola mati.
+- **Time-out** sekali tiap babak, menunggu bola mati milik sendiri. Tim berkumpul, lalu memilih satu dari tiga kalimat.
+- **Asisten** hanya mengusul. Diterima atau tidak tergantung kepercayaan pelatih kepala. Kerjanya di luar laga: latihan pendek untuk tiga pemain dan mengintai lawan.
+- **Hati pemain**: yang duduk terus turun, lalu ia mendatangimu. Janji main yang diingkari merusak satu tim. Tiap pemain punya watak (rajin, gengsi, setia), jadi jawaban yang mempan berbeda.
+- Kedua tim digerakkan otak yang sama dengan ukuran lari yang sama. Yang membedakan kemampuan pemain, latihan, dan perintahmu.
+- Ujinya `tests/pinggir.gd` (laga penuh pelatih dan asisten, satu musim, simpanan rusak) dan `tests/karier_kampung.gd` (jalur di kampung).

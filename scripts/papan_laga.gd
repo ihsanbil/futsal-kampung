@@ -584,6 +584,8 @@ func _hadiah(r: Rect2) -> Control:
 		_xp(v, info["xp"])
 	if info.has("legenda"):
 		_kepercayaan(v, info["legenda"])
+	if info.has("melatih"):
+		_pengurus(v, info["melatih"])
 	if int(info.get("koin", 0)) > 0:
 		var b := baris(10)
 		var kn := UI.coin_row(0, 30, UI.EMAS)
@@ -673,6 +675,32 @@ func _kepercayaan(v: Control, x: Dictionary) -> void:
 		if int(x.get("nama", 0)) != 0:
 			d.add_child(tulisan("   Nama %+d" % int(x["nama"]), 21, UI.DAUN if int(x["nama"]) > 0 else UI.CABAI, true))
 		v.add_child(d)
+
+## Laga sebagai pelatih atau asisten: seberapa percaya pengurusnya, gaji, Nama, dan akhir musim.
+func _pengurus(v: Control, x: Dictionary) -> void:
+	var a := baris(6)
+	a.add_child(tulisan("Pelatih kepala percaya" if m.pinggir.asisten else "Pengurus percaya", 17, UI.SAMAR))
+	a.add_child(sela())
+	var n := tulisan(str(roundi(float(x["percaya0"]))), 21, UI.KAIN, true)
+	a.add_child(n)
+	v.add_child(a)
+	var b := batang(float(x["percaya0"]) / 100.0, UI.DAUN if float(x["percaya"]) >= float(x["percaya0"]) else UI.CABAI, 12)
+	v.add_child(b)
+	_hitung.append([func(u: float) -> void:
+		b.value = lerpf(float(x["percaya0"]), float(x["percaya"]), u) / 100.0
+		n.text = str(roundi(b.value * 100.0)), 0.4, 1.2])
+	for d in [["Gaji", "+%d koin" % int(x["gaji"]), UI.KUNYIT], ["Nama", "%+d" % int(x["nama"]), UI.DAUN if int(x["nama"]) >= 0 else UI.CABAI]]:
+		if d[0] == "Nama" and int(x["nama"]) == 0:
+			continue
+		var c := baris(6)
+		c.add_child(tulisan(d[0], 17, UI.SAMAR))
+		c.add_child(sela())
+		c.add_child(tulisan(d[1], 21, d[2], true))
+		v.add_child(c)
+	if x.get("dipecat", false):
+		v.add_child(tulisan("Pengurus mencari pelatih lain", 19, UI.CABAI))
+	elif x.has("musim"):
+		v.add_child(tulisan("Juara %s!" % x["liga"] if x["juara"] else "Musim selesai di peringkat %d" % int(x["musim"]), 20, UI.EMAS, true))
 
 func _xp(v: Control, x: Dictionary) -> void:
 	var naik: bool = int(x["level1"]) > int(x["level0"])

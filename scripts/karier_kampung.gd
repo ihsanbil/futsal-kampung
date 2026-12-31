@@ -8,7 +8,9 @@ const Etalase = preload("res://scripts/etalase.gd")
 const Denah = preload("res://scripts/denah.gd")
 const Kampung = preload("res://scripts/kampung.gd")
 const Ojek = preload("res://scripts/ojek.gd")
+const Melatih = preload("res://scripts/melatih.gd")
 const PELATIH := "Pelatih Surya"
+const PAK_RT := "Pak RT Broto"
 const PENJUAL := {"Ko Hendra": ["Lihat barang", "toko_olahraga"], "Mas Bejo": ["Lihat kendaraan", "toko_bengkel"], "Mbak Rani": ["Lihat motor", "toko_dealer"]}
 const LAMA_COBA := 60.0
 const JAUH_COBA := 160.0        # lebih jauh dari ini kendaraannya diminta balik
@@ -26,15 +28,19 @@ func siap(jelajah) -> void:
 # ------------------------------------------------------------------ pelatih
 ## Ada yang perlu disampaikan pelatih: tanda seru di atas kepalanya.
 static func pelatih_menunggu() -> bool:
-	return not Legenda.ada() or not Legenda.berikut().is_empty()
+	return not Legenda.ada() or not Legenda.berikut().is_empty() or Melatih.ada() and Melatih.asisten()
+
+## Pak RT menunggu pelatih tim gangnya, pemain yang kecewa menunggu jawabanmu.
+static func rt_menunggu() -> bool:
+	return Melatih.ada() and not Melatih.asisten()
 
 func bicara_pelatih() -> void:
 	if g.misi != null:
 		g._ucap("Selesaikan dulu urusanmu. Liga tidak lari.", [["Siap", "tutup"]])
 	elif not Legenda.ada():
-		g._ucap("Aku lihat kakimu bagus. Mau main di liga? Digaji tiap laga, dan namamu mulai dikenal.", [["Mau", "liga_klub"], ["Nanti dulu", "tutup"]])
+		g._ucap("Aku lihat kakimu bagus. Mau main di liga? Digaji tiap laga, dan namamu mulai dikenal.", [["Mau", "liga_klub"]] + _soal_melatih() + [["Nanti dulu", "tutup"]])
 	elif Data.legenda["fase"] == "pensiun":
-		g._ucap("Dulu aku yang teriak dari pinggir lapangan. Sekarang orang teriak minta fotomu.", [["Dadah", "dadah"]])
+		g._ucap("Dulu aku yang teriak dari pinggir lapangan. Sekarang orang teriak minta fotomu.", _soal_melatih() + [["Dadah", "dadah"]])
 	elif Legenda.berikut().is_empty():
 		g._ucap("Musim sudah selesai. Ada klub yang menunggu jawabanmu.", [["Lihat tawaran", "liga_tawaran"], ["Nanti dulu", "tutup"]])
 	elif Legenda.diskors():
@@ -43,7 +49,12 @@ func bicara_pelatih() -> void:
 		var l := Legenda.berikut()
 		var apa := Legenda.nama_fase(l).to_lower()
 		var masuk := "Kamu main sejak awal." if Legenda.sejak_awal() else "Kamu masuk di babak kedua."
-		g._ucap("%s, lawan %s. %s" % [apa.left(1).to_upper() + apa.substr(1), Legenda.lawan_berikut()["nama"], masuk], [["Berangkat", "liga_main"], ["Kabar karierku", "liga_layar"], ["Nanti dulu", "tutup"]])
+		g._ucap("%s, lawan %s. %s" % [apa.left(1).to_upper() + apa.substr(1), Legenda.lawan_berikut()["nama"], masuk], [["Berangkat", "liga_main"], ["Kabar karierku", "liga_layar"]] + _soal_melatih() + [["Nanti dulu", "tutup"]])
+
+func _soal_melatih() -> Array:
+	if Melatih.ada():
+		return [["Tim yang kubantu", "latih_tanya"]] if Melatih.asisten() else []
+	return [["Jadi asisten Coach", "latih_tanya"]]
 
 ## Mengembalikan true kalau perintahnya memang untuk bagian ini.
 func pilih(p: String) -> bool:
@@ -60,6 +71,9 @@ func pilih(p: String) -> bool:
 		if not g.ramai.milik.has(motor[0][0]) or g.flat_dist(g.ramai.milik[motor[0][0]].global_position, g.me.global_position) > 30.0:
 			panggil(motor[0][0])
 		ojek.mulai()
+		return true
+	if p.begins_with("latih_"):
+		_pilih_latih(p.substr(6))
 		return true
 	if not p.begins_with("liga_"):
 		return false
@@ -82,6 +96,102 @@ func pilih(p: String) -> bool:
 		_:
 			_gabung(int(p.trim_prefix("liga_gabung")))
 	return true
+
+# ------------------------------------------------------------------ jadi pelatih atau asisten
+func _pilih_latih(p: String) -> void:
+	var surya: bool = g.ngobrol != null and g.ngobrol.nama == PELATIH
+	match p:
+		"tanya":
+			_bicara_melatih(surya)
+		"asisten":
+			Melatih.mulai("asisten", clampi(int(Data.legenda.get("tingkat", 1)) if Legenda.ada() else 1, 1, 5), Melatih.SURYA)
+			Data.simpan()
+			Suara.main("naik", 0.9)
+			g._ucap("Mulai pekan ini kamu berdiri di sampingku. Kalau usulmu bagus, aku dengar.", [["Berangkat", "latih_main"], ["Ruang pelatih", "latih_ruang"], ["Nanti dulu", "tutup"]])
+		"main":
+			_pergi("melatih")
+		"ruang":
+			_pergi("melatih_layar")
+		"stop":
+			g._ucap("Yakin? Musimnya belum selesai.", [["Yakin, berhenti", "latih_yakin"], ["Tidak jadi", "tutup"]])
+		"yakin":
+			Melatih.berhenti()
+			Data.simpan()
+			g._ucap("Ya sudah. Kalau berubah pikiran, datang lagi.", [["Terima kasih", "tutup"]])
+		"janji", "bukti", "tim":
+			var i := Melatih.mau_bicara()
+			if i < 0:
+				g.selesai_bicara()
+				return
+			g._ucap(Melatih.jawab(i, p), [["Oke", "tutup"]])
+			Data.simpan()
+			g.ngobrol.aksi("angguk" if Melatih.hati(i) >= 45.0 else "geleng", 1.2)
+			g.ngobrol.obrolan = ["Sampai ketemu di latihan, Coach."]
+			g.ngobrol.remove_meta("kecewa")
+		_:
+			var n := int(p.trim_prefix("gabung"))
+			Melatih.mulai("pelatih", n / 10, n % 10)
+			Data.simpan()
+			Suara.main("naik", 0.9)
+			g._ucap("Nah, begitu dong! Anak-anak %s sudah tidak sabar." % Melatih.tim(n / 10, n % 10)["nama"], [["Berangkat", "latih_main"], ["Ruang pelatih", "latih_ruang"], ["Nanti dulu", "tutup"]])
+
+func _bicara_melatih(surya: bool) -> void:
+	if not Melatih.ada():
+		if surya:
+			g._ucap("Aku butuh satu orang lagi di pinggir lapangan. Gajinya kecil, ilmunya banyak.", [["Mau", "latih_asisten"], ["Nanti dulu", "tutup"]])
+			return
+		var t := 1
+		while t < 5 and Hidup.nama() >= Melatih.SYARAT[t]:
+			t += 1
+		var k := range(8)
+		k.shuffle()
+		g._ucap("Karang taruna butuh pelatih. Bola ada, lapangan ada, yang teriak belum ada." if t == 1 else "Namamu sudah sampai %s. Ada yang titip pesan ke Bapak." % Legenda.nama_liga(t),
+			k.slice(0, 3).map(func(i: int) -> Array: return [Melatih.tim(t, i)["nama"], "latih_gabung%d%d" % [t, i]]) + [["Nanti dulu", "tutup"]])
+	elif Melatih.asisten() != surya:
+		g._ucap("Kamu masih membantu Pelatih Surya. Bereskan dulu dengan beliau.", [["Siap", "tutup"]])
+	elif Melatih.d()["fase"] == "akhir":
+		g._ucap("Musim selesai di peringkat %d. Sekarang kamu yang memilih." % int(Melatih.d()["akhir"]), [["Lihat tawaran", "latih_ruang"], ["Nanti dulu", "tutup"]])
+	else:
+		g._ucap("Pekan %d, lawan %s." % [Melatih.pekan(), Melatih.lawan_berikut()["nama"]], [["Berangkat", "latih_main"], ["Ruang pelatih", "latih_ruang"], ["Berhenti", "latih_stop"], ["Nanti dulu", "tutup"]])
+
+## Pemain klubmu yang kecewa menunggu di dekat balai (pelatih) atau di dekat Pelatih Surya (asisten).
+static func pemain_kecewa() -> Dictionary:
+	if not Melatih.ada() or Melatih.d()["fase"] != "liga":
+		return {}
+	var i := Melatih.mau_bicara()
+	if i < 0:
+		return {}
+	var t := Melatih.timku()
+	for p in t["pemain"]:
+		if int(p["i"]) == i:
+			var b: Dictionary = {"baju": t["jersey"] if t["jersey"] is Color else Color(String(t["jersey"])), "celana": Color("20242c"), "pendek": true, "badan": 0, "muka": int(p["wajah"]) % 20}
+			var balai: bool = not Melatih.asisten()
+			return {"nama": String(p["nama"]), "jenis": "tetangga", "kecewa": i, "di": Vector3(50.6, 0, 9.7) if balai else Vector3(-50.6, 0, 8.9), "arah": Vector3(0.25, 0, -1), "benih": int(p["wajah"]) + 60, "baju": b,
+				"sapaan": ["Coach! Sebentar, Coach."], "obrolan": ["Sampai ketemu di latihan, Coach."]}
+	return {}
+
+func bicara_kecewa(p) -> void:
+	var i := int(p.get_meta("kecewa"))
+	g._ucap(Melatih.keluhan(i), [["Pekan ini kamu main", "latih_janji"], ["Tunjukkan di latihan", "latih_bukti"], ["Ini demi tim", "latih_tim"]])
+
+## Baru pulang dari pinggir lapangan.
+func sambut_melatih(p, d: Dictionary) -> void:
+	p._sapa_t = 30.0
+	var kata: String
+	if d.get("dipecat", false):
+		kata = "Pengurus sudah rapat. Maaf, mereka cari orang lain."
+	elif d.get("juara", false):
+		kata = "JUARA! Coach paling berisik sekampung!"
+	elif d.has("musim"):
+		kata = "Musim selesai di peringkat %d. Duduk dulu, kita bicarakan." % int(d["musim"])
+	elif d.get("menang", false):
+		kata = "Dari jauh juga kedengaran teriakanmu. Menang!"
+	else:
+		kata = "Tidak apa-apa. Pekan depan kita teriak lebih keras."
+	p.kata(kata, 4.2)
+	p.aksi("sorak" if d.get("menang", false) else "obrol_b", 1.6)
+	var naik := int(d.get("nama", 0))
+	g.hud.pesan("Gaji %s koin" % preload("res://scripts/ui.gd").ribuan(int(d.get("gaji", 0)) + int(d.get("bonus", 0))), "%s, Nama %s" % [Hidup.sebutan(), ("naik %d" % naik) if naik > 0 else (("turun %d" % -naik) if naik < 0 else "tetap")])
 
 func _gabung(klub: int) -> void:
 	var p: Dictionary = (g.tim["pemain"][g.nomor] as Dictionary).duplicate(true)

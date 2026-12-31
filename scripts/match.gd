@@ -20,6 +20,7 @@ const Skuad = preload("res://scripts/skuad.gd")
 const UI = preload("res://scripts/ui.gd")
 const Otak = preload("res://scripts/otak.gd")
 const SatuOrang = preload("res://scripts/satu_orang.gd")
+const Pinggir = preload("res://scripts/pinggir.gd")
 const Kiper = preload("res://scripts/kiper.gd")
 const Jenjang = preload("res://scripts/jenjang.gd")
 const Bayang = preload("res://scripts/bayang.gd")
@@ -101,6 +102,7 @@ var rekan: Array = []
 var orang_kursi := [null, null, null, null]      # tamu: pemain yang dipegang tiap kursi
 var _duduk: Rekan = null      # rekan yang sedang menempati orang2
 var berdua := false           # dua orang di HP ini: orang kedua memakai stik
+var pinggir = null            # kamu pelatih atau asisten di pinggir lapangan, lihat pinggir.gd
 var satu = null               # karier pemain: hanya satu orang yang dikendalikan, lihat satu_orang.gd
 var skuad := [[], []]         # sepuluh pemain tiap tim, urutan sebelum ada pergantian
 var segar := [[], []]         # tenaga tiap pemain 0..1, urut seperti teams[t]["pemain"]
@@ -247,10 +249,13 @@ func _ready() -> void:
 	if mode == "laga":
 		kartu = Kartu.new(self)
 		wasit = Wasit.new(self)
+	if cfg.has("pinggir"):
+		pinggir = Pinggir.new(self)
+		pinggir.siap()
 	if Bayang.perlu() or (Settings.bayangan > 0 and cfg.get("lapangan") != "gang"):      # selain sore: empat lampu, jadi bayangannya selalu ada
 		var by := Bayang.new()
 		add_child(by)
-		by.siapkan((semua + (wasit.orang if wasit != null else [])).map(func(p) -> Node3D: return p.model), ball, String(cfg.get("lapangan", "arena")), Lapangan.lampu_malam())
+		by.siapkan((semua + (wasit.orang if wasit != null else []) + (pinggir.badan() if pinggir != null else [])).map(func(p) -> Node3D: return p.model), ball, String(cfg.get("lapangan", "arena")), Lapangan.lampu_malam())
 	_siapkan_mabar()
 	_siapkan_berdua()
 	if cfg.has("satu"):
@@ -272,6 +277,8 @@ func _ready() -> void:
 	hud = Hud.new()
 	_layer.add_child(hud)
 	hud.game = self
+	if pinggir != null:
+		pinggir.pasang_papan()
 	hud.aksi_tekan.connect(_on_press)
 	hud.aksi_lepas.connect(_on_release)
 	hud.jeda_ditekan.connect(toggle_pause)
@@ -368,7 +375,7 @@ func susun_tim() -> void:
 
 ## Pemain yang keluar tidak bisa dikendalikan lagi: kendali pindah ke kawan terdekat dengan bola.
 func lepas_kendali(p) -> void:
-	if satu != null:
+	if satu != null or pinggir != null:
 		return
 	if p == human:
 		human = null
@@ -398,6 +405,8 @@ func _isi_pemain(p) -> void:
 	var laju := 1.0
 	if not (berdua or cfg.has("berdua")) or int(cfg["berdua"]["tim2"]) == 0:      # dua orang beradu: kaki kedua tim sama cepat
 		laju = 1.0 + 0.018 * latih("lari") if p.team == 0 else 0.89 + 0.14 * strength(1)
+		if cfg.has("pinggir") and p.team == 0:      # kedua tim dijalankan komputer: ukurannya sama
+			laju = 0.89 + 0.14 * strength(0) + 0.012 * latih("lari")
 	if p.role != 0:
 		laju *= 1.0 + 0.055 * beda(p, "lari")
 	p.base_speed = (5.0 if p.role == 0 else Pemain.LAJU) * laju
@@ -415,7 +424,7 @@ func beda(p, k: String) -> float:
 
 ## Mutu seorang pemain untuk satu kemampuan, 0 sampai 1: mutu timnya digeser kelebihannya, lalu dikurangi lelah.
 func mutu(p, k: String) -> float:
-	return clampf(strength(p.team) + 0.16 * beda(p, k) - 0.16 * lelah(p), 0.0, 1.0)
+	return clampf(strength(p.team) + 0.16 * beda(p, k) - 0.16 * lelah(p) + (pinggir.dorong(k) if pinggir != null and p.team == 0 else 0.0), 0.0, 1.0)
 
 ## 0 selama masih bugar, 1 kalau habis tenaga.
 func lelah(p) -> float:
@@ -497,6 +506,10 @@ var _taktik := [{}, {}]
 func taktik(t: int, k: String):
 	if _taktik[t].is_empty():
 		_taktik[t] = Taktik.untuk(teams[t])
+	if t == 0 and pinggir != null:      # teriakan dari pinggir lapangan mengalahkan papan sementara waktu
+		var u = pinggir.ubah(k)
+		if u != null:
+			return u
 	return _taktik[t][k]
 
 func ganti_taktik(t: int, isi: Dictionary) -> void:
@@ -877,7 +890,7 @@ func _kendali(dt: float) -> void:
 
 ## Bola sampai ke p: siapa pun yang memegang timnya langsung mengendalikan p. Kalau dua orang satu tim, yang terdekat.
 func _pegang_kendali(p) -> void:
-	if auto or satu != null or p == null or dikendali(p) or (p.role == 0 and (mode != "laga" or ball.holder != p)):
+	if auto or satu != null or pinggir != null or p == null or dikendali(p) or (p.role == 0 and (mode != "laga" or ball.holder != p)):
 		return
 	if not rekan.is_empty():
 		_pegang_regu(p)
@@ -924,7 +937,7 @@ func _pegang_regu(p) -> void:
 
 ## Arah stik orang yang memegang tim t, atau null bila tim itu milik komputer.
 func stik_kiper(t: int):
-	if auto or satu != null or hud == null:
+	if auto or satu != null or pinggir != null or hud == null:
 		return null
 	if not rekan.is_empty():
 		if t == int(kursi[0]):
@@ -1179,7 +1192,7 @@ func sedang_penalti() -> bool:
 
 ## Lawan menendang dari titik penalti atau 10 meter: pemain memegang kipernya.
 func kiperku_dijajal() -> bool:
-	if auto or satu != null or mode == "penalti" or not sedang_penalti():
+	if auto or satu != null or pinggir != null or mode == "penalti" or not sedang_penalti():
 		return false
 	if setpiece_taker != null:
 		return setpiece_taker.team != timku
@@ -2043,6 +2056,9 @@ func _finish() -> void:
 		"terbaik": [semua[nilai_akhir[1]].team, semua[nilai_akhir[1]].no_skuad] if mode == "laga" else [-1, -1], "catatan": catatan.duplicate(true), "gol": daftar_gol.duplicate(), "kuasa": kuasa.duplicate()}
 	if satu != null:
 		res["aku"] = satu.hasil()
+	if pinggir != null:
+		pinggir.normalkan()
+		res["melatih"] = pinggir.hasil()
 	var info := {}
 	var cb = cfg.get("hasil_cb")
 	if cb is Callable and (cb as Callable).is_valid():
@@ -2066,6 +2082,10 @@ func _finish() -> void:
 
 # ------------------------------------------------------------------ input kamu
 func _on_press(n: String) -> void:
+	if pinggir != null:
+		if not get_tree().paused:
+			pinggir.tekan(n)
+		return
 	if cfg.has("masuk") and state == "kickoff" and state_t < 0.8:
 		return      # ketukan lewati adegan masuk bukan perintah umpan
 	if jar == "tamu":
@@ -2414,6 +2434,8 @@ func _keyboard_dir() -> Vector3:
 
 ## ke: arah dunia yang ditunjuk stik kanan; kosong berarti yang paling berguna mengejar bola.
 func switch_player(ke := Vector3.ZERO) -> void:
+	if pinggir != null:
+		return
 	if satu != null:
 		satu.minta(false)
 		return
@@ -3483,6 +3505,8 @@ func _ai(dt: float) -> void:
 		p.tegang = 1.0 if (not has_possession(p.team) and jauh < 9.0) or p.role == 0 else (0.35 if jauh < 11.0 else 0.0)
 		if dikendali(p) or p.role == 0:
 			continue
+		if pinggir != null and pinggir.urus(p):
+			continue
 		# tiap pemain berpikir di waktunya sendiri, jadi mereka tidak bergerak serempak
 		p.pikir_t -= dt
 		var think: bool = p.pikir_t <= 0.0
@@ -3683,6 +3707,8 @@ func _physics_process(dt: float) -> void:
 			Efek.geledek(self, ball.global_position)
 	if satu != null:
 		satu.langkah(dt)
+	if pinggir != null:
+		pinggir.langkah(dt)
 	if kartu != null:
 		kartu.jalan_keluar()
 		if state != "ulang":
@@ -3694,6 +3720,8 @@ func _physics_process(dt: float) -> void:
 				return
 			kartu.adegan()
 			kiper.langkah(dt)
+		"timeout":
+			pinggir.adegan(dt)
 		"ambil":
 			if _jam_habis and not _jam_ditahan():
 				_end_half()
@@ -3932,6 +3960,12 @@ func _update_camera(dt: float) -> void:
 		fov = 40.0
 		laju = 2.6
 		laju_liat = lerpf(2.6, 7.0, smoothstep(0.75, 1.8, state_t))      # ia masih berlari: pandangan tidak boleh tertinggal
+	elif state == "timeout":
+		var kt: Array = pinggir.kamera_kumpul(pinggir._adegan_t)
+		pos = kt[0]
+		liat = kt[1]
+		fov = kt[2]
+		laju = 3.0
 	elif state == "end" and celebrate_p != null:
 		var c2 := _pos(celebrate_p)
 		liat = c2 + Vector3(0, 1.2, 0)
@@ -4060,6 +4094,8 @@ func _show_end_panel(info: Dictionary) -> void:
 
 func _buka_papan(jenis: String, info := {}) -> void:
 	_tutup_papan()
+	if pinggir != null:
+		pinggir.normalkan()
 	papan = PapanLaga.new()
 	papan.m = self
 	papan.jenis = jenis
@@ -4093,7 +4129,7 @@ func _babak2() -> void:
 		for t in 2:
 			for i in segar[t].size():
 				segar[t][i] = minf(1.0, segar[t][i] + 0.10)
-			if auto or satu != null or not _tim_dipegang(t):
+			if auto or satu != null or not _tim_dipegang(t) or pinggir != null and pinggir.asisten:
 				_ganti_lelah(t)
 		start_kickoff(1)
 		_komentari("babak2"))

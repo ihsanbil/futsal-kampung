@@ -193,3 +193,6 @@ static func rapikan(d: Dictionary, o: Dictionary) -> void:
 				g.append([x[0], posmod(int(x[1]), (KENDARAAN[x[0]]["cat"] as Array).size())])
 		if not g.is_empty():
 			o["garasi"] = g
+	var m: Dictionary = load("res://scripts/melatih.gd").rapikan(d.get("melatih"))
+	if not m.is_empty():
+		o["melatih"] = m

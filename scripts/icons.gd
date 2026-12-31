@@ -150,6 +150,33 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 			for i in 3:
 				_line(ci, c, s, [Vector2(-0.15 + i * 0.15, -0.3), Vector2(-0.15 + i * 0.15, -0.06)], Color(0, 0, 0, 0.5), 0.035)
 			_line(ci, c, s, [Vector2(-0.3, 0.02), Vector2(0.08, 0.02), Vector2(0.12, 0.12)], Color(0, 0, 0, 0.5), 0.045)
+		"tekan":
+			for y in [0.0, 0.3]:
+				_line(ci, c, s, [Vector2(-0.36, 0.06 + y), Vector2(0, -0.26 + y), Vector2(0.36, 0.06 + y)], col, 0.13)
+			ci.draw_circle(c + Vector2(0, -0.40) * s, 0.09 * s, col, true, -1.0, true)
+		"mundur":
+			_line(ci, c, s, [Vector2(-0.34, -0.30), Vector2(0, 0.02), Vector2(0.34, -0.30)], col, 0.13)
+			_line(ci, c, s, [Vector2(-0.34, -0.04), Vector2(0, 0.26), Vector2(0.34, -0.04)], col, 0.13)
+			_line(ci, c, s, [Vector2(-0.42, 0.42), Vector2(0.42, 0.42)], col, 0.11)
+		"sabar":
+			var t3 := [Vector2(0, -0.32), Vector2(0.36, 0.28), Vector2(-0.36, 0.28)]
+			_line(ci, c, s, t3 + [t3[0]], col, 0.06)
+			for v in t3:
+				ci.draw_circle(c + v * s, 0.135 * s, col, true, -1.0, true)
+		"sasaran":
+			for r in [0.42, 0.24]:
+				ci.draw_arc(c, r * s, 0, TAU, 40, col, 0.085 * s, true)
+			ci.draw_circle(c, 0.09 * s, col, true, -1.0, true)
+		"waktu":
+			_line(ci, c, s, [Vector2(-0.36, -0.28), Vector2(0.36, -0.28)], col, 0.17)
+			_line(ci, c, s, [Vector2(0, -0.2), Vector2(0, 0.42)], col, 0.17)
+		"cepat":
+			for x in [-0.36, 0.04]:
+				_poly(ci, c, s, [Vector2(x, -0.32), Vector2(x + 0.38, 0), Vector2(x, 0.32)], col)
+		"papan":
+			ci.draw_rect(Rect2(c + Vector2(-0.32, -0.34) * s, Vector2(0.64, 0.78) * s), col, false, 0.08 * s)
+			ci.draw_rect(Rect2(c + Vector2(-0.14, -0.46) * s, Vector2(0.28, 0.18) * s), col)
+			_line(ci, c, s, [Vector2(-0.16, 0.16), Vector2(0.0, -0.04), Vector2(0.16, 0.2)], col, 0.07)
 		"perisai":
 			_poly(ci, c, s, [Vector2(0, -0.44), Vector2(0.36, -0.3), Vector2(0.34, 0.06), Vector2(0.2, 0.28), Vector2(0, 0.44), Vector2(-0.2, 0.28), Vector2(-0.34, 0.06), Vector2(-0.36, -0.3)], col)
 		"bintang":
@@ -424,3 +451,20 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 			_line(ci, c, s, [Vector2(0, -0.2), Vector2(0, 0.02), Vector2(0.18, 0.12)], col, 0.09)
 		_:
 			ci.draw_circle(c, 0.3 * s, col)
+
+## Suasana hati: 0 marah, 1 biasa, 2 senang.
+static func wajah(ci: CanvasItem, c: Vector2, r: float, n: int) -> void:
+	var w: Color = [Color("ff6a4b"), Color("ffc545"), Color("35d98a")][clampi(n, 0, 2)]
+	var g := Color("0a1420")
+	ci.draw_circle(c, r * 1.16, g, true, -1.0, true)
+	ci.draw_circle(c, r, w, true, -1.0, true)
+	for s in [-1.0, 1.0]:
+		ci.draw_circle(c + Vector2(s * 0.36, -0.2) * r, 0.14 * r, g, true, -1.0, true)
+		if n == 0:
+			ci.draw_line(c + Vector2(s * 0.62, -0.56) * r, c + Vector2(s * 0.16, -0.36) * r, g, 0.13 * r, true)
+	if n == 1:
+		ci.draw_line(c + Vector2(-0.34, 0.36) * r, c + Vector2(0.34, 0.36) * r, g, 0.15 * r, true)
+	elif n == 2:
+		ci.draw_arc(c + Vector2(0, 0.08) * r, 0.46 * r, 0.25, PI - 0.25, 14, g, 0.15 * r, true)
+	else:
+		ci.draw_arc(c + Vector2(0, 0.70) * r, 0.42 * r, PI + 0.35, TAU - 0.35, 14, g, 0.15 * r, true)

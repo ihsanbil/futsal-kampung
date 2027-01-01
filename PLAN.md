@@ -132,6 +132,7 @@ Keadaan 1 Jan 2027:
 - [x] Halaman toko: teks, ikon, gambar fitur, dan 7 foto tersimpan lewat `tools/play/kelola.py`
 - [x] Versi 1.3.1 (42) jadi draf di uji tertutup (`alpha`)
 - [ ] Pemilik: App content (rating, usia, iklan, akses, data safety, privasi), negara, dan daftar penguji, lalu kirim untuk ditinjau
+- [x] Grup penguji `futsal-27@googlegroups.com` terpasang di uji tertutup; ajakan di web dipasang sesudah drafnya lolos tinjauan
 - [ ] 12 penguji atau lebih selama 14 hari berturut-turut, lalu ajukan akses produksi
 
 Uji di HP tiruan (31 Des 2026, `tools/play/pasang.sh`): Android 12, 14, dan 16 lulus sampai masuk lapangan. API 30 dan 33 tidak bisa dipakai karena HP tiruannya tidak menjalankan ARM dengan benar.

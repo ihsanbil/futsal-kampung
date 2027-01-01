@@ -80,8 +80,11 @@ static func padat(n: String, t: Transform3D) -> Array:
 			o.append([t * Transform3D(Basis.IDENTITY, Vector3(k[0] + u.x * 0.5, u.y * 0.5, k[2] + u.z * 0.5)), u])
 	return o
 
-## Meminta semua modelnya dimuat di belakang layar.
+## Meminta semua modelnya dimuat di belakang layar. Di mesin uji tanpa layar tidak: gudang mesh tiruannya
+## rusak kalau diisi dari dua jalur sekaligus (penggambar aslinya aman), jadi di sana dimuat saat dibutuhkan.
 static func siapkan(nama: Array) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	for n in nama:
 		if not _mesh.has(n):
 			ResourceLoader.load_threaded_request(DIR + n + ".gltf")

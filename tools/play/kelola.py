@@ -76,15 +76,22 @@ def teks_toko():
     return {'language': BAHASA, 'title': ambil('Nama', 30), 'shortDescription': ambil('Deskripsi singkat', 80), 'fullDescription': ambil('Deskripsi panjang', 4000)}
 
 
+def isi_sekarang(s):
+    for h in s.di('GET', '/listings').get('listings', []):
+        gambar = {j: len(s.di('GET', f"/listings/{h['language']}/{j}").get('images', [])) for j in ('icon', 'featureGraphic', 'phoneScreenshots', 'sevenInchScreenshots', 'tenInchScreenshots')}
+        print('PLAY halaman toko', h['language'], '|', h.get('title'), '|', h.get('shortDescription', ''), '| panjang', len(h.get('fullDescription', '')), '| gambar', gambar)
+
+
 def cek(s):
     for b in s.di('GET', '/bundles').get('bundles', []): print('PLAY berkas versi', b['versionCode'])
     for j in s.di('GET', '/tracks').get('tracks', []):
         for r in j.get('releases', []): print('PLAY jalur', j['track'], r.get('name', ''), r.get('status'), r.get('versionCodes', []))
-    for h in s.di('GET', '/listings').get('listings', []): print('PLAY halaman toko', h['language'], h.get('title'))
+    isi_sekarang(s)
     print('PLAY kunci bekerja')
 
 
 def toko(s):
+    print('PLAY sebelumnya:'); isi_sekarang(s)
     s.di('PATCH', '/details', {'defaultLanguage': BAHASA, 'contactWebsite': 'https://haqstudio.my.id', 'contactEmail': 'admin@haqstudio.my.id'})
     s.di('PUT', f'/listings/{BAHASA}', teks_toko())
     foto = AKAR / 'docs/foto/play'; layar = sorted(foto.glob('[0-9]-*.jpg'))

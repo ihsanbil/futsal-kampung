@@ -1,6 +1,6 @@
 name: Urus Play Console
 
-# Menjalankan satu perintah dari tools/play/perintah.txt: cek, toko, atau unggah (lihat tools/play/kelola.py).
+# Menjalankan satu perintah dari tools/play/perintah.txt: cek, toko, penguji, atau unggah (lihat tools/play/kelola.py).
 # Butuh secret PLAY_KUNCI. Tidak bisa merilis ke umum: versi baru hanya disimpan sebagai draf di jalur uji.
 on:
   push:
@@ -23,7 +23,7 @@ jobs:
         id: p
         run: |
           read -r kerja jalur simpan < tools/play/perintah.txt || true
-          [[ "$kerja" =~ ^(cek|toko|unggah)$ && "$jalur" =~ ^(-|internal|alpha)$ && "$simpan" =~ ^(coba|simpan)$ ]] || { echo "perintah tidak dikenal"; exit 1; }
+          [[ "$kerja" =~ ^(cek|toko|penguji|unggah)$ && "$jalur" =~ ^(-|internal|alpha)$ && "$simpan" =~ ^(coba|simpan)$ ]] || { echo "perintah tidak dikenal"; exit 1; }
           echo "kerja=$kerja" >> "$GITHUB_OUTPUT"; echo "jalur=$jalur" >> "$GITHUB_OUTPUT"; echo "simpan=${simpan/#simpan/--simpan}" >> "$GITHUB_OUTPUT"
       - name: Ambil AAB terakhir yang lulus uji
         if: steps.p.outputs.kerja == 'unggah'
@@ -39,5 +39,5 @@ jobs:
           JALUR: ${{ steps.p.outputs.jalur }}
           SIMPAN: ${{ steps.p.outputs.simpan }}
         run: |
-          a=("$KERJA"); [ "$KERJA" = unggah ] && a+=(aab/futsal-27.aab "$JALUR"); [ "$SIMPAN" = --simpan ] && a+=(--simpan)
+          a=("$KERJA"); [ "$KERJA" = unggah ] && a+=(aab/futsal-27.aab "$JALUR"); [ "$KERJA" = penguji ] && a+=("$JALUR"); [ "$SIMPAN" = --simpan ] && a+=(--simpan)
           python3 tools/play/kelola.py "${a[@]}"

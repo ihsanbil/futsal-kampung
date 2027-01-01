@@ -3,6 +3,7 @@
 
   kelola.py cek                     lihat keadaan: versi, jalur uji, halaman toko
   kelola.py toko                    isi teks dan gambar halaman toko (docs/PLAYSTORE.md, docs/foto/play)
+  kelola.py penguji JALUR           pasang grup Google penguji (daftar email hanya bisa lewat Play Console)
   kelola.py unggah BERKAS.aab JALUR simpan versi baru sebagai draf di jalur uji (internal atau alpha)
 
 Tanpa --simpan semuanya hanya dicoba lalu dibuang. Alat ini tidak bisa merilis ke umum: versi selalu disimpan
@@ -16,6 +17,7 @@ PAKET, BAHASA = 'com.haqstudio.futsal27', 'id'
 DASAR = os.environ.get('PLAY_ALAMAT', 'https://androidpublisher.googleapis.com')
 AKAR = Path(__file__).resolve().parents[2]
 JALUR = ('internal', 'alpha')
+GRUP = 'futsal-27@googlegroups.com'
 
 
 def b64(b): return base64.urlsafe_b64encode(b).rstrip(b'=').decode()
@@ -120,9 +122,16 @@ def unggah(s, berkas, jalur):
     print('PLAY versi', kode, 'jadi draf di jalur', jalur)
 
 
+def penguji(s, jalur):
+    if jalur not in JALUR: sys.exit(f'PLAY jalur harus salah satu dari {JALUR}')
+    lama = s.di('GET', f'/testers/{jalur}').get('googleGroups', [])
+    s.di('PUT', f'/testers/{jalur}', {'googleGroups': sorted({*lama, GRUP})})
+    print('PLAY grup penguji', jalur, 'sebelumnya', lama, 'sekarang', s.di('GET', f'/testers/{jalur}').get('googleGroups', []))
+
+
 def utama(a):
     simpan = '--simpan' in a; a = [x for x in a if x != '--simpan']
-    kerja = {'cek': (cek, 0), 'toko': (toko, 0), 'unggah': (unggah, 2)}
+    kerja = {'cek': (cek, 0), 'toko': (toko, 0), 'penguji': (penguji, 1), 'unggah': (unggah, 2)}
     if not a or a[0] not in kerja or len(a) - 1 != kerja[a[0]][1]: sys.exit(__doc__)
     s = Suntingan(); kerja[a[0]][0](s, *a[1:]); s.tutup(simpan and a[0] != 'cek')
 

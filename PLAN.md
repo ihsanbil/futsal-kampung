@@ -139,7 +139,8 @@ Keadaan 1 Jan 2027:
 - [x] Grup Telegram komunitas di web: bawah kolom saran, kaki halaman, `/beta/`, dan teks awal email. Alamatnya diganti dari panel (Halaman, Kaki), kecuali di `/beta/` yang ditulis langsung di `web/beta/index.html`
 - [x] Panel admin dan panel email jadi satu: tab Email (Masuk, Terkirim, Sampah, Ke semua pemain) untuk baca, balas, tulis, cari, hapus. Jalurnya panel, Worker, server game (`server-online/src/kotak.js`), lalu Cloud Mail dengan akun yang sudah ada di Altare. Surat kode pemain tidak ditampilkan, isi email tidak bisa menjalankan skrip, gambar pelacak ditahan
 - [x] Panel admin ditata ulang jadi panel kerja biasa, tidak lagi memakai gaya webnya (permintaan pemilik 1 Jan): menu samping bernama, di HP jadi tombol menu, kartu putih, tabel, dan tab Server game dibagi empat bagian. Pratinjau web hanya di Pengumuman, Donasi, dan Halaman
-- [ ] Tab Email tayang: kode server masuk main (izin pemilik), pemilik Redeploy di Altare, web ditayangkan, lalu diperiksa
+- [x] Kode server tab Email masuk main dan panel baru tayang di /admin/ (1d42153, izin pemilik 1 Jan)
+- [ ] Tab Email tersambung: pemilik Redeploy di Altare, lalu buka tab Email dan coba baca satu email
 - [x] Tes `JAUH` di GitHub gagal sekali (53099590136) bukan karena kode server: bola memantul dari mistar, jatuh di belakang kiper, lalu dipungut lewat punggung. Betul di `match.gd` (`_di_punggung`): kiper komputer berbalik dulu. Diulang 15 kali: dulu 4 dari 2.094, sekarang 1 dari 2.078, dan yang satu itu bola melebar yang disambar ke samping. Tes tetapnya di `tests/aturan.gd`. Ikut rilis berikutnya, belum di `main`
 - [ ] Pemilik: cek grup bisa langsung digabung, kirim contoh, lalu kirim ke semua dari panel
 - [ ] Lolos tinjauan: minta tautan ikut uji ke pemilik, ganti langkah di `/beta/` dengan tautannya, dan tambah "Developer communications" untuk Email di Data safety

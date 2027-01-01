@@ -144,7 +144,8 @@ Keadaan 1 Jan 2027:
 - [x] Panel: tab Rilis. Tahap Play Store dan tautan update; halaman beta, tombol depan, dan pengumuman otomatis ikut
 - [x] Panel: tombol Redeploy di tab Server game lewat deploy hook Altare (`web/server/pasang.js`). Alamat hook disimpan di server web, tidak pernah dikirim balik. Selesai atau belum dilihat dari `mulai` di `/healthz`
 - [x] Panel: pintasan "Layanan lain" di Ringkasan untuk yang hanya bisa dari akun pemiliknya (Play Console, Altare, Cloudflare, GitHub, Saweria, grup penguji)
-- [ ] Redeploy tersambung: pemilik Redeploy sekali lagi dari Altare, buat deploy hook cabang `main`, tempel di tab Server game, lalu coba tombolnya
+- [x] Tayang 1 Jan 2027 (main 2cea786). Server menyala ulang dengan kode baru 45 detik sesudah push, jadi Altare tampaknya memasang sendiri tiap ada kode baru di `main`; tombol Redeploy untuk menyalakan ulang atau kalau pemasangan otomatisnya dimatikan
+- [ ] Redeploy tersambung: pemilik membuat deploy hook cabang `main` di Altare, menempelnya di tab Server game, lalu mencoba tombolnya (belum pernah dicoba ke Altare asli)
 - [ ] Tab Email tersambung: pemilik Redeploy di Altare, lalu buka tab Email dan coba baca satu email
 - [x] Tes `JAUH` di GitHub gagal sekali (53099590136) bukan karena kode server: bola memantul dari mistar, jatuh di belakang kiper, lalu dipungut lewat punggung. Betul di `match.gd` (`_di_punggung`): kiper komputer berbalik dulu. Diulang 15 kali: dulu 4 dari 2.094, sekarang 1 dari 2.078, dan yang satu itu bola melebar yang disambar ke samping. Tes tetapnya di `tests/aturan.gd`. Ikut rilis berikutnya, belum di `main`
 - [ ] Pemilik: cek grup bisa langsung digabung, kirim contoh, lalu kirim ke semua dari panel

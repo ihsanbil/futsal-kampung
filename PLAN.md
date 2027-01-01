@@ -113,6 +113,17 @@ Hasil di `docs/AUDIT-ANDROID.md`. Kelima perbaikannya disetujui pemilik ("Gasss"
 - [ ] Sisa kecil: `tests/foto.tscn` (skrip foto, bukan tes) masih memanggil `start_match` cara lama dan tertahan di lorong pemain; hentakan kaki di `langkah` 25-36 derajat masih sama dengan 1.3.0
 - [x] Uji pasang APK 1.3.1 (run 53002711966): Android 11, 12, 14, 15, 16 terpasang bersih dan bisa menimpa 1.0.2. Android 7, 9, 10, 13 tidak bisa dipastikan di HP tiruan (tiruannya tidak menjalankan ARM; yang 7 dan 9 macet sampai batas waktu), jadi hanya tanda tangannya yang dicocokkan dengan 1.3.0: sama. Perlu dicoba di HP asli
 
+## Rencana: repo ini jadi privat (pemilik, 1 Jan 2027, belum dikerjakan)
+
+Jangan diprivat sebelum unduhan dipindah. Yang bergantung pada repo publik:
+
+- [ ] Semua tombol unduh web dan `versiTerbaru` (`web/server/unduhan.js`, `web/server/index.js`, `web/utama.js`, `web/index.html`) mengambil dari GitHub Releases repo ini. Usulan: satu repo publik kecil khusus unduhan
+- [ ] Tautan kredit aset di web menuju `CREDITS.md` di sini, padahal lisensi CC BY dan chalidade mewajibkan kreditnya terlihat
+- [ ] Artefak Actions sudah lebih dari 7 GB, batas akun gratis untuk repo privat 500 MB; satu AAB saja 338 MB. Hapus yang lama dan perpendek masa simpannya
+- [ ] Menit Actions tidak lagi tanpa batas (macOS paling mahal, jadi iOS dan video iOS jarang dijalankan)
+- [ ] Cek sambungan Altare dan Cloudflare ke GitHub sesudah diprivat
+- Kunci lama `android/debug.keystore` tetap dianggap bocor walau repo diprivat
+
 ## Google Play (game pertama pemilik di Play Console)
 
 Uji di HP tiruan (31 Des 2026, `tools/play/pasang.sh`): Android 12, 14, dan 16 lulus sampai masuk lapangan. API 30 dan 33 tidak bisa dipakai karena HP tiruannya tidak menjalankan ARM dengan benar.

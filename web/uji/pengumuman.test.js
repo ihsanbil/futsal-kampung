@@ -3,8 +3,8 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { createTestHarness } from 'wrangler';
-import { BAWAAN, saring, WAJIB_TERBARU } from '../server/atur.js';
-import { CATATAN, KABAR_RILIS, PLAY, TEST } from '../server/unduhan.js';
+import { BAWAAN, saring, WAJIB_TERBARU, umumBeta } from '../server/atur.js';
+import { CATATAN, KABAR_BETA, KABAR_RILIS, PLAY, TEST } from '../server/unduhan.js';
 
 const RUMAH = 'https://web.uji';
 const server = createTestHarness({ root: fileURLToPath(new URL('..', import.meta.url)), workers: [{ configPath: 'wrangler.jsonc' }] });
@@ -54,8 +54,11 @@ test('game selalu diberi tahu versi rilis sekarang, walau panel masih berisi ril
 test('pengumuman rilis lama diganti kabar rilis sekarang, pengumuman lain dibiarkan', async () => {
   const kabar = async (p) => { await gudang.simpanAtur(saring({ pengumuman: { tampil: true, bentuk: 'modal', aksi: 'unduh', tombol: 'Unduh gratis', teks: 'Isi', ...p } }).atur);
     return (await (await server.fetch(RUMAH + '/api/kabar', { headers: { 'cf-connecting-ip': '10.0.0.8' } })).json()).pengumuman; };
-  assert.deepEqual(await kabar({ judul: 'Versi resmi 1.1.3 sudah rilis' }), { tampil: true, bentuk: 'modal', ...KABAR_RILIS, aksi: 'unduh', tautan: '', tombol: 'Unduh gratis' });
+  assert.deepEqual(await kabar({ judul: 'Versi resmi 1.1.3 sudah rilis' }), { tampil: true, bentuk: 'modal', ...KABAR_BETA });
   assert.equal((await kabar({ judul: 'Versi resmi 1.1.3 sudah rilis', tampil: false })).tampil, false);
+  assert.deepEqual(await kabar(KABAR_RILIS), { tampil: true, bentuk: 'modal', ...KABAR_BETA });
+  assert.deepEqual(saring({ pengumuman: { tampil: true, ...KABAR_BETA } }).atur.pengumuman, { tampil: true, bentuk: 'modal', ...KABAR_BETA });
+  assert.equal(umumBeta({ ...KABAR_RILIS }, KABAR_RILIS, null).teks, KABAR_RILIS.teks);
   for (const judul of ['Bantu donasi', '', `Versi ${TEST} punyaku`, 'Versi 99.0.0']) assert.equal((await kabar({ judul })).teks, 'Isi', judul);
   assert.equal((await kabar({ judul: `Versi ${TEST} sudah rilis`, teks: 'Halo.\n\nVersi di bawah 1.1.7 wajib update untuk main Online dan Ranked.' })).teks, `Halo.\n\n${WAJIB_TERBARU}`);
   assert.deepEqual(saring({ pengumuman: { tampil: true, aksi: 'unduh', ...KABAR_RILIS } }).atur.pengumuman.teks, KABAR_RILIS.teks);

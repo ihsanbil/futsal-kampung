@@ -41,7 +41,7 @@ test('semua pintu panel tertutup tanpa masuk, dengan kue palsu, dan dengan kue k
 
 test('berkas halaman tayang dengan kepala pengaman, berkas server tidak', async () => {
   const buka = (jalan) => server.fetch(RUMAH + jalan);
-  for (const jalan of ['/', '/gaya.css', '/atur.js', '/saran.js', '/langsung.js', '/umumkan.js', '/aset/ikon.png', '/admin/', '/admin/panel.js', '/masuk/', '/privasi/', '/privasi/privasi.css']) assert.equal((await buka(jalan)).status, 200, jalan);
+  for (const jalan of ['/', '/gaya.css', '/atur.js', '/saran.js', '/langsung.js', '/umumkan.js', '/aset/ikon.png', '/admin/', '/admin/panel.js', '/masuk/', '/privasi/', '/privasi/privasi.css', '/beta/', '/beta/beta.css']) assert.equal((await buka(jalan)).status, 200, jalan);
   for (const jalan of ['/server/index.js', '/server/pintu.js', '/server/komentar.js', '/server/unduhan.js', '/uji/komentar.test.js', '/uji/panel.test.js', '/wrangler.jsonc', '/package.json', '/node_modules/wrangler/package.json', '/_headers', '/.assetsignore', '/.dev.vars', '/vercel.json']) assert.equal((await buka(jalan)).status, 404, jalan);
   assert.equal((await buka('/')).headers.get('x-frame-options'), 'SAMEORIGIN');
   assert.match((await buka('/admin/')).headers.get('content-security-policy'), /default-src 'none'.*frame-ancestors 'none'/);

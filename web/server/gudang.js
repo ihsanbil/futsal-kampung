@@ -2,11 +2,11 @@
 // Email dan pesan donatur tidak disimpan. Komentar tidak menyimpan alamat internet pengirimnya.
 // Komentar baru dan papan donatur disiarkan ke semua halaman yang sedang terbuka lewat WebSocket. Gudangnya boleh tidur selama tidak ada kabar.
 import { DurableObject } from 'cloudflare:workers';
-import { BAWAAN, saring, umumRilis, updateRilis } from './atur.js';
+import { BAWAAN, saring, umumBeta, umumRilis, updateRilis } from './atur.js';
 import { papan } from './donasi.js';
 import { SEHALAMAN } from './komentar.js';
 import { perHp, SEMUA_SEHARI, SEORANG_SEHARI, SIMPAN, UMUR } from './laporan.js';
-import { CATATAN, DARI_GITHUB, KABAR_RILIS, PLAY, TEST, UMUR_KUE } from './unduhan.js';
+import { CATATAN, DARI_GITHUB, KABAR_BETA, KABAR_RILIS, PLAY, TEST, UMUR_KUE } from './unduhan.js';
 import { gabungVideo } from './video.js';
 import { createHash, randomBytes } from 'node:crypto';
 
@@ -60,7 +60,7 @@ export class Gudang extends DurableObject {
   }
 
   // --- halaman dan setelan
-  setelan() { const a = this.baca('atur'), s = a ? saring(a).atur : BAWAAN; return { ...s, pengumuman: umumRilis(s.pengumuman, TEST, KABAR_RILIS), update: updateRilis(s.update, { terbaru: TEST, catatan: CATATAN, play: PLAY }) }; }
+  setelan() { const a = this.baca('atur'), s = a ? saring(a).atur : BAWAAN; return { ...s, pengumuman: umumBeta(umumRilis(s.pengumuman, TEST, KABAR_RILIS), KABAR_RILIS, KABAR_BETA), update: updateRilis(s.update, { terbaru: TEST, catatan: CATATAN, play: PLAY }) }; }
   halaman() {
     if (!this.halamanKini) { const s = this.setelan(), atur = { ...s, kreator: gabungVideo(s.kreator, this.temuan(), s.kreatorOtomatis) }; this.halamanKini = { atur, papan: this.papanDonasi(atur.donasi.baris) }; }
     return { ...this.halamanKini, unduhan: this.unduhan() };

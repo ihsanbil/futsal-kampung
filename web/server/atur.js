@@ -57,6 +57,8 @@ export const updateRilis = (u, { terbaru, catatan, play = '' }) => {
 export const umumRilis = (p, terbaru, kabar) => { const v = /\d+\.\d+\.\d+/.exec(p?.judul ?? '')?.[0];
   if (v && banding(v, terbaru) < 0) return { ...p, ...kabar, aksi: 'unduh', tautan: '' };
   return p?.teks ? { ...p, teks: p.teks.replace(/Versi di bawah [\d.]+ wajib update untuk main Online dan Ranked\./, WAJIB_TERBARU) } : p; };
+/** Selama open beta, kabar rilis bawaan diganti ajakan ikut beta. */
+export const umumBeta = (p, kabar, beta) => (beta && p?.teks === kabar.teks ? { ...p, ...beta } : p);
 /** Kalimat aturan versi di pengumuman rilis. */
 export const WAJIB_TERBARU = 'Online dan Ranked wajib memakai versi terbaru.';
 const satuDari = (v, daftar, asal) => (daftar.includes(v) ? v : asal);

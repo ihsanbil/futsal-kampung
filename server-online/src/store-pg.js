@@ -355,6 +355,18 @@ export class PgStore {
       "SELECT * FROM accounts WHERE id = ANY($1)", [ids]);
     return r.rows.map(acct);
   }
+  // Panel admin: terbaru dulu. strpos, bukan LIKE, supaya % dan _ dicari apa adanya.
+  async cariAkun({ cari, saring, kini, sesudah, batas }) {
+    const r = await this.pool.query(
+      `SELECT * FROM accounts
+       WHERE ($1='' OR strpos(lower(username),$1)>0 OR strpos(lower(email),$1)>0)
+         AND CASE $2::text WHEN 'belum' THEN NOT email_verified WHEN 'blokir' THEN disabled
+           WHEN 'bisu' THEN GREATEST(muted_until, chat_restricted_until) > $3 ELSE TRUE END
+         AND ($4::bigint IS NULL OR (created_at, id) < ($4, $5::text))
+       ORDER BY created_at DESC, id DESC LIMIT $6`,
+      [cari, saring, kini, sesudah?.dibuat ?? null, sesudah?.id ?? null, batas]);
+    return r.rows.map(acct);
+  }
   async statistikHistory(accountId) {
     const r = await this.pool.query(
       `SELECT COUNT(*)::int AS laga,

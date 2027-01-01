@@ -7,6 +7,7 @@ import { cariVideo, telusuri } from './video.js';
 import { asalSama, bacaTerbatas, dariSini, isi, jaga, jawab, keluar, masuk } from './pintu.js';
 import { golongan } from './galat.js';
 import { kendaliGame } from './game.js';
+import { urusServer } from './pasang.js';
 import { pemain } from './pemain.js';
 import { alamatApk, BERKAS_TEST, kueBaru, kueDari, layak, sidikKue, TERBARU, TEST, tipe, tulisKue, versiDari } from './unduhan.js';
 export { Gudang } from './gudang.js';
@@ -33,6 +34,7 @@ async function simpanAtur(req, env, gudang) {
   const d = await isi(req);
   if (!d) return jawab(400, { pesan: 'Kirimannya rusak' });
   const { atur, salah } = saring(d.atur);
+  if (banding(atur.play.versi, TEST) > 0) salah['play.versi'] = `Rilis terbaru baru ${TEST}`;
   if (Object.keys(salah).length) return jawab(422, { salah, pesan: Object.values(salah)[0] });
   await gudang.simpanAtur(atur);
   return jawab(200, { atur });
@@ -222,6 +224,8 @@ const DIJAGA = {
   'POST /api/admin/komentar': urusKomentar,
   'GET /api/admin/laporan': async (req, env, gudang) => jawab(200, await gudang.laporanPanel()),
   'POST /api/admin/laporan': urusLaporan,
+  'GET /api/admin/server': urusServer,
+  'POST /api/admin/server': urusServer,
   'DELETE /api/admin/masuk': keluar,
 };
 

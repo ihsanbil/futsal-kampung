@@ -20,14 +20,20 @@
   <a href="../masuk/">Akun pemain</a>
 </header>
 <main>
-  <h1>Ikut open beta FUTSAL 27</h1>
-  <p class="singkat">FUTSAL 27 sedang disiapkan masuk Play Store, dan kami butuh penguji. Gabung grupnya dulu, tautan betanya menyusul lewat email.</p>
-  <p><a class="tombol" href="https://groups.google.com/g/futsal-27" target="_blank" rel="noopener"><svg class="ik" aria-hidden="true"><use href="#i-users-three"/></svg>Gabung grup Google</a></p>
+  <h1 data-tahap="tunggu beta">Ikut open beta FUTSAL 27</h1>
+  <h1 data-tahap="rilis" hidden>FUTSAL 27 sudah ada di Play Store</h1>
+  <p class="singkat" data-tahap="rilis" hidden>Open betanya sudah selesai. Makasih buat semua yang ikut menguji.</p>
+  <p data-tahap="rilis" hidden><a class="tombol" data-tautan="toko" target="_blank" rel="noopener"><svg class="ik" aria-hidden="true"><use href="#i-game-controller"/></svg>Buka di Play Store</a></p>
+  <p class="singkat" data-tahap="beta" hidden>Open betanya sudah dibuka. Gabung grupnya dulu, lalu buka tautan betanya.</p>
+  <p class="singkat" data-tahap="tunggu">FUTSAL 27 sedang disiapkan masuk Play Store, dan kami butuh penguji. Gabung grupnya dulu, tautan betanya menyusul lewat email.</p>
+  <p data-tahap="tunggu beta"><a class="tombol" href="https://groups.google.com/g/futsal-27" target="_blank" rel="noopener"><svg class="ik" aria-hidden="true"><use href="#i-users-three"/></svg>Gabung grup Google</a></p>
+  <p data-tahap="beta" hidden><a class="tombol" data-tautan="beta" target="_blank" rel="noopener"><svg class="ik" aria-hidden="true"><use href="#i-user-check"/></svg>Buka tautan beta</a></p>
 
+  <div data-tahap="tunggu beta">
   <h2>Caranya</h2>
   <ol class="langkah">
     <li><svg class="ik" aria-hidden="true"><use href="#i-users-three"/></svg><div><b>Gabung grup Google</b><span>Pakai akun Google yang sama dengan Play Store di HP kamu.</span></div></li>
-    <li><svg class="ik" aria-hidden="true"><use href="#i-megaphone"/></svg><div><b>Tunggu email dari grup</b><span>Gamenya masih ditinjau Google. Begitu lolos, tautan beta kami kirim ke emailmu lewat grup.</span></div></li>
+    <li data-tahap="tunggu"><svg class="ik" aria-hidden="true"><use href="#i-megaphone"/></svg><div><b>Tunggu email dari grup</b><span>Gamenya masih ditinjau Google. Begitu lolos, tautan beta kami kirim ke emailmu lewat grup.</span></div></li>
     <li><svg class="ik" aria-hidden="true"><use href="#i-user-check"/></svg><div><b>Buka tautannya, tekan Jadi penguji</b><span>Gabung grup saja belum cukup. Tombol ini yang membuat kamu resmi jadi penguji.</span></div></li>
     <li><svg class="ik" aria-hidden="true"><use href="#i-game-controller"/></svg><div><b>Pasang dari Play Store, lalu main</b><span>Main sesering mungkin selama 14 hari, dan kabari kami kalau ketemu bug.</span></div></li>
   </ol>
@@ -40,15 +46,17 @@
     <li>Kamu boleh berhenti kapan saja, tapi kami minta bertahan 14 hari berturut-turut. Itu syarat Google sebelum game bisa rilis resmi.</li>
     <li>Versi beta masih bisa ada bug.</li>
     <li>Versi Play Store dan versi web itu dua aplikasi terpisah. Jangan hapus versi web, karena simpanan offline tidak ikut pindah. Progres akun online tetap ikut.</li>
-    <li>Tautan beta baru dikirim sesudah Google meloloskan gamenya. Tanggalnya belum bisa kami pastikan.</li>
+    <li data-tahap="tunggu">Tautan beta baru dikirim sesudah Google meloloskan gamenya. Tanggalnya belum bisa kami pastikan.</li>
     <li>Pengelola grup Google bisa melihat email akun Google kamu. Kami pakai hanya untuk beta ini, dan kamu bisa keluar dari grup itu kapan saja.</li>
   </ul>
   <p>Dengan bergabung ke grup Google, kamu setuju dengan syarat di atas dan <a href="../privasi/">kebijakan privasi</a>. Berlaku sejak 1 Januari 2027.</p>
+  </div>
 
   <h2 id="tanya">Ada pertanyaan?</h2>
   <p>Tanya di grup Telegram, biar cepat dijawab.</p>
   <p><a class="tombol" href="https://t.me/+TrlbK7LWbXI1NGQ9" target="_blank" rel="noopener"><svg class="ik" aria-hidden="true"><use href="#i-telegram"/></svg>Gabung Telegram</a></p>
   <p>Bisa juga lewat <a href="../#saran"><svg class="ik" aria-hidden="true"><use href="#i-chat-circle-text"/></svg>kolom saran</a> atau email <a href="mailto:admin@haqstudio.my.id">admin@haqstudio.my.id</a>.</p>
 </main>
+<script src="beta.js"></script>
 </body>
 </html>

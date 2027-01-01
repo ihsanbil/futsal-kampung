@@ -30,8 +30,9 @@ Yang menekan tombol kirim di Play Console selalu pemilik akun, bukan Claude.
    ([syarat](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en)). Ajak 15 sampai 20 orang supaya
    aman kalau ada yang keluar.
 6. **Ajukan akses produksi** dari Dashboard, jawab pertanyaan ujinya apa adanya, lalu rilis.
-7. **Sesudah tayang**, isi `PLAY` di `web/server/unduhan.js` dengan versi yang sudah lolos. Itu yang membuat pemain dari
-   Play ikut wajib memakai versi terbaru, tanpa terkunci selama versi barunya masih ditinjau Google.
+7. **Ubah tahapnya di panel admin, tab Rilis.** Uji tertutup lolos: pilih "Beta dibuka" dan tempel tautan betanya. Sudah
+   tayang: pilih "Sudah rilis", isi alamat toko dan versinya. Halaman beta, tombol di halaman depan, dan pengumuman otomatis
+   ikut berubah. Versi itu yang wajib untuk pemain dari Play, jadi naikkan hanya sesudah versi barunya lolos tinjauan.
 
 ## Versi web tetap `com.ihsanbil.futsalkampung`
 

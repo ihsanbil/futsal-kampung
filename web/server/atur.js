@@ -7,6 +7,7 @@ const WARNA = /^[0-9a-f]{6}$/;
 export const BAWAAN = {
   pengumuman: { tampil: false, bentuk: 'modal', judul: '', teks: '', aksi: 'tutup', tautan: '', tombol: '' },
   update: { terbaru: '', android: '', pc: '', catatan: '' },
+  play: { tahap: 'tunggu', beta: '', toko: '', versi: '' },          // tunggu: ditinjau Google, beta: uji tertutup dibuka, rilis: sudah tayang
   bagian: Object.fromEntries(BAGIAN.map((b) => [b, true])),
   teks: {},
   sosial: { telegram: 'https://t.me/+TrlbK7LWbXI1NGQ9', tiktok: 'https://www.tiktok.com/@haqstudioid', instagram: 'https://www.instagram.com/haqstudioid/', youtube: 'https://www.youtube.com/@haqstudioid', github: 'https://github.com/ihsanbil/futsal-kampung' },
@@ -57,8 +58,8 @@ export const updateRilis = (u, { terbaru, catatan, play = '' }) => {
 export const umumRilis = (p, terbaru, kabar) => { const v = /\d+\.\d+\.\d+/.exec(p?.judul ?? '')?.[0];
   if (v && banding(v, terbaru) < 0) return { ...p, ...kabar, aksi: 'unduh', tautan: '' };
   return p?.teks ? { ...p, teks: p.teks.replace(/Versi di bawah [\d.]+ wajib update untuk main Online dan Ranked\./, WAJIB_TERBARU) } : p; };
-/** Selama open beta, kabar rilis bawaan diganti ajakan ikut beta. */
-export const umumBeta = (p, kabar, beta) => (beta && p?.teks === kabar.teks ? { ...p, ...beta } : p);
+/** Pengumuman otomatis ikut tahap Play Store. Yang ditulis sendiri di panel dibiarkan. */
+export const umumPlay = (p, tahap, { rilis, play }) => ([rilis, ...Object.values(play)].some((k) => k.teks === p?.teks) ? { ...p, ...play[tahap] } : p);
 /** Kalimat aturan versi di pengumuman rilis. */
 export const WAJIB_TERBARU = 'Online dan Ranked wajib memakai versi terbaru.';
 const satuDari = (v, daftar, asal) => (daftar.includes(v) ? v : asal);
@@ -72,7 +73,7 @@ export function saring(k) {
   k = objek(k);
   const pengumuman = objek(k.pengumuman), update = objek(k.update),
     bagian = objek(k.bagian), sosial = objek(k.sosial),
-    penalti = objek(k.penalti), seragam = objek(k.seragam);
+    penalti = objek(k.penalti), seragam = objek(k.seragam), play = objek(k.play);
   const salah = {};
   const tautan = (letak, v, rumah, pesan) => {
     const s = kalimat(v, 300), u = s ? alamat(s, rumah) : '';
@@ -108,6 +109,12 @@ export function saring(k) {
       pc: tautan('update.pc', update.pc, null, 'Tautannya harus diawali https://'),
       catatan: paragraf(update.catatan, 400),
     },
+    play: {
+      tahap: satuDari(play.tahap, ['tunggu', 'beta', 'rilis'], 'tunggu'),
+      beta: tautan('play.beta', play.beta, ['play.google.com'], 'Harus alamat play.google.com'),
+      toko: tautan('play.toko', play.toko, ['play.google.com'], 'Harus alamat play.google.com'),
+      versi: /^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(kalimat(play.versi, 11)) ? kalimat(play.versi, 11) : '',
+    },
     bagian: Object.fromEntries(BAGIAN.map((b) => [b, ya(bagian[b], true)])),
     teks,
     sosial: Object.fromEntries(Object.entries(SOSIAL).map(([n, r]) => [n, n in sosial ? tautan(`sosial.${n}`, sosial[n], r, `Harus alamat ${r[0]}`) : BAWAAN.sosial[n]])),
@@ -130,6 +137,11 @@ export function saring(k) {
   const u = atur.pengumuman;
   if (u.tampil && !u.teks) salah['pengumuman.teks'] = 'Isi dulu pengumumannya.';
   if (u.tampil && u.aksi === 'tautan' && !u.tautan) salah['pengumuman.tautan'] ??= 'Isi dulu tautannya, atau pilih tombol yang lain.';
+  const p = atur.play;
+  if (kalimat(play.versi, 30) && !p.versi) salah['play.versi'] = 'Tulis seperti 1.3.1';
+  if (p.tahap === 'beta' && !p.beta) salah['play.beta'] ??= 'Tempel dulu tautan betanya.';
+  if (p.tahap === 'rilis' && !p.toko) salah['play.toko'] ??= 'Tempel dulu alamatnya di Play Store.';
+  if (p.tahap === 'rilis' && !p.versi) salah['play.versi'] ??= 'Isi dulu versi yang tayang di sana.';
   if (atur.donasi.status === 'buka' && !atur.donasi.tautan) salah['donasi.tautan'] ??= 'Isi dulu alamat halaman Saweria sebelum donasi dibuka.';
   return { atur, salah };
 }

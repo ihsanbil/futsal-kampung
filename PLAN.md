@@ -140,6 +140,11 @@ Keadaan 1 Jan 2027:
 - [x] Panel admin dan panel email jadi satu: tab Email (Masuk, Terkirim, Sampah, Ke semua pemain) untuk baca, balas, tulis, cari, hapus. Jalurnya panel, Worker, server game (`server-online/src/kotak.js`), lalu Cloud Mail dengan akun yang sudah ada di Altare. Surat kode pemain tidak ditampilkan, isi email tidak bisa menjalankan skrip, gambar pelacak ditahan
 - [x] Panel admin ditata ulang jadi panel kerja biasa, tidak lagi memakai gaya webnya (permintaan pemilik 1 Jan): menu samping bernama, di HP jadi tombol menu, kartu putih, tabel, dan tab Server game dibagi empat bagian. Pratinjau web hanya di Pengumuman, Donasi, dan Halaman
 - [x] Kode server tab Email masuk main dan panel baru tayang di /admin/ (1d42153, izin pemilik 1 Jan)
+- [x] Panel: tab Pemain (1 Jan 2027). Cari username atau email, lihat level, koin, tim, laga; kirim kode PIN atau verifikasi, tulis email, kirim hadiah, bisukan, keluarkan dari semua perangkat, blokir. Server: `server-online/src/pemain.js` (`/v1/admin/game/akun`)
+- [x] Panel: tab Rilis. Tahap Play Store dan tautan update; halaman beta, tombol depan, dan pengumuman otomatis ikut
+- [x] Panel: tombol Redeploy di tab Server game lewat deploy hook Altare (`web/server/pasang.js`). Alamat hook disimpan di server web, tidak pernah dikirim balik. Selesai atau belum dilihat dari `mulai` di `/healthz`
+- [x] Panel: pintasan "Layanan lain" di Ringkasan untuk yang hanya bisa dari akun pemiliknya (Play Console, Altare, Cloudflare, GitHub, Saweria, grup penguji)
+- [ ] Redeploy tersambung: pemilik Redeploy sekali lagi dari Altare, buat deploy hook cabang `main`, tempel di tab Server game, lalu coba tombolnya
 - [ ] Tab Email tersambung: pemilik Redeploy di Altare, lalu buka tab Email dan coba baca satu email
 - [x] Tes `JAUH` di GitHub gagal sekali (53099590136) bukan karena kode server: bola memantul dari mistar, jatuh di belakang kiper, lalu dipungut lewat punggung. Betul di `match.gd` (`_di_punggung`): kiper komputer berbalik dulu. Diulang 15 kali: dulu 4 dari 2.094, sekarang 1 dari 2.078, dan yang satu itu bola melebar yang disambar ke samping. Tes tetapnya di `tests/aturan.gd`. Ikut rilis berikutnya, belum di `main`
 - [ ] Pemilik: cek grup bisa langsung digabung, kirim contoh, lalu kirim ke semua dari panel
@@ -153,7 +158,7 @@ AAB 1.3.1 untuk diunggah: hasil workflow "Bangun Google Play" 53079454538 (`com.
 Panduan, isi formulir, dan teks halaman tokonya di `docs/PLAYSTORE.md`, gambarnya di `docs/foto/play/`. Dirakit `.github/workflows/play.yml` jadi AAB.
 Alat urus Play Console: `tools/play/kelola.py` dan workflow "Urus Play Console" (1 Jan 2027, sudah diuji dengan Google tiruan, secret `PLAY_KUNCI` dari pemilik sudah ada). Kata sandi akun Google tidak pernah diminta.
 Versi pertama tanpa iklan dan tanpa jualan. Konsep penghasilan sesudahnya di `docs/PENGHASILAN.md` (untuk dibahas, belum disetujui).
-Sesudah tayang, isi `PLAY` di `web/server/unduhan.js`. Kunci masuk Play dilakukan pemilik; jangan minta atau mencetak sandi.
+Tahap Play Store (ditinjau, beta dibuka, sudah rilis) diganti pemilik di panel admin, tab Rilis. Kunci masuk Play dilakukan pemilik; jangan minta atau mencetak sandi.
 
 ## Audit 29 Des 2026 (versi 1.1.3)
 

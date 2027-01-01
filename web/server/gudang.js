@@ -2,11 +2,11 @@
 // Email dan pesan donatur tidak disimpan. Komentar tidak menyimpan alamat internet pengirimnya.
 // Komentar baru dan papan donatur disiarkan ke semua halaman yang sedang terbuka lewat WebSocket. Gudangnya boleh tidur selama tidak ada kabar.
 import { DurableObject } from 'cloudflare:workers';
-import { BAWAAN, saring, umumBeta, umumRilis, updateRilis } from './atur.js';
+import { banding, BAWAAN, saring, umumPlay, umumRilis, updateRilis } from './atur.js';
 import { papan } from './donasi.js';
 import { SEHALAMAN } from './komentar.js';
 import { perHp, SEMUA_SEHARI, SEORANG_SEHARI, SIMPAN, UMUR } from './laporan.js';
-import { CATATAN, DARI_GITHUB, KABAR_BETA, KABAR_RILIS, PLAY, TEST, UMUR_KUE } from './unduhan.js';
+import { CATATAN, DARI_GITHUB, KABAR_PLAY, KABAR_RILIS, TEST, UMUR_KUE } from './unduhan.js';
 import { gabungVideo } from './video.js';
 import { createHash, randomBytes } from 'node:crypto';
 
@@ -60,7 +60,12 @@ export class Gudang extends DurableObject {
   }
 
   // --- halaman dan setelan
-  setelan() { const a = this.baca('atur'), s = a ? saring(a).atur : BAWAAN; return { ...s, pengumuman: umumBeta(umumRilis(s.pengumuman, TEST, KABAR_RILIS), KABAR_RILIS, KABAR_BETA), update: updateRilis(s.update, { terbaru: TEST, catatan: CATATAN, play: PLAY }) }; }
+  setelan() {
+    const a = this.baca('atur'), s = a ? saring(a).atur : BAWAAN, { tahap, versi } = s.play;
+    // versi Play Store tidak pernah melewati rilis: kalau lebih, semua pemain dari sana terkunci
+    const play = tahap !== 'rilis' ? '' : banding(versi, TEST) > 0 ? TEST : versi;
+    return { ...s, pengumuman: umumPlay(umumRilis(s.pengumuman, TEST, KABAR_RILIS), tahap, { rilis: KABAR_RILIS, play: KABAR_PLAY }), update: updateRilis(s.update, { terbaru: TEST, catatan: CATATAN, play }) };
+  }
   halaman() {
     if (!this.halamanKini) { const s = this.setelan(), atur = { ...s, kreator: gabungVideo(s.kreator, this.temuan(), s.kreatorOtomatis) }; this.halamanKini = { atur, papan: this.papanDonasi(atur.donasi.baris) }; }
     return { ...this.halamanKini, unduhan: this.unduhan() };
@@ -91,6 +96,15 @@ export class Gudang extends DurableObject {
   /** Kunci YouTube Data API. Dipakai server saja, tidak pernah dikirim ke peramban. */
   kunciVideo() { return this.baca('kunci-video') ?? ''; }
   simpanKunciVideo(kunci) { this.tulis('kunci-video', kunci); }
+
+  // --- Redeploy server game
+  /** Deploy hook Altare. Siapa pun yang memegangnya bisa memasang ulang server, jadi tidak pernah dikirim ke peramban. */
+  hook() { return this.baca('hook') ?? ''; }
+  simpanHook(hook) { this.tulis('hook', hook); }
+  pasangTerakhir() { return this.baca('pasang') ?? 0; }
+  /** Dicatat sebelum hooknya dipanggil, supaya dua klik bersamaan tidak memasang dua kali. */
+  mintaPasang(kini, jeda) { if (kini - this.pasangTerakhir() < jeda) return false; this.tulis('pasang', kini); return true; }
+  batalPasang() { this.tulis('pasang', 0); }
 
   // --- donasi
   /** Papan donatur tanpa membaca semua baris donasi: SQL menggabungkan per

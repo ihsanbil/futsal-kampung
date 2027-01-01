@@ -110,6 +110,16 @@ export class CloudMailMailer {
       return kerja(await this._login());
     }
   }
+  // Dipakai kotak surat di panel. Masuk ulang sekali hanya bila tokennya
+  // ditolak (401); penolakan lain diteruskan apa adanya.
+  async panggil(path, opsi = {}) {
+    const coba = async () => this._api(path, { ...opsi, token: this.token || await this._login() });
+    try { return await coba(); } catch (e) {
+      if (e.status !== 401) throw e;
+      this.token = null;
+      return coba();
+    }
+  }
   // Apakah surat sedang bisa dikirim. Diingat 5 menit bila siap, 2 menit
   // bila gagal, dan pertanyaan bersamaan berbagi satu pemeriksaan.
   async siap() {

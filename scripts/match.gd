@@ -3545,6 +3545,13 @@ func _intercept(p) -> Vector3:
 		best = bp
 	return best
 
+## Bola pantulan mistar jatuh di belakang kiper yang baru mendarat: ia berbalik dulu, bukan memungutnya lewat punggung.
+## Yang bergulir ke gawangnya sendiri tetap boleh langsung disambar.
+func _di_punggung(gk, b: Vector3) -> bool:
+	var ke: Vector3 = b - gk.global_position
+	ke.y = 0
+	return ke.length() > 0.3 and gk.facing.dot(ke.normalized()) < 0.35 and ball.linear_velocity.x * attack_sign(gk.team) > -0.8
+
 func _pickup() -> void:
 	var b: Vector3 = ball.global_position
 	if ball.holder != null or ball.in_hands:
@@ -3561,6 +3568,9 @@ func _pickup() -> void:
 		if p.slide_t > 0.0:
 			reach = 1.2
 		if d < reach and b.y < hmax and d < bd:
+			if is_gk and not dikendali(p) and _di_punggung(p, b):
+				p.face_toward(b)
+				continue
 			var rel: float = (ball.linear_velocity - p.velocity).length()
 			# bola Sodok Lewat rendah dan terkendali, bukan tembakan: lawan yang membaca arahnya bisa menguasainya
 			if rel < (11.0 if is_gk else (16.0 if _last_kind == "sodok" and p.team != ball.last_team else 12.5)):

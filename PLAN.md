@@ -136,7 +136,7 @@ Keadaan 1 Jan 2027:
 - [x] Email ajakan ke pemain terdaftar: server `server-online/src/surat.js`, panel tab Game, halaman `/berhenti/`, kebijakan privasi. Diuji lokal, belum ada email yang dikirim
 - [x] Kode server itu masuk `main` 1 Jan 2027 atas izin pemilik
 - [x] Pemilik redeploy Altare 1 Jan 2027; kode baru terbukti jalan (`/v1/kabar/berhenti` menjawab `tautan_tidak_dikenal`)
-- [ ] Temuan sampingan: tes `JAUH` di GitHub gagal sekali (53099590136) padahal kode gamenya sama dengan rilis 1.3.1: kiper 3 dari 145 kali tidak menghadap bola saat menangkap. Perbaiki kipernya di rilis berikutnya, jangan longgarkan tesnya
+- [x] Tes `JAUH` di GitHub gagal sekali (53099590136) bukan karena kode server: bola memantul dari mistar, jatuh di belakang kiper, lalu dipungut lewat punggung. Betul di `match.gd` (`_di_punggung`): kiper komputer berbalik dulu. Diulang 15 kali: dulu 4 dari 2.094, sekarang 1 dari 2.078, dan yang satu itu bola melebar yang disambar ke samping. Tes tetapnya di `tests/aturan.gd`. Ikut rilis berikutnya, belum di `main`
 - [ ] Pemilik: cek grup bisa langsung digabung, kirim contoh, lalu kirim ke semua dari panel
 - [ ] Lolos tinjauan: minta tautan ikut uji ke pemilik, ganti langkah di `/beta/` dengan tautannya, dan tambah "Developer communications" untuk Email di Data safety
 - [x] Grup penguji `futsal-27@googlegroups.com` terpasang di uji tertutup; ajakan di web dipasang sesudah drafnya lolos tinjauan

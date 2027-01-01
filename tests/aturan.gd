@@ -230,6 +230,25 @@ func _ready() -> void:
 		p.stun = 5.0
 	await _tunggu(2.6)
 	_cek(m.state != "play" and m.setpiece_taker != null and m.setpiece_taker.team == 1, "menahan bola lewat 4 detik: tendangan bebas lawan (%s, tahan %.1f, pemegang kiper %s, x %.1f)" % [m.state, gk.hold_t, m.ball.holder == gk, gk.global_position.x])
+	# bola muntah dari mistar jatuh di belakang kiper: ia berbalik dulu, tidak memungutnya lewat punggung
+	for samping in [0.0, 0.5, -0.5]:
+		await _baru()
+		gk = m.gk_of(1)
+		var depan := Vector3(m.attack_sign(1), 0, 0)
+		gk.taruh(Vector3(-depan.x * 17.1, 0, 0), depan)
+		m.ball.place(gk.global_position - depan * 0.75 + Vector3(0, 1.2, samping))
+		m.ball.last_touch = m.role_of(0, 4)
+		m.ball.last_team = 0
+		m.ball.linear_velocity = depan * 1.2
+		var lihat := 1.0
+		var n_punggung := 0
+		while m.ball.holder == null and n_punggung < 180:
+			var ke_muntah: Vector3 = m.ball.global_position - gk.global_position
+			ke_muntah.y = 0
+			lihat = gk.facing.dot(ke_muntah.normalized()) if ke_muntah.length() > 0.3 else 1.0
+			await get_tree().physics_frame
+			n_punggung += 1
+		_cek(m.ball.holder == gk and lihat > 0.3, "bola muntah di belakang kiper: berbalik dulu baru diambil (%.2f, %.1f detik)" % [lihat, n_punggung / 60.0])
 	# kick off: lawan menjauh dan tidak langsung menyerbu
 	await _baru()
 	m.auto = false

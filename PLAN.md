@@ -127,7 +127,7 @@ Jangan diprivat sebelum unduhan dipindah. Yang bergantung pada repo publik:
 ## Google Play (game pertama pemilik di Play Console)
 
 Uji di HP tiruan (31 Des 2026, `tools/play/pasang.sh`): Android 12, 14, dan 16 lulus sampai masuk lapangan. API 30 dan 33 tidak bisa dipakai karena HP tiruannya tidak menjalankan ARM dengan benar.
-AAB 1.3.1 ada di hasil workflow "Bangun Google Play" 52996730004. AAB itu memakai nama paket lama, JANGAN diunggah. Sejak 1 Jan 2027 versi Play memakai `com.haqstudio.futsal27` (pilihan pemilik) dengan kunci buatan Google; versi web tetap `com.ihsanbil.futsalkampung` dan perlu didaftarkan di Android developer verification (`tools/play/bukti.sh`, menunggu kode dari pemilik).
+AAB 1.3.1 untuk diunggah: hasil workflow "Bangun Google Play" 53079454538 (`com.haqstudio.futsal27`, lulus di Android 12, 14, 16). Yang 52996730004 memakai nama paket lama, JANGAN diunggah. Sejak 1 Jan 2027 versi Play memakai `com.haqstudio.futsal27` (pilihan pemilik) dengan kunci buatan Google; versi web tetap `com.ihsanbil.futsalkampung` dan perlu didaftarkan di Android developer verification (`tools/play/bukti.sh`, menunggu kode dari pemilik).
 
 Panduan, isi formulir, dan teks halaman tokonya di `docs/PLAYSTORE.md`, gambarnya di `docs/foto/play/`. Dirakit `.github/workflows/play.yml` jadi AAB.
 Alat urus Play Console: `tools/play/kelola.py` dan workflow "Urus Play Console" (1 Jan 2027, sudah diuji dengan Google tiruan, menunggu secret `PLAY_KUNCI` dari pemilik). Kata sandi akun Google tidak pernah diminta.

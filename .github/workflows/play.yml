@@ -5,7 +5,7 @@ name: Bangun Google Play
 on:
   push:
     branches: ["claude/**"]
-    paths: [".github/workflows/play.yml", "tools/play/**"]
+    paths: [".github/workflows/play.yml", "tools/play/*.sh"]
   workflow_dispatch:
 
 permissions:

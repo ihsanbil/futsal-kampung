@@ -109,6 +109,20 @@ Deskripsi panjang:
 
 Kategori: Sports. Kontak: `admin@haqstudio.my.id`, `https://haqstudio.my.id`.
 
+## Claude ikut mengurus lewat kunci khusus
+
+Tanpa kata sandi akun. Pemilik membuat service account di Google Cloud, mengundang emailnya di Play Console hanya untuk game
+ini, lalu menempel isi berkas JSON-nya sendiri di secret GitHub `PLAY_KUNCI`. Kuncinya tidak boleh lewat chat atau masuk repo.
+Mencabutnya: hapus email itu dari Users and permissions, atau hapus kuncinya di Google Cloud.
+
+Izin yang dicentang: View app information (read-only), Release to testing tracks, Manage testing tracks and edit tester lists,
+Manage store presence, Manage policy related pages, Edit and delete draft apps. Jangan pilih Admin, data keuangan, pesanan, atau
+Release to production.
+
+Perintahnya ditulis di `tools/play/perintah.txt`, lalu workflow "Urus Play Console" menjalankannya: `cek - coba`,
+`toko - simpan`, atau `unggah alpha simpan`. Versi selalu masuk sebagai draf di jalur uji. Membuat aplikasi, kunci tanda tangan,
+rating konten, kelompok usia, dan tombol kirim untuk ditinjau tetap dikerjakan pemilik di Play Console.
+
 ## Merakit dan menguji
 
 Jalankan workflow "Bangun Google Play". Hasilnya `futsal-27.aab` yang sudah ditandatangani kunci rilis. Workflow itu juga

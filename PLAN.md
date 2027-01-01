@@ -119,6 +119,7 @@ Uji di HP tiruan (31 Des 2026, `tools/play/pasang.sh`): Android 12, 14, dan 16 l
 AAB 1.3.1 ada di hasil workflow "Bangun Google Play" 52996730004. Menunggu `encryption_public_key.pem` dari pemilik untuk memasang kunci rilis yang lama.
 
 Panduan, isi formulir, dan teks halaman tokonya di `docs/PLAYSTORE.md`, gambarnya di `docs/foto/play/`. Dirakit `.github/workflows/play.yml` jadi AAB.
+Alat urus Play Console: `tools/play/kelola.py` dan workflow "Urus Play Console" (1 Jan 2027, sudah diuji dengan Google tiruan, menunggu secret `PLAY_KUNCI` dari pemilik). Kata sandi akun Google tidak pernah diminta.
 Versi pertama tanpa iklan dan tanpa jualan. Konsep penghasilan sesudahnya di `docs/PENGHASILAN.md` (untuk dibahas, belum disetujui).
 Sesudah tayang, isi `PLAY` di `web/server/unduhan.js`. Kunci masuk Play dilakukan pemilik; jangan minta atau mencetak sandi.
 

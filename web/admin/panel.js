@@ -34,7 +34,7 @@
     : /^mode-/.test(k) ? `Mode ${asal}` : /^langkah-(\d)$/.test(k) ? `Langkah ${k.slice(-1)}` : /^tempat-/.test(k) ? `Lapangan ${k.slice(-1)}`
     : /-judul$/.test(k) ? 'Judul' : /-isi$/.test(k) ? 'Keterangan' : /-(minimal|lancar)$/.test(k) ? k.replace('ram', 'RAM').replace(/^\w/, (h) => h.toUpperCase()).replace('-', ' ') : k);
 
-  let data = null, asli = null, kini = null, teksAsal = [], tab = 'ringkasan', bingkai = null, terbuka = new Set(), balas = null, game = null, gameGalat = '', laporanGalat = '';
+  let data = null, asli = null, kini = null, teksAsal = [], tab = 'ringkasan', bingkai = null, terbuka = new Set(), balas = null, game = null, gameGalat = '', laporanGalat = '', subGame = 'pemain';
   let tambah = { nama: '', jumlah: '' };   // isian donasi langsung, jangan hilang saat panel disegarkan kabar baru
 
   // --- kabar singkat dan panggilan ke server
@@ -108,8 +108,9 @@
     // tertinggal di DOM tersembunyi, dan tab Game jangan menampilkan data
     // sesi lama sesudah masuk lagi.
     $('#isi').innerHTML = '';
-    game = null; gameGalat = ''; laporanGalat = ''; balas = null; laporanHp = null; tambah = { nama: '', jumlah: '' }; terbuka.clear();
+    game = null; gameGalat = ''; laporanGalat = ''; balas = null; laporanHp = null; tambah = { nama: '', jumlah: '' }; terbuka.clear(); surel = surelBaru(); lencana();
     bingkai?.remove(); bingkai = null; tutupIntip();
+    bukaMenu(false); tab = 'ringkasan'; subGame = 'pemain';
     tampilMasuk();
   };
 
@@ -143,12 +144,12 @@
     $('#masuk').hidden = true;
     $('#panel').hidden = false;
     $$('.hanya-panel').forEach((e) => { e.hidden = false; });
-    if (matchMedia('(min-width:1181px)').matches) pasangBingkai();
     gambar();
     if (!teksSiap) kabar('Panel terbuka, tapi teks halaman belum termuat. Buka tab Halaman untuk mencoba lagi.', true);
     if (dariFormMasuk) $('nav [aria-current]')?.focus();
     dengarkan();
     if (tab === 'laporan') muatLaporan();
+    if (tab !== 'email' || (!surel.buka && !surel.tulis && surel.kotak !== 'pemain')) muatSurel({ senyap: tab !== 'email' });   // angka belum dibaca di menu
     if (tab === 'game') muatGame();   // sesudah keluar-masuk, jangan tampilkan data game lama
   }
 
@@ -210,6 +211,7 @@
     $('#hp').append(bingkai);
   };
   addEventListener('message', (e) => { if (e.origin === location.origin && e.source === bingkai?.contentWindow && e.data?.siap) perbarui(); });
+  const berpratinjau = () => ['donasi', 'pengumuman', 'halaman'].includes(tab);      // tab yang mengubah isi web
   const tutupIntip = () => {
     document.body.classList.remove('intip');
     $('#intip').innerHTML = ikon('eye');
@@ -229,7 +231,7 @@
   matchMedia('(min-width:1181px)').addEventListener('change', (e) => {
     if (!e.matches) return;
     tutupIntip();
-    if (data && !$('#panel').hidden) pasangBingkai();
+    if (data && !$('#panel').hidden && berpratinjau()) pasangBingkai();
   });
 
   // --- isian: tiap isian menunjuk satu letak di setelan, misalnya donasi.tautan
@@ -300,20 +302,25 @@
 
   // --- layar
   const waktu = (w) => new Date(w).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const judul = (nama, aksi = '') => `<div class="judul"><h1>${nama}</h1>${aksi}</div>`;
+  const tabel = (kepala, isi, kosong) => (isi.length ? `<div class="gulir"><table class="tabel"><thead><tr>${kepala.map((k) => `<th>${k}</th>`).join('')}</tr></thead><tbody>${isi.map((b) => `<tr>${b.map((s, i) => `<td data-kepala="${kepala[i]}">${s}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : `<p class="kosong">${kosong}</p>`);
   const LAYAR = {
     ringkasan() {
       const d = asli.donasi, dariSaweria = data.dariSaweria ?? data.donasi.some((x) => !x.langsung);
       const langkah = [[Boolean(d.tautan), 'Alamat halaman Saweria', 'Isi'], [data.kunci, 'Kunci Saweria', 'Isi'], [dariSaweria, 'Webhook dipasang di Saweria', 'Lihat'], [d.status === 'buka', 'Donasi dibuka', 'Buka']];
-      return `<section><h1>Ringkasan</h1><ul class="angka">
-          <li>${ikon('heart')}<b>${rupiah(data.papan.total)}</b><span>donasi terkumpul</span></li>
-          <li>${ikon('users')}<b>${aman(data.papan.orang)}</b><span>donatur</span></li>
-          <li>${ikon('chat-circle-text')}<b>${aman(data.jumlahKomentar?.toLocaleString('id-ID'))}</b><span>komentar</span></li>
-          <li>${ikon('download-simple')}<b id="jumlah-unduhan">${aman(data.unduhan?.toLocaleString('id-ID'))}</b><span>kali diunduh, <span id="dari-web">${aman(data.dariWeb?.toLocaleString('id-ID'))}</span> dari web</span></li></ul></section>
-        ${langkah.every((l) => l[0]) ? '' : `<section><h2>Membuka donasi</h2><ol class="langkah">${langkah.map(([s, n, t]) => `<li class="${s ? 'sudah' : ''}">${s ? ikon('check-circle') : '<i></i>'}${n}<span class="sembunyi">${s ? 'sudah' : 'belum'}</span>${s ? '' : `<button data-ke-tab="donasi">${t}</button>`}</li>`).join('')}</ol></section>`}`;
+      const terbaru = (nama, tujuan, isi, kosong) => `<section><div class="kepala-kartu"><h2>${nama}</h2><button data-ke-tab="${tujuan}">Lihat semua</button></div>${isi.length ? `<ul class="terbaru">${isi.join('')}</ul>` : `<p class="kosong">${kosong}</p>`}</section>`;
+      return `${judul('Ringkasan')}<ul class="angka">
+          <li><span>${ikon('download-simple')}Unduhan</span><b id="jumlah-unduhan">${aman(data.unduhan?.toLocaleString('id-ID'))}</b><small><span class="sembunyi">Termasuk </span>${aman(data.dariWeb?.toLocaleString('id-ID'))} dari web</small></li>
+          <li><span>${ikon('chat-circle-text')}Komentar</span><b>${aman(data.jumlahKomentar?.toLocaleString('id-ID'))}</b></li>
+          <li><span>${ikon('heart')}Donasi terkumpul</span><b>${rupiah(data.papan.total)}</b></li>
+          <li><span>${ikon('users')}Donatur</span><b>${aman(data.papan.orang)}</b></li></ul>
+        ${langkah.every((l) => l[0]) ? '' : `<section><h2>Membuka donasi</h2><ol class="langkah">${langkah.map(([s, n, t]) => `<li class="${s ? 'sudah' : ''}">${s ? ikon('check-circle') : '<i></i>'}${n}<span class="sembunyi">${s ? 'sudah' : 'belum'}</span>${s ? '' : `<button data-ke-tab="donasi">${t}</button>`}</li>`).join('')}</ol></section>`}
+        <div class="berdua">${terbaru('Komentar terbaru', 'komentar', data.komentar.slice(0, 4).map((k) => `<li><b>${aman(k.nama)}</b><small>${waktu(k.waktu)}</small><p>${aman(k.isi)}</p></li>`), 'Belum ada komentar.')}
+        ${terbaru('Donasi terbaru', 'donatur', data.donasi.slice(0, 4).map((d) => `<li><b>${aman(d.nama)}</b><span>${rupiah(d.jumlah)}</span><small>${waktu(d.waktu)}</small></li>`), 'Belum ada donasi.')}</div>`;
     },
     donasi() {
       const j = [...kini.donasi.jumlah, ...Array(6).fill('')].slice(0, 6);
-      return `<section><h1>Donasi</h1>
+      return `${judul('Donasi')}<section>
           ${pilih('donasi.status', 'Tombol donasi', [['sembunyi', 'Sembunyi', 'eye-slash'], ['segera', 'Segera', 'lock-key'], ['buka', 'Dibuka', 'heart']])}
           ${isian('donasi.tautan', 'Alamat halaman Saweria', 'inputmode="url" maxlength="300" placeholder="https://saweria.co/nama" autocomplete="off"')}
           <fieldset class="kolom"><legend class="sembunyi">Pilihan jumlah</legend><b aria-hidden="true">Pilihan jumlah (rupiah)</b><div class="jumlah">${j.map((n, i) => `<input data-rp inputmode="numeric" aria-label="Pilihan ${i + 1}" value="${n ? n.toLocaleString('id-ID') : ''}">`).join('')}</div>${salahDi('donasi.jumlah')}</fieldset>
@@ -329,7 +336,7 @@
     },
     donatur() {
       const l = data.donasi;   // server mengirim terbaru dulu, per halaman
-      return `<section><h1>Donatur</h1>
+      return `${judul('Donatur')}<section>
           <form class="tambah" id="tambah"><label for="t-nama">Donasi yang diterima langsung</label><input id="t-nama" maxlength="24" placeholder="Nama" autocomplete="off" required value="${aman(tambah.nama)}">
             <input id="t-jumlah" aria-label="Jumlah" data-rp inputmode="numeric" placeholder="Rp" required value="${aman(tambah.jumlah)}">
             <button class="alat" aria-label="Tambah" title="Tambah">${ikon('plus')}</button></form>
@@ -340,7 +347,7 @@
     },
     komentar() {
       const tombol = (aksi, nama, i, k) => `<button class="alat" data-komentar="${aksi}" aria-label="${nama} komentar ${aman(k.nama)}" title="${nama}">${i}</button>`;
-      return `<section><h1>Komentar</h1>
+      return `${judul('Komentar')}<section>
           ${data.komentar.length ? `<ul class="komentar">${data.komentar.map((k) => `<li class="${k.sembunyi ? 'tertutup' : ''}" data-id="${k.id}">
             <div class="kepala-komentar">${k.jenis === 'kritik' ? ikon('megaphone') : ikon('lightbulb')}<span class="nama"><b>${aman(k.nama)}</b><small>${waktu(k.waktu)}, ${k.jenis}</small></span>
               <span class="aksi">${tombol('balas', 'Balas', ikon('arrow-bend-up-left'), k)}${k.sembunyi ? tombol('sembunyi', 'Tampilkan', ikon('eye-slash'), k) : tombol('sembunyi', 'Sembunyikan', ikon('eye'), k)}${tombol('hapus', 'Hapus', ikon('trash'), k)}</span></div>
@@ -350,62 +357,86 @@
           : '<p>Belum ada komentar. Yang baru langsung muncul di sini.</p>'}</section>`;
     },
     laporan() {
-      if (!laporanHp) return '<section><h1>Laporan HP</h1><p>Memuat laporan...</p></section>';
+      if (!laporanHp) return judul('Laporan HP') + '<section><p role="status">Memuat...</p></section>';
       const fps = (n) => (n ? `<b class="${n < 28 ? 'berat' : n < 45 ? 'sedang' : 'lancar'}">${n}</b> fps` : 'belum ada');
       const ukur = (nama, u) => (u ? `${nama} ${fps(u.fps)}, saat berat ${u.berat} fps` : '');
       const mutu = ['Rendah', 'Sedang', 'Tinggi', 'Ultra'];
-      return `<section><h1>Laporan HP</h1><p>Dikirim pemain lewat tombol Kirim laporan di game. Tidak ada nama atau alamatnya.</p>
-          ${laporanHp.perHp.length ? `<div class="gulir"><table class="hp-berat"><thead><tr><th>Tipe HP</th><th>RAM</th><th>Laga</th><th>Jelajah</th><th>Laporan</th></tr></thead><tbody>${laporanHp.perHp.map((x) => `<tr><td>${aman(x.hp)}<small>${aman(x.gpu)}</small></td><td>${aman(x.ram)} GB</td><td>${fps(x.laga)}</td><td>${fps(x.jelajah)}</td><td>${aman(x.kali)}</td></tr>`).join('')}</tbody></table></div>` : '<p>Belum ada laporan.</p>'}</section>
+      return `${judul('Laporan HP')}<section><p>Dikirim pemain lewat tombol Kirim laporan di game. Tidak ada nama atau alamatnya.</p>
+          ${tabel(['Tipe HP', 'RAM', 'Laga', 'Jelajah', 'Laporan'], laporanHp.perHp.map((x) => [`<b>${aman(x.hp)}</b><small>${aman(x.gpu)}</small>`, `${aman(x.ram)} GB`, fps(x.laga), fps(x.jelajah), aman(x.kali)]), 'Belum ada laporan.')}</section>
         ${laporanHp.laporan.length ? `<section><h2>Satu per satu</h2><ul class="komentar">${laporanHp.laporan.map((l) => `<li data-id="${l.id}"><div class="kepala-komentar">${ikon('device-mobile')}<span class="nama"><b>${aman(l.hp)}</b><small>${waktu(l.waktu)}, versi ${aman(l.versi)}</small></span><span class="aksi"><button class="alat" data-laporan-hapus="${l.id}" aria-label="Hapus laporan ${aman(l.hp)}" title="Hapus">${ikon('trash')}</button></span></div>
             <p class="kata">${[ukur('Laga', l.laga), ukur('Jelajah', l.jelajah)].filter(Boolean).join('. ')}</p><p class="kata"><small>${aman([l.os, l.gpu, l.ram ? l.ram + ' GB' : '', l.layar, 'grafis ' + mutu[l.mutu], 'batas ' + l.batas].filter(Boolean).join(', '))}</small></p>${l.catatan ? `<p class="kata balasan">${aman(l.catatan)}</p>` : ''}</li>`).join('')}</ul></section>` : ''}`;
     },
     pengumuman() {
       kini.update ??= { terbaru: '', android: '', pc: '', catatan: '' }; const u = kini.pengumuman;
-      return `<section class="umum-atur"><div class="baris-kepala"><h1>Pengumuman</h1><input type="checkbox" class="sakelar" data-isi="pengumuman.tampil" aria-label="Tampilkan pengumuman" ${u.tampil ? 'checked' : ''}></div>
+      return `${judul('Pengumuman')}<section class="umum-atur">${sakelar('pengumuman.tampil', 'Tampilkan pengumuman')}
           ${pilih('pengumuman.bentuk', 'Bentuk', [['modal', 'Modal', 'cards'], ['baris', 'Baris atas', 'megaphone']])}
           <div class="hanya-modal">${isian('pengumuman.judul', 'Judul', 'maxlength="60" placeholder="Pengumuman"')}</div>
           <div class="kolom"><label for="f-pengumuman.teks">Isi</label><textarea id="f-pengumuman.teks" data-isi="pengumuman.teks" maxlength="400">${aman(u.teks)}</textarea>${salahDi('pengumuman.teks')}</div>
           ${pilih('pengumuman.aksi', 'Tombol', [['tutup', 'Oke saja', 'check-circle'], ['unduh', 'Unduh game', 'download-simple'], ['donasi', 'Donasi', 'heart'], ['tautan', 'Tautan lain', 'arrow-square-out']])}
           <div class="hanya-tautan">${isian('pengumuman.tautan', 'Tautan', 'inputmode="url" maxlength="300" placeholder="https://" autocomplete="off"')}</div>
           <div class="hanya-modal">${isian('pengumuman.tombol', 'Tulisan di tombol', 'maxlength="24" placeholder="Boleh kosong"')}</div>
-          <h2>Update game</h2>
+          <small class="hanya-modal">Pengumuman ini tayang di web dan di game sekaligus. Di game pemain membukanya dari ikon lonceng beranda online, yang bentuk modal tampil sekali saat masuk. Kalau isinya kamu ubah, muncul sekali lagi.</small></section>
+          <section><h2>Update game</h2>
           <p class="cocok">${ikon('lock-key')}Wajib versi terbaru: ${aman(data.atur.update.terbaru)}</p>
           ${isian('update.android', 'Tautan unduh Android', 'inputmode="url" maxlength="300" placeholder="Kosong: haqstudio.my.id" autocomplete="off"')}
           ${isian('update.pc', 'Tautan unduh PC', 'inputmode="url" maxlength="300" placeholder="Kosong: haqstudio.my.id" autocomplete="off"')}
           <div class="kolom"><label for="f-update.catatan">Catatan perubahan</label><textarea id="f-update.catatan" data-isi="update.catatan" maxlength="400">${aman(kini.update?.catatan ?? '')}</textarea></div>
-          <small>Ikut rilis terbaru dengan sendirinya. Versi yang lebih lama harus update dulu untuk main Online dan Ranked. Mode Offline tetap bisa main, dengan pengingat.</small>
-          <small class="hanya-modal">Pengumuman ini tayang di web dan di game sekaligus. Di game pemain membukanya dari ikon lonceng beranda online, yang bentuk modal tampil sekali saat masuk. Kalau isinya kamu ubah, muncul sekali lagi.</small></section>`;
+          <small>Ikut rilis terbaru dengan sendirinya. Versi yang lebih lama harus update dulu untuk main Online dan Ranked. Mode Offline tetap bisa main, dengan pengingat.</small></section>`;
+    },
+    email: () => {
+      const s = surel, tab = `<fieldset class="tab"><legend class="sembunyi">Kotak email</legend>${KOTAK.map(([id, nama]) => `<label>${nama}<input type="radio" name="kotak" id="em-${id}" value="${id}"${s.kotak === id ? ' checked' : ''}></label>`).join('')}</fieldset>`;
+      const atas = judul('Email', `<button class="alat" data-email="segar" aria-label="Segarkan" title="Segarkan">${ikon('arrows-clockwise')}</button><button class="utama" data-email="tulis">${ikon('pencil-simple')}Tulis</button>`) + tab;
+      if (s.tulis) return `${judul('Tulis email')}<section><form id="em-tulis">
+        ${s.milik.length > 1 ? `<div class="kolom"><label for="em-dari">Dari</label><select id="em-dari" data-surel="alamat">${s.milik.map((a) => `<option value="${aman(a.id)}"${a.id === Number(s.tulis.alamat) ? ' selected' : ''}>${aman(a.email)}</option>`).join('')}</select></div>` : ''}
+        <div class="kolom"><label for="em-kepada">Kepada</label><input id="em-kepada" data-surel="kepada" type="text" inputmode="email" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="1000" required placeholder="nama@gmail.com" value="${aman(s.tulis.kepada)}"></div>
+        <div class="kolom"><label for="em-judul">Judul</label><input id="em-judul" data-surel="judul" maxlength="200" required value="${aman(s.tulis.judul)}"></div>
+        <div class="kolom"><label for="em-isi">Isi</label><textarea id="em-isi" data-surel="isi" rows="10" maxlength="20000" required>${aman(s.tulis.isi)}</textarea></div>
+        <div class="lagi"><button class="utama">${ikon('paper-plane-right')}Kirim</button><button type="button" data-email="batal">Batal</button></div></form></section>`;
+      if (s.buka) return layarBaca(s.buka);
+      if (s.kotak === 'pemain') return `${atas}<section><p>Kabar untuk semua pemain yang sudah daftar akun. Dikirim pelan-pelan, satu kali untuk tiap orang.</p>${s.pemain === undefined ? '<p role="status">Memuat...</p>' : kartuSurat(s.pemain)}</section>`;
+      return `${atas}<section>
+        <div class="saring"><form id="em-cari" class="sebaris" role="search"><label class="sembunyi" for="em-kata">Cari email</label><input id="em-kata" type="search" maxlength="80" enterkeyhint="search" placeholder="Cari nama, alamat, atau isi" value="${aman(s.cari)}"><button class="alat" aria-label="Cari" title="Cari">${ikon('magnifying-glass')}</button></form>
+        ${s.milik.length > 1 && s.kotak !== 'sampah' ? `<div><label class="sembunyi" for="em-alamat">Alamat</label><select id="em-alamat"><option value="0">Semua alamat</option>${s.milik.map((a) => `<option value="${aman(a.id)}"${a.id === s.alamat ? ' selected' : ''}>${aman(a.email)}</option>`).join('')}</select></div>` : ''}</div>
+        ${s.galat ? `<p class="pesan" role="alert">${aman(s.galat)}</p>` : ''}
+        ${!s.daftar ? (s.galat ? '' : '<p role="status">Memuat...</p>') : s.daftar.length ? `<ul class="surel">${s.daftar.map((x) => `<li${x.belum ? ' class="belum"' : ''}><button data-email="baca" data-id="${aman(x.id)}">
+          <b>${x.belum ? '<span class="sembunyi">Belum dibaca: </span>' : ''}${aman(x.keluar ? 'Ke ' + x.kepada : x.nama || x.dari)}</b><time>${jamSurel(x.waktu)}</time>
+          <span class="isi">${x.gagal ? '<span class="salah">Gagal terkirim</span>' : ''}<span class="judul-surel">${aman(x.judul || 'Tanpa judul')}</span><small>${aman(x.cuplik)}</small></span></button></li>`).join('')}</ul>`
+          : `<p class="kosong">${s.cari ? 'Tidak ada email yang cocok.' : { masuk: 'Belum ada email masuk.', terkirim: 'Belum ada email terkirim.', sampah: 'Sampahnya kosong.' }[s.kotak]}</p>`}
+        ${s.lanjut ? '<div class="lagi"><button data-email="lagi">Email yang lebih lama</button></div>' : ''}
+        </section><small>Mau menambah alamat email baru? <a href="https://mail.haqstudio.my.id" target="_blank" rel="noopener">Buka setelan Cloud Mail</a>.</small>`;
     },
     game() {
-      if (!game) return `<section><h1>Game</h1><p>${aman(gameGalat || 'Memuat kendali game...')}</p><button class="utama" data-game="segar">Coba lagi</button></section>`;
+      const segar = `<button data-game="segar">${ikon('arrows-clockwise')}Segarkan</button>`;
+      if (!game) return `${judul('Server game', segar)}<section><p role="status">${aman(gameGalat || 'Memuat...')}</p></section>`;
       // daftar yang tidak dikirim server jangan membuat tab ini macet di "Memuat"
       for (const k of ['papanMobile', 'papanPc', 'laporan', 'turnamen', 'event', 'riwayat', 'misi', 'komunitas', 'laporanKomunitas']) if (!Array.isArray(game[k])) game[k] = [];
       game.musim ??= { nama: '', mulai: Date.now(), selesai: Date.now(), hadiah: {} };
       game.musim.hadiah ??= {};
-      const papan = (judul, isi) => `<div><h3>${judul}</h3>${isi.length ? `<ol>${isi.map((x, i) => `<li>${i + 1}. ${aman(x.username)} ${aman(x.tingkat)} ${aman(x.poin)} poin</li>`).join('')}</ol>` : '<p>Belum ada.</p>'}</div>`;
-      const tanggal = (w) => new Date(w).toLocaleString('id-ID');
-      return `<section><h1>Game</h1><ul class="angka">
-        <li>${ikon('users')}<b>${aman(game.online)}</b><span>pemain online</span></li>
-        <li>${ikon('user')}<b>${aman(game.akun)}</b><span>akun terdaftar</span></li></ul>
-        <button class="utama" data-game="segar">Segarkan</button>
-        <h2>Email ke pemain</h2>${kartuSurat(game)}
-        <h2>Akun GM</h2>${(game.gmAkun || []).length ? `<ul>${game.gmAkun.map((g) => g.ada ? `<li><b>${aman(g.username)}</b> level ${aman(g.level ?? '-')} koin server ${aman(g.koin ?? '-')} versi save ${aman(g.saveVersion)} tim ${aman(g.tim || '-')} <button data-game="paksa-gm" data-nama="${aman(g.username)}">Paksa koin penuh</button></li>` : `<li><b>${aman(g.username)}</b> akun tidak ditemukan di server</li>`).join('')}</ul>` : '<p>Belum ada akun GM terkonfigurasi di server.</p>'}
-        <h2>Leaderboard</h2>${papan('HP', game.papanMobile)}${papan('PC', game.papanPc)}
-        <h2>Laporan chat</h2>${laporanGalat ? `<p class="salah" role="alert">${aman(laporanGalat)}</p>` : ''}${game.laporan.length ? `<ul>${game.laporan.map((r) => `<li><b>${aman(r.pelapor)}</b> melaporkan <b>${aman(r.terlapor)}</b>: ${aman(r.teks)} <small>${aman(r.ruang)} ${tanggal(r.waktu)}</small> ${r.dibisuSampai && r.dibisuSampai > Date.now() ? `<small>Dibisu sampai ${tanggal(r.dibisuSampai)}</small> <button data-game="buka-bisu" data-nama="${aman(r.terlapor)}">Buka bisu</button>` : `<button data-game="bisu" data-nama="${aman(r.terlapor)}">Bisu 24 jam</button>`}</li>`).join('')}</ul>` : '<p>Belum ada laporan.</p>'}
-        <h2>Komunitas pemain</h2>${game.komunitas.length ? `<ul>${game.komunitas.map((k) => `<li><b>${aman(k.nama)}</b> ${aman(k.klub?.nama || '')}, ${aman(k.jumlahAnggota)}/${aman(k.batasAnggota)} anggota, ketua ${aman(k.ketua || '-')}, ${k.terbuka ? 'terbuka' : 'tertutup'}${k.deskripsi ? `<br>${aman(k.deskripsi)}` : ''}${k.papan?.length ? `<br>Papan: ${aman(k.papan[0].isi)}` : ''} <button data-game="hapus-komunitas" data-id="${aman(k.id)}">Hapus komunitas</button></li>`).join('')}</ul>` : '<p>Belum ada komunitas.</p>'}
-        <h2>Laporan komunitas</h2>${game.laporanKomunitas.length ? `<ul>${game.laporanKomunitas.map((r) => `<li><b>${aman(r.pelapor)}</b> melaporkan <b>${aman(r.nama)}</b>: ${aman(r.alasan)} <small>${tanggal(r.waktu)}</small></li>`).join('')}</ul>` : '<p>Belum ada laporan komunitas.</p>'}
-        <h2>Musim ranked</h2><form id="game-musim"><div class="kolom"><label for="gm-nama">Nama musim</label><input id="gm-nama" maxlength="60" required value="${aman(game.musim.nama)}"></div>
+      const papan = (isi) => tabel(['Peringkat', 'Pemain', 'Tingkat', 'Poin'], isi.map((x, i) => [i + 1, `<b>${aman(x.username)}</b>`, aman(x.tingkat), aman(x.poin)]), 'Belum ada.');
+      const tanggal = (w) => new Date(w).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      const bagian = (id, isi) => `<div class="bagian-game" data-sub="${id}"${subGame === id ? '' : ' hidden'}>${isi}</div>`, aduan = game.laporan.length + game.laporanKomunitas.length;
+      return `${judul('Server game', segar)}
+        <div class="tab" role="group" aria-label="Bagian server game">${[['pemain', 'Pemain'], ['aduan', `Laporan pemain${aduan ? ` (${aduan})` : ''}`], ['jadwal', 'Musim dan event'], ['hadiah', 'Gacha dan hadiah']].map(([id, nama]) => `<button data-ke-sub="${id}" aria-pressed="${subGame === id}">${nama}</button>`).join('')}</div>
+        ${bagian('pemain', `<ul class="angka"><li><span>${ikon('users')}Pemain online</span><b>${aman(game.online)}</b></li><li><span>${ikon('user')}Akun terdaftar</span><b>${aman(game.akun)}</b></li></ul>
+        <div class="berdua"><section><h2>Leaderboard HP</h2>${papan(game.papanMobile)}</section><section><h2>Leaderboard PC</h2>${papan(game.papanPc)}</section></div>
+        <section><h2>Riwayat laga online</h2>${tabel(['Waktu', 'Mode', 'Pemain', 'Lawan', 'Skor', 'Poin'], game.riwayat.slice(0, 50).map((r) => [tanggal(r.waktu), aman(r.mode), aman(r.username), aman(r.lawan), `${aman(r.skorSaya)}-${aman(r.skorLawan)}`, r.poin ? aman((r.poin > 0 ? '+' : '') + r.poin) : '']), 'Belum ada riwayat.')}</section>
+        <section><h2>Akun GM</h2>${tabel(['Akun', 'Level', 'Koin di server', 'Versi save', 'Tim', ''], (game.gmAkun || []).map((g) => (g.ada ? [`<b>${aman(g.username)}</b>`, aman(g.level ?? '-'), aman(g.koin ?? '-'), aman(g.saveVersion), aman(g.tim || '-'), `<button data-game="paksa-gm" data-nama="${aman(g.username)}">Paksa koin penuh</button>`] : [`<b>${aman(g.username)}</b><small>Akunnya tidak ada di server</small>`, '-', '-', '-', '-', ''])), 'Belum ada akun GM yang dipasang di server.')}</section>`)}
+        ${bagian('aduan', `<section><h2>Laporan chat</h2>${laporanGalat ? `<p class="salah" role="alert">${aman(laporanGalat)}</p>` : ''}${tabel(['Terlapor', 'Isi chat', 'Pelapor', 'Waktu', ''], game.laporan.map((r) => [`<b>${aman(r.terlapor)}</b>${r.dibisuSampai && r.dibisuSampai > Date.now() ? `<small>Dibisu sampai ${tanggal(r.dibisuSampai)}</small>` : ''}`, aman(r.teks), aman(r.pelapor), `${tanggal(r.waktu)}<small>${aman(r.ruang)}</small>`,
+          r.dibisuSampai && r.dibisuSampai > Date.now() ? `<button data-game="buka-bisu" data-nama="${aman(r.terlapor)}">Buka bisu</button>` : `<button data-game="bisu" data-nama="${aman(r.terlapor)}">Bisu 24 jam</button>`]), 'Belum ada laporan.')}</section>
+        <section><h2>Laporan komunitas</h2>${tabel(['Komunitas', 'Alasan', 'Pelapor', 'Waktu'], game.laporanKomunitas.map((r) => [`<b>${aman(r.nama)}</b>`, aman(r.alasan), aman(r.pelapor), tanggal(r.waktu)]), 'Belum ada laporan komunitas.')}</section>
+        <section><h2>Komunitas pemain</h2>${tabel(['Komunitas', 'Klub', 'Ketua', 'Anggota', ''], game.komunitas.map((k) => [`<b>${aman(k.nama)}</b>${k.deskripsi ? `<small>${aman(k.deskripsi)}</small>` : ''}${k.papan?.length ? `<small>Papan: ${aman(k.papan[0].isi)}</small>` : ''}`, aman(k.klub?.nama || '-'), aman(k.ketua || '-'), `${aman(k.jumlahAnggota)}/${aman(k.batasAnggota)}<small>${k.terbuka ? 'terbuka' : 'tertutup'}</small>`, `<button data-game="hapus-komunitas" data-id="${aman(k.id)}">Hapus</button>`]), 'Belum ada komunitas.')}</section>`)}
+        ${bagian('jadwal', `<section><h2>Musim ranked</h2><form id="game-musim"><div class="kolom"><label for="gm-nama">Nama musim</label><input id="gm-nama" maxlength="60" required value="${aman(game.musim.nama)}"></div>
         <div class="kolom"><label for="gm-mulai">Mulai</label><input id="gm-mulai" type="datetime-local" required value="${waktuLokal(game.musim.mulai)}"></div>
         <div class="kolom"><label for="gm-selesai">Selesai</label><input id="gm-selesai" type="datetime-local" required value="${waktuLokal(game.musim.selesai)}"></div>
         ${['Gang','Kampung','Kecamatan','Kota','Nusantara'].map((t) => `<div class="kolom"><label for="gm-${t}">Hadiah ${t} (koin)</label><input id="gm-${t}" type="number" min="0" max="100000" value="${aman(game.musim.hadiah[t] ?? 0)}"></div>`).join('')}
-        <button class="utama">Simpan musim</button></form>
-        <h2>Turnamen online</h2>${game.turnamen.length ? `<ul>${game.turnamen.map((t) => `<li><b>${aman(t.nama)}</b> ${tanggal(t.mulai)} ${aman(t.platform)} ${t.peserta?.length ?? 0} peserta <button data-game="hapus-turnamen" data-id="${aman(t.id)}">Hapus</button></li>`).join('')}</ul>` : '<p>Belum ada jadwal.</p>'}
-        <form id="game-turnamen"><div class="kolom"><label for="gt-nama">Nama turnamen</label><input id="gt-nama" maxlength="60" required></div>
+        <button class="utama">Simpan musim</button></form></section>
+        <section><h2>Turnamen online</h2>${tabel(['Turnamen', 'Mulai', 'Platform', 'Peserta', ''], game.turnamen.map((x) => [`<b>${aman(x.nama)}</b>`, tanggal(x.mulai), aman(x.platform), aman(x.peserta?.length ?? 0), `<button data-game="hapus-turnamen" data-id="${aman(x.id)}">Hapus</button>`]), 'Belum ada jadwal.')}
+        <form id="game-turnamen"><h3>Jadwalkan turnamen baru</h3><div class="kolom"><label for="gt-nama">Nama turnamen</label><input id="gt-nama" maxlength="60" required></div>
         <div class="kolom"><label for="gt-mulai">Mulai</label><input id="gt-mulai" type="datetime-local" required></div>
         <div class="kolom"><label for="gt-platform">Platform</label><select id="gt-platform"><option value="semua">Semua</option><option value="mobile">HP</option><option value="pc">PC</option></select></div>
-        <button class="utama">Jadwalkan turnamen</button></form>
-        <h2>Event</h2>${(game.event || []).length ? `<ul>${game.event.map((e) => `<li><b>${aman(e.judul)}</b> ${aman(e.status)} ${aman(e.jumlahPeserta)} peserta <button data-game="hapus-event" data-id="${aman(e.id)}">Hapus</button></li>`).join('')}</ul>` : '<p>Belum ada event.</p>'}
-        <form id="game-event"><div class="kolom"><label for="ge-judul">Judul event</label><input id="ge-judul" maxlength="60" required></div>
+        <button class="utama">Jadwalkan turnamen</button></form></section>
+        <section><h2>Event</h2>${tabel(['Event', 'Status', 'Peserta', ''], game.event.map((e) => [`<b>${aman(e.judul)}</b>`, aman(e.status), aman(e.jumlahPeserta), `<button data-game="hapus-event" data-id="${aman(e.id)}">Hapus</button>`]), 'Belum ada event.')}
+        <form id="game-event"><h3>Buat event baru</h3><div class="kolom"><label for="ge-judul">Judul event</label><input id="ge-judul" maxlength="60" required></div>
         <div class="kolom"><label for="ge-warna">Warna</label><input id="ge-warna" maxlength="20" value="emas"></div>
         <div class="kolom"><label for="ge-mulai">Mulai</label><input id="ge-mulai" type="datetime-local" required></div>
         <div class="kolom"><label for="ge-selesai">Selesai</label><input id="ge-selesai" type="datetime-local" required></div>
@@ -414,8 +445,12 @@
         <div class="kolom"><label for="ge-jenis">Jenis target</label><select id="ge-jenis"><option value="laga">Main online</option><option value="menang">Menang online</option><option value="gol">Gol online</option></select></div>
         <div class="kolom"><label for="ge-koin">Hadiah koin</label><input id="ge-koin" type="number" min="0" max="100000" value="500"></div>
         <div class="kolom"><label for="ge-perlengkapan">Hadiah perlengkapan</label><input id="ge-perlengkapan" maxlength="60" placeholder="Boleh kosong"></div>
-        <button class="utama">Buat event</button></form>
-        <h2>Gacha</h2><form id="game-gacha">
+        <button class="utama">Buat event</button></form></section>`)}
+        ${bagian('hadiah', `<section><h2>Kirim hadiah</h2><form id="game-hadiah"><div class="kolom"><label for="gh-nama">Username pemain</label><input id="gh-nama" maxlength="24" required autocomplete="off"></div>
+        <div class="kolom"><label for="gh-judul">Judul</label><input id="gh-judul" maxlength="60" required></div>
+        <div class="kolom"><label for="gh-koin">Koin</label><input id="gh-koin" type="number" min="1" max="100000" value="100" required></div>
+        <button class="utama">Kirim ke kotak hadiah</button></form></section>
+        <section><h2>Gacha</h2><form id="game-gacha">
         <div class="kolom"><label for="gg-harga">Harga koin hasil main</label><input id="gg-harga" type="number" min="1" max="10000" required value="${aman(game.gacha?.harga ?? 100)}"></div>
         <div class="kolom"><label for="gg-pity">Pity jaminan Epik atau Legenda</label><input id="gg-pity" type="number" min="5" max="100" required value="${aman(game.gacha?.pityTarget ?? 25)}"></div>
         ${['biasa','langka','epik','legenda'].map((t) => `<div class="kolom"><label for="gg-${t}">Peluang ${t} persen</label><input id="gg-${t}" type="number" min="0" max="100" required value="${aman(game.gacha?.peluang?.[t] ?? 0)}"></div>`).join('')}
@@ -423,14 +458,8 @@
         <div class="kolom"><label for="gg-selesai">Selesai</label><input id="gg-selesai" type="datetime-local" value="${game.gacha?.selesai && game.gacha.selesai < 4102444800000 ? waktuLokal(game.gacha.selesai) : ''}"></div>
         <small>Status sekarang: ${(!game.gacha?.mulai || Date.now() >= game.gacha.mulai) && (!game.gacha?.selesai || Date.now() < game.gacha.selesai) ? 'aktif, pemain bisa putar' : 'tutup, tombol putar di game mati dan pesan tutup tampil jelas'}. Kosongkan Selesai supaya gacha selalu aktif.</small>
         <small>Isi bawaan kosmetik dan koleksi saja. Peluang wajib jumlah 100 persen, tampil jelas di game. Tidak ada uang asli dan tidak ada pembelian koin.</small>
-        <button class="utama">Simpan gacha</button></form>
-        <h2>Kirim hadiah</h2><form id="game-hadiah"><div class="kolom"><label for="gh-nama">Username pemain</label><input id="gh-nama" maxlength="24" required autocomplete="off"></div>
-        <div class="kolom"><label for="gh-judul">Judul</label><input id="gh-judul" maxlength="60" required></div>
-        <div class="kolom"><label for="gh-koin">Koin</label><input id="gh-koin" type="number" min="1" max="100000" value="100" required></div>
-        <button class="utama">Kirim ke kotak hadiah</button></form>
-        <h2>Misi harian online</h2><form id="game-misi">${game.misi.map((m, i) => `<div class="kolom"><label for="gmi-${i}">Misi ${i + 1}</label><input id="gmi-${i}" maxlength="80" required value="${aman(m.judul)}"><small>${aman(m.jenis)} target ${aman(m.target)}, ${aman(m.koin)} koin</small></div>`).join('')}<button class="utama">Simpan judul misi</button></form>
-        <h2>Riwayat laga online</h2>${game.riwayat.length ? `<ul>${game.riwayat.slice(0, 50).map((r) => `<li>${tanggal(r.waktu)} ${aman(r.mode)} ${aman(r.username)} lawan ${aman(r.lawan)} ${aman(r.skorSaya)}-${aman(r.skorLawan)} ${r.poin ? aman((r.poin > 0 ? '+' : '') + r.poin + ' poin') : ''}</li>`).join('')}</ul>` : '<p>Belum ada riwayat.</p>'}
-        </section>`;
+        <button class="utama">Simpan gacha</button></form></section>
+        <section><h2>Misi harian online</h2><form id="game-misi">${game.misi.map((m, i) => `<div class="kolom"><label for="gmi-${i}">Misi ${i + 1}</label><input id="gmi-${i}" maxlength="80" required value="${aman(m.judul)}"><small>${aman(m.jenis)} target ${aman(m.target)}, ${aman(m.koin)} koin</small></div>`).join('')}<button class="utama">Simpan judul misi</button></form></section>`)}`;
     },
     halaman() {
       const teks = (b) => teksAsal.filter((t) => t.bagian === b).map(({ kunci, asal }) => {
@@ -457,7 +486,7 @@
         seragam: () => pilihWarna('seragam.kaus', 'Kaus awal') + pilihWarna('seragam.celana', 'Celana awal') + pilihWarna('seragam.aksen', 'Aksen awal') + pilih('seragam.motif', 'Motif awal', [[0, 'Polos'], [1, 'Garis'], [2, 'Selempang'], [9, 'Kilat']]),
         kaki: () => SOSIAL.map(({ ikon: k, nama: n }) => `<div class="kolom"><div class="berikon">${ikon(k)}<input data-isi="sosial.${k}" aria-label="${n}" inputmode="url" maxlength="300" placeholder="Kosong: disembunyikan" autocomplete="off" value="${aman(kini.sosial[k])}"></div>${salahDi('sosial.' + k)}</div>`).join(''),
       };
-      return `<section><h1>Halaman</h1>
+      return `${judul('Halaman')}<section>
           <div>${BAGIAN.map((b) => `<details data-id="${b.id}" data-ke="${b.ke ?? '#' + b.id}" ${terbuka.has(b.id) ? 'open' : ''}><summary>${ikon(b.ikon)}${b.nama}${b.id in kini.bagian ? `<input type="checkbox" class="sakelar" data-isi="bagian.${b.id}" aria-label="Tampilkan ${b.nama}" ${kini.bagian[b.id] ? 'checked' : ''}>` : ''}<svg class="ik buka" aria-hidden="true"><use href="#i-caret-down"/></svg></summary><div>${teks(b.id)}${lain[b.id]?.() ?? ''}</div></details>`).join('')}</div>
           <small>Teks yang dikosongkan tidak ditampilkan.</small></section>`;
     },
@@ -473,6 +502,7 @@
         : aktif.dataset.komentar ? `[data-komentar="${aktif.dataset.komentar}"]`
         : aktif.dataset.aksi ? `[data-aksi="${aktif.dataset.aksi}"]`
         : aktif.dataset.game ? `[data-game="${aktif.dataset.game}"]${aktif.dataset.id ? `[data-id="${CSS.escape(aktif.dataset.id)}"]` : aktif.dataset.nama ? `[data-nama="${CSS.escape(aktif.dataset.nama)}"]` : ''}`
+        : aktif.dataset.email ? `[data-email="${aktif.dataset.email}"]${aktif.dataset.id ? `[data-id="${CSS.escape(aktif.dataset.id)}"]` : ''}`
         : aktif.dataset.donasiLagi ? '[data-donasi-lagi]'
         : aktif.dataset.komentarLagi ? '[data-komentar-lagi]'
         : aktif.dataset.laporanHapus ? `[data-laporan-hapus="${aktif.dataset.laporanHapus}"]`
@@ -482,6 +512,8 @@
     }
     isi.innerHTML = LAYAR[tab]();
     $$('nav button').forEach((b) => { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    $('#intip').hidden = !berpratinjau();
+    if (berpratinjau() && matchMedia('(min-width:1181px)').matches) pasangBingkai();
     cekSimpan();
     perbarui();
     if (urutan >= 0 && document.activeElement === document.body) {
@@ -492,7 +524,7 @@
   /** Isi bawaan email ke pemain; bisa diubah di formulirnya sebelum dikirim. */
   const SURAT = { judul: 'Yuk ikut open beta FUTSAL 27 di Play Store', tombol: 'Lihat cara ikut', tautan: 'https://haqstudio.my.id/beta/',
     isi: 'Makasih sudah main FUTSAL 27.\n\nGamenya sedang disiapkan masuk Play Store, dan kami butuh penguji. Gabung dulu ke grup Google kami pakai akun yang ada di Play Store HP kamu. Begitu Google meloloskan gamenya, tautan betanya dikirim ke email kamu lewat grup itu.\n\nVersi yang sekarang jangan dihapus dulu, karena simpanan offline tidak ikut pindah.\n\nAda pertanyaan? Tanya saja di grup Telegram kami, tautannya ada di halaman yang sama.' };
-  const kartuSurat = ({ surat: k }) => {
+  const kartuSurat = (k) => {
     if (!k) return '<p>Belum bisa dipakai. Redeploy dulu server game di Altare, lalu tekan Segarkan.</p>';
     if (!k.siap) return '<p>Pengirim email belum dipasang di server game.</p>';
     const s = k.surat, selesai = s?.status === 'selesai', angka = s && `${aman(s.terkirim)} terkirim${s.gagal ? `, ${aman(s.gagal)} gagal` : ''}`;
@@ -509,10 +541,118 @@
       <button class="utama">Kirim ke ${aman(k.penerima)} pemain</button></form>`;
   };
   const isiSurat = (aksi) => ({ aksi, judul: $('#gs-judul').value, isi: $('#gs-isi').value, tombol: $('#gs-tombol').value, tautan: $('#gs-tautan').value, sehari: Number($('#gs-sehari').value) });
+  // --- Email: baca, balas, tulis, dan kabar ke semua pemain di satu tempat. Lewat server game, jadi tanpa masuk kedua kali
+  const KOTAK = [['masuk', 'Masuk'], ['terkirim', 'Terkirim'], ['sampah', 'Sampah'], ['pemain', 'Ke semua pemain']];
+  const surelBaru = () => ({ kotak: 'masuk', alamat: 0, cari: '', milik: [], daftar: null, lanjut: null, galat: '', buka: null, tulis: null, draf: {}, pemain: undefined });
+  let surel = surelBaru(), urutSurel = 0, gulirSurel = 0;
+  const mintaSurel = (perintah) => panggil('/game/kotak', 'POST', perintah);
+  const jamSurel = (w) => { const d = new Date(w), n = new Date(); return d.toDateString() === n.toDateString() ? d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+    : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', ...(d.getFullYear() === n.getFullYear() ? {} : { year: 'numeric' }) }); };
+  const lencana = () => {
+    if (surel.kotak !== 'masuk' || surel.cari || surel.alamat) return;      // hitungannya hanya dari kotak masuk utuh
+    const n = (surel.daftar ?? []).filter((x) => x.belum).length, l = $('#em-lencana');
+    l.hidden = !n; l.textContent = n > 9 ? '9+' : n;
+    l.closest('button').setAttribute('aria-label', n ? `Email, ${n} belum dibaca` : 'Email');
+    $('#menu').classList.toggle('ada-surel', n > 0);
+  };
+  // Isi email orang lain: tanpa skrip, tanpa formulir, dan gambar dari luar ditahan kebijakan halaman (CSP)
+  const bingkaiSurel = (x) => `<!doctype html><meta name="referrer" content="no-referrer"><base target="_blank"><style>body{margin:0;padding:2px;font:16px/1.55 Arial,sans-serif;color:#1d1814;background:#fff;overflow-wrap:anywhere}img{max-width:100%;height:auto}</style>`
+    + (x.html.trim() || `<div style="white-space:pre-wrap">${aman(x.teks)}</div>`);
+  const layarBaca = (x) => `<section class="surel-buka"><div class="lagi"><button data-email="kembali">${ikon('arrow-left')}Kembali</button>
+      ${x.memuat || x.galat ? '' : x.dibuang ? '<button data-email="pulih">Pulihkan</button><button data-email="musnah">Hapus selamanya</button>'
+        : `<button data-email="hapus">${ikon('trash')}Hapus</button>${x.keluar ? '' : '<button data-email="belum">Tandai belum dibaca</button>'}`}</div>
+    <h2>${aman(x.judul || 'Tanpa judul')}</h2>
+    <p class="siapa"><span><b>${aman(x.nama || x.dari)}</b> ${x.nama ? aman(x.dari) : ''}<br>Ke ${aman(x.kepada || '-')}${x.tembusan ? `<br>Tembusan ${aman(x.tembusan)}` : ''}</span><time>${aman(new Date(x.waktu).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }))}</time></p>
+    ${x.gagal ? '<p class="salah">Email ini gagal terkirim.</p>' : ''}
+    ${x.memuat ? '<p role="status">Memuat...</p>' : x.galat ? `<p class="pesan" role="alert">${aman(x.galat)}</p>` : `<iframe id="em-bingkai" title="Isi email" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcdoc="${aman(bingkaiSurel(x))}"></iframe>
+    ${/<img[^>]+src\s*=\s*["']?https?:\/\/(?!mail\.haqstudio\.my\.id\/)/i.test(x.html) ? '<small>Gambar dari luar tidak dimuat, supaya pengirimnya tidak bisa melacak kamu.</small>' : ''}${x.terpotong ? '<small>Emailnya panjang sekali, jadi bagian akhirnya dipotong.</small>' : ''}
+    ${x.lampiran.length ? `<ul class="lampiran">${x.lampiran.map((l) => `<li><a href="${aman(l.tautan)}" target="_blank" rel="noopener noreferrer">${ikon('paperclip')}<span>${aman(l.nama)}</span><small>${l.ukuran >= 1e6 ? (l.ukuran / 1e6).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(l.ukuran / 1e3)) + ' KB'}</small></a></li>`).join('')}</ul>` : ''}
+    ${x.keluar || x.dibuang ? '' : `<form id="em-balas"><div class="kolom"><label for="em-balasan">Balas ke ${aman(x.nama || x.dari)}</label><textarea id="em-balasan" rows="5" maxlength="20000" required>${aman(surel.draf[x.id] ?? '')}</textarea></div><button class="utama">${ikon('paper-plane-right')}Kirim balasan</button></form>`}`}</section>`;
+  const gambarSurel = () => { lencana(); if (tab === 'email') gambar(); };
+  const muatSurel = async ({ lagi = false, senyap = false } = {}) => {
+    const s = surel, ke = ++urutSurel, r = await mintaSurel({ aksi: 'daftar', kotak: s.kotak, alamat: s.alamat, cari: s.cari, ...(lagi ? { sesudah: s.lanjut } : {}) });
+    if (!data || $('#panel').hidden || s !== surel || ke !== urutSurel) return;      // sudah keluar, atau sudah pindah kotak
+    if (!r.ok || r.siap === false) {
+      if (senyap || r.sebab === 'masuk') return;
+      s.galat = r.ok ? 'Pengirim email belum dipasang di server game.' : r.error === 'tidak_ditemukan' ? 'Tinggal satu langkah lagi: Redeploy server game di Altare, lalu tekan Segarkan.' : r.pesan;
+      gambarSurel();
+      return;
+    }
+    const baru = lagi ? [...s.daftar, ...r.surat.filter((x) => !s.daftar.some((y) => y.id === x.id))] : r.surat;
+    if (senyap && !s.galat && sama(baru, s.daftar)) return;
+    Object.assign(s, { galat: '', milik: r.alamat, daftar: baru, lanjut: r.lanjut });
+    if (senyap && (s.buka || s.tulis || sedangMengetik())) lencana(); else gambarSurel();
+  };
+  const muatPemain = async () => {
+    const s = surel, r = await panggil('/game/surat');
+    if (!data || $('#panel').hidden || s !== surel) return;
+    s.pemain = r.ok ? r : null;
+    if (tab === 'email' && s.kotak === 'pemain' && !s.tulis) gambar();
+  };
+  const segarkanSurel = () => (surel.kotak === 'pemain' ? muatPemain() : muatSurel());
+  const bukaSurel = async (id) => {
+    const s = surel, k = s.daftar.find((x) => x.id === id);
+    s.buka = { ...k, memuat: true }; gulirSurel = scrollY;
+    gambar(); scrollTo(0, 0); $('[data-email=kembali]').focus();
+    const r = await mintaSurel({ aksi: 'baca', id, keluar: k.keluar });
+    if (s !== surel || s.buka?.id !== id) return;
+    if (r.ok) { s.buka = { ...r.surat, dibuang: k.dibuang }; k.belum = false; } else s.buka = { ...k, galat: r.pesan };
+    gambarSurel();
+  };
+  const tutupSurel = (buang) => {
+    const id = surel.buka?.id;
+    surel.buka = null;
+    if (buang) surel.daftar = surel.daftar.filter((x) => x.id !== id);
+    gambarSurel(); scrollTo(0, gulirSurel);
+    ($(`[data-email=baca][data-id="${id}"]`) ?? $(`#em-${surel.kotak}`))?.focus({ preventScroll: true });
+  };
+  const klikSurel = async (b) => {
+    const aksi = b.dataset.email, s = surel, x = s.buka;
+    if (aksi === 'baca') return bukaSurel(Number(b.dataset.id));
+    if (aksi === 'kembali') return tutupSurel();
+    if (aksi === 'segar') { await segarkanSurel(); return kabar('Sudah terbaru', Boolean(surel.galat)); }
+    if (aksi === 'lagi') return muatSurel({ lagi: true });
+    if (aksi === 'tulis') { s.tulis = { kepada: '', judul: '', isi: '', alamat: s.alamat || s.milik[0]?.id || 0 }; gambar(); scrollTo(0, 0); return $('#em-kepada').focus(); }
+    if (aksi === 'batal') { if ((s.tulis.isi || s.tulis.judul) && !confirm('Tulisannya akan hilang. Batal menulis?')) return; s.tulis = null; gambar(); return $('[data-email=tulis]').focus(); }
+    if (aksi === 'musnah' && !confirm('Hapus email ini selamanya? Ini tidak bisa dibatalkan.')) return;
+    const r = await mintaSurel({ aksi, id: x.id });
+    if (!r.ok) { if (r.sebab !== 'masuk') kabar(r.pesan, true); return; }
+    if (aksi === 'belum') { const k = s.daftar.find((y) => y.id === x.id); if (k) k.belum = true; }
+    if (s.buka === x) tutupSurel(aksi !== 'belum');
+    kabar({ hapus: 'Dipindah ke Sampah', musnah: 'Dihapus selamanya', pulih: 'Dikembalikan', belum: 'Ditandai belum dibaca' }[aksi]);
+  };
+  const kirimSurel = async (isi) => {
+    const r = await mintaSurel({ aksi: 'kirim', ...isi });
+    if (r.ok || r.sebab === 'masuk') return r.ok;
+    // jawaban yang putus di tengah jalan: emailnya mungkin sudah berangkat
+    kabar(r.error ? r.pesan : 'Belum pasti terkirim. Cek kotak Terkirim dulu sebelum mengirim lagi.', true);
+    return false;
+  };
+  $('#isi').addEventListener('input', (e) => {
+    if (e.target.dataset.surel && surel.tulis) surel.tulis[e.target.dataset.surel] = e.target.value;      // tulisan tidak hilang saat pindah tab
+    if (e.target.id === 'em-balasan' && surel.buka) surel.draf[surel.buka.id] = e.target.value;
+  });
+  $('#isi').addEventListener('change', (e) => {
+    if (e.target.name === 'kotak') Object.assign(surel, { kotak: e.target.value, alamat: 0, cari: '' });
+    else if (e.target.id === 'em-alamat') surel.alamat = Number(e.target.value);
+    else return;
+    Object.assign(surel, { daftar: null, lanjut: null, galat: '' });
+    gambar(); segarkanSurel();
+  });
+  // gambar yang ditahan dibuang, lalu tinggi bingkai mengikuti isinya: tidak ada gulir di dalam gulir
+  const ukurSurel = (f) => { f.style.height = 0; f.style.height = f.contentDocument.documentElement.scrollHeight + 4 + 'px'; };
+  $('#isi').addEventListener('load', (e) => {
+    if (e.target.id !== 'em-bingkai') return;
+    for (const g of [...e.target.contentDocument.images]) if (!g.naturalWidth && !g.alt) g.remove();
+    ukurSurel(e.target);
+  }, true);
+  addEventListener('resize', () => { const f = $('#em-bingkai'); if (f) ukurSurel(f); });      // HP diputar
+  setInterval(() => { if (data && tab === 'email' && !document.hidden && !surel.buka && !surel.tulis && surel.kotak === 'masuk' && !surel.cari && surel.daftar && surel.daftar.length <= 30) muatSurel({ senyap: true }); }, 60_000);
+
   const muatGame = async () => {
-    const [r, laporan, surat] = await Promise.all([panggil('/game/overview'), panggil('/game/reports'), panggil('/game/surat')]);
+    const [r, laporan] = await Promise.all([panggil('/game/overview'), panggil('/game/reports')]);
     if (!data || $('#panel').hidden) return;   // keluar selagi menunggu: jangan gambar lagi
-    if (r.ok) { game = { ...r, laporan: laporan.ok ? (laporan.laporan ?? laporan.reports ?? []) : (game?.laporan ?? []), surat: surat.ok ? surat : null }; gameGalat = ''; laporanGalat = laporan.ok ? '' : 'Laporan chat belum termuat dari server game. Yang tampil di bawah bisa jadi bukan yang terbaru.'; }
+    if (r.ok) { game = { ...r, laporan: laporan.ok ? (laporan.laporan ?? laporan.reports ?? []) : (game?.laporan ?? []) }; gameGalat = ''; laporanGalat = laporan.ok ? '' : 'Laporan chat belum termuat dari server game. Yang tampil di bawah bisa jadi bukan yang terbaru.'; }
     else { game = null; gameGalat = r.pesan || 'Kendali game belum tersambung.'; }
     if (tab === 'game') gambar();
   };
@@ -527,10 +667,20 @@
     tab = t; gambar(); scrollTo(0, 0);
     if (t === 'game') muatGame();
     if (t === 'laporan') muatLaporan();
+    if (t === 'email' && !surel.buka && !surel.tulis) segarkanSurel();
     if (t === 'halaman' && cobaTeks && !teksAsal.length)
       muatTeks().then((siap) => { if (tab !== 'halaman') return; gambar(); if (!siap) kabar('Teks halaman belum termuat. Cek internetmu, lalu buka tab ini lagi.', true); });
   };
-  $('nav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { tutupIntip(); buka(b.dataset.tab, true); if (tab !== 'halaman') kirim({ ke: { ringkasan: '#atas', komentar: '#saran', pengumuman: '#atas', game: '#atas' }[tab] ?? '#donatur' }); } });
+  // --- menu samping di layar kecil
+  const bukaMenu = (ya) => {
+    document.body.classList.toggle('menu-buka', ya);
+    $('#menu').setAttribute('aria-expanded', ya);
+    $('#tirai').hidden = !ya;
+  };
+  $('#menu').onclick = () => { bukaMenu(!document.body.classList.contains('menu-buka')); if (document.body.classList.contains('menu-buka')) $('nav [aria-current]')?.focus(); };
+  $('#tirai').onclick = () => bukaMenu(false);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('menu-buka')) { bukaMenu(false); $('#menu').focus(); } });
+  $('nav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { tutupIntip(); if ($('#menu').getAttribute('aria-expanded') === 'true') { bukaMenu(false); $('#menu').focus({ preventScroll: true }); } buka(b.dataset.tab, true); if (tab !== 'halaman') kirim({ ke: { ringkasan: '#atas', komentar: '#saran', pengumuman: '#atas', game: '#atas' }[tab] ?? '#donatur' }); } });
   $('#isi').addEventListener('toggle', (e) => { const d = e.target; if (d.dataset?.id && d.tagName === 'DETAILS') { if (d.open) { terbuka.add(d.dataset.id); kirim({ ke: d.dataset.ke }); } else terbuka.delete(d.dataset.id); } }, true);
 
   // --- tombol di dalam layar
@@ -557,8 +707,9 @@
     // aksi ke server ditandai sibuk supaya klik ganda tidak mengirim dua kali;
     // klik pertama "Yakin hapus?" hanya mengganti tulisan, jadi tidak ditandai
     const yakinDulu = (b.dataset.game === 'hapus-event' || b.dataset.game === 'hapus-turnamen' || b.dataset.game === 'hapus-komunitas') && b.dataset.yakin !== '1';
-    if (!yakinDulu && (b.dataset.game || b.dataset.aksi || b.dataset.donasiLagi || b.dataset.komentarLagi || b.dataset.komentar === 'sembunyi' || b.dataset.komentar === 'hapus'))
+    if (!yakinDulu && (b.dataset.game || b.dataset.aksi || b.dataset.donasiLagi || b.dataset.komentarLagi || b.dataset.komentar === 'sembunyi' || b.dataset.komentar === 'hapus' || b.dataset.email))
       b.setAttribute('aria-disabled', 'true');
+    if (b.dataset.email) { try { await klikSurel(b); } finally { b.removeAttribute('aria-disabled'); } return; }
     if (b.dataset.komentar) {
       const k = data.komentar.find((x) => x.id === Number(b.closest('li').dataset.id)), aksi = b.dataset.komentar;
       if (aksi === 'balas') { balas = { id: k.id, isi: k.balasan }; gambar(); $('#f-balas').focus(); }
@@ -571,7 +722,7 @@
     if (b.dataset.game) {
       if (b.dataset.game === 'segar') await muatGame();
       if (b.dataset.game === 'surat-contoh') { const r = await panggil('/game/surat', 'POST', { ...isiSurat('contoh'), username: $('#gs-nama').value }); kabar(r.ok ? 'Contoh terkirim. Cek emailnya' : r.pesan, !r.ok); }
-      if (b.dataset.game === 'surat-berhenti' || b.dataset.game === 'surat-lanjut') { const r = await panggil('/game/surat', 'POST', { aksi: b.dataset.game.slice(6) }); kabar(r.ok ? 'Tersimpan' : r.pesan, !r.ok); await muatGame(); }
+      if (b.dataset.game === 'surat-berhenti' || b.dataset.game === 'surat-lanjut') { const r = await panggil('/game/surat', 'POST', { aksi: b.dataset.game.slice(6) }); kabar(r.ok ? 'Tersimpan' : r.pesan, !r.ok); await muatPemain(); }
       if (b.dataset.game === 'paksa-gm') { const r = await panggil('/game/gm-force', 'POST', { username: b.dataset.nama }); const g = (r.gmAkun || []).find((x) => x.username === b.dataset.nama); const beres = r.ok && g && g.koin === 999999 && g.paksaBerhasil !== false; kabar(beres ? 'Save GM ' + b.dataset.nama + ' dipaksa koin penuh, versi save ' + g.saveVersion : (r.pesan || 'Save GM belum berubah di server. Coba segarkan lalu paksa lagi.'), !beres); muatGame(); }
       if (b.dataset.game === 'bisu') { const r = await panggil('/game/mute', 'POST', { username: b.dataset.nama, menit: 1440 }); kabar(r.ok ? b.dataset.nama + ' dibisu 24 jam' : r.pesan, !r.ok); if (r.ok) muatGame(); }
       if (b.dataset.game === 'buka-bisu') { const r = await panggil('/game/unmute', 'POST', { username: b.dataset.nama }); kabar(r.ok ? 'Bisu ' + b.dataset.nama + ' dibuka' : r.pesan, !r.ok); if (r.ok) muatGame(); }
@@ -634,6 +785,13 @@
       gambar();
       return;
     }
+    if (b.dataset.keSub) {      // cuma ganti yang terlihat: isian yang belum disimpan tidak hilang
+      subGame = b.dataset.keSub;
+      for (const x of $$('[data-ke-sub]')) x.setAttribute('aria-pressed', x === b);
+      for (const x of $$('[data-sub]')) x.hidden = x.dataset.sub !== subGame;
+      b.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+      return;
+    }
     if (b.dataset.keTab) { buka(b.dataset.keTab); $('nav [aria-current]')?.focus(); }
     if (b.dataset.asal) { const i = $(`[data-teks="${b.dataset.asal}"]`); i.value = teksAsal.find((t) => t.kunci === b.dataset.asal).asal; i.dispatchEvent(new Event('input', { bubbles: true })); i.focus(); }
     if (b.id === 'salin') { try { await navigator.clipboard.writeText(WEBHOOK); kabar('Tersalin'); } catch { $('#f-webhook').select(); } }
@@ -682,10 +840,18 @@
       const r = await panggil('/game/gacha', 'POST', { harga: Number($('#gg-harga').value), pityTarget: Number($('#gg-pity').value), peluang, mulai, selesai });
       kabar(r.ok ? 'Gacha tersimpan' : r.pesan, !r.ok); if (r.ok) muatGame();
     }
-    if (e.target.id === 'game-surat' && confirm(`Kirim email ini ke ${game.surat.penerima} pemain? Yang sudah terkirim tidak bisa ditarik.`)) {
+    if (e.target.id === 'game-surat' && confirm(`Kirim email ini ke ${surel.pemain.penerima} pemain? Yang sudah terkirim tidak bisa ditarik.`)) {
       const r = await panggil('/game/surat', 'POST', isiSurat('mulai'));
-      kabar(r.ok ? 'Mulai dikirim pelan pelan' : r.pesan, !r.ok); if (r.ok) await muatGame();
+      kabar(r.ok ? 'Mulai dikirim pelan-pelan' : r.pesan, !r.ok); if (r.ok) await muatPemain();
     }
+    if (e.target.id === 'em-cari') { Object.assign(surel, { cari: $('#em-kata').value.trim(), daftar: null, lanjut: null, galat: '' }); gambar(); await muatSurel(); }
+    if (e.target.id === 'em-balas') {
+      const s = surel, x = s.buka, isi = $('#em-balasan').value;
+      if (await kirimSurel({ balas: x.id, kepada: x.dari, judul: /^re:/i.test(x.judul) ? x.judul : 'Re: ' + x.judul, isi, alamat: s.milik.find((a) => x.kepada.toLowerCase().includes(a.email.toLowerCase()))?.id })) {
+        delete s.draf[x.id]; if (s === surel && s.buka === x) gambar(); kabar('Balasan terkirim');
+      }
+    }
+    if (e.target.id === 'em-tulis') { const s = surel; if (await kirimSurel({ ...s.tulis, alamat: Number(s.tulis.alamat) })) { s.tulis = null; gambar(); kabar('Email terkirim'); if (s.kotak === 'terkirim') muatSurel(); } }
     if (e.target.id === 'game-hadiah') {
       const r = await panggil('/game/reward', 'POST', { username: $('#gh-nama').value, judul: $('#gh-judul').value, koin: Number($('#gh-koin').value) });
       kabar(r.ok ? 'Hadiah terkirim ke kotak hadiah' : r.pesan, !r.ok); if (r.ok) muatGame();

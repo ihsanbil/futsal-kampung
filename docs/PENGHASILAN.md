@@ -16,11 +16,12 @@ Versi pertama di Play tetap tanpa iklan dan tanpa jualan, supaya pemeriksaannya 
 | 1 | Iklan berhadiah | Pemain memilih sendiri menonton iklan: koin laga jadi dua kali, atau satu hadiah harian tambahan. Paling banyak 5 sehari, tidak muncul di 3 laga pertama | gratis |
 | 2 | Paket Pendukung | Sekali beli: iklan hilang tapi hadiahnya tetap bisa diambil, lencana "Pendukung" di nama, satu seragam khusus | Rp25.000 |
 | 3 | Pass Musim | Jalur hadiah 30 tingkat yang sudah ada ditambah jalur kedua: seragam, sepatu, selebrasi, bingkai nama, cat motor. Jalur gratis tetap ada. Satu musim 6 minggu | Rp29.000 |
-| 4 | Barang satuan di Toko Olahraga Bintang | Seragam atau sepatu khusus, bisa dicoba dulu di badan | Rp5.000 sampai Rp20.000 |
-| 5 | Papan sponsor asli | Papan pinggir lapangan dan warung di kampung disewa usaha sungguhan. Bukan judi, rokok, atau minuman keras | nego |
-| 6 | Donasi Saweria | Tetap di web saja | bebas |
+| 4 | Langganan "FUTSAL 27 Plus" (permintaan pemilik, 1 Jan 2027) | Selama berlangganan: tanpa iklan, Pass Musim ikut terbuka, satu seragam khusus tiap bulan. Seragam yang sudah didapat tidak ditarik saat berhenti | Rp25.000 sebulan |
+| 5 | Barang satuan di Toko Olahraga Bintang | Seragam atau sepatu khusus, bisa dicoba dulu di badan | Rp5.000 sampai Rp20.000 |
+| 6 | Papan sponsor asli | Papan pinggir lapangan dan warung di kampung disewa usaha sungguhan. Bukan judi, rokok, atau minuman keras | nego |
+| 7 | Donasi Saweria | Tetap di web saja | bebas |
 
-Saran: mulai dari 1 dan 2, ukur sebulan, baru Pass Musim.
+Saran: mulai dari 1 dan 2, ukur sebulan, baru Pass Musim, dan langganan paling akhir. Langganan menagih tiap bulan, jadi isinya harus rutin bertambah.
 
 ## Hitungan kasar
 Ini perkiraan, bukan janji. Angka yang diandaikan: 1.000 pemain aktif sehari, 30% menonton 3 iklan, kurs Rp16.500.

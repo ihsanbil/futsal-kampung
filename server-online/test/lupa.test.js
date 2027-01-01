@@ -78,7 +78,10 @@ test("surat sedang mati: semua orang diberi tahu, jatah minta kode tidak hangus"
 });
 
 test("healthz menyebut keadaan surat", async () => {
-  assert.equal((await (await fetch(dasar + "/healthz")).json()).surat, "siap");
+  const sehat = await (await fetch(dasar + "/healthz")).json();
+  assert.equal(sehat.surat, "siap");
+  // panel admin membandingkan waktu ini dengan waktu Redeploy diminta
+  assert.ok(Number.isSafeInteger(sehat.mulai) && sehat.mulai <= Date.now() && Date.now() - sehat.mulai < 600_000);
 });
 
 test("masuk boleh pakai email, jatah salah PIN dihitung bersama username", async () => {

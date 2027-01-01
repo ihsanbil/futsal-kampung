@@ -204,6 +204,15 @@ export class FileStore {
     const mau = new Set(ids);
     return this.data.accounts.filter((a) => mau.has(a.id));
   }
+  async cariAkun({ cari, saring, kini, sesudah, batas }) {
+    const urut = (a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
+    return this.data.accounts.filter((a) =>
+      (!cari || a.username.toLowerCase().includes(cari) || a.email.toLowerCase().includes(cari)) &&
+      (saring !== "belum" || !a.emailVerified) && (saring !== "blokir" || a.disabled) &&
+      (saring !== "bisu" || Math.max(a.mutedUntil || 0, a.chatRestrictedUntil || 0) > kini) &&
+      (!sesudah || urut({ createdAt: sesudah.dibuat, id: sesudah.id }, a) < 0))
+      .sort(urut).slice(0, batas).map((a) => ({ ...a }));
+  }
   async statistikHistory(accountId) {
     let gol = 0, menang = 0, kalah = 0, seri = 0, lagaOnline = 0;
     for (const r of this.data.features || []) {

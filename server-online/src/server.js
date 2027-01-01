@@ -15,10 +15,13 @@ import { saringChat, kunciUlang, bentukPadat } from "./filter.js";
 import { buatKampung } from "./kampung.js";
 import { buatSurat } from "./surat.js";
 import { buatKotak } from "./kotak.js";
+import { buatPemain } from "./pemain.js";
 import { buatRegu, KURSI } from "./regu.js";
 import { tanganiFitur, catatRiwayat, kunciMusim,
   snapshotMusimBilaSelesai, pastikanSnapshotMusim } from "./fitur.js";
 
+/** Kapan proses ini menyala. Panel admin memakainya untuk tahu server yang baru dipasang sudah jalan. */
+const MENYALA = Date.now();
 const scryptAsync = promisify(scrypt);
 const sha256 = (s) => createHash("sha256").update(s).digest("hex");
 
@@ -1240,6 +1243,16 @@ export async function createApp(overrides = {}) {
   }
   const surat = buatSurat({ store, mailer, jedaMs: cfg.suratKabarJedaMs });
   const kotak = buatKotak({ mailer });
+  const pemain = buatPemain({ store,
+    online: () => new Set([...chatConns].map((c) => c.accountId)),
+    kirimKode: (req, a) => (a.emailVerified ? mintaKode(req, "reset", a.email.toLowerCase(), async () => a)
+      : mintaKode(req, "verify", a.username.toLowerCase(), async () => a)),
+    keluarkan: async (id) => {
+      await store.deleteSessionsForAccount(id);
+      tutupChatAkun(id);
+      await tutupRuangAkun(id);
+      keluarkanDariAntrean(id);
+    } });
   const konteksFitur = (account, auth) => ({ store, mailer, cfg,
     send: (...a) => { send(...a); return true; },
     fail: (...a) => { fail(...a); return true; }, readBody,
@@ -1286,7 +1299,7 @@ export async function createApp(overrides = {}) {
         // Keadaan surat hanya dibaca, tidak ditunggu: pemeriksaan kesehatan harus cepat.
         mailer.siap?.().catch(() => {});
         return send(res, 200, { ok: true, gmTerkonfigurasi: (cfg.gmUsernames || []).length,
-          surat: mailer.keadaan || "siap", kampung: kampung.jumlah() });
+          surat: mailer.keadaan || "siap", kampung: kampung.jumlah(), mulai: MENYALA });
       }
 
       // Tautan berhenti dari surat kabar: cukup kunci acaknya, tanpa masuk akun.
@@ -1450,6 +1463,8 @@ export async function createApp(overrides = {}) {
         }
         if (path === "/v1/admin/game/kotak" && method === "POST")
           return send(res, ...(await kotak.kelola(await readBody(req, 96 * 1024))));
+        if (path === "/v1/admin/game/akun" && method === "POST")
+          return send(res, ...(await pemain.kelola(await readBody(req, 4096), req)));
         if (path.startsWith("/v1/admin/game/"))
           // Wajib await: tanpa itu galat penangan admin menjadi
           // penolakan promise tak tertangani dan proses server mati.

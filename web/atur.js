@@ -17,6 +17,12 @@
     $$('[data-tampil]').forEach((e) => { e.hidden = atur[e.dataset.tampil] === false; });
     $$('#menu a').forEach((a) => { a.hidden = atur.bagian[a.hash.slice(1)] === false; });
     $$('[data-sosial]').forEach((a) => { const u = atur.sosial[a.dataset.sosial]; a.hidden = !u; if (u) a.href = u; });
+    // sesudah tayang di Play Store, tombol betanya jadi tombol tokonya
+    const play = atur.play?.tahap === 'rilis' ? atur.play : null, tombol = document.querySelector('#ke-play');
+    tombol.href = play ? play.toko : 'beta/';
+    tombol.querySelector('small').textContent = play ? `Versi ${play.versi}` : 'Lewat Play Store';
+    if (play) tombol.querySelector('b').textContent = 'Google Play';
+    tombol.querySelector('use').setAttribute('href', play ? '#i-google-play-logo' : '#i-users-three');
     document.dispatchEvent(new CustomEvent('atur', { detail: { atur, papan, unduhan, pratinjau, lama } }));
   };
 

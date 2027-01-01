@@ -3,8 +3,8 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { createTestHarness } from 'wrangler';
-import { BAWAAN, saring, WAJIB_TERBARU, umumBeta } from '../server/atur.js';
-import { CATATAN, KABAR_BETA, KABAR_RILIS, PLAY, TEST } from '../server/unduhan.js';
+import { BAWAAN, saring, WAJIB_TERBARU } from '../server/atur.js';
+import { CATATAN, KABAR_PLAY, KABAR_RILIS, TEST } from '../server/unduhan.js';
 
 const RUMAH = 'https://web.uji';
 const server = createTestHarness({ root: fileURLToPath(new URL('..', import.meta.url)), workers: [{ configPath: 'wrangler.jsonc' }] });
@@ -44,7 +44,7 @@ test('pengumuman baru langsung disiarkan, setelan lain tidak ikut mengabari', as
 
 test('game selalu diberi tahu versi rilis sekarang, walau panel masih berisi rilis lama', async () => {
   const kabar = async () => (await (await server.fetch(RUMAH + '/api/kabar', { headers: { 'cf-connecting-ip': '10.0.0.9' } })).json()).update;
-  const play = { terbaru: PLAY, minimum: PLAY }, wajib = { terbaru: TEST, minimum: TEST, play };       // yang wajib selalu yang terbaru
+  const play = { terbaru: '', minimum: '' }, wajib = { terbaru: TEST, minimum: TEST, play };       // yang wajib selalu yang terbaru
   await gudang.tulis('atur', saring({ update: { terbaru: '1.1.3', minimum: '1.1.3', android: 'https://contoh.uji/lama.apk', catatan: 'Lama' } }).atur);
   assert.deepEqual(await kabar(), { ...wajib, android: '', pc: '', catatan: CATATAN });
   await gudang.simpanAtur(saring({ update: { terbaru: '99.0.0', minimum: '1.1.3', android: 'https://contoh.uji/baru.apk', catatan: 'Dari panel' } }).atur);
@@ -54,12 +54,27 @@ test('game selalu diberi tahu versi rilis sekarang, walau panel masih berisi ril
 test('pengumuman rilis lama diganti kabar rilis sekarang, pengumuman lain dibiarkan', async () => {
   const kabar = async (p) => { await gudang.simpanAtur(saring({ pengumuman: { tampil: true, bentuk: 'modal', aksi: 'unduh', tombol: 'Unduh gratis', teks: 'Isi', ...p } }).atur);
     return (await (await server.fetch(RUMAH + '/api/kabar', { headers: { 'cf-connecting-ip': '10.0.0.8' } })).json()).pengumuman; };
-  assert.deepEqual(await kabar({ judul: 'Versi resmi 1.1.3 sudah rilis' }), { tampil: true, bentuk: 'modal', ...KABAR_BETA });
+  assert.deepEqual(await kabar({ judul: 'Versi resmi 1.1.3 sudah rilis' }), { tampil: true, bentuk: 'modal', ...KABAR_PLAY.tunggu });
   assert.equal((await kabar({ judul: 'Versi resmi 1.1.3 sudah rilis', tampil: false })).tampil, false);
-  assert.deepEqual(await kabar(KABAR_RILIS), { tampil: true, bentuk: 'modal', ...KABAR_BETA });
-  assert.deepEqual(saring({ pengumuman: { tampil: true, ...KABAR_BETA } }).atur.pengumuman, { tampil: true, bentuk: 'modal', ...KABAR_BETA });
-  assert.equal(umumBeta({ ...KABAR_RILIS }, KABAR_RILIS, null).teks, KABAR_RILIS.teks);
+  assert.deepEqual(await kabar(KABAR_RILIS), { tampil: true, bentuk: 'modal', ...KABAR_PLAY.tunggu });
+  assert.deepEqual(saring({ pengumuman: { tampil: true, ...KABAR_PLAY.tunggu } }).atur.pengumuman, { tampil: true, bentuk: 'modal', ...KABAR_PLAY.tunggu });
   for (const judul of ['Bantu donasi', '', `Versi ${TEST} punyaku`, 'Versi 99.0.0']) assert.equal((await kabar({ judul })).teks, 'Isi', judul);
   assert.equal((await kabar({ judul: `Versi ${TEST} sudah rilis`, teks: 'Halo.\n\nVersi di bawah 1.1.7 wajib update untuk main Online dan Ranked.' })).teks, `Halo.\n\n${WAJIB_TERBARU}`);
   assert.deepEqual(saring({ pengumuman: { tampil: true, aksi: 'unduh', ...KABAR_RILIS } }).atur.pengumuman.teks, KABAR_RILIS.teks);
+});
+
+test('tahap Play Store: tautannya wajib, pengumuman otomatis dan versi wajib ikut, tulisan sendiri dibiarkan', async () => {
+  const s = (play) => saring({ play }), beta = 'https://play.google.com/apps/testing/uji', toko = 'https://play.google.com/store/apps/details?id=uji';
+  assert.deepEqual(saring({}).atur.play, { tahap: 'tunggu', beta: '', toko: '', versi: '' });
+  assert.ok(s({ tahap: 'beta' }).salah['play.beta'] && s({ tahap: 'beta', beta: 'https://play.google.com.jahat.uji/a' }).salah['play.beta']);
+  assert.deepEqual(Object.keys(s({ tahap: 'rilis', versi: '1.3' }).salah).sort(), ['play.toko', 'play.versi']);
+  assert.deepEqual([s({ tahap: 'beta', beta }).salah, s({ tahap: 'rilis', toko, versi: '1.3.1' }).salah], [{}, {}]);
+  const kabar = async (play, pengumuman) => { await gudang.simpanAtur(saring({ play, pengumuman: { tampil: true, ...pengumuman } }).atur);
+    return (await server.fetch(RUMAH + '/api/kabar', { headers: { 'cf-connecting-ip': '10.0.0.7' } })).json(); };
+  for (const dulu of [KABAR_RILIS, ...Object.values(KABAR_PLAY)]) for (const [play, tahap] of [[{}, 'tunggu'], [{ tahap: 'beta', beta }, 'beta'], [{ tahap: 'rilis', toko, versi: '1.0.0' }, 'rilis']])
+    assert.equal((await kabar(play, dulu)).pengumuman.judul, KABAR_PLAY[tahap].judul);
+  assert.equal((await kabar({ tahap: 'beta', beta }, { judul: 'Turnamen', teks: 'Punyaku' })).pengumuman.teks, 'Punyaku');
+  assert.deepEqual((await kabar({ tahap: 'beta', beta, versi: '1.0.0' }, {})).update.play, { terbaru: '', minimum: '' }, 'selama beta tidak ada yang dikunci');
+  assert.deepEqual((await kabar({ tahap: 'rilis', toko, versi: '1.0.0' }, {})).update.play, { terbaru: '1.0.0', minimum: '1.0.0' });
+  assert.equal((await kabar({ tahap: 'rilis', toko, versi: '99.0.0' }, {})).update.play.minimum, TEST, 'tidak boleh melewati rilis');
 });

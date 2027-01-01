@@ -10,6 +10,7 @@ const JALUR = new Set([
   'POST /game/season', 'POST /game/tournament', 'POST /game/tournament/delete',
   'POST /game/reward', 'POST /game/event', 'POST /game/event/delete', 'POST /game/gacha', 'POST /game/missions',
   'POST /game/community/delete', 'POST /game/mute', 'GET /game/surat', 'POST /game/surat', 'POST /game/kotak', 'POST /game/unmute', 'POST /game/gm-force',
+  'POST /game/akun', 'POST /game/disable', 'POST /game/enable',
 ]);
 
 // Server game dan panel memakai nama field berbeda. Samakan di sini
@@ -34,6 +35,8 @@ const PESAN_GALAT = {
   kotak_gagal: 'Kotak email tidak menjawab. Coba lagi sebentar lagi.',
   kotak_kosong_alamat: 'Belum ada alamat email di Cloud Mail.',
   akun_tidak_ditemukan: 'Akun itu tidak ditemukan.',
+  kode_tunggu: 'Baru saja dikirimi kode. Tunggu sebentar sebelum mengirim lagi.',
+  kode_gagal: 'Kodenya belum terkirim. Pengirim emailnya sedang bermasalah.',
   save_bentrok: 'Save GM belum berubah di server karena bentrok versi. Segarkan lalu paksa lagi.',
 };
 function sesuaikan(jalan, d) {
@@ -74,7 +77,7 @@ export async function kendaliGame(req, env, jalan, fetchFn = fetch) {
       pesan: 'Token admin game belum dipasang. Tambah secret GAME_ADMIN_TOKEN di Cloudflare futsal27 dengan nilai sama seperti ADMIN_TOKEN di Altare.' });
   const tujuan = jalan === '/game/reports' ? '/v1/admin/reports'
     : jalan === '/game/mute' ? '/v1/admin/mute'
-    : jalan === '/game/unmute' ? '/v1/admin/unmute'
+    : ['/game/unmute', '/game/disable', '/game/enable'].includes(jalan) ? '/v1/admin/' + jalan.slice(6)
     : '/v1/admin' + jalan;
   const badan = req.method === 'POST' ? await isi(req) : null;
   if (req.method === 'POST' && !badan) return jawab(400, { pesan: 'Kirimannya rusak' });

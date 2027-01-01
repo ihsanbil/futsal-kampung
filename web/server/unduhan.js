@@ -16,16 +16,19 @@ const PUSAT_DATA = /amazon|aws|google (cloud|llc)|microsoft|digital ?ocean|ovh|h
 export const alamatApk = (versi) => (/^\d+\.\d+\.\d+$/.test(versi ?? '') ? `${REPO}/download/v${versi}/futsal-27-${versi}.apk` : TERBARU);
 /** Versi resmi PC dan Android. Tautan cadangannya di index.html harus sama. */
 export const TEST = '1.3.1';
-/** Versi yang SUDAH tayang di Google Play. Isi sesudah lolos tinjauan Google, bukan saat mengunggah. */
-export const PLAY = '';
 export const CATATAN = 'Lebih enteng di HP, tombol lebih besar, kiper lebih halus.';
 /** Menggantikan pengumuman di panel yang judulnya masih menyebut versi lama. Dibaca juga pemain yang sudah update. */
 export const KABAR_RILIS = { judul: `Versi ${TEST} sudah rilis`,
   teks: `Lebih enteng di HP, tombol dan tulisan lebih besar, gerakan kiper lebih halus, dan tendangan cungkil sudah dibetulkan. Kalau masih lemot, tekan Kirim laporan di game.\n\n${WAJIB_TERBARU}` };
-/** Dipasang menggantikan KABAR_RILIS selama open beta di Play Store. Pengumuman yang ditulis sendiri di panel tetap menang.
- * Sesudah betanya selesai, isi null. */
-export const KABAR_BETA = { judul: 'Open beta FUTSAL 27 di Play Store', aksi: 'tautan', tautan: 'https://haqstudio.my.id/beta/', tombol: 'Lihat cara ikut',
-  teks: 'FUTSAL 27 sedang disiapkan masuk Play Store, dan kami butuh penguji.\n\nGabung grup Google kami dulu, lalu tautan betanya dikirim lewat email grup. Cara ikut serta syarat dan ketentuannya ada di haqstudio.my.id/beta' };
+const BETA = { aksi: 'tautan', tautan: 'https://haqstudio.my.id/beta/' };
+/** Pengganti KABAR_RILIS menurut tahap Play Store di panel (tab Rilis). */
+export const KABAR_PLAY = {
+  tunggu: { ...BETA, judul: 'Open beta FUTSAL 27 di Play Store', tombol: 'Lihat cara ikut',
+    teks: 'FUTSAL 27 sedang disiapkan masuk Play Store, dan kami butuh penguji.\n\nGabung grup Google kami dulu, lalu tautan betanya dikirim lewat email grup. Cara ikut serta syarat dan ketentuannya ada di haqstudio.my.id/beta' },
+  beta: { ...BETA, judul: 'Open beta FUTSAL 27 sudah dibuka', tombol: 'Ikut beta',
+    teks: 'FUTSAL 27 sudah bisa dicoba dari Play Store.\n\nGabung grup Google kami, buka tautan betanya, lalu pasang gamenya. Cara ikut serta syarat dan ketentuannya ada di haqstudio.my.id/beta' },
+  rilis: { ...KABAR_RILIS, aksi: 'unduh', tautan: '', tombol: '' },
+};
 export const BERKAS_TEST = { windows: `${REPO}/download/v${TEST}/futsal-27-${TEST}-windows.zip`, test: `${REPO}/download/v${TEST}/futsal-27-${TEST}.apk`, iphone: `${REPO}/download/v${TEST}/futsal-27-${TEST}-iphone.ipa` };
 export const versiDari = (alamat) => /\/releases\/tag\/v(\d+\.\d+\.\d+)$/.exec(alamat ?? '')?.[1] ?? '';
 

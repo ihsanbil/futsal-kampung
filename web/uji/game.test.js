@@ -46,7 +46,6 @@ test('jalur game di luar daftar ditolak', async () => {
 });
 
 import { banding, saring, updateRilis } from '../server/atur.js';
-import { PLAY, TEST } from '../server/unduhan.js';
 test('setelan update panel tersaring aman', () => {
   const { atur } = saring({ update: { terbaru: '1.0.10-test', minimum: '1.0.9-test',
     android: 'https://haqstudio.my.id/unduh', pc: 'javascript:jahat', catatan: 'Menu baru' } });
@@ -62,7 +61,6 @@ test('yang wajib selalu versi terbaru, tautan dan catatan panel dipakai untuk ri
   assert.deepEqual(updateRilis(isian('1.1.7'), rilis), { ...isian('1.1.7'), minimum: '1.1.7', play: kosong });
   assert.deepEqual(updateRilis(undefined, { ...rilis, play: '1.1.6' }).play, { terbaru: '1.1.6', minimum: '1.1.6' });
   assert.ok(banding('1.1.10', '1.1.9') > 0 && banding('1.2', '1.1.9') > 0 && banding('1.1.7-test', '1.1.7') === 0);
-  assert.ok(PLAY === '' || banding(PLAY, TEST) <= 0, 'versi Google Play lebih baru dari rilis: semua pemain dari sana terkunci');
 });
 
 test('hadiah ke username tidak terdaftar ditolak dengan pesan jelas', async () => {

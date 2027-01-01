@@ -260,5 +260,5 @@ test('menu tidak dobel: satu pintu donasi, masuk tanpa tautan kembar, alur tidak
   // galat isian update game dibuka di tab Pengumuman tempat isiannya
   const panel = baca('admin/panel.js');
   assert.match(panel, /game: '#atas'/);
-  assert.match(panel, /awal === 'update' \? 'pengumuman'/);
+  assert.ok(baca('admin/panel.js').includes("buka({ donasi: 'donasi', pengumuman: 'pengumuman', update: 'rilis', play: 'rilis' }[awal] ?? 'halaman')"));
 });

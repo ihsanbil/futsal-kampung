@@ -282,6 +282,8 @@ legend{padding:0;margin-bottom:8px;font-weight:700}
 .saran .isi{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.200fr);gap:40px clamp(30px,5vw,80px);align-items:start}
 #s-form{display:grid;gap:8px;position:sticky;top:90px}
 #s-form>p:first-of-type{margin:8px 0 8px}
+#s-form .tanya{display:inline-flex;align-items:center;justify-self:start;gap:10px;min-height:48px;margin-top:16px;text-decoration:none}
+#s-form .tanya .ik{width:24px;height:24px}
 #s-form fieldset{display:flex;gap:8px;margin-bottom:8px}
 #s-form fieldset label{position:relative;display:flex;align-items:center;gap:9px;cursor:pointer}
 #s-form [type=radio]{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}

@@ -28,7 +28,7 @@
     { id: 'kaki', ikon: 'user', nama: 'Bagian bawah', ke: 'footer' },
   ];
   const WARNA = [['c8102e', 'Merah'], ['1f5fd1', 'Biru'], ['f2b705', 'Kuning'], ['1fa34a', 'Hijau'], ['f4f4f4', 'Putih'], ['1b1b20', 'Hitam'], ['ff7a00', 'Jingga'], ['7b2fd0', 'Ungu'], ['0fb5c9', 'Toska'], ['e83e8c', 'Merah muda']];
-  const SOSIAL = [{ ikon: 'tiktok', nama: 'TikTok' }, { ikon: 'instagram', nama: 'Instagram' }, { ikon: 'youtube', nama: 'YouTube' }, { ikon: 'github', nama: 'GitHub' }];
+  const SOSIAL = [{ ikon: 'telegram', nama: 'Grup Telegram' }, { ikon: 'tiktok', nama: 'TikTok' }, { ikon: 'instagram', nama: 'Instagram' }, { ikon: 'youtube', nama: 'YouTube' }, { ikon: 'github', nama: 'GitHub' }];
   const KHUSUS = { janji: 'Kalimat pembuka', 'kreator-ajak': 'Ajakan untuk kreator', 'tombol-unduh': 'Tombol unduh', 'bekal-android': 'Android', 'bekal-ram': 'RAM', 'syarat-catatan': 'Catatan syarat HP', 'syarat-judul': 'Judul syarat HP', 'tombol-donasi': 'Tombol donasi', 'donasi-alasan': 'Alasan donasi', 'hitungan-kata': 'Kata setelah jumlah unduhan', 'unduh-android': 'Tombol unduh Android', 'unduh-pc': 'Tombol unduh PC', 'bekal-pc': 'Windows', pembuat: 'Pembuat' };
   const namaTeks = (k, asal) => KHUSUS[k] ?? (/^mode-(\w+)-isi$/.test(k) || /^langkah-\d-isi$/.test(k) ? 'Penjelasannya'
     : /^mode-/.test(k) ? `Mode ${asal}` : /^langkah-(\d)$/.test(k) ? `Langkah ${k.slice(-1)}` : /^tempat-/.test(k) ? `Lapangan ${k.slice(-1)}`
@@ -491,7 +491,7 @@
   };
   /** Isi bawaan email ke pemain; bisa diubah di formulirnya sebelum dikirim. */
   const SURAT = { judul: 'Yuk ikut open beta FUTSAL 27 di Play Store', tombol: 'Lihat cara ikut', tautan: 'https://haqstudio.my.id/beta/',
-    isi: 'Makasih sudah main FUTSAL 27.\n\nGamenya sedang disiapkan masuk Play Store, dan kami butuh penguji. Gabung dulu ke grup Google kami pakai akun yang ada di Play Store HP kamu. Begitu Google meloloskan gamenya, tautan betanya dikirim ke email kamu lewat grup itu.\n\nVersi yang sekarang jangan dihapus dulu, karena simpanan offline tidak ikut pindah.' };
+    isi: 'Makasih sudah main FUTSAL 27.\n\nGamenya sedang disiapkan masuk Play Store, dan kami butuh penguji. Gabung dulu ke grup Google kami pakai akun yang ada di Play Store HP kamu. Begitu Google meloloskan gamenya, tautan betanya dikirim ke email kamu lewat grup itu.\n\nVersi yang sekarang jangan dihapus dulu, karena simpanan offline tidak ikut pindah.\n\nAda pertanyaan? Tanya saja di grup Telegram kami, tautannya ada di halaman yang sama.' };
   const kartuSurat = ({ surat: k }) => {
     if (!k) return '<p>Belum bisa dipakai. Redeploy dulu server game di Altare, lalu tekan Segarkan.</p>';
     if (!k.siap) return '<p>Pengirim email belum dipasang di server game.</p>';

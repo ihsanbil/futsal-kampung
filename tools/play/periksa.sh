@@ -7,6 +7,8 @@ $BT validate --bundle="$A" > validasi.txt 2>&1 && v=ya || v=tidak; cek "berkas s
 $BT dump manifest --bundle="$A" > manifes.xml; $BT dump config --bundle="$A" > setelan.json
 ambil() { grep -oE "$1=\"[^\"]*\"" manifes.xml | head -1 | cut -d'"' -f2; }
 echo "PLAY       paket $(ambil package), versi $(ambil android:versionName) kode $(ambil android:versionCode), min API $(ambil android:minSdkVersion)"
+# nama paket tidak bisa diganti lagi sesudah unggahan pertama
+[ "$(ambil package)" = com.haqstudio.futsal27 ] && v=ya || v=tidak; cek "nama paket Play" $v
 [ "$(ambil android:targetSdkVersion)" -ge 36 ] && v=ya || v=tidak; cek "target API $(ambil android:targetSdkVersion)" $v
 grep -q 'android:debuggable="true"' manifes.xml && v=tidak || v=ya; cek "bukan versi debug" $v
 grep -q 'android:testOnly="true"' manifes.xml && v=tidak || v=ya; cek "bukan versi tes" $v

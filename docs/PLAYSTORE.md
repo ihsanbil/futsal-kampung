@@ -20,14 +20,10 @@ Yang menekan tombol kirim di Play Console selalu pemilik akun, bukan Claude.
 
 ## Urutan mengunggah
 
-1. **Buat aplikasi.** Nama `FUTSAL 27`, bahasa Indonesia, Game, Gratis. Nama paket `com.ihsanbil.futsalkampung`
-   permanen sesudah unggahan pertama.
-2. **Pasang kunci rilis yang lama.** Orang yang sudah memasang APK dari web hanya bisa pindah ke versi Play kalau tanda
-   tangannya sama, dan [verifikasi pengembang Android](https://support.google.com/googleplay/android-developer/answer/16761053)
-   juga mendaftarkan kunci itu. Di Play Console buka App integrity, Play app signing, pilih memakai kunci sendiri dari Java
-   keystore, lalu unduh `encryption_public_key.pem`. Berkas itu boleh dikirim ke Claude. Balasannya satu berkas zip terkunci
-   untuk diunggah di halaman yang sama ([cara Google](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en)).
-   Jangan pernah mengirim kunci atau kata sandinya lewat chat.
+1. **Buat aplikasi.** Nama `FUTSAL 27`, bahasa Indonesia, Game, Gratis. Nama paket `com.haqstudio.futsal27` (pilihan pemilik,
+   1 Januari 2027), permanen sesudah unggahan pertama. Nama ini baru, jadi tidak butuh APK pembuktian.
+2. **Kunci tanda tangan: pakai yang dibuatkan Google** (pilihan bawaan). Kunci versi web tidak perlu dipindahkan, karena dengan
+   nama paket yang berbeda versi Play memang aplikasi terpisah. Kunci rilis dipakai sebagai kunci unggah.
 3. **Isi App content** dengan jawaban di bawah.
 4. **Isi halaman toko** dengan teks dan gambar di bawah.
 5. **Uji tertutup.** Akun pribadi baru wajib punya paling sedikit 12 penguji yang ikut 14 hari berturut-turut
@@ -36,6 +32,19 @@ Yang menekan tombol kirim di Play Console selalu pemilik akun, bukan Claude.
 6. **Ajukan akses produksi** dari Dashboard, jawab pertanyaan ujinya apa adanya, lalu rilis.
 7. **Sesudah tayang**, isi `PLAY` di `web/server/unduhan.js` dengan versi yang sudah lolos. Itu yang membuat pemain dari
    Play ikut wajib memakai versi terbaru, tanpa terkunci selama versi barunya masih ditinjau Google.
+
+## Versi web tetap `com.ihsanbil.futsalkampung`
+
+Supaya pemain lama tetap bisa memperbarui tanpa kehilangan simpanan. Akibatnya versi Play dan versi web terpasang sebagai dua
+aplikasi, dan progres offline tidak ikut pindah. Yang ikut hanya progres akun online.
+
+Nama lama ini juga harus didaftarkan: sejak 30 September 2026 Android bersertifikat di Indonesia menolak pemasangan baru dari
+aplikasi yang belum terdaftar ([verifikasi pengembang](https://developer.android.com/developer-verification)). Caranya di Play
+Console, halaman Android developer verification, Register package name
+([panduan](https://support.google.com/googleplay/android-developer/answer/16761053?hl=en)). Pilih sidik `CA:55:A5:9A...` (kunci
+rilis, Android 9 ke atas). Sidik `FA:53:C5:75...` adalah kunci lama untuk Android 7 dan 8, tambahkan sesudahnya. Kunci lama itu ada
+di repo publik, jadi pendaftarannya jangan ditunda. APK pembuktiannya dibuat `tools/play/bukti.sh` dengan kode yang disalin
+pemilik dari Play Console miliknya.
 
 ## Jawaban App content
 

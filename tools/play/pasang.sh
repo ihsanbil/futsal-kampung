@@ -3,7 +3,7 @@
 # menekan tombol kembali, memotret layarnya. Layar yang tetap hitam dihitung gagal, bukan cuma game yang mati.
 set -u
 API=$1; BT="java -jar ${BUNDLETOOL:?}"; SDK=${ANDROID_HOME:?}; ALAT=$SDK/cmdline-tools/latest/bin
-CITRA="system-images;android-$API;google_apis;x86_64"; PAKET=com.ihsanbil.futsalkampung
+CITRA="system-images;android-$API;google_apis;x86_64"; PAKET=com.haqstudio.futsal27
 export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p hasil "$ANDROID_AVD_HOME"
 (yes | $ALAT/sdkmanager --licenses; $ALAT/sdkmanager --install emulator platform-tools "$CITRA") > hasil/sdk.txt 2>&1
 echo no | $ALAT/avdmanager create avd -n uji -k "$CITRA" -d pixel_6 --force > /dev/null || exit 1
@@ -15,6 +15,8 @@ $BT build-apks --bundle=futsal-27.aab --output=set.apks --connected-device --adb
 unzip -l set.apks | grep apk
 $BT get-size total --apks=set.apks | tr '\n' ' ' | sed 's/^/PLAY ukuran unduhan (bita): /'; echo
 $BT install-apks --apks=set.apks --adb="$SDK/platform-tools/adb" && echo "PLAY terpasang di API $API: $(adb shell dumpsys package $PAKET | grep -m1 versionName | tr -d ' \r')" || { echo "PLAY GAGAL pasang"; exit 1; }
+# tombol bagikan meminjamkan videonya lewat alamat ini (scripts/bagikan.gd): namanya harus ikut nama paket
+adb shell dumpsys package $PAKET | grep -q "$PAKET.fileprovider" && echo "PLAY alamat berbagi cocok" || { echo "PLAY GAGAL alamat berbagi"; exit 1; }
 adb shell settings put secure immersive_mode_confirmations confirmed      # pesan "layar penuh" Android menutupi gamenya
 adb shell settings put global hide_error_dialogs 1      # "Pixel Launcher isn't responding" milik HP tiruannya menutupi layar
 adb logcat -G 8M; adb logcat -c; adb shell monkey -p $PAKET -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1

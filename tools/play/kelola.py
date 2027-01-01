@@ -12,7 +12,7 @@ Kuncinya dari PLAY_KUNCI (isi berkas JSON service account), tidak pernah dicetak
 import base64, json, os, re, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
-PAKET, BAHASA = 'com.ihsanbil.futsalkampung', 'id'
+PAKET, BAHASA = 'com.haqstudio.futsal27', 'id'
 DASAR = os.environ.get('PLAY_ALAMAT', 'https://androidpublisher.googleapis.com')
 AKAR = Path(__file__).resolve().parents[2]
 JALUR = ('internal', 'alpha')

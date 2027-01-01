@@ -10,7 +10,6 @@ const LOGO_GAME := preload("res://assets/menu/logo.png")
 const UKURAN := Vector2i(1080, 1920)
 const FOTO := Vector2i(1080, 1440)
 const WEB := "haqstudio.my.id"
-const PAKET := "com.ihsanbil.futsalkampung"
 
 signal tutup
 
@@ -354,7 +353,7 @@ static func _menu_android(jalur: String, jenis: String, teks: String) -> bool:
 		return false
 	var layar = Engine.get_singleton("AndroidRuntime").getActivity()
 	var berkas = JavaClassWrapper.wrap("java.io.File").call("File", jalur)
-	var alamat = JavaClassWrapper.wrap("androidx.core.content.FileProvider").call("getUriForFile", layar, PAKET + ".fileprovider", berkas)
+	var alamat = JavaClassWrapper.wrap("androidx.core.content.FileProvider").call("getUriForFile", layar, String(layar.getPackageName()) + ".fileprovider", berkas)
 	if alamat == null:
 		return false
 	var Niat = JavaClassWrapper.wrap("android.content.Intent")

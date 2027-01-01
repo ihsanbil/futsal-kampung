@@ -964,7 +964,7 @@ func _unggah(base: int) -> void:
 const WEB := "https://haqstudio.my.id"
 ## Rakitan Google Play (fitur "play" di export_presets.cfg). Play melarang game memperbarui diri dari
 ## luar tokonya, jadi di sana semua ajakan update membuka halaman Play Store.
-const PLAY := "https://play.google.com/store/apps/details?id=com.ihsanbil.futsalkampung"
+const PLAY := "https://play.google.com/store/apps/details?id=com.haqstudio.futsal27"
 static var play_uji := false
 static func dari_play() -> bool:
 	return play_uji or OS.has_feature("play")

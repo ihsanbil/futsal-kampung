@@ -39,6 +39,9 @@ def karcis():
     return kirim(urllib.request.Request(tukar, data))['access_token']
 
 
+class Sibuk(Exception): pass      # Google sendiri yang sedang galat (5xx), boleh dicoba lagi
+
+
 def kirim(req, tunggu=60):
     try:
         with urllib.request.urlopen(req, timeout=tunggu) as r: return json.loads(r.read() or b'{}')
@@ -46,7 +49,7 @@ def kirim(req, tunggu=60):
         teks = e.read().decode(errors='replace')
         try: d = json.loads(teks); pesan = d['error']['message'] if isinstance(d['error'], dict) else d.get('error_description', d['error'])
         except (ValueError, KeyError, TypeError): pesan = teks[:300]
-        raise SystemExit(f'PLAY ditolak Google ({e.code}): {pesan}')
+        raise (Sibuk if e.code >= 500 else SystemExit)(f'PLAY ditolak Google ({e.code}): {pesan}')
 
 
 class Suntingan:
@@ -56,8 +59,13 @@ class Suntingan:
         pangkal = DASAR + ('/upload' if berkas else '') + f'/androidpublisher/v3/applications/{PAKET}/edits'
         kepala = {'Authorization': 'Bearer ' + self.karcis, 'Content-Type': jenis}
         if berkas: kepala['Content-Length'] = str(os.path.getsize(berkas))
-        data = open(berkas, 'rb') if berkas else json.dumps(isi).encode() if isi is not None else None
-        return kirim(urllib.request.Request(pangkal + jalan + ('?uploadType=media' if berkas else ''), data, kepala, method=cara), tunggu)
+        for ke in range(1, 5):
+            data = open(berkas, 'rb') if berkas else json.dumps(isi).encode() if isi is not None else None
+            try: return kirim(urllib.request.Request(pangkal + jalan + ('?uploadType=media' if berkas else ''), data, kepala, method=cara), tunggu)
+            except Sibuk as e:
+                # penyimpanan akhir tidak diulang sendiri: bisa jadi sebenarnya sudah masuk, jadi dicek dulu dengan `cek`
+                if ke == 4 or jalan.endswith(':commit'): sys.exit(str(e))
+                time.sleep(float(os.environ.get('PLAY_JEDA', 3)) * ke)
     def di(self, cara, jalan, *a, **k): return self.minta(cara, f'/{self.id}{jalan}', *a, **k)
     def tutup(self, simpan):
         self.di('POST', ':validate', {})
@@ -98,7 +106,9 @@ def toko(s):
     for jenis, daftar in {'icon': [AKAR / 'icon.png'], 'featureGraphic': [foto / 'fitur.png'], 'phoneScreenshots': layar, 'sevenInchScreenshots': layar, 'tenInchScreenshots': layar}.items():
         s.di('DELETE', f'/listings/{BAHASA}/{jenis}')
         for f in daftar: s.di('POST', f'/listings/{BAHASA}/{jenis}', berkas=f, jenis='image/png' if f.suffix == '.png' else 'image/jpeg', tunggu=120)
-        print('PLAY gambar', jenis, len(daftar))
+        ada = len(s.di('GET', f'/listings/{BAHASA}/{jenis}').get('images', []))
+        if ada != len(daftar): sys.exit(f'PLAY gambar {jenis} ada {ada}, seharusnya {len(daftar)}. Jalankan lagi')
+        print('PLAY gambar', jenis, ada)
 
 
 def unggah(s, berkas, jalur):

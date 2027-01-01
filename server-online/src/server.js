@@ -1441,7 +1441,19 @@ export async function createApp(overrides = {}) {
         }
         clearFailures(acctKey);
         releaseFailure(ipKey(req));
-        if (!account.emailVerified) return fail(res, 403, "email_belum_terverifikasi");
+        if (!account.emailVerified) {
+          // Kuota email habis 1 Jan 2027 malam, kode verifikasi banyak
+          // pendaftar tidak terkirim. Kesalahan server, jadi akun yang
+          // dibuat sebelum batas ini boleh langsung masuk dan ditandai
+          // terverifikasi. Pendaftar sesudahnya tetap wajib kode email.
+          const batas = Number(process.env.VERIFIKASI_DIBEBASKAN_SEBELUM)
+            || Date.parse("2027-01-02T00:00:00+07:00");
+          if (account.createdAt >= batas)
+            return fail(res, 403, "email_belum_terverifikasi");
+          await store.updateAccount(account.id,
+            { emailVerified: true, verifyCodeHash: null, verifyExpiresAt: null });
+          account.emailVerified = true;
+        }
         if (account.disabled) return fail(res, 403, "akun_dinonaktifkan");
         return send(res, 200, { username: account.username, ...(akunGm(cfg, account) ? { gm: true, koin: KOIN_GM } : {}), ...(await newSession(account.id, b.platform, req)) });
       }

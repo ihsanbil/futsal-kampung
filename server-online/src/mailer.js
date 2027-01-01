@@ -170,7 +170,18 @@ export function createMailer(cfg = {}) {
   const baseUrl = process.env.CLOUD_MAIL_BASE_URL || "https://mail.haqstudio.my.id";
   const email = process.env.CLOUD_MAIL_EMAIL || "";
   const password = process.env.CLOUD_MAIL_PASSWORD || "";
-  if (!email || !password) {
+  const from = process.env.MAIL_FROM || "noreply@haqstudio.my.id";
+  const daftar = [];
+  if (email && password) daftar.push(new CloudMailMailer({
+    baseUrl, email, password, from,
+    accountId: process.env.CLOUD_MAIL_ACCOUNT_ID || "",
+  }));
+  if (process.env.BREVO_API_KEY)
+    daftar.push(new BrevoMailer({ apiKey: process.env.BREVO_API_KEY, from }));
+  if (process.env.MAILJET_API_KEY && process.env.MAILJET_SECRET_KEY)
+    daftar.push(new MailjetMailer({ apiKey: process.env.MAILJET_API_KEY,
+      secretKey: process.env.MAILJET_SECRET_KEY, from }));
+  if (!daftar.length) {
     return {
       isCapture: false,
       configured: false,
@@ -179,9 +190,82 @@ export function createMailer(cfg = {}) {
       async send() { return false; },
     };
   }
-  return new CloudMailMailer({
-    baseUrl, email, password,
-    from: process.env.MAIL_FROM || "noreply@haqstudio.my.id",
-    accountId: process.env.CLOUD_MAIL_ACCOUNT_ID || "",
-  });
+  return daftar.length === 1 ? daftar[0] : new MultiMailer(daftar);
+}
+
+// Cadangan pengirim gratis: Brevo 300/hari, Mailjet 200/hari.
+// Dipakai hanya bila pengirim sebelumnya menolak, misalnya kuota
+// Resend habis, supaya kode verifikasi tidak ikut mati.
+export class BrevoMailer {
+  constructor({ apiKey, from, fetchFn }) {
+    this.apiKey = apiKey; this.from = from || "noreply@haqstudio.my.id";
+    this.fetch = fetchFn || fetch; this.isCapture = false; this.configured = true;
+    this.keadaan = "belum_dicek"; this.nama = "Brevo";
+  }
+  async siap() { return true; }
+  async send({ to, subject, text, html }) {
+    const res = await this.fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "content-type": "application/json", "api-key": this.apiKey },
+      body: JSON.stringify({ sender: { name: "FUTSAL 27", email: this.from },
+        to: [{ email: to }], subject, textContent: text,
+        htmlContent: html || "<div>" + esc(text).replace(/\n/g, "<br>") + "</div>" }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) { this.keadaan = "gagal";
+      throw new Error(`Brevo menjawab ${res.status}: ${(await res.text()).slice(0, 160)}`); }
+    this.keadaan = "siap"; return true;
+  }
+}
+
+export class MailjetMailer {
+  constructor({ apiKey, secretKey, from, fetchFn }) {
+    this.apiKey = apiKey; this.secretKey = secretKey;
+    this.from = from || "noreply@haqstudio.my.id";
+    this.fetch = fetchFn || fetch; this.isCapture = false; this.configured = true;
+    this.keadaan = "belum_dicek"; this.nama = "Mailjet";
+  }
+  async siap() { return true; }
+  async send({ to, subject, text, html }) {
+    const res = await this.fetch("https://api.mailjet.com/v3.1/send", {
+      method: "POST",
+      headers: { "content-type": "application/json",
+        authorization: "Basic " + Buffer.from(`${this.apiKey}:${this.secretKey}`).toString("base64") },
+      body: JSON.stringify({ Messages: [{ From: { Email: this.from, Name: "FUTSAL 27" },
+        To: [{ Email: to }], Subject: subject, TextPart: text,
+        HTMLPart: html || "<div>" + esc(text).replace(/\n/g, "<br>") + "</div>" }] }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) { this.keadaan = "gagal";
+      throw new Error(`Mailjet menjawab ${res.status}: ${(await res.text()).slice(0, 160)}`); }
+    this.keadaan = "siap"; return true;
+  }
+}
+
+// Berurutan: pengirim pertama, gagal lanjut berikutnya. Galat terakhir
+// yang dilempar. Kotak surat panel tetap lewat Cloud Mail.
+export class MultiMailer {
+  constructor(daftar) {
+    this.daftar = daftar; this.isCapture = false; this.configured = daftar.length > 0;
+    this.keadaan = "belum_dicek";
+  }
+  async siap() {
+    for (const m of this.daftar) if (await m.siap().catch(() => false)) {
+      this.keadaan = "siap"; return true;
+    }
+    this.keadaan = "gagal"; return false;
+  }
+  async send(surat) {
+    let galat;
+    for (const m of this.daftar) {
+      try { await m.send(surat); this.keadaan = "siap"; return true; }
+      catch (e) { galat = e; console.error(`kirim surat lewat ${m.nama || "Cloud Mail"} gagal:`, e.message); }
+    }
+    this.keadaan = "gagal"; throw galat || new Error("tidak ada pengirim surat");
+  }
+  async panggil(path, opsi) {
+    const cm = this.daftar.find((m) => typeof m.panggil === "function");
+    if (!cm) throw new Error("kotak surat hanya lewat Cloud Mail");
+    return cm.panggil(path, opsi);
+  }
 }

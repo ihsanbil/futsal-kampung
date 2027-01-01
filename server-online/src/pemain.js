@@ -44,6 +44,11 @@ export function buatPemain({ store, online, kirimKode, keluarkan }) {
         if (r.tunggu) return [429, { error: "kode_tunggu", tunggu: r.tunggu }];
         return r.surat ? [200, { ok: true }] : [502, { error: "kode_gagal" }];
       }
+      if (b.aksi === "verifikasi") {
+        await store.updateAccount(a.id,
+          { emailVerified: true, verifyCodeHash: null, verifyExpiresAt: null });
+        return [200, { ok: true }];
+      }
       if (b.aksi === "keluarkan") { await keluarkan(a.id); return [200, { ok: true }]; }
       return [422, { error: "aksi_tidak_dikenal" }];
     },

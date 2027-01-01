@@ -122,6 +122,10 @@ test('setelan disaring: tautan berbahaya ditolak, nilai aneh kembali ke bawaan',
   assert.ok(saring({ donasi: { status: 'buka' } }).salah['donasi.tautan']);
   assert.ok(saring({ sosial: { tiktok: 'https://jahat.uji' } }).salah['sosial.tiktok']);
   assert.equal(saring({ sosial: { tiktok: '' } }).atur.sosial.tiktok, '');
+  // grup Telegram: setelan lama yang belum mengenalnya tetap dapat bawaannya, undangan bertanda + lolos, rumah lain ditolak
+  assert.equal(saring({ sosial: { tiktok: '' } }).atur.sosial.telegram, BAWAAN.sosial.telegram);
+  assert.equal(saring({ sosial: { telegram: 'https://t.me/+AbC_12-x' } }).atur.sosial.telegram, 'https://t.me/+AbC_12-x');
+  assert.ok(saring({ sosial: { telegram: 'https://t.me.jahat.uji/+x' } }).salah['sosial.telegram']);
   assert.deepEqual(saring({ donasi: { jumlah: [50000, 'x', 10000, 10000, -5, 1e12] } }).atur.donasi.jumlah, [10000, 50000]);
   const { teks } = saring({ teks: { janji: 'a'.repeat(900), 'KUNCI ANEH': 'x', __proto__: { x: 1 }, angka: 5, kosong: '' } }).atur;
   assert.deepEqual(Object.keys(teks), ['janji', 'kosong']);

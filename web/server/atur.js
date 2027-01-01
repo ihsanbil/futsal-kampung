@@ -1,7 +1,7 @@
 // Setelan web yang bisa diubah dari panel admin: bentuk, nilai bawaan, dan penyaringnya.
 import { TAMPIL } from './video.js';
 export const BAGIAN = ['tempat', 'test', 'kreator', 'penalti', 'gocekan', 'mode', 'seragam', 'pasang', 'donatur', 'saran'];
-export const SOSIAL = { tiktok: ['tiktok.com'], instagram: ['instagram.com'], youtube: ['youtube.com', 'youtu.be'], github: ['github.com'] };
+export const SOSIAL = { telegram: ['t.me'], tiktok: ['tiktok.com'], instagram: ['instagram.com'], youtube: ['youtube.com', 'youtu.be'], github: ['github.com'] };
 const WARNA = /^[0-9a-f]{6}$/;
 
 export const BAWAAN = {
@@ -9,7 +9,7 @@ export const BAWAAN = {
   update: { terbaru: '', android: '', pc: '', catatan: '' },
   bagian: Object.fromEntries(BAGIAN.map((b) => [b, true])),
   teks: {},
-  sosial: { tiktok: 'https://www.tiktok.com/@haqstudioid', instagram: 'https://www.instagram.com/haqstudioid/', youtube: 'https://www.youtube.com/@haqstudioid', github: 'https://github.com/ihsanbil/futsal-kampung' },
+  sosial: { telegram: 'https://t.me/+TrlbK7LWbXI1NGQ9', tiktok: 'https://www.tiktok.com/@haqstudioid', instagram: 'https://www.instagram.com/haqstudioid/', youtube: 'https://www.youtube.com/@haqstudioid', github: 'https://github.com/ihsanbil/futsal-kampung' },
   // video YouTube buatan kreator (dicek satu-satu 31 Des 2026); yang pertama tampil di layar besar
   kreator: [
     { id: 'OzXLzbgOVgI', judul: '🔥 FUTSAL 27 APK GAME OFFLINE TERBARU! GRAFIS KEREN, MODE KARIER & MABAR WIFI! ⚽', channel: 'SUHU IDOFIE', tautan: 'https://www.youtube.com/@SUHUIDOFIE' },

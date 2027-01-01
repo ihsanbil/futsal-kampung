@@ -388,6 +388,7 @@
         <li>${ikon('users')}<b>${aman(game.online)}</b><span>pemain online</span></li>
         <li>${ikon('user')}<b>${aman(game.akun)}</b><span>akun terdaftar</span></li></ul>
         <button class="utama" data-game="segar">Segarkan</button>
+        <h2>Email ke pemain</h2>${kartuSurat(game)}
         <h2>Akun GM</h2>${(game.gmAkun || []).length ? `<ul>${game.gmAkun.map((g) => g.ada ? `<li><b>${aman(g.username)}</b> level ${aman(g.level ?? '-')} koin server ${aman(g.koin ?? '-')} versi save ${aman(g.saveVersion)} tim ${aman(g.tim || '-')} <button data-game="paksa-gm" data-nama="${aman(g.username)}">Paksa koin penuh</button></li>` : `<li><b>${aman(g.username)}</b> akun tidak ditemukan di server</li>`).join('')}</ul>` : '<p>Belum ada akun GM terkonfigurasi di server.</p>'}
         <h2>Leaderboard</h2>${papan('HP', game.papanMobile)}${papan('PC', game.papanPc)}
         <h2>Laporan chat</h2>${laporanGalat ? `<p class="salah" role="alert">${aman(laporanGalat)}</p>` : ''}${game.laporan.length ? `<ul>${game.laporan.map((r) => `<li><b>${aman(r.pelapor)}</b> melaporkan <b>${aman(r.terlapor)}</b>: ${aman(r.teks)} <small>${aman(r.ruang)} ${tanggal(r.waktu)}</small> ${r.dibisuSampai && r.dibisuSampai > Date.now() ? `<small>Dibisu sampai ${tanggal(r.dibisuSampai)}</small> <button data-game="buka-bisu" data-nama="${aman(r.terlapor)}">Buka bisu</button>` : `<button data-game="bisu" data-nama="${aman(r.terlapor)}">Bisu 24 jam</button>`}</li>`).join('')}</ul>` : '<p>Belum ada laporan.</p>'}
@@ -488,10 +489,30 @@
       ((kunci && isi.querySelector(kunci)) || bisa[Math.min(urutan, bisa.length - 1)])?.focus();
     }
   };
+  /** Isi bawaan email ke pemain; bisa diubah di formulirnya sebelum dikirim. */
+  const SURAT = { judul: 'Yuk ikut open beta FUTSAL 27 di Play Store', tombol: 'Lihat cara ikut', tautan: 'https://haqstudio.my.id/beta/',
+    isi: 'Makasih sudah main FUTSAL 27.\n\nGamenya sedang disiapkan masuk Play Store, dan kami butuh penguji. Gabung dulu ke grup Google kami pakai akun yang ada di Play Store HP kamu. Begitu Google meloloskan gamenya, tautan betanya dikirim ke email kamu lewat grup itu.\n\nVersi yang sekarang jangan dihapus dulu, karena simpanan offline tidak ikut pindah.' };
+  const kartuSurat = ({ surat: k }) => {
+    if (!k) return '<p>Belum bisa dipakai. Redeploy dulu server game di Altare, lalu tekan Segarkan.</p>';
+    if (!k.siap) return '<p>Pengirim email belum dipasang di server game.</p>';
+    const s = k.surat, selesai = s?.status === 'selesai', angka = s && `${aman(s.terkirim)} terkirim${s.gagal ? `, ${aman(s.gagal)} gagal` : ''}`;
+    if (s && !selesai) return `<p><b>${aman(s.judul)}</b><br>${angka}, ${aman(k.penerima)} menunggu giliran. ${s.status === 'jalan' ? `Hari ini ${aman(s.hariIni)} dari paling banyak ${aman(s.sehari)}.` : 'Sedang dihentikan.'}</p>
+      ${s.galat ? `<p class="salah" role="alert">${aman(s.galat)}</p>` : ''}<button class="utama" data-game="surat-${s.status === 'jalan' ? 'berhenti">Hentikan' : 'lanjut">Lanjutkan'}</button>`;
+    return `${s ? `<p>Email terakhir, ${aman(s.judul)}: ${angka}.</p>` : ''}<form id="game-surat">
+      <div class="kolom"><label for="gs-judul">Judul</label><input id="gs-judul" maxlength="80" required value="${aman(SURAT.judul)}"></div>
+      <div class="kolom"><label for="gs-isi">Isi</label><textarea id="gs-isi" maxlength="1500" rows="9" required>${aman(SURAT.isi)}</textarea></div>
+      <div class="kolom"><label for="gs-tombol">Tulisan di tombol</label><input id="gs-tombol" maxlength="30" value="${aman(SURAT.tombol)}"></div>
+      <div class="kolom"><label for="gs-tautan">Tautan tombol</label><input id="gs-tautan" type="url" maxlength="300" value="${aman(SURAT.tautan)}"></div>
+      <div class="kolom"><label for="gs-sehari">Paling banyak sehari</label><input id="gs-sehari" type="number" min="1" max="5000" required value="50"><small>Resend gratis cuma 100 email sehari, termasuk kode verifikasi pemain baru. Jangan lebih dari 50 kalau masih paket gratis.</small></div>
+      <div class="kolom"><label for="gs-nama">Kirim contoh ke username</label><input id="gs-nama" maxlength="24" autocomplete="off"></div>
+      <button type="button" data-game="surat-contoh">Kirim contoh dulu</button>
+      <button class="utama">Kirim ke ${aman(k.penerima)} pemain</button></form>`;
+  };
+  const isiSurat = (aksi) => ({ aksi, judul: $('#gs-judul').value, isi: $('#gs-isi').value, tombol: $('#gs-tombol').value, tautan: $('#gs-tautan').value, sehari: Number($('#gs-sehari').value) });
   const muatGame = async () => {
-    const [r, laporan] = await Promise.all([panggil('/game/overview'), panggil('/game/reports')]);
+    const [r, laporan, surat] = await Promise.all([panggil('/game/overview'), panggil('/game/reports'), panggil('/game/surat')]);
     if (!data || $('#panel').hidden) return;   // keluar selagi menunggu: jangan gambar lagi
-    if (r.ok) { game = { ...r, laporan: laporan.ok ? (laporan.laporan ?? laporan.reports ?? []) : (game?.laporan ?? []) }; gameGalat = ''; laporanGalat = laporan.ok ? '' : 'Laporan chat belum termuat dari server game. Yang tampil di bawah bisa jadi bukan yang terbaru.'; }
+    if (r.ok) { game = { ...r, laporan: laporan.ok ? (laporan.laporan ?? laporan.reports ?? []) : (game?.laporan ?? []), surat: surat.ok ? surat : null }; gameGalat = ''; laporanGalat = laporan.ok ? '' : 'Laporan chat belum termuat dari server game. Yang tampil di bawah bisa jadi bukan yang terbaru.'; }
     else { game = null; gameGalat = r.pesan || 'Kendali game belum tersambung.'; }
     if (tab === 'game') gambar();
   };
@@ -549,6 +570,8 @@
     }
     if (b.dataset.game) {
       if (b.dataset.game === 'segar') await muatGame();
+      if (b.dataset.game === 'surat-contoh') { const r = await panggil('/game/surat', 'POST', { ...isiSurat('contoh'), username: $('#gs-nama').value }); kabar(r.ok ? 'Contoh terkirim. Cek emailnya' : r.pesan, !r.ok); }
+      if (b.dataset.game === 'surat-berhenti' || b.dataset.game === 'surat-lanjut') { const r = await panggil('/game/surat', 'POST', { aksi: b.dataset.game.slice(6) }); kabar(r.ok ? 'Tersimpan' : r.pesan, !r.ok); await muatGame(); }
       if (b.dataset.game === 'paksa-gm') { const r = await panggil('/game/gm-force', 'POST', { username: b.dataset.nama }); const g = (r.gmAkun || []).find((x) => x.username === b.dataset.nama); const beres = r.ok && g && g.koin === 999999 && g.paksaBerhasil !== false; kabar(beres ? 'Save GM ' + b.dataset.nama + ' dipaksa koin penuh, versi save ' + g.saveVersion : (r.pesan || 'Save GM belum berubah di server. Coba segarkan lalu paksa lagi.'), !beres); muatGame(); }
       if (b.dataset.game === 'bisu') { const r = await panggil('/game/mute', 'POST', { username: b.dataset.nama, menit: 1440 }); kabar(r.ok ? b.dataset.nama + ' dibisu 24 jam' : r.pesan, !r.ok); if (r.ok) muatGame(); }
       if (b.dataset.game === 'buka-bisu') { const r = await panggil('/game/unmute', 'POST', { username: b.dataset.nama }); kabar(r.ok ? 'Bisu ' + b.dataset.nama + ' dibuka' : r.pesan, !r.ok); if (r.ok) muatGame(); }
@@ -658,6 +681,10 @@
       if (rentangSalah(mulai, selesai)) return;
       const r = await panggil('/game/gacha', 'POST', { harga: Number($('#gg-harga').value), pityTarget: Number($('#gg-pity').value), peluang, mulai, selesai });
       kabar(r.ok ? 'Gacha tersimpan' : r.pesan, !r.ok); if (r.ok) muatGame();
+    }
+    if (e.target.id === 'game-surat' && confirm(`Kirim email ini ke ${game.surat.penerima} pemain? Yang sudah terkirim tidak bisa ditarik.`)) {
+      const r = await panggil('/game/surat', 'POST', isiSurat('mulai'));
+      kabar(r.ok ? 'Mulai dikirim pelan pelan' : r.pesan, !r.ok); if (r.ok) await muatGame();
     }
     if (e.target.id === 'game-hadiah') {
       const r = await panggil('/game/reward', 'POST', { username: $('#gh-nama').value, judul: $('#gh-judul').value, koin: Number($('#gh-koin').value) });

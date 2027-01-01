@@ -64,6 +64,14 @@ const platformSah = (v, req) => (v === 'mobile' || v === 'pc' ? v : platformDari
 
 // Rute terbuka: daftar, masuk, verifikasi, lupa PIN.
 const TERBUKA = {
+  // Tautan berhenti di email kabar. Cukup kunci acaknya, tanpa masuk akun.
+  'POST /api/pemain/berhenti': async (req, fetchFn) => {
+    const b = await isi(req); if (!b) return jawab(400, { pesan: 'Kirimannya rusak' });
+    const { status } = await panggil(req, '/v1/kabar/berhenti', { method: 'POST', badan: { kunci: teks(b.kunci, 64) } }, fetchFn);
+    if (status === 200) return jawab(200, { pesan: 'Sudah. Kamu tidak akan dikirimi email kabar lagi.' });
+    return status === 404 ? jawab(404, { pesan: 'Tautannya tidak dikenali. Buka lagi dari emailnya, atau tulis ke admin@haqstudio.my.id.' })
+      : jawab(502, { pesan: 'Belum berhasil. Coba lagi sebentar lagi.' });
+  },
   'POST /api/pemain/daftar': async (req, fetchFn) => {
     const b = await isi(req); if (!b) return jawab(400, { pesan: 'Kirimannya rusak' });
     const { status, d } = await panggil(req, '/v1/auth/register', {

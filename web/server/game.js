@@ -9,7 +9,7 @@ const JALUR = new Set([
   'GET /game/overview', 'GET /game/reports',
   'POST /game/season', 'POST /game/tournament', 'POST /game/tournament/delete',
   'POST /game/reward', 'POST /game/event', 'POST /game/event/delete', 'POST /game/gacha', 'POST /game/missions',
-  'POST /game/community/delete', 'POST /game/mute', 'POST /game/unmute', 'POST /game/gm-force',
+  'POST /game/community/delete', 'POST /game/mute', 'GET /game/surat', 'POST /game/surat', 'POST /game/unmute', 'POST /game/gm-force',
 ]);
 
 // Server game dan panel memakai nama field berbeda. Samakan di sini
@@ -21,6 +21,12 @@ const PESAN_GALAT = {
   tanggal_tidak_sah: 'Tanggalnya tidak sah. Periksa tanggal mulai dan selesai.',
   misi_tidak_sah: 'Daftar misinya tidak sah.',
   tidak_ditemukan: 'Jalur kendali game tidak ditemukan.',
+  surat_kosong: 'Judul dan isi emailnya wajib diisi.',
+  tautan_tidak_sah: 'Tautannya harus https ke haqstudio.my.id, play.google.com, atau groups.google.com.',
+  surat_belum_siap: 'Pengirim email belum dipasang di server game.',
+  surat_gagal: 'Email contoh gagal terkirim. Coba lagi beberapa menit lagi.',
+  surat_masih_jalan: 'Masih ada email yang belum selesai dikirim. Tunggu sampai selesai dulu.',
+  surat_tidak_ada: 'Tidak ada email yang sedang dikirim.',
   akun_tidak_ditemukan: 'Akun itu tidak ditemukan.',
   save_bentrok: 'Save GM belum berubah di server karena bentrok versi. Segarkan lalu paksa lagi.',
 };

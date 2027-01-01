@@ -12,11 +12,11 @@ import { randomBytes } from "node:crypto";
 const WEB = "https://haqstudio.my.id";
 const TAUTAN = ["haqstudio.my.id", "play.google.com", "groups.google.com"];
 const KUNCI = /^[0-9a-f]{32}$/;
-const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+export const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
   .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const baris = (v, maks) => (typeof v === "string"
+export const baris = (v, maks) => (typeof v === "string"
   ? v.replace(/[\u0000-\u001f\u007f\u2028-\u202e\u2066-\u2069]+/g, " ").trim().slice(0, maks) : "");
-const paragraf = (v, maks) => (typeof v === "string"
+export const paragraf = (v, maks) => (typeof v === "string"
   ? v.split(/\r\n?|\n/).map((b) => baris(b, maks)).join("\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, maks) : "");
 const hariUtc = (t) => new Date(t).toISOString().slice(0, 10);
 

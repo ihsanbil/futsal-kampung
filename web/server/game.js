@@ -9,7 +9,7 @@ const JALUR = new Set([
   'GET /game/overview', 'GET /game/reports',
   'POST /game/season', 'POST /game/tournament', 'POST /game/tournament/delete',
   'POST /game/reward', 'POST /game/event', 'POST /game/event/delete', 'POST /game/gacha', 'POST /game/missions',
-  'POST /game/community/delete', 'POST /game/mute', 'GET /game/surat', 'POST /game/surat', 'POST /game/unmute', 'POST /game/gm-force',
+  'POST /game/community/delete', 'POST /game/mute', 'GET /game/surat', 'POST /game/surat', 'POST /game/kotak', 'POST /game/unmute', 'POST /game/gm-force',
 ]);
 
 // Server game dan panel memakai nama field berbeda. Samakan di sini
@@ -27,6 +27,12 @@ const PESAN_GALAT = {
   surat_gagal: 'Email contoh gagal terkirim. Coba lagi beberapa menit lagi.',
   surat_masih_jalan: 'Masih ada email yang belum selesai dikirim. Tunggu sampai selesai dulu.',
   surat_tidak_ada: 'Tidak ada email yang sedang dikirim.',
+  email_tidak_ada: 'Email itu sudah tidak ada. Tekan Segarkan.',
+  alamat_tujuan_salah: 'Alamat tujuannya belum benar. Contoh: nama@gmail.com. Kalau lebih dari satu, pisahkan dengan koma, paling banyak 10.',
+  email_ditolak: 'Emailnya ditolak dan tidak terkirim. Bisa jadi jatah kirim hari ini sudah habis.',
+  email_ragu: 'Belum pasti terkirim. Cek kotak Terkirim dulu sebelum mengirim lagi.',
+  kotak_gagal: 'Kotak email tidak menjawab. Coba lagi sebentar lagi.',
+  kotak_kosong_alamat: 'Belum ada alamat email di Cloud Mail.',
   akun_tidak_ditemukan: 'Akun itu tidak ditemukan.',
   save_bentrok: 'Save GM belum berubah di server karena bentrok versi. Segarkan lalu paksa lagi.',
 };

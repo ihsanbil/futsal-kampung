@@ -108,7 +108,7 @@
     // tertinggal di DOM tersembunyi, dan tab Game jangan menampilkan data
     // sesi lama sesudah masuk lagi.
     $('#isi').innerHTML = '';
-    game = null; gameGalat = ''; laporanGalat = ''; balas = null; laporanHp = null; tambah = { nama: '', jumlah: '' }; terbuka.clear();
+    game = null; gameGalat = ''; laporanGalat = ''; balas = null; laporanHp = null; tambah = { nama: '', jumlah: '' }; terbuka.clear(); surel = surelBaru(); lencana();
     bingkai?.remove(); bingkai = null; tutupIntip();
     tampilMasuk();
   };
@@ -149,6 +149,7 @@
     if (dariFormMasuk) $('nav [aria-current]')?.focus();
     dengarkan();
     if (tab === 'laporan') muatLaporan();
+    if (tab !== 'email' || (!surel.buka && !surel.tulis && surel.kotak !== 'pemain')) muatSurel({ senyap: tab !== 'email' });   // angka belum dibaca di menu
     if (tab === 'game') muatGame();   // sesudah keluar-masuk, jangan tampilkan data game lama
   }
 
@@ -376,6 +377,28 @@
           <small>Ikut rilis terbaru dengan sendirinya. Versi yang lebih lama harus update dulu untuk main Online dan Ranked. Mode Offline tetap bisa main, dengan pengingat.</small>
           <small class="hanya-modal">Pengumuman ini tayang di web dan di game sekaligus. Di game pemain membukanya dari ikon lonceng beranda online, yang bentuk modal tampil sekali saat masuk. Kalau isinya kamu ubah, muncul sekali lagi.</small></section>`;
     },
+    email: () => {
+      const s = surel, atas = `<div class="baris-kepala"><h1>Email</h1><button class="utama" data-email="tulis">${ikon('pencil-simple')}Tulis</button></div>`;
+      if (s.tulis) return `<section><h1>Tulis email</h1><form id="em-tulis">
+        ${s.milik.length > 1 ? `<div class="kolom"><label for="em-dari">Dari</label><select id="em-dari" data-surel="alamat">${s.milik.map((a) => `<option value="${aman(a.id)}"${a.id === Number(s.tulis.alamat) ? ' selected' : ''}>${aman(a.email)}</option>`).join('')}</select></div>` : ''}
+        <div class="kolom"><label for="em-kepada">Kepada</label><input id="em-kepada" data-surel="kepada" type="text" inputmode="email" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="1000" required placeholder="nama@gmail.com" value="${aman(s.tulis.kepada)}"></div>
+        <div class="kolom"><label for="em-judul">Judul</label><input id="em-judul" data-surel="judul" maxlength="200" required value="${aman(s.tulis.judul)}"></div>
+        <div class="kolom"><label for="em-isi">Isi</label><textarea id="em-isi" data-surel="isi" rows="10" maxlength="20000" required>${aman(s.tulis.isi)}</textarea></div>
+        <div class="lagi"><button class="utama">${ikon('paper-plane-right')}Kirim</button><button type="button" data-email="batal">Batal</button></div></form></section>`;
+      if (s.buka) return layarBaca(s.buka);
+      const pilihan = `<fieldset class="pilih kotak"><legend class="sembunyi">Kotak email</legend>${KOTAK.map(([id, nama]) => `<label>${nama}<input type="radio" name="kotak" id="em-${id}" value="${id}"${s.kotak === id ? ' checked' : ''}></label>`).join('')}</fieldset>`;
+      if (s.kotak === 'pemain') return `<section>${atas}${pilihan}<p>Kabar untuk semua pemain yang sudah daftar akun. Dikirim pelan-pelan, satu kali untuk tiap orang.</p>${s.pemain === undefined ? '<p role="status">Memuat...</p>' : kartuSurat(s.pemain)}<div class="lagi"><button data-email="segar">${ikon('arrows-clockwise')}Segarkan</button></div></section>`;
+      return `<section>${atas}${pilihan}
+        <form id="em-cari" class="sebaris" role="search"><label class="sembunyi" for="em-kata">Cari email</label><input id="em-kata" type="search" maxlength="80" enterkeyhint="search" placeholder="Cari nama, alamat, atau isi" value="${aman(s.cari)}"><button class="alat" aria-label="Cari" title="Cari">${ikon('magnifying-glass')}</button><button type="button" class="alat" data-email="segar" aria-label="Segarkan" title="Segarkan">${ikon('arrows-clockwise')}</button></form>
+        ${s.milik.length > 1 && s.kotak !== 'sampah' ? `<div class="kolom"><label class="sembunyi" for="em-alamat">Alamat</label><select id="em-alamat"><option value="0">Semua alamat</option>${s.milik.map((a) => `<option value="${aman(a.id)}"${a.id === s.alamat ? ' selected' : ''}>${aman(a.email)}</option>`).join('')}</select></div>` : ''}
+        ${s.galat ? `<p class="pesan" role="alert">${aman(s.galat)}</p>` : ''}
+        ${!s.daftar ? (s.galat ? '' : '<p role="status">Memuat...</p>') : s.daftar.length ? `<ul class="surel">${s.daftar.map((x) => `<li${x.belum ? ' class="belum"' : ''}><button data-email="baca" data-id="${aman(x.id)}">
+          <span class="siapa"><b>${x.belum ? '<span class="sembunyi">Belum dibaca: </span>' : ''}${aman(x.keluar ? 'Ke ' + x.kepada : x.nama || x.dari)}</b><time>${jamSurel(x.waktu)}</time></span>
+          <span class="judul">${aman(x.judul || 'Tanpa judul')}</span>${x.gagal ? '<span class="salah">Gagal terkirim</span>' : ''}<small>${aman(x.cuplik)}</small></button></li>`).join('')}</ul>`
+          : `<p>${s.cari ? 'Tidak ada email yang cocok.' : { masuk: 'Belum ada email masuk.', terkirim: 'Belum ada email terkirim.', sampah: 'Sampahnya kosong.' }[s.kotak]}</p>`}
+        ${s.lanjut ? '<div class="lagi"><button data-email="lagi">Email yang lebih lama</button></div>' : ''}
+        <small>Mau menambah alamat email baru? <a href="https://mail.haqstudio.my.id" target="_blank" rel="noopener">Buka setelan Cloud Mail</a>.</small></section>`;
+    },
     game() {
       if (!game) return `<section><h1>Game</h1><p>${aman(gameGalat || 'Memuat kendali game...')}</p><button class="utama" data-game="segar">Coba lagi</button></section>`;
       // daftar yang tidak dikirim server jangan membuat tab ini macet di "Memuat"
@@ -388,7 +411,6 @@
         <li>${ikon('users')}<b>${aman(game.online)}</b><span>pemain online</span></li>
         <li>${ikon('user')}<b>${aman(game.akun)}</b><span>akun terdaftar</span></li></ul>
         <button class="utama" data-game="segar">Segarkan</button>
-        <h2>Email ke pemain</h2>${kartuSurat(game)}
         <h2>Akun GM</h2>${(game.gmAkun || []).length ? `<ul>${game.gmAkun.map((g) => g.ada ? `<li><b>${aman(g.username)}</b> level ${aman(g.level ?? '-')} koin server ${aman(g.koin ?? '-')} versi save ${aman(g.saveVersion)} tim ${aman(g.tim || '-')} <button data-game="paksa-gm" data-nama="${aman(g.username)}">Paksa koin penuh</button></li>` : `<li><b>${aman(g.username)}</b> akun tidak ditemukan di server</li>`).join('')}</ul>` : '<p>Belum ada akun GM terkonfigurasi di server.</p>'}
         <h2>Leaderboard</h2>${papan('HP', game.papanMobile)}${papan('PC', game.papanPc)}
         <h2>Laporan chat</h2>${laporanGalat ? `<p class="salah" role="alert">${aman(laporanGalat)}</p>` : ''}${game.laporan.length ? `<ul>${game.laporan.map((r) => `<li><b>${aman(r.pelapor)}</b> melaporkan <b>${aman(r.terlapor)}</b>: ${aman(r.teks)} <small>${aman(r.ruang)} ${tanggal(r.waktu)}</small> ${r.dibisuSampai && r.dibisuSampai > Date.now() ? `<small>Dibisu sampai ${tanggal(r.dibisuSampai)}</small> <button data-game="buka-bisu" data-nama="${aman(r.terlapor)}">Buka bisu</button>` : `<button data-game="bisu" data-nama="${aman(r.terlapor)}">Bisu 24 jam</button>`}</li>`).join('')}</ul>` : '<p>Belum ada laporan.</p>'}
@@ -473,6 +495,7 @@
         : aktif.dataset.komentar ? `[data-komentar="${aktif.dataset.komentar}"]`
         : aktif.dataset.aksi ? `[data-aksi="${aktif.dataset.aksi}"]`
         : aktif.dataset.game ? `[data-game="${aktif.dataset.game}"]${aktif.dataset.id ? `[data-id="${CSS.escape(aktif.dataset.id)}"]` : aktif.dataset.nama ? `[data-nama="${CSS.escape(aktif.dataset.nama)}"]` : ''}`
+        : aktif.dataset.email ? `[data-email="${aktif.dataset.email}"]${aktif.dataset.id ? `[data-id="${CSS.escape(aktif.dataset.id)}"]` : ''}`
         : aktif.dataset.donasiLagi ? '[data-donasi-lagi]'
         : aktif.dataset.komentarLagi ? '[data-komentar-lagi]'
         : aktif.dataset.laporanHapus ? `[data-laporan-hapus="${aktif.dataset.laporanHapus}"]`
@@ -492,7 +515,7 @@
   /** Isi bawaan email ke pemain; bisa diubah di formulirnya sebelum dikirim. */
   const SURAT = { judul: 'Yuk ikut open beta FUTSAL 27 di Play Store', tombol: 'Lihat cara ikut', tautan: 'https://haqstudio.my.id/beta/',
     isi: 'Makasih sudah main FUTSAL 27.\n\nGamenya sedang disiapkan masuk Play Store, dan kami butuh penguji. Gabung dulu ke grup Google kami pakai akun yang ada di Play Store HP kamu. Begitu Google meloloskan gamenya, tautan betanya dikirim ke email kamu lewat grup itu.\n\nVersi yang sekarang jangan dihapus dulu, karena simpanan offline tidak ikut pindah.\n\nAda pertanyaan? Tanya saja di grup Telegram kami, tautannya ada di halaman yang sama.' };
-  const kartuSurat = ({ surat: k }) => {
+  const kartuSurat = (k) => {
     if (!k) return '<p>Belum bisa dipakai. Redeploy dulu server game di Altare, lalu tekan Segarkan.</p>';
     if (!k.siap) return '<p>Pengirim email belum dipasang di server game.</p>';
     const s = k.surat, selesai = s?.status === 'selesai', angka = s && `${aman(s.terkirim)} terkirim${s.gagal ? `, ${aman(s.gagal)} gagal` : ''}`;
@@ -509,10 +532,117 @@
       <button class="utama">Kirim ke ${aman(k.penerima)} pemain</button></form>`;
   };
   const isiSurat = (aksi) => ({ aksi, judul: $('#gs-judul').value, isi: $('#gs-isi').value, tombol: $('#gs-tombol').value, tautan: $('#gs-tautan').value, sehari: Number($('#gs-sehari').value) });
+  // --- Email: baca, balas, tulis, dan kabar ke semua pemain di satu tempat. Lewat server game, jadi tanpa masuk kedua kali
+  const KOTAK = [['masuk', 'Masuk'], ['terkirim', 'Terkirim'], ['sampah', 'Sampah'], ['pemain', 'Ke semua pemain']];
+  const surelBaru = () => ({ kotak: 'masuk', alamat: 0, cari: '', milik: [], daftar: null, lanjut: null, galat: '', buka: null, tulis: null, draf: {}, pemain: undefined });
+  let surel = surelBaru(), urutSurel = 0, gulirSurel = 0;
+  const mintaSurel = (perintah) => panggil('/game/kotak', 'POST', perintah);
+  const jamSurel = (w) => { const d = new Date(w), n = new Date(); return d.toDateString() === n.toDateString() ? d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+    : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', ...(d.getFullYear() === n.getFullYear() ? {} : { year: 'numeric' }) }); };
+  const lencana = () => {
+    if (surel.kotak !== 'masuk' || surel.cari || surel.alamat) return;      // hitungannya hanya dari kotak masuk utuh
+    const n = (surel.daftar ?? []).filter((x) => x.belum).length, l = $('#em-lencana');
+    l.hidden = !n; l.textContent = n > 9 ? '9+' : n;
+    l.closest('button').setAttribute('aria-label', n ? `Email, ${n} belum dibaca` : 'Email');
+  };
+  // Isi email orang lain: tanpa skrip, tanpa formulir, dan gambar dari luar ditahan kebijakan halaman (CSP)
+  const bingkaiSurel = (x) => `<!doctype html><meta name="referrer" content="no-referrer"><base target="_blank"><style>body{margin:0;padding:2px;font:16px/1.55 Arial,sans-serif;color:#1d1814;background:#fff;overflow-wrap:anywhere}img{max-width:100%;height:auto}</style>`
+    + (x.html.trim() || `<div style="white-space:pre-wrap">${aman(x.teks)}</div>`);
+  const layarBaca = (x) => `<section class="surel-buka"><div class="lagi"><button data-email="kembali">${ikon('arrow-left')}Kembali</button>
+      ${x.memuat || x.galat ? '' : x.dibuang ? '<button data-email="pulih">Pulihkan</button><button data-email="musnah">Hapus selamanya</button>'
+        : `<button data-email="hapus">${ikon('trash')}Hapus</button>${x.keluar ? '' : '<button data-email="belum">Tandai belum dibaca</button>'}`}</div>
+    <h2>${aman(x.judul || 'Tanpa judul')}</h2>
+    <p class="siapa"><span><b>${aman(x.nama || x.dari)}</b> ${x.nama ? aman(x.dari) : ''}<br>Ke ${aman(x.kepada || '-')}${x.tembusan ? `<br>Tembusan ${aman(x.tembusan)}` : ''}</span><time>${aman(new Date(x.waktu).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }))}</time></p>
+    ${x.gagal ? '<p class="salah">Email ini gagal terkirim.</p>' : ''}
+    ${x.memuat ? '<p role="status">Memuat...</p>' : x.galat ? `<p class="pesan" role="alert">${aman(x.galat)}</p>` : `<iframe id="em-bingkai" title="Isi email" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcdoc="${aman(bingkaiSurel(x))}"></iframe>
+    ${/<img[^>]+src\s*=\s*["']?https?:\/\/(?!mail\.haqstudio\.my\.id\/)/i.test(x.html) ? '<small>Gambar dari luar tidak dimuat, supaya pengirimnya tidak bisa melacak kamu.</small>' : ''}${x.terpotong ? '<small>Emailnya panjang sekali, jadi bagian akhirnya dipotong.</small>' : ''}
+    ${x.lampiran.length ? `<ul class="lampiran">${x.lampiran.map((l) => `<li><a href="${aman(l.tautan)}" target="_blank" rel="noopener noreferrer">${ikon('paperclip')}<span>${aman(l.nama)}</span><small>${l.ukuran >= 1e6 ? (l.ukuran / 1e6).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(l.ukuran / 1e3)) + ' KB'}</small></a></li>`).join('')}</ul>` : ''}
+    ${x.keluar || x.dibuang ? '' : `<form id="em-balas"><div class="kolom"><label for="em-balasan">Balas ke ${aman(x.nama || x.dari)}</label><textarea id="em-balasan" rows="5" maxlength="20000" required>${aman(surel.draf[x.id] ?? '')}</textarea></div><button class="utama">${ikon('paper-plane-right')}Kirim balasan</button></form>`}`}</section>`;
+  const gambarSurel = () => { lencana(); if (tab === 'email') gambar(); };
+  const muatSurel = async ({ lagi = false, senyap = false } = {}) => {
+    const s = surel, ke = ++urutSurel, r = await mintaSurel({ aksi: 'daftar', kotak: s.kotak, alamat: s.alamat, cari: s.cari, ...(lagi ? { sesudah: s.lanjut } : {}) });
+    if (!data || $('#panel').hidden || s !== surel || ke !== urutSurel) return;      // sudah keluar, atau sudah pindah kotak
+    if (!r.ok || r.siap === false) {
+      if (senyap || r.sebab === 'masuk') return;
+      s.galat = r.ok ? 'Pengirim email belum dipasang di server game.' : r.error === 'tidak_ditemukan' ? 'Tinggal satu langkah lagi: Redeploy server game di Altare, lalu tekan Segarkan.' : r.pesan;
+      gambarSurel();
+      return;
+    }
+    const baru = lagi ? [...s.daftar, ...r.surat.filter((x) => !s.daftar.some((y) => y.id === x.id))] : r.surat;
+    if (senyap && !s.galat && sama(baru, s.daftar)) return;
+    Object.assign(s, { galat: '', milik: r.alamat, daftar: baru, lanjut: r.lanjut });
+    if (senyap && (s.buka || s.tulis || sedangMengetik())) lencana(); else gambarSurel();
+  };
+  const muatPemain = async () => {
+    const s = surel, r = await panggil('/game/surat');
+    if (!data || $('#panel').hidden || s !== surel) return;
+    s.pemain = r.ok ? r : null;
+    if (tab === 'email' && s.kotak === 'pemain' && !s.tulis) gambar();
+  };
+  const segarkanSurel = () => (surel.kotak === 'pemain' ? muatPemain() : muatSurel());
+  const bukaSurel = async (id) => {
+    const s = surel, k = s.daftar.find((x) => x.id === id);
+    s.buka = { ...k, memuat: true }; gulirSurel = scrollY;
+    gambar(); scrollTo(0, 0); $('[data-email=kembali]').focus();
+    const r = await mintaSurel({ aksi: 'baca', id, keluar: k.keluar });
+    if (s !== surel || s.buka?.id !== id) return;
+    if (r.ok) { s.buka = { ...r.surat, dibuang: k.dibuang }; k.belum = false; } else s.buka = { ...k, galat: r.pesan };
+    gambarSurel();
+  };
+  const tutupSurel = (buang) => {
+    const id = surel.buka?.id;
+    surel.buka = null;
+    if (buang) surel.daftar = surel.daftar.filter((x) => x.id !== id);
+    gambarSurel(); scrollTo(0, gulirSurel);
+    ($(`[data-email=baca][data-id="${id}"]`) ?? $(`#em-${surel.kotak}`))?.focus({ preventScroll: true });
+  };
+  const klikSurel = async (b) => {
+    const aksi = b.dataset.email, s = surel, x = s.buka;
+    if (aksi === 'baca') return bukaSurel(Number(b.dataset.id));
+    if (aksi === 'kembali') return tutupSurel();
+    if (aksi === 'segar') { await segarkanSurel(); return kabar('Sudah terbaru', Boolean(surel.galat)); }
+    if (aksi === 'lagi') return muatSurel({ lagi: true });
+    if (aksi === 'tulis') { s.tulis = { kepada: '', judul: '', isi: '', alamat: s.alamat || s.milik[0]?.id || 0 }; gambar(); scrollTo(0, 0); return $('#em-kepada').focus(); }
+    if (aksi === 'batal') { if ((s.tulis.isi || s.tulis.judul) && !confirm('Tulisannya akan hilang. Batal menulis?')) return; s.tulis = null; gambar(); return $('[data-email=tulis]').focus(); }
+    if (aksi === 'musnah' && !confirm('Hapus email ini selamanya? Ini tidak bisa dibatalkan.')) return;
+    const r = await mintaSurel({ aksi, id: x.id });
+    if (!r.ok) { if (r.sebab !== 'masuk') kabar(r.pesan, true); return; }
+    if (aksi === 'belum') { const k = s.daftar.find((y) => y.id === x.id); if (k) k.belum = true; }
+    if (s.buka === x) tutupSurel(aksi !== 'belum');
+    kabar({ hapus: 'Dipindah ke Sampah', musnah: 'Dihapus selamanya', pulih: 'Dikembalikan', belum: 'Ditandai belum dibaca' }[aksi]);
+  };
+  const kirimSurel = async (isi) => {
+    const r = await mintaSurel({ aksi: 'kirim', ...isi });
+    if (r.ok || r.sebab === 'masuk') return r.ok;
+    // jawaban yang putus di tengah jalan: emailnya mungkin sudah berangkat
+    kabar(r.error ? r.pesan : 'Belum pasti terkirim. Cek kotak Terkirim dulu sebelum mengirim lagi.', true);
+    return false;
+  };
+  $('#isi').addEventListener('input', (e) => {
+    if (e.target.dataset.surel && surel.tulis) surel.tulis[e.target.dataset.surel] = e.target.value;      // tulisan tidak hilang saat pindah tab
+    if (e.target.id === 'em-balasan' && surel.buka) surel.draf[surel.buka.id] = e.target.value;
+  });
+  $('#isi').addEventListener('change', (e) => {
+    if (e.target.name === 'kotak') Object.assign(surel, { kotak: e.target.value, alamat: 0, cari: '' });
+    else if (e.target.id === 'em-alamat') surel.alamat = Number(e.target.value);
+    else return;
+    Object.assign(surel, { daftar: null, lanjut: null, galat: '' });
+    gambar(); segarkanSurel();
+  });
+  // gambar yang ditahan dibuang, lalu tinggi bingkai mengikuti isinya: tidak ada gulir di dalam gulir
+  const ukurSurel = (f) => { f.style.height = 0; f.style.height = f.contentDocument.documentElement.scrollHeight + 4 + 'px'; };
+  $('#isi').addEventListener('load', (e) => {
+    if (e.target.id !== 'em-bingkai') return;
+    for (const g of [...e.target.contentDocument.images]) if (!g.naturalWidth && !g.alt) g.remove();
+    ukurSurel(e.target);
+  }, true);
+  addEventListener('resize', () => { const f = $('#em-bingkai'); if (f) ukurSurel(f); });      // HP diputar
+  setInterval(() => { if (data && tab === 'email' && !document.hidden && !surel.buka && !surel.tulis && surel.kotak === 'masuk' && !surel.cari && surel.daftar && surel.daftar.length <= 30) muatSurel({ senyap: true }); }, 60_000);
+
   const muatGame = async () => {
-    const [r, laporan, surat] = await Promise.all([panggil('/game/overview'), panggil('/game/reports'), panggil('/game/surat')]);
+    const [r, laporan] = await Promise.all([panggil('/game/overview'), panggil('/game/reports')]);
     if (!data || $('#panel').hidden) return;   // keluar selagi menunggu: jangan gambar lagi
-    if (r.ok) { game = { ...r, laporan: laporan.ok ? (laporan.laporan ?? laporan.reports ?? []) : (game?.laporan ?? []), surat: surat.ok ? surat : null }; gameGalat = ''; laporanGalat = laporan.ok ? '' : 'Laporan chat belum termuat dari server game. Yang tampil di bawah bisa jadi bukan yang terbaru.'; }
+    if (r.ok) { game = { ...r, laporan: laporan.ok ? (laporan.laporan ?? laporan.reports ?? []) : (game?.laporan ?? []) }; gameGalat = ''; laporanGalat = laporan.ok ? '' : 'Laporan chat belum termuat dari server game. Yang tampil di bawah bisa jadi bukan yang terbaru.'; }
     else { game = null; gameGalat = r.pesan || 'Kendali game belum tersambung.'; }
     if (tab === 'game') gambar();
   };
@@ -527,6 +657,7 @@
     tab = t; gambar(); scrollTo(0, 0);
     if (t === 'game') muatGame();
     if (t === 'laporan') muatLaporan();
+    if (t === 'email' && !surel.buka && !surel.tulis) segarkanSurel();
     if (t === 'halaman' && cobaTeks && !teksAsal.length)
       muatTeks().then((siap) => { if (tab !== 'halaman') return; gambar(); if (!siap) kabar('Teks halaman belum termuat. Cek internetmu, lalu buka tab ini lagi.', true); });
   };
@@ -557,8 +688,9 @@
     // aksi ke server ditandai sibuk supaya klik ganda tidak mengirim dua kali;
     // klik pertama "Yakin hapus?" hanya mengganti tulisan, jadi tidak ditandai
     const yakinDulu = (b.dataset.game === 'hapus-event' || b.dataset.game === 'hapus-turnamen' || b.dataset.game === 'hapus-komunitas') && b.dataset.yakin !== '1';
-    if (!yakinDulu && (b.dataset.game || b.dataset.aksi || b.dataset.donasiLagi || b.dataset.komentarLagi || b.dataset.komentar === 'sembunyi' || b.dataset.komentar === 'hapus'))
+    if (!yakinDulu && (b.dataset.game || b.dataset.aksi || b.dataset.donasiLagi || b.dataset.komentarLagi || b.dataset.komentar === 'sembunyi' || b.dataset.komentar === 'hapus' || b.dataset.email))
       b.setAttribute('aria-disabled', 'true');
+    if (b.dataset.email) { try { await klikSurel(b); } finally { b.removeAttribute('aria-disabled'); } return; }
     if (b.dataset.komentar) {
       const k = data.komentar.find((x) => x.id === Number(b.closest('li').dataset.id)), aksi = b.dataset.komentar;
       if (aksi === 'balas') { balas = { id: k.id, isi: k.balasan }; gambar(); $('#f-balas').focus(); }
@@ -571,7 +703,7 @@
     if (b.dataset.game) {
       if (b.dataset.game === 'segar') await muatGame();
       if (b.dataset.game === 'surat-contoh') { const r = await panggil('/game/surat', 'POST', { ...isiSurat('contoh'), username: $('#gs-nama').value }); kabar(r.ok ? 'Contoh terkirim. Cek emailnya' : r.pesan, !r.ok); }
-      if (b.dataset.game === 'surat-berhenti' || b.dataset.game === 'surat-lanjut') { const r = await panggil('/game/surat', 'POST', { aksi: b.dataset.game.slice(6) }); kabar(r.ok ? 'Tersimpan' : r.pesan, !r.ok); await muatGame(); }
+      if (b.dataset.game === 'surat-berhenti' || b.dataset.game === 'surat-lanjut') { const r = await panggil('/game/surat', 'POST', { aksi: b.dataset.game.slice(6) }); kabar(r.ok ? 'Tersimpan' : r.pesan, !r.ok); await muatPemain(); }
       if (b.dataset.game === 'paksa-gm') { const r = await panggil('/game/gm-force', 'POST', { username: b.dataset.nama }); const g = (r.gmAkun || []).find((x) => x.username === b.dataset.nama); const beres = r.ok && g && g.koin === 999999 && g.paksaBerhasil !== false; kabar(beres ? 'Save GM ' + b.dataset.nama + ' dipaksa koin penuh, versi save ' + g.saveVersion : (r.pesan || 'Save GM belum berubah di server. Coba segarkan lalu paksa lagi.'), !beres); muatGame(); }
       if (b.dataset.game === 'bisu') { const r = await panggil('/game/mute', 'POST', { username: b.dataset.nama, menit: 1440 }); kabar(r.ok ? b.dataset.nama + ' dibisu 24 jam' : r.pesan, !r.ok); if (r.ok) muatGame(); }
       if (b.dataset.game === 'buka-bisu') { const r = await panggil('/game/unmute', 'POST', { username: b.dataset.nama }); kabar(r.ok ? 'Bisu ' + b.dataset.nama + ' dibuka' : r.pesan, !r.ok); if (r.ok) muatGame(); }
@@ -682,10 +814,18 @@
       const r = await panggil('/game/gacha', 'POST', { harga: Number($('#gg-harga').value), pityTarget: Number($('#gg-pity').value), peluang, mulai, selesai });
       kabar(r.ok ? 'Gacha tersimpan' : r.pesan, !r.ok); if (r.ok) muatGame();
     }
-    if (e.target.id === 'game-surat' && confirm(`Kirim email ini ke ${game.surat.penerima} pemain? Yang sudah terkirim tidak bisa ditarik.`)) {
+    if (e.target.id === 'game-surat' && confirm(`Kirim email ini ke ${surel.pemain.penerima} pemain? Yang sudah terkirim tidak bisa ditarik.`)) {
       const r = await panggil('/game/surat', 'POST', isiSurat('mulai'));
-      kabar(r.ok ? 'Mulai dikirim pelan pelan' : r.pesan, !r.ok); if (r.ok) await muatGame();
+      kabar(r.ok ? 'Mulai dikirim pelan-pelan' : r.pesan, !r.ok); if (r.ok) await muatPemain();
     }
+    if (e.target.id === 'em-cari') { Object.assign(surel, { cari: $('#em-kata').value.trim(), daftar: null, lanjut: null, galat: '' }); gambar(); await muatSurel(); }
+    if (e.target.id === 'em-balas') {
+      const s = surel, x = s.buka, isi = $('#em-balasan').value;
+      if (await kirimSurel({ balas: x.id, kepada: x.dari, judul: /^re:/i.test(x.judul) ? x.judul : 'Re: ' + x.judul, isi, alamat: s.milik.find((a) => x.kepada.toLowerCase().includes(a.email.toLowerCase()))?.id })) {
+        delete s.draf[x.id]; if (s === surel && s.buka === x) gambar(); kabar('Balasan terkirim');
+      }
+    }
+    if (e.target.id === 'em-tulis') { const s = surel; if (await kirimSurel({ ...s.tulis, alamat: Number(s.tulis.alamat) })) { s.tulis = null; gambar(); kabar('Email terkirim'); if (s.kotak === 'terkirim') muatSurel(); } }
     if (e.target.id === 'game-hadiah') {
       const r = await panggil('/game/reward', 'POST', { username: $('#gh-nama').value, judul: $('#gh-judul').value, koin: Number($('#gh-koin').value) });
       kabar(r.ok ? 'Hadiah terkirim ke kotak hadiah' : r.pesan, !r.ok); if (r.ok) muatGame();

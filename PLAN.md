@@ -137,6 +137,8 @@ Keadaan 1 Jan 2027:
 - [x] Kode server itu masuk `main` 1 Jan 2027 atas izin pemilik
 - [x] Pemilik redeploy Altare 1 Jan 2027; kode baru terbukti jalan (`/v1/kabar/berhenti` menjawab `tautan_tidak_dikenal`)
 - [x] Grup Telegram komunitas di web: bawah kolom saran, kaki halaman, `/beta/`, dan teks awal email. Alamatnya diganti dari panel (Halaman, Kaki), kecuali di `/beta/` yang ditulis langsung di `web/beta/index.html`
+- [x] Panel admin dan panel email jadi satu: tab Email (Masuk, Terkirim, Sampah, Ke semua pemain) untuk baca, balas, tulis, cari, hapus. Jalurnya panel, Worker, server game (`server-online/src/kotak.js`), lalu Cloud Mail dengan akun yang sudah ada di Altare. Surat kode pemain tidak ditampilkan, isi email tidak bisa menjalankan skrip, gambar pelacak ditahan
+- [ ] Tab Email tayang: kode server masuk main (izin pemilik), pemilik Redeploy di Altare, web ditayangkan, lalu diperiksa
 - [x] Tes `JAUH` di GitHub gagal sekali (53099590136) bukan karena kode server: bola memantul dari mistar, jatuh di belakang kiper, lalu dipungut lewat punggung. Betul di `match.gd` (`_di_punggung`): kiper komputer berbalik dulu. Diulang 15 kali: dulu 4 dari 2.094, sekarang 1 dari 2.078, dan yang satu itu bola melebar yang disambar ke samping. Tes tetapnya di `tests/aturan.gd`. Ikut rilis berikutnya, belum di `main`
 - [ ] Pemilik: cek grup bisa langsung digabung, kirim contoh, lalu kirim ke semua dari panel
 - [ ] Lolos tinjauan: minta tautan ikut uji ke pemilik, ganti langkah di `/beta/` dengan tautannya, dan tambah "Developer communications" untuk Email di Data safety

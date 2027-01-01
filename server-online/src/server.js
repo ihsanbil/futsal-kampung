@@ -14,6 +14,7 @@ import { createMailer } from "./mailer.js";
 import { saringChat, kunciUlang, bentukPadat } from "./filter.js";
 import { buatKampung } from "./kampung.js";
 import { buatSurat } from "./surat.js";
+import { buatKotak } from "./kotak.js";
 import { buatRegu, KURSI } from "./regu.js";
 import { tanganiFitur, catatRiwayat, kunciMusim,
   snapshotMusimBilaSelesai, pastikanSnapshotMusim } from "./fitur.js";
@@ -1238,6 +1239,7 @@ export async function createApp(overrides = {}) {
     timerSapu.unref?.();
   }
   const surat = buatSurat({ store, mailer, jedaMs: cfg.suratKabarJedaMs });
+  const kotak = buatKotak({ mailer });
   const konteksFitur = (account, auth) => ({ store, mailer, cfg,
     send: (...a) => { send(...a); return true; },
     fail: (...a) => { fail(...a); return true; }, readBody,
@@ -1446,6 +1448,8 @@ export async function createApp(overrides = {}) {
           if (method === "GET") return send(res, 200, await surat.keadaan());
           return send(res, ...(await surat.kelola(await readBody(req, 8192))));
         }
+        if (path === "/v1/admin/game/kotak" && method === "POST")
+          return send(res, ...(await kotak.kelola(await readBody(req, 96 * 1024))));
         if (path.startsWith("/v1/admin/game/"))
           // Wajib await: tanpa itu galat penangan admin menjadi
           // penolakan promise tak tertangani dan proses server mati.

@@ -64,7 +64,7 @@ peluangnya ditulis di game.
 
 | Jenis di formulir | Isinya | Wajib? | Tujuan |
 | --- | --- | --- | --- |
-| Personal info, Email address | Email akun online | Pilihan pemain (offline tanpa akun) | Account management |
+| Personal info, Email address | Email akun online | Pilihan pemain (offline tanpa akun) | Account management, Developer communications (**yang kedua ditambah sesudah tinjauan pertama lolos**, karena pemain sekarang bisa dikirimi email kabar) |
 | Personal info, User IDs | Username | Pilihan pemain | App functionality, Account management |
 | Messages, Other in-app messages | Pesan yang dilaporkan, disimpan 30 hari | Pilihan pemain | App functionality, Fraud prevention and security |
 | App activity, Other actions | Save game, poin, riwayat laga online | Pilihan pemain | App functionality |

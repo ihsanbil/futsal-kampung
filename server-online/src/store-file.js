@@ -241,6 +241,13 @@ export class FileStore {
     if (this.data.features.length !== sebelum) await this.persist();
     return this.data.features.length !== sebelum;
   }
+  async penerimaKabar(suratId, sebelum) {
+    const ada = new Set((this.data.features || []).filter((r) => r.kind === "kabar_stop" || r.kind === "kabar_kirim").map((r) => r.kind + r.id));
+    const isi = this.data.accounts.filter((a) => a.emailVerified && !a.disabled && a.createdAt <= sebelum &&
+      !ada.has("kabar_stop" + a.id) && !ada.has("kabar_kirim" + suratId + ":" + a.id));
+    const a = isi[0];
+    return { akun: a ? { id: a.id, username: a.username, email: a.email } : null, sisa: isi.length };
+  }
   async countAccounts() { return this.data.accounts.filter((a) => a.emailVerified && !a.disabled).length; }
   async close() {}
 }

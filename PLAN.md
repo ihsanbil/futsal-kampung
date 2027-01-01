@@ -132,7 +132,10 @@ Keadaan 1 Jan 2027:
 - [x] Halaman toko: teks, ikon, gambar fitur, dan 7 foto tersimpan lewat `tools/play/kelola.py`
 - [x] Versi 1.3.1 (42) jadi draf di uji tertutup (`alpha`)
 - [x] Pemilik: App content, kategori, negara uji, dan akun peninjau diisi. 16 perubahan termasuk uji tertutup 1.3.1 dikirim untuk ditinjau Google 1 Jan 2027. Selama ditinjau JANGAN menyimpan apa pun ke Play Console
-- [ ] Lolos tinjauan: minta tautan ikut uji ke pemilik, pasang ajakannya di web
+- [x] Web: pengumuman open beta, halaman `/beta/` (cara ikut, syarat dan ketentuan), tombol di beranda. Kabarnya `KABAR_BETA` di `web/server/unduhan.js`; isi null kalau betanya selesai
+- [x] Email ajakan ke pemain terdaftar: server `server-online/src/surat.js`, panel tab Game, halaman `/berhenti/`, kebijakan privasi. Diuji lokal, belum ada email yang dikirim
+- [ ] Kode server itu ke `main` (izin pemilik), pemilik redeploy Altare, kirim contoh, lalu kirim ke semua dari panel
+- [ ] Lolos tinjauan: minta tautan ikut uji ke pemilik, ganti langkah di `/beta/` dengan tautannya, dan tambah "Developer communications" untuk Email di Data safety
 - [x] Grup penguji `futsal-27@googlegroups.com` terpasang di uji tertutup; ajakan di web dipasang sesudah drafnya lolos tinjauan
 - [ ] 12 penguji atau lebih selama 14 hari berturut-turut, lalu ajukan akses produksi
 

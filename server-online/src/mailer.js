@@ -18,8 +18,8 @@ export class CaptureMailer {
     this.keadaan = "siap";
   }
   async siap() { return true; }
-  async send({ to, subject, text }) {
-    this.sent.push({ to, subject: "[UJI LOKAL] " + subject, text });
+  async send({ to, subject, text, html }) {
+    this.sent.push({ to, subject: "[UJI LOKAL] " + subject, text, ...(html ? { html } : {}) });
     return true;
   }
 }
@@ -121,7 +121,9 @@ export class CloudMailMailer {
       .then((ok) => { this._catat(ok); this._cek = null; return ok; });
     return this._cek;
   }
-  async send({ to, subject, text }) {
+  // diam: surat kabar yang ditolak tidak mengubah keadaan, supaya lupa PIN tidak
+  // ikut dikabari "surat sedang bermasalah" karena satu alamat rusak.
+  async send({ to, subject, text, html, diam = false }) {
     try {
       await this._denganToken(async (token) => {
         const accountId = await this._pastikanAccountId(token);
@@ -132,14 +134,14 @@ export class CloudMailMailer {
             name: "FUTSAL 27",
             receiveEmail: [to],
             subject,
-            content: "<div>" + esc(text).replace(/\n/g, "<br>") + "</div>",
+            content: html || "<div>" + esc(text).replace(/\n/g, "<br>") + "</div>",
             text,
             sendType: "",
           },
         });
       });
     } catch (e) {
-      this._catat(false);
+      if (!diam) this._catat(false);
       throw e;
     }
     this._catat(true);

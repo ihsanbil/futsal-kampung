@@ -1,4 +1,4 @@
-[hidden]{display:none}
+[hidden]{display:none!important}
 .ik{width:1.3em;height:1.3em;fill:currentColor;flex:none;vertical-align:-.28em}
 .tombol{display:inline-flex;align-items:center;gap:12px;margin:10px 0 8px;padding:14px 24px 15px;background:#a80f18;color:#fff;font:400 clamp(18px,5vw,21px)/1.2 Bowlby,Impact,sans-serif;text-decoration:none;box-shadow:0 5px 0 #75080e}
 .tombol:hover{background:#bd121c}
@@ -12,3 +12,6 @@ ul li{margin-bottom:9px}
 @media(prefers-reduced-motion:no-preference){.tombol{transition:translate .08s,box-shadow .08s,background-color .15s}}
 p a .ik{margin-right:6px}
 .tombol .ik{margin:0}
+button.tombol{border:0;border-radius:0;cursor:pointer}
+.tombol:disabled{opacity:.6}
+[role=status]{font-weight:700}

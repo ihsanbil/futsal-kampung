@@ -13,6 +13,7 @@ import { acceptUpgrade } from "./ws.js";
 import { createMailer } from "./mailer.js";
 import { saringChat, kunciUlang, bentukPadat } from "./filter.js";
 import { buatKampung } from "./kampung.js";
+import { buatSurat } from "./surat.js";
 import { buatRegu, KURSI } from "./regu.js";
 import { tanganiFitur, catatRiwayat, kunciMusim,
   snapshotMusimBilaSelesai, pastikanSnapshotMusim } from "./fitur.js";
@@ -73,6 +74,7 @@ export const DEFAULTS = {
   resendMax: 3,
   resendWindowMs: 3600 * 1000,
   resendCooldownMs: 60 * 1000,
+  suratKabarJedaMs: 20_000, // jarak antar surat kabar
   suratMaxPerIp: 10, // lupa PIN + kirim ulang per alamat per jam
   pendingTtlMs: 7 * 24 * 3600 * 1000,
   // Chat global dan chat ruang: keamanan anak syarat utama. Tidak ada
@@ -1235,6 +1237,7 @@ export async function createApp(overrides = {}) {
     timerSapu = setInterval(sapuBerkala, cfg.sweepIntervalMs);
     timerSapu.unref?.();
   }
+  const surat = buatSurat({ store, mailer, jedaMs: cfg.suratKabarJedaMs });
   const konteksFitur = (account, auth) => ({ store, mailer, cfg,
     send: (...a) => { send(...a); return true; },
     fail: (...a) => { fail(...a); return true; }, readBody,
@@ -1283,6 +1286,11 @@ export async function createApp(overrides = {}) {
         return send(res, 200, { ok: true, gmTerkonfigurasi: (cfg.gmUsernames || []).length,
           surat: mailer.keadaan || "siap", kampung: kampung.jumlah() });
       }
+
+      // Tautan berhenti dari surat kabar: cukup kunci acaknya, tanpa masuk akun.
+      if (method === "POST" && path === "/v1/kabar/berhenti")
+        return (await surat.berhenti((await readBody(req, 1024)).kunci))
+          ? send(res, 200, { ok: true }) : fail(res, 404, "tautan_tidak_dikenal");
 
       if (method === "POST" && path === "/v1/auth/register") {
         const b = await readBody(req, 4096);
@@ -1433,6 +1441,10 @@ export async function createApp(overrides = {}) {
         if (!adminSah(req)) {
           bumpFailure(ipKey(req) + ":admin", 10, cfg.loginWindowMs);
           return fail(res, 401, "admin_tidak_sah");
+        }
+        if (path === "/v1/admin/game/surat" && (method === "GET" || method === "POST")) {
+          if (method === "GET") return send(res, 200, await surat.keadaan());
+          return send(res, ...(await surat.kelola(await readBody(req, 8192))));
         }
         if (path.startsWith("/v1/admin/game/"))
           // Wajib await: tanpa itu galat penangan admin menjadi
@@ -2607,11 +2619,12 @@ export async function createApp(overrides = {}) {
   });
 
   return {
-    cfg, store, server, mailer, sapuBerkala,
+    cfg, store, server, mailer, surat, sapuBerkala,
     listen: () => new Promise((resolve) => server.listen(cfg.port, cfg.host, () => resolve(server.address()))),
     close: async () => {
       if (timerSnapshotMusim) clearInterval(timerSnapshotMusim);
       if (timerSapu) clearInterval(timerSapu);
+      await surat.tutup();
       for (const room of [...rooms.values()]) closeRoom(room, "room_closed");
       regu.tutupSemua();
       kampung.tutupSemua();

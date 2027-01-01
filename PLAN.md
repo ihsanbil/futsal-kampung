@@ -126,11 +126,19 @@ Jangan diprivat sebelum unduhan dipindah. Yang bergantung pada repo publik:
 
 ## Google Play (game pertama pemilik di Play Console)
 
+Keadaan 1 Jan 2027:
+- [x] Nama lama `com.ihsanbil.futsalkampung` terdaftar, kunci FA:53 dan CA:55 terverifikasi (dikerjakan pemilik)
+- [x] Aplikasi `com.haqstudio.futsal27` dibuat, kunci dari Google. Secret `PLAY_KUNCI` terpasang dan bekerja
+- [x] Halaman toko: teks, ikon, gambar fitur, dan 7 foto tersimpan lewat `tools/play/kelola.py`
+- [x] Versi 1.3.1 (42) jadi draf di uji tertutup (`alpha`)
+- [ ] Pemilik: App content (rating, usia, iklan, akses, data safety, privasi), negara, dan daftar penguji, lalu kirim untuk ditinjau
+- [ ] 12 penguji atau lebih selama 14 hari berturut-turut, lalu ajukan akses produksi
+
 Uji di HP tiruan (31 Des 2026, `tools/play/pasang.sh`): Android 12, 14, dan 16 lulus sampai masuk lapangan. API 30 dan 33 tidak bisa dipakai karena HP tiruannya tidak menjalankan ARM dengan benar.
-AAB 1.3.1 untuk diunggah: hasil workflow "Bangun Google Play" 53079454538 (`com.haqstudio.futsal27`, lulus di Android 12, 14, 16). Yang 52996730004 memakai nama paket lama, JANGAN diunggah. Sejak 1 Jan 2027 versi Play memakai `com.haqstudio.futsal27` (pilihan pemilik) dengan kunci buatan Google; versi web tetap `com.ihsanbil.futsalkampung` dan perlu didaftarkan di Android developer verification (`tools/play/bukti.sh`, menunggu kode dari pemilik).
+AAB 1.3.1 untuk diunggah: hasil workflow "Bangun Google Play" 53079454538 (`com.haqstudio.futsal27`, lulus di Android 12, 14, 16). Yang 52996730004 memakai nama paket lama, JANGAN diunggah. Sejak 1 Jan 2027 versi Play memakai `com.haqstudio.futsal27` (pilihan pemilik) dengan kunci buatan Google; versi web tetap `com.ihsanbil.futsalkampung` dan sudah didaftarkan di Android developer verification (`tools/play/bukti.sh`).
 
 Panduan, isi formulir, dan teks halaman tokonya di `docs/PLAYSTORE.md`, gambarnya di `docs/foto/play/`. Dirakit `.github/workflows/play.yml` jadi AAB.
-Alat urus Play Console: `tools/play/kelola.py` dan workflow "Urus Play Console" (1 Jan 2027, sudah diuji dengan Google tiruan, menunggu secret `PLAY_KUNCI` dari pemilik). Kata sandi akun Google tidak pernah diminta.
+Alat urus Play Console: `tools/play/kelola.py` dan workflow "Urus Play Console" (1 Jan 2027, sudah diuji dengan Google tiruan, secret `PLAY_KUNCI` dari pemilik sudah ada). Kata sandi akun Google tidak pernah diminta.
 Versi pertama tanpa iklan dan tanpa jualan. Konsep penghasilan sesudahnya di `docs/PENGHASILAN.md` (untuk dibahas, belum disetujui).
 Sesudah tayang, isi `PLAY` di `web/server/unduhan.js`. Kunci masuk Play dilakukan pemilik; jangan minta atau mencetak sandi.
 

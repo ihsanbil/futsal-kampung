@@ -394,6 +394,17 @@ export class PgStore {
     const r = await this.pool.query("DELETE FROM feature_rows WHERE kind=$1 AND id=$2", [kind, id]);
     return r.rowCount > 0;
   }
+  // Surat kabar: akun berikutnya yang belum dikirimi surat ini dan tidak minta berhenti.
+  async penerimaKabar(suratId, sebelum) {
+    const r = await this.pool.query(
+      `SELECT a.id, a.username, a.email, COUNT(*) OVER()::int AS sisa FROM accounts a
+       WHERE a.email_verified AND NOT a.disabled AND a.created_at <= $2
+         AND NOT EXISTS (SELECT 1 FROM feature_rows f WHERE f.kind='kabar_stop' AND f.id=a.id)
+         AND NOT EXISTS (SELECT 1 FROM feature_rows f WHERE f.kind='kabar_kirim' AND f.id=$1 || ':' || a.id)
+       ORDER BY a.created_at, a.id LIMIT 1`, [suratId, sebelum]);
+    const x = r.rows[0];
+    return { akun: x ? { id: x.id, username: x.username, email: x.email } : null, sisa: x ? x.sisa : 0 };
+  }
   async countAccounts() {
     const r = await this.pool.query("SELECT COUNT(*)::int AS n FROM accounts WHERE email_verified AND NOT disabled");
     return r.rows[0].n;

@@ -85,6 +85,8 @@ berlaku 30 hari, disimpan server hanya sebagai hash SHA-256.
 | Metode dan jalur | Badan kirim | Jawaban sukses | Galat penting |
 |---|---|---|---|
 | `GET /healthz` | - | `200 {"ok":true}` | - |
+| `GET/POST /v1/admin/game/surat` | token admin; `{"aksi":"contoh\|mulai\|berhenti\|lanjut", "judul", "isi", "tombol", "tautan", "sehari", "username"}` | keadaan kiriman tanpa email pemain | `409 surat_masih_jalan`, `422 surat_kosong`, `422 tautan_tidak_sah`. Dikirim satu per 20 detik, paling banyak `sehari` (bawaan 50) |
+| `POST /v1/kabar/berhenti` | `{"kunci"}` dari tautan di email | `200 {"ok"}` | `404 tautan_tidak_dikenal` |
 | `POST /v1/auth/register` | `{"username":"pemain_a","email":"a@contoh.id","pin":"84729163"}` | `201 {"username","emailVerified":false,"mailSent":bool}` tanpa sesi | `400 username_tidak_sah`, `400 email_tidak_sah`, `400 pin_tidak_sah`, `409 username_atau_email_sudah_dipakai` (generik), `429` batas daftar per alamat |
 | `POST /v1/auth/verify` | `{"username","code":"123456"}` | `200 {"username","emailVerified":true,"sessionToken","expiresAt"}` | `401 kode_tidak_sah`, `429` |
 | `POST /v1/auth/resend-verification` | `{"username"}` | `200 {"ok":true}` selalu, ada akunnya atau tidak | - |

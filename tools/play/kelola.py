@@ -66,12 +66,12 @@ class Suntingan:
             try: return kirim(urllib.request.Request(pangkal + jalan + ('?uploadType=media' if berkas else ''), data, kepala, method=cara), tunggu)
             except Sibuk as e:
                 # penyimpanan akhir tidak diulang sendiri: bisa jadi sebenarnya sudah masuk, jadi dicek dulu dengan `cek`
-                if ke == 4 or jalan.endswith(':commit'): sys.exit(str(e))
+                if ke == 4 or ':commit' in jalan: sys.exit(str(e))
                 time.sleep(float(os.environ.get('PLAY_JEDA', 3)) * ke)
     def di(self, cara, jalan, *a, **k): return self.minta(cara, f'/{self.id}{jalan}', *a, **k)
     def tutup(self, simpan):
         self.di('POST', ':validate', {})
-        if simpan: self.di('POST', ':commit', {}); print('PLAY tersimpan di Play Console')
+        if simpan: self.di('POST', ':commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW', {})      # bawaannya membatalkan peninjauan yang sedang jalan; print('PLAY tersimpan di Play Console')
         else: self.di('DELETE', ''); print('PLAY percobaan lolos, tidak ada yang disimpan')
 
 

@@ -970,6 +970,16 @@ export async function createApp(overrides = {}) {
       if (c.accountId === accountId && !c.conn.closed) return platformSah(c.platform);
     return "";
   };
+  // Kehadiran panel admin diambil dari koneksi chat yang sama dengan
+  // status online teman. Satu akun satu baris, tanpa email atau ruang.
+  const daftarOnline = () => {
+    const perAkun = new Map();
+    for (const c of chatConns) {
+      if (c.conn.closed || perAkun.has(c.accountId)) continue;
+      perAkun.set(c.accountId, { username: c.username, platform: platformSah(c.platform) });
+    }
+    return [...perAkun.values()].sort((a, b) => a.username.localeCompare(b.username, "id"));
+  };
   function kirimKeAkun(accountId, obj) {
     for (const c of [...chatConns])
       if (c.accountId === accountId && !c.conn.closed)
@@ -1244,7 +1254,7 @@ export async function createApp(overrides = {}) {
   const surat = buatSurat({ store, mailer, jedaMs: cfg.suratKabarJedaMs });
   const kotak = buatKotak({ mailer });
   const pemain = buatPemain({ store,
-    online: () => new Set([...chatConns].map((c) => c.accountId)),
+    online: () => new Set([...chatConns].filter((c) => !c.conn.closed).map((c) => c.accountId)),
     kirimKode: (req, a) => (a.emailVerified ? mintaKode(req, "reset", a.email.toLowerCase(), async () => a)
       : mintaKode(req, "verify", a.username.toLowerCase(), async () => a)),
     keluarkan: async (id) => {
@@ -1258,8 +1268,8 @@ export async function createApp(overrides = {}) {
     fail: (...a) => { fail(...a); return true; }, readBody,
     account, auth, adminSah, profilRanked, tingkatRanked, validUsername, bersihUsername,
     akunGm: (a) => akunGm(cfg, a),
-    pemainOnline: () => new Set([...chatConns].map((c) => c.accountId)).size,
-    platformAkun, laporanHasil, failureBlocked, bumpFailure });
+    pemainOnline: () => daftarOnline().length,
+    daftarOnline, platformAkun, laporanHasil, failureBlocked, bumpFailure });
 
   async function handle(req, res) {
     let url;

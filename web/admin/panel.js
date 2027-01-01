@@ -431,9 +431,16 @@
       const papan = (isi) => tabel(['Peringkat', 'Pemain', 'Tingkat', 'Poin'], isi.map((x, i) => [i + 1, `<b>${aman(x.username)}</b>`, aman(x.tingkat), aman(x.poin)]), 'Belum ada.');
       const tanggal = (w) => new Date(w).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
       const bagian = (id, isi) => `<div class="bagian-game" data-sub="${id}"${subGame === id ? '' : ' hidden'}>${isi}</div>`, aduan = game.laporan.length + game.laporanKomunitas.length;
+      const daftarOnline = Array.isArray(game.daftarOnline)
+        ? [...game.daftarOnline].filter((x) => x && x.username).sort((a, b) => String(a.username).localeCompare(String(b.username), 'id')) : null;
+      const jumlahOnline = daftarOnline ? daftarOnline.length : (game.online ?? 0);
+      const namaPlatform = (p) => p === 'mobile' ? 'HP' : p === 'pc' ? 'PC' : 'Platform tidak diketahui';
       return `${judul('Server game', segar)}${kartuServer()}
         <div class="tab" role="group" aria-label="Bagian server game">${[['umum', 'Umum'], ['aduan', `Laporan pemain${aduan ? ` (${aduan})` : ''}`], ['jadwal', 'Musim dan event'], ['hadiah', 'Gacha dan hadiah']].map(([id, nama]) => `<button data-ke-sub="${id}" aria-pressed="${subGame === id}">${nama}</button>`).join('')}</div>
-        ${bagian('umum', `<ul class="angka"><li><span>${ikon('users')}Pemain online</span><b>${aman(game.online)}</b></li><li><span>${ikon('user')}Akun terdaftar</span><b>${aman(game.akun)}</b></li></ul>
+        ${bagian('umum', `<ul class="angka"><li><span>${ikon('users')}Pemain online</span><b>${aman(jumlahOnline)}</b></li><li><span>${ikon('user')}Akun terdaftar</span><b>${aman(game.akun)}</b></li></ul>
+        <section><h2>Sedang online</h2>${daftarOnline === null
+          ? '<p class="kosong">Server game belum mengirim daftar pemain online. Angka di atas tetap dari server, daftar namanya muncul sesudah server diperbarui.</p>'
+          : tabel(['Pemain', 'Platform'], daftarOnline.map((x) => [`<b>${aman(x.username)}</b>`, aman(namaPlatform(x.platform))]), 'Tidak ada pemain yang sedang online.')}</section>
         <div class="berdua"><section><h2>Leaderboard HP</h2>${papan(game.papanMobile)}</section><section><h2>Leaderboard PC</h2>${papan(game.papanPc)}</section></div>
         <section><h2>Riwayat laga online</h2>${tabel(['Waktu', 'Mode', 'Pemain', 'Lawan', 'Skor', 'Poin'], game.riwayat.slice(0, 50).map((r) => [tanggal(r.waktu), aman(r.mode), aman(r.username), aman(r.lawan), `${aman(r.skorSaya)}-${aman(r.skorLawan)}`, r.poin ? aman((r.poin > 0 ? '+' : '') + r.poin) : '']), 'Belum ada riwayat.')}</section>
         <section><h2>Akun GM</h2>${tabel(['Akun', 'Level', 'Koin di server', 'Versi save', 'Tim', ''], (game.gmAkun || []).map((g) => (g.ada ? [`<b>${aman(g.username)}</b>`, aman(g.level ?? '-'), aman(g.koin ?? '-'), aman(g.saveVersion), aman(g.tim || '-'), `<button data-game="paksa-gm" data-nama="${aman(g.username)}">Paksa koin penuh</button>`] : [`<b>${aman(g.username)}</b><small>Akunnya tidak ada di server</small>`, '-', '-', '-', '-', ''])), 'Belum ada akun GM yang dipasang di server.')}</section>`)}
@@ -482,7 +489,7 @@
       if (a.buka) return layarPemain(a.buka, status(a.buka));
       return `${judul('Pemain', `<button class="alat" data-akun="segar" aria-label="Segarkan" title="Segarkan">${ikon('arrows-clockwise')}</button>`)}<section>
         <form id="ak-cari" class="saring"><div class="sebaris"><input id="ak-kata" type="search" maxlength="100" placeholder="Cari username atau email" aria-label="Cari username atau email" value="${aman(a.cari)}"><button class="alat" aria-label="Cari" title="Cari">${ikon('magnifying-glass')}</button></div>
-        <select id="ak-saring" aria-label="Tampilkan">${[['semua', 'Semua pemain'], ['belum', 'Belum verifikasi email'], ['bisu', 'Sedang dibisukan'], ['blokir', 'Diblokir']].map(([v, n]) => `<option value="${v}"${a.saring === v ? ' selected' : ''}>${n}</option>`).join('')}</select></form>
+        <select id="ak-saring" aria-label="Tampilkan">${[['semua', 'Semua pemain'], ['online', 'Sedang online'], ['belum', 'Belum verifikasi email'], ['bisu', 'Sedang dibisukan'], ['blokir', 'Diblokir']].map(([v, n]) => `<option value="${v}"${a.saring === v ? ' selected' : ''}>${n}</option>`).join('')}</select></form>
         ${a.galat ? `<p class="pesan" role="alert">${aman(a.galat)}</p>` : ''}
         ${!a.daftar ? (a.galat ? '' : '<p role="status">Memuat...</p>') : a.daftar.length ? `<ul class="surel">${a.daftar.map((x) => `<li><button data-akun="lihat" data-nama="${aman(x.username)}">
           <span class="siapa"><b>${aman(x.username)}</b><time title="Waktu daftar">${jamSurel(x.dibuat)}</time></span><span class="isi"><span class="judul-surel">${aman(x.email)}</span><small>${status(x)}</small></span></button></li>`).join('')}</ul>${a.lanjut ? '<div class="lagi"><button data-akun="lagi">Tampilkan yang lebih lama</button></div>' : ''}`
@@ -831,7 +838,8 @@
     }
     if (b.dataset.game) {
       if (b.dataset.game === 'segar') await Promise.all([muatGame(), muatServer()]);
-      if (b.dataset.game === 'redeploy' && confirm(`Pasang kode terbaru di server game?${game?.online ? ` Sekarang ada ${game.online} pemain online, sambungannya bisa putus sebentar.` : ' Pemain yang sedang online bisa putus sebentar.'}`)) {
+      const onlineKini = Array.isArray(game?.daftarOnline) ? game.daftarOnline.length : game?.online;
+      if (b.dataset.game === 'redeploy' && confirm(`Pasang kode terbaru di server game?${onlineKini ? ` Sekarang ada ${onlineKini} pemain online, sambungannya bisa putus sebentar.` : ' Pemain yang sedang online bisa putus sebentar.'}`)) {
         const r = await panggil('/server', 'POST', { aksi: 'pasang' });
         if (r.ok) { terimaServer(r); kabar('Redeploy dimulai'); } else if (r.sebab !== 'masuk') kabar(r.pesan, true);
       }

@@ -327,7 +327,7 @@ export async function tanganiFitur(ctx, req, res, url) {
 }
 async function tanganiFiturDalam(ctx, req, res, url) {
   const { store, mailer, cfg, send, fail, readBody, account, auth, adminSah,
-    profilRanked, tingkatRanked, validUsername, bersihUsername, pemainOnline, platformAkun,
+    profilRanked, tingkatRanked, validUsername, bersihUsername, pemainOnline, daftarOnline, platformAkun,
     laporanHasil, akunGm } = ctx;
   const gmSaya = akunGm ? akunGm(account) : false;
   const path = url.pathname, method = req.method, kini = Date.now();
@@ -393,7 +393,9 @@ async function tanganiFiturDalam(ctx, req, res, url) {
         .map((r) => bentukKomunitasAdmin(r.data));
       const laporanKomunitas = (await store.listFeatures("community_report", null, 100))
         .map((r) => r.data).sort((a, b) => (b.waktu || 0) - (a.waktu || 0));
-      return send(res, 200, { ok: true, pemainOnline: pemainOnline(),
+      const online = typeof daftarOnline === "function" ? daftarOnline() : [];
+      return send(res, 200, { ok: true, pemainOnline: online.length || pemainOnline(),
+        daftarOnline: online,
         gmAkun: await diagnosisGm(true),
         akunTerdaftar: await store.countAccounts(), leaderboard: papan,
         riwayat, platformBerubah, komunitas: komunitasAdmin, laporanKomunitas,

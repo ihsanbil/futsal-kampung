@@ -31,6 +31,25 @@ async function daftar(username) {
   assert.equal(ver.status, 200);
   return ver.json.sessionToken;
 }
+function wsChat(token) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(base.replace("http", "ws") + "/v1/ws/chat");
+    const queue = [], waiters = [];
+    ws.onmessage = (ev) => {
+      const item = JSON.parse(ev.data);
+      const i = waiters.findIndex((w) => w.type === item.type);
+      if (i >= 0) waiters.splice(i, 1)[0].res(item); else queue.push(item);
+    };
+    ws.tunggu = (type) => new Promise((res, rej) => {
+      const i = queue.findIndex((m) => m.type === type);
+      if (i >= 0) return res(queue.splice(i, 1)[0]);
+      const t = setTimeout(() => rej(new Error("timeout menunggu " + type)), 3000);
+      waiters.push({ type, res: (v) => { clearTimeout(t); res(v); } });
+    });
+    ws.onopen = () => { ws.send(JSON.stringify({ type: "auth", sessionToken: token })); resolve(ws); };
+    ws.onerror = reject;
+  });
+}
 before(async () => {
   const dir = await mkdtemp(join(tmpdir(), "futsal27-fitur-"));
   mailer = new CaptureMailer();
@@ -120,6 +139,26 @@ test("admin: gambaran, hadiah, misi, musim, turnamen", async () => {
   r = await api("/v1/admin/game/tournament/delete", { method: "POST", token: ADMIN,
     body: { id: "turnamen-uji" } });
   assert.equal(r.status, 200);
+});
+
+test("overview panel: daftar siapa yang online dari koneksi chat, tanpa email", async () => {
+  for (const token of [a, b])
+    assert.equal((await api("/v1/chat/rules/accept", { method: "POST", token, body: { version: 1 } })).status, 200);
+  const wsB = await wsChat(b); await wsB.tunggu("riwayat");
+  const wsA = await wsChat(a); await wsA.tunggu("riwayat");
+  try {
+    const r = await api("/v1/admin/game/overview", { token: ADMIN });
+    assert.equal(r.json.pemainOnline, 2);
+    assert.deepEqual(r.json.daftarOnline, [
+      { username: "fitur_a", platform: "mobile" },
+      { username: "fitur_b", platform: "mobile" },
+    ], "urut nama, satu akun satu baris");
+    assert.doesNotMatch(JSON.stringify(r.json.daftarOnline), /@|email/i);
+    const saring = await api("/v1/admin/game/akun", { method: "POST", token: ADMIN,
+      body: { aksi: "daftar", saring: "online" } });
+    assert.deepEqual(saring.json.pemain.map((x) => [x.username, x.online]).sort(),
+      [["fitur_a", true], ["fitur_b", true]]);
+  } finally { wsA.close(); wsB.close(); }
 });
 
 test("turnamen bagan, hasil dua laporan, juara dapat hadiah sekali, snapshot musim", async () => {

@@ -2,7 +2,7 @@
 // Membisukan, memblokir, dan memberi hadiah memakai jalur admin yang sudah ada.
 // Hash PIN, kode, dan token sesi tidak pernah ikut dikirim.
 const PER_HALAMAN = 30;
-const SARING = new Set(["semua", "belum", "bisu", "blokir"]);
+const SARING = new Set(["semua", "online", "belum", "bisu", "blokir"]);
 
 export function buatPemain({ store, online, kirimKode, keluarkan }) {
   const bentuk = (a, daring) => {
@@ -14,9 +14,22 @@ export function buatPemain({ store, online, kirimKode, keluarkan }) {
   async function daftar(b) {
     const cari = typeof b.cari === "string" ? b.cari.trim().toLowerCase().slice(0, 100) : "";
     const m = /^(\d{1,15})\|(.{1,64})$/.exec(typeof b.sesudah === "string" ? b.sesudah : "");
-    const isi = await store.cariAkun({ cari, saring: SARING.has(b.saring) ? b.saring : "semua", kini: Date.now(),
-      sesudah: m ? { dibuat: Number(m[1]), id: m[2] } : null, batas: PER_HALAMAN + 1 });
-    const halaman = isi.slice(0, PER_HALAMAN), akhir = halaman.at(-1), daring = online();
+    const saring = SARING.has(b.saring) ? b.saring : "semua", daring = online();
+    let isi;
+    if (saring === "online") {
+      // Kehadiran hanya ada di memori server, jadi saring dari ID koneksi
+      // aktif lalu urutkan sama seperti daftar akun biasa.
+      const urut = (a, b2) => b2.createdAt - a.createdAt || (a.id < b2.id ? 1 : a.id > b2.id ? -1 : 0);
+      isi = (await store.getAccountsByIds([...daring]))
+        .filter((a) => !cari || a.username.toLowerCase().includes(cari) || a.email.toLowerCase().includes(cari))
+        .sort(urut)
+        .filter((a) => !m || urut({ createdAt: Number(m[1]), id: m[2] }, a) < 0)
+        .slice(0, PER_HALAMAN + 1);
+    } else {
+      isi = await store.cariAkun({ cari, saring, kini: Date.now(),
+        sesudah: m ? { dibuat: Number(m[1]), id: m[2] } : null, batas: PER_HALAMAN + 1 });
+    }
+    const halaman = isi.slice(0, PER_HALAMAN), akhir = halaman.at(-1);
     return [200, { ok: true, pemain: halaman.map((a) => bentuk(a, daring)),
       lanjut: isi.length > PER_HALAMAN ? `${akhir.createdAt}|${akhir.id}` : null }];
   }

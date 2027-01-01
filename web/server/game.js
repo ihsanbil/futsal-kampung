@@ -58,6 +58,12 @@ function sesuaikan(jalan, d) {
   return {
     ...d,
     online: d.pemainOnline ?? d.online ?? 0,
+    // Daftar online panel hanya username dan platform. Bila server lama
+    // belum mengirimnya, biarkan tidak ada supaya panel bisa jujur.
+    daftarOnline: Array.isArray(d.daftarOnline)
+      ? d.daftarOnline.filter((x) => x && typeof x.username === 'string')
+        .map((x) => ({ username: x.username, platform: x.platform === 'mobile' || x.platform === 'pc' ? x.platform : '' }))
+      : undefined,
     akun: d.akunTerdaftar ?? d.akun ?? 0,
     papanMobile: daftar(d.leaderboard?.mobile || d.papanMobile),
     papanPc: daftar(d.leaderboard?.pc || d.papanPc),

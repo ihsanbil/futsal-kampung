@@ -9,6 +9,7 @@ import { createApp } from "../src/server.js";
 import { FileStore } from "../src/store-file.js";
 import { PgStore } from "../src/store-pg.js";
 import { CaptureMailer } from "../src/mailer.js";
+import { buatPemain } from "../src/pemain.js";
 
 const ADMIN = "token-admin-uji-1234567890";
 const isiAkun = async (st, awal) => {
@@ -102,6 +103,25 @@ test("dikeluarkan: semua sesinya putus, akunnya tetap ada", async () => {
   assert.equal((await kelola({ aksi: "keluarkan", username: "budi6" })).status, 200);
   assert.ok(!(await store.getSession("a")) && !(await store.getSession("b")));
   assert.ok(await store.getAccountByUsername("budi6"));
+});
+
+test("saring Sedang online hanya akun terhubung, tetap bisa dicari dan dihalaman", async () => {
+  const akun = Array.from({ length: 35 }, (_, i) => ({ id: "on" + i, username: "daring" + i,
+    email: "daring" + i + "@uji.example", emailVerified: true, createdAt: 2000 + i }));
+  akun.push({ id: "off", username: "daring_off", email: "off@uji.example", emailVerified: true, createdAt: 9999 });
+  const pemain = buatPemain({
+    store: { getAccountsByIds: async (ids) => akun.filter((a) => ids.includes(a.id)) },
+    online: () => new Set(akun.slice(0, 35).map((a) => a.id)),
+    kirimKode: async () => ({}), keluarkan: async () => {},
+  });
+  const pertama = await pemain.kelola({ aksi: "daftar", saring: "online" });
+  assert.equal(pertama[1].pemain.length, 30);
+  assert.ok(pertama[1].pemain.every((x) => x.online));
+  const kedua = await pemain.kelola({ aksi: "daftar", saring: "online", sesudah: pertama[1].lanjut });
+  assert.deepEqual(kedua[1].pemain.map((x) => x.username),
+    ["daring4", "daring3", "daring2", "daring1", "daring0"]);
+  const cari = await pemain.kelola({ aksi: "daftar", saring: "online", cari: "daring_off" });
+  assert.deepEqual(cari[1].pemain, [], "akun tidak terhubung tidak ikut walau namanya cocok");
 });
 
 test("gudang Postgres: cari, saring, dan halaman berikutnya", { skip: !process.env.FUTSAL_UJI_DATABASE_URL }, async () => {
